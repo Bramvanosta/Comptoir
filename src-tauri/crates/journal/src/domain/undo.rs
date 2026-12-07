@@ -1,0 +1,347 @@
+//! The undo of a deletion (decisions.md, "A deletion written at once, undone from the journal"):
+//! the entries of the unit that deleted an object, which hold the value every field of what it
+//! deleted had, read back field by field, and why an undo is refused.
+
+use comptoir_kernel::{CalendarDay, Quantity, QuantityWireForm, Ratio, RatioWireForm, Refusal};
+use serde_json::Value;
+use uuid::Uuid;
+
+use super::change_entry::{ChangeAction, ChangeEntry};
+
+/// Why the undo of a deletion is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UndoOutcome {
+    /// `nothing_to_undo`: the latest entry of the object is not its deletion: it came back since,
+    /// or it was never deleted.
+    NothingToUndo,
+    /// `name_taken`: another object has its name since, whatever the case of its letters.
+    NameTaken,
+    /// `gone`: what it belongs to, or what it names, is gone since.
+    Gone,
+    /// `place_taken`: its place is taken since: a price on its day, a sale of its product on its
+    /// channel, the preferred offer of its article.
+    PlaceTaken,
+    /// `unreadable`: an entry of its deletion does not hold what it needs, which only an entry
+    /// written by a fault meets.
+    Unreadable,
+}
+
+/// The refusal of an undo, with its message.
+pub fn undo_refused(outcome: UndoOutcome, message: impl Into<String>) -> Refusal<UndoOutcome> {
+    Refusal {
+        outcome,
+        message: message.into(),
+    }
+}
+
+/// The refusal of an object whose latest entry is not its deletion.
+pub fn nothing_to_undo(object_kind: &str, object_id: &str) -> Refusal<UndoOutcome> {
+    undo_refused(
+        UndoOutcome::NothingToUndo,
+        format!("the {object_kind} {object_id} has no deletion to undo: it is back already"),
+    )
+}
+
+/// The entries one write unit recorded, the deletion of an object among them, in the order of
+/// their recording: what the undo of that deletion reads, the objects deleted with it included
+/// (the prices of an offer, the components and the steps of a recipe).
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitOfADeletion {
+    entries: Vec<ChangeEntry>,
+}
+
+impl UnitOfADeletion {
+    pub fn of(entries: Vec<ChangeEntry>) -> Self {
+        Self { entries }
+    }
+
+    /// The deletions of objects of a kind the unit recorded, in the order of their recording.
+    pub fn deletions_of<'a>(
+        &'a self,
+        object_kind: &'a str,
+    ) -> impl Iterator<Item = ValuesBefore<'a>> + 'a {
+        self.entries
+            .iter()
+            .filter(move |entry| {
+                entry.object_kind() == object_kind && entry.action() == ChangeAction::Deleted
+            })
+            .map(|entry| ValuesBefore { entry })
+    }
+
+    /// The deletion of the object the unit recorded, if any.
+    pub fn deletion_of<'a>(
+        &'a self,
+        object_kind: &'a str,
+        object_id: &str,
+    ) -> Option<ValuesBefore<'a>> {
+        self.deletions_of(object_kind)
+            .find(|deleted| deleted.object_id() == object_id)
+    }
+}
+
+/// The values the fields of a deleted object had, as its entry keeps them, read back as the
+/// context journaled them. A field missing or of another shape is refused as `unreadable`, naming
+/// the field and never its value.
+#[derive(Clone, Copy, Debug)]
+pub struct ValuesBefore<'a> {
+    entry: &'a ChangeEntry,
+}
+
+impl<'a> ValuesBefore<'a> {
+    pub fn object_id(&self) -> &'a str {
+        self.entry.object_id()
+    }
+
+    /// The identifier of the object.
+    pub fn id(&self) -> Result<Uuid, Refusal<UndoOutcome>> {
+        Uuid::parse_str(self.entry.object_id()).map_err(|_| self.unreadable("its identifier"))
+    }
+
+    /// Whether the entry holds the field: a field a context journals only when it is set (the
+    /// offer of a component) is none when absent.
+    pub fn holds(&self, field: &str) -> bool {
+        self.value(field).is_some()
+    }
+
+    fn value(&self, field: &str) -> Option<&'a Value> {
+        self.entry
+            .fields()
+            .iter()
+            .find(|told| told.name() == field)
+            .and_then(|told| told.before())
+    }
+
+    fn unreadable(&self, what: &str) -> Refusal<UndoOutcome> {
+        undo_refused(
+            UndoOutcome::Unreadable,
+            format!(
+                "the deletion of the {} {} does not hold {what} as it is journaled",
+                self.entry.object_kind(),
+                self.entry.object_id()
+            ),
+        )
+    }
+
+    fn field_unreadable(&self, field: &str) -> Refusal<UndoOutcome> {
+        self.unreadable(&format!("the field {field}"))
+    }
+
+    /// The value of a field that may be `null`, or absent, read by `read`.
+    fn optional<T>(
+        &self,
+        field: &str,
+        read: impl FnOnce(&'a Value) -> Option<T>,
+    ) -> Result<Option<T>, Refusal<UndoOutcome>> {
+        match self.value(field) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => read(value)
+                .map(Some)
+                .ok_or_else(|| self.field_unreadable(field)),
+        }
+    }
+
+    fn required<T>(&self, field: &str, found: Option<T>) -> Result<T, Refusal<UndoOutcome>> {
+        found.ok_or_else(|| self.field_unreadable(field))
+    }
+
+    /// A text, as it is written.
+    pub fn text(&self, field: &str) -> Result<&'a str, Refusal<UndoOutcome>> {
+        let found = self.optional(field, Value::as_str)?;
+        self.required(field, found)
+    }
+
+    /// A text, or none when it is `null`.
+    pub fn optional_text(&self, field: &str) -> Result<Option<&'a str>, Refusal<UndoOutcome>> {
+        self.optional(field, Value::as_str)
+    }
+
+    /// A yes or no, `false` when the entry does not hold it.
+    pub fn flag(&self, field: &str) -> Result<bool, Refusal<UndoOutcome>> {
+        Ok(self.optional(field, Value::as_bool)?.unwrap_or(false))
+    }
+
+    /// A whole number.
+    pub fn integer(&self, field: &str) -> Result<i64, Refusal<UndoOutcome>> {
+        let found = self.optional_integer(field)?;
+        self.required(field, found)
+    }
+
+    /// A whole number, or none when it is `null`.
+    pub fn optional_integer(&self, field: &str) -> Result<Option<i64>, Refusal<UndoOutcome>> {
+        self.optional(field, Value::as_i64)
+    }
+
+    /// An identifier.
+    pub fn uuid(&self, field: &str) -> Result<Uuid, Refusal<UndoOutcome>> {
+        let found = self.optional_uuid(field)?;
+        self.required(field, found)
+    }
+
+    /// An identifier, or none when it is `null`.
+    pub fn optional_uuid(&self, field: &str) -> Result<Option<Uuid>, Refusal<UndoOutcome>> {
+        self.optional(field, |value| {
+            value.as_str().and_then(|text| Uuid::parse_str(text).ok())
+        })
+    }
+
+    /// A day, as the text of the day.
+    pub fn day(&self, field: &str) -> Result<CalendarDay, Refusal<UndoOutcome>> {
+        let found = self.optional(field, |value| {
+            value
+                .as_str()
+                .and_then(|text| CalendarDay::parse(text).ok())
+        })?;
+        self.required(field, found)
+    }
+
+    /// A ratio, in the exact wire form `journaled_ratio` writes.
+    pub fn ratio(&self, field: &str) -> Result<Ratio, Refusal<UndoOutcome>> {
+        let found = self.optional_ratio(field)?;
+        self.required(field, found)
+    }
+
+    /// A ratio, or none when it is `null`.
+    pub fn optional_ratio(&self, field: &str) -> Result<Option<Ratio>, Refusal<UndoOutcome>> {
+        self.optional(field, ratio_of)
+    }
+
+    /// A quantity, in the exact wire form `journaled_quantity` writes.
+    pub fn quantity(&self, field: &str) -> Result<Quantity, Refusal<UndoOutcome>> {
+        let found = self.optional_quantity(field)?;
+        self.required(field, found)
+    }
+
+    /// A quantity, or none when it is `null`.
+    pub fn optional_quantity(&self, field: &str) -> Result<Option<Quantity>, Refusal<UndoOutcome>> {
+        self.optional(field, |value| {
+            let wire = QuantityWireForm {
+                value: ratio_wire_of(value.get("value")?)?,
+                unit: value.get("unit")?.as_str()?.to_string(),
+            };
+            wire.read().ok()
+        })
+    }
+}
+
+fn ratio_wire_of(value: &Value) -> Option<RatioWireForm> {
+    Some(RatioWireForm {
+        numerator: value.get("numerator")?.as_str()?.to_string(),
+        denominator: value.get("denominator")?.as_str()?.to_string(),
+    })
+}
+
+fn ratio_of(value: &Value) -> Option<Ratio> {
+    ratio_wire_of(value)?.read().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{DateTime, Utc};
+    use serde_json::json;
+
+    use super::*;
+    use crate::domain::actor::Actor;
+    use crate::domain::change_entry::{FieldChange, ObjectChange};
+    use crate::domain::journaled::{journaled_quantity, journaled_ratio};
+    use crate::domain::station::StationId;
+    use comptoir_kernel::Unit;
+
+    fn entry(kind: &str, id: &str, action: ChangeAction, fields: Vec<FieldChange>) -> ChangeEntry {
+        let at: DateTime<Utc> = "2026-12-07T10:00:00Z".parse().expect("a time");
+        ChangeEntry::of(
+            Uuid::nil(),
+            &Actor::Person,
+            StationId::new(Uuid::nil()),
+            at,
+            ObjectChange {
+                object_kind: kind.to_string(),
+                object_id: id.to_string(),
+                action,
+                fields,
+            },
+        )
+        .expect("an entry")
+    }
+
+    const ID: &str = "00000000-0000-4000-8000-000000000001";
+
+    #[test]
+    fn reads_back_every_value_a_context_journals() {
+        let quantity = Quantity::of(Ratio::of(103, 100), Unit::Kilogram);
+        let unit = UnitOfADeletion::of(vec![entry(
+            "example",
+            ID,
+            ChangeAction::Deleted,
+            vec![
+                FieldChange::deleted("name", json!("Exemple")),
+                FieldChange::deleted("note", Value::Null),
+                FieldChange::deleted("isPreferred", json!(true)),
+                FieldChange::deleted("position", json!(3)),
+                FieldChange::deleted("offerId", json!(ID)),
+                FieldChange::deleted("date", json!("2026-12-04")),
+                FieldChange::deleted("amount", journaled_ratio(Some(&Ratio::of(47, 5)))),
+                FieldChange::deleted("size", journaled_quantity(Some(&quantity))),
+                FieldChange::deleted("weight", journaled_quantity(None)),
+            ],
+        )]);
+        let before = unit.deletion_of("example", ID).expect("its deletion");
+        assert_eq!(before.id(), Ok(Uuid::parse_str(ID).expect("an id")));
+        assert_eq!(before.text("name"), Ok("Exemple"));
+        assert_eq!(before.optional_text("note"), Ok(None));
+        assert_eq!(before.flag("isPreferred"), Ok(true));
+        assert_eq!(before.flag("onDemand"), Ok(false));
+        assert_eq!(before.integer("position"), Ok(3));
+        assert_eq!(before.optional_uuid("variantId"), Ok(None));
+        assert_eq!(
+            before.uuid("offerId"),
+            Ok(Uuid::parse_str(ID).expect("an id"))
+        );
+        assert_eq!(
+            before.day("date").map(|day| day.to_string()),
+            Ok("2026-12-04".to_string())
+        );
+        assert_eq!(before.ratio("amount"), Ok(Ratio::of(47, 5)));
+        assert_eq!(before.quantity("size"), Ok(quantity));
+        assert_eq!(before.optional_quantity("weight"), Ok(None));
+    }
+
+    #[test]
+    fn refuses_a_value_of_another_shape_naming_its_field_and_not_its_value() {
+        let unit = UnitOfADeletion::of(vec![entry(
+            "example",
+            ID,
+            ChangeAction::Deleted,
+            vec![FieldChange::deleted("amount", json!("secret"))],
+        )]);
+        let before = unit.deletion_of("example", ID).expect("its deletion");
+        let refusal = before.ratio("amount").expect_err("refused");
+        assert_eq!(refusal.outcome, UndoOutcome::Unreadable);
+        assert!(refusal.message.contains("amount"));
+        assert!(!refusal.message.contains("secret"));
+        assert_eq!(
+            before.text("name").expect_err("missing").outcome,
+            UndoOutcome::Unreadable
+        );
+    }
+
+    #[test]
+    fn lists_the_deletions_of_a_kind_alone() {
+        let other = "00000000-0000-4000-8000-000000000002";
+        let field = || vec![FieldChange::deleted("name", json!("Exemple"))];
+        let unit = UnitOfADeletion::of(vec![
+            entry("price", ID, ChangeAction::Deleted, field()),
+            entry(
+                "offer",
+                other,
+                ChangeAction::Changed,
+                vec![FieldChange::changed("name", json!("A"), json!("B"))],
+            ),
+            entry("price", other, ChangeAction::Deleted, field()),
+            entry("offer", ID, ChangeAction::Deleted, field()),
+        ]);
+        let prices: Vec<&str> = unit.deletions_of("price").map(|d| d.object_id()).collect();
+        assert_eq!(prices, vec![ID, other]);
+        assert!(unit.deletion_of("offer", other).is_none());
+        assert!(unit.deletion_of("offer", ID).is_some());
+    }
+}

@@ -7,6 +7,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { ComponentAdder } from "./component-adder.tsx";
 import { type BadgeShown, ComponentLine, nameOfComponent } from "./component-line.tsx";
@@ -14,11 +15,10 @@ import type { Component, RecipeShown } from "./recipe-page.ts";
 
 /**
  * The components of the recipe under their heading and its count, a `List` of their rows in the
- * order of the recipe, the row that adds one last. A line whose bin is pressed is hidden at once behind
- * the banner of its removal, the focus on the heading, and its removal is sent once the banner
- * closes: "Annuler" brings it back at its place, the focus on its bin when the banner had it. The
- * count is the core's, read again after an addition or a removal sent; when that read fails, the
- * section says so.
+ * order of the recipe, the row that adds one last. A line whose bin is pressed is removed at once
+ * behind the banner of its removal, the focus on the heading: "Annuler" brings it back at its
+ * place, the focus on its bin when the banner had it. The count is the core's, read again after an
+ * addition, a removal or its undo; when that read fails, the section says so.
  */
 export function ComponentLines({
   shown,
@@ -27,6 +27,7 @@ export function ComponentLines({
   onChanged,
   onAdded,
   onRemoved,
+  onBack,
 }: {
   readonly shown: RecipeShown;
   /** The prices the cost is costed at that grew old, each on the line that holds it. */
@@ -36,6 +37,8 @@ export function ComponentLines({
   readonly onAdded: (component: Component) => Promise<void>;
   /** Forgets a component the core removed, and reads the recipe and its cost again. */
   readonly onRemoved: (component: Component) => Promise<void>;
+  /** Reads the recipe and its cost again once a component removed is back. */
+  readonly onBack: () => Promise<void>;
 }): ReactElement {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -48,7 +51,7 @@ export function ComponentLines({
   const { recipe, cost } = shown;
   const components = recipe.components.filter(({ id }) => !isHidden(id));
 
-  /** Sends the removal of a line its banner kept, and says why when it did not go through. */
+  /** Sends the removal of a line, and says why when it did not go through. */
   async function send(component: Component): Promise<string | undefined> {
     const removed = await sent(() =>
       answerOrError(desktopApi.removeComponent(recipe.id, component.id)),
@@ -75,6 +78,13 @@ export function ComponentLines({
       message: t("recipes.page.removed", { name: nameOfComponent(component) }),
       page: pathname,
       send: () => send(component),
+      undo: async () => {
+        const said = await undoneOrSaid(t, { kind: "component", id: component.id });
+        if (said === undefined && isDrawn.current) {
+          await onBack();
+        }
+        return said;
+      },
       focusWhenBack: () =>
         list.current
           ?.querySelector<HTMLElement>(`[data-component-remove="${component.id}"]`)

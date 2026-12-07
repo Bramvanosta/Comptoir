@@ -180,10 +180,16 @@ test("CPT-25.27 AC2: Supprimer (⌘⌫) does what « Supprimer la recette » of 
     answer: { uses: [], usesShown: "" },
   });
   answerTheRecipes(page, WITH_THE_TART);
+  const deleted = answerCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    answer: null,
+  });
 
   await chooseInTheMenu(page, MenuItem.Delete);
 
   await expect(page).toHaveURL(/\/$/u);
+  await expect.poll(() => deleted.length).toBe(1);
   await expect(page.getByRole("status").filter({ hasText: "Annuler" })).toContainText(
     "Recette supprimée",
   );

@@ -296,6 +296,14 @@ pub struct StepRemoving {
     pub moved: Vec<Step>,
 }
 
+/// A step back where a deletion removed it, and the steps from its position on, each one position
+/// further from the first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepRestoring {
+    pub restored: Step,
+    pub moved: Vec<Step>,
+}
+
 const SAID_OF_THE_NAME: &str = "the name of a recipe";
 
 /// The name of a recipe a text holds, or its refusal. Judged alone before the numbers typed beside
@@ -849,6 +857,40 @@ impl Recipe {
         let steps = renumbered(reordered);
         let moved = moved_among(&self.steps, &steps);
         Ok(StepMoving { steps, moved })
+    }
+
+    /// The step a deletion removed, back at the position it had, or after the last step when the
+    /// recipe has fewer steps since: the steps from that position on each move one position
+    /// further from the first, as its removal had brought them closer.
+    pub fn restore_step(&self, step: &Step) -> StepRestoring {
+        let index = step
+            .position()
+            .checked_sub(FIRST_POSITION)
+            .and_then(|index| usize::try_from(index).ok())
+            .map_or(0, |index| index.min(self.steps.len()));
+        let mut reordered: Vec<&Step> = self.steps.iter().collect();
+        reordered.insert(index, step);
+        let steps = renumbered(reordered);
+        let restored = steps[index].clone();
+        let moved = moved_among(&self.steps, &steps)
+            .into_iter()
+            .filter(|moved| moved.id() != step.id())
+            .collect();
+        StepRestoring { restored, moved }
+    }
+
+    /// The position a component a deletion removed takes back: its own, unless another component
+    /// took it since, then after every component, as one added.
+    pub fn position_of_a_component_back(&self, position: i64) -> i64 {
+        let taken = self
+            .components
+            .iter()
+            .any(|component| component.position() == position);
+        if taken {
+            self.position_after_the_last()
+        } else {
+            position
+        }
     }
 
     /// The step to remove from the recipe: the steps after it each come one position closer to

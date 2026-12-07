@@ -1,3 +1,4 @@
+pub mod deletion_reading;
 pub mod journal_reading;
 pub mod list_changes;
 mod names_of_objects;

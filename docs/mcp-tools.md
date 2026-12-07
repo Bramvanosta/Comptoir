@@ -118,6 +118,10 @@ settings, its channels, the full cost and the margins) in
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
   tool deletes until M3 (Q-209). `destructiveHint` is false for a tool that only creates or adds,
   true for one that changes an existing object, as the specification means it.
+- **Deletions of the window.** A deletion asked on a screen is written at once, its banner
+  undoing it from the journal (decisions.md, "A deletion written at once, undone from the
+  journal"): a read of a tool never sees what a screen deleted, and sees it again once
+  "Annuler" brought it back, its entries those of a creation by the person.
 
 Each input schema says `additionalProperties` false, each identifier `"format": "uuid"`, each
 description on one line, and no `default`, which would say `null` is taken where it is refused.

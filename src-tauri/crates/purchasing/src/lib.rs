@@ -121,6 +121,10 @@ pub use application::supplier_ports::{
     SupplierRepository, SupplierUses, in_the_order_named,
 };
 pub use application::supplier_writes::SUPPLIER_OBJECT_KIND;
+pub use application::undo_deletion::{
+    DeletedPurchasingObject, UndoPurchasingDeletionPorts, UndoPurchasingDeletionRequest,
+    undo_purchasing_deletion,
+};
 pub use application::variant_writes::VARIANT_OBJECT_KIND;
 pub use domain::article::{
     Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleDescription,

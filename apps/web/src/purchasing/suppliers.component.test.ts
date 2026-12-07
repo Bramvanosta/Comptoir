@@ -668,7 +668,7 @@ test("CPT-06.6 AC4: two offers of one article in the same pack are each named in
   expect(warnings).toEqual([]);
 });
 
-test("CPT-06.6 AC4, rc5 entry 30: a supplier without an offer leaves the list at once behind the banner, without a question, and is deleted once the banner closes", async ({
+test("CPT-06.6 AC4, rc5 entry 30: a supplier without an offer leaves the list at once behind the banner, without a question, deleted by the core at once; the banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheSuppliers(page, "deletion");
@@ -690,13 +690,15 @@ test("CPT-06.6 AC4, rc5 entry 30: a supplier without an offer leaves the list at
   await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
   await expect(banner(page)).toContainText("Fournisseur supprimé : Épicerie exemple.");
   await expect(lineOf(page, "Chocolatier exemple")).toBeFocused();
-  expect(deleted).toHaveLength(0);
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect(page.getByText("6 fournisseurs")).toBeVisible();
   await keepScreen(page);
 
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
-  await expect.poll(() => deleted.length).toBe(1);
-  await expect(page.getByText("6 fournisseurs")).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
   await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
+  expect(deleted).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
 test("CPT-23.4: a supplier deleted while the core lists the suppliers again stays out of the list, though the read under way answers it", async ({
@@ -792,21 +794,37 @@ test("CPT-06.18: a change the core fails is said beside the field, and the list 
   await expect(names(page).first()).toHaveText("Chocolatier exemple");
 });
 
-test("CPT-06.6 AC4, rc5 entry 30: Annuler on the banner of a supplier removed brings it back, and nothing is sent", async ({
+test("CPT-06.6 AC4, rc5 entry 30: Annuler on the banner of a supplier removed has the core bring it back from the journal, and the list is read again with it", async ({
   page,
 }) => {
   await openTheSuppliers(page, "deletion-cancelled");
   await lineOf(page, "Épicerie exemple").click();
+  const deleted = answerCommand(page, {
+    command: "deleteSupplier",
+    arguments: [GROCER.id],
+    answer: null,
+  });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "supplier", id: GROCER.id }],
+    answer: null,
+  });
+  listing(
+    page,
+    OF_THE_MOCKUP.filter((one) => one !== GROCER),
+  );
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
   await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length - 1);
+  await expect.poll(() => deleted.length).toBe(1);
+  listing(page, OF_THE_MOCKUP);
   await page.getByRole("button", { name: "Annuler", exact: true }).click();
 
   await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
-  expect(commandsCalledBy(page)).not.toContain("delete_supplier");
+  expect(undone).toHaveLength(1);
 });
 
-test("rc5 entry 30: a supplier without an offer the core keeps once sent shows again, and the banner says why", async ({
+test("rc5 entry 30: a supplier without an offer the core keeps shows again, its banner closed, and why is said where it was", async ({
   page,
 }) => {
   await openTheSuppliers(page, "deletion-refused-later");
@@ -818,8 +836,8 @@ test("rc5 entry 30: a supplier without an offer the core keeps once sent shows a
   });
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
+  await expect(banner(page)).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
     "Le fournisseur « Épicerie exemple » n'a pas été supprimé. La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
   );

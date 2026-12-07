@@ -590,6 +590,7 @@ export function RecipeSteps({
                   message: t("recipes.steps.removed", { number: removed.number }),
                   page: pathname,
                   send: () => steps.remove(removed),
+                  undo: () => steps.bringBack(removed),
                   focusWhenBack: () => controls.current.bins.get(removed.id)?.focus(),
                   focusWhenSent: () => setRemovedAt(index),
                 });

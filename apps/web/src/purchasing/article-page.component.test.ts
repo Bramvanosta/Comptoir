@@ -1014,25 +1014,61 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
 
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
-test("rc5 entry 30: an offer deleted from its menu leaves at once behind the banner, without a question; Annuler brings it back and sends nothing", async ({
+test("rc5 entry 30: an offer deleted from its menu leaves at once behind the banner, without a question, deleted by the core at once; Annuler has the core bring it back from the journal, the focus on it", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
+  const deleted = answerCommand(page, {
+    command: "deleteOffer",
+    arguments: [WHOLESALER.id],
+    answer: null,
+  });
+  answerTheArticle(page, { ...OF_THE_MOCKUP, offers: [DAIRY] });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "offer", id: WHOLESALER.id }],
+    answer: null,
+  });
 
   await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(banner(page)).toContainText("Offre supprimée : Grossiste exemple, carton de 10 kg.");
   await expect(offerLines(page)).toHaveCount(1);
-  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+  await expect.poll(() => deleted.length).toBe(1);
   await keepScreen(page);
 
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
+  await page.getByRole("button", { name: "Annuler", exact: true }).focus();
+  await page.keyboard.press("Enter");
   await expect(offerLines(page)).toHaveCount(2);
-  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+  await expect(offerLines(page).filter({ hasText: "Grossiste exemple" })).toBeFocused();
+  expect(undone).toHaveLength(1);
+  expect(readAgain.length).toBeGreaterThan(0);
 });
 
-test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is deleted once its banner closes, and the offers are read again", async ({
+test("rc5 entry 30: an undo the core refuses leaves the offer deleted and says why where the banner was", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-undo-refused", OF_THE_MOCKUP);
+  answerCommand(page, { command: "deleteOffer", arguments: [WHOLESALER.id], answer: null });
+  answerTheArticle(page, { ...OF_THE_MOCKUP, offers: [DAIRY] });
+  failCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "offer", id: WHOLESALER.id }],
+    refusal: { kind: "deletion_not_undone", message: MESSAGE, data: { reason: "gone" } },
+  });
+
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "annulée" })).toHaveText(
+    "La suppression n'a pas été annulée. Ce dont il dépend a été supprimé depuis.",
+  );
+  await expect(offerLines(page)).toHaveCount(1);
+});
+
+test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is deleted at once, the offers read again, and the banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-deletion", OF_THE_MOCKUP);
@@ -1044,15 +1080,18 @@ test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is dele
   const readAgain = answerTheArticle(page, { ...OF_THE_MOCKUP, offers: [DAIRY] });
 
   await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect.poll(() => deleted.length).toBe(1);
   await expect.poll(() => readAgain.length).toBe(1);
   await expect(offerLines(page)).toHaveCount(1);
   await expect(offerLines(page)).toContainText(["Laiterie exemple"]);
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(deleted).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
-test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an article with other offers is refused once sent, the offer back and the reason said", async ({
+test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an article with other offers is refused at once, the offer back, its banner closed and the reason said", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-preferred", OF_THE_MOCKUP);
@@ -1063,7 +1102,6 @@ test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an arti
   });
 
   await deleteTheOffer(page, "Laiterie exemple, plaque de 1 kg");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
     "L'offre Laiterie exemple, plaque de 1 kg n'a pas été supprimée. L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
@@ -1072,7 +1110,7 @@ test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an arti
   await keepScreen(page);
 });
 
-test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused once sent, the offer back and the recipes said", async ({
+test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused at once, the offer back and the recipes said", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-pinned", OF_THE_MOCKUP);
@@ -1092,8 +1130,8 @@ test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused 
   });
 
   await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
+  await expect(banner(page)).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
     "L'offre Grossiste exemple, carton de 10 kg n'a pas été supprimée. Cette offre ne peut pas être supprimée tant qu'une recette est calculée à son prix : la recette «\u202fTarte exemple\u202f».",
   );
@@ -1285,46 +1323,54 @@ test("CPT-25.21 AC3: an article only its offers use is kept, and the sheet says 
   expect(commandsCalledBy(page)).not.toContain("delete_article");
 });
 
-test("CPT-25.21 AC3: an article nothing uses leaves at once, the banner offering Annuler, and is deleted once the banner closes", async ({
+test("CPT-25.21 AC3: an article nothing uses is deleted at once, the banner offering Annuler, which has the core bring it back from the journal; the banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheButterOfTheMockup(page, "deletion");
   await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
-
-  await menuButton(page).click();
-  await deleteEntry(page).click();
-
-  // Hidden at once, Articles open on its first article; nothing is sent yet.
-  await expect(page).toHaveURL(/\/achats$/u);
-  await expect(banner(page)).toContainText("Article supprimé : Citron vert.");
-  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length - 1);
-  await expect(rowsOfTheTable(page).first()).toHaveText("Beurre doux 82 %");
-  expect(commandsCalledBy(page)).not.toContain("delete_article");
-
-  // "Annuler" brings it back, and sends nothing.
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
-  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length);
-  expect(commandsCalledBy(page)).not.toContain("delete_article");
-
-  // Deleted again, and sent once its banner closes; the list is read again without it.
-  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
-  await menuButton(page).click();
-  await deleteEntry(page).click();
   const deleted = answerCommand(page, {
     command: "deleteArticle",
     arguments: [LIME.id],
     answer: null,
   });
-  listing(page, ARTICLES_OF_THE_MOCKUP.slice(1), countsOf(14, 0));
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "article", id: LIME.id }],
+    answer: null,
+  });
 
-  await expect.poll(() => deleted.length).toBe(1);
-  await expect(page.getByText("14 articles", { exact: true })).toBeVisible();
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+
+  // Hidden and sent at once, Articles open on its first article.
+  await expect(page).toHaveURL(/\/achats$/u);
+  await expect(banner(page)).toContainText("Article supprimé\u202f: Citron vert.");
   await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length - 1);
+  await expect(rowsOfTheTable(page).first()).toHaveText("Beurre doux 82 %");
+  await expect.poll(() => deleted.length).toBe(1);
+
+  // "Annuler" has the core bring it back, and the list is read again with it.
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect.poll(() => undone.length).toBe(1);
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length);
+
+  // Deleted again, and the list is read again without it; the banner closed sends nothing more.
+  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
+  listing(page, ARTICLES_OF_THE_MOCKUP.slice(1), countsOf(14, 0));
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+
+  await expect.poll(() => deleted.length).toBe(2);
+  await expect(page.getByText("14 articles", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(banner(page)).toHaveCount(0);
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length - 1);
+  expect(deleted).toHaveLength(2);
+  expect(undone).toHaveLength(1);
 });
 
-test("CPT-25.21 AC3: a deletion the core refuses once sent brings the article back and says why", async ({
+test("CPT-25.21 AC3: a deletion the core refuses brings the article back, its banner closed, and says why", async ({
   page,
 }) => {
   await openTheArticle(page, "deletion-refused-later", { article: BUTTER });
@@ -1345,8 +1391,7 @@ test("CPT-25.21 AC3: a deletion the core refuses once sent brings the article ba
 
   await menuButton(page).click();
   await deleteEntry(page).click();
-  await expect(banner(page)).toContainText("Article supprimé : Beurre doux 82 %.");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(banner(page)).toHaveCount(0);
 
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
     "L'article « Beurre doux 82 % » n'a pas été supprimé. Cet article ne peut pas être supprimé tant que quelque chose l'utilise : la recette « Tarte exemple ».",
@@ -1888,7 +1933,7 @@ test("Recette rc.5 J: Poids d'un litre ou d'une pièce opens the weights of the 
   await expect(said(page)).toHaveText("Les poids de la variante 70 % sont enregistrés.");
 });
 
-test("Recette rc.5 J, entry 30: a variant deleted leaves at once behind the banner, without a question; one with offers or that recipes ask for comes back once refused, and why is said", async ({
+test("Recette rc.5 J, entry 30: a variant deleted leaves at once, sent without a question; one with offers or that recipes ask for comes back once refused, its banner closed, and why is said", async ({
   page,
 }) => {
   await openTheArticle(page, "variant-deletion-refused", THE_DARK_CHOCOLATE);
@@ -1914,10 +1959,7 @@ test("Recette rc.5 J, entry 30: a variant deleted leaves at once behind the bann
 
   await chooseForTheVariant(page, "50 %", "Supprimer la variante");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(banner(page)).toContainText("Variante supprimée : 50 %.");
-  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(2);
-  expect(commandsCalledBy(page)).not.toContain("delete_variant");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(banner(page)).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
     "La variante « 50 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'une recette la demande : la recette « Tarte exemple ».",
   );
@@ -1925,13 +1967,12 @@ test("Recette rc.5 J, entry 30: a variant deleted leaves at once behind the bann
   await keepScreen(page);
 
   await chooseForTheVariant(page, "70 %", "Supprimer la variante");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
     "La variante « 70 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'elle a des offres : supprime-les d'abord.",
   );
 });
 
-test("Recette rc.5 J: a variant without offer is deleted once its banner closes, and the article is read again", async ({
+test("Recette rc.5 J: a variant without offer is deleted at once behind its banner, and the article is read again; Annuler has the core bring it back from the journal", async ({
   page,
 }) => {
   await openTheArticle(page, "variant-deletion", THE_DARK_CHOCOLATE);
@@ -1945,12 +1986,24 @@ test("Recette rc.5 J: a variant without offer is deleted once its banner closes,
     article: chocolateWith([SIXTY_FOUR, SEVENTY]),
   });
 
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "variant", id: FIFTY.id }],
+    answer: null,
+  });
+
   await chooseForTheVariant(page, "50 %", "Supprimer la variante");
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(banner(page)).toContainText("Variante supprimée\u202f: 50 %.");
 
   await expect.poll(() => deleted.length).toBe(1);
   await expect.poll(() => readAgain.length).toBe(1);
   await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 2");
+
+  answerTheArticle(page, THE_DARK_CHOCOLATE);
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 3");
+  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(3);
+  expect(undone).toHaveLength(1);
 });
 
 test("Recette rc.5 J: Ajouter une offre of a variant without offer adds the offer to that variant", async ({

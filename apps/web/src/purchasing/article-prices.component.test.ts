@@ -571,7 +571,7 @@ test("CPT-06.8 AC3: a price corrected after it was removed elsewhere leaves the 
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
 });
 
-test("CPT-06.8, rc5 entry 30: a removal refused once sent brings the price back and says why, and prices that cannot be read again are said in the panel", async ({
+test("CPT-06.8, rc5 entry 30: a removal refused brings the price back, its banner closed, and says why, and prices that cannot be read again are said in the panel", async ({
   page,
 }) => {
   await openThePrices(page, "notices", OF_THE_MOCKUP);
@@ -585,10 +585,8 @@ test("CPT-06.8, rc5 entry 30: a removal refused once sent brings the price back 
   await opened(page, "8,95 € le 4 sept. 2026")
     .getByRole("button", { name: "Supprimer ce prix" })
     .click();
-  // Two prices left behind the banner: no curve.
-  await expect(curve(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
+  await expect(page.getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
     "Le prix du 4 sept. 2026 n'a pas été supprimé. La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
   );
@@ -695,7 +693,7 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
   await expect(dateField(page)).toHaveValue("1 déc. 2026");
 });
 
-test("CPT-06.8 AC3, rc5 entry 30: the current price removed from its point leaves the curve at once behind the banner, without a question; once the banner closes the earlier one is current and the offers follow", async ({
+test("CPT-06.8 AC3, rc5 entry 30: the current price removed from its point leaves the curve at once behind the banner, without a question, removed by the core at once: the earlier one is current and the offers follow; Annuler has the core bring it back from the journal", async ({
   page,
 }) => {
   await openThePrices(page, "removed", OF_THE_MOCKUP);
@@ -703,6 +701,11 @@ test("CPT-06.8 AC3, rc5 entry 30: the current price removed from its point leave
   const removed = answerCommand(page, {
     command: "removePurchasePrice",
     arguments: [ofNovember.id],
+    answer: null,
+  });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "purchase_price", id: ofNovember.id }],
     answer: null,
   });
   answerThePrices(
@@ -719,19 +722,24 @@ test("CPT-06.8 AC3, rc5 entry 30: the current price removed from its point leave
   await expect(page.getByRole("status").filter({ hasText: "Annuler" })).toContainText(
     "Prix du 12 nov. 2026 supprimé.",
   );
-  // Two prices left behind the banner, neither current until the core says it: no curve.
-  await expect(curve(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
-  expect(removed).toHaveLength(0);
-  await keepScreen(page);
-
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect.poll(() => removed.length).toBe(1);
+  // Two prices left, the earlier one current as the core says it: no curve.
+  await expect(curve(page)).toHaveCount(0);
   await expect(panel(page).locator(".article-prices-change")).toHaveText(
     "▲ +0,15 € (+1,7 %)depuis le 2 oct., avant 8,95 € / kg",
   );
   await expect(currentPrice(page)).toHaveText("9,10\u00a0€");
   expect(offersRead).toHaveLength(1);
+  await keepScreen(page);
+
+  answerTheArticle(page, OF_THE_MOCKUP);
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+
+  await expect(curve(page)).toBeVisible();
+  await expect(currentPrice(page)).toHaveText("9,40\u00a0€");
+  expect(undone).toHaveLength(1);
+  expect(removed).toHaveLength(1);
 });
 
 test("CPT-23.12: a point opened closes on Escape, the focus back on the point", async ({

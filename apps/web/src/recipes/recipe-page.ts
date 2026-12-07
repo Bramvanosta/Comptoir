@@ -258,5 +258,6 @@ export function useRecipePage(id: string) {
     keepTheComponent,
     keepTheAddedComponent,
     forgetTheComponent,
+    readTheRecipeAgain,
   };
 }

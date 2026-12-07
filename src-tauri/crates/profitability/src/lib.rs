@@ -134,6 +134,10 @@ pub use application::sales::{
     StopSellingRequest, change_selling_price, read_channels_of_product, read_products_of_channel,
     sell_product, sell_product_with_its_packaging, stop_selling,
 };
+pub use application::undo_deletion::{
+    DeletedProfitabilityObject, UndoProfitabilityDeletionPorts, UndoProfitabilityDeletionRequest,
+    undo_profitability_deletion,
+};
 pub use application::vat_rates::{
     RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,
     read_product_vat_rate, read_vat_rate_choices, remove_product_vat_rate, set_product_vat_rate,

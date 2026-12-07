@@ -12,6 +12,7 @@ mod categories;
 mod channels;
 mod component_proposals;
 mod costs;
+mod deletions;
 mod error;
 mod exact;
 mod exports;
@@ -76,6 +77,7 @@ pub use costs::{
     PricedIngredientLine, PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts,
     ShareOfALine,
 };
+pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason};
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exact::{
     ExactAppliance, ExactAppliances, ExactChannel, ExactChannelOfAProduct, ExactDatedAmount,

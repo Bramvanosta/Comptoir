@@ -13,8 +13,8 @@ export type SaleStopping = { readonly saleId: string; readonly channelId: string
  * figure and sentence written by the core, with the labour the station prefers: asked once the
  * preferences are read, then again each time the labour changes, what the page holds changes
  * (`revision`, as the full cost reads it), a sale is taken off or comes back, a removal is sent,
- * or the database changes. A sale waiting for its banner is read as stopped, so that its card is
- * empty and the toolbar counts one channel less. A read for an earlier change that arrives after
+ * or the database changes. A sale being stopped is read as stopped, so that its card is empty and
+ * the toolbar counts one channel less before the core answered. A read for an earlier change that arrives after
  * a later one is dropped; one that fails keeps what was shown.
  */
 export function useRecipeChannels(id: string, revision: string) {

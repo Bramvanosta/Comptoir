@@ -4,3 +4,4 @@ pub mod change_entry;
 pub mod journaled;
 pub mod object_naming;
 pub mod station;
+pub mod undo;

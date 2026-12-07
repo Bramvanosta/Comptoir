@@ -11,6 +11,10 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
+    DeletionOf, deletion_of, undo_profitability_deletion_inner, undo_purchasing_deletion_inner,
+    undo_recipes_deletion_inner,
+};
+use crate::commands::{
     DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
     add_offer_inner, add_purchase_price_inner, add_step_on_its_page_inner,
     cancel_photo_reading_inner, change_article_on_its_page_inner, change_category_inner,
@@ -175,6 +179,19 @@ routes! { shell;
         answer(change_supplier_inner(&shell.purchasing.ports().await, id, change).await)
     };
     "delete_supplier" (id) => answer(delete_supplier_inner(&shell.purchasing.ports().await, id).await);
+    "undo_deletion" (deletion) => {
+        answer(match deletion_of(deletion) {
+            DeletionOf::Purchasing(object) => {
+                undo_purchasing_deletion_inner(&shell.purchasing.ports().await, object).await
+            }
+            DeletionOf::Recipes(object) => {
+                undo_recipes_deletion_inner(&shell.recipes.ports(), object).await
+            }
+            DeletionOf::Profitability(object) => {
+                undo_profitability_deletion_inner(&shell.venue.ports().await, object).await
+            }
+        })
+    };
     "list_offers_of_article" (article_id) => {
         answer(list_shown_offers_of_article_inner(&shell.purchasing.ports().await, article_id).await)
     };

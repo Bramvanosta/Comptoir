@@ -104,6 +104,10 @@ pub use application::step_appliances::{
     link_steps_in_a_unit, link_steps_to_appliance, list_names_without_an_appliance,
     read_steps_with_an_appliance,
 };
+pub use application::undo_deletion::{
+    DeletedRecipesObject, UndoRecipesDeletionPorts, UndoRecipesDeletionRequest,
+    undo_recipes_deletion,
+};
 pub use domain::appliance::{Appliance, ApplianceId};
 pub use domain::category::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryDescription, CategoryField,
@@ -129,7 +133,7 @@ pub use domain::recipe::{
     NestedRecipeAddition, Recipe, RecipeChange, RecipeChanging, RecipeDescription, RecipeField,
     RecipeId, RecipeOutcome, RecipeWithComponentsOutcome, StepAddition, StepChanged,
     StepChangedOutcome, StepMoving, StepMovingOutcome, StepRemoving, StepRemovingOutcome,
-    YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
+    StepRestoring, YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
 };
 pub use domain::recipe_draft::{
     CategoryNamed, DraftAppliance, DraftCategory, DraftContent, DraftLine, DraftStep, DraftYield,

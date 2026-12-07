@@ -45,6 +45,8 @@ export const commands = {
 	changeSupplier: (id: string, change: SupplierChange, options?: InvokeOptions) => typedError<Supplier, ErrorDto>(__TAURI_INVOKE("change_supplier", { id, change }, options)),
 	/**  Deletes a supplier that has no offer. */
 	deleteSupplier: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_supplier", { id }, options)),
+	/**  Brings back what a deletion removed, from the change journal. */
+	undoDeletion: (deletion: DeletionToUndo, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_deletion", { deletion }, options)),
 	/**  The offers of an article as its page shows them, each value written. */
 	listOffersOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownOffers, ErrorDto>(__TAURI_INVOKE("list_offers_of_article", { articleId }, options)),
 	/**  Adds an offer to an article. */
@@ -895,6 +897,22 @@ export type DatedPriceOnItsPage = {
 	daysOld: number,
 };
 
+/**  What kind of thing a deletion to undo removed: what a screen deletes behind its banner. */
+export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "supplier" | "recipe" | "component" | "step" | "fixed_charge" | 
+/**  The sale of a product on a channel, which stopping selling it removed. */
+"sale";
+
+/**  The reason of a refused undo, which the screen says. */
+export type DeletionNotUndone = {
+	reason: UndoReason,
+};
+
+/**  The deletion "Annuler" undoes: the kind of what it removed and its identifier. */
+export type DeletionToUndo = {
+	kind: DeletedKind,
+	id: string,
+};
+
 /**
  *  How the unit price of an offer compares with the one of the preferred offer: less, more, or the
  *  same once its difference is written to one decimal.
@@ -1050,6 +1068,8 @@ export type ErrorDto =
 { kind: "invalid_input"; message: string; data: InvalidInput } | 
 /**  No article has the identifier. */
 { kind: "unknown_article"; message: string } | 
+/**  The deletion was not undone, for the reason its data gives: what it removed stays deleted. */
+{ kind: "deletion_not_undone"; message: string; data: DeletionNotUndone } | 
 /**  Another article has the name, whatever the case of its letters. */
 { kind: "article_name_already_used"; message: string; data: ArticleNameAlreadyUsed } | 
 /**  Something uses the article: it is kept. */
@@ -3486,6 +3506,13 @@ export type TypedStepChange = {
 	applianceTime?: string,
 	restingTime?: string,
 };
+
+/**
+ *  Why the undo of a deletion is refused: nothing to undo (it is back already), its name taken
+ *  since, what it belongs to or names gone since, its place taken since, or an entry of the
+ *  journal that does not hold what it needs.
+ */
+export type UndoReason = "nothing_to_undo" | "name_taken" | "gone" | "place_taken" | "unreadable";
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";

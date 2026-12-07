@@ -5,6 +5,7 @@ import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { useInTurn } from "./category-writes.ts";
 import type { Recipe } from "./recipe-page.ts";
 
@@ -206,7 +207,7 @@ export function useRecipeSteps(recipe: Recipe) {
   }
 
   /**
-   * Sends the removal of a step its banner kept: the steps the core answered are kept, numbered as
+   * Sends the removal of a step at once: the steps the core answered are kept, numbered as
    * it wrote them, then the recipe is read again for the totals. A step the core no longer has is
    * removed all the same; otherwise, says why the removal did not go through.
    */
@@ -227,6 +228,20 @@ export function useRecipeSteps(recipe: Recipe) {
     });
   }
 
+  /**
+   * Brings back a step removed, from the change journal, at its place, then reads the recipe again
+   * for the steps as the core numbers them and the totals; says why it could not come back, if so.
+   */
+  function bringBack(step: Step): Promise<string | undefined> {
+    return inTurn(async () => {
+      const said = await undoneOrSaid(t, { kind: "step", id: step.id });
+      if (said === undefined && isDrawn.current) {
+        await readAgain();
+      }
+      return said;
+    });
+  }
+
   return {
     steps: steps.filter(({ id }) => !isHidden(id)),
     totals,
@@ -238,5 +253,6 @@ export function useRecipeSteps(recipe: Recipe) {
     change,
     move,
     remove,
+    bringBack,
   };
 }

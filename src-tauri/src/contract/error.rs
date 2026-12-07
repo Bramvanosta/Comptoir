@@ -4,6 +4,7 @@ use specta::Type;
 use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::ChannelsNamed;
+use super::deletions::DeletionNotUndone;
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
@@ -25,6 +26,11 @@ pub enum ErrorDto {
     InvalidInput { message: String, data: InvalidInput },
     /// No article has the identifier.
     UnknownArticle { message: String },
+    /// The deletion was not undone, for the reason its data gives: what it removed stays deleted.
+    DeletionNotUndone {
+        message: String,
+        data: DeletionNotUndone,
+    },
     /// Another article has the name, whatever the case of its letters.
     ArticleNameAlreadyUsed {
         message: String,

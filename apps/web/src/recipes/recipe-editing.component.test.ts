@@ -13,6 +13,7 @@ import {
   answerCommand,
   answerCommandOnceReleased,
   answerEveryCall,
+  commandsCalledBy,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -1186,7 +1187,7 @@ test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the
   );
 });
 
-test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the heading of the components, and once its banner is closed the removal is sent and the recipe and the cost are read again", async ({
+test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the heading of the components, and sends its removal at once, the recipe and the cost read again; its banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheFullTart(page, "removed");
@@ -1197,15 +1198,16 @@ test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the 
 
   await expect(lines(page)).toHaveCount(4);
   await expect(lineOf(page, "Meringue italienne")).toHaveCount(0);
-  // The count stays the core's until the removal is sent.
-  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeFocused();
-  expect(removed).toHaveLength(0);
-
-  await page.getByRole("button", { name: "Fermer" }).click();
+  // The count is the core's, read again once it answered the removal.
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toBeFocused();
   await expect.poll(() => costs.length).toBe(1);
-  await expect(page.getByRole("heading", { level: 2, name: "Composants 4" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 4" })).toBeFocused();
   // Answered only for the line of the meringue, of the tart.
   expect(removed).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  expect(removed).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
 test("CPT-07.6 AC2, CPT-07.12: the focus goes back to the heading of the components when the banner that had it closes, before the cost is read again", async ({
@@ -1227,14 +1229,14 @@ test("CPT-07.6 AC2, CPT-07.12: the focus goes back to the heading of the compone
   costs.release();
 });
 
-test("CPT-07.6 AC2, CPT-07.12: a removal that does not reach the core brings its line back at its place, and says why where the banner was", async ({
+test("CPT-07.6 AC2, CPT-07.12: a removal that does not reach the core brings its line back at its place, closes its banner, and says why where it was", async ({
   page,
 }) => {
   await openTheFullTart(page, "removal-unreachable");
   failToReachCommand(page, { command: "removeComponent", arguments: [TART_ID, BUTTER_LINE.id] });
 
   await page.getByRole("button", { name: "Retirer Beurre doux de la recette" }).click();
-  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
 
   await expect(page.getByRole("alert").filter({ hasText: "Beurre doux" })).toHaveText(
     "Le composant «\u202fBeurre doux\u202f» n'a pas été retiré. Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.",

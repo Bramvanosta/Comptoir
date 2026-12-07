@@ -22,6 +22,7 @@
 mod appliances;
 mod channels;
 mod data_watch;
+mod deletion_reading;
 mod export;
 mod fixed_charges;
 mod held;

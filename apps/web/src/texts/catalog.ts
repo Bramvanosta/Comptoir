@@ -52,10 +52,22 @@ export const catalog = {
     groups: "Groupes d'icônes",
     nothingFound: "Aucune icône ne correspond.",
   },
-  // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).
+  // The banner of a removal, written at once, whose "Annuler" brings the thing back from the
+  // change journal (CPT-07.12, decisions.md, "A deletion written at once, undone from the
+  // journal"), and what is said when it could not come back.
   removal: {
     undo: "Annuler",
     close: "Fermer",
+    notBack: "La suppression n'a pas été annulée. {{why}}",
+    whyNotBack: {
+      nothing_to_undo: "C'est déjà revenu.",
+      name_taken: "Son nom a été pris depuis.",
+      gone: "Ce dont il dépend a été supprimé depuis.",
+      place_taken: "Sa place a été prise depuis.",
+      unreadable: "Le journal des modifications ne permet pas de le rétablir.",
+    },
+    unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+    failed: "Ce n'est pas de ton fait.",
   },
   listing: {
     retry: "Réessayer",

@@ -176,7 +176,7 @@ test("CPT-25.27 AC3: Changer de catégorie moves the recipe and reads the list a
   await checkScreen(page);
 });
 
-test("CPT-25.27 AC3: Supprimer hides the card behind the banner of its deletion", async ({
+test("CPT-25.27 AC3: Supprimer hides the card behind the banner of its deletion, sent at once", async ({
   page,
 }) => {
   await rightClickTheTart(page, "right-click-delete");
@@ -185,8 +185,14 @@ test("CPT-25.27 AC3: Supprimer hides the card behind the banner of its deletion"
     arguments: [TART_ID],
     answer: { uses: [], usesShown: "" },
   });
+  const deleted = answerCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    answer: null,
+  });
 
   await chooseInTheMenu(page, "recipe-card:delete");
+  await expect.poll(() => deleted.length).toBe(1);
 
   await expect(page.getByRole("status").filter({ hasText: "Annuler" })).toContainText(
     `Recette supprimée : ${TART_NAME}.`,

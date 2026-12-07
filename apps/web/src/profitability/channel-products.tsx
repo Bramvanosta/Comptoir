@@ -27,6 +27,7 @@ import type {
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import {
   PackagingChoiceOf,
   PriceInPlace,
@@ -135,9 +136,10 @@ function rowOf(
 }
 
 /**
- * The taking off of a product emptied of its price (Q-1105): its row hidden at once and the banner
- * "Retiré de Marché : Flan vanille." (an example), which brings it back with "Annuler" and sends
- * it once closed, as a removal waiting for its banner is (CPT-07.12, CPT-25.17).
+ * The taking off of a product emptied of its price (Q-1105): sent at once, its row hidden and the
+ * banner "Retiré de Marché : Flan vanille." (an example), whose "Annuler" brings it back from the
+ * change journal, as every removal (decisions.md, "A deletion written at once, undone from the
+ * journal").
  */
 function useTakingOff(
   channel: ShownChannel,
@@ -173,6 +175,7 @@ function useTakingOff(
           ),
         });
       },
+      undo: () => undoneOrSaid(t, { kind: "sale", id: sold.saleId }),
       focusWhenBack: () => focusThePrice(t("profitability.channels.priceOf", { name: sold.name })),
       focusWhenSent: focusTheSearch,
     });

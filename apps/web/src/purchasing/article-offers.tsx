@@ -3,9 +3,11 @@ import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
+import type { DeletionToUndo } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import type { Article, Offer, Variant } from "./article-page.ts";
 import { NewVariant, VariantAddition, VariantHead } from "./article-variants.tsx";
 import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
@@ -154,8 +156,8 @@ export function ArticleOffers({
   }
 
   /**
-   * Hides the variant at once behind the banner that brings it back, as an offer; the deletion is
-   * sent once the banner closes, and a variant the core keeps shows again with why.
+   * Deletes the variant at once behind the banner that brings it back, as an offer; a variant the
+   * core keeps shows again with why.
    */
   function removeTheVariant(variant: Variant): void {
     setRefusal(undefined);
@@ -179,9 +181,22 @@ export function ArticleOffers({
         }
         return undefined;
       },
+      undo: () => broughtBack({ kind: "variant", id: variant.id }),
       focusWhenBack: () => heads.current.get(variant.id)?.focus(),
     });
     heading.current?.focus();
+  }
+
+  /**
+   * Undoes the deletion of an offer or of a variant, and reads the offers and the variants again
+   * once it is back, so that the focus finds it.
+   */
+  async function broughtBack(deletion: DeletionToUndo): Promise<string | undefined> {
+    const said = await undoneOrSaid(t, deletion);
+    if (said === undefined && isDrawn.current) {
+      await onChanged();
+    }
+    return said;
   }
 
   /** Closes the form of a new offer, and says the offer added. */
@@ -256,9 +271,9 @@ export function ArticleOffers({
   }
 
   /**
-   * Hides the offer at once behind the banner that brings it back, as the deletion of an article
-   * (decisions.md, "Every deletion behind its banner"); the deletion is sent once the banner
-   * closes, and an offer the core keeps shows again with why under the banner.
+   * Deletes the offer at once behind the banner that brings it back, as the deletion of an article
+   * (decisions.md, "A deletion written at once, undone from the journal"); an offer the core keeps
+   * shows again with why under the banner.
    */
   function remove(offer: Offer): void {
     setRefusal(undefined);
@@ -280,6 +295,7 @@ export function ArticleOffers({
         }
         return undefined;
       },
+      undo: () => broughtBack({ kind: "offer", id: offer.id }),
       focusWhenBack: () => lines.current.get(offer.id)?.focus(),
     });
     heading.current?.focus();

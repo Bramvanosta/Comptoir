@@ -5,6 +5,7 @@ import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { PageStatus, ReadAgain } from "./article-page.ts";
 import type { AddedPrice, OfferPrices, OfferPricesState, PurchasePrice } from "./offer-prices.ts";
 import { amountRefusal } from "./price-addition-form.tsx";
@@ -141,10 +142,10 @@ export function usePriceChanges({
   }
 
   /**
-   * Hides the price at once behind the banner that brings it back, as the deletion of an article
-   * (decisions.md, "Every deletion behind its banner"), the focus on the heading of the panel, its
-   * point gone; the removal is sent once the banner closes, in turn with the other changes, and a
-   * price the core keeps shows again with why under the banner.
+   * Removes the price at once behind the banner that brings it back, as the deletion of an article
+   * (decisions.md, "A deletion written at once, undone from the journal"), the focus on the heading
+   * of the panel, its point gone; the removal and its undo are sent in turn with the other
+   * changes, and a price the core keeps shows again with why under the banner.
    */
   function remove(price: PurchasePrice): void {
     setNotice(undefined);
@@ -166,6 +167,14 @@ export function usePriceChanges({
             await afterChange(() => undefined);
           }
           return undefined;
+        }),
+      undo: () =>
+        inTurn(async () => {
+          const said = await undoneOrSaid(t, { kind: "purchase_price", id: price.id });
+          if (said === undefined && isDrawn.current) {
+            await afterChange(() => undefined);
+          }
+          return said;
         }),
     });
     setRemovals((count) => count + 1);

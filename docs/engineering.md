@@ -78,7 +78,14 @@ by the owning context), its identifier, the action (`created`, `changed`, `delet
 fields changed with their JSON values before and after; the domain refuses a change that names no
 field, values that do not fit the action, a text empty, too long or holding a control or format
 character, and a value nested deeper than 32 levels, with a message that never repeats a value.
-The order of two entries is their `recording_number`, which SQLite numbers at the insertion. The
+The order of two entries is their `recording_number`, which SQLite numbers at the insertion. A
+deletion is undone from the journal (`undo_deletion`, decisions.md, "A deletion written at once,
+undone from the journal"): the port `DeletionReading` of the journal reads the unit of the last
+deletion of an object, the entries that share its time, its station and its actor with
+consecutive recording numbers (`UnitOfADeletion`), and each context writes back what its values
+before hold, with the same identifiers, in a unit of its own that journals each row as created;
+what holds since is refused with an `UndoOutcome` (`nothing_to_undo`, `name_taken`, `gone`,
+`place_taken`, `unreadable`). The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
 emptying and a replacement, which stops a bug and a careless hand, not whoever holds the file. Who
 may erase an entry, and how long entries are kept, is an open question
@@ -2149,7 +2156,7 @@ Since CPT-23.14 the field that proposes (`ProposalField` of `packages/ui`) is a 
 
 Since CPT-06.20 Purchasing has no TypeScript: `packages/purchasing`, the server's routes of the articles, suppliers, offers and prices with their schemas and tests, and the error codes only they answered are removed, and the rules of Purchasing sit under "Core", written for the crate `comptoir-purchasing`, its SQLite tables and the commands. Until CPT-05.9 a server test whose cases crossed into a removed context recorded its entries directly in the journal, and a type the window used after its context left TypeScript came from `bindings.ts`, never from the contract of the HTTP client; the fictional context of the architecture fixtures is `orders`.
 
-Since CPT-07.12 every removal of the window goes through `usePendingRemovals`, held by one `PendingRemovalsProvider` above every route: it hides the thing by its id behind a banner without a time, sends it once when the banner closes, when another removal replaces it or when its page is left, never on quit, and Annuler brings it back with nothing sent. A failure to send is said where the banner was, and a list reads itself again once a removal is sent. A write that must see the removal first, as Dupliquer does, awaits `flush()`. A screen only hides what is pending; the counts, numbers and costs stay the core's until it is sent. A `Banner` without a time takes no clock, and a moved step is judged on the steps shown, mapped back to the core's position.
+Since CPT-07.12 every removal of the window goes through `usePendingRemovals`, held by one `PendingRemovalsProvider` above every route: it hides the thing by its id behind a banner without a time. Since the acceptance of 0.2.0-rc.1 (decisions.md, "A deletion written at once, undone from the journal") a `Removal` is sent at once (`send`), and Annuler sends its `undo`, which asks the core for `undo_deletion` (`undoneOrSaid` of `removal/undo-deletion.ts`) and reads again what came back before it answers; closing the banner, another removal or leaving the page sends nothing. What is removed stays hidden while the core has not answered, and while it is removed; it shows again once the core refused the removal or brought it back. A failure of either is said where the banner was, and a list reads itself again once the core answered a removal or an undo (`sentCount`, `useReadAfterARemoval`). What came back takes the focus once it is drawn (`focusWhenBack`), tried each frame for a moment, since a list reads itself again after the undo. A write that must see the removals and the undos first, as Dupliquer does, awaits `flush()`. A screen only hides what is pending; the counts, numbers and costs stay the core's until it answered. A `Banner` without a time takes no clock, and a moved step is judged on the steps shown, mapped back to the core's position.
 
 Since CPT-23.15 `apps/web` names nothing of `@comptoir/kernel`, in its manifest or in any file of production or of test, journeys included: `pnpm check:scripts` refuses such a line (`named @comptoir/kernel`), reading the files git holds or would add. The screens' clock was the application's own until CPT-05.9 removed it with its last use; test builders write ratios as the core answers them, in lowest terms (`aRatio`, `aQuantity`), never parsed, and `main.tsx` starts from a function, without a top-level await. The allowlist of the scripts is empty; CPT-23.18 removes it.
 
