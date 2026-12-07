@@ -1,7 +1,8 @@
-//! Purchasing and Recipes in memory, composed into the ports of the costs as the application
-//! composes them on SQLite (`CostsPorts`): the articles, the suppliers, the offers and their prices
-//! kept by Purchasing, the recipes by Recipes, each article told to Recipes as it reads it from
-//! Purchasing, and today at the venue. And the example data set kept that way, and a port of the
+//! Purchasing, Recipes and the appliances of Profitability in memory, composed into the ports of the
+//! costs as the application composes them on SQLite (`CostsPorts`): the articles, the suppliers,
+//! the offers and their prices kept by Purchasing, the recipes by Recipes, each article told to
+//! Recipes as it reads it from Purchasing, the appliances of the venue their steps use, and today
+//! at the venue. And the example data set kept that way, and a port of the
 //! stores that counts the reads asked of it (`Counted`).
 
 use std::cell::Cell;
@@ -15,6 +16,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{CalendarDay, Name};
 use comptoir_lib::profitability::CostsPorts;
+use comptoir_profitability::Appliance;
+use comptoir_profitability::testing::InMemoryAppliances;
 use comptoir_purchasing::testing::{
     InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer,
 };
@@ -29,12 +32,13 @@ use comptoir_recipes::{
 };
 use uuid::Uuid;
 
-/// What Purchasing and Recipes keep, before they are read.
+/// What Purchasing, Recipes and the appliances of the venue keep, before they are read.
 #[derive(Default)]
 pub struct Kept {
     purchasing: InMemoryPurchasing,
     recipes: InMemoryRecipes,
     ingredients: InMemoryIngredients,
+    appliances: Vec<Appliance>,
 }
 
 /// An article of Purchasing as Recipes reads it.
@@ -89,6 +93,12 @@ impl Kept {
         self
     }
 
+    /// An appliance of the venue, kept by Profitability, which a step may use.
+    pub fn holding_appliance(mut self, appliance: Appliance) -> Self {
+        self.appliances.push(appliance);
+        self
+    }
+
     /// What is kept, read on a day at the venue (`2026-11-30`), at noon in UTC, one hour behind it.
     pub fn on(self, day: &str) -> Station {
         let recorder = || {
@@ -102,21 +112,26 @@ impl Kept {
             purchasing: InMemoryWriteUnit::new(self.purchasing, recorder()),
             recipes: InMemoryWriteUnit::new(self.recipes, recorder()),
             ingredients: self.ingredients,
+            appliances: InMemoryWriteUnit::new(
+                InMemoryAppliances::holding(&self.appliances),
+                recorder(),
+            ),
             station_time: FixedStationTime::at(time(&format!("{day}T12:00:00Z")), 1),
         }
     }
 }
 
-/// Purchasing and Recipes in memory on a day at the venue.
+/// Purchasing, Recipes and the appliances of the venue in memory on a day at the venue.
 pub struct Station {
     pub purchasing: InMemoryWriteUnit<InMemoryPurchasing>,
     pub recipes: InMemoryWriteUnit<InMemoryRecipes>,
     pub ingredients: InMemoryIngredients,
+    pub appliances: InMemoryWriteUnit<InMemoryAppliances>,
     pub station_time: FixedStationTime,
 }
 
 impl Station {
-    /// The ports of the costs, as `CostsPorts::of` composes them from those of the two contexts.
+    /// The ports of the costs, as `CostsPorts::of` composes them from those of the contexts.
     pub fn ports(
         &self,
     ) -> CostsPorts<
@@ -124,12 +139,14 @@ impl Station {
         InMemoryWriteUnit<InMemoryPurchasing>,
         InMemoryWriteUnit<InMemoryRecipes>,
         InMemoryIngredients,
+        InMemoryWriteUnit<InMemoryAppliances>,
     > {
         CostsPorts {
             purchasing: &self.purchasing,
             station_time: &self.station_time,
             recipes: &self.recipes,
             ingredient_reading: &self.ingredients,
+            appliances: &self.appliances,
         }
     }
 }

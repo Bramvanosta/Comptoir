@@ -12,7 +12,7 @@ use comptoir_kernel::{
     shown_per_reference_unit, shown_unit_price_amount,
 };
 use comptoir_profitability::{
-    MaterialCost, MissingItemReason, RecipeCostPorts, RecipeId, list_recipe_costs,
+    ApplianceReading, MaterialCost, MissingItemReason, RecipeCostPorts, RecipeId, list_recipe_costs,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{
@@ -51,14 +51,15 @@ struct Line<'a> {
 /// The lines of the list kept by the filter, in the order of the categories then the recipes in
 /// none, each line's recipes in the order of French, a line kept only with a recipe; the number of
 /// every recipe and of those to complete, and the chips, whatever the filter keeps.
-pub async fn list_shown_recipes_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn list_shown_recipes_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     filter: RecipeFilter,
 ) -> Result<ShownRecipes, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let read = read_the_list(ports).await?;
@@ -67,13 +68,14 @@ where
 
 /// Each category, in its order, with the number of its recipes written, none left out; and the
 /// number of the recipes whose cost is incomplete written, `0` for none: what the sidebar counts.
-pub async fn recipes_counted_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn recipes_counted_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
 ) -> Result<RecipesInTheSidebar, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let read = read_the_list(ports).await?;
@@ -120,11 +122,14 @@ impl ListRead {
     }
 }
 
-async fn read_the_list<P, R, I, E>(ports: &CostsPorts<'_, P, R, I>) -> Result<ListRead, ErrorDto>
+async fn read_the_list<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
+) -> Result<ListRead, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let by_category = list_recipes_by_category(ListRecipesByCategoryPorts {
@@ -315,13 +320,14 @@ pub struct EveryRecipe {
 }
 
 /// Every category with its recipes counted and every recipe, read as the list reads them.
-pub async fn every_recipe_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn every_recipe_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
 ) -> Result<EveryRecipe, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let read = read_the_list(ports).await?;

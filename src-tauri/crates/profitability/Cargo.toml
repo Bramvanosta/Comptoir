@@ -6,7 +6,8 @@
 # hourly rate and the production hours, dated, and the use cases that write and read them through
 # their port; the hourly cost of the workshop on a day, and the use case that reads it through the
 # ports of the charges and the settings; the working time of a recipe with what its bases bring,
-# and its labour cost at the target hourly rate. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# and its labour cost at the target hourly rate; the energy of a recipe with what its bases bring,
+# and its cost at the price of the kWh. Pure: no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.

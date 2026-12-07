@@ -11,18 +11,19 @@ use std::sync::Arc;
 use comptoir_kernel::{Amount, Duration, Ratio};
 
 use super::RecipeId;
-use super::appliance::ApplianceId;
+use super::appliance::Appliance;
 use super::material_cost::{ComponentToCost, CostFault, NestedRecipeToCost, RecipeToCost};
 use super::work_settings::{MissingWorkSetting, TargetHourlyRate};
 
 /// The minutes of an hour, which a rate is given for.
 const MINUTES_IN_AN_HOUR: i32 = 60;
 
-/// The appliance of a step, as Recipes holds it: an appliance of the venue by its identifier, or a
-/// name that matches none (a name without an appliance).
+/// The appliance of a step, as Recipes holds it: an appliance of the venue, with its power and its
+/// utilisation as Profitability keeps them, or a name that matches none (a name without an
+/// appliance).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApplianceOfAStepToCost {
-    Appliance(ApplianceId),
+    Appliance(Appliance),
     NameWithoutAnAppliance(String),
 }
 
@@ -117,7 +118,7 @@ impl WorkingTime {
 
 /// What the share of the batch of a nested recipe is: the quantity used, in the unit of the yield,
 /// over the yield.
-fn share_of_the_batch(
+pub(super) fn share_of_the_batch(
     recipe: &RecipeToCost,
     component: &NestedRecipeToCost,
     nested: &RecipeToCost,
