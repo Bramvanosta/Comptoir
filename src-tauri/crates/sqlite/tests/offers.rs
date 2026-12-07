@@ -11,7 +11,7 @@ use comptoir_journal::testing::TheseIds;
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::contract::{an_example_write, example_id};
-use comptoir_purchasing::testing::{a_supplier, an_article, an_offer, day};
+use comptoir_purchasing::testing::{InMemoryArticleSales, a_supplier, an_article, an_offer, day};
 use comptoir_purchasing::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleId, ArticleRepository, ArticleUse,
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteSupplierOutcome,
@@ -94,6 +94,7 @@ async fn delete_the_article_through<U: WriteUnit<Stores = SqliteStores, Error = 
     let ports = DeleteArticlePorts {
         writes,
         uses: &OffersUseAnArticle,
+        sales: &InMemoryArticleSales::default(),
     };
     let request = DeleteArticleRequest {
         id: uuid(ARTICLE).into(),

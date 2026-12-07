@@ -31,7 +31,13 @@
 //! way of selling: a name, and its default VAT rate, its flat amount per piece excluding tax and
 //! its target margin rate, each none until it is typed, the default rate not used at a venue not
 //! subject to VAT; created by their name, changed through their use cases, read in the order they
-//! were created, never deleted in M2, each write journaled as `channel`.
+//! were created, never deleted in M2, each write journaled as `channel`. The sales: a product, a
+//! recipe whose yield is a number of pieces or an article dosed in pieces that is not packaging,
+//! sold on a channel at a price including tax, with its VAT rate of its own and its packaging
+//! there; sold, its price changed and taken off a channel through their use cases, each write
+//! journaled as `sale` or `sale-packaging`, and the products of a channel and the channels of a
+//! product read through their ports; a recipe and an article read through a port of the products
+//! to sell, which the app crate composes from Recipes and Purchasing.
 
 mod application;
 mod domain;
@@ -75,6 +81,15 @@ pub use application::recipe_costs::{
     list_recipe_costs, read_recipe_cost, unknown_recipe_to_cost_message,
 };
 
+pub use application::sale_ports::{
+    ProductToSellReading, ProductsToSell, SaleAddition, SaleReading, SaleRepository,
+};
+pub use application::sales::{
+    ChangeSellingPriceRequest, ChannelOfAProduct, ChannelsOfProductPorts, ProductOnAChannel,
+    ProductsOfChannelPorts, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, SalePorts,
+    SellProductPorts, SellProductRequest, StopSellingRequest, change_selling_price,
+    read_channels_of_product, read_products_of_channel, sell_product, stop_selling,
+};
 pub use application::venue::{
     ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, JOURNALED_VENUE, MakeVenuePorts,
     MakeVenueRequest, NO_VENUE_MESSAGE, VENUE_OBJECT_KIND, VenueMaking, change_the_venue,
@@ -128,6 +143,12 @@ pub use domain::material_cost::{
     ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, DatedPrice, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,
     NoUnitPriceReason, OfferToCost, PricedCost, RecipeToCost, VariantToCost, material_costs_of,
+};
+pub use domain::sale::{
+    ALREADY_SOLD_MESSAGE, ArticleToSell, ArticleTypeToSell, DOSED_IN_PIECES_MESSAGE,
+    PACKAGING_MESSAGE, PACKAGING_QUANTITY_MESSAGE, PRICE_MESSAGE, PRODUCT_VAT_RATE_MESSAGE,
+    Packaging, PackagingId, Product, ProductToSell, RecipeToSell, Sale, SaleDescription, SaleField,
+    SaleId, SaleOutcome, YIELD_IN_PIECES_MESSAGE, not_sold_message, unknown_product_message,
 };
 pub use domain::venue::{
     SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue, VenueChange, VenueChanging, VenueDefinitionOutcome,

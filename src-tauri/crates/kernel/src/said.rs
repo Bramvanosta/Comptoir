@@ -33,16 +33,27 @@ pub fn said_in_use(object: &str, uses: &[&str]) -> String {
 /// article "Farine exemple T55" cannot become packaging`: the uses are named as `said_in_use` names
 /// them.
 pub fn said_used_by(refused: &str, uses: &[&str]) -> String {
-    let named = uses
+    said_with(refused, "it is used by", uses)
+}
+
+/// The message of a refusal that names the channels an object is sold on, after what is refused
+/// of it, `the recipe "Tarte exemple" cannot be deleted`: each channel as it is said, `the channel
+/// "Marché"`, named as `said_in_use` names the uses.
+pub fn said_sold_on(refused: &str, channels: &[&str]) -> String {
+    said_with(refused, "it is sold on", channels)
+}
+
+fn said_with(refused: &str, why: &str, named: &[&str]) -> String {
+    let first = named
         .iter()
         .take(MOST_USES_NAMED)
         .copied()
         .collect::<Vec<_>>()
         .join(BETWEEN_USES);
-    let others = uses.len().saturating_sub(MOST_USES_NAMED);
+    let others = named.len().saturating_sub(MOST_USES_NAMED);
     if others > 0 {
-        format!("{refused}: it is used by {named} and {others} more")
+        format!("{refused}: {why} {first} and {others} more")
     } else {
-        format!("{refused}: it is used by {named}")
+        format!("{refused}: {why} {first}")
     }
 }

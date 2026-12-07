@@ -29,6 +29,7 @@ macro_rules! identifier {
 pub mod appliance;
 pub mod category;
 pub mod category_order;
+pub mod channel;
 pub mod component;
 pub mod ingredient;
 pub mod loss;

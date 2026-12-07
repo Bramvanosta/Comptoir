@@ -20,7 +20,7 @@ use super::recipe_writes::{
 };
 use super::recipes::{harness, step_id};
 use super::{RecipesHarness, ToldAppliances, an_actor, articles_of, in_a_unit};
-use crate::testing::{a_category, a_component, a_recipe, a_step};
+use crate::testing::{InMemoryRecipeSales, a_category, a_component, a_recipe, a_step};
 use crate::{
     AddStepOutcome, AddStepPorts, AddStepRequest, ArticleId, CategoryId, ChangeRecipeOutcome,
     ChangeStepOutcome, ChangeStepPorts, ChangeStepRequest, ComponentId, DeleteRecipeOutcome,
@@ -796,6 +796,7 @@ pub async fn deletes_a_whole_recipe_with_the_entry_of_the_deletion_of_each_the_s
 
     let ports = DeleteRecipePorts {
         writes: harness.unit(),
+        sales: &InMemoryRecipeSales::default(),
     };
     let request = DeleteRecipeRequest {
         id: tart_id,

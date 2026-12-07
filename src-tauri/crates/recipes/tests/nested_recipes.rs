@@ -16,8 +16,8 @@ use comptoir_journal::testing::{
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Name, Quantity, Ratio, Refusal, Unit};
 use comptoir_recipes::testing::{
-    ComponentBuilder, InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder,
-    a_component, a_recipe, an_ingredient_article,
+    ComponentBuilder, InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales,
+    InMemoryRecipes, RecipeBuilder, a_component, a_recipe, an_ingredient_article,
 };
 use comptoir_recipes::{
     AddNestedRecipeOutcome, AddNestedRecipePorts, AddNestedRecipeRequest, Article, ArticleId,
@@ -250,6 +250,7 @@ impl Given {
         let ports = ChangeRecipePorts {
             recipes: &self.unit,
             writes: &self.unit,
+            sales: &InMemoryRecipeSales::default(),
         };
         let request = ChangeRecipeRequest {
             id,
