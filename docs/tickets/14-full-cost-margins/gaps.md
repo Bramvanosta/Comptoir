@@ -332,3 +332,10 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.1 (decisions.md, "The selling price on the tile, the bar told on hover"): the rate alone did not say the price it comes from.
 - Mockup: assets/14.4/mockup-recipes-list-tea-room-light-1280.png
 - Built: evidence/rc1/recipes-list-selling-price-light-1280.png
+
+### G-rc1-2
+- Ticket: Recette M2 4, the total weight of the ingredients beside Composants
+- Gap: The heading of the components says "Poids total 1,24 kg" at the end of its line, after the count of the components; the mockups of the page of a recipe have nothing there.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.1 (decisions.md, "The total weight of the ingredients of a recipe"): the page said how many components a recipe holds, not what they weigh.
+- Mockup: assets/14.10/mockup-recipe-editing-default-light-1280.png
+- Built: evidence/rc1/recipe-editing-ingredients-weight-light-1280.png

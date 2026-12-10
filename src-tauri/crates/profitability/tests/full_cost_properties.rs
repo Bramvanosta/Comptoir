@@ -106,6 +106,7 @@ fn ingredients(prefix: u128) -> impl Strategy<Value = Vec<ComponentToCost>> {
                 ComponentToCost::Ingredient(IngredientToCost {
                     id: ComponentId::from(id((prefix << 8) + index)),
                     article_id: article_id_of(article),
+                    quantity: quantity_bought.clone(),
                     quantity_bought,
                     offer_id: None,
                     variant_id: None,
@@ -207,6 +208,7 @@ fn doubled(recipe: &RecipeToCost) -> RecipeToCost {
             .map(|component| match component {
                 ComponentToCost::Ingredient(ingredient) => {
                     ComponentToCost::Ingredient(IngredientToCost {
+                        quantity: ingredient.quantity.times(&two),
                         quantity_bought: ingredient.quantity_bought.times(&two),
                         ..ingredient.clone()
                     })

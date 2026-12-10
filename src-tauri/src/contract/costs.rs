@@ -247,6 +247,12 @@ pub struct RecipeCostOnItsPage {
     pub missing: Vec<MissingOnItsPage>,
     /// Each purchase price the cost is costed at, with its day: the window says those grown old.
     pub dated_prices: Vec<DatedPriceOnItsPage>,
+    /// The total weight of the ingredients of the recipe, their loss not applied and the
+    /// components on demand left out, in grams under a kilogram and in kilograms from one, followed
+    /// by how many components it is without when their weight is not known (`1,24 kg`, `850 g,
+    /// sans 1 composant`); `null` when no component has a weight known, a recipe without
+    /// components included.
+    pub ingredients_weight_shown: Option<String>,
 }
 
 /// The cost of every recipe, each computed once, in no order that is promised.

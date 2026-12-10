@@ -636,6 +636,10 @@ mod tests {
                 .expect("a quantity above zero"),
             total,
             missing: Vec::new(),
+            ingredients_weight: comptoir_profitability::IngredientsWeight {
+                known: None,
+                lines_without_a_weight: 0,
+            },
         }
     }
 

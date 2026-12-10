@@ -1948,7 +1948,7 @@ export type ProductProposals = {
 
 /**
  *  A product sold on a channel as a row of the table of Canaux shows it: its sale, which names the
- *  row and its removal waiting for its banner, a product sold again being another sale; its name,
+ *  row, its removal and the undo of its removal, a product sold again being another sale; its name,
  *  the key of its icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one
  *  in none, `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
  *  something), the names of the articles that pack it there (`Boîte à tartelette`), `null`
@@ -2214,6 +2214,14 @@ export type RecipeCostOnItsPage = {
 	missing: MissingOnItsPage[],
 	/**  Each purchase price the cost is costed at, with its day: the window says those grown old. */
 	datedPrices: DatedPriceOnItsPage[],
+	/**
+	 *  The total weight of the ingredients of the recipe, their loss not applied and the
+	 *  components on demand left out, in grams under a kilogram and in kilograms from one, followed
+	 *  by how many components it is without when their weight is not known (`1,24 kg`, `850 g,
+	 *  sans 1 composant`); `null` when no component has a weight known, a recipe without
+	 *  components included.
+	 */
+	ingredientsWeightShown: string | null,
 };
 
 /**

@@ -100,6 +100,7 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
         ExampleComponent::Ingredient(ingredient) => ComponentToCost::Ingredient(IngredientToCost {
             id: ComponentId::from(ingredient.id),
             article_id: ArticleId::from(ingredient.article_id),
+            quantity: ingredient.quantity.clone(),
             quantity_bought: bought(&ingredient.quantity, ingredient.loss.as_ref()),
             offer_id: None,
             variant_id: None,

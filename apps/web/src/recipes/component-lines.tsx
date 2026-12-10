@@ -14,7 +14,8 @@ import { type BadgeShown, ComponentLine, nameOfComponent } from "./component-lin
 import type { Component, RecipeShown } from "./recipe-page.ts";
 
 /**
- * The components of the recipe under their heading and its count, a `List` of their rows in the
+ * The components of the recipe under their heading, its count and, pushed to its end, the total
+ * weight of their ingredients as the core writes it, a `List` of their rows in the
  * order of the recipe, the row that adds one last. A line whose bin is pressed is removed at once
  * behind the banner of its removal, the focus on the heading: "Annuler" brings it back at its
  * place, the focus on its bin when the banner had it. The count is the core's, read again after an
@@ -144,6 +145,14 @@ export function ComponentLines({
               ? null
               : t("recipes.page.withAnOldPrice", { count: withAnOldPrice })}
           </small>
+          {cost.ingredientsWeightShown === null ? null : (
+            <>
+              {" "}
+              <small className="recipe-page-heading-aside">
+                {t("recipes.page.ingredientsWeight", { weight: cost.ingredientsWeightShown })}
+              </small>
+            </>
+          )}
         </span>
       </h2>
       {components.length === 0 ? (

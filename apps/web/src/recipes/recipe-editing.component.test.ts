@@ -2436,3 +2436,65 @@ test("CPT-14.13 AC5: a right click on a line on demand offers its item checked, 
   await expect.poll(() => changes.length).toBe(1);
   await expect(milk).not.toContainText("sur demande");
 });
+
+/** The full tart, its cost holding the total weight of its ingredients as the core writes it. */
+const tartWeighing = (ingredientsWeightShown: string | null): RecipePageHeld => ({
+  ...THE_FULL_TART,
+  cost: { ...THE_FULL_TART.cost, ingredientsWeightShown },
+});
+
+const componentsHeading = (page: Page) =>
+  page.getByRole("heading", { level: 2, name: /^Composants/u });
+
+test("Recette M2 4: the heading of the components says the total weight of their ingredients on its line, pushed to its end, in the small text of the count", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "ingredients-weight", tartWeighing("1,24 kg"));
+  const heading = componentsHeading(page);
+  const count = heading.locator("small").first();
+  const weight = heading.locator(".recipe-page-heading-aside");
+
+  await expect(heading).toHaveAccessibleName("Composants 5 Poids total 1,24 kg");
+  await expect(weight).toHaveText("Poids total 1,24 kg");
+  // The small text of the count: its size, its colour, its weight and its font.
+  for (const property of ["font-size", "color", "font-weight", "font-family"]) {
+    const styleOf = (drawn: Element, name: string) =>
+      getComputedStyle(drawn).getPropertyValue(name);
+    expect(await weight.evaluate(styleOf, property)).toBe(await count.evaluate(styleOf, property));
+  }
+  const [drawnHeading, drawnCount, drawnWeight] = await Promise.all([
+    boxOf(heading),
+    boxOf(count),
+    boxOf(weight),
+  ]);
+  // On the line of the count, after it, its end against the end of the heading.
+  expect(Math.round(drawnWeight.y)).toBe(Math.round(drawnCount.y));
+  expect(drawnWeight.x).toBeGreaterThan(drawnCount.x + drawnCount.width);
+  expect(Math.round(drawnWeight.x + drawnWeight.width)).toBe(
+    Math.round(drawnHeading.x + drawnHeading.width),
+  );
+  await keepScreen(page);
+});
+
+test("Recette M2 4: a weight that leaves out components whose weight is not known says how many, as the core writes it", async ({
+  page,
+}) => {
+  await openTheFullTart(
+    page,
+    "ingredients-weight-without",
+    tartWeighing("850 g, sans 2 composants"),
+  );
+
+  await expect(componentsHeading(page).locator(".recipe-page-heading-aside")).toHaveText(
+    "Poids total 850 g, sans 2 composants",
+  );
+});
+
+test("Recette M2 4: without a weight known, the heading of the components says none", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "ingredients-weight-none", tartWeighing(null));
+
+  await expect(componentsHeading(page)).toHaveAccessibleName("Composants 5");
+  await expect(componentsHeading(page)).not.toContainText("Poids total");
+});

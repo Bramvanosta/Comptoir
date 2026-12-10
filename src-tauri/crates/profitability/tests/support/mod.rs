@@ -187,6 +187,7 @@ pub fn an_ingredient() -> IngredientBuilder {
     IngredientBuilder(IngredientToCost {
         id: ComponentId::from(Uuid::from_u128(EXAMPLE_INGREDIENT_ID)),
         article_id: ArticleId::from(Uuid::from_u128(EXAMPLE_ARTICLE_ID)),
+        quantity: Quantity::of(250, Unit::Gram),
         quantity_bought: Quantity::of(250, Unit::Gram),
         offer_id: None,
         variant_id: None,
@@ -219,9 +220,18 @@ impl IngredientBuilder {
         self
     }
 
-    /// The quantity bought, the loss already applied.
+    /// The quantity bought, the loss already applied, and the quantity in the recipe, without a
+    /// loss.
     pub fn bought(mut self, quantity: Quantity) -> Self {
+        self.0.quantity = quantity.clone();
         self.0.quantity_bought = quantity;
+        self
+    }
+
+    /// The quantity in the recipe, and the quantity bought that its loss makes of it.
+    pub fn weighing(mut self, quantity: Quantity, bought: Quantity) -> Self {
+        self.0.quantity = quantity;
+        self.0.quantity_bought = bought;
         self
     }
 

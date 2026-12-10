@@ -399,6 +399,9 @@ export const catalog = {
       pinnedOnAnOffer: ", dont {{count}} sur une offre choisie",
       // After the count of the components, those that hold a price grown old.
       withAnOldPrice: ", dont {{count}} avec un prix ancien",
+      // At the end of the heading of the components, the total weight of their ingredients as the
+      // core writes it: `Poids total 1,24 kg`, `Poids total 850 g, sans 1 composant`.
+      ingredientsWeight: "Poids total {{weight}}",
       // On the line of an ingredient whose price grew old, and of a recipe that holds some:
       // `Ingrédient, prix du 28 juil.`, `Recette, Bases, 1 prix ancien`.
       priceOf: "prix du {{day}}",

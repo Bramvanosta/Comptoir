@@ -421,6 +421,11 @@
   margin: var(--space-4);
 }
 
+/* What a heading says of its whole, pushed to the end of its line. */
+.recipe-page-heading-line > .recipe-page-heading-aside {
+  margin-left: auto;
+}
+
 .recipe-page-heading small {
   color: var(--muted);
   font-family: var(--font-ui);
