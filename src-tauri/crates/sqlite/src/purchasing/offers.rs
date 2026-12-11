@@ -457,8 +457,9 @@ impl OfferRepository for SqliteStores {
         .map(|_| ())
     }
 
-    /// The article and the supplier of an offer never change: a replacement writes its pack,
-    /// whether it is preferred, its details, and its variant and whether it is preferred in it.
+    /// A replacement writes its pack, whether it is preferred, its details, and its variant and
+    /// whether it is preferred in it; the supplier of an offer never changes. Its article is not
+    /// written yet: CPT-15.10 brings it, so no move of an offer is composed on SQLite before then.
     async fn replace_offer(&mut self, offer: &Offer) -> Result<bool, sqlx::Error> {
         let RatioWireForm {
             numerator,
