@@ -45,6 +45,17 @@ pub trait PurchasePriceReading {
     ) -> impl Future<Output = Result<Vec<PurchasePrice>, Self::Error>>;
 }
 
+/// Every purchase price as a use case reads them outside any write unit, for the supplier report:
+/// one read whatever the number of offers and of their prices. A read-only port of its own, as
+/// `OfferCounts` is; the stores of the database implement it in CPT-15.8. It offers no write.
+pub trait EveryPurchasePrice {
+    type Error;
+
+    /// Every price of every offer, those dated after today included, in no order that is promised.
+    fn every_purchase_price(&self)
+    -> impl Future<Output = Result<Vec<PurchasePrice>, Self::Error>>;
+}
+
 /// The purchase prices as a use case writes them, a port of the stores of a write unit, where a
 /// write is kept with its entry in the change journal. Every use case that adds, corrects or
 /// removes a price first reads the article of its offer for a change, through the one place the

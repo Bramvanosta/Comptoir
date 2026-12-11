@@ -127,6 +127,31 @@ fn gives_the_day_before() {
 }
 
 #[test]
+fn gives_the_first_day_of_the_month_so_many_months_before_none_before_the_year_1() {
+    for (what, text, months, first) in [
+        ("the month itself", "2026-11-30", 0, "2026-11-01"),
+        ("two months before", "2026-11-30", 2, "2026-09-01"),
+        ("from the last day of March", "2026-03-31", 1, "2026-02-01"),
+        ("across a year", "2027-01-15", 2, "2026-11-01"),
+        ("twelve months before", "2026-11-30", 12, "2025-11-01"),
+        (
+            "the first month of the year 1",
+            "0001-03-10",
+            2,
+            "0001-01-01",
+        ),
+    ] {
+        let seen = day(text).first_day_of_the_month_before(months);
+        assert_eq!(seen, Some(day(first)), "{what}");
+    }
+    assert_eq!(day("0001-02-10").first_day_of_the_month_before(2), None);
+    assert_eq!(
+        day("2026-11-30").first_day_of_the_month_before(u32::MAX),
+        None
+    );
+}
+
+#[test]
 fn counts_the_days_from_1_january_1970_below_zero_before_it() {
     assert_eq!(day("1970-01-01").days_since_1970(), 0);
     assert_eq!(day("1970-01-02").days_since_1970(), 1);
