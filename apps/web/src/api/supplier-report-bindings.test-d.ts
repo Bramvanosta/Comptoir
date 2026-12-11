@@ -2,7 +2,13 @@ import { describe, expectTypeOf, it } from "vitest";
 import type {
   commands,
   ErrorDto,
+  FigureShown,
   PriceCurve,
+  RecipeChanged,
+  RecipeIfChosen,
+  ShownComparedOffer,
+  ShownOfferComparison,
+  ShownPriceChange,
   ShownPurchasePrices,
   ShownPurchasesOfSupplier,
   ShownSupplierReport,
@@ -61,5 +67,45 @@ describe("the commands of the supplier report", () => {
 
   it("CPT-15.8 AC5: an unknown supplier and a day after today are kinds of the typed error", () => {
     expectTypeOf<"unknown_supplier" | "report_day_after_today">().toExtend<ErrorDto["kind"]>();
+  });
+});
+
+// CPT-15.9 AC5: the comparison of the offers of an article and the last change of its price. A
+// screen sends the article and the offer selected, and shows every word, figure and tone the core
+// writes; an article without a change answers null.
+
+describe("the commands of the comparison of offers", () => {
+  it("CPT-15.9 AC5: the offers of an article are compared for an offer selected", () => {
+    expectTypeOf<Parameters<typeof commands.compareOffersOfArticle>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Parameters<typeof commands.compareOffersOfArticle>[1]>().toEqualTypeOf<string>();
+    expectTypeOf<
+      Answer<typeof commands.compareOffersOfArticle>
+    >().toEqualTypeOf<ShownOfferComparison>();
+    expectTypeOf<ShownOfferComparison["offers"][number]>().toEqualTypeOf<ShownComparedOffer>();
+    expectTypeOf<ShownComparedOffer["difference"]>().toEqualTypeOf<Toned | null>();
+    expectTypeOf<
+      NonNullable<ShownOfferComparison["ifChosen"]>["recipes"][number]
+    >().toEqualTypeOf<RecipeIfChosen>();
+    expectTypeOf<RecipeIfChosen["rate"]>().toEqualTypeOf<Toned>();
+    expectTypeOf<
+      NonNullable<ShownOfferComparison["ifChosen"]>["figure"]
+    >().toEqualTypeOf<FigureShown | null>();
+    expectTypeOf<Failure<typeof commands.compareOffersOfArticle>>().toEqualTypeOf<ErrorDto>();
+  });
+
+  it("CPT-15.9 AC5: the last change of the price of an article answers what it did, or null", () => {
+    expectTypeOf<
+      Parameters<typeof commands.readLastPriceChangeOfArticle>[0]
+    >().toEqualTypeOf<string>();
+    expectTypeOf<
+      Answer<typeof commands.readLastPriceChangeOfArticle>
+    >().toEqualTypeOf<ShownPriceChange | null>();
+    expectTypeOf<ShownPriceChange["recipes"][number]>().toEqualTypeOf<RecipeChanged>();
+    expectTypeOf<ShownPriceChange["said"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<Failure<typeof commands.readLastPriceChangeOfArticle>>().toEqualTypeOf<ErrorDto>();
+  });
+
+  it("CPT-15.9 AC5: an unknown article and an unknown offer are kinds of the typed error", () => {
+    expectTypeOf<"unknown_article" | "unknown_offer">().toExtend<ErrorDto["kind"]>();
   });
 });

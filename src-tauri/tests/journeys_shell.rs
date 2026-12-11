@@ -15,7 +15,8 @@ use chrono::{DateTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
-    ShownOn, read_purchases_of_supplier_inner, read_supplier_report_inner,
+    ShownOn, compare_offers_of_article_inner, read_last_price_change_of_article_inner,
+    read_purchases_of_supplier_inner, read_supplier_report_inner,
 };
 use comptoir_lib::commands::{
     about_inner, add_purchase_price_inner, add_step_inner, change_offer_inner,
@@ -2238,6 +2239,162 @@ async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopbac
                                 novembre 2026, 30/11/2026 or 30/11, or as the year, the month and \
                                 the day, such as 2026-11-30.",
                     "data": { "field": "since", "reason": "not_a_day" },
+                })
+            ),
+        ]
+    );
+}
+
+/// CPT-15.9 AC5: the comparison of offers and the last change of a price asked over the loopback
+/// answer as their operations do, the comparison on the channel the station keeps, Marché exemple
+/// and not the first created; an unknown article and an offer of another article with their kinds.
+#[tokio::test]
+async fn cpt_15_9_ac5_the_commands_of_the_comparison_of_offers_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let mut suppliers = Vec::new();
+    for name in ["Laiterie exemple", "Grossiste exemple"] {
+        let created = invoke(
+            address,
+            "create_supplier",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        suppliers.push(created.json()["id"].clone());
+    }
+    let butter = create_article_inner(
+        &shell.purchasing.ports().await,
+        serde_json::from_value(json!({
+            "name": "Beurre exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": suppliers[0],
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        }))
+        .expect("a creation"),
+    )
+    .await
+    .expect("the article");
+    let plaque = invoke(
+        address,
+        "list_offers_of_article",
+        &json!({ "articleId": butter.id }),
+    )
+    .await
+    .json()["offers"][0]["id"]
+        .clone();
+    let carton = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": butter.id, "addition": {
+            "supplierId": suppliers[1],
+            "packSize": { "value": "10", "unit": "kilogram" },
+            "packName": "carton",
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    for (offer, date, amount) in [
+        (&plaque, "2026-10-02", "9,10"),
+        (&carton, "2026-10-20", "89,00"),
+    ] {
+        invoke(
+            address,
+            "add_purchase_price",
+            &json!({ "offerId": offer, "addition": { "date": date, "amount": amount } }),
+        )
+        .await;
+    }
+    let mut channels = Vec::new();
+    for name in ["Salon exemple", "March\u{E9} exemple"] {
+        let created = invoke(
+            address,
+            "create_channel",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        channels.push(created.json()["id"].clone());
+    }
+    invoke(
+        address,
+        "choose_channel",
+        &json!({ "channelId": channels[1] }),
+    )
+    .await;
+
+    let compared = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": butter.id, "offerId": carton }),
+    )
+    .await;
+    let last_change = invoke(
+        address,
+        "read_last_price_change_of_article",
+        &json!({ "articleId": butter.id }),
+    )
+    .await;
+    let unknown = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": "00000000-0000-4000-8000-0000000000e8", "offerId": carton }),
+    )
+    .await;
+    let of_another = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": butter.id, "offerId": "00000000-0000-4000-8000-0000000000e9" }),
+    )
+    .await;
+
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let shown_on = ShownOn::kept_in(folder.path());
+    let as_uuid = |value: &Value| {
+        uuid::Uuid::parse_str(value.as_str().expect("an identifier")).expect("an identifier")
+    };
+    let butter_id = uuid::Uuid::parse_str(&butter.id).expect("an identifier");
+    let compared_read =
+        compare_offers_of_article_inner(&ports, butter_id, as_uuid(&carton), shown_on).await;
+    let last_change_read =
+        read_last_price_change_of_article_inner(&ports, butter_id, shown_on.labour).await;
+    assert_eq!((compared.status, last_change.status), (200, 200));
+    assert_eq!(compared.json(), as_json(compared_read));
+    assert_eq!(last_change.json(), as_json(last_change_read));
+    assert_eq!(
+        compared.json()["offers"][1]["difference"]["shown"],
+        "-5,3\u{A0}%"
+    );
+    assert_eq!(
+        compared.json()["ifChosen"]["channelName"],
+        "March\u{E9} exemple"
+    );
+    assert_eq!(
+        last_change.json()["title"],
+        "Ce que la hausse a chang\u{E9}"
+    );
+    let refusals = [&unknown, &of_another].map(|answer| (answer.status, answer.json()));
+    assert_eq!(
+        refusals,
+        [
+            (
+                422,
+                json!({
+                    "kind": "unknown_article",
+                    "message": "No article has the identifier 00000000-0000-4000-8000-0000000000e8.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "unknown_offer",
+                    "message": "The article has no offer with the identifier \
+                                00000000-0000-4000-8000-0000000000e9.",
                 })
             ),
         ]

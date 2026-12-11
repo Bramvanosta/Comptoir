@@ -63,6 +63,7 @@ use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
 use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
+use crate::commands::{compare_offers_of_article_inner, read_last_price_change_of_article_inner};
 use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_component_menu_inner,
     open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,
@@ -625,6 +626,20 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(read_purchases_of_supplier_inner(&ports, supplier_id, since).await)
+    };
+    "compare_offers_of_article" (article_id, offer_id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let shown_on = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database));
+        answer(compare_offers_of_article_inner(&ports, article_id, offer_id, shown_on).await)
+    };
+    "read_last_price_change_of_article" (article_id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+        answer(read_last_price_change_of_article_inner(&ports, article_id, labour).await)
     };
 }
 

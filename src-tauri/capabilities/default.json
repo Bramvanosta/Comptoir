@@ -137,6 +137,8 @@
     "allow-read-margin-of-a-sale",
     "allow-read-supplier-report",
     "allow-read-purchases-of-supplier",
+    "allow-compare-offers-of-article",
+    "allow-read-last-price-change-of-article",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]
