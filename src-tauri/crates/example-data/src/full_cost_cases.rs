@@ -6,8 +6,8 @@
 use comptoir_kernel::{Amount, Quantity, Ratio, UnitPrice};
 
 use crate::reference_cases::{
-    MalformedCase, PerUnit, amount_of, figure_and_unit, in_unit, is_a_table_rule, malformed, named,
-    once, per_unit_parts, quantity_of, shape_refused, unit_of, unit_price_of,
+    MalformedCase, PerUnit, Row, TableOfAPart, amount_of, figure_and_unit, in_unit, malformed,
+    named, once, per_unit_parts, quantity_of, row_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Whether a figure is the figure itself, what the product costs at least, or a margin at most.
@@ -223,7 +223,7 @@ enum Table {
     ChannelCosts,
 }
 
-impl Table {
+impl TableOfAPart for Table {
     fn headed(first_cell: &str) -> Option<Self> {
         match first_cell {
             "Recipe" => Some(Self::WorkingTimes),
@@ -235,7 +235,6 @@ impl Table {
         }
     }
 
-    /// The cells of a line of the table, its first one the header's.
     fn cells(self) -> usize {
         match self {
             Self::WorkingTimes => 6,
@@ -603,33 +602,21 @@ impl FullCostInReading {
     }
 
     fn read_row(&mut self, row: &str, line: usize) -> Result<(), MalformedCase> {
-        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        if is_a_table_rule(row) {
-            return Ok(());
-        }
-        if let Some(table) = cells.first().and_then(|first| Table::headed(first)) {
-            if table == Table::ChannelCosts && self.channel.is_none() {
-                return Err(malformed(
-                    line,
-                    "the costs of a channel are written under the heading of the channel"
-                        .to_string(),
-                ));
+        let (table, cells) = match row_of(row, self.table, line)? {
+            Row::Rule => return Ok(()),
+            Row::Header(table) => {
+                if table == Table::ChannelCosts && self.channel.is_none() {
+                    return Err(malformed(
+                        line,
+                        "the costs of a channel are written under the heading of the channel"
+                            .to_string(),
+                    ));
+                }
+                self.table = Some(table);
+                return Ok(());
             }
-            self.table = Some(table);
-            return Ok(());
-        }
-        let Some(table) = self.table else {
-            return Err(malformed(
-                line,
-                "a line of a table comes under its header".to_string(),
-            ));
+            Row::Line(table, cells) => (table, cells),
         };
-        if cells.len() != table.cells() {
-            return Err(malformed(
-                line,
-                format!("a line of this table has {} cells", table.cells()),
-            ));
-        }
         match table {
             Table::WorkingTimes => self.working_times.push(working_time_of(&cells, line)?),
             Table::Energies => self.energies.push(energy_of(&cells, line)?),

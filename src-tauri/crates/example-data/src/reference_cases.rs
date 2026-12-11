@@ -309,6 +309,52 @@ pub(crate) fn is_a_table_rule(row: &str) -> bool {
             .all(|c| c.is_whitespace() || matches!(c, '|' | ':' | '-'))
 }
 
+/// The tables of a part of the file, each known by the first cell of its header.
+pub(crate) trait TableOfAPart: Copy {
+    /// The table a header starts, by its first cell: none for a line of a table.
+    fn headed(first_cell: &str) -> Option<Self>;
+
+    /// The cells of a line of the table, its first one the header's.
+    fn cells(self) -> usize;
+}
+
+/// A row of a table, its bars taken off: the rule under a header, a header, or a line of the
+/// table being read with its cells.
+pub(crate) enum Row<'row, Table> {
+    Rule,
+    Header(Table),
+    Line(Table, Vec<&'row str>),
+}
+
+/// Reads a row of a table: refuses a line before any header, and a line whose cells are not
+/// those of its table, naming the line.
+pub(crate) fn row_of<Table: TableOfAPart>(
+    row: &str,
+    table: Option<Table>,
+    line: usize,
+) -> Result<Row<'_, Table>, MalformedCase> {
+    if is_a_table_rule(row) {
+        return Ok(Row::Rule);
+    }
+    let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+    if let Some(header) = cells.first().and_then(|first| Table::headed(first)) {
+        return Ok(Row::Header(header));
+    }
+    let Some(table) = table else {
+        return Err(malformed(
+            line,
+            "a line of a table comes under its header".to_string(),
+        ));
+    };
+    if cells.len() != table.cells() {
+        return Err(malformed(
+            line,
+            format!("a line of this table has {} cells", table.cells()),
+        ));
+    }
+    Ok(Row::Line(table, cells))
+}
+
 /// Sets a field written once, refusing a second line of it.
 pub(crate) fn once<Value>(
     field: &mut Option<Value>,

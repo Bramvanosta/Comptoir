@@ -8,8 +8,8 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, UnitPrice};
 
 use crate::full_cost_cases::{TargetState, state_of};
 use crate::reference_cases::{
-    MalformedCase, PerUnit, amount_of, in_unit, is_a_table_rule, malformed, named, once,
-    quantity_of, shape_refused, unit_of, unit_price_of,
+    MalformedCase, PerUnit, Row, TableOfAPart, amount_of, in_unit, malformed, named, once,
+    quantity_of, row_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Which side of the change a price is: the one it goes from, or the one it goes to.
@@ -102,7 +102,7 @@ enum Table {
     Margins,
 }
 
-impl Table {
+impl TableOfAPart for Table {
     fn headed(first_cell: &str) -> Option<Self> {
         match first_cell {
             "Price" => Some(Self::Prices),
@@ -209,26 +209,14 @@ impl PriceChangeInReading {
     }
 
     fn read_row(&mut self, row: &str, line: usize) -> Result<(), MalformedCase> {
-        if is_a_table_rule(row) {
-            return Ok(());
-        }
-        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        if let Some(table) = cells.first().and_then(|first| Table::headed(first)) {
-            self.table = Some(table);
-            return Ok(());
-        }
-        let Some(table) = self.table else {
-            return Err(malformed(
-                line,
-                "a line of a table comes under its header".to_string(),
-            ));
+        let (table, cells) = match row_of(row, self.table, line)? {
+            Row::Rule => return Ok(()),
+            Row::Header(table) => {
+                self.table = Some(table);
+                return Ok(());
+            }
+            Row::Line(table, cells) => (table, cells),
         };
-        if cells.len() != table.cells() {
-            return Err(malformed(
-                line,
-                format!("a line of this table has {} cells", table.cells()),
-            ));
-        }
         match table {
             Table::Prices => self.read_price(&cells, line),
             Table::Recipes => {
