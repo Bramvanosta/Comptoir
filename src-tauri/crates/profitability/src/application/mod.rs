@@ -4,6 +4,7 @@ pub mod channel_full_costs;
 pub mod channel_ports;
 pub mod channels;
 pub mod copy_sales;
+pub mod costs_at_another_price;
 pub mod fixed_charge_ports;
 pub mod fixed_charges;
 pub mod full_costs;

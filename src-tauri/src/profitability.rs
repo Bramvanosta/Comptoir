@@ -216,6 +216,11 @@ fn article_to_cost(
                 price: price_to_cost(&offer.unit_price),
                 priced_on: priced_on(&offer.unit_price),
                 variant_id: offer.variant.map(|variant| Uuid::from(variant.id).into()),
+                is_preferred: read
+                    .preferred_offer
+                    .as_ref()
+                    .is_some_and(|preferred| preferred.offer.id() == offer.offer_id),
+                is_preferred_in_variant: offer.variant.is_some_and(|variant| variant.is_preferred),
             })
             .collect(),
         conversions: of_the_preferred.map_or_else(

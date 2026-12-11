@@ -1,0 +1,415 @@
+//! The full costs and the margins at another price: the full cost of M2 computed twice, once at
+//! today's prices and once with some offers at another price, everything else as today. What
+//! making another offer preferred would change (the comparison of offers), what a price's last
+//! change did, and what a request of the assistant that changes prices would change are each
+//! this computation. Pure: the recipes, the articles to cost, the settings, the sales, the
+//! channels and the venue are given.
+
+use std::collections::{HashMap, HashSet};
+
+use comptoir_kernel::{CalendarDay, Quantity, Refusal, Sign, UnitPrice};
+
+use super::channel::Channel;
+use super::channel_full_cost::channel_full_costs_of;
+use super::full_cost::{FullCost, FullCostTotal, SettingsToCost, full_costs_of};
+use super::labour_cost::Labour;
+use super::margin::{Margin, MarginState, margins_of};
+use super::material_cost::{ArticleToCost, ComponentToCost, CostFault, OfferToCost, RecipeToCost};
+use super::sale::{ArticleToSell, Product, Sale};
+use super::venue::Venue;
+use super::{ArticleId, OfferId, RecipeId};
+
+/// An offer at another unit price, for the reference quantity of its article.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferAtAnotherPrice {
+    pub offer_id: OfferId,
+    pub price: UnitPrice,
+}
+
+/// The prices to change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PricesToChange {
+    /// Another offer made preferred, costed at its price today, as Purchasing chooses it: an offer
+    /// of a variant becomes the preferred offer of its variant, and of the article only when its
+    /// variant is the variant for the article.
+    OfferMadePreferred(OfferId),
+    /// One or several offers, of one article or of several, each at another unit price: the
+    /// components costed at that offer, pinned on it or at the preferred offer of their article
+    /// or of their variant, cost at that price.
+    OffersAtAnotherPrice(Vec<OfferAtAnotherPrice>),
+}
+
+/// Which side of the change the prices given are, today's prices being the other one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SideOfThePricesGiven {
+    /// The prices given come before today's: what a change made did, the last change of a price.
+    Before,
+    /// The prices given come after today's: what a change would do, the comparison of offers or a
+    /// request of the assistant.
+    After,
+}
+
+/// Why costing at another price is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CostsAtAnotherPriceOutcome {
+    /// `unknown_offer`: no offer of an article has the identifier.
+    UnknownOffer,
+    /// `no_venue`: a recipe costed is sold, and the station has no venue yet, so whether VAT
+    /// applies is not known.
+    NoVenue,
+}
+
+/// The message of the refusal of an offer no article has.
+pub fn unknown_offer_to_cost_message(id: OfferId) -> String {
+    format!("no offer of an article has the identifier {id}")
+}
+
+/// The articles to cost at another price, and the articles whose prices changed, each once, in
+/// the order the prices to change name them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticlesAtAnotherPrice {
+    pub articles: Vec<ArticleToCost>,
+    pub changed: Vec<ArticleId>,
+}
+
+/// The articles given with the prices changed, everything else as given, or the refusal of an
+/// offer no article has. An offer at another price takes it, and so do its article when it is the
+/// preferred offer of the article and its variant when it is the preferred offer of its variant.
+/// An offer made preferred gives its price to its variant, and to its article when its variant is
+/// the variant for the article; an article without variants takes it at once. An offer given twice
+/// at another price is at the last price given.
+pub fn articles_at_another_price(
+    articles: &[ArticleToCost],
+    prices: &PricesToChange,
+) -> Result<ArticlesAtAnotherPrice, Refusal<CostsAtAnotherPriceOutcome>> {
+    let mut at_another_price = articles.to_vec();
+    let mut changed = Vec::new();
+    let offers: Vec<(OfferId, Option<OfferAtAnotherPrice>)> = match prices {
+        PricesToChange::OfferMadePreferred(offer_id) => vec![(*offer_id, None)],
+        PricesToChange::OffersAtAnotherPrice(offers) => offers
+            .iter()
+            .map(|offer| (offer.offer_id, Some(offer.clone())))
+            .collect(),
+    };
+    for (offer_id, at_a_price) in offers {
+        let Some(article) = at_another_price
+            .iter_mut()
+            .find(|article| article.offers.iter().any(|offer| offer.id == offer_id))
+        else {
+            return Err(Refusal {
+                outcome: CostsAtAnotherPriceOutcome::UnknownOffer,
+                message: unknown_offer_to_cost_message(offer_id),
+            });
+        };
+        match at_a_price {
+            None => made_preferred(article, offer_id),
+            Some(at_a_price) => at_another_unit_price(article, &at_a_price),
+        }
+        if !changed.contains(&article.id) {
+            changed.push(article.id);
+        }
+    }
+    Ok(ArticlesAtAnotherPrice {
+        articles: at_another_price,
+        changed,
+    })
+}
+
+/// The article with the offer made preferred, of its variant and of the article as Purchasing
+/// chooses it; nothing changes when it is preferred already.
+fn made_preferred(article: &mut ArticleToCost, offer_id: OfferId) {
+    let Some(chosen) = article
+        .offers
+        .iter()
+        .find(|offer| offer.id == offer_id)
+        .cloned()
+    else {
+        return;
+    };
+    let Some(variant_id) = chosen.variant_id else {
+        for offer in &mut article.offers {
+            offer.is_preferred = offer.id == offer_id;
+        }
+        article.price = chosen.price;
+        article.priced_on = chosen.priced_on;
+        return;
+    };
+    if chosen.is_preferred_in_variant {
+        return;
+    }
+    let for_the_article = article
+        .offers
+        .iter()
+        .any(|offer| offer.is_preferred && offer.variant_id == Some(variant_id));
+    for offer in &mut article.offers {
+        if offer.variant_id == Some(variant_id) {
+            offer.is_preferred_in_variant = offer.id == offer_id;
+            if for_the_article {
+                offer.is_preferred = offer.id == offer_id;
+            }
+        }
+    }
+    if let Some(variant) = article
+        .variants
+        .iter_mut()
+        .find(|variant| variant.id == variant_id)
+    {
+        variant.price = chosen.price.clone();
+        variant.priced_on = chosen.priced_on;
+    }
+    if for_the_article {
+        article.price = chosen.price;
+        article.priced_on = chosen.priced_on;
+    }
+}
+
+/// The article with the offer at another unit price, and the article and its variant at that
+/// price where the offer is their preferred one. The price given has no day of a purchase price.
+fn at_another_unit_price(article: &mut ArticleToCost, at_a_price: &OfferAtAnotherPrice) {
+    let Some(offer) = article
+        .offers
+        .iter_mut()
+        .find(|offer| offer.id == at_a_price.offer_id)
+    else {
+        return;
+    };
+    offer.price = Ok(at_a_price.price.clone());
+    offer.priced_on = None;
+    let OfferToCost {
+        is_preferred,
+        is_preferred_in_variant,
+        variant_id,
+        ..
+    } = offer.clone();
+    if is_preferred {
+        article.price = Ok(at_a_price.price.clone());
+        article.priced_on = None;
+    }
+    if let Some(variant) = variant_id
+        .filter(|_| is_preferred_in_variant)
+        .and_then(|id| article.variants.iter_mut().find(|variant| variant.id == id))
+    {
+        variant.price = Ok(at_a_price.price.clone());
+        variant.priced_on = None;
+    }
+}
+
+/// The recipes that reach one of the articles given at any depth, an ingredient of theirs or of a
+/// recipe they contain being of it, each once, in the order the recipes are given.
+pub fn recipes_reaching(recipes: &[RecipeToCost], articles: &[ArticleId]) -> Vec<RecipeId> {
+    let by_id: HashMap<RecipeId, &RecipeToCost> =
+        recipes.iter().map(|recipe| (recipe.id, recipe)).collect();
+    let articles: HashSet<ArticleId> = articles.iter().copied().collect();
+    let mut known: HashMap<RecipeId, bool> = HashMap::new();
+    recipes
+        .iter()
+        .filter(|recipe| reaches(recipe.id, &by_id, &articles, &mut known))
+        .map(|recipe| recipe.id)
+        .collect()
+}
+
+/// Whether the recipe reaches one of the articles, each recipe judged once; a recipe met again
+/// while it is judged, a cycle the costs refuse, reaches nothing through that path.
+fn reaches(
+    id: RecipeId,
+    recipes: &HashMap<RecipeId, &RecipeToCost>,
+    articles: &HashSet<ArticleId>,
+    known: &mut HashMap<RecipeId, bool>,
+) -> bool {
+    if let Some(&judged) = known.get(&id) {
+        return judged;
+    }
+    known.insert(id, false);
+    let Some(recipe) = recipes.get(&id) else {
+        return false;
+    };
+    let reached = recipe.components.iter().any(|component| match component {
+        ComponentToCost::Ingredient(ingredient) => articles.contains(&ingredient.article_id),
+        ComponentToCost::Recipe(nested) => reaches(nested.recipe_id, recipes, articles, known),
+    });
+    known.insert(id, reached);
+    reached
+}
+
+/// The sales whose margins are told, with what their full costs on the channels need: the
+/// channels, the articles of their packaging as Purchasing gives them to sell, and the venue.
+#[derive(Debug, Clone, Copy)]
+pub struct SalesToCost<'a> {
+    pub sales: &'a [Sale],
+    pub channels: &'a [Channel],
+    pub packaging: &'a [ArticleToSell],
+    pub venue: &'a Venue,
+}
+
+/// What the costs at another price are computed from: every recipe, the articles at today's
+/// prices and at the other prices, the settings of the venue, the day, and the sales, none when no
+/// recipe reaching an article changed is sold.
+#[derive(Debug, Clone, Copy)]
+pub struct CostsToCompare<'a> {
+    pub recipes: &'a [RecipeToCost],
+    pub today: &'a [ArticleToCost],
+    pub at_another_price: &'a ArticlesAtAnotherPrice,
+    pub side: SideOfThePricesGiven,
+    pub settings: &'a SettingsToCost,
+    pub day: &'a CalendarDay,
+    pub sales: Option<SalesToCost<'a>>,
+}
+
+/// A recipe that reaches an article whose price changed, with its full cost before and after the
+/// change, with labour or without it as asked, exact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecipeAtAnotherPrice {
+    pub recipe_id: RecipeId,
+    pub name: String,
+    pub r#yield: Quantity,
+    pub before: FullCostTotal,
+    pub after: FullCostTotal,
+}
+
+/// What a change did to a margin against its target, with labour or without it as asked, told for
+/// a margin under its target after the change that it lowered, and for one it raised to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MarginChange {
+    /// The margin reached its target before and is under it after.
+    FellBelowItsTarget,
+    /// The margin was under its target already and is lower after.
+    LoweredUnderItsTarget,
+    /// The margin was under its target and reaches it after.
+    RaisedToItsTarget,
+}
+
+/// The margin of a product of a recipe reaching an article changed, on a channel it is sold on,
+/// before and after the change, and what the change did to it against its target, if anything is
+/// told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarginAtAnotherPrice {
+    pub before: Margin,
+    pub after: Margin,
+    pub change: Option<MarginChange>,
+}
+
+/// The full costs and the margins before and after the change, with labour or without it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CostsAtAnotherPrice {
+    pub labour: Labour,
+    /// In the order the recipes are given.
+    pub recipes: Vec<RecipeAtAnotherPrice>,
+    /// In the order of their recipes, then in the order the channels are given.
+    pub margins: Vec<MarginAtAnotherPrice>,
+}
+
+impl CostsAtAnotherPrice {
+    /// Nothing reaches the articles changed.
+    pub fn none(labour: Labour) -> Self {
+        Self {
+            labour,
+            recipes: Vec::new(),
+            margins: Vec::new(),
+        }
+    }
+}
+
+/// What the change did to a margin, on the total with labour or without it: told only when both
+/// sides have a rate against a target, their costs complete and their VAT rate known.
+fn change_of(before: &Margin, after: &Margin, labour: Labour) -> Option<MarginChange> {
+    let (Ok(before), Ok(after)) = (before.total(labour), after.total(labour)) else {
+        return None;
+    };
+    match (before.state, after.state) {
+        (MarginState::Reached, MarginState::Under) => Some(MarginChange::FellBelowItsTarget),
+        (MarginState::Under, MarginState::Under)
+            if after.rate.compare(&before.rate) == Sign::Negative =>
+        {
+            Some(MarginChange::LoweredUnderItsTarget)
+        }
+        (MarginState::Under, MarginState::Reached) => Some(MarginChange::RaisedToItsTarget),
+        _ => None,
+    }
+}
+
+/// The full costs and the margins of the recipes reaching the articles changed, before and after
+/// the change, each recipe once and each product on each channel it is sold on, with labour or
+/// without it: every recipe costed once at today's prices and once at the other prices, then the
+/// margins of the sales of the recipes reaching, each in the order of its recipe then of the
+/// channels. The faults are those of the full costs and of the margins.
+pub fn costs_at_another_price(
+    inputs: &CostsToCompare<'_>,
+    reaching: &[RecipeId],
+    labour: Labour,
+) -> Result<CostsAtAnotherPrice, CostFault> {
+    let (before, after) = match inputs.side {
+        SideOfThePricesGiven::After => (inputs.today, inputs.at_another_price.articles.as_slice()),
+        SideOfThePricesGiven::Before => (inputs.at_another_price.articles.as_slice(), inputs.today),
+    };
+    let costs_before = full_costs_of(inputs.recipes, before, inputs.settings, inputs.day)?;
+    let costs_after = full_costs_of(inputs.recipes, after, inputs.settings, inputs.day)?;
+    // `full_costs_of` gives one cost per recipe given, in their order.
+    let recipes = inputs
+        .recipes
+        .iter()
+        .zip(costs_before.iter().zip(&costs_after))
+        .filter(|(recipe, _)| reaching.contains(&recipe.id))
+        .map(|(recipe, (before, after))| RecipeAtAnotherPrice {
+            recipe_id: recipe.id,
+            name: recipe.name.clone(),
+            r#yield: recipe.r#yield.clone(),
+            before: before.total(labour).clone(),
+            after: after.total(labour).clone(),
+        })
+        .collect();
+    let margins = match &inputs.sales {
+        None => Vec::new(),
+        Some(sales) => {
+            let sold = sales_of(sales, reaching);
+            let margins_at = |costs: &[FullCost], prices: &[ArticleToCost]| {
+                let costs = channel_full_costs_of(
+                    &sold,
+                    sales.channels,
+                    costs,
+                    sales.packaging,
+                    prices,
+                    inputs.day,
+                )?;
+                margins_of(costs, &sold, sales.channels, sales.venue)
+            };
+            let margins_before = margins_at(&costs_before, before)?;
+            let margins_after = margins_at(&costs_after, after)?;
+            margins_before
+                .into_iter()
+                .zip(margins_after)
+                .map(|(before, after)| MarginAtAnotherPrice {
+                    change: change_of(&before, &after, labour),
+                    before,
+                    after,
+                })
+                .collect()
+        }
+    };
+    Ok(CostsAtAnotherPrice {
+        labour,
+        recipes,
+        margins,
+    })
+}
+
+/// The sales of the recipes reaching, in the order of their recipe then of the channels.
+fn sales_of(sales: &SalesToCost<'_>, reaching: &[RecipeId]) -> Vec<Sale> {
+    let position_of_recipe = |sale: &Sale| match sale.product() {
+        Product::Recipe(id) => reaching.iter().position(|reached| *reached == id),
+        Product::Article(_) => None,
+    };
+    let mut sold: Vec<(usize, Option<usize>, Sale)> = sales
+        .sales
+        .iter()
+        .filter_map(|sale| {
+            let recipe = position_of_recipe(sale)?;
+            let channel = sales
+                .channels
+                .iter()
+                .position(|channel| channel.id() == sale.channel_id());
+            Some((recipe, channel, sale.clone()))
+        })
+        .collect();
+    sold.sort_by_key(|(recipe, channel, _)| (*recipe, *channel));
+    sold.into_iter().map(|(_, _, sale)| sale).collect()
+}

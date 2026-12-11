@@ -8,12 +8,14 @@ mod costs_support;
 
 use std::sync::Arc;
 
-use comptoir_example_data::{ReferenceCase, ReferenceLine, example_data, reference_cases};
+use comptoir_example_data::{
+    ReferenceCase, ReferenceLine, article_id, example_data, offer_id, reference_cases,
+};
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::{Amount, Quantity, Sign};
 use comptoir_profitability::{
-    CostLine, MaterialCost, MissingItem, MissingItemReason, NamedToCost, RecipeCostPorts, RecipeId,
-    list_recipe_costs,
+    ArticleId, ArticlesToCost, CostLine, MaterialCost, MissingItem, MissingItemReason, NamedToCost,
+    OfferId, RecipeCostPorts, RecipeId, list_recipe_costs,
 };
 use costs_support::the_example_set;
 use uuid::Uuid;
@@ -226,4 +228,37 @@ fn cpt_08_5_ac4_tells_a_cost_apart_from_a_reference_case_that_writes_one_line_ot
         differences_from(&cost, &another_total),
         vec!["the total".to_string()]
     );
+}
+
+#[test]
+fn cpt_15_7_each_offer_to_cost_says_whether_it_is_the_preferred_offer_of_its_article() {
+    let station = the_example_set().on(&example_data().today.to_string());
+    let ports = station.ports();
+
+    let articles = at_once(ports.articles_to_cost().every_article_to_cost())
+        .unwrap_or_else(|failure| panic!("the articles of the set: {failure}"));
+
+    let butter = ArticleId::from(article_id::BEURRE);
+    let butter = articles
+        .iter()
+        .find(|article| article.id == butter)
+        .expect("the butter");
+    let preferred: Vec<(OfferId, bool, bool)> = butter
+        .offers
+        .iter()
+        .map(|offer| (offer.id, offer.is_preferred, offer.is_preferred_in_variant))
+        .collect();
+    assert_eq!(
+        preferred.len(),
+        2,
+        "the plaque of Laiterie exemple and the carton of Grossiste exemple"
+    );
+    for (id, is_preferred, is_preferred_in_variant) in preferred {
+        assert_eq!(
+            is_preferred,
+            id == OfferId::from(offer_id::BEURRE_LAITERIE),
+            "the plaque alone is preferred"
+        );
+        assert!(!is_preferred_in_variant, "the butter has no variant");
+    }
 }

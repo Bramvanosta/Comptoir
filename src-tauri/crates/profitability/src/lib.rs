@@ -66,6 +66,11 @@
 //! The full cost one piece of a product not sold on a channel would have there, sold without
 //! packaging, read for the products given that may be sold there; and the choices of VAT of a
 //! product on a channel, its channel's rate then every other rate typed at the venue, each once.
+//! The full costs and the margins at another price: another offer made preferred, or offers each
+//! at another unit price, the recipes that reach their articles at any depth with their full cost
+//! before and after, and the margins of their products on each channel, those the change lowered
+//! under their target or raised to it told; read today at the venue, each port once whatever the
+//! number of recipes, articles and offers changed.
 
 mod application;
 mod domain;
@@ -92,6 +97,9 @@ pub use application::channels::{
     CreateChannelRequest, change_channel, create_channel, read_channels,
 };
 pub use application::copy_sales::copy_sales_in_a_unit;
+pub use application::costs_at_another_price::{
+    CostsAtAnotherPriceRequest, read_costs_at_another_price,
+};
 pub use application::fixed_charge_ports::{
     FixedChargeAddition, FixedChargeAmountAddition, FixedChargeReading, FixedChargeRenaming,
     FixedChargeRepository,
@@ -175,6 +183,12 @@ pub use domain::channel_costs::{
 pub use domain::channel_full_cost::{
     ChannelFullCost, ChannelFullCostCause, ChannelFullCostTotal, CostBeforeTheChannel,
     FullCostToSell, PurchasePricePart, channel_full_costs_of, full_costs_to_sell_on,
+};
+pub use domain::costs_at_another_price::{
+    ArticlesAtAnotherPrice, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsToCompare,
+    MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, PricesToChange, RecipeAtAnotherPrice,
+    SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
+    recipes_reaching, unknown_offer_to_cost_message,
 };
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,

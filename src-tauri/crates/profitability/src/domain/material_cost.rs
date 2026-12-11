@@ -40,6 +40,11 @@ pub struct OfferToCost {
     /// The variant of the article the offer belongs to, whose conversions it converts with; none
     /// for an article without variants.
     pub variant_id: Option<VariantId>,
+    /// Whether it is the preferred offer of the article, whose unit price is the article's.
+    pub is_preferred: bool,
+    /// Whether it is the preferred offer of its variant, whose unit price is the variant's: never
+    /// without one.
+    pub is_preferred_in_variant: bool,
 }
 
 /// A variant of an article an ingredient may ask for, with the unit price of the article at the
