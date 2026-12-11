@@ -13,10 +13,10 @@ use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange};
-use comptoir_kernel::{Amount, Dimension, Quantity, Refusal, Unit};
+use comptoir_kernel::{Amount, Dimension, Quantity, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::{
     ComponentOfRecipe, InMemoryArticleMergeReading, InMemoryArticleSales, InMemoryArticleUses,
-    InMemoryPurchasing, a_purchase_price, a_variant, an_article, an_offer,
+    InMemoryPurchasing, a_component, a_purchase_price, a_variant, an_article, an_offer,
 };
 use comptoir_purchasing::{
     Article, ArticleId, ArticleMerge, ArticleMergeField, ArticleReading, ArticleUse, ChannelId,
@@ -101,7 +101,7 @@ fn the_pastry() -> ArticleUse {
     }
 }
 
-/// The tart's butter, "Beurre doux", 30 g softened, pinned on the motte.
+/// The tart's butter, "Beurre doux", 30 g softened with a loss of 5 %, pinned on the motte.
 fn butter_of_the_tart() -> ComponentOfRecipe {
     ComponentOfRecipe {
         id: id(0xa1),
@@ -110,11 +110,14 @@ fn butter_of_the_tart() -> ComponentOfRecipe {
         article_id: beurre_doux(),
         quantity: Quantity::of(30, Unit::Gram),
         note: Some("en pommade".to_string()),
+        loss: Some(Ratio::of(5, 1)),
         offer_id: Some(the_motte().id()),
+        position: 3,
+        ..a_component()
     }
 }
 
-/// The pastry's butter, "Beurre doux", 125 g.
+/// The pastry's butter, "Beurre doux", 125 g, on demand.
 fn butter_of_the_pastry() -> ComponentOfRecipe {
     ComponentOfRecipe {
         id: id(0xa2),
@@ -122,8 +125,9 @@ fn butter_of_the_pastry() -> ComponentOfRecipe {
         recipe_name: "Pâte sucrée".to_string(),
         article_id: beurre_doux(),
         quantity: Quantity::of(125, Unit::Gram),
-        note: None,
-        offer_id: None,
+        on_demand: true,
+        position: 2,
+        ..a_component()
     }
 }
 
@@ -135,8 +139,7 @@ fn other_butter_of_the_pastry() -> ComponentOfRecipe {
         recipe_name: "Pâte sucrée".to_string(),
         article_id: beurre_82(),
         quantity: Quantity::of(20, Unit::Gram),
-        note: None,
-        offer_id: None,
+        ..a_component()
     }
 }
 
@@ -377,6 +380,13 @@ fn ac1_beurre_doux_merged_into_beurre_doux_82_is_deleted_its_offers_and_componen
             FieldChange::changed("isPreferred", json!(true), json!(false)),
         ]
     );
+    let pointed = vec![FieldChange::changed(
+        "articleId",
+        json!(beurre_doux().to_string()),
+        json!(beurre_82().to_string()),
+    )];
+    assert_eq!(entries[1].fields(), pointed);
+    assert_eq!(entries[2].fields(), pointed);
     assert!(
         entries[3]
             .fields()

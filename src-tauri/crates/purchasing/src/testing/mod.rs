@@ -10,7 +10,7 @@ mod in_memory;
 
 pub use in_memory::{
     ComponentOfRecipe, InMemoryArticleMergeReading, InMemoryArticleSales, InMemoryArticleUses,
-    InMemoryArticleUsesReading, InMemoryPurchasing,
+    InMemoryArticleUsesReading, InMemoryPurchasing, a_component,
 };
 
 use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{ChangeAction, Entries, FieldChange, ObjectChange};
-use comptoir_kernel::{CalendarDay, Name, Quantity};
+use comptoir_kernel::{CalendarDay, Name, Quantity, Ratio, Unit};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -787,20 +787,24 @@ impl ArticleUses<InMemoryPurchasing> for InMemoryArticleUses {
 
     async fn uses_of_variant(
         &self,
-        _: &mut InMemoryPurchasing,
+        stores: &mut InMemoryPurchasing,
         variant_id: VariantId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let mut uses = recipes_of_components(stores, |c| c.variant_id == Some(variant_id));
         let of_the_variant = self
             .variant_uses
             .iter()
             .filter(|(used, _)| *used == variant_id);
-        Ok(of_the_variant.map(|(_, used)| used.clone()).collect())
+        uses.extend(of_the_variant.map(|(_, used)| used.clone()));
+        Ok(uses)
     }
 }
 
-/// A component of a recipe that names an article, as a test keeps it in the stores for Recipes:
-/// its identifier, its recipe by its identifier and its name, its article, its quantity, its note
-/// and the offer it is pinned on, if it is.
+/// A component of a recipe that names an article, as a test keeps it in the stores for Recipes,
+/// every field of it (glossary, "Component"): its identifier, its recipe by its identifier and its
+/// name, its article, its quantity, its note, the percentage of its loss, the offer it is pinned
+/// on, the variant it asks for, whether it is on demand, and its position in its recipe.
+/// `ComponentOfRecipe { note: None, ..a_component() }`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComponentOfRecipe {
     pub id: Uuid,
@@ -809,7 +813,29 @@ pub struct ComponentOfRecipe {
     pub article_id: ArticleId,
     pub quantity: Quantity,
     pub note: Option<String>,
+    pub loss: Option<Ratio>,
     pub offer_id: Option<OfferId>,
+    pub variant_id: Option<VariantId>,
+    pub on_demand: bool,
+    pub position: u32,
+}
+
+/// An example component, valid as it is: 125 g of the example article, without a note, a loss, an
+/// offer or a variant, first of "Pâte sucrée exemple".
+pub fn a_component() -> ComponentOfRecipe {
+    ComponentOfRecipe {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00a1),
+        recipe_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00d1).into(),
+        recipe_name: "Pâte sucrée exemple".to_string(),
+        article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00c1).into(),
+        quantity: Quantity::of(125, Unit::Gram),
+        note: None,
+        loss: None,
+        offer_id: None,
+        variant_id: None,
+        on_demand: false,
+        position: 1,
+    }
 }
 
 /// The kind of object a component is in the change journal, as Recipes names it.

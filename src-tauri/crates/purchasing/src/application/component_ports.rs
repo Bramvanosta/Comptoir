@@ -12,9 +12,11 @@ use crate::domain::article::ArticleId;
 pub trait ArticleComponents<S> {
     type Error;
 
-    /// Points every component that names the article `from` at the article `to`, its quantity,
-    /// its note and the offer it is pinned on kept, and records the change of each in the entries
-    /// of the unit, as Recipes journals the change of a component.
+    /// Points every component that names the article `from` at the article `to`, and nothing else:
+    /// every other field of each is kept (glossary, "Component"), its recipe, its quantity, its
+    /// note, its loss, the offer it is pinned on, the variant it asks for, whether it is on demand
+    /// and its position. Records the change of each in the entries of the unit, as Recipes
+    /// journals the change of a component, an entry that holds `articleId` from `from` to `to`.
     fn point_components_at(
         &self,
         stores: &mut S,
