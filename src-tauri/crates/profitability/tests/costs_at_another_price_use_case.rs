@@ -443,6 +443,50 @@ fn a_station_without_a_venue_is_refused_when_a_recipe_costed_is_sold() {
     );
 }
 
+#[test]
+fn recipes_sold_nowhere_are_costed_without_their_margins_and_without_reading_the_venue() {
+    let without_a_venue_nor_a_sale = a_station_selling(None, &[]);
+    let (costs, products, today) = (
+        the_costs_of_the_set(),
+        products_of_the_set_to_sell(),
+        on_the_sets_today(),
+    );
+    let venue_reads = Cell::new(0);
+    let venue = Counted {
+        store: &without_a_venue_nor_a_sale,
+        reads: &venue_reads,
+    };
+    let ports = MarginPorts {
+        full_costs: costs.channel_full_cost_ports(&without_a_venue_nor_a_sale, &products, &today),
+        venue: &venue,
+    };
+
+    let read = at_once(read_costs_at_another_price(
+        ports,
+        request(laiterie_at(910, SideOfThePricesGiven::Before)),
+    ));
+
+    let costs = match read {
+        Ok(Ok(costs)) => costs,
+        Ok(Err(refusal)) => panic!("{}", refusal.message),
+        Err(failure) => panic!("{failure}"),
+    };
+    let case = price_change_case("The butter's last change at Laiterie exemple");
+    let names: Vec<&str> = costs
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    let written: Vec<&str> = case
+        .recipes
+        .iter()
+        .map(|line| line.recipe.as_str())
+        .collect();
+    assert_eq!(names, written, "the six recipes that hold the butter");
+    assert_eq!(costs.margins, [], "sold nowhere");
+    assert_eq!(venue_reads.get(), 0, "the venue is not read");
+}
+
 /// A store whose reads are counted.
 struct Counted<'a, T> {
     store: &'a T,
