@@ -800,8 +800,10 @@ fn cpt_15_6_ac4_an_identifier_no_supplier_has_is_refused_as_unknown_supplier() {
         refusal.outcome,
         ReadPurchasesOfSupplierOutcome::UnknownSupplier
     );
-    let id = uuid(0xf9).to_string();
-    assert!(refusal.message.contains(&id), "{}", refusal.message);
+    assert_eq!(
+        refusal.message,
+        "no supplier has the identifier 00000000-0000-4000-8000-0000000000f9"
+    );
 }
 
 #[test]
