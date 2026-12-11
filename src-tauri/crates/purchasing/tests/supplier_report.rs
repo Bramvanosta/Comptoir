@@ -339,12 +339,14 @@ fn cpt_15_6_ac1_the_price_that_counted_on_the_day_is_the_one_before_not_the_firs
 }
 
 #[test]
-fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_and_a_fall_comes_after_every_rise() {
+fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_a_rise_from_zero_comes_first_and_a_fall_after_every_rise()
+ {
     let flour = an_article().build();
     let supplier = a_supplier().build();
     let back: OfferId = uuid(0xb1).into();
     let fallen: OfferId = uuid(0xb2).into();
     let risen: OfferId = uuid(0xb3).into();
+    let from_zero: OfferId = uuid(0xb4).into();
     let offer = |id: OfferId| an_offer().with_id(id).of_article(flour.id()).build();
     let price = |n: u128, offer: OfferId, date: &str, cents: i64| {
         a_purchase_price()
@@ -366,7 +368,11 @@ fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_and_a_fall_comes_
         .holding_purchase_price(price(4, fallen, "2026-09-10", 1000))
         .holding_purchase_price(price(5, fallen, "2026-11-01", 900))
         .holding_purchase_price(price(6, risen, "2026-09-10", 1000))
-        .holding_purchase_price(price(7, risen, "2026-11-01", 1010));
+        .holding_purchase_price(price(7, risen, "2026-11-01", 1010))
+        // A free sample, then 5,00 €: a rise no ratio says, before every other.
+        .holding_offer(offer(from_zero))
+        .holding_purchase_price(price(8, from_zero, "2026-09-10", 0))
+        .holding_purchase_price(price(9, from_zero, "2026-11-01", 500));
 
     let report = Given::on(stores, "2026-11-30").report(Some("2026-09-01"));
 
@@ -375,7 +381,8 @@ fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_and_a_fall_comes_
         .iter()
         .map(|one| one.offer.id())
         .collect();
-    assert_eq!(offers, [risen, fallen]);
+    assert_eq!(offers, [from_zero, risen, fallen]);
+    assert_eq!(report.changed_prices[0].change.relative, None);
 }
 
 #[test]
