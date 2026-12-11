@@ -3,10 +3,11 @@
 //! are known), the suppliers, the offers that tie them in a pack, one of them the preferred offer
 //! of its article, the dated purchase prices of an offer, and the unit price of an article. Its
 //! application: the use cases that create, change, delete and read an article or a supplier, that
-//! add, change, choose, delete and read the offers of an article, that add, correct, remove and
-//! read the prices of an offer, that read the unit prices of the articles today at the venue, and
-//! that read the supplier report since a day and the purchases of one supplier, each write with
-//! its entries in the change journal, and the ports they read and write through.
+//! add, change, choose, delete and read the offers of an article and move one to another article,
+//! that add, correct, remove and read the prices of an offer, that read the unit prices of the
+//! articles today at the venue, and that read the supplier report since a day and the purchases of
+//! one supplier, each write with its entries in the change journal, and the ports they read and
+//! write through.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -81,6 +82,7 @@ pub use application::delete_supplier::{
 pub use application::delete_variant::{
     DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
 };
+pub use application::move_offer::{MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, move_offer};
 pub use application::offer_ports::{
     OfferFault, OfferOfArticle, OfferReading, OfferRepository, PreferredOfferOfArticle,
     in_the_order_shown,
@@ -140,15 +142,16 @@ pub use domain::named;
 pub use domain::offer::{
     ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChange, OfferChanging,
     OfferChoiceOutcome, OfferDefinitionOutcome, OfferDescription, OfferField, OfferId,
-    OfferReplacement, OfferVariant, OfferVariantOutcome, OffersToWrite, VariantReplacement,
-    VariantsOutcome, VariantsToWrite,
+    OfferMoveOutcome, OfferMoving, OfferReplacement, OfferVariant, OfferVariantOutcome,
+    OffersToWrite, VariantReplacement, VariantsOutcome, VariantsToWrite,
 };
 pub use domain::offer_details::{
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH, OfferDetail,
     OfferDetails,
 };
 pub use domain::offer_price::{
-    ArticlePriced, ArticleUnitPrice, NoUnitPriceReason, reference_quantity_of, unit_price_of,
+    ArticlePriced, ArticleUnitPrice, NoUnitPriceReason, PackDoesNotConvert, pack_in_the_unit_of,
+    reference_quantity_of, unit_price_of,
 };
 pub use domain::pack::{MAXIMUM_PACK_NAME_LENGTH, Pack, PackDefinitionOutcome, PackDescription};
 pub use domain::price_change::{
