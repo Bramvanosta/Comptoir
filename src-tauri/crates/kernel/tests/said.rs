@@ -2,8 +2,31 @@
 //! (`said-in-use.ts`), of the TypeScript kernel (removed in CPT-05.9).
 
 use comptoir_kernel::{
-    said_identifier, said_in_use, said_packaging_on, said_sold_on, said_used_by,
+    said_identifier, said_in_use, said_packaging_on, said_sold_and_packaging_on, said_sold_on,
+    said_used_by,
 };
+
+#[test]
+fn the_refusal_that_names_where_an_article_is_sold_and_packaging_says_each_reason_it_has_once() {
+    let refused = "the article \"Beurre exemple\" cannot be merged";
+
+    assert_eq!(
+        said_sold_and_packaging_on(
+            refused,
+            &["the channel \"Commande\""],
+            &["a", "b", "c", "d"]
+        ),
+        "the article \"Beurre exemple\" cannot be merged: it is sold on the channel \"Commande\"; it is packaging on a, b, c and 1 more"
+    );
+    assert_eq!(
+        said_sold_and_packaging_on(refused, &["the channel \"Commande\""], &[]),
+        said_sold_on(refused, &["the channel \"Commande\""])
+    );
+    assert_eq!(
+        said_sold_and_packaging_on(refused, &[], &["the channel \"Marché\""]),
+        said_packaging_on(refused, &["the channel \"Marché\""])
+    );
+}
 
 #[test]
 fn an_identifier_is_repeated_whole_and_no_more_of_a_longer_text_than_an_identifier_has() {

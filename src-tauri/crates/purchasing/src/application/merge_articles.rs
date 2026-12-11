@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Dimension, Refusal, said_packaging_on, said_sold_on};
+use comptoir_kernel::{Dimension, Refusal, said_sold_and_packaging_on};
 
 use super::article_ports::{
     ArticleRepository, ArticleUse, ArticleUses, in_the_order_of_their_names,
@@ -394,20 +394,8 @@ fn article_on_a_channel(
     let sold = channels_in_the_order_of_their_names(sold);
     let packing = channels_in_the_order_of_their_names(packing);
     let (said_sold, said_packing) = (said_channels(&sold), said_channels(&packing));
-    let message = match (sold.is_empty(), packing.is_empty()) {
-        (false, true) => said_sold_on(&refused_of_it, &as_str(&said_sold)),
-        (true, false) => said_packaging_on(&refused_of_it, &as_str(&said_packing)),
-        _ => {
-            // Both: the reason of the packaging follows the one of the sales, after what is
-            // refused, which it does not say twice.
-            let packing = said_packaging_on(&refused_of_it, &as_str(&said_packing));
-            let why_packing = &packing[refused_of_it.len() + ": ".len()..];
-            format!(
-                "{}; {why_packing}",
-                said_sold_on(&refused_of_it, &as_str(&said_sold))
-            )
-        }
-    };
+    let message =
+        said_sold_and_packaging_on(&refused_of_it, &as_str(&said_sold), &as_str(&said_packing));
     let channels = channels_in_the_order_of_their_names([sold, packing].concat());
     refused(
         MergeArticlesOutcome::ArticleOnAChannel { channels },

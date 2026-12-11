@@ -44,7 +44,10 @@ pub use quantity::{
     Conversion, ConversionDefinitionOutcome, Dimension, Quantity, QuantityOutcome, Unit,
 };
 pub use ratio::{DivisionOutcome, ParsingOutcome, Ratio, Refusal, Sign};
-pub use said::{said_identifier, said_in_use, said_packaging_on, said_sold_on, said_used_by};
+pub use said::{
+    said_identifier, said_in_use, said_packaging_on, said_sold_and_packaging_on, said_sold_on,
+    said_used_by,
+};
 pub use shown::{
     AT_LEAST, DrawnPart, drawn_bar, joined_in_french, listed_in_french, said_day, said_day_beside,
     share_for_drawing, shown_amount, shown_amount_in_a_sentence, shown_amount_of_a_bill,
