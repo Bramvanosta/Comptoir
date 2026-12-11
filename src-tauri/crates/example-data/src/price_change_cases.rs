@@ -54,8 +54,9 @@ pub struct RecipeChangeLine {
     pub per_unit_after: PerUnit,
 }
 
-/// The margin of a product of one of those recipes on one channel, before and after the change;
-/// every figure but the price typed rounded as a screen shows it.
+/// The margin of a product of one of those recipes on one channel, before and after the change:
+/// the full costs on the channel rounded to the cent and the rates to the tenth, as a screen shows
+/// them, the rest exact.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarginChangeLine {
     pub product: String,
