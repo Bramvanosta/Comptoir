@@ -29,9 +29,8 @@ use uuid::Uuid;
 
 use super::full_costs::{labour_of, margins_on_channel};
 use super::input::typed_date;
-use super::offers::shown_pack;
+use super::offers::{shown_pack, starting_a_sentence};
 use super::purchase_prices::{PriceToShow, shown_purchase_prices};
-use super::recipe_draft::with_its_first_letter;
 use super::recipe_list::channel_shown_id;
 use super::sidebar::ShownOn;
 use crate::contract::{
@@ -565,7 +564,7 @@ fn offer_bought_shown(
         name: article.name().value().to_string(),
         icon: article.icon().as_str().to_string(),
         subtitle,
-        pack: with_its_first_letter(&shown_pack(bought.offer.pack()), char::to_uppercase),
+        pack: starting_a_sentence(&shown_pack(bought.offer.pack())),
         detail,
         price: in_the_unit_now.as_ref().map(|(price, _)| price.clone()),
         per: in_the_unit_now.and_then(|(_, per)| per),

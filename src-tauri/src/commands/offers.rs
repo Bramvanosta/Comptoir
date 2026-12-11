@@ -527,7 +527,7 @@ pub(super) fn shown_pack(pack: &purchasing::Pack) -> String {
 }
 
 /// A text at the start of a sentence: its first letter in capitals, `Plaque de 1 kg`.
-fn starting_a_sentence(text: &str) -> String {
+pub(super) fn starting_a_sentence(text: &str) -> String {
     let mut characters = text.chars();
     characters.next().map_or_else(String::new, |first| {
         format!("{}{}", first.to_uppercase(), characters.as_str())
