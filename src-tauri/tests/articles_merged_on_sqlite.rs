@@ -540,15 +540,19 @@ async fn ac4_the_carton_pinned_by_the_tart_is_refused_as_offer_pinned_and_nothin
 
     let moved = set.moving(the_carton(), beurre_doux).await;
 
-    let (outcome, _) = moved.expect("the unit").expect_err("the move is refused");
+    let refused = moved.expect("the unit").expect_err("the move is refused");
     assert_eq!(
-        outcome,
-        MoveOfferOutcome::OfferPinned {
-            uses: vec![ArticleUse::Recipe {
-                id: recipe_id::TARTELETTE.into(),
-                name: "Tartelette citron meringuée".to_string(),
-            }],
-        }
+        refused,
+        (
+            MoveOfferOutcome::OfferPinned {
+                uses: vec![ArticleUse::Recipe {
+                    id: recipe_id::TARTELETTE.into(),
+                    name: "Tartelette citron meringuée".to_string(),
+                }],
+            },
+            "the offer cannot be moved: it is used by the recipe \"Tartelette citron meringuée\""
+                .to_string(),
+        )
     );
     assert_eq!(set.article_of_offer(the_carton()).await, Some(beurre_82()));
     assert_eq!(set.entries().await, entries_before);
@@ -572,19 +576,25 @@ async fn ac4_the_lemonade_sold_on_two_channels_is_refused_as_article_on_a_channe
         .merging((unit, &WhatUsesAnArticle), lemonade, other)
         .await;
 
-    let (outcome, _) = merged.expect("the unit").expect_err("the merge is refused");
+    let refused = merged.expect("the unit").expect_err("the merge is refused");
     let channel = |id: Uuid, name: &str| NamedChannel {
         id: id.into(),
         name: name.to_string(),
     };
+    // Sold on both, packaging on none: the message says where it is sold alone.
     assert_eq!(
-        outcome,
-        MergeArticlesOutcome::ArticleOnAChannel {
-            channels: vec![
-                channel(comptoir_example_data::channel_id::COMMANDE, "Commande"),
-                channel(comptoir_example_data::channel_id::MARCHE, "Marché"),
-            ],
-        }
+        refused,
+        (
+            MergeArticlesOutcome::ArticleOnAChannel {
+                channels: vec![
+                    channel(comptoir_example_data::channel_id::COMMANDE, "Commande"),
+                    channel(comptoir_example_data::channel_id::MARCHE, "Marché"),
+                ],
+            },
+            "the article \"Limonade 33 cl\" cannot be merged: it is sold on the channel \
+             \"Commande\", the channel \"Marché\""
+                .to_string(),
+        )
     );
     assert!(set.article_kept(lemonade).await);
     assert_eq!(set.entries().await, entries_before);
@@ -615,14 +625,17 @@ async fn ac5_of_two_merges_of_one_article_at_the_same_time_one_is_kept_the_other
     .await;
 
     assert!(matches!(first, Ok(Ok(_))), "the first merge: {first:?}");
-    let (outcome, _) = second
+    let refused = second
         .expect("the second unit ends without an error")
         .expect_err("the second merge is refused");
     assert_eq!(
-        outcome,
-        MergeArticlesOutcome::UnknownArticle {
-            field: ArticleMergeField::MergedArticleId,
-        }
+        refused,
+        (
+            MergeArticlesOutcome::UnknownArticle {
+                field: ArticleMergeField::MergedArticleId,
+            },
+            format!("no article has the identifier {beurre_doux}"),
+        )
     );
     assert!(!set.article_kept(beurre_doux).await);
     assert_eq!(
