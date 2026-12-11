@@ -3,13 +3,14 @@
 //! kernel's values: its purchases, its recipes, the settings of its venue, its appliances, its
 //! channels and its sales; and the reference cases of its costs, written by hand in
 //! `reference-cases.md` beside this crate's sources, the material cost of each recipe then the full
-//! cost and the margin of the products of M2, with their parser. No name, price or recipe in it is
-//! real.
+//! cost and the margin of the products of M2, then the costs and the margins a price that changes
+//! changes (M3), with their parser. No name, price or recipe in it is real.
 //!
 //! Test and development code: no production crate depends on it (tests/dependency_rules.rs).
 
 mod full_cost_cases;
 mod identifiers;
+mod price_change_cases;
 mod profitability;
 mod purchases;
 mod recipes;
@@ -27,9 +28,11 @@ pub use identifiers::{
     fixed_charge_id, kwh_price_id, offer_id, packaging_id, production_hours_id, purchase_price_id,
     recipe_id, sale_id, step_id, supplier_id, target_hourly_rate_id,
 };
+pub use price_change_cases::{ChangedPrice, MarginChangeLine, PriceChangeCase, RecipeChangeLine};
 pub use reference_cases::{
-    FULL_COST_PART, MalformedCase, PerUnit, REFERENCE_CASES_FILE, ReferenceCase, ReferenceFile,
-    ReferenceLine, full_cost_cases, parse_reference_cases, parse_reference_file, reference_cases,
+    FULL_COST_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit, REFERENCE_CASES_FILE, ReferenceCase,
+    ReferenceFile, ReferenceLine, full_cost_cases, parse_reference_cases, parse_reference_file,
+    price_change_cases, reference_cases,
 };
 pub use shapes::{
     ExampleAppliance, ExampleArticle, ExampleArticleType, ExampleCategory, ExampleCategoryColour,

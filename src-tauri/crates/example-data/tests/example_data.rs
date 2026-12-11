@@ -16,7 +16,8 @@ use uuid::Uuid;
 /// The TypeScript set as it was when it was removed (CPT-08.6), with what M2 changed of it
 /// (CPT-14.9): the offer of the citron vert, three articles, the appliances of the steps of the
 /// bases and the steps of every recipe sold; and the drinks (CPT-14.14), their five articles, their
-/// category and their four recipes of one cup, an ingredient on demand said so. Written one object a line in the order of the set:
+/// category and their four recipes of one cup, an ingredient on demand said so; and the three
+/// earlier prices of the supplier report (CPT-15.5). Written one object a line in the order of the set:
 /// every identifier, name and figure, a ratio as `numerator/denominator`, `-` for none.
 const THE_TYPESCRIPT_SET: &str = r#"
 venue | Pâtisserie exemple | Europe/Paris
@@ -81,6 +82,9 @@ purchase price | 40000000-0000-4000-8000-000000000017 | 30000000-0000-4000-8000-
 purchase price | 40000000-0000-4000-8000-000000000018 | 30000000-0000-4000-8000-000000000015 | 2026-11-03 | 25 €
 purchase price | 40000000-0000-4000-8000-000000000019 | 30000000-0000-4000-8000-000000000016 | 2026-11-03 | 406/25 €
 purchase price | 40000000-0000-4000-8000-000000000020 | 30000000-0000-4000-8000-000000000017 | 2026-11-03 | 13 €
+purchase price | 40000000-0000-4000-8000-000000000021 | 30000000-0000-4000-8000-000000000006 | 2026-09-04 | 14 €
+purchase price | 40000000-0000-4000-8000-000000000022 | 30000000-0000-4000-8000-000000000007 | 2026-09-04 | 139/2 €
+purchase price | 40000000-0000-4000-8000-000000000023 | 30000000-0000-4000-8000-000000000004 | 2026-09-08 | 129/10 €
 category | 50000000-0000-4000-8000-000000000001 | Tartes et flans | gold | citrus
 category | 50000000-0000-4000-8000-000000000002 | Biscuits | amber | cookie
 category | 50000000-0000-4000-8000-000000000003 | Choux | copper | croissant
@@ -811,6 +815,77 @@ fn holds_the_butter_of_the_mockup_two_offers_three_dated_prices_six_recipes() {
         Some("8,90 € / kg".to_string())
     );
     assert_eq!(using_it, 6);
+}
+
+// CPT-15.5 AC1: the earlier prices the supplier report draws, appended after the others, change no
+// current price.
+
+/// The prices the set held before CPT-15.5, counted from 1: those it added come after them.
+const PRICES_BEFORE_M3: u128 = 20;
+
+#[test]
+fn cpt_15_5_ac1_holds_23_prices_the_three_earlier_ones_of_the_report_among_them_and_every_current_price_as_it_was()
+ {
+    let data = example_data();
+    let added: Vec<(Uuid, &str, String, String)> = data
+        .purchase_prices
+        .iter()
+        .skip(usize::try_from(PRICES_BEFORE_M3).expect("a count"))
+        .map(|price| {
+            let offer = found(
+                data.offers.iter().find(|offer| offer.id == price.offer_id),
+                "offer of a price",
+            );
+            (
+                price.id,
+                name_of(&data, offer.article_id),
+                price.date.to_string(),
+                shown_per_unit(
+                    &UnitPrice::of(&price.amount, &offer.pack_size)
+                        .unwrap_or_else(|refusal| panic!("{}", refusal.message)),
+                ),
+            )
+        })
+        .collect();
+    let without_them = ExampleData {
+        purchase_prices: data
+            .purchase_prices
+            .iter()
+            .take(usize::try_from(PRICES_BEFORE_M3).expect("a count"))
+            .cloned()
+            .collect(),
+        ..example_data()
+    };
+    let current_of = |set: &ExampleData| -> Vec<(Uuid, Option<Uuid>)> {
+        set.offers
+            .iter()
+            .map(|offer| (offer.id, current_price_of(set, offer).map(|price| price.id)))
+            .collect()
+    };
+
+    assert_eq!(data.purchase_prices.len(), 23);
+    assert_eq!(
+        added,
+        [
+            (21, "Citron jaune", "2026-09-04", "2,80 € / kg"),
+            (22, "Chocolat noir 64 %", "2026-09-04", "13,90 € / kg"),
+            (23, "Sucre semoule", "2026-09-08", "1,29 € / kg"),
+        ]
+        .map(|(count, article, date, per_unit)| (
+            comptoir_example_data::purchase_price_id(count),
+            article,
+            date.to_string(),
+            per_unit.to_string()
+        ))
+    );
+    assert_eq!(data.today, day("2026-11-30"));
+    assert_eq!(current_of(&data), current_of(&without_them));
+    assert!(
+        current_of(&data)
+            .iter()
+            .all(|(_, current)| current.is_some()),
+        "an offer of the set has no current price"
+    );
 }
 
 #[test]

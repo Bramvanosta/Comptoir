@@ -249,7 +249,7 @@ impl Table {
 }
 
 /// A figure the file writes: a decimal number, `2,125`, or a fraction of two, `7/30`.
-fn figure_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
+pub(crate) fn figure_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
     let Some((numerator, denominator)) = text.split_once('/') else {
         return number_of(text, line);
     };
@@ -282,7 +282,7 @@ fn measure_of(text: &str, line: usize) -> Result<Measure, MalformedCase> {
 }
 
 /// A number in the unit given: `25 min` in `min`.
-fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> {
+pub(crate) fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> {
     let measure = measure_of(text, line)?;
     if measure.unit != unit {
         return Err(malformed(
@@ -294,7 +294,7 @@ fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> 
 }
 
 /// An amount, exact: `0,53125 €`, `7/120 €`.
-fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
+pub(crate) fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
     let Some(number) = text.trim().strip_suffix(EURO) else {
         return Err(shape_refused(
             text,
@@ -361,7 +361,7 @@ fn optional<Value>(
     }
 }
 
-fn named(text: &str, line: usize) -> Result<String, MalformedCase> {
+pub(crate) fn named(text: &str, line: usize) -> Result<String, MalformedCase> {
     if text.is_empty() {
         return Err(malformed(
             line,
@@ -498,18 +498,20 @@ fn target_of(text: &str, line: usize) -> Result<(Ratio, TargetState), MalformedC
             line,
         ));
     };
-    let state = match state {
-        "reached" => TargetState::Reached,
-        "under it" => TargetState::Under,
-        "incomplete" => TargetState::Incomplete,
-        _ => {
-            return Err(malformed(
-                line,
-                format!("\"{state}\" is no state: expected reached, under it or incomplete"),
-            ));
-        }
-    };
-    Ok((in_unit(rate, "%", line)?, state))
+    Ok((in_unit(rate, "%", line)?, state_of(state, line)?))
+}
+
+/// The state of a margin rate against its target: `reached`, `under it` or `incomplete`.
+pub(crate) fn state_of(text: &str, line: usize) -> Result<TargetState, MalformedCase> {
+    match text {
+        "reached" => Ok(TargetState::Reached),
+        "under it" => Ok(TargetState::Under),
+        "incomplete" => Ok(TargetState::Incomplete),
+        _ => Err(malformed(
+            line,
+            format!("\"{text}\" is no state: expected reached, under it or incomplete"),
+        )),
+    }
 }
 
 impl FullCostInReading {
@@ -777,7 +779,7 @@ impl FullCostInReading {
 }
 
 /// A rule under the header of a table: spaces, bars, colons and hyphens alone.
-fn is_a_table_rule(row: &str) -> bool {
+pub(crate) fn is_a_table_rule(row: &str) -> bool {
     !row.is_empty()
         && row
             .chars()
