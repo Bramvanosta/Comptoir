@@ -386,6 +386,15 @@ async fn cpt_15_8_ac4_laiterie_has_the_butter_with_its_curve_and_the_milk_unchan
     );
     assert_eq!(curve.prices.per.as_deref(), Some("kg"));
     assert_eq!(laiterie.unchanged, None);
+    let cup = emballages
+        .offers
+        .iter()
+        .find(|offer| offer.name == "Gobelet \u{E0} emporter")
+        .expect("the cup");
+    assert_eq!(
+        cup.pack, "Lot de 100 pi\u{E8}ces",
+        "the pack as the offers say it"
+    );
     assert!(emballages.curves.is_empty());
     let unchanged = emballages.unchanged.expect("no price changed");
     assert_eq!(unchanged.title, "Aucun prix n'a chang\u{E9}");
