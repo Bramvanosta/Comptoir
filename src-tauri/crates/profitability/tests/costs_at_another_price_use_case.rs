@@ -435,8 +435,11 @@ fn a_station_without_a_venue_is_refused_when_a_recipe_costed_is_sold() {
     );
 
     assert_eq!(
-        read.map_err(|refusal| refusal.outcome),
-        Err(CostsAtAnotherPriceOutcome::NoVenue)
+        read,
+        Err(Refusal {
+            outcome: CostsAtAnotherPriceOutcome::NoVenue,
+            message: "the station has no venue yet".to_string(),
+        })
     );
 }
 
