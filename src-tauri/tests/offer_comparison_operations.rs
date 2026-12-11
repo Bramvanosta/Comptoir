@@ -424,6 +424,50 @@ fn cpt_15_9_what_passes_below_its_target_is_counted_on_the_channel_shown() {
     );
 }
 
+/// CPT-15.9: with labour left out, as a station may keep it, the costs and rates are without it
+/// (the second part of the reference cases: the tart 1,74 € per piece without labour, so 72,2 %
+/// on Salon de thé, 72,4 % at the carton), and the butter's last change takes no margin under its
+/// target: none is said.
+#[test]
+fn cpt_15_9_with_labour_left_out_the_costs_and_the_margins_are_without_it() {
+    let station = the_example_station();
+
+    let comparison = the_carton_compared(
+        &station,
+        ShownOn {
+            channel_id: None,
+            labour: Labour::LeftOut,
+        },
+    );
+    let change = at_once(read_last_price_change_of_article_inner(
+        &station.ports(),
+        article_id::BEURRE,
+        Labour::LeftOut,
+    ))
+    .expect("the last change")
+    .expect("a change");
+
+    assert_eq!(
+        line_of(&comparison, "Tartelette citron meringu\u{E9}e"),
+        (
+            "1,73\u{A0}\u{20AC} / pi\u{E8}ce",
+            "1,74\u{A0}\u{20AC} avant",
+            &toned("72,4\u{A0}%", Tone::Good)
+        )
+    );
+    assert!(
+        lines_of(&change).contains(&(
+            "Paris-brest individuel",
+            "par pi\u{E8}ce",
+            "1,60\u{A0}\u{20AC}",
+            "1,61\u{A0}\u{20AC}"
+        )),
+        "{:?}",
+        lines_of(&change)
+    );
+    assert_eq!(change.said, Vec::<String>::new());
+}
+
 /// CPT-15.9: the preferred offer selected has nothing to change; an unknown article and an offer of
 /// another article are refused with their messages.
 #[test]
