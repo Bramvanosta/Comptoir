@@ -62,9 +62,8 @@ pub struct RecipeIfChosen {
 
 /// What making the offer selected preferred would change: the title of the section (`Si tu
 /// retiens Grossiste exemple`) and its count (`6 recettes`), the name of the channel its rates are
-/// on (`null` at a station without a channel), each recipe whose cost per unit changes; what the
-/// inspector says of the offer (`Carton de 10 kg, 8,90 € / kg`), its difference per unit with the
-/// preferred offer (`0,50 €`, `de moins par kg`; `null` when either has no unit price or they cost
+/// on (`null` at a station without a channel), each recipe whose cost per unit changes; its
+/// difference per unit with the preferred offer (`0,50 €`, `de moins par kg`; `null` when either has no unit price or they cost
 /// the same), and the sentence (`6 recettes moins chères, aucune ne passe sous son objectif.`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -73,15 +72,15 @@ pub struct IfChosen {
     pub recipes_shown: String,
     pub channel_name: Option<String>,
     pub recipes: Vec<RecipeIfChosen>,
-    pub offer_said: String,
     pub figure: Option<FigureShown>,
     pub said: String,
 }
 
 /// The offers of an article compared, as the screen `Article-comparer-offres` shows them: the
 /// article, its subtitle (`Comparer les offres, 2 offres`), the count of the offers (`2`), the
-/// offers of the variant of the offer selected, the preferred one first, and what making the offer
-/// selected preferred would change, `null` when it is the preferred one.
+/// offers of the variant of the offer selected, the preferred one first, what the inspector says of
+/// the offer selected, the preferred one too (`Carton de 10 kg, 8,90 € / kg`), and what making the
+/// offer selected preferred would change, `null` when it is the preferred one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownOfferComparison {
@@ -91,6 +90,7 @@ pub struct ShownOfferComparison {
     pub subtitle: String,
     pub offers_shown: String,
     pub offers: Vec<ShownComparedOffer>,
+    pub selected_said: String,
     pub if_chosen: Option<IfChosen>,
 }
 

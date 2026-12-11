@@ -138,11 +138,11 @@ fn cpt_15_9_ac1_the_butters_offers_compared_with_the_carton_selected() {
             true,
         )
     );
-    let if_chosen = comparison.if_chosen.expect("what retaining it changes");
     assert_eq!(
-        if_chosen.offer_said,
+        comparison.selected_said,
         "Carton de 10 kg, 8,90\u{A0}\u{20AC} / kg"
     );
+    let if_chosen = comparison.if_chosen.expect("what retaining it changes");
     assert_eq!(
         if_chosen.figure,
         Some(FigureShown {
@@ -351,6 +351,10 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
     ));
 
     assert_eq!(preferred.if_chosen, None);
+    assert_eq!(
+        preferred.selected_said,
+        "Plaque de 1 kg, 9,40\u{A0}\u{20AC} / kg"
+    );
     assert!(preferred.offers[0].is_selected);
     assert_eq!(
         unknown_article,

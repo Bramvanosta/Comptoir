@@ -84,6 +84,7 @@ describe("the commands of the comparison of offers", () => {
     >().toEqualTypeOf<ShownOfferComparison>();
     expectTypeOf<ShownOfferComparison["offers"][number]>().toEqualTypeOf<ShownComparedOffer>();
     expectTypeOf<ShownComparedOffer["difference"]>().toEqualTypeOf<Toned | null>();
+    expectTypeOf<ShownOfferComparison["selectedSaid"]>().toEqualTypeOf<string>();
     expectTypeOf<
       NonNullable<ShownOfferComparison["ifChosen"]>["recipes"][number]
     >().toEqualTypeOf<RecipeIfChosen>();

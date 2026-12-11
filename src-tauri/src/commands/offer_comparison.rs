@@ -390,7 +390,6 @@ where
                 recipe_if_chosen(recipe, rate, &listed, &categories)
             })
             .collect(),
-        offer_said: offer_said(selected),
         figure: figure_of(selected),
         said: if_chosen_said(changed.len(), fallen_below(&costs, &changed), cheaper),
     })
@@ -464,6 +463,7 @@ where
             .iter()
             .map(|one| shown_compared_offer(one, compared.selected, preferred, &today))
             .collect(),
+        selected_said: offer_said(compared.selected()),
         if_chosen,
     })
 }
