@@ -4,8 +4,9 @@
 //! of its article, the dated purchase prices of an offer, and the unit price of an article. Its
 //! application: the use cases that create, change, delete and read an article or a supplier, that
 //! add, change, choose, delete and read the offers of an article, that add, correct, remove and
-//! read the prices of an offer, and that read the unit prices of the articles today at the venue,
-//! each write with its entries in the change journal, and the ports they read and write through.
+//! read the prices of an offer, that read the unit prices of the articles today at the venue, and
+//! that read the supplier report since a day and the purchases of one supplier, each write with
+//! its entries in the change journal, and the ports they read and write through.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -102,7 +103,9 @@ pub use application::read_purchase_prices::{
     list_purchase_prices_of_offer,
 };
 pub use application::read_supplier_report::{
-    ChangedPrice, SupplierReport, SupplierReportPorts, read_supplier_report,
+    ChangedPrice, CheaperElsewhere, OfferBought, PriceSince, PurchasesFromSupplier,
+    PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, SupplierReport, SupplierReportPorts,
+    read_purchases_of_supplier, read_supplier_report,
 };
 pub use application::read_suppliers::{
     ListSuppliersWithTheirOfferCountsPorts, ReadSupplierOutcome, SupplierWithItsOfferCount,
