@@ -325,6 +325,64 @@ fn cpt_15_9_an_offer_at_the_same_unit_price_changes_no_recipe() {
     );
 }
 
+/// The example block of butter of 2 kg.
+const BLOC: Uuid = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0b52);
+
+/// A station with one more offer of the butter at Grossiste exemple, a block of 2 kg, and its
+/// prices: each its identifier, its day and its amount.
+fn with_a_block(prices: &[(u128, &str, &str)]) -> StationOfM2 {
+    let mut kept = the_example_set_with_its_steps().holding_offer(
+        an_offer()
+            .with_id(BLOC.into())
+            .of_article(article_id::BEURRE.into())
+            .from_supplier(supplier_id::GROSSISTE.into())
+            .in_a_pack_named("bloc")
+            .packed_by(Quantity::of(2, Unit::Kilogram))
+            .build(),
+    );
+    for (identifier, day, euros) in prices {
+        kept = kept.holding_purchase_price(
+            a_purchase_price()
+                .with_id(Uuid::from_u128(*identifier).into())
+                .of_offer(BLOC.into())
+                .dated(day)
+                .of(Amount::parse(euros).expect("an example amount"))
+                .build(),
+        );
+    }
+    station_of(kept)
+}
+
+/// The butter's offers compared, the block selected, on the channel and with the labour a station
+/// keeps.
+fn the_block_compared(station: &StationOfM2, shown_on: ShownOn) -> ShownOfferComparison {
+    at_once(compare_offers_of_article_inner(
+        &station.ports(),
+        article_id::BEURRE,
+        BLOC,
+        shown_on,
+    ))
+    .expect("the comparison")
+}
+
+/// CPT-15.9: an offer without a price selected: the recipes' costs become incomplete, so whether
+/// they get cheaper or dearer is not known and the sentence says only that they change.
+#[test]
+fn cpt_15_9_an_offer_without_a_price_selected_says_the_recipes_change_without_a_direction() {
+    let station = with_a_block(&[]);
+
+    let comparison = the_block_compared(&station, AS_THE_STATION_KEEPS);
+
+    let if_chosen = comparison.if_chosen.expect("what retaining it changes");
+    assert_eq!(
+        (if_chosen.figure, if_chosen.said.as_str()),
+        (
+            None,
+            "6 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
+        )
+    );
+}
+
 /// CPT-15.9: the preferred offer selected has nothing to change; an unknown article and an offer of
 /// another article are refused with their messages.
 #[test]

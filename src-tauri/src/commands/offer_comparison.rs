@@ -259,24 +259,60 @@ fn fallen_below(costs: &CostsAtAnotherPrice, recipes: &[&RecipeAtAnotherPrice]) 
         .count()
 }
 
+/// Which way the costs of the recipes go when the offer is made preferred.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Cheaper,
+    Dearer,
+    /// Not known: a cost misses something, before or after, or some go up and others down.
+    Unknown,
+}
+
+/// Which way the recipes whose cost changes go, read from their costs per unit, each complete
+/// before and after: an offer without a price or whose pack does not convert leaves them
+/// incomplete, and its way is not known.
+fn way_of(changed: &[&RecipeAtAnotherPrice]) -> Way {
+    let mut signs = changed.iter().map(|recipe| {
+        if recipe.before.is_complete() && recipe.after.is_complete() {
+            recipe
+                .after
+                .per_unit
+                .amount()
+                .compare(recipe.before.per_unit.amount())
+        } else {
+            Sign::Zero
+        }
+    });
+    match signs.next() {
+        Some(Sign::Negative) if signs.all(|sign| sign == Sign::Negative) => Way::Cheaper,
+        Some(Sign::Positive) if signs.all(|sign| sign == Sign::Positive) => Way::Dearer,
+        _ => Way::Unknown,
+    }
+}
+
 /// The sentence of what making the offer preferred changes: the recipes that get cheaper or
-/// dearer, and how many of them pass below their target on a channel.
-fn if_chosen_said(changed: usize, fallen: usize, cheaper: bool) -> String {
+/// dearer, or that change when which way is not known, and how many of them pass below their
+/// target on the channel shown.
+fn if_chosen_said(changed: usize, fallen: usize, way: Way) -> String {
     if changed == 0 {
         return "Aucune recette ne change de co\u{FB}t.".to_string();
     }
-    let recipes = if cheaper {
-        counted(
+    let recipes = match way {
+        Way::Cheaper => counted(
             changed,
             "recette moins ch\u{E8}re",
             "recettes moins ch\u{E8}res",
-        )
-    } else {
-        counted(
+        ),
+        Way::Dearer => counted(
             changed,
             "recette plus ch\u{E8}re",
             "recettes plus ch\u{E8}res",
-        )
+        ),
+        Way::Unknown => counted(
+            changed,
+            "recette change de co\u{FB}t",
+            "recettes changent de co\u{FB}t",
+        ),
     };
     let fallen = match fallen {
         0 if changed == 1 => "elle ne passe pas sous son objectif".to_string(),
@@ -375,10 +411,6 @@ where
             list_categories(recipes).await.map_err(ErrorDto::database)?,
         )
     };
-    let cheaper = selected
-        .difference
-        .as_ref()
-        .is_some_and(|difference| difference.sign() == Sign::Negative);
     Ok(IfChosen {
         title: format!("Si tu retiens {}", selected.supplier_name.value()),
         recipes_shown: recipes_counted(changed.len()),
@@ -391,7 +423,11 @@ where
             })
             .collect(),
         figure: figure_of(selected),
-        said: if_chosen_said(changed.len(), fallen_below(&costs, &changed), cheaper),
+        said: if_chosen_said(
+            changed.len(),
+            fallen_below(&costs, &changed),
+            way_of(&changed),
+        ),
     })
 }
 
