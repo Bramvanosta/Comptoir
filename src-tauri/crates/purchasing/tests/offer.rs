@@ -663,6 +663,120 @@ fn refuses_the_preferred_offer_of_a_variant_that_has_others_no_variant_named_for
         outcome_of(&none, Some(of_the_other)),
         Err(OfferMoveOutcome::UnknownVariant)
     );
-    assert_eq!(outcome_of(&none, None), Ok(()));
-    assert_eq!(outcome_of(&there, Some(of_the_other)), Ok(()));
+    let replaced = |there: &ArticleOffers, variant: Option<VariantId>| {
+        offers
+            .move_offer(id_of(THIRD), &to, there, variant)
+            .map(|moving| moving.to_write.to_replace)
+    };
+    assert_eq!(
+        replaced(&none, None),
+        Ok(vec![OfferReplacement {
+            before: third().of_variant(sixty_four, false).build(),
+            after: third().of_article(other_article_id()).preferred().build(),
+            changed_fields: vec![
+                OfferField::ArticleId,
+                OfferField::IsPreferred,
+                OfferField::VariantId,
+            ],
+        }])
+    );
+    assert_eq!(
+        replaced(&there, Some(of_the_other)),
+        Ok(vec![OfferReplacement {
+            before: third().of_variant(sixty_four, false).build(),
+            after: third()
+                .of_article(other_article_id())
+                .preferred()
+                .of_variant(of_the_other, true)
+                .build(),
+            changed_fields: vec![
+                OfferField::ArticleId,
+                OfferField::IsPreferred,
+                OfferField::VariantId,
+                OfferField::IsPreferredInVariant,
+            ],
+        }])
+    );
+}
+
+#[test]
+fn moves_the_preferred_offer_of_a_variant_alone_in_it_to_an_article_without_variants_and_an_offer_to_a_variant_without_offers_of_an_article_that_has_some()
+ {
+    let variant_id = |last: u128| -> VariantId {
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last).into()
+    };
+    let (seventy, fifty, of_the_other, other_of_the_other) = (
+        variant_id(0xe1),
+        variant_id(0xe3),
+        variant_id(0xe2),
+        variant_id(0xe4),
+    );
+    let alone = || an_offer().with_id(id_of(0xb4));
+    let offers = ArticleOffers::with_variants(
+        vec![
+            first().preferred().of_variant(seventy, true).build(),
+            alone().of_variant(fifty, true).build(),
+            third().of_variant(seventy, false).build(),
+        ],
+        vec![
+            a_variant().with_id(seventy).build(),
+            a_variant().with_id(fifty).named("50 %").build(),
+        ],
+    );
+    let there = ArticleOffers::with_variants(
+        vec![
+            an_offer()
+                .with_id(id_of(0xb5))
+                .of_article(other_article_id())
+                .preferred()
+                .of_variant(of_the_other, true)
+                .build(),
+        ],
+        vec![
+            a_variant()
+                .with_id(of_the_other)
+                .of_article(other_article_id())
+                .build(),
+            a_variant()
+                .with_id(other_of_the_other)
+                .of_article(other_article_id())
+                .named("64 %")
+                .build(),
+        ],
+    );
+    let to = the_other_article();
+    let replaced = |offer: u128, there: &ArticleOffers, variant: Option<VariantId>| {
+        offers
+            .move_offer(id_of(offer), &to, there, variant)
+            .map(|moving| moving.to_write.to_replace)
+    };
+
+    assert_eq!(
+        replaced(0xb4, &ArticleOffers::of(Vec::new()), None),
+        Ok(vec![OfferReplacement {
+            before: alone().of_variant(fifty, true).build(),
+            after: alone().of_article(other_article_id()).preferred().build(),
+            changed_fields: vec![
+                OfferField::ArticleId,
+                OfferField::IsPreferred,
+                OfferField::VariantId,
+                OfferField::IsPreferredInVariant,
+            ],
+        }])
+    );
+    assert_eq!(
+        replaced(THIRD, &there, Some(other_of_the_other)),
+        Ok(vec![OfferReplacement {
+            before: third().of_variant(seventy, false).build(),
+            after: third()
+                .of_article(other_article_id())
+                .of_variant(other_of_the_other, true)
+                .build(),
+            changed_fields: vec![
+                OfferField::ArticleId,
+                OfferField::VariantId,
+                OfferField::IsPreferredInVariant,
+            ],
+        }])
+    );
 }
