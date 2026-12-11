@@ -9,7 +9,8 @@
 //! database.
 //!
 //! The names of the cases are written once, in the macro of each suite (`articles_contract!`,
-//! `suppliers_contract!`, `offers_contract!`, `purchase_prices_contract!`), which an adapter's test file calls with its harness and the form of its
+//! `suppliers_contract!`, `offers_contract!`, `purchase_prices_contract!`, `components_contract!`),
+//! which an adapter's test file calls with its harness and the form of its
 //! tests: a case added to a suite runs on every adapter.
 //!
 //! A case "at the same time" starts its units together with `join_all` and proves what they give
@@ -19,6 +20,7 @@
 //! first holds it.
 
 pub mod articles;
+pub mod components;
 pub mod offers;
 pub mod purchase_prices;
 pub mod suppliers;

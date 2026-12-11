@@ -4,10 +4,10 @@
 //! of its article, the dated purchase prices of an offer, and the unit price of an article. Its
 //! application: the use cases that create, change, delete and read an article or a supplier, that
 //! add, change, choose, delete and read the offers of an article and move one to another article,
-//! that add, correct, remove and read the prices of an offer, that read the unit prices of the
-//! articles today at the venue, and that read the supplier report since a day and the purchases of
-//! one supplier, each write with its entries in the change journal, and the ports they read and
-//! write through.
+//! that merge an article into another and preview that merge, that add, correct, remove and read
+//! the prices of an offer, that read the unit prices of the articles today at the venue, and that
+//! read the supplier report since a day and the purchases of one supplier, each write with its
+//! entries in the change journal, and the ports they read and write through.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -51,6 +51,7 @@ pub use application::choose_variant_for_article::{
     ChooseVariantForArticleOutcome, ChooseVariantForArticlePorts, ChooseVariantForArticleRequest,
     choose_variant_for_article,
 };
+pub use application::component_ports::ArticleComponents;
 pub use application::correct_purchase_price::{
     CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
     correct_purchase_price,
@@ -81,6 +82,11 @@ pub use application::delete_supplier::{
 };
 pub use application::delete_variant::{
     DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
+};
+pub use application::merge_articles::{
+    ArticleMerge, ArticleMergeReading, ArticleToMerge, ArticlesToMerge, MergeArticlesOutcome,
+    MergeArticlesPorts, MergeArticlesRequest, PreviewArticleMergeRequest, merge_articles,
+    preview_article_merge, read_articles_to_merge,
 };
 pub use application::move_offer::{MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, move_offer};
 pub use application::offer_ports::{
@@ -140,10 +146,11 @@ pub use domain::article::{
 pub use domain::channel::{ChannelId, NamedChannel, channels_in_the_order_of_their_names};
 pub use domain::named;
 pub use domain::offer::{
-    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChange, OfferChanging,
-    OfferChoiceOutcome, OfferDefinitionOutcome, OfferDescription, OfferField, OfferId,
-    OfferMoveOutcome, OfferMoving, OfferReplacement, OfferVariant, OfferVariantOutcome,
-    OffersToWrite, VariantReplacement, VariantsOutcome, VariantsToWrite,
+    ArticleMergeField, ArticleMergeOutcome, ArticleMerging, ArticleOffers, ArticleOffersOutcome,
+    Offer, OfferAdding, OfferChange, OfferChanging, OfferChoiceOutcome, OfferDefinitionOutcome,
+    OfferDescription, OfferField, OfferId, OfferMoveOutcome, OfferMoving, OfferReplacement,
+    OfferVariant, OfferVariantOutcome, OffersToWrite, VariantReplacement, VariantsOutcome,
+    VariantsToWrite,
 };
 pub use domain::offer_details::{
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH, OfferDetail,
