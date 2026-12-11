@@ -728,6 +728,22 @@ fn cpt_15_6_ac4_the_curve_starts_with_the_price_that_counted_on_the_day_and_leav
 }
 
 #[test]
+fn cpt_15_6_ac4_a_price_dated_on_the_day_is_the_price_before_and_drawn_once() {
+    let given = Given::the_example_data();
+
+    let purchases = given
+        .purchases_of(supplier_id::LAITERIE, Some("2026-09-04"))
+        .expect("Laiterie exemple is a supplier");
+
+    let butter = &purchases.offers[0];
+    assert_eq!(butter.offer.id(), offer_id::BEURRE_LAITERIE.into());
+    assert_eq!(days_of(butter), ["2026-09-04", "2026-10-02", "2026-11-12"]);
+    let change = butter.change.as_ref().expect("the butter changed");
+    assert_eq!(change.before.date(), &day("2026-09-04"));
+    assert_eq!(change.current.date(), &day("2026-11-12"));
+}
+
+#[test]
 fn cpt_15_6_ac4_an_identifier_no_supplier_has_is_refused_as_unknown_supplier() {
     let given = Given::the_example_data();
 
