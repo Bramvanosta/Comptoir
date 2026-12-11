@@ -50,7 +50,7 @@ pub struct ChangedPrice {
 /// article and how many are not, how many of them changed price since the day of the report, and
 /// the day of its latest price up to today.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PurchasesFromSupplier {
+pub struct BoughtFromSupplier {
     pub supplier: Supplier,
     pub preferred_offer_count: usize,
     pub other_offer_count: usize,
@@ -90,7 +90,7 @@ pub struct SupplierReport {
     /// The offers whose price changed since the day, the largest rise first (`by_largest_change`).
     pub changed_prices: Vec<ChangedPrice>,
     /// What is bought from each supplier, every supplier, in the order of French of their names.
-    pub suppliers: Vec<PurchasesFromSupplier>,
+    pub suppliers: Vec<BoughtFromSupplier>,
     /// The articles cheaper elsewhere, in the order of French of their names.
     pub cheaper_elsewhere: Vec<CheaperElsewhere>,
 }
@@ -253,10 +253,10 @@ impl Purchases {
         suppliers: Vec<Supplier>,
         since: &CalendarDay,
         today: &CalendarDay,
-    ) -> Vec<PurchasesFromSupplier> {
-        let mut bought: Vec<PurchasesFromSupplier> = suppliers
+    ) -> Vec<BoughtFromSupplier> {
+        let mut bought: Vec<BoughtFromSupplier> = suppliers
             .into_iter()
-            .map(|supplier| PurchasesFromSupplier {
+            .map(|supplier| BoughtFromSupplier {
                 supplier,
                 preferred_offer_count: 0,
                 other_offer_count: 0,
