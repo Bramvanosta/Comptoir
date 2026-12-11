@@ -6,8 +6,8 @@
 use comptoir_kernel::{Amount, Quantity, Ratio, UnitPrice};
 
 use crate::reference_cases::{
-    MalformedCase, PerUnit, malformed, number_of, per_unit_parts, quantity_of, shape_refused,
-    unit_of, unit_price_of,
+    MalformedCase, PerUnit, amount_of, figure_and_unit, in_unit, is_a_table_rule, malformed, named,
+    per_unit_parts, quantity_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Whether a figure is the figure itself, what the product costs at least, or a margin at most.
@@ -210,7 +210,6 @@ const TO_THE_TENTH: &str = ", rounded to the tenth";
 const UP_TO_THE_CENT: &str = ", rounded up to the cent";
 const AT_LEAST: &str = "at least ";
 const AT_MOST: &str = "at most ";
-const EURO: &str = " €";
 const PER: &str = " / ";
 const FLAT_AMOUNT: &str = "Flat amount per piece";
 
@@ -248,61 +247,13 @@ impl Table {
     }
 }
 
-/// A figure the file writes: a decimal number, `2,125`, or a fraction of two, `7/30`.
-pub(crate) fn figure_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
-    let Some((numerator, denominator)) = text.split_once('/') else {
-        return number_of(text, line);
-    };
-    let (numerator, denominator) = (number_of(numerator, line)?, number_of(denominator, line)?);
-    numerator.divided_by(&denominator).map_err(|refusal| {
-        malformed(
-            line,
-            format!("\"{text}\" is no fraction: {}", refusal.message),
-        )
-    })
-}
-
 /// A number and a word after its last space: `72 min`.
 fn measure_of(text: &str, line: usize) -> Result<Measure, MalformedCase> {
-    let Some((number, unit)) = text
-        .trim()
-        .rsplit_once(' ')
-        .filter(|(number, unit)| !number.is_empty() && !unit.is_empty())
-    else {
-        return Err(shape_refused(
-            text,
-            "of a measure, a number and its unit, such as 72 min",
-            line,
-        ));
-    };
+    let (value, unit) = figure_and_unit(text, line)?;
     Ok(Measure {
-        value: figure_of(number, line)?,
+        value,
         unit: unit.to_string(),
     })
-}
-
-/// A number in the unit given: `25 min` in `min`.
-pub(crate) fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> {
-    let measure = measure_of(text, line)?;
-    if measure.unit != unit {
-        return Err(malformed(
-            line,
-            format!("\"{text}\" is not in {unit}, the unit of its column"),
-        ));
-    }
-    Ok(measure.value)
-}
-
-/// An amount, exact: `0,53125 €`, `7/120 €`.
-pub(crate) fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
-    let Some(number) = text.trim().strip_suffix(EURO) else {
-        return Err(shape_refused(
-            text,
-            "of an amount, a number and the euro sign, such as 0,375 €",
-            line,
-        ));
-    };
-    Ok(Amount::of_euros(figure_of(number, line)?))
 }
 
 /// An amount for one of a unit: `20,00 € / h`.
@@ -359,16 +310,6 @@ fn optional<Value>(
     } else {
         read(text, line).map(Some)
     }
-}
-
-pub(crate) fn named(text: &str, line: usize) -> Result<String, MalformedCase> {
-    if text.is_empty() {
-        return Err(malformed(
-            line,
-            "a line names what it is about first".to_string(),
-        ));
-    }
-    Ok(text.to_string())
 }
 
 fn step_of(text: &str, line: usize) -> Result<u32, MalformedCase> {
@@ -776,14 +717,6 @@ impl FullCostInReading {
             )),
         }
     }
-}
-
-/// A rule under the header of a table: spaces, bars, colons and hyphens alone.
-pub(crate) fn is_a_table_rule(row: &str) -> bool {
-    !row.is_empty()
-        && row
-            .chars()
-            .all(|c| c.is_whitespace() || matches!(c, '|' | ':' | '-'))
 }
 
 fn read_channel_line(

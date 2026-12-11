@@ -145,11 +145,65 @@ pub(crate) fn quantity_of(text: &str, line: usize) -> Result<Quantity, Malformed
     Ok(Quantity::of(number_of(number, line)?, unit_of(unit, line)?))
 }
 
-fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
-    let Some(number) = text.trim().strip_suffix(EURO).filter(|n| is_a_figure(n)) else {
+/// A figure the file writes: a decimal number, `2,125`, or a fraction of two, `7/30`.
+pub(crate) fn figure_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
+    let Some((numerator, denominator)) = text.split_once('/') else {
+        return number_of(text, line);
+    };
+    let (numerator, denominator) = (number_of(numerator, line)?, number_of(denominator, line)?);
+    numerator.divided_by(&denominator).map_err(|refusal| {
+        malformed(
+            line,
+            format!("\"{text}\" is no fraction: {}", refusal.message),
+        )
+    })
+}
+
+/// An amount, exact: `0,675 €`, `7/120 €`, `-0,225 €`.
+pub(crate) fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
+    let Some(number) = text.trim().strip_suffix(EURO) else {
         return Err(shape_refused(text, AN_AMOUNT, line));
     };
-    Ok(Amount::of_euros(number_of(number, line)?))
+    Ok(Amount::of_euros(figure_of(number, line)?))
+}
+
+/// A figure and the word of its unit after its last space: `72 min`.
+pub(crate) fn figure_and_unit(text: &str, line: usize) -> Result<(Ratio, &str), MalformedCase> {
+    let Some((number, unit)) = text
+        .trim()
+        .rsplit_once(' ')
+        .filter(|(number, unit)| !number.is_empty() && !unit.is_empty())
+    else {
+        return Err(shape_refused(
+            text,
+            "of a measure, a number and its unit, such as 72 min",
+            line,
+        ));
+    };
+    Ok((figure_of(number, line)?, unit))
+}
+
+/// A figure in the unit given: `25 min` in `min`.
+pub(crate) fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> {
+    let (value, written) = figure_and_unit(text, line)?;
+    if written != unit {
+        return Err(malformed(
+            line,
+            format!("\"{text}\" is not in {unit}, the unit of its column"),
+        ));
+    }
+    Ok(value)
+}
+
+/// The name a line is about, in its first cell, never empty.
+pub(crate) fn named(text: &str, line: usize) -> Result<String, MalformedCase> {
+    if text.is_empty() {
+        return Err(malformed(
+            line,
+            "a line names what it is about first".to_string(),
+        ));
+    }
+    Ok(text.to_string())
 }
 
 pub(crate) fn unit_price_of(text: &str, line: usize) -> Result<UnitPrice, MalformedCase> {
@@ -248,7 +302,7 @@ struct CaseInReading {
 }
 
 /// A rule under the header of a table: spaces, bars, colons and hyphens alone.
-fn is_a_table_rule(row: &str) -> bool {
+pub(crate) fn is_a_table_rule(row: &str) -> bool {
     !row.is_empty()
         && row
             .chars()

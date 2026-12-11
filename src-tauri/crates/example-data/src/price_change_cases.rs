@@ -6,9 +6,10 @@
 
 use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, UnitPrice};
 
-use crate::full_cost_cases::{TargetState, amount_of, in_unit, is_a_table_rule, named, state_of};
+use crate::full_cost_cases::{TargetState, state_of};
 use crate::reference_cases::{
-    MalformedCase, PerUnit, malformed, quantity_of, shape_refused, unit_of, unit_price_of,
+    MalformedCase, PerUnit, amount_of, in_unit, is_a_table_rule, malformed, named, quantity_of,
+    shape_refused, unit_of, unit_price_of,
 };
 
 /// Which side of the change a price is: the one it goes from, or the one it goes to.
