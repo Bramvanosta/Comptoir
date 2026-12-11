@@ -4,8 +4,7 @@ use super::purchase_price::{PurchasePrice, current_price_among};
 
 /// How many months before today's month the supplier report starts by default: on its first day,
 /// 1 September 2026 on 30 November 2026.
-const MONTHS_BEFORE_BY_DEFAULT: i32 = 2;
-const MONTHS_IN_A_YEAR: i32 = 12;
+const MONTHS_BEFORE_BY_DEFAULT: u32 = 2;
 
 /// The change of the price of one offer since a day, up to today at the venue: from the price that
 /// counted on that day, or its first price after it when it had none then, to its current price.
@@ -92,19 +91,8 @@ pub fn prices_since(
 /// months before today's, 1 September 2026 on 30 November 2026. In the first two months of the
 /// year 1, which has none before, the first day of today's month.
 pub fn report_day_by_default(today: &CalendarDay) -> CalendarDay {
-    let months = today.year() * MONTHS_IN_A_YEAR + month_index(today) - MONTHS_BEFORE_BY_DEFAULT;
-    let first_of = |year: i32, month: i32| {
-        CalendarDay::parse(&format!("{year:04}-{month:02}-01"))
-            .expect("the first day of a month of the years 1 to 9999 is a calendar day")
-    };
-    let year = months.div_euclid(MONTHS_IN_A_YEAR);
-    if year < 1 {
-        return first_of(today.year(), month_index(today) + 1);
-    }
-    first_of(year, months.rem_euclid(MONTHS_IN_A_YEAR) + 1)
-}
-
-/// The month of a day counted from zero, January, to 11.
-fn month_index(day: &CalendarDay) -> i32 {
-    i32::try_from(day.month()).expect("a month is from 1 to 12") - 1
+    today
+        .first_day_of_the_month_before(MONTHS_BEFORE_BY_DEFAULT)
+        .or_else(|| today.first_day_of_the_month_before(0))
+        .expect("the first day of the month of a calendar day is one")
 }

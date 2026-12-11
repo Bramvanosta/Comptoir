@@ -1,6 +1,6 @@
 use std::fmt;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Months, NaiveDate};
 
 use crate::ratio::{Refusal, Sign};
 
@@ -118,6 +118,17 @@ impl CalendarDay {
     #[must_use]
     pub fn days_before(&self, later: &Self) -> u32 {
         u32::try_from(later.days_since_1970() - self.days_since_1970()).unwrap_or(0)
+    }
+
+    /// The first day of the month so many months before this day's, of this day's month for none:
+    /// 1 September 2026 two months before 30 November 2026. None when that month is before the
+    /// year 1.
+    pub fn first_day_of_the_month_before(&self, months: u32) -> Option<Self> {
+        self.0
+            .with_day(1)
+            .and_then(|first| first.checked_sub_months(Months::new(months)))
+            .filter(|first| first.year() >= FIRST_YEAR)
+            .map(Self)
     }
 
     /// The day before this one: the last of the previous month before the first of a month.
