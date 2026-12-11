@@ -22,8 +22,9 @@ use comptoir_purchasing::{
     Article, ArticleId, ArticleReading, ArticleType, ArticleUnitPrice, ChangedPrice,
     EveryPurchasePrice, Offer, OfferBought, OfferCounts, OfferId, OfferOfArticle, OfferReading,
     PreferredOfferOfArticle, PurchasePrice, PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome,
-    Supplier, SupplierId, SupplierReading, SupplierReport, SupplierReportPorts, Variant, VariantId,
-    read_purchases_of_supplier, read_supplier_report, report_day_by_default,
+    ReadSupplierReportOutcome, Supplier, SupplierId, SupplierReading, SupplierReport,
+    SupplierReportPorts, Variant, VariantId, read_purchases_of_supplier, read_supplier_report,
+    report_day_by_default,
 };
 
 /// The example venue is in Paris, one hour ahead of UTC in November.
@@ -127,6 +128,14 @@ impl Given {
     }
 
     fn report(&self, since: Option<&str>) -> SupplierReport {
+        self.report_or_its_refusal(since)
+            .unwrap_or_else(|refusal| panic!("the report is refused: {}", refusal.message))
+    }
+
+    fn report_or_its_refusal(
+        &self,
+        since: Option<&str>,
+    ) -> Result<SupplierReport, Refusal<ReadSupplierReportOutcome>> {
         at_once(read_supplier_report(self.ports(), since.map(day)))
             .unwrap_or_else(|e| panic!("the report: {e}"))
     }
@@ -383,6 +392,27 @@ fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_a_rise_from_zero_
         .collect();
     assert_eq!(offers, [from_zero, risen, fallen]);
     assert_eq!(report.changed_prices[0].change.relative, None);
+}
+
+/// The message of the refusal of a day after the example data's today.
+const AFTER_TODAY: &str = "the report is read since 2026-11-30 at the latest, today at the venue: no price after it counts yet";
+
+#[test]
+fn cpt_15_6_ac1_a_day_after_today_is_refused_and_today_is_read() {
+    let given = Given::the_example_data();
+
+    let refusal = given
+        .report_or_its_refusal(Some("2026-12-01"))
+        .expect_err("1 December 2026 is after today");
+    let on_today = given.report(Some("2026-11-30"));
+
+    assert_eq!(
+        refusal.outcome,
+        ReadSupplierReportOutcome::ReportDayAfterToday
+    );
+    assert_eq!(refusal.message, AFTER_TODAY);
+    assert_eq!(on_today.since, day("2026-11-30"));
+    assert_eq!(on_today.changed_prices, []);
 }
 
 #[test]
@@ -744,6 +774,21 @@ fn cpt_15_6_ac4_a_price_dated_on_the_day_is_the_price_before_and_drawn_once() {
 }
 
 #[test]
+fn cpt_15_6_ac4_the_purchases_of_a_supplier_since_a_day_after_today_are_refused() {
+    let given = Given::the_example_data();
+
+    let refusal = given
+        .purchases_of(supplier_id::LAITERIE, Some("2026-12-01"))
+        .expect_err("1 December 2026 is after today");
+
+    assert_eq!(
+        refusal.outcome,
+        ReadPurchasesOfSupplierOutcome::ReportDayAfterToday
+    );
+    assert_eq!(refusal.message, AFTER_TODAY);
+}
+
+#[test]
 fn cpt_15_6_ac4_an_identifier_no_supplier_has_is_refused_as_unknown_supplier() {
     let given = Given::the_example_data();
 
@@ -931,7 +976,9 @@ fn reads_of_so_many(count: u128) -> (usize, usize, SupplierReport) {
         prices: &counted,
         station_time: &given.station_time,
     };
-    let report = at_once(read_supplier_report(ports(), None)).expect("the report");
+    let report = at_once(read_supplier_report(ports(), None))
+        .expect("the report")
+        .expect("a report since its day by default");
     let of_the_report = reads.replace(0);
     let purchases = at_once(read_purchases_of_supplier(
         ports(),

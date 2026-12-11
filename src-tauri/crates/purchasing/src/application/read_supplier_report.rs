@@ -135,11 +135,35 @@ pub struct PurchasesOfSupplier {
     pub offers: Vec<OfferBought>,
 }
 
+/// Why reading the supplier report is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ReadSupplierReportOutcome {
+    /// `report_day_after_today`: the day asked is after today at the venue.
+    ReportDayAfterToday,
+}
+
 /// Why reading the purchases of a supplier is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReadPurchasesOfSupplierOutcome {
     /// `unknown_supplier`: no supplier has the identifier.
     UnknownSupplier,
+    /// `report_day_after_today`: the day asked is after today at the venue.
+    ReportDayAfterToday,
+}
+
+/// The day the report is read since, the one asked or by default the one of
+/// `report_day_by_default`, or the message of the refusal of a day after today: no price after
+/// today counts yet, so none could have changed since.
+fn report_day(since: Option<CalendarDay>, today: &CalendarDay) -> Result<CalendarDay, String> {
+    let Some(since) = since else {
+        return Ok(report_day_by_default(today));
+    };
+    if since.compare(today) == Sign::Positive {
+        return Err(format!(
+            "the report is read since {today} at the latest, today at the venue: no price after it counts yet"
+        ));
+    }
+    Ok(since)
 }
 
 /// What the report and the purchases of one supplier are read from: the articles, every offer with
@@ -437,11 +461,12 @@ fn by_largest_change(first: &ChangedPrice, second: &ChangedPrice) -> Ordering {
 /// What is bought from each supplier, and the articles an offer of which, of the same variant and
 /// whose pack converts, costs less per unit today than their preferred offer. Five reads whatever
 /// the number of suppliers, articles, offers and prices; they are not one unit, and an offer of a
-/// supplier created between them is shown at the next read.
+/// supplier created between them is shown at the next read. A day after today is refused
+/// (`report_day_after_today`), before any read.
 pub async fn read_supplier_report<S, A, O, P>(
     ports: SupplierReportPorts<'_, S, A, O, P>,
     since: Option<CalendarDay>,
-) -> Result<SupplierReport, S::Error>
+) -> Result<Result<SupplierReport, Refusal<ReadSupplierReportOutcome>>, S::Error>
 where
     S: SupplierReading,
     A: ArticleReading<Error = S::Error>,
@@ -449,22 +474,31 @@ where
     P: EveryPurchasePrice<Error = S::Error>,
 {
     let today = ports.station_time.today();
-    let since = since.unwrap_or_else(|| report_day_by_default(&today));
+    let since = match report_day(since, &today) {
+        Ok(since) => since,
+        Err(message) => {
+            return Ok(Err(Refusal {
+                outcome: ReadSupplierReportOutcome::ReportDayAfterToday,
+                message,
+            }));
+        }
+    };
     let suppliers = ports.suppliers.list_suppliers().await?;
     let purchases = Purchases::read(ports.articles, ports.offers, ports.prices, &today).await?;
-    Ok(SupplierReport {
+    Ok(Ok(SupplierReport {
         changed_prices: purchases.changed_prices(&since, &today),
         suppliers: purchases.bought_from_each(suppliers, &since, &today),
         cheaper_elsewhere: purchases.cheaper_elsewhere(),
         since,
         today,
-    })
+    }))
 }
 
 /// The purchases of one supplier since a day, by default the one of the report
 /// (`report_day_by_default`), on today at the venue: each of its offers with its current price, its
 /// change since the day and its prices since the day, as `read_supplier_report` reads them. Five
-/// reads whatever the number of offers and prices.
+/// reads whatever the number of offers and prices. A day after today is refused
+/// (`report_day_after_today`) before any read, then an unknown supplier (`unknown_supplier`).
 pub async fn read_purchases_of_supplier<S, A, O, P>(
     ports: SupplierReportPorts<'_, S, A, O, P>,
     supplier_id: SupplierId,
@@ -476,14 +510,22 @@ where
     O: OfferReading<Error = S::Error>,
     P: EveryPurchasePrice<Error = S::Error>,
 {
+    let today = ports.station_time.today();
+    let since = match report_day(since, &today) {
+        Ok(since) => since,
+        Err(message) => {
+            return Ok(Err(Refusal {
+                outcome: ReadPurchasesOfSupplierOutcome::ReportDayAfterToday,
+                message,
+            }));
+        }
+    };
     let Some(supplier) = ports.suppliers.find_supplier(supplier_id).await? else {
         return Ok(Err(Refusal {
             outcome: ReadPurchasesOfSupplierOutcome::UnknownSupplier,
             message: unknown_supplier_message(supplier_id),
         }));
     };
-    let today = ports.station_time.today();
-    let since = since.unwrap_or_else(|| report_day_by_default(&today));
     let purchases = Purchases::read(ports.articles, ports.offers, ports.prices, &today).await?;
     Ok(Ok(PurchasesOfSupplier {
         offers: purchases.bought_from_one(supplier_id, &since, &today),

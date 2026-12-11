@@ -104,8 +104,8 @@ pub use application::read_purchase_prices::{
 };
 pub use application::read_supplier_report::{
     ChangedPrice, CheaperElsewhere, OfferBought, PriceSince, PurchasesFromSupplier,
-    PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, SupplierReport, SupplierReportPorts,
-    read_purchases_of_supplier, read_supplier_report,
+    PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, ReadSupplierReportOutcome, SupplierReport,
+    SupplierReportPorts, read_purchases_of_supplier, read_supplier_report,
 };
 pub use application::read_suppliers::{
     ListSuppliersWithTheirOfferCountsPorts, ReadSupplierOutcome, SupplierWithItsOfferCount,
