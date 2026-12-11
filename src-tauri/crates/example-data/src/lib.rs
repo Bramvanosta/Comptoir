@@ -28,7 +28,7 @@ pub use identifiers::{
     fixed_charge_id, kwh_price_id, offer_id, packaging_id, production_hours_id, purchase_price_id,
     recipe_id, sale_id, step_id, supplier_id, target_hourly_rate_id,
 };
-pub use price_change_cases::{ChangedPrice, MarginChangeLine, PriceChangeCase, RecipeChangeLine};
+pub use price_change_cases::{MarginChangeLine, PriceChangeCase, RecipeChangeLine, SidePrice};
 pub use reference_cases::{
     FULL_COST_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit, REFERENCE_CASES_FILE, ReferenceCase,
     ReferenceFile, ReferenceLine, full_cost_cases, parse_reference_cases, parse_reference_file,

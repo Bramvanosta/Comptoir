@@ -1166,7 +1166,7 @@ fn refuses_a_case_of_the_full_cost_or_of_a_channel_that_misses_a_figure_naming_i
 // before and after, and the margins of their products, each line written out from the set.
 
 use comptoir_example_data::{
-    ChangedPrice, MarginChangeLine, PRICE_CHANGE_PART, PriceChangeCase, RecipeChangeLine,
+    MarginChangeLine, PRICE_CHANGE_PART, PriceChangeCase, RecipeChangeLine, SidePrice,
     price_change_cases,
 };
 
@@ -1505,7 +1505,7 @@ fn current_side_of(data: &ExampleData, article_id: uuid::Uuid) -> PriceNamed {
     )
 }
 
-fn named_side(price: &ChangedPrice) -> PriceNamed {
+fn named_side(price: &SidePrice) -> PriceNamed {
     (
         price.supplier.clone(),
         price.pack_name.clone(),

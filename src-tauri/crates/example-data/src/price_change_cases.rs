@@ -22,7 +22,7 @@ enum Side {
 /// A price of the article on one side of the change: the offer it is a price of, named by its
 /// supplier and its pack, the day it counts from, the amount of the pack and the unit price.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChangedPrice {
+pub struct SidePrice {
     pub supplier: String,
     /// The name of the pack: `plaque`, `carton`.
     pub pack_name: String,
@@ -85,8 +85,8 @@ pub struct PriceChangeCase {
     /// The heading of the case.
     pub name: String,
     pub article: String,
-    pub before: ChangedPrice,
-    pub after: ChangedPrice,
+    pub before: SidePrice,
+    pub after: SidePrice,
     pub recipes: Vec<RecipeChangeLine>,
     pub margins: Vec<MarginChangeLine>,
 }
@@ -127,8 +127,8 @@ pub(crate) struct PriceChangeInReading {
     name: String,
     heading_line: usize,
     article: Option<String>,
-    before: Option<ChangedPrice>,
-    after: Option<ChangedPrice>,
+    before: Option<SidePrice>,
+    after: Option<SidePrice>,
     recipes: Vec<RecipeChangeLine>,
     margins: Vec<MarginChangeLine>,
     table: Option<Table>,
@@ -236,7 +236,7 @@ impl PriceChangeInReading {
             unreachable!("the cells of a line are counted before it is read");
         };
         let (pack_name, pack_size) = pack_of(pack, line)?;
-        let price = ChangedPrice {
+        let price = SidePrice {
             supplier: named(supplier, line)?,
             pack_name,
             pack_size,
