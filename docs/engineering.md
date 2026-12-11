@@ -106,11 +106,11 @@ no decimal writes is a fraction (`7/120 €`), a bound of an incomplete cost is 
 most`. `parse_reference_file` reads both parts, `full_cost_cases()` the second; the tests prove
 every figure of a case from its lines and from the set, as `reference_cases.rs` does. Since
 CPT-15.5 the set holds the earlier prices the supplier report draws, appended after the others so
-that every identifier keeps its own and no current price changes, and the file a third part after
-the heading `# Reference cases of a price that changes`: for a unit price of an article that goes
-from one price to another, the two prices with their offer and their day, the recipes that hold
-the article at any depth with what their batch takes of it, the change, the full cost of the batch
-before and after, exact, and per unit, and the margin rate of each of their products on each
+that every identifier keeps its own and no current price changes, and the file holds a third part
+after the heading `# Reference cases of a price that changes`: for a unit price of an article that
+goes from one price to another, the two prices with their offer and their day, the recipes that
+hold the article at any depth with what their batch takes of it, the change, the full cost of the
+batch before and after, exact, and per unit, and the margin rate of each of their products on each
 channel before and after with its state; `price_change_cases()` reads it, and the tests prove each
 line from the set. The crate is a test crate (`TEST_CRATES` of
 `tests/dependency_rules.rs`): it lists only what a context may list, and is listed only among
