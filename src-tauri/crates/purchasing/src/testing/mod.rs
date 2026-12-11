@@ -9,8 +9,8 @@ pub mod contract;
 mod in_memory;
 
 pub use in_memory::{
-    ComponentOfRecipe, InMemoryArticleComponents, InMemoryArticleSales, InMemoryArticleUses,
-    InMemoryArticleUsesReading, InMemoryPurchasing,
+    ComponentOfRecipe, InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading,
+    InMemoryPurchasing,
 };
 
 use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};

@@ -15,14 +15,13 @@ use comptoir_journal::testing::{InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange};
 use comptoir_kernel::{Amount, Dimension, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{
-    ComponentOfRecipe, InMemoryArticleComponents, InMemoryArticleSales, InMemoryPurchasing,
+    ComponentOfRecipe, InMemoryArticleSales, InMemoryArticleUses, InMemoryPurchasing,
     a_purchase_price, a_variant, an_article, an_offer,
 };
 use comptoir_purchasing::{
-    Article, ArticleId, ArticleMerge, ArticleMergeField, ArticleReading, ChannelId,
-    MergeArticlesOutcome, MergeArticlesPorts, MergeArticlesRequest, NamedChannel, NamedRecipe,
-    Offer, OfferId, OfferReading, PurchasePrice, PurchasePriceReading, merge_articles,
-    preview_article_merge,
+    Article, ArticleId, ArticleMerge, ArticleMergeField, ArticleReading, ArticleUse, ChannelId,
+    MergeArticlesOutcome, MergeArticlesPorts, MergeArticlesRequest, NamedChannel, Offer, OfferId,
+    OfferReading, PurchasePrice, PurchasePriceReading, merge_articles, preview_article_merge,
 };
 use serde_json::json;
 use support::the_example_data;
@@ -87,15 +86,15 @@ fn the_price_of_the_motte() -> PurchasePrice {
         .build()
 }
 
-fn the_tart() -> NamedRecipe {
-    NamedRecipe {
+fn the_tart() -> ArticleUse {
+    ArticleUse::Recipe {
         id: recipe_id::TARTELETTE.into(),
         name: "Tartelette citron meringuée".to_string(),
     }
 }
 
-fn the_pastry() -> NamedRecipe {
-    NamedRecipe {
+fn the_pastry() -> ArticleUse {
+    ArticleUse::Recipe {
         id: recipe_id::PATE_SUCREE.into(),
         name: "Pâte sucrée".to_string(),
     }
@@ -105,11 +104,12 @@ fn the_pastry() -> NamedRecipe {
 fn butter_of_the_tart() -> ComponentOfRecipe {
     ComponentOfRecipe {
         id: id(0xa1),
-        recipe: the_tart(),
+        recipe_id: recipe_id::TARTELETTE.into(),
+        recipe_name: "Tartelette citron meringuée".to_string(),
         article_id: beurre_doux(),
         quantity: Quantity::of(30, Unit::Gram),
         note: Some("en pommade".to_string()),
-        pinned_on: Some(the_motte().id()),
+        offer_id: Some(the_motte().id()),
     }
 }
 
@@ -117,11 +117,12 @@ fn butter_of_the_tart() -> ComponentOfRecipe {
 fn butter_of_the_pastry() -> ComponentOfRecipe {
     ComponentOfRecipe {
         id: id(0xa2),
-        recipe: the_pastry(),
+        recipe_id: recipe_id::PATE_SUCREE.into(),
+        recipe_name: "Pâte sucrée".to_string(),
         article_id: beurre_doux(),
         quantity: Quantity::of(125, Unit::Gram),
         note: None,
-        pinned_on: None,
+        offer_id: None,
     }
 }
 
@@ -129,11 +130,12 @@ fn butter_of_the_pastry() -> ComponentOfRecipe {
 fn other_butter_of_the_pastry() -> ComponentOfRecipe {
     ComponentOfRecipe {
         id: id(0xa3),
-        recipe: the_pastry(),
+        recipe_id: recipe_id::PATE_SUCREE.into(),
+        recipe_name: "Pâte sucrée".to_string(),
         article_id: beurre_82(),
         quantity: Quantity::of(20, Unit::Gram),
         note: None,
-        pinned_on: None,
+        offer_id: None,
     }
 }
 
@@ -234,7 +236,7 @@ impl Given {
         let ports = MergeArticlesPorts {
             writes: &self.unit,
             sales: &self.sales,
-            components: &InMemoryArticleComponents,
+            uses: &InMemoryArticleUses::default(),
         };
         let request = Self::request(kept, merged, preferred_offer_id);
         at_once(merge_articles(ports, request)).unwrap_or_else(|e| panic!("the merge: {e}"))
@@ -249,7 +251,7 @@ impl Given {
         let ports = MergeArticlesPorts {
             writes: &self.unit,
             sales: &self.sales,
-            components: &InMemoryArticleComponents,
+            uses: &InMemoryArticleUses::default(),
         };
         let request = Self::request(kept, merged, preferred_offer_id);
         at_once(preview_article_merge(ports, request))

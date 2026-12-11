@@ -10,12 +10,12 @@ use uuid::Uuid;
 use crate::{
     Article, ArticleAddition, ArticleComponents, ArticleId, ArticleReading, ArticleReplacement,
     ArticleRepository, ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading,
-    ArticlesByIdentifier, ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, NamedRecipe,
-    Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
+    ArticlesByIdentifier, ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, Offer,
+    OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
     OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
-    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier,
-    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
-    SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
+    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, RecipeId,
+    Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
+    SupplierRepository, SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
     in_the_order_of_their_names,
 };
 
@@ -681,8 +681,9 @@ impl EveryPurchasePrice for InMemoryWriteUnit<InMemoryPurchasing> {
     }
 }
 
-/// What uses the articles, as the app crate composes it: the offers of the article read from the
-/// stores it is given, then what a test tells, standing for the recipes, in the order told.
+/// What uses the articles, as the app crate composes it: the offers of the article and the recipes
+/// of the components the stores in memory keep, then what a test tells, standing for other
+/// recipes, in the order told. It points the components of an article at another too.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemoryArticleUses {
     uses: Vec<(ArticleId, ArticleUse)>,
@@ -726,39 +727,67 @@ fn told_of(uses: &[(ArticleId, ArticleUse)], article_id: ArticleId) -> Vec<Artic
     of_the_article.map(|(_, used)| used.clone()).collect()
 }
 
-impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArticleUses {
+/// The recipes one of whose components the condition holds of, each once, in the order of their
+/// names: what the stores answer for Recipes.
+fn recipes_of_components(
+    stores: &InMemoryPurchasing,
+    holds: impl Fn(&ComponentOfRecipe) -> bool,
+) -> Vec<ArticleUse> {
+    let recipes = stores
+        .components
+        .iter()
+        .filter(|c| holds(c))
+        .map(|c| ArticleUse::Recipe {
+            id: c.recipe_id,
+            name: c.recipe_name.clone(),
+        });
+    let mut recipes = in_the_order_of_their_names(recipes.collect());
+    recipes.dedup();
+    recipes
+}
+
+/// The uses read from the stores in memory: its offers and the recipes its components name, then
+/// what a test tells, so that the uses and the components a merge points never disagree.
+impl ArticleUses<InMemoryPurchasing> for InMemoryArticleUses {
     type Error = InMemoryFailure;
 
     async fn uses_of(
         &self,
-        stores: &mut S,
+        stores: &mut InMemoryPurchasing,
         article_id: ArticleId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
         let mut uses = stores.offer_uses_of_article(article_id).await?;
+        uses.extend(recipes_of_components(stores, |c| {
+            c.article_id == article_id
+        }));
         uses.extend(told_of(&self.uses, article_id));
         Ok(uses)
     }
 
     async fn uses_as_an_ingredient(
         &self,
-        _: &mut S,
+        stores: &mut InMemoryPurchasing,
         article_id: ArticleId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
-        Ok(told_of(&self.uses_as_an_ingredient, article_id))
+        let mut uses = recipes_of_components(stores, |c| c.article_id == article_id);
+        uses.extend(told_of(&self.uses_as_an_ingredient, article_id));
+        Ok(uses)
     }
 
     async fn uses_of_offer(
         &self,
-        _: &mut S,
+        stores: &mut InMemoryPurchasing,
         offer_id: OfferId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let mut uses = recipes_of_components(stores, |c| c.offer_id == Some(offer_id));
         let of_the_offer = self.offer_uses.iter().filter(|(used, _)| *used == offer_id);
-        Ok(of_the_offer.map(|(_, used)| used.clone()).collect())
+        uses.extend(of_the_offer.map(|(_, used)| used.clone()));
+        Ok(uses)
     }
 
     async fn uses_of_variant(
         &self,
-        _: &mut S,
+        _: &mut InMemoryPurchasing,
         variant_id: VariantId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
         let of_the_variant = self
@@ -769,50 +798,27 @@ impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArt
     }
 }
 
-/// A component of a recipe that names an article, as a test keeps it for Recipes: its identifier,
-/// its recipe, its article, its quantity, its note and the offer it is pinned on, if it is.
+/// A component of a recipe that names an article, as a test keeps it in the stores for Recipes:
+/// its identifier, its recipe by its identifier and its name, its article, its quantity, its note
+/// and the offer it is pinned on, if it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComponentOfRecipe {
     pub id: Uuid,
-    pub recipe: NamedRecipe,
+    pub recipe_id: RecipeId,
+    pub recipe_name: String,
     pub article_id: ArticleId,
     pub quantity: Quantity,
     pub note: Option<String>,
-    pub pinned_on: Option<OfferId>,
+    pub offer_id: Option<OfferId>,
 }
 
 /// The kind of object a component is in the change journal, as Recipes names it.
 const COMPONENT_OBJECT_KIND: &str = "recipe-component";
 
-/// The components of the recipes that name an article, as the app crate composes them from
-/// Recipes: read and written in the stores in memory, so that a unit that keeps nothing keeps none
-/// of their changes either.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct InMemoryArticleComponents;
-
-impl ArticleComponents<InMemoryPurchasing> for InMemoryArticleComponents {
+/// The components pointed at another article in the stores in memory, so that a unit that keeps
+/// nothing keeps none of their changes either.
+impl ArticleComponents<InMemoryPurchasing> for InMemoryArticleUses {
     type Error = InMemoryFailure;
-
-    async fn recipes_holding(
-        &self,
-        stores: &mut InMemoryPurchasing,
-        article_id: ArticleId,
-    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
-        let mut recipes: Vec<NamedRecipe> = Vec::new();
-        let naming = stores
-            .components
-            .iter()
-            .filter(|c| c.article_id == article_id);
-        for component in naming {
-            if !recipes
-                .iter()
-                .any(|recipe| recipe.id == component.recipe.id)
-            {
-                recipes.push(component.recipe.clone());
-            }
-        }
-        Ok(recipes)
-    }
 
     async fn point_components_at(
         &self,

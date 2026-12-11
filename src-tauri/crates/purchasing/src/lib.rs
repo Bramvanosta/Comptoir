@@ -168,7 +168,7 @@ pub use domain::purchase_price::{
     PurchasePriceDefinitionOutcome, PurchasePriceDescription, PurchasePriceField, PurchasePriceId,
     current_price_among, from_the_latest,
 };
-pub use domain::recipe::{NamedRecipe, RecipeId, recipes_in_the_order_of_their_names};
+pub use domain::recipe::RecipeId;
 pub use domain::supplier::{
     MAXIMUM_NOTE_LENGTH, Supplier, SupplierChange, SupplierChanging, SupplierDefinitionOutcome,
     SupplierDescription, SupplierField, SupplierId,
