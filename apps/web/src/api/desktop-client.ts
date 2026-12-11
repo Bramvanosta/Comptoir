@@ -205,6 +205,7 @@ const KINDS_OF_THE_CORE = {
   preference_not_kept: "preference_not_kept",
   system_refused: "system_refused",
   no_venue: "no_venue",
+  report_day_after_today: "report_day_after_today",
   fixed_charge_name_already_used: "fixed_charge_name_already_used",
   unknown_fixed_charge: "unknown_fixed_charge",
   unknown_fixed_charge_amount: "unknown_fixed_charge_amount",

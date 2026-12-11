@@ -77,6 +77,7 @@ use crate::commands::{
     read_products_sold_on_channel_inner,
 };
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
+use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::recipes::IngredientsOfPurchasing;
@@ -612,6 +613,18 @@ routes! { shell;
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         answer(read_margin_of_a_sale_inner(&ports, channel_id, sale, labour).await)
+    };
+    "read_supplier_report" (since, search) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let shown_on = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database));
+        answer(read_supplier_report_inner(&ports, since, search, shown_on).await)
+    };
+    "read_purchases_of_supplier" (supplier_id, since) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let ports = CostsPorts::of(&purchasing, &recipes);
+        answer(read_purchases_of_supplier_inner(&ports, supplier_id, since).await)
     };
 }
 

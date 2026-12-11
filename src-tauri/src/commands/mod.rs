@@ -40,6 +40,7 @@ mod station_preferences;
 mod step_appliances;
 mod step_costs;
 mod steps;
+mod supplier_report;
 mod suppliers;
 mod unit_prices;
 mod updates;
@@ -157,6 +158,7 @@ pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
 };
+pub use supplier_report::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 pub use suppliers::{
     change_supplier_inner, create_supplier_inner, delete_supplier_inner,
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
@@ -333,6 +335,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             products_to_sell::tauri_commands::read_products_sold_on_channel,
             recipe_channels::tauri_commands::read_channels_of_recipe,
             recipe_channels::tauri_commands::read_margin_of_a_sale,
+            supplier_report::tauri_commands::read_supplier_report,
+            supplier_report::tauri_commands::read_purchases_of_supplier,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

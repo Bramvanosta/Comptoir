@@ -15,6 +15,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
+    ShownOn, read_purchases_of_supplier_inner, read_supplier_report_inner,
+};
+use comptoir_lib::commands::{
     about_inner, add_purchase_price_inner, add_step_inner, change_offer_inner,
     check_fixed_charge_amount_inner, correct_purchase_price_inner, create_article_inner,
     create_recipe_inner, list_appliances_inner, list_component_proposals_inner,
@@ -2107,5 +2110,136 @@ async fn cpt_13_8_ac5_each_command_of_the_channels_and_the_sales_asked_over_the_
             "The name is already used by another channel, whatever its accents and the case of \
              its letters."
         )
+    );
+}
+
+/// CPT-15.8 AC5: the report and the purchases of a supplier asked over the loopback answer as
+/// their operations do, the report on the channel and the labour the station keeps; an unknown
+/// supplier and a day after today with their kinds.
+#[tokio::test]
+async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let supplier = invoke(
+        address,
+        "create_supplier",
+        &json!({ "creation": { "name": "Laiterie exemple" } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let article = create_article_inner(
+        &shell.purchasing.ports().await,
+        serde_json::from_value(json!({
+            "name": "Beurre exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": supplier,
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        }))
+        .expect("a creation"),
+    )
+    .await
+    .expect("the article");
+    let offers = invoke(
+        address,
+        "list_offers_of_article",
+        &json!({ "articleId": article.id }),
+    )
+    .await
+    .json();
+    let offer = offers["offers"][0]["id"].clone();
+    invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": offer, "addition": { "date": "2026-10-02", "amount": "8,95" } }),
+    )
+    .await;
+
+    let report = invoke(
+        address,
+        "read_supplier_report",
+        &json!({ "since": null, "search": "" }),
+    )
+    .await;
+    let purchases = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": supplier, "since": "2026-10-01" }),
+    )
+    .await;
+    let unknown = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": "00000000-0000-4000-8000-0000000000e8", "since": null }),
+    )
+    .await;
+    let after_today = invoke(
+        address,
+        "read_supplier_report",
+        &json!({ "since": "2026-12-02", "search": "" }),
+    )
+    .await;
+    let no_day = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": supplier, "since": "Exemple" }),
+    )
+    .await;
+
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let shown_on = ShownOn::kept_in(folder.path());
+    let report_read = read_supplier_report_inner(&ports, None, String::new(), shown_on).await;
+    let supplier_id =
+        uuid::Uuid::parse_str(supplier.as_str().expect("an identifier")).expect("an identifier");
+    let purchases_read = read_purchases_of_supplier_inner(
+        &CostsPorts::of(&purchasing, &recipes),
+        supplier_id,
+        Some("2026-10-01".to_string()),
+    )
+    .await;
+    assert_eq!((report.status, purchases.status), (200, 200));
+    assert_eq!(report.json(), as_json(report_read));
+    assert_eq!(purchases.json(), as_json(purchases_read));
+    assert_eq!(
+        report.json()["changedPrices"][0]["change"]["shown"],
+        "+5,0\u{A0}%"
+    );
+    assert_eq!(purchases.json()["curves"][0]["prices"]["countShown"], "2");
+    let refusals = [&unknown, &after_today, &no_day].map(|answer| (answer.status, answer.json()));
+    assert_eq!(
+        refusals,
+        [
+            (
+                422,
+                json!({
+                    "kind": "unknown_supplier",
+                    "message": "No supplier has the identifier 00000000-0000-4000-8000-0000000000e8.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "report_day_after_today",
+                    "message": "The report is read since 2026-12-01 at the latest, today at the \
+                                venue: no price after it counts yet.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "invalid_input",
+                    "message": "A day is written as French writes it, such as 30 nov. 2026, 30 \
+                                novembre 2026, 30/11/2026 or 30/11, or as the year, the month and \
+                                the day, such as 2026-11-30.",
+                    "data": { "field": "since", "reason": "not_a_day" },
+                })
+            ),
+        ]
     );
 }
