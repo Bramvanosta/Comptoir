@@ -821,7 +821,7 @@ fn holds_the_butter_of_the_mockup_two_offers_three_dated_prices_six_recipes() {
 // current price.
 
 /// The prices the set held before CPT-15.5, counted from 1: those it added come after them.
-const PRICES_BEFORE_M3: u128 = 20;
+const PRICES_BEFORE_M3: usize = 20;
 
 #[test]
 fn cpt_15_5_ac1_holds_23_prices_the_three_earlier_ones_of_the_report_among_them_and_every_current_price_as_it_was()
@@ -830,7 +830,7 @@ fn cpt_15_5_ac1_holds_23_prices_the_three_earlier_ones_of_the_report_among_them_
     let added: Vec<(Uuid, &str, String, String)> = data
         .purchase_prices
         .iter()
-        .skip(usize::try_from(PRICES_BEFORE_M3).expect("a count"))
+        .skip(PRICES_BEFORE_M3)
         .map(|price| {
             let offer = found(
                 data.offers.iter().find(|offer| offer.id == price.offer_id),
@@ -851,7 +851,7 @@ fn cpt_15_5_ac1_holds_23_prices_the_three_earlier_ones_of_the_report_among_them_
         purchase_prices: data
             .purchase_prices
             .iter()
-            .take(usize::try_from(PRICES_BEFORE_M3).expect("a count"))
+            .take(PRICES_BEFORE_M3)
             .cloned()
             .collect(),
         ..example_data()
