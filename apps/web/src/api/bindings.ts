@@ -656,6 +656,9 @@ export type BaseOnASheet = {
 	quantityShown: string,
 };
 
+/**  The tone of a callout: one that warns, or one that informs. */
+export type CalloutTone = "warn" | "info";
+
 /**  Every category, in its order: a category created comes last, and one is moved to any place. */
 export type Categories = {
 	categories: Category[],
@@ -3130,14 +3133,17 @@ export type ShownPreferredOffer = {
 
 /**
  *  What the last change of the price of the preferred offer of an article did, as `Article-hausse`
- *  shows it: its title (`Ce que la hausse a changé`, `Ce que la baisse a changé`), the count of the
- *  recipes (`6 recettes`), each recipe whose cost per unit changed, and one sentence for each
- *  margin under its target after the change that the change lowered, whether it fell below it or
- *  was under it already (`Paris-brest individuel passe de 31,5 % à 31,2 % sur Salon de thé, sous
- *  l'objectif de 40 %.`).
+ *  shows it: its title (`Ce que la hausse a changé`, `Ce que la baisse a changé`) and the tone of
+ *  its callout (`warn` after a rise, `info` after a fall), the count of the recipes (`6 recettes`),
+ *  each recipe whose cost per unit changed, and one sentence for each margin under its target after
+ *  the change that the change lowered, whether it fell below it or was under it already
+ *  (`Paris-brest individuel passe de 31,5 % à 31,2 % sur Salon de thé, sous l'objectif de 40 %.`),
+ *  and for each margin the change raised to its target (`Tartelette citron meringuée passe de 39,6 %
+ *  à 40,3 % sur Salon de thé et atteint l'objectif de 40 %.`).
  */
 export type ShownPriceChange = {
 	title: string,
+	tone: CalloutTone,
 	recipesShown: string,
 	recipes: RecipeChanged[],
 	said: string[],

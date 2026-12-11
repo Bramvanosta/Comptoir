@@ -43,8 +43,9 @@ use super::supplier_report::{
     the_day_beside,
 };
 use crate::contract::{
-    ErrorDto, FigureShown, IfChosen, Labour, MarginStateShown, RecipeChanged, RecipeIfChosen,
-    ShownComparedOffer, ShownOfferComparison, ShownPriceChange, Tone, Toned, sentence_of,
+    CalloutTone, ErrorDto, FigureShown, IfChosen, Labour, MarginStateShown, RecipeChanged,
+    RecipeIfChosen, ShownComparedOffer, ShownOfferComparison, ShownPriceChange, Tone, Toned,
+    sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -474,18 +475,30 @@ fn unit_price_before(unit_price: &ArticleUnitPrice) -> Option<UnitPrice> {
 }
 
 /// A margin a change lowered under its target, said: `Paris-brest individuel passe de 31,5 % à
-/// 31,2 % sur Salon de thé, sous l'objectif de 40 %.`
-fn margin_said(name: &str, channel: &str, rates: (&Exact, &Exact), target: &Exact) -> String {
-    format!(
-        "{name} passe de {} \u{E0} {} sur {channel}, sous l'objectif de {}.",
-        shown_percentage(rates.0),
-        shown_percentage(rates.1),
-        super::channels::shown_rate(target).0
-    )
+/// 31,2 % sur Salon de thé, sous l'objectif de 40 %.`; or raised to it: `Tartelette citron
+/// meringuée passe de 39,6 % à 40,3 % sur Salon de thé et atteint l'objectif de 40 %.`
+fn margin_said(
+    name: &str,
+    channel: &str,
+    rates: (&Exact, &Exact),
+    target: &Exact,
+    raised: bool,
+) -> String {
+    let (before, after) = (shown_percentage(rates.0), shown_percentage(rates.1));
+    let target = super::channels::shown_rate(target).0;
+    if raised {
+        format!(
+            "{name} passe de {before} \u{E0} {after} sur {channel} et atteint l'objectif de {target}."
+        )
+    } else {
+        format!(
+            "{name} passe de {before} \u{E0} {after} sur {channel}, sous l'objectif de {target}."
+        )
+    }
 }
 
-/// The sentences of the margins the change lowered under their target, in the order of their
-/// recipes then of the channels.
+/// The sentences of the margins the change lowered under their target or raised to it, in the
+/// order of their recipes then of the channels.
 fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labour) -> Vec<String> {
     let switch = labour_of(labour);
     costs
@@ -494,7 +507,11 @@ fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labou
         .filter(|margin| {
             matches!(
                 margin.change,
-                Some(MarginChange::FellBelowItsTarget | MarginChange::LoweredUnderItsTarget)
+                Some(
+                    MarginChange::FellBelowItsTarget
+                        | MarginChange::LoweredUnderItsTarget
+                        | MarginChange::RaisedToItsTarget
+                )
             )
         })
         .filter_map(|margin| {
@@ -513,15 +530,17 @@ fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labou
                 channel.name().value(),
                 (&before.rate, &after.rate),
                 target,
+                margin.change == Some(MarginChange::RaisedToItsTarget),
             ))
         })
         .collect()
 }
 
 /// What the last change of the price of the preferred offer of an article did, today at the
-/// venue, with the labour the station keeps: its title, the recipes whose cost per unit changed,
-/// each before and today, and one sentence for each margin under its target after the change that
-/// the change lowered, on every channel. `null` for an article without an offer, whose preferred
+/// venue, with the labour the station keeps: its title and the tone of its callout, the recipes
+/// whose cost per unit changed, each before and today, and one sentence for each margin under its
+/// target after the change that the change lowered and each margin a fall raised to its target, on
+/// every channel, as decided on 2026-12-07. `null` for an article without an offer, whose preferred
 /// offer has no earlier price of another amount, or whose pack does not convert. An unknown article
 /// is refused (`unknown_article`), then a station without a venue when a recipe costed is sold
 /// (`no_venue`). The reads do not grow with the offers and the recipes.
@@ -585,6 +604,11 @@ where
             "Ce que la hausse a chang\u{E9}".to_string()
         } else {
             "Ce que la baisse a chang\u{E9}".to_string()
+        },
+        tone: if rises {
+            CalloutTone::Warn
+        } else {
+            CalloutTone::Info
         },
         recipes_shown: recipes_counted(changed.len()),
         recipes: changed

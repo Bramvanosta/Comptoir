@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  CalloutTone,
   commands,
   ErrorDto,
   FigureShown,
@@ -102,6 +103,8 @@ describe("the commands of the comparison of offers", () => {
     >().toEqualTypeOf<ShownPriceChange | null>();
     expectTypeOf<ShownPriceChange["recipes"][number]>().toEqualTypeOf<RecipeChanged>();
     expectTypeOf<ShownPriceChange["said"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<ShownPriceChange["tone"]>().toEqualTypeOf<CalloutTone>();
+    expectTypeOf<CalloutTone>().toEqualTypeOf<"warn" | "info">();
     expectTypeOf<Failure<typeof commands.readLastPriceChangeOfArticle>>().toEqualTypeOf<ErrorDto>();
   });
 

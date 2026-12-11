@@ -17,7 +17,7 @@ use comptoir_lib::commands::{
     ShownOn, compare_offers_of_article_inner, read_last_price_change_of_article_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, FigureShown, Labour, ShownOfferComparison, ShownPriceChange, Tone, Toned,
+    CalloutTone, ErrorDto, FigureShown, Labour, ShownOfferComparison, ShownPriceChange, Tone, Toned,
 };
 use comptoir_purchasing::testing::{a_purchase_price, an_offer};
 use costs_support::{Kept, the_example_set_with_its_steps};
@@ -472,4 +472,49 @@ fn cpt_15_9_ac4_the_plaque_at_eleven_euros_takes_the_tart_below_its_target_and_o
         change.said
     );
     assert_eq!(flour, None);
+}
+
+/// A price of the plaque of Laiterie exemple, on a day, in euros.
+fn the_plaque_at(identifier: u128, day: &str, euros: &str) -> comptoir_purchasing::PurchasePrice {
+    a_purchase_price()
+        .with_id(Uuid::from_u128(identifier).into())
+        .of_offer(offer_id::BEURRE_LAITERIE.into())
+        .dated(day)
+        .of(Amount::parse(euros).expect("an example amount"))
+        .build()
+}
+
+/// CPT-15.9: the plaque at 11,00 € from 20 November, back to 9,40 € today: the fall raises the
+/// tart to its target on Salon de thé, which is said, in the callout that informs.
+#[test]
+fn cpt_15_9_after_a_fall_the_margins_raised_to_their_target_are_said() {
+    let station = station_of(
+        the_example_set_with_its_steps()
+            .holding_purchase_price(the_plaque_at(
+                0x0000_0000_0000_4000_8000_0000_0000_0d12,
+                "2026-11-20",
+                "11",
+            ))
+            .holding_purchase_price(the_plaque_at(
+                0x0000_0000_0000_4000_8000_0000_0000_0d13,
+                TODAY,
+                "9,40",
+            )),
+    );
+
+    let change = the_butters_last_change(&station).expect("a change");
+    let rise = the_butters_last_change(&the_example_station()).expect("a change");
+
+    assert_eq!(
+        (change.title.as_str(), change.tone),
+        ("Ce que la baisse a chang\u{E9}", CalloutTone::Info)
+    );
+    assert_eq!(rise.tone, CalloutTone::Warn);
+    assert_eq!(
+        change.said,
+        [
+            "Tartelette citron meringu\u{E9}e passe de 39,6\u{A0}% \u{E0} 40,3\u{A0}% sur Salon de \
+          th\u{E9} et atteint l'objectif de 40\u{A0}%."
+        ]
+    );
 }

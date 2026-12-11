@@ -99,8 +99,8 @@ pub use journal::{
 };
 pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
 pub use offer_comparison::{
-    FigureShown, IfChosen, RecipeChanged, RecipeIfChosen, ShownComparedOffer, ShownOfferComparison,
-    ShownPriceChange,
+    CalloutTone, FigureShown, IfChosen, RecipeChanged, RecipeIfChosen, ShownComparedOffer,
+    ShownOfferComparison, ShownPriceChange,
 };
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,

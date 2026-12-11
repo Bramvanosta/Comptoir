@@ -405,7 +405,8 @@ fn cpt_15_9_ac5_the_bindings_carry_the_comparison_of_offers_and_the_last_change_
         "compareOffersOfArticle: (articleId: string, offerId: string, options?: InvokeOptions) => typedError<ShownOfferComparison, ErrorDto>(__TAURI_INVOKE(\"compare_offers_of_article\", { articleId, offerId }, options))",
         "readLastPriceChangeOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownPriceChange | null, ErrorDto>(__TAURI_INVOKE(\"read_last_price_change_of_article\", { articleId }, options))",
         "export type IfChosen = {\n\ttitle: string,\n\trecipesShown: string,\n\tchannelName: string | null,\n\trecipes: RecipeIfChosen[],\n\tofferSaid: string,\n\tfigure: FigureShown | null,\n\tsaid: string,\n};",
-        "export type ShownPriceChange = {\n\ttitle: string,\n\trecipesShown: string,\n\trecipes: RecipeChanged[],\n\tsaid: string[],\n};",
+        "export type CalloutTone = \"warn\" | \"info\"",
+        "export type ShownPriceChange = {\n\ttitle: string,\n\ttone: CalloutTone,\n\trecipesShown: string,\n\trecipes: RecipeChanged[],\n\tsaid: string[],\n};",
     ] {
         assert!(
             bindings.contains(carried),
