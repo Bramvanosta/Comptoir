@@ -8,13 +8,16 @@ mod costs_support;
 
 use std::sync::Arc;
 
-use comptoir_example_data::{ReferenceCase, ReferenceLine, example_data, reference_cases};
-use comptoir_journal::testing::at_once;
-use comptoir_kernel::{Amount, Quantity, Sign};
-use comptoir_profitability::{
-    CostLine, MaterialCost, MissingItem, MissingItemReason, NamedToCost, RecipeCostPorts, RecipeId,
-    list_recipe_costs,
+use comptoir_example_data::{
+    ReferenceCase, ReferenceLine, article_id, example_data, offer_id, reference_cases,
 };
+use comptoir_journal::testing::at_once;
+use comptoir_kernel::{Amount, Quantity, Sign, Unit};
+use comptoir_profitability::{
+    ArticleId, ArticlesToCost, CostLine, MaterialCost, MissingItem, MissingItemReason, NamedToCost,
+    OfferId, RecipeCostPorts, RecipeId, list_recipe_costs,
+};
+use comptoir_purchasing::testing::{a_supplier, a_variant, an_article, an_offer};
 use costs_support::the_example_set;
 use uuid::Uuid;
 
@@ -225,5 +228,120 @@ fn cpt_08_5_ac4_tells_a_cost_apart_from_a_reference_case_that_writes_one_line_ot
     assert_eq!(
         differences_from(&cost, &another_total),
         vec!["the total".to_string()]
+    );
+}
+
+#[test]
+fn cpt_15_7_each_offer_to_cost_says_whether_it_is_the_preferred_offer_of_its_article() {
+    let station = the_example_set().on(&example_data().today.to_string());
+    let ports = station.ports();
+
+    let articles = at_once(ports.articles_to_cost().every_article_to_cost())
+        .unwrap_or_else(|failure| panic!("the articles of the set: {failure}"));
+
+    let butter = ArticleId::from(article_id::BEURRE);
+    let butter = articles
+        .iter()
+        .find(|article| article.id == butter)
+        .expect("the butter");
+    let preferred: Vec<(OfferId, bool, bool)> = butter
+        .offers
+        .iter()
+        .map(|offer| (offer.id, offer.is_preferred, offer.is_preferred_in_variant))
+        .collect();
+    assert_eq!(
+        preferred.len(),
+        2,
+        "the plaque of Laiterie exemple and the carton of Grossiste exemple"
+    );
+    for (id, is_preferred, is_preferred_in_variant) in preferred {
+        assert_eq!(
+            is_preferred,
+            id == OfferId::from(offer_id::BEURRE_LAITERIE),
+            "the plaque alone is preferred"
+        );
+        assert!(!is_preferred_in_variant, "the butter has no variant");
+    }
+}
+
+/// An example identifier of the test: `example(0x51)`.
+fn example(last: u128) -> Uuid {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last)
+}
+
+#[test]
+fn cpt_15_7_each_offer_of_an_article_of_two_variants_says_whether_it_is_the_preferred_offer_of_its_variant()
+ {
+    let (supplier, chocolate, fifty, seventy) =
+        (example(0x11), example(0x21), example(0x31), example(0x32));
+    // Each variant's first offer is its preferred one; 50 % is the variant for the article.
+    let offers = [
+        (example(0x41), fifty, true),
+        (example(0x42), fifty, false),
+        (example(0x43), seventy, true),
+        (example(0x44), seventy, false),
+    ];
+    let mut kept = costs_support::Kept::default()
+        .holding_supplier(
+            a_supplier()
+                .with_id(supplier.into())
+                .named("Chocolatier exemple")
+                .build(),
+        )
+        .holding_article(
+            an_article()
+                .with_id(chocolate.into())
+                .named("Chocolat noir exemple")
+                .build(),
+        );
+    for (variant, name) in [(fifty, "50 %"), (seventy, "70 %")] {
+        kept = kept.holding_variant(
+            a_variant()
+                .with_id(variant.into())
+                .of_article(chocolate.into())
+                .named(name)
+                .build(),
+        );
+    }
+    for (offer, variant, is_preferred_in_variant) in offers {
+        let built = an_offer()
+            .with_id(offer.into())
+            .of_article(chocolate.into())
+            .from_supplier(supplier.into())
+            .packed_by(Quantity::of(1, Unit::Kilogram))
+            .of_variant(variant.into(), is_preferred_in_variant);
+        let built = if offer == example(0x41) {
+            built.preferred()
+        } else {
+            built
+        };
+        kept = kept.holding_offer(built.build());
+    }
+    let station = kept.on(&example_data().today.to_string());
+    let ports = station.ports();
+
+    let articles = at_once(ports.articles_to_cost().every_article_to_cost())
+        .unwrap_or_else(|failure| panic!("the articles: {failure}"));
+
+    let [article] = articles.as_slice() else {
+        panic!("one article");
+    };
+    let mut said: Vec<(Uuid, bool, bool)> = article
+        .offers
+        .iter()
+        .map(|offer| {
+            let id: Uuid = offer.id.into();
+            (id, offer.is_preferred, offer.is_preferred_in_variant)
+        })
+        .collect();
+    said.sort();
+    assert_eq!(
+        said,
+        [
+            (example(0x41), true, true),
+            (example(0x42), false, false),
+            (example(0x43), false, true),
+            (example(0x44), false, false),
+        ]
     );
 }

@@ -12,8 +12,8 @@
 use std::cmp::Ordering;
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleChargePeriod, ExampleComponent, ExampleData, ExampleRecipe, ExampleStep,
-    ReferenceLine, example_data,
+    ExampleArticle, ExampleChargePeriod, ExampleComponent, ExampleData, ExampleOffer,
+    ExampleRecipe, ExampleStep, ReferenceLine, example_data,
 };
 use comptoir_kernel::{
     CalendarDay, Conversion, Duration, Quantity, QuantityOutcome, Ratio, Sign, Unit,
@@ -23,8 +23,8 @@ use comptoir_profitability::{
     Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ChargePeriod,
     ComponentId, ComponentToCost, CostLine, Dated, FixedCharge, FixedChargeAmountDescription,
     FixedChargeDescription, History, IngredientToCost, KwhPrice, NestedRecipeToCost,
-    NoUnitPriceReason, ProductionHours, RecipeId, RecipeToCost, SettingsToCost,
-    StepApplianceToCost, StepToCost, TargetHourlyRate,
+    NoUnitPriceReason, OfferId, OfferToCost, ProductionHours, RecipeId, RecipeToCost,
+    SettingsToCost, StepApplianceToCost, StepToCost, TargetHourlyRate,
 };
 
 use super::{conversion, unit_price};
@@ -57,6 +57,18 @@ fn price_of(set: &ExampleData, article: &ExampleArticle, day: CalendarDay) -> Ar
     else {
         return Err(NoUnitPriceReason::NoOffer);
     };
+    price_at(set, article, offer, day)
+}
+
+/// The unit price of an article at one of its offers on a day: the latest price of the offer dated
+/// on or before the day, divided by its pack size brought to the reference quantity of the
+/// article.
+fn price_at(
+    set: &ExampleData,
+    article: &ExampleArticle,
+    offer: &ExampleOffer,
+    day: CalendarDay,
+) -> ArticlePrice {
     let Some(price) = set
         .purchase_prices
         .iter()
@@ -75,6 +87,23 @@ fn price_of(set: &ExampleData, article: &ExampleArticle, day: CalendarDay) -> Ar
             NoUnitPriceReason::PackDoesNotConvert { from, to }
         })?;
     Ok(unit_price(price.amount.clone(), &pack))
+}
+
+/// The offers of an article, each with the unit price of the article at it on a day; the set has
+/// no variant.
+fn offers_of(set: &ExampleData, article: &ExampleArticle, day: CalendarDay) -> Vec<OfferToCost> {
+    set.offers
+        .iter()
+        .filter(|offer| offer.article_id == article.id)
+        .map(|offer| OfferToCost {
+            id: OfferId::from(offer.id),
+            price: price_at(set, article, offer, day),
+            priced_on: None,
+            variant_id: None,
+            is_preferred: offer.is_preferred,
+            is_preferred_in_variant: false,
+        })
+        .collect()
 }
 
 /// The quantity bought of an ingredient: its quantity divided by one minus its loss.
@@ -156,7 +185,7 @@ pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
                 price: price_of(&set, article, day),
                 priced_on: None,
                 conversions: conversions_of(article),
-                offers: Vec::new(),
+                offers: offers_of(&set, article, day),
                 variants: Vec::new(),
             })
             .collect(),

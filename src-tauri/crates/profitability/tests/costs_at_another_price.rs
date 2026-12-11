@@ -1,0 +1,345 @@
+//! The full costs and the margins at another price (CPT-15.7 AC1 to AC3), computed by the pure
+//! functions of the core on the example data set and checked against the reference cases of a
+//! price that changes (CPT-15.5). Examples of a fictional tea room.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
+use comptoir_example_data::{example_data, offer_id, recipe_id};
+use comptoir_kernel::{Unit, UnitPrice, shown_percent};
+use comptoir_profitability::testing::a_venue;
+use comptoir_profitability::{
+    ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsToCompare, Labour,
+    MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, OfferId, PricesToChange, Product,
+    RecipeId, SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
+    recipes_reaching,
+};
+
+use support::channel_cost_cases::{
+    articles_of_the_set_to_sell, channels_of_the_set, sales_of_the_set,
+};
+use support::example_set::{example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set};
+use support::full_cost_cases::shown;
+use support::price_change_cases::{assert_costs_as_the_case_writes, price_change_case};
+use support::{an_article_to_cost, euros, id, per_kilogram, unit_price};
+
+const CARTON_MADE_PREFERRED: &str = "The butter at the unit price of Grossiste exemple's carton";
+const LAST_CHANGE_AT_LAITERIE: &str = "The butter's last change at Laiterie exemple";
+
+/// The costs of the example data set on its today, with the prices to change on the side given,
+/// labour included as the file counts it.
+fn costed(prices: &PricesToChange) -> CostsAtAnotherPrice {
+    let set = example_data();
+    let recipes = recipes_of_the_set_linked();
+    let today = example_set_to_cost(None).articles;
+    let at_another_price =
+        articles_at_another_price(&today, prices).unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let reaching = recipes_reaching(&recipes, &at_another_price.changed);
+    let (settings, sales, channels) = (
+        settings_of_the_set(),
+        sales_of_the_set(),
+        channels_of_the_set(),
+    );
+    let (packaging, venue) = (articles_of_the_set_to_sell(), a_venue().build());
+    let inputs = CostsToCompare {
+        recipes: &recipes,
+        today: &today,
+        at_another_price: &at_another_price,
+        settings: &settings,
+        day: &set.today,
+        sales: Some(SalesToCost {
+            sales: &sales,
+            channels: &channels,
+            packaging: &packaging,
+            venue: &venue,
+        }),
+    };
+    costs_at_another_price(&inputs, &reaching, Labour::Included)
+        .unwrap_or_else(|fault| panic!("{fault}"))
+}
+
+/// Laiterie exemple's plaque of 1 kg at the amount given, for the kilogram.
+fn laiterie_at(cents: i64, side: SideOfThePricesGiven) -> PricesToChange {
+    PricesToChange::OffersAtAnotherPrice {
+        side,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(offer_id::BEURRE_LAITERIE),
+            price: unit_price(euros(cents, 100), &per_kilogram()),
+        }],
+    }
+}
+
+fn margin_of(
+    costs: &CostsAtAnotherPrice,
+    recipe: uuid::Uuid,
+    channel: usize,
+) -> &MarginAtAnotherPrice {
+    let channel = channels_of_the_set()[channel].id();
+    costs
+        .margins
+        .iter()
+        .find(|margin| {
+            margin.before.product() == Product::Recipe(RecipeId::from(recipe))
+                && margin.before.channel_id() == channel
+        })
+        .unwrap_or_else(|| panic!("no margin of {recipe} on the channel"))
+}
+
+/// The rate of a margin with labour, before and after, as a screen shows it.
+fn rates(margin: &MarginAtAnotherPrice) -> (String, String) {
+    let rate = |side: &comptoir_profitability::Margin| {
+        shown_percent(&side.total(Labour::Included).expect("a VAT rate").rate)
+    };
+    (rate(&margin.before), rate(&margin.after))
+}
+
+/// What is told of each margin, by its recipe and its channel, those with something told.
+fn told(costs: &CostsAtAnotherPrice) -> Vec<(RecipeId, usize, MarginChange)> {
+    let channels = channels_of_the_set();
+    costs
+        .margins
+        .iter()
+        .filter_map(|margin| {
+            let Product::Recipe(recipe) = margin.before.product() else {
+                return None;
+            };
+            let channel = channels
+                .iter()
+                .position(|channel| channel.id() == margin.before.channel_id())?;
+            Some((recipe, channel, margin.change?))
+        })
+        .collect()
+}
+
+const SALON_DE_THE: usize = 0;
+const COMMANDE: usize = 1;
+const MARCHE: usize = 2;
+
+fn the_four_under_it(change: MarginChange) -> Vec<(RecipeId, usize, MarginChange)> {
+    let tart = RecipeId::from(recipe_id::TARTELETTE);
+    let paris_brest = RecipeId::from(recipe_id::PARIS_BREST);
+    vec![
+        (tart, COMMANDE, change),
+        (tart, MARCHE, change),
+        (paris_brest, SALON_DE_THE, change),
+        (paris_brest, COMMANDE, change),
+    ]
+}
+
+#[test]
+fn ac1_the_carton_made_preferred_costs_the_six_recipes_and_their_margins_as_the_file_writes() {
+    let case = price_change_case(CARTON_MADE_PREFERRED);
+    let prices = PricesToChange::OfferMadePreferred {
+        offer_id: OfferId::from(offer_id::BEURRE_GROSSISTE),
+        of_the_article: true,
+    };
+    let today = example_set_to_cost(None).articles;
+
+    let at_another_price = articles_at_another_price(&today, &prices).expect("an offer");
+    let costs = costed(&prices);
+
+    let butter = at_another_price
+        .articles
+        .iter()
+        .find(|article| article.id == ArticleId::from(comptoir_example_data::article_id::BEURRE))
+        .expect("the butter");
+    assert_eq!(
+        butter.price.as_ref(),
+        Ok(&case.after.unit_price),
+        "8,90 € the kg"
+    );
+    assert_costs_as_the_case_writes(&costs, &case, &channels_of_the_set());
+    let tart = costs
+        .recipes
+        .iter()
+        .find(|recipe| recipe.recipe_id == RecipeId::from(recipe_id::TARTELETTE))
+        .expect("the tart");
+    assert_eq!(tart.before.batch, euros(4_492_885, 100_000), "44,92885 €");
+    assert_eq!(tart.after.batch, euros(4_475_935, 100_000), "44,75935 €");
+    assert_eq!(tart.after.per_unit.unit(), Unit::Piece);
+    assert_eq!(
+        rates(margin_of(&costs, recipe_id::TARTELETTE, SALON_DE_THE)),
+        ("40,3".to_string(), "40,5".to_string())
+    );
+    assert_eq!(told(&costs), [], "no margin falls below its target");
+}
+
+#[test]
+fn ac2_the_butters_last_change_costs_each_recipe_and_margin_as_the_file_writes() {
+    let case = price_change_case(LAST_CHANGE_AT_LAITERIE);
+    assert_eq!(
+        case.before.unit_price,
+        unit_price(euros(910, 100), &per_kilogram())
+    );
+
+    let costs = costed(&laiterie_at(910, SideOfThePricesGiven::Before));
+
+    assert_costs_as_the_case_writes(&costs, &case, &channels_of_the_set());
+    let paris_brest = costs
+        .recipes
+        .iter()
+        .find(|recipe| recipe.recipe_id == RecipeId::from(recipe_id::PARIS_BREST))
+        .expect("the paris-brest");
+    assert_eq!(
+        shown(paris_brest.before.per_unit.amount()),
+        "2,86 €",
+        "a piece"
+    );
+    assert_eq!(
+        rates(margin_of(&costs, recipe_id::TARTELETTE, SALON_DE_THE)),
+        ("40,4".to_string(), "40,3".to_string())
+    );
+    assert_eq!(
+        rates(margin_of(&costs, recipe_id::PARIS_BREST, SALON_DE_THE)),
+        ("31,5".to_string(), "31,2".to_string())
+    );
+    assert_eq!(
+        told(&costs),
+        the_four_under_it(MarginChange::LoweredUnderItsTarget),
+        "no margin falls below its target, the four under it go lower"
+    );
+}
+
+#[test]
+fn ac3_the_plaque_at_eleven_euros_takes_the_tart_on_salon_de_the_below_its_target() {
+    let costs = costed(&laiterie_at(1100, SideOfThePricesGiven::After));
+
+    assert_eq!(
+        rates(margin_of(&costs, recipe_id::TARTELETTE, SALON_DE_THE)),
+        ("40,3".to_string(), "39,6".to_string())
+    );
+    let mut expected = vec![(
+        RecipeId::from(recipe_id::TARTELETTE),
+        SALON_DE_THE,
+        MarginChange::FellBelowItsTarget,
+    )];
+    expected.extend(the_four_under_it(MarginChange::LoweredUnderItsTarget));
+    assert_eq!(
+        told(&costs),
+        expected,
+        "the one margin that falls below its target of 40 %, beside the four already under it"
+    );
+}
+
+const GROSSES: u128 = 0x51;
+const PETITES: u128 = 0x52;
+const GROSSES_AT_ONE: u128 = 0x61;
+const GROSSES_AT_ANOTHER: u128 = 0x62;
+const PETITES_AT_ONE: u128 = 0x63;
+const PETITES_AT_ANOTHER: u128 = 0x64;
+
+fn per_kg(cents: i64) -> UnitPrice {
+    unit_price(euros(cents, 100), &per_kilogram())
+}
+
+/// An example article of two variants, grosses the variant for the article, each with two offers,
+/// the first its preferred one: 3,00 € and 2,80 € the kg for grosses, 4,00 € and 3,60 € for
+/// petites.
+fn an_article_of_two_variants() -> ArticleToCost {
+    let mut article = an_article_to_cost()
+        .with_price(Ok(per_kg(300)))
+        .with_variant(id(GROSSES), "grosses", Ok(per_kg(300)), [])
+        .with_variant(id(PETITES), "petites", Ok(per_kg(400)), [])
+        .with_offer_of_variant(id(GROSSES_AT_ONE), id(GROSSES), Ok(per_kg(300)))
+        .with_offer_of_variant(id(GROSSES_AT_ANOTHER), id(GROSSES), Ok(per_kg(280)))
+        .with_offer_of_variant(id(PETITES_AT_ONE), id(PETITES), Ok(per_kg(400)))
+        .with_offer_of_variant(id(PETITES_AT_ANOTHER), id(PETITES), Ok(per_kg(360)))
+        .build();
+    let first_ones = [GROSSES_AT_ONE, PETITES_AT_ONE].map(|last| OfferId::from(id(last)));
+    for offer in &mut article.offers {
+        offer.is_preferred_in_variant = first_ones.contains(&offer.id);
+        offer.is_preferred = offer.id == OfferId::from(id(GROSSES_AT_ONE));
+    }
+    article
+}
+
+/// The article of two variants with the prices changed.
+fn changed(prices: &PricesToChange) -> ArticleToCost {
+    let at_another_price = articles_at_another_price(&[an_article_of_two_variants()], prices)
+        .expect("an offer of the article");
+    let [article] = at_another_price.articles.as_slice() else {
+        panic!("one article");
+    };
+    article.clone()
+}
+
+/// The price of the article, then of its variants in their order.
+fn prices_of(article: &ArticleToCost) -> (ArticlePrice, Vec<ArticlePrice>) {
+    let variants = article.variants.iter().map(|variant| variant.price.clone());
+    (article.price.clone(), variants.collect())
+}
+
+/// The offer given made preferred, of the article or of its variant alone, as Purchasing says.
+fn made_preferred(offer: u128, of_the_article: bool) -> PricesToChange {
+    PricesToChange::OfferMadePreferred {
+        offer_id: OfferId::from(id(offer)),
+        of_the_article,
+    }
+}
+
+#[test]
+fn an_offer_made_preferred_of_the_article_prices_its_variant_and_the_article() {
+    // Petites is not the variant for the article: whether the article takes the offer is
+    // Purchasing's to say, not Profitability's to judge.
+    let made = made_preferred(PETITES_AT_ANOTHER, true);
+
+    assert_eq!(
+        prices_of(&changed(&made)),
+        (Ok(per_kg(360)), vec![Ok(per_kg(300)), Ok(per_kg(360))])
+    );
+}
+
+#[test]
+fn an_offer_made_preferred_of_its_variant_alone_prices_its_variant_alone() {
+    // Grosses is the variant for the article: Purchasing said the article keeps its offer.
+    let made = made_preferred(GROSSES_AT_ANOTHER, false);
+
+    assert_eq!(
+        prices_of(&changed(&made)),
+        (Ok(per_kg(300)), vec![Ok(per_kg(280)), Ok(per_kg(400))])
+    );
+}
+
+#[test]
+fn the_preferred_offer_of_a_variant_at_another_price_prices_its_variant_and_not_the_article() {
+    let at_another_price = PricesToChange::OffersAtAnotherPrice {
+        side: SideOfThePricesGiven::After,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(id(PETITES_AT_ONE)),
+            price: per_kg(450),
+        }],
+    };
+
+    assert_eq!(
+        prices_of(&changed(&at_another_price)),
+        (Ok(per_kg(300)), vec![Ok(per_kg(300)), Ok(per_kg(450))])
+    );
+}
+
+#[test]
+fn an_offer_preferred_nowhere_at_another_price_changes_its_offer_alone() {
+    let at_another_price = PricesToChange::OffersAtAnotherPrice {
+        side: SideOfThePricesGiven::After,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(id(GROSSES_AT_ANOTHER)),
+            price: per_kg(100),
+        }],
+    };
+
+    let article = changed(&at_another_price);
+
+    assert_eq!(
+        prices_of(&article),
+        (Ok(per_kg(300)), vec![Ok(per_kg(300)), Ok(per_kg(400))])
+    );
+    let offer = article
+        .offers
+        .iter()
+        .find(|offer| offer.id == OfferId::from(id(GROSSES_AT_ANOTHER)))
+        .expect("the offer");
+    assert_eq!(
+        offer.price,
+        Ok(per_kg(100)),
+        "what a line pinned on it costs"
+    );
+}
