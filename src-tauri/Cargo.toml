@@ -274,7 +274,9 @@ rmcp = { version = "=3.11.0", default-features = false, features = ["client", "t
 # The start on a database of a newer schema (tests/startup.rs).
 sqlx = { workspace = true }
 # The tests of the journeys' shell also start its binary and ask it over the loopback.
-tokio = { workspace = true, features = ["macros", "rt", "process", "time", "io-util", "net"] }
+# A unit of a merge that waits, holding the lock of writing, for the preview read meanwhile
+# (`sync`, tests/articles_merged_on_sqlite.rs).
+tokio = { workspace = true, features = ["macros", "rt", "process", "time", "io-util", "net", "sync"] }
 tempfile = { workspace = true }
 # The wire form of a failure (tests/about.rs).
 serde_json = { workspace = true }

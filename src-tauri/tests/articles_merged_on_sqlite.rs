@@ -42,6 +42,7 @@ use comptoir_sqlite::testing::one_after_the_other;
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 use serde_json::{Value, json};
 use support::{arguments, id_of, json_of};
+use tokio::sync::oneshot;
 use uuid::Uuid;
 
 /// The components pointed by a merge on SQLite: the stores of a database of its own, Recipes
@@ -644,10 +645,46 @@ async fn ac5_of_two_merges_of_one_article_at_the_same_time_one_is_kept_the_other
     );
 }
 
+/// The write unit of a merge that, once its work ended and before it commits, says so and waits,
+/// holding the lock of writing, until the preview read meanwhile has ended: the order of the two
+/// is given by signals, never by a delay.
+struct WaitingForThePreview<'a> {
+    unit: &'a SqliteWriteUnit,
+    has_worked: Mutex<Option<oneshot::Sender<()>>>,
+    preview_ended: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+impl WriteUnit for WaitingForThePreview<'_> {
+    type Stores = SqliteStores;
+    type Error = sqlx::Error;
+
+    async fn run<R, W>(&self, actor: &Actor, work: W) -> Result<R, WriteFailure<sqlx::Error>>
+    where
+        W: AsyncFnOnce(&mut SqliteStores, &mut Entries) -> Result<Outcome<R>, sqlx::Error>,
+    {
+        let has_worked = self.has_worked.lock().expect("the signal").take();
+        let preview_ended = self.preview_ended.lock().expect("the signal").take();
+        let waits = async |stores: &mut SqliteStores, entries: &mut Entries| {
+            let outcome = work(stores, entries).await;
+            if let (Some(has_worked), Some(preview_ended)) = (has_worked, preview_ended) {
+                let _ = has_worked.send(());
+                let _ = preview_ended.await;
+            }
+            outcome
+        };
+        self.unit.run(actor, waits).await
+    }
+}
+
+/// How long the preview may take before the test says it waited for the lock of writing, which
+/// the merge holds until the preview has ended: a guard against a test that never ends, not what
+/// orders the two.
+const A_PREVIEW_THAT_WAITS: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// CPT-15.10: the preview of a merge on SQLite reads what the merge reads, outside any unit: while
-/// the unit of the merge holds the lock of writing, the preview does not wait for it and reads the
-/// database as it was, "Beurre doux" still kept, and answers what the merge then does; it keeps
-/// nothing and journals nothing.
+/// the unit of the merge holds the lock of writing, its work done and not yet committed, the
+/// preview does not wait for it and reads the database as it was, "Beurre doux" still kept, and
+/// answers what the merge then does; it keeps nothing and journals nothing.
 #[tokio::test]
 async fn the_preview_of_a_merge_reads_outside_any_unit_what_the_merge_does() {
     let set = LoadedSet::new().await;
@@ -667,17 +704,24 @@ async fn the_preview_of_a_merge_reads_outside_any_unit_what_the_merge_does() {
     let preview_alone = previewing().await;
     assert_eq!(set.entries().await, entries_before);
 
-    let (merged, preview_meanwhile) = one_after_the_other(
+    let (has_worked, merge_has_worked) = oneshot::channel();
+    let (preview_ends, preview_ended) = oneshot::channel();
+    let waiting = WaitingForThePreview {
         unit,
-        async |holding| {
-            set.merging((holding, &WhatUsesAnArticle), beurre_doux, beurre_82())
-                .await
-        },
-        previewing,
-    )
-    .await;
+        has_worked: Mutex::new(Some(has_worked)),
+        preview_ended: Mutex::new(Some(preview_ended)),
+    };
+    let merging = set.merging((&waiting, &WhatUsesAnArticle), beurre_doux, beurre_82());
+    let previewing_meanwhile = async {
+        merge_has_worked.await.expect("the merge has worked");
+        let previewed = tokio::time::timeout(A_PREVIEW_THAT_WAITS, previewing()).await;
+        let _ = preview_ends.send(());
+        previewed.expect("the preview did not wait for the lock of writing")
+    };
+    let (merged, preview_meanwhile) = tokio::join!(merging, previewing_meanwhile);
 
     let merge = merged.expect("the unit").expect("the merge");
     assert_eq!(preview_alone, merge);
     assert_eq!(preview_meanwhile, merge);
+    assert!(!set.article_kept(beurre_doux).await);
 }
