@@ -247,8 +247,9 @@ pub(crate) fn offers() -> Vec<ExampleOffer> {
     ]
 }
 
-/// The prices: the offer, the day it counts from and the amount of the pack in cents.
-const PRICES: [(Uuid, &str, u32); 20] = [
+/// The prices: the offer, the day it counts from and the amount of the pack in cents. A price added
+/// later comes after the others, so that every identifier before it keeps its own.
+const PRICES: [(Uuid, &str, u32); 23] = [
     (offer_id::BEURRE_LAITERIE, "2026-09-04", 895),
     (offer_id::BEURRE_LAITERIE, "2026-10-02", 910),
     (offer_id::BEURRE_LAITERIE, "2026-11-12", 940),
@@ -276,6 +277,12 @@ const PRICES: [(Uuid, &str, u32); 20] = [
     (offer_id::CAFE, "2026-11-03", 2500),
     (offer_id::CHOCOLAT_EN_POUDRE, "2026-11-03", 1624),
     (offer_id::MATCHA, "2026-11-03", 1300),
+    // The earlier prices the supplier report draws (CPT-15.5), each before the current price of its
+    // offer, which stays: 2,80 € the kg of citron jaune, 13,90 € that of chocolat noir 64 % and
+    // 1,29 € that of sucre semoule.
+    (offer_id::CITRON_JAUNE, "2026-09-04", 1400),
+    (offer_id::CHOCOLAT, "2026-09-04", 6950),
+    (offer_id::SUCRE, "2026-09-08", 1290),
 ];
 
 pub(crate) fn purchase_prices() -> Vec<ExamplePurchasePrice> {

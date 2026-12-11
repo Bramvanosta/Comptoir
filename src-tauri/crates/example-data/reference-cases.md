@@ -2,7 +2,7 @@
 
 Example data, fictional from end to end: the pastry shop of the mockups (`mockups/m1.html` and the Prune A mockups of M2). No name, price or recipe here is real.
 
-The file has two parts: the material cost of each recipe, then the full cost and the margin of the products of M2, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
+The file has three parts: the material cost of each recipe, then the full cost and the margin of the products of M2, then the costs and the margins a price that changes changes, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
 
 How a line is computed:
 
@@ -542,3 +542,85 @@ Margin rate: 70,8 %, rounded to the tenth
 Target: 35 %, reached
 
 Minimum price: 1,58 €, rounded up to the cent
+
+# Reference cases of a price that changes
+
+Each case of this third part is a unit price of the butter, Beurre doux 82 %, that goes from one price to another, everything else as on the day of the set, 30 November 2026: the recipes that hold the butter at any depth, the full cost of each before and after, and the margin rate of each of their products on each channel it is sold on, before and after (`src/purchases.rs` and `src/profitability.rs` of this crate). The comparison of offers says what making another offer preferred would change, and the evolution of prices what a price's last change did (docs/decisions.md, Q-316; the mockups `Article-comparer-offres` and `Article-hausse`): both are proven against it.
+
+How a case is computed:
+
+- The unit price of each side is the amount of the pack divided by its size. One side is the unit price of the butter on the day of the set, the price of its preferred offer.
+- A recipe holds the butter when one of its components is the butter or a recipe that holds it. What its batch takes of the butter is what its own components take, plus, for each recipe it contains, what that recipe's batch takes times the share of its batch the recipe takes: the tart takes 20 g itself, 460 g × 600 g ÷ 1,5 kg = 184 g through the crème citron and 450 g × 360 g ÷ 1,2 kg = 135 g through the pâte sucrée, 339 g. No component of the set is pinned on an offer, so every line of the butter takes the unit price of the side.
+- The change of a batch is what it takes times the unit price after minus the unit price before; everything else stays, so the full cost of the batch after is the one before plus the change. The full cost is that of the second part, labour included.
+- The full cost per unit is the batch divided by the yield, rounded to the cent.
+- On a channel, the costs of the channel are the packaging a piece takes and the flat amount of the channel, for one piece. The full cost on the channel adds them to the full cost per unit, exact, then is rounded to the cent; the margin rate is computed from the exact values as in the second part and rounded to the tenth, and it reaches its target at the target or above.
+- A margin the change lowers and that is under its target after it is told, whether it was under it before or fell below it.
+
+The full cost of each batch on the day of the set, which one side of each case is:
+
+- Pâte sucrée: 5,532 € of material, 20 min of work, so 20/3 € of labour and 3 € of workshop, and no appliance: 11399/750 €.
+- Crème citron: 15,375 € of material, 30 min of work, 25 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 10 € of labour and 4,50 € of workshop, and the plaque à induction 7/12 kWh, 7/48 €: 1441/48 €.
+- Tartelette citron meringuée: its case in the second part, 44,92885 €.
+- Cookie chocolat noisette: 9,84 € of material, 27 min of work, so 9 € of labour and 4,05 € of workshop, and the four ventilé 0,72 kWh, 0,18 €: 23,07 €.
+- Financier noisette: 8,40 € of material, 26 min of work, so 26/3 € of labour and 3,90 € of workshop, and the four ventilé 0,9 kWh, 0,225 €: 2543/120 €.
+- Paris-brest individuel: 9,80 € of material, 38 min of work, 33 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 38/3 € of labour and 5,70 € of workshop, and the four ventilé 2,4 kWh, 0,60 €: 863/30 €.
+
+## The butter at the unit price of Grossiste exemple's carton
+
+Grossiste exemple's carton of 10 kg made the butter's preferred offer, as the mockup `Article-comparer-offres` asks: 89,00 € from 20 October 2026, 8,90 € the kg against 9,40 € at Laiterie exemple. Its price of 1 December 2026 waits. Each of the six recipes gets cheaper, the tart by 0,1695 € the batch, and no margin passes below its target: the four under it before stay under it, higher.
+
+Article: Beurre doux 82 %
+
+| Price | Supplier | Pack | From | Amount | Unit price |
+| --- | --- | --- | --- | --- | --- |
+| Before | Laiterie exemple | plaque of 1 kg | 2026-11-12 | 9,40 € | 9,40 € / kg |
+| After | Grossiste exemple | carton of 10 kg | 2026-10-20 | 89,00 € | 8,90 € / kg |
+
+| Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pâte sucrée | 1,2 kg | 450 g | -0,225 € | 11399/750 € | 44921/3000 € | 12,67 € per kg | 12,48 € per kg |
+| Crème citron | 1,5 kg | 460 g | -0,23 € | 1441/48 € | 35749/1200 € | 20,01 € per kg | 19,86 € per kg |
+| Tartelette citron meringuée | 12 pieces | 339 g | -0,1695 € | 44,92885 € | 44,75935 € | 3,74 € per piece | 3,73 € per piece |
+| Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
+| Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
+| Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € per piece | 2,85 € per piece |
+
+| Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,73 € | 40,3 % | 40,5 % | reached | reached |
+| Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,01 € | 22,8 % | 23,1 % | under it | under it |
+| Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,16 € | 11,9 % | 12,2 % | under it | under it |
+| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,15 € | 44,3 % | 44,6 % | reached | reached |
+| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,85 € | 43,5 % | 44,1 % | reached | reached |
+| Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,88 € | 2,85 € | 31,2 % | 31,7 % | under it | under it |
+| Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,16 € | 3,13 € | 30,6 % | 31,1 % | under it | under it |
+
+## The butter's last change at Laiterie exemple
+
+The last change of the butter's price at Laiterie exemple, as the mockup `Article-hausse` draws it: the plaque of 1 kg from 9,10 € on 2 October 2026 to 9,40 € on 12 November 2026, its current price. Each of the six recipes gets dearer, the tart by 0,1017 € the batch, which its price per piece, 3,74 €, hides. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,4 % to 40,3 %, still at its target.
+
+Article: Beurre doux 82 %
+
+| Price | Supplier | Pack | From | Amount | Unit price |
+| --- | --- | --- | --- | --- | --- |
+| Before | Laiterie exemple | plaque of 1 kg | 2026-10-02 | 9,10 € | 9,10 € / kg |
+| After | Laiterie exemple | plaque of 1 kg | 2026-11-12 | 9,40 € | 9,40 € / kg |
+
+| Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pâte sucrée | 1,2 kg | 450 g | 0,135 € | 45191/3000 € | 11399/750 € | 12,55 € per kg | 12,67 € per kg |
+| Crème citron | 1,5 kg | 460 g | 0,138 € | 179297/6000 € | 1441/48 € | 19,92 € per kg | 20,01 € per kg |
+| Tartelette citron meringuée | 12 pieces | 339 g | 0,1017 € | 44,82715 € | 44,92885 € | 3,74 € per piece | 3,74 € per piece |
+| Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
+| Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
+| Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € per piece | 2,88 € per piece |
+
+| Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,74 € | 40,4 % | 40,3 % | reached | reached |
+| Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,02 € | 23,0 % | 22,8 % | under it | under it |
+| Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,17 € | 12,1 % | 11,9 % | under it | under it |
+| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,5 % | 44,3 % | reached | reached |
+| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,85 € | 0,86 € | 43,9 % | 43,5 % | reached | reached |
+| Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,86 € | 2,88 € | 31,5 % | 31,2 % | under it | under it |
+| Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,14 € | 3,16 € | 30,9 % | 30,6 % | under it | under it |

@@ -6,8 +6,8 @@
 use comptoir_kernel::{Amount, Quantity, Ratio, UnitPrice};
 
 use crate::reference_cases::{
-    MalformedCase, PerUnit, malformed, number_of, per_unit_parts, quantity_of, shape_refused,
-    unit_of, unit_price_of,
+    MalformedCase, PerUnit, Row, TableOfAPart, amount_of, figure_and_unit, in_unit, malformed,
+    named, once, per_unit_parts, quantity_of, row_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Whether a figure is the figure itself, what the product costs at least, or a margin at most.
@@ -210,7 +210,6 @@ const TO_THE_TENTH: &str = ", rounded to the tenth";
 const UP_TO_THE_CENT: &str = ", rounded up to the cent";
 const AT_LEAST: &str = "at least ";
 const AT_MOST: &str = "at most ";
-const EURO: &str = " €";
 const PER: &str = " / ";
 const FLAT_AMOUNT: &str = "Flat amount per piece";
 
@@ -224,7 +223,7 @@ enum Table {
     ChannelCosts,
 }
 
-impl Table {
+impl TableOfAPart for Table {
     fn headed(first_cell: &str) -> Option<Self> {
         match first_cell {
             "Recipe" => Some(Self::WorkingTimes),
@@ -236,7 +235,6 @@ impl Table {
         }
     }
 
-    /// The cells of a line of the table, its first one the header's.
     fn cells(self) -> usize {
         match self {
             Self::WorkingTimes => 6,
@@ -248,61 +246,13 @@ impl Table {
     }
 }
 
-/// A figure the file writes: a decimal number, `2,125`, or a fraction of two, `7/30`.
-fn figure_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
-    let Some((numerator, denominator)) = text.split_once('/') else {
-        return number_of(text, line);
-    };
-    let (numerator, denominator) = (number_of(numerator, line)?, number_of(denominator, line)?);
-    numerator.divided_by(&denominator).map_err(|refusal| {
-        malformed(
-            line,
-            format!("\"{text}\" is no fraction: {}", refusal.message),
-        )
-    })
-}
-
 /// A number and a word after its last space: `72 min`.
 fn measure_of(text: &str, line: usize) -> Result<Measure, MalformedCase> {
-    let Some((number, unit)) = text
-        .trim()
-        .rsplit_once(' ')
-        .filter(|(number, unit)| !number.is_empty() && !unit.is_empty())
-    else {
-        return Err(shape_refused(
-            text,
-            "of a measure, a number and its unit, such as 72 min",
-            line,
-        ));
-    };
+    let (value, unit) = figure_and_unit(text, line)?;
     Ok(Measure {
-        value: figure_of(number, line)?,
+        value,
         unit: unit.to_string(),
     })
-}
-
-/// A number in the unit given: `25 min` in `min`.
-fn in_unit(text: &str, unit: &str, line: usize) -> Result<Ratio, MalformedCase> {
-    let measure = measure_of(text, line)?;
-    if measure.unit != unit {
-        return Err(malformed(
-            line,
-            format!("\"{text}\" is not in {unit}, the unit of its column"),
-        ));
-    }
-    Ok(measure.value)
-}
-
-/// An amount, exact: `0,53125 €`, `7/120 €`.
-fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
-    let Some(number) = text.trim().strip_suffix(EURO) else {
-        return Err(shape_refused(
-            text,
-            "of an amount, a number and the euro sign, such as 0,375 €",
-            line,
-        ));
-    };
-    Ok(Amount::of_euros(figure_of(number, line)?))
 }
 
 /// An amount for one of a unit: `20,00 € / h`.
@@ -361,16 +311,6 @@ fn optional<Value>(
     }
 }
 
-fn named(text: &str, line: usize) -> Result<String, MalformedCase> {
-    if text.is_empty() {
-        return Err(malformed(
-            line,
-            "a line names what it is about first".to_string(),
-        ));
-    }
-    Ok(text.to_string())
-}
-
 fn step_of(text: &str, line: usize) -> Result<u32, MalformedCase> {
     text.parse().map_err(|_| {
         malformed(
@@ -411,23 +351,6 @@ struct ChannelInReading {
     margin_rate: Option<Bounded<Ratio>>,
     target: Option<(Ratio, TargetState)>,
     minimum_price: Option<Option<Amount>>,
-}
-
-/// Sets a field written once, refusing a second line of it.
-fn once<Value>(
-    field: &mut Option<Value>,
-    value: Value,
-    what: &str,
-    line: usize,
-) -> Result<(), MalformedCase> {
-    if field.is_some() {
-        return Err(malformed(
-            line,
-            format!("the case has one {what}: this line writes a second one"),
-        ));
-    }
-    *field = Some(value);
-    Ok(())
 }
 
 fn per_unit_of(text: &str, line: usize) -> Result<Bounded<PerUnit>, MalformedCase> {
@@ -498,18 +421,20 @@ fn target_of(text: &str, line: usize) -> Result<(Ratio, TargetState), MalformedC
             line,
         ));
     };
-    let state = match state {
-        "reached" => TargetState::Reached,
-        "under it" => TargetState::Under,
-        "incomplete" => TargetState::Incomplete,
-        _ => {
-            return Err(malformed(
-                line,
-                format!("\"{state}\" is no state: expected reached, under it or incomplete"),
-            ));
-        }
-    };
-    Ok((in_unit(rate, "%", line)?, state))
+    Ok((in_unit(rate, "%", line)?, state_of(state, line)?))
+}
+
+/// The state of a margin rate against its target: `reached`, `under it` or `incomplete`.
+pub(crate) fn state_of(text: &str, line: usize) -> Result<TargetState, MalformedCase> {
+    match text {
+        "reached" => Ok(TargetState::Reached),
+        "under it" => Ok(TargetState::Under),
+        "incomplete" => Ok(TargetState::Incomplete),
+        _ => Err(malformed(
+            line,
+            format!("\"{text}\" is no state: expected reached, under it or incomplete"),
+        )),
+    }
 }
 
 impl FullCostInReading {
@@ -677,33 +602,21 @@ impl FullCostInReading {
     }
 
     fn read_row(&mut self, row: &str, line: usize) -> Result<(), MalformedCase> {
-        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
-        if is_a_table_rule(row) {
-            return Ok(());
-        }
-        if let Some(table) = cells.first().and_then(|first| Table::headed(first)) {
-            if table == Table::ChannelCosts && self.channel.is_none() {
-                return Err(malformed(
-                    line,
-                    "the costs of a channel are written under the heading of the channel"
-                        .to_string(),
-                ));
+        let (table, cells) = match row_of(row, self.table, line)? {
+            Row::Rule => return Ok(()),
+            Row::Header(table) => {
+                if table == Table::ChannelCosts && self.channel.is_none() {
+                    return Err(malformed(
+                        line,
+                        "the costs of a channel are written under the heading of the channel"
+                            .to_string(),
+                    ));
+                }
+                self.table = Some(table);
+                return Ok(());
             }
-            self.table = Some(table);
-            return Ok(());
-        }
-        let Some(table) = self.table else {
-            return Err(malformed(
-                line,
-                "a line of a table comes under its header".to_string(),
-            ));
+            Row::Line(table, cells) => (table, cells),
         };
-        if cells.len() != table.cells() {
-            return Err(malformed(
-                line,
-                format!("a line of this table has {} cells", table.cells()),
-            ));
-        }
         match table {
             Table::WorkingTimes => self.working_times.push(working_time_of(&cells, line)?),
             Table::Energies => self.energies.push(energy_of(&cells, line)?),
@@ -774,14 +687,6 @@ impl FullCostInReading {
             )),
         }
     }
-}
-
-/// A rule under the header of a table: spaces, bars, colons and hyphens alone.
-fn is_a_table_rule(row: &str) -> bool {
-    !row.is_empty()
-        && row
-            .chars()
-            .all(|c| c.is_whitespace() || matches!(c, '|' | ':' | '-'))
 }
 
 fn read_channel_line(
