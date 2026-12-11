@@ -246,13 +246,23 @@ fn recipe_if_chosen(
     }
 }
 
-/// The recipes whose margin, on any channel, the change takes below its target, counted.
-fn fallen_below(costs: &CostsAtAnotherPrice, recipes: &[&RecipeAtAnotherPrice]) -> usize {
+/// The recipes whose margin on the channel shown the change takes below its target, counted, as
+/// "dont N sous l'objectif" counts on the channel the station shows (2026-12-07); none at a
+/// station without a channel.
+fn fallen_below(
+    costs: &CostsAtAnotherPrice,
+    recipes: &[&RecipeAtAnotherPrice],
+    channel: Option<ChannelId>,
+) -> usize {
+    let Some(channel) = channel else {
+        return 0;
+    };
     recipes
         .iter()
         .filter(|recipe| {
             costs.margins.iter().any(|margin| {
                 margin.after.product() == Product::Recipe(recipe.recipe_id)
+                    && margin.after.channel_id() == channel
                     && margin.change == Some(MarginChange::FellBelowItsTarget)
             })
         })
@@ -425,7 +435,7 @@ where
         figure: figure_of(selected),
         said: if_chosen_said(
             changed.len(),
-            fallen_below(&costs, &changed),
+            fallen_below(&costs, &changed, channel.map(Channel::id)),
             way_of(&changed),
         ),
     })

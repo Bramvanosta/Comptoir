@@ -383,6 +383,47 @@ fn cpt_15_9_an_offer_without_a_price_selected_says_the_recipes_change_without_a_
     );
 }
 
+/// CPT-15.9: what passes below its target is counted on the channel the station shows, as decided
+/// on 2026-12-07: a block at 11,00 € the kg takes the tart below its target on Salon de thé, and
+/// nothing on Marché, where the tart was under it already; at 30,00 € the kg, the cookie and the
+/// financier pass below theirs on Marché.
+#[test]
+fn cpt_15_9_what_passes_below_its_target_is_counted_on_the_channel_shown() {
+    let at_eleven = with_a_block(&[(
+        0x0000_0000_0000_4000_8000_0000_0000_0d52,
+        "2026-11-02",
+        "22",
+    )]);
+    let at_thirty = with_a_block(&[(
+        0x0000_0000_0000_4000_8000_0000_0000_0d53,
+        "2026-11-02",
+        "60",
+    )]);
+    let on_marche = ShownOn {
+        channel_id: Some(channel_id::MARCHE),
+        labour: Labour::Included,
+    };
+    let said = |station: &StationOfM2, shown_on: ShownOn| {
+        the_block_compared(station, shown_on)
+            .if_chosen
+            .expect("what retaining it changes")
+            .said
+    };
+
+    assert_eq!(
+        [
+            said(&at_eleven, AS_THE_STATION_KEEPS),
+            said(&at_eleven, on_marche),
+            said(&at_thirty, on_marche),
+        ],
+        [
+            "6 recettes plus ch\u{E8}res, 1 passe sous son objectif.",
+            "6 recettes plus ch\u{E8}res, aucune ne passe sous son objectif.",
+            "6 recettes plus ch\u{E8}res, 2 passent sous leur objectif.",
+        ]
+    );
+}
+
 /// CPT-15.9: the preferred offer selected has nothing to change; an unknown article and an offer of
 /// another article are refused with their messages.
 #[test]
