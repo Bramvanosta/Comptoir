@@ -468,6 +468,31 @@ fn cpt_15_9_with_labour_left_out_the_costs_and_the_margins_are_without_it() {
     assert_eq!(change.said, Vec::<String>::new());
 }
 
+/// CPT-15.9: a free sample is not a place to buy for less (`is_cheaper_than_the_preferred`): its
+/// difference is not in the good tone, no figure says what it saves, and the recipes are said to
+/// change, not to get cheaper.
+#[test]
+fn cpt_15_9_a_free_sample_selected_is_not_said_cheaper() {
+    let station = with_a_block(&[(0x0000_0000_0000_4000_8000_0000_0000_0d54, "2026-11-02", "0")]);
+
+    let comparison = the_block_compared(&station, AS_THE_STATION_KEEPS);
+
+    let block = comparison
+        .offers
+        .iter()
+        .find(|offer| offer.is_selected)
+        .expect("the block");
+    assert_eq!(block.difference, Some(toned("-100,0\u{A0}%", Tone::Plain)));
+    let if_chosen = comparison.if_chosen.expect("what retaining it changes");
+    assert_eq!(
+        (if_chosen.figure, if_chosen.said.as_str()),
+        (
+            None,
+            "6 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
+        )
+    );
+}
+
 /// CPT-15.9: the preferred offer selected has nothing to change; an unknown article and an offer of
 /// another article are refused with their messages.
 #[test]

@@ -83,9 +83,9 @@ fn recipes_counted(count: usize) -> String {
 
 /// The difference of an offer with the preferred one per unit, in percent of the preferred unit
 /// price with its sign (`-5,3 %`, `+2,1 %`), or, against a preferred offer at zero, which no
-/// percentage compares with, in euros (`+3,20 €`); one that costs less in the good tone, the same
-/// price muted.
-fn difference_shown(difference: &Amount, preferred: &Amount) -> Toned {
+/// percentage compares with, in euros (`+3,20 €`); a place to buy for less (`is_cheaper`, as
+/// Purchasing rules it: not a free sample) in the good tone, the same price muted.
+fn difference_shown(difference: &Amount, preferred: &Amount, is_cheaper: bool) -> Toned {
     if difference.is_zero() {
         return toned(SAME_PRICE, Tone::Muted);
     }
@@ -105,7 +105,7 @@ fn difference_shown(difference: &Amount, preferred: &Amount) -> Toned {
     } else {
         Toned {
             shown: written,
-            tone: Tone::Good,
+            tone: if is_cheaper { Tone::Good } else { Tone::Plain },
         }
     }
 }
@@ -137,7 +137,7 @@ fn shown_compared_offer(
         one.difference
             .as_ref()
             .zip(preferred)
-            .map(|(difference, preferred)| difference_shown(difference, preferred))
+            .map(|(difference, preferred)| difference_shown(difference, preferred, one.is_cheaper))
     };
     ShownComparedOffer {
         offer_id: one.offer.id().to_string(),
@@ -348,12 +348,14 @@ fn offer_said(one: &purchasing::OfferCompared) -> String {
 }
 
 /// The difference per unit of the offer selected with the preferred one as the inspector shows
-/// it: `0,50 €`, `de moins par kg`; none when either has no unit price or they cost the same.
+/// it: `0,50 €`, `de moins par kg`; none when either has no unit price, when they cost the same,
+/// and for an offer that costs less without being a place to buy for less, a free sample.
 fn figure_of(one: &purchasing::OfferCompared) -> Option<FigureShown> {
     let difference = one.difference.as_ref()?;
     let unit = one.unit_price.as_ref().ok()?.per.unit();
     let way = match difference.sign() {
-        Sign::Negative => "de moins",
+        Sign::Negative if one.is_cheaper => "de moins",
+        Sign::Negative => return None,
         Sign::Positive => "de plus",
         Sign::Zero => return None,
     };
@@ -436,7 +438,11 @@ where
         said: if_chosen_said(
             changed.len(),
             fallen_below(&costs, &changed, channel.map(Channel::id)),
-            way_of(&changed),
+            match way_of(&changed) {
+                // A free sample makes the costs lower without being a place to buy for less.
+                Way::Cheaper if !selected.is_cheaper => Way::Unknown,
+                way => way,
+            },
         ),
     })
 }

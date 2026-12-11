@@ -13,7 +13,10 @@ use super::read_unit_prices::as_the_variant_of;
 use super::supplier_ports::SupplierReading;
 use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::{ArticleOffers, Offer, OfferChoiceOutcome, OfferId};
-use crate::domain::offer_comparison::{compared_with_the_preferred, difference_per_unit};
+use crate::domain::offer_comparison::{
+    OfferPricedPerUnit, compared_with_the_preferred, difference_per_unit,
+    is_cheaper_than_the_preferred,
+};
 use crate::domain::offer_price::{ArticleUnitPrice, unit_price_of};
 use crate::domain::price_change::last_change_among;
 use crate::domain::purchase_price::PurchasePrice;
@@ -55,6 +58,9 @@ pub struct OfferCompared {
     /// (`difference_per_unit`): none for the preferred offer itself, and when either has no unit
     /// price.
     pub difference: Option<Amount>,
+    /// Whether it is a place to buy the article for less than at the preferred offer
+    /// (`is_cheaper_than_the_preferred`): a free sample is not one.
+    pub is_cheaper: bool,
 }
 
 /// The offers of an article compared with its preferred one: those of the variant of the offer
@@ -159,7 +165,7 @@ where
             one.current_price.as_ref(),
         )
     };
-    let preferred_unit_price = preferred.first().map(unit_price_of_one);
+    let preferred_unit_price = preferred.first().map(|one| (one, unit_price_of_one(one)));
     let offers = preferred
         .iter()
         .chain(&others)
@@ -169,7 +175,24 @@ where
             let difference = preferred_unit_price
                 .as_ref()
                 .filter(|_| !is_preferred)
-                .and_then(|preferred| difference_per_unit(preferred, &unit_price));
+                .and_then(|(_, preferred)| difference_per_unit(preferred, &unit_price));
+            let is_cheaper = preferred_unit_price
+                .as_ref()
+                .is_some_and(|(preferred, its)| {
+                    !is_preferred
+                        && is_cheaper_than_the_preferred(
+                            OfferPricedPerUnit {
+                                offer: &preferred.offer,
+                                current_price: preferred.current_price.as_ref(),
+                                unit_price: its,
+                            },
+                            OfferPricedPerUnit {
+                                offer: &one.offer,
+                                current_price: one.current_price.as_ref(),
+                                unit_price: &unit_price,
+                            },
+                        )
+                });
             OfferCompared {
                 supplier: suppliers
                     .iter()
@@ -181,6 +204,7 @@ where
                 unit_price,
                 is_preferred,
                 difference,
+                is_cheaper,
             }
         })
         .collect();
