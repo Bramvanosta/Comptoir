@@ -44,6 +44,9 @@ use crate::profitability::{CostsPorts, FullCostsPorts, VenueReadings};
 /// How many months "Depuis" offers: the first day of each of the twelve months before today's.
 const MONTHS_OFFERED: u32 = 12;
 
+/// The months of a year, back to a day of last year.
+const MONTHS_IN_A_YEAR: u32 = 12;
+
 /// What a supplier without a note is said with.
 const WITHOUT_A_NOTE: &str = "Sans note";
 
@@ -76,11 +79,22 @@ const PERCENT: i32 = 100;
 
 /// The day the report is read since: the one asked, in the words a day is typed in or as the
 /// wire writes it, refused on `since` when it is none; by default none, which the core reads as
-/// the first day of the month two months before today's.
+/// the first day of the month two months before today's. A day typed without its year is the
+/// latest such day not after today: `1er déc.` read in January is last December's. A day typed
+/// with its year keeps it, and one after today is the core's to refuse.
 fn day_asked(since: Option<&str>, today: &CalendarDay) -> Result<Option<CalendarDay>, ErrorDto> {
-    since
-        .map(|text| typed_date("since", text, today))
-        .transpose()
+    let Some(text) = since else {
+        return Ok(None);
+    };
+    let read = typed_date("since", text, today)?;
+    if read.compare(today) != Sign::Positive {
+        return Ok(Some(read));
+    }
+    // Read against a day of last year, a day without its year falls in last year; a day with its
+    // year, or the 29 February of a year that has none, stays as first read.
+    let a_year_before = today.first_day_of_the_month_before(MONTHS_IN_A_YEAR);
+    let in_last_year = a_year_before.and_then(|day| typed_date("since", text, &day).ok());
+    Ok(Some(in_last_year.unwrap_or(read)))
 }
 
 /// A day after today refused by the core, as the typed error.
@@ -837,6 +851,25 @@ mod tests {
                 "from {before} to {current}"
             );
         }
+    }
+
+    #[test]
+    fn a_day_typed_without_its_year_is_the_latest_such_day_not_after_today() {
+        let today = day("2027-01-15");
+        let asked = |text: &str| {
+            day_asked(Some(text), &today)
+                .expect("a day")
+                .expect("a day asked")
+                .to_string()
+        };
+
+        assert_eq!(asked("1er d\u{E9}c."), "2026-12-01", "last year's");
+        assert_eq!(asked("1/12"), "2026-12-01", "last year's");
+        assert_eq!(asked("15 janv."), "2027-01-15", "today");
+        assert_eq!(asked("1er janv."), "2027-01-01", "this year's");
+        assert_eq!(asked("1er d\u{E9}c. 2027"), "2027-12-01", "its year kept");
+        assert_eq!(asked("2027-12-01"), "2027-12-01", "its year kept");
+        assert_eq!(day_asked(None, &today), Ok(None));
     }
 
     #[test]
