@@ -504,7 +504,7 @@ fn ac2_two_types_an_article_with_variants_a_pack_that_does_not_convert_an_articl
             outcome: MergeArticlesOutcome::ArticleWithVariants {
                 field: ArticleMergeField::MergedArticleId,
             },
-            message: "the article has variants: an article that has variants is not merged"
+            message: "the article \"Beurre doux\" has variants: an article that has variants is not merged"
                 .to_string(),
         })
     );
@@ -556,16 +556,22 @@ fn the_article_kept_with_variants_is_refused_too_naming_it() {
             .of_article(beurre_82())
             .build(),
     );
-    let given = Given::with(stores);
+    let given = Given::with(stores.clone());
 
     let refused = given.merging(beurre_82(), beurre_doux(), None);
 
     assert_eq!(
-        refused.map_err(|refusal| refusal.outcome),
-        Err(MergeArticlesOutcome::ArticleWithVariants {
-            field: ArticleMergeField::KeptArticleId,
+        refused,
+        Err(Refusal {
+            outcome: MergeArticlesOutcome::ArticleWithVariants {
+                field: ArticleMergeField::KeptArticleId,
+            },
+            message: "the article \"Beurre doux 82 %\" has variants: an article that has variants is not merged"
+                .to_string(),
         })
     );
+    assert_eq!(given.unit.stores(), stores);
+    assert_eq!(given.entries(), []);
 }
 
 /// CPT-15.16 AC3.
@@ -643,8 +649,11 @@ fn a_preview_the_merge_would_refuse_is_refused_as_the_merge_is() {
     let previewed = given.previewing(beurre_82(), boite_a_tartelette(), None);
 
     assert_eq!(
-        previewed.map_err(|refusal| refusal.outcome),
-        Err(MergeArticlesOutcome::ArticlesOfDifferentTypes)
+        previewed,
+        Err(Refusal {
+            outcome: MergeArticlesOutcome::ArticlesOfDifferentTypes,
+            message: "the two articles are not of one type: an article is merged into an article of its type".to_string(),
+        })
     );
     assert_nothing_kept(&given);
 }

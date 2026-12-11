@@ -907,16 +907,19 @@ impl ArticleOffers {
             ));
         }
         let of_each = [
-            (self, ArticleMergeField::MergedArticleId),
-            (there, ArticleMergeField::KeptArticleId),
+            (self, merged, ArticleMergeField::MergedArticleId),
+            (there, kept, ArticleMergeField::KeptArticleId),
         ];
-        if let Some((_, field)) = of_each
+        if let Some((_, article, field)) = of_each
             .iter()
-            .find(|(offers, _)| !offers.variants.is_empty())
+            .find(|(offers, _, _)| !offers.variants.is_empty())
         {
             return Err(refused(
                 ArticleMergeOutcome::ArticleWithVariants { field: *field },
-                "the article has variants: an article that has variants is not merged",
+                format!(
+                    "the article \"{}\" has variants: an article that has variants is not merged",
+                    article.name().value()
+                ),
             ));
         }
         let chosen = match preferred_offer_id {
