@@ -274,8 +274,11 @@ fn ac3_a_pack_that_does_not_convert_the_preferred_offer_of_an_article_that_has_o
         })
     );
     assert_eq!(
-        preferred.map_err(|refusal| refusal.outcome),
-        Err(MoveOfferOutcome::PreferredOfferWithOthers)
+        preferred,
+        Err(Refusal {
+            outcome: MoveOfferOutcome::PreferredOfferWithOthers,
+            message: "the offer is the preferred one of an article that has other offers: choose another offer of the article as the preferred one first".to_string(),
+        })
     );
     assert_eq!(
         on_the_tart,
@@ -287,8 +290,11 @@ fn ac3_a_pack_that_does_not_convert_the_preferred_offer_of_an_article_that_has_o
         })
     );
     assert_eq!(
-        same.map_err(|refusal| refusal.outcome),
-        Err(MoveOfferOutcome::SameArticle)
+        same,
+        Err(Refusal {
+            outcome: MoveOfferOutcome::SameArticle,
+            message: "the offer is on that article already: choose another article".to_string(),
+        })
     );
     assert_nothing_kept(&given);
     assert_nothing_kept(&pinned);
