@@ -8,8 +8,8 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, UnitPrice};
 
 use crate::full_cost_cases::{TargetState, state_of};
 use crate::reference_cases::{
-    MalformedCase, PerUnit, Row, TableOfAPart, amount_of, in_unit, malformed, named, once,
-    quantity_of, row_of, shape_refused, unit_of, unit_price_of,
+    MalformedCase, PerUnit, Row, TableOfAPart, amount_and_unit, amount_of, in_unit, malformed,
+    named, once, quantity_of, row_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Which side of the change a price is: the one it goes from, or the one it goes to.
@@ -93,7 +93,6 @@ pub struct PriceChangeCase {
 
 const ARTICLE: &str = "Article: ";
 const PACK_OF: &str = " of ";
-const PER: &str = " / ";
 
 /// The tables of a case, each known by the first cell of its header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,12 +163,12 @@ fn day_of(text: &str, line: usize) -> Result<CalendarDay, MalformedCase> {
     CalendarDay::parse(text).map_err(|refusal| malformed(line, refusal.message))
 }
 
-/// A cost per unit of a yield, rounded to the cent: `3,74 € / piece`.
+/// A cost per unit of a yield, rounded to the cent: `3,74 € per piece`.
 fn per_unit_of(text: &str, line: usize) -> Result<PerUnit, MalformedCase> {
-    let Some((amount, unit)) = text.rsplit_once(PER).filter(|(_, unit)| !unit.is_empty()) else {
+    let Some((amount, unit)) = amount_and_unit(text) else {
         return Err(shape_refused(
             text,
-            "of a cost per unit, such as 3,74 € / piece",
+            "of a cost per unit, such as 3,74 € per piece",
             line,
         ));
     };

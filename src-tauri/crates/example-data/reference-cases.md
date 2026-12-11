@@ -578,12 +578,12 @@ Article: Beurre doux 82 %
 
 | Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pâte sucrée | 1,2 kg | 450 g | -0,225 € | 11399/750 € | 44921/3000 € | 12,67 € / kg | 12,48 € / kg |
-| Crème citron | 1,5 kg | 460 g | -0,23 € | 1441/48 € | 35749/1200 € | 20,01 € / kg | 19,86 € / kg |
-| Tartelette citron meringuée | 12 pieces | 339 g | -0,1695 € | 44,92885 € | 44,75935 € | 3,74 € / piece | 3,73 € / piece |
-| Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € / piece | 0,95 € / piece |
-| Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € / piece | 0,70 € / piece |
-| Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € / piece | 2,85 € / piece |
+| Pâte sucrée | 1,2 kg | 450 g | -0,225 € | 11399/750 € | 44921/3000 € | 12,67 € per kg | 12,48 € per kg |
+| Crème citron | 1,5 kg | 460 g | -0,23 € | 1441/48 € | 35749/1200 € | 20,01 € per kg | 19,86 € per kg |
+| Tartelette citron meringuée | 12 pieces | 339 g | -0,1695 € | 44,92885 € | 44,75935 € | 3,74 € per piece | 3,73 € per piece |
+| Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
+| Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
+| Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € per piece | 2,85 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -608,12 +608,12 @@ Article: Beurre doux 82 %
 
 | Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Pâte sucrée | 1,2 kg | 450 g | 0,135 € | 45191/3000 € | 11399/750 € | 12,55 € / kg | 12,67 € / kg |
-| Crème citron | 1,5 kg | 460 g | 0,138 € | 179297/6000 € | 1441/48 € | 19,92 € / kg | 20,01 € / kg |
-| Tartelette citron meringuée | 12 pieces | 339 g | 0,1017 € | 44,82715 € | 44,92885 € | 3,74 € / piece | 3,74 € / piece |
-| Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € / piece | 0,96 € / piece |
-| Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € / piece | 0,71 € / piece |
-| Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € / piece | 2,88 € / piece |
+| Pâte sucrée | 1,2 kg | 450 g | 0,135 € | 45191/3000 € | 11399/750 € | 12,55 € per kg | 12,67 € per kg |
+| Crème citron | 1,5 kg | 460 g | 0,138 € | 179297/6000 € | 1441/48 € | 19,92 € per kg | 20,01 € per kg |
+| Tartelette citron meringuée | 12 pieces | 339 g | 0,1017 € | 44,82715 € | 44,92885 € | 3,74 € per piece | 3,74 € per piece |
+| Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
+| Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
+| Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € per piece | 2,88 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

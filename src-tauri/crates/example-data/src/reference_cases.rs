@@ -377,7 +377,13 @@ pub(crate) fn once<Value>(
 pub(crate) fn per_unit_parts(text: &str) -> Option<(&str, &str)> {
     text.strip_prefix(PER_UNIT)
         .and_then(|rest| rest.strip_suffix(PER_UNIT_END))
-        .and_then(|rest| rest.rsplit_once(PER))
+        .and_then(amount_and_unit)
+}
+
+/// The amount and the unit of a cost per unit, `0,77 € per piece`, or none when the text is not
+/// one.
+pub(crate) fn amount_and_unit(text: &str) -> Option<(&str, &str)> {
+    text.rsplit_once(PER)
         .filter(|(amount, unit)| !amount.is_empty() && is_a_word(unit))
 }
 

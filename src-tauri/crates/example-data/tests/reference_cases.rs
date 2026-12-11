@@ -1805,7 +1805,7 @@ fn a_price_change_case() -> Vec<&'static str> {
         "",
         "| Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
-        "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € / piece | 0,66 € / piece |",
+        "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € per piece | 0,66 € per piece |",
         "",
         "| Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -1920,7 +1920,7 @@ fn refuses_each_malformed_line_of_a_price_that_changes_naming_its_line() {
             price_change_with_line(
                 RECIPE_ROW,
                 Some(
-                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € / piece |",
+                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € per piece |",
                 ),
             ),
             RECIPE_ROW,
@@ -1931,7 +1931,7 @@ fn refuses_each_malformed_line_of_a_price_that_changes_naming_its_line() {
             price_change_with_line(
                 RECIPE_ROW,
                 Some(
-                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € | 0,66 € / piece |",
+                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € | 0,66 € per piece |",
                 ),
             ),
             RECIPE_ROW,
