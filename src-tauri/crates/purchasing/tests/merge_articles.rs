@@ -15,13 +15,14 @@ use comptoir_journal::testing::{InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange};
 use comptoir_kernel::{Amount, Dimension, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{
-    ComponentOfRecipe, InMemoryArticleSales, InMemoryArticleUses, InMemoryPurchasing,
-    a_purchase_price, a_variant, an_article, an_offer,
+    ComponentOfRecipe, InMemoryArticleMergeReading, InMemoryArticleSales, InMemoryArticleUses,
+    InMemoryPurchasing, a_purchase_price, a_variant, an_article, an_offer,
 };
 use comptoir_purchasing::{
     Article, ArticleId, ArticleMerge, ArticleMergeField, ArticleReading, ArticleUse, ChannelId,
     MergeArticlesOutcome, MergeArticlesPorts, MergeArticlesRequest, NamedChannel, Offer, OfferId,
-    OfferReading, PurchasePrice, PurchasePriceReading, merge_articles, preview_article_merge,
+    OfferReading, PreviewArticleMergeRequest, PurchasePrice, PurchasePriceReading, merge_articles,
+    preview_article_merge,
 };
 use serde_json::json;
 use support::the_example_data;
@@ -248,13 +249,17 @@ impl Given {
         merged: ArticleId,
         preferred_offer_id: Option<OfferId>,
     ) -> Result<ArticleMerge, Refusal<MergeArticlesOutcome>> {
-        let ports = MergeArticlesPorts {
-            writes: &self.unit,
-            sales: &self.sales,
-            uses: &InMemoryArticleUses::default(),
+        let reading = InMemoryArticleMergeReading {
+            unit: self.unit.clone(),
+            uses: InMemoryArticleUses::default(),
+            sales: self.sales.clone(),
         };
-        let request = Self::request(kept, merged, preferred_offer_id);
-        at_once(preview_article_merge(ports, request))
+        let request = PreviewArticleMergeRequest {
+            kept_article_id: kept,
+            merged_article_id: merged,
+            preferred_offer_id,
+        };
+        at_once(preview_article_merge(&reading, request))
             .unwrap_or_else(|e| panic!("the preview: {e}"))
     }
 

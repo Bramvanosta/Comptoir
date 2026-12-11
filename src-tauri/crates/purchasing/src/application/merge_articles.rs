@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::{Dimension, Refusal, said_packaging_on, said_sold_on};
 
@@ -7,13 +9,14 @@ use super::article_ports::{
 use super::article_writes::{JOURNALED_ARTICLE, unknown_article_message};
 use super::component_ports::ArticleComponents;
 use super::offer_ports::OfferRepository;
-use super::offer_writes::{article_with_its_offers_for_change, write_with_their_entries};
+use super::offer_writes::write_with_their_entries;
 use super::sale_ports::ArticleSales;
 use crate::domain::article::{Article, ArticleField, ArticleId};
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
 use crate::domain::offer::{
-    ArticleMergeField, ArticleMergeOutcome, ArticleMerging, Offer, OfferId,
+    ArticleMergeField, ArticleMergeOutcome, ArticleMerging, ArticleOffers, Offer, OfferId,
 };
+use crate::domain::variant::Variant;
 
 /// Why merging two articles is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,9 +75,9 @@ impl From<ArticleMergeOutcome> for MergeArticlesOutcome {
     }
 }
 
-/// What merging two articles, or previewing their merge, goes through: the write unit, what uses
-/// an article, which reads the recipes that hold it and points their components at another, and
-/// where the article merged is sold or packaging, both asked through the stores of the unit.
+/// What merging two articles goes through: the write unit, what uses an article, which reads the
+/// recipes that hold it and points their components at another, and where the article merged is
+/// sold or packaging, both asked through the stores of the unit.
 pub struct MergeArticlesPorts<'a, U, A, C> {
     pub writes: &'a U,
     pub uses: &'a A,
@@ -94,6 +97,16 @@ pub struct MergeArticlesRequest {
     pub actor: Actor,
 }
 
+/// The merge a person previews: the article kept, the article merged into it and the offer of
+/// either chosen as the preferred offer of the article kept, if one is, as `MergeArticlesRequest`
+/// names them. A read, which names no actor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewArticleMergeRequest {
+    pub kept_article_id: ArticleId,
+    pub merged_article_id: ArticleId,
+    pub preferred_offer_id: Option<OfferId>,
+}
+
 /// What a merge of two articles does: the article kept, the article merged as it was, the offers
 /// moved onto the article kept, its preferred offer once merged, the recipes whose components
 /// follow the article merged, and those of them that hold the article kept too, which then hold it
@@ -107,11 +120,104 @@ pub struct ArticleMerge {
     pub offers_moved: Vec<Offer>,
     /// The preferred offer of the article kept once merged: none when neither article has offers.
     pub preferred_offer: Option<Offer>,
-    /// The recipes one of whose components names the article merged, in the order of their names.
+    /// The recipes one of whose components names the article merged, each once, in the order of
+    /// their names.
     pub recipes_following: Vec<ArticleUse>,
     /// The recipes among them one of whose components names the article kept too, in the order of
     /// their names.
     pub recipes_holding_both: Vec<ArticleUse>,
+}
+
+/// An article as a merge reads it: the article, its offers and its variants, in no order that is
+/// promised, and what uses it as an ingredient.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleToMerge {
+    pub article: Article,
+    pub offers: Vec<Offer>,
+    pub variants: Vec<Variant>,
+    pub uses_as_an_ingredient: Vec<ArticleUse>,
+}
+
+/// What a merge of two articles is judged by, read at one time: each article, none when no article
+/// has its identifier, and the channels the article merged is sold or packaging on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticlesToMerge {
+    pub merged: Option<ArticleToMerge>,
+    pub kept: Option<ArticleToMerge>,
+    pub merged_sold_on: Vec<NamedChannel>,
+    pub merged_packaging_on: Vec<NamedChannel>,
+}
+
+/// What a merge of two articles is judged by, read outside any write unit at one time, so that a
+/// preview takes no lock of writing. The app crate composes it as it composes
+/// `ArticleUsesReading`: `read_articles_to_merge` on the stores of one read transaction, with the
+/// uses and the sales it gives a merge.
+pub trait ArticleMergeReading {
+    type Error;
+
+    /// The two articles and where the article merged is sold or packaging, as
+    /// `read_articles_to_merge` reads them.
+    fn articles_to_merge(
+        &self,
+        merged_id: ArticleId,
+        kept_id: ArticleId,
+    ) -> impl Future<Output = Result<ArticlesToMerge, Self::Error>>;
+}
+
+/// Reads what a merge is judged by through the stores it is given: the article merged for a
+/// change, then the article kept, each with its offers, its variants and what uses it as an
+/// ingredient, then, when the article merged is known, where it is sold or packaging. A merge reads
+/// it in its unit, and what answers `ArticleMergeReading` in a read transaction, so that a preview
+/// reads what the merge reads.
+pub async fn read_articles_to_merge<S, E, A, C>(
+    stores: &mut S,
+    (uses, sales): (&A, &C),
+    merged_id: ArticleId,
+    kept_id: ArticleId,
+) -> Result<ArticlesToMerge, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+    A: ArticleUses<S, Error = E>,
+    C: ArticleSales<S, Error = E>,
+{
+    let merged = article_to_merge(stores, uses, merged_id).await?;
+    let kept = article_to_merge(stores, uses, kept_id).await?;
+    let (mut merged_sold_on, mut merged_packaging_on) = (Vec::new(), Vec::new());
+    if merged.is_some() {
+        merged_sold_on = sales.channels_selling_article(stores, merged_id).await?;
+        merged_packaging_on = sales
+            .channels_using_article_as_packaging(stores, merged_id)
+            .await?;
+    }
+    Ok(ArticlesToMerge {
+        merged,
+        kept,
+        merged_sold_on,
+        merged_packaging_on,
+    })
+}
+
+async fn article_to_merge<S, E, A>(
+    stores: &mut S,
+    uses: &A,
+    id: ArticleId,
+) -> Result<Option<ArticleToMerge>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+    A: ArticleUses<S, Error = E>,
+{
+    let Some(article) = stores.find_article_for_change(id).await? else {
+        return Ok(None);
+    };
+    let offers = stores.list_offers_of_article(id).await?;
+    let variants = stores.list_variants_of_article(id).await?;
+    let uses_as_an_ingredient = uses.uses_as_an_ingredient(stores, id).await?;
+    Ok(Some(ArticleToMerge {
+        article,
+        offers,
+        variants,
+        uses_as_an_ingredient,
+    }))
 }
 
 type Merging = Result<ArticleMerge, Refusal<MergeArticlesOutcome>>;
@@ -119,52 +225,18 @@ type Merging = Result<ArticleMerge, Refusal<MergeArticlesOutcome>>;
 /// Merges an article into the one kept, all as one unit with an entry for each change: every offer
 /// of the article merged moves onto the article kept, its prices following it, as a move journals
 /// it (`move_offer`); the offer chosen becomes the preferred one of the article kept; every
-/// component of a recipe that names the article merged names the article kept, its quantity, its
-/// note and its pin kept, as Recipes journals it; then the article merged is deleted, with the
-/// value every field had. The article merged is read for a change, then the article kept, so that
-/// no other unit writes either or their offers meanwhile. When two refusals could apply, each
-/// article is judged known first, the article merged then the one kept, then what their offers
-/// refuse (`ArticleOffers::merge_into`), one article given twice among it, then where the article
-/// merged is sold or packaging, which the refusal names. Gives what the merge did.
+/// component of a recipe that names the article merged names the article kept, every other field
+/// of it kept, as Recipes journals it; then the article merged is deleted, with the value every
+/// field had. What the merge is judged by is read in the unit (`read_articles_to_merge`), the
+/// article merged for a change, then the article kept, so that no other unit writes either or
+/// their offers meanwhile, and judged as `preview_article_merge` judges it. When two refusals
+/// could apply, each article is judged known first, the article merged then the one kept, then
+/// what their offers refuse (`ArticleOffers::merge_into`), one article given twice among it, then
+/// where the article merged is sold or packaging, which the refusal names. Gives what the merge
+/// did.
 pub async fn merge_articles<U, A, C>(
     ports: MergeArticlesPorts<'_, U, A, C>,
     request: MergeArticlesRequest,
-) -> Result<Merging, WriteFailure<U::Error>>
-where
-    U: WriteUnit,
-    U::Stores: ArticleRepository<Error = U::Error> + OfferRepository<Error = U::Error>,
-    A: ArticleUses<U::Stores, Error = U::Error> + ArticleComponents<U::Stores, Error = U::Error>,
-    C: ArticleSales<U::Stores, Error = U::Error>,
-{
-    run(ports, request, Write::Keep).await
-}
-
-/// What `merge_articles` would do with the same request, judged and refused as it, without writing
-/// anything: the unit it runs in keeps nothing and records no entry.
-pub async fn preview_article_merge<U, A, C>(
-    ports: MergeArticlesPorts<'_, U, A, C>,
-    request: MergeArticlesRequest,
-) -> Result<Merging, WriteFailure<U::Error>>
-where
-    U: WriteUnit,
-    U::Stores: ArticleRepository<Error = U::Error> + OfferRepository<Error = U::Error>,
-    A: ArticleUses<U::Stores, Error = U::Error> + ArticleComponents<U::Stores, Error = U::Error>,
-    C: ArticleSales<U::Stores, Error = U::Error>,
-{
-    run(ports, request, Write::Nothing).await
-}
-
-/// Whether the unit keeps the merge or only answers what it would do.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Write {
-    Keep,
-    Nothing,
-}
-
-async fn run<U, A, C>(
-    ports: MergeArticlesPorts<'_, U, A, C>,
-    request: MergeArticlesRequest,
-    write: Write,
 ) -> Result<Merging, WriteFailure<U::Error>>
 where
     U: WriteUnit,
@@ -178,26 +250,22 @@ where
         preferred_offer_id,
         actor,
     } = request;
+    let ids = (merged_article_id, kept_article_id);
     let (uses, sales) = (ports.uses, ports.sales);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let ids = (merged_article_id, kept_article_id, preferred_offer_id);
-        let merging = match judged(stores, (uses, sales), ids).await? {
+        let read = read_articles_to_merge(stores, (uses, sales), ids.0, ids.1).await?;
+        let merging = match judged(read, ids, preferred_offer_id) {
             Ok(merging) => merging,
             Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
         };
-        if write == Write::Nothing {
-            return Ok(Outcome::Undo(Ok(merging.answer)));
-        }
         write_with_their_entries(stores, entries, &merging.offers.to_write).await?;
-        let (from, to) = (merged_article_id, kept_article_id);
-        uses.point_components_at(stores, entries, from, to).await?;
+        uses.point_components_at(stores, entries, ids.0, ids.1)
+            .await?;
         if !stores.remove_article(merged_article_id).await? {
-            return Ok(undone(
-                MergeArticlesOutcome::UnknownArticle {
-                    field: ArticleMergeField::MergedArticleId,
-                },
-                unknown_article_message(merged_article_id),
-            ));
+            return Ok(Outcome::Undo(Err(unknown_article(
+                ArticleMergeField::MergedArticleId,
+                merged_article_id,
+            ))));
         }
         let merged = &merging.answer.merged;
         let id = merged_article_id.to_string();
@@ -207,63 +275,81 @@ where
     ports.writes.run(&actor, work).await
 }
 
+/// What `merge_articles` would do, read outside any write unit (`ArticleMergeReading`) and judged
+/// and refused by the judgment of the merge: it writes nothing and takes no lock of writing.
+pub async fn preview_article_merge<R: ArticleMergeReading>(
+    reading: &R,
+    request: PreviewArticleMergeRequest,
+) -> Result<Merging, R::Error> {
+    let PreviewArticleMergeRequest {
+        kept_article_id,
+        merged_article_id,
+        preferred_offer_id,
+    } = request;
+    let read = reading
+        .articles_to_merge(merged_article_id, kept_article_id)
+        .await?;
+    let ids = (merged_article_id, kept_article_id);
+    Ok(judged(read, ids, preferred_offer_id).map(|merging| merging.answer))
+}
+
 /// A merge judged, not written yet: what its offers write, and what it answers.
 struct Judged {
     offers: ArticleMerging,
     answer: ArticleMerge,
 }
 
-/// Reads both articles for a change with their offers and their variants, judges the merge, then
-/// asks where the article merged is sold or packaging and which recipes name either article.
-async fn judged<S, E, A, C>(
-    stores: &mut S,
-    (uses, sales): (&A, &C),
-    (merged_id, kept_id, preferred_offer_id): (ArticleId, ArticleId, Option<OfferId>),
-) -> Result<Result<Judged, Refusal<MergeArticlesOutcome>>, E>
-where
-    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
-    A: ArticleUses<S, Error = E>,
-    C: ArticleSales<S, Error = E>,
-{
-    let Some((merged, here)) = article_with_its_offers_for_change(stores, merged_id).await? else {
-        return Ok(Err(unknown_article(
+/// The one judgment of a merge, the merge's and the preview's: each article known, the article
+/// merged first, then what their offers refuse, then where the article merged is sold or
+/// packaging; then what the merge does.
+fn judged(
+    read: ArticlesToMerge,
+    (merged_id, kept_id): (ArticleId, ArticleId),
+    preferred_offer_id: Option<OfferId>,
+) -> Result<Judged, Refusal<MergeArticlesOutcome>> {
+    let ArticlesToMerge {
+        merged,
+        kept,
+        merged_sold_on,
+        merged_packaging_on,
+    } = read;
+    let Some(merged) = merged else {
+        return Err(unknown_article(
             ArticleMergeField::MergedArticleId,
             merged_id,
-        )));
+        ));
     };
-    let Some((kept, there)) = article_with_its_offers_for_change(stores, kept_id).await? else {
-        return Ok(Err(unknown_article(
-            ArticleMergeField::KeptArticleId,
-            kept_id,
-        )));
+    let Some(kept) = kept else {
+        return Err(unknown_article(ArticleMergeField::KeptArticleId, kept_id));
     };
-    let offers = match here.merge_into(&merged, &kept, &there, preferred_offer_id) {
-        Ok(offers) => offers,
-        Err(refusal) => return Ok(Err(refused(refusal.outcome.into(), refusal.message))),
-    };
-    let sold = sales.channels_selling_article(stores, merged_id).await?;
-    let packing = sales
-        .channels_using_article_as_packaging(stores, merged_id)
-        .await?;
-    if !sold.is_empty() || !packing.is_empty() {
-        return Ok(Err(article_on_a_channel(&merged, sold, packing)));
+    let here = ArticleOffers::with_variants(merged.offers, merged.variants);
+    let there = ArticleOffers::with_variants(kept.offers, kept.variants);
+    let offers = here
+        .merge_into(&merged.article, &kept.article, &there, preferred_offer_id)
+        .map_err(|refusal| refused(refusal.outcome.into(), refusal.message))?;
+    if !merged_sold_on.is_empty() || !merged_packaging_on.is_empty() {
+        return Err(article_on_a_channel(
+            &merged.article,
+            merged_sold_on,
+            merged_packaging_on,
+        ));
     }
-    let following = recipes_of(uses.uses_as_an_ingredient(stores, merged_id).await?);
-    let holding_the_kept = recipes_of(uses.uses_as_an_ingredient(stores, kept_id).await?);
+    let following = recipes_of(merged.uses_as_an_ingredient);
+    let holding_the_kept = recipes_of(kept.uses_as_an_ingredient);
     let holding_both = following
         .iter()
         .filter(|recipe| holding_the_kept.contains(recipe))
         .cloned()
         .collect();
     let answer = ArticleMerge {
-        kept,
-        merged,
+        kept: kept.article,
+        merged: merged.article,
         offers_moved: offers.offers_moved.clone(),
         preferred_offer: offers.preferred_offer.clone(),
         recipes_following: following,
         recipes_holding_both: holding_both,
     };
-    Ok(Ok(Judged { offers, answer }))
+    Ok(Judged { offers, answer })
 }
 
 /// The recipes among the uses of an article as an ingredient, each once, in the order of their
@@ -285,10 +371,6 @@ fn refused(
         outcome,
         message: message.into(),
     }
-}
-
-fn undone(outcome: MergeArticlesOutcome, message: String) -> Outcome<Merging> {
-    Outcome::Undo(Err(refused(outcome, message)))
 }
 
 fn unknown_article(field: ArticleMergeField, id: ArticleId) -> Refusal<MergeArticlesOutcome> {

@@ -8,15 +8,15 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleAddition, ArticleComponents, ArticleId, ArticleReading, ArticleReplacement,
-    ArticleRepository, ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading,
-    ArticlesByIdentifier, ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, Offer,
-    OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
-    OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
-    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, RecipeId,
-    Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
-    SupplierRepository, SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
-    in_the_order_of_their_names,
+    Article, ArticleAddition, ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading,
+    ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
+    ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
+    EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle,
+    OfferOfSupplier, OfferReading, OfferRepository, PreferredOfferOfArticle, PurchasePrice,
+    PurchasePriceAddition, PurchasePriceFault, PurchasePriceId, PurchasePriceReading,
+    PurchasePriceRepository, RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading,
+    SupplierReplacement, SupplierRepository, SupplierUses, Variant, VariantId, current_price_among,
+    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -938,5 +938,29 @@ impl<S, E> ArticleSales<S> for InMemoryArticleSales<E> {
     ) -> Result<Vec<NamedChannel>, E> {
         let of_the_article = self.packing.iter().filter(|(packing, _)| *packing == id);
         Ok(of_the_article.map(|(_, channel)| channel.clone()).collect())
+    }
+}
+
+/// What a merge is judged by, read outside any unit as the app crate composes it: the stores read
+/// from one copy of those of the unit, with the uses and the sales a test tells, as a merge reads
+/// them in its unit (`read_articles_to_merge`).
+#[derive(Clone)]
+pub struct InMemoryArticleMergeReading {
+    pub unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    pub uses: InMemoryArticleUses,
+    pub sales: InMemoryArticleSales,
+}
+
+impl ArticleMergeReading for InMemoryArticleMergeReading {
+    type Error = InMemoryFailure;
+
+    async fn articles_to_merge(
+        &self,
+        merged_id: ArticleId,
+        kept_id: ArticleId,
+    ) -> Result<ArticlesToMerge, InMemoryFailure> {
+        let mut stores = self.unit.stores();
+        let ports = (&self.uses, &self.sales);
+        read_articles_to_merge(&mut stores, ports, merged_id, kept_id).await
     }
 }

@@ -84,8 +84,9 @@ pub use application::delete_variant::{
     DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
 };
 pub use application::merge_articles::{
-    ArticleMerge, MergeArticlesOutcome, MergeArticlesPorts, MergeArticlesRequest, merge_articles,
-    preview_article_merge,
+    ArticleMerge, ArticleMergeReading, ArticleToMerge, ArticlesToMerge, MergeArticlesOutcome,
+    MergeArticlesPorts, MergeArticlesRequest, PreviewArticleMergeRequest, merge_articles,
+    preview_article_merge, read_articles_to_merge,
 };
 pub use application::move_offer::{MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, move_offer};
 pub use application::offer_ports::{
