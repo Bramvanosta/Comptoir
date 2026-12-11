@@ -18,9 +18,9 @@ use comptoir_lib::commands::{
     read_supplier_report_inner,
 };
 use comptoir_lib::contract::{
-    ArticleCreation, ArticleType, ComponentAddition, ErrorDto, FirstOfferCreation, Labour,
-    PurchasePriceAddition, RecipeCreation, ShownPurchasesOfSupplier, ShownSupplierReport,
-    SupplierCreation, Tone, Toned, TypedQuantity, Unit,
+    ArticleCreation, ArticleType, ComponentAddition, ErrorDto, FirstOfferCreation, InvalidInput,
+    Labour, PurchasePriceAddition, RecipeCreation, ShownPurchasesOfSupplier, ShownSupplierReport,
+    SupplierCreation, Tone, Toned, TypedQuantity, TypedRefusal, Unit,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -32,6 +32,11 @@ use comptoir_lib::venue::{
 use comptoir_purchasing::OfferReading;
 use comptoir_sqlite::test_database::TestDatabase;
 use uuid::Uuid;
+
+/// The message of a text that is no day.
+const NOT_A_DAY: &str = "A day is written as French writes it, such as 30 nov. 2026, 30 novembre \
+                         2026, 30/11/2026 or 30/11, or as the year, the month and the day, such \
+                         as 2026-11-30.";
 
 /// What a station that chose no channel and kept labour reads the report on.
 const AS_THE_STATION_KEEPS: ShownOn = ShownOn {
@@ -226,13 +231,23 @@ async fn cpt_15_8_ac1_a_day_asked_is_read_and_one_after_today_or_no_day_is_refus
         since_november.subtitle,
         "6 fournisseurs, 3 prix chang\u{E9}s depuis le 1er nov."
     );
-    assert!(
-        matches!(after_today, Err(ErrorDto::ReportDayAfterToday { .. })),
-        "{after_today:?}"
+    assert_eq!(
+        after_today.map(|report| report.since),
+        Err(ErrorDto::ReportDayAfterToday {
+            message: "The report is read since 2026-11-30 at the latest, today at the venue: no \
+                      price after it counts yet."
+                .to_string(),
+        })
     );
-    assert!(
-        matches!(&no_day, Err(ErrorDto::InvalidInput { data, .. }) if data.field == "since"),
-        "{no_day:?}"
+    assert_eq!(
+        no_day.map(|report| report.since),
+        Err(ErrorDto::InvalidInput {
+            message: NOT_A_DAY.to_string(),
+            data: InvalidInput {
+                field: "since".to_string(),
+                reason: Some(TypedRefusal::NotADay),
+            },
+        })
     );
 }
 
@@ -425,13 +440,20 @@ async fn cpt_15_8_ac4_an_unknown_supplier_and_a_day_after_today_are_refused() {
         .purchases_of(supplier_id::LAITERIE, Some("2026-12-01"))
         .await;
 
-    assert!(
-        matches!(unknown, Err(ErrorDto::UnknownSupplier { .. })),
-        "{unknown:?}"
+    assert_eq!(
+        unknown.map(|purchases| purchases.name),
+        Err(ErrorDto::UnknownSupplier {
+            message: "No supplier has the identifier 00000000-0000-0000-0000-0000000000e8."
+                .to_string(),
+        })
     );
-    assert!(
-        matches!(after_today, Err(ErrorDto::ReportDayAfterToday { .. })),
-        "{after_today:?}"
+    assert_eq!(
+        after_today.map(|purchases| purchases.name),
+        Err(ErrorDto::ReportDayAfterToday {
+            message: "The report is read since 2026-11-30 at the latest, today at the venue: no \
+                      price after it counts yet."
+                .to_string(),
+        })
     );
 }
 

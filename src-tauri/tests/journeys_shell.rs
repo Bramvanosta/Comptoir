@@ -2183,6 +2183,12 @@ async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopbac
         &json!({ "since": "2026-12-02", "search": "" }),
     )
     .await;
+    let no_day = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": supplier, "since": "Exemple" }),
+    )
+    .await;
 
     let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
     let venue = shell.venue.ports().await;
@@ -2205,13 +2211,35 @@ async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopbac
         "+5,0\u{A0}%"
     );
     assert_eq!(purchases.json()["curves"][0]["prices"]["countShown"], "2");
+    let refusals = [&unknown, &after_today, &no_day].map(|answer| (answer.status, answer.json()));
     assert_eq!(
-        (unknown.status, after_today.status),
-        (422, 422),
-        "{} {}",
-        unknown.body,
-        after_today.body
+        refusals,
+        [
+            (
+                422,
+                json!({
+                    "kind": "unknown_supplier",
+                    "message": "No supplier has the identifier 00000000-0000-4000-8000-0000000000e8.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "report_day_after_today",
+                    "message": "The report is read since 2026-12-01 at the latest, today at the \
+                                venue: no price after it counts yet.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "invalid_input",
+                    "message": "A day is written as French writes it, such as 30 nov. 2026, 30 \
+                                novembre 2026, 30/11/2026 or 30/11, or as the year, the month and \
+                                the day, such as 2026-11-30.",
+                    "data": { "field": "since", "reason": "not_a_day" },
+                })
+            ),
+        ]
     );
-    assert_eq!(unknown.json()["kind"], "unknown_supplier");
-    assert_eq!(after_today.json()["kind"], "report_day_after_today");
 }
