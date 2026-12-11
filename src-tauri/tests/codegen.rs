@@ -391,3 +391,27 @@ fn cpt_14_7_the_bindings_carry_the_channels_of_a_recipe_and_the_margin_of_a_sale
         );
     }
 }
+
+/// CPT-15.9 AC5: the bindings carry the comparison of the offers of an article and the last change
+/// of its price, with their arguments and their answers typed.
+#[test]
+fn cpt_15_9_ac5_the_bindings_carry_the_comparison_of_offers_and_the_last_change_of_a_price() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "compareOffersOfArticle: (articleId: string, offerId: string, options?: InvokeOptions) => typedError<ShownOfferComparison, ErrorDto>(__TAURI_INVOKE(\"compare_offers_of_article\", { articleId, offerId }, options))",
+        "readLastPriceChangeOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownPriceChange | null, ErrorDto>(__TAURI_INVOKE(\"read_last_price_change_of_article\", { articleId }, options))",
+        "export type IfChosen = {\n\ttitle: string,\n\trecipesShown: string,\n\tchannelName: string | null,\n\trecipes: RecipeIfChosen[],\n\tfigure: FigureShown | null,\n\tsaid: string,\n};",
+        "\toffers: ShownComparedOffer[],\n\tselectedSaid: string,\n\tifChosen: IfChosen | null,\n};",
+        "export type CalloutTone = \"warn\" | \"info\"",
+        "export type ShownPriceChange = {\n\ttitle: string,\n\ttone: CalloutTone,\n\trecipesShown: string,\n\trecipes: RecipeChanged[],\n\tsaid: string[],\n};",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

@@ -47,7 +47,7 @@ const MONTHS_OFFERED: u32 = 12;
 const MONTHS_IN_A_YEAR: u32 = 12;
 
 /// What a supplier without a note is said with.
-const WITHOUT_A_NOTE: &str = "Sans note";
+pub(super) const WITHOUT_A_NOTE: &str = "Sans note";
 
 /// What a count of none of the other offers of a supplier says.
 const NO_OTHER_OFFER: &str = "aucune";
@@ -62,7 +62,7 @@ const NO_PRICE: &str = "aucun prix";
 const UNCHANGED: &str = "inchang\u{E9}";
 
 /// What the price of an offer without a current price says.
-const WITHOUT_A_PRICE: &str = "sans prix";
+pub(super) const WITHOUT_A_PRICE: &str = "sans prix";
 
 /// The word before the price of the pack of a preferred offer.
 const PREFERRED: &str = "retenue";
@@ -74,7 +74,7 @@ const NO_PRICE_MOVED: &str = "Aucun prix n'a chang\u{E9}";
 const NO_OFFER_PRICED: &str = "Aucune offre n'a de prix.";
 
 /// The percent a ratio is multiplied by to be written as a percentage.
-const PERCENT: i32 = 100;
+pub(super) const PERCENT: i32 = 100;
 
 /// The day the report is read since: the one asked, in the words a day is typed in or as the
 /// wire writes it, refused on `since` when it is none; by default none, which the core reads as
@@ -110,7 +110,7 @@ fn since_shown(day: &CalendarDay) -> String {
 
 /// A day as a line says it beside today: `le 1er sept.`, with its year when it is of another
 /// year.
-fn the_day_beside(day: &CalendarDay, today: &CalendarDay) -> String {
+pub(super) fn the_day_beside(day: &CalendarDay, today: &CalendarDay) -> String {
     format!("le {}", said_day_beside(day, today))
 }
 
@@ -129,12 +129,12 @@ fn days_offered(today: &CalendarDay) -> Vec<ReportDayChoice> {
 }
 
 /// A count written: `6`.
-fn number_shown(count: usize) -> String {
+pub(super) fn number_shown(count: usize) -> String {
     shown_number(u64::try_from(count).unwrap_or(u64::MAX))
 }
 
 /// A count of things written with its noun: `16 offres retenues`.
-fn counted(count: usize, singular: &str, plural: &str) -> String {
+pub(super) fn counted(count: usize, singular: &str, plural: &str) -> String {
     shown_count(u64::try_from(count).unwrap_or(u64::MAX), singular, plural)
 }
 
@@ -156,7 +156,7 @@ fn count_or_none(count: usize, none: &str) -> Toned {
 /// The amount of a price in the unit of the figure: the unit price it gives the article (`3,20 €`)
 /// with the unit it is for (`/ kg`), or the amount of the pack without a unit when the pack does
 /// not convert.
-fn in_the_unit(
+pub(super) fn in_the_unit(
     unit_price: &ArticleUnitPrice,
     price: &purchasing::PurchasePrice,
 ) -> (String, Option<String>) {
@@ -212,7 +212,7 @@ fn type_said(article_type: ArticleType) -> &'static str {
 /// The price of a pack as a line says it, as the prices of an article say it: `plaque de 1 kg à
 /// 9,40 €`, or for a pack without a name `500 g à 3,00 €`. Without an article before the pack, whose
 /// gender is not known (G-25.20-3).
-fn pack_priced(amount: &Amount, pack: &purchasing::Pack) -> String {
+pub(super) fn pack_priced(amount: &Amount, pack: &purchasing::Pack) -> String {
     format!("{} \u{E0} {}", shown_pack(pack), shown_amount(amount))
 }
 

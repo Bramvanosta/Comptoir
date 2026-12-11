@@ -311,6 +311,70 @@ fn changes_nothing_when_the_offer_chosen_is_the_preferred_one_already() {
     assert_eq!(offers.choose(id_of(FIRST)), Ok(OffersToWrite::default()));
 }
 
+/// CPT-15.9: an offer made preferred is the preferred offer of the article when it has no
+/// variant, or when its variant is the variant for the article; in another variant, of that
+/// variant alone; the one preferred already stays as it is.
+#[test]
+fn an_offer_once_chosen_is_the_preferred_offer_of_the_article_or_of_its_variant_alone() {
+    let (fifty, seventy) = (
+        VariantId::from(Uuid::from_u128(0xe1)),
+        VariantId::from(Uuid::from_u128(0xe2)),
+    );
+    let without_variants = ArticleOffers::of(vec![first().preferred().build(), second().build()]);
+    let with_variants = ArticleOffers::with_variants(
+        vec![
+            first().preferred().of_variant(fifty, true).build(),
+            second().of_variant(fifty, false).build(),
+            third().of_variant(seventy, false).build(),
+        ],
+        vec![
+            a_variant().with_id(fifty).named("50 %").build(),
+            a_variant().with_id(seventy).named("70 %").build(),
+        ],
+    );
+
+    let chosen = [
+        without_variants.is_of_the_article_once_chosen(id_of(SECOND)),
+        without_variants.is_of_the_article_once_chosen(id_of(FIRST)),
+        with_variants.is_of_the_article_once_chosen(id_of(SECOND)),
+        with_variants.is_of_the_article_once_chosen(id_of(THIRD)),
+    ];
+
+    assert_eq!(chosen, [Ok(true), Ok(true), Ok(true), Ok(false)]);
+    assert_eq!(
+        without_variants.is_of_the_article_once_chosen(id_of(THIRD)),
+        Err(Refusal {
+            outcome: OfferChoiceOutcome::NotAnOfferOfTheArticle,
+            message: NOT_OF_THE_ARTICLE.to_string(),
+        })
+    );
+}
+
+/// CPT-15.9: an offer preferred already in a variant that is not the variant for the article
+/// stays the preferred offer of its variant alone.
+#[test]
+fn an_offer_preferred_already_in_another_variant_is_not_the_preferred_offer_of_the_article() {
+    let (fifty, seventy) = (
+        VariantId::from(Uuid::from_u128(0xe1)),
+        VariantId::from(Uuid::from_u128(0xe2)),
+    );
+    let offers = ArticleOffers::with_variants(
+        vec![
+            first().preferred().of_variant(fifty, true).build(),
+            third().of_variant(seventy, true).build(),
+        ],
+        vec![
+            a_variant().with_id(fifty).named("50 %").build(),
+            a_variant().with_id(seventy).named("70 %").build(),
+        ],
+    );
+
+    assert_eq!(
+        offers.is_of_the_article_once_chosen(id_of(THIRD)),
+        Ok(false)
+    );
+}
+
 #[test]
 fn refuses_to_choose_and_to_remove_an_offer_that_is_not_one_of_the_article() {
     let offers = ArticleOffers::of(vec![first().preferred().build()]);

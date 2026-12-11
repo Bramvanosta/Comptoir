@@ -22,6 +22,7 @@ mod journal;
 mod journal_said;
 mod kwh_price;
 mod menus;
+mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
@@ -102,6 +103,9 @@ pub use kwh_price::{
     remove_kwh_price_inner, set_kwh_price_inner,
 };
 pub use menus::{enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner};
+pub use offer_comparison::{
+    compare_offers_of_article_inner, read_last_price_change_of_article_inner,
+};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
@@ -337,6 +341,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recipe_channels::tauri_commands::read_margin_of_a_sale,
             supplier_report::tauri_commands::read_supplier_report,
             supplier_report::tauri_commands::read_purchases_of_supplier,
+            offer_comparison::tauri_commands::compare_offers_of_article,
+            offer_comparison::tauri_commands::read_last_price_change_of_article,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

@@ -149,8 +149,19 @@ where
 /// The channel the list is shown on: the one asked when the core lists it, else the first created,
 /// none at a station without a channel.
 fn channel_shown(channels: &[ChannelListed], asked: Option<Uuid>) -> Option<&ChannelListed> {
+    shown_among(channels, |channel| channel.id, asked)
+}
+
+/// The channel shown among channels in the order they were created, each known by its identifier:
+/// the one asked when it is among them, else the first created, none without a channel. The
+/// comparison of offers shows its rates on it (CPT-15.9).
+pub(super) fn shown_among<T>(
+    channels: &[T],
+    id_of: impl Fn(&T) -> Uuid,
+    asked: Option<Uuid>,
+) -> Option<&T> {
     asked
-        .and_then(|asked| channels.iter().find(|channel| channel.id == asked))
+        .and_then(|asked| channels.iter().find(|channel| id_of(channel) == asked))
         .or_else(|| channels.first())
 }
 

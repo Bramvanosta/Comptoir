@@ -16,10 +16,12 @@ use comptoir_kernel::{
 use comptoir_profitability::{
     self as profitability, ApplianceReading, ChannelCostPart, ChannelFullCost,
     ChannelFullCostCause, ChannelFullCostPorts, CostBeforeTheChannel, CostLine, CostReadFailure,
-    Energy, FullCost, FullCostCause, FullCostPorts, Margin, MarginPorts, MarginState, MarginTotal,
-    MaterialCost, MissingItem, MissingItemReason, Product, ReadRecipeCostOutcome, RecipeId, Sale,
-    SaleOutcome, VatRateOnAChannel, WorkSetting, list_full_costs, read_channels, read_full_cost,
-    read_margin_of_a_sale, read_margins_of_product, read_margins_on_channel,
+    CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsAtAnotherPriceRequest, Energy, FullCost,
+    FullCostCause, FullCostPorts, Margin, MarginPorts, MarginState, MarginTotal, MaterialCost,
+    MissingItem, MissingItemReason, PricesToChange, Product, ReadRecipeCostOutcome, RecipeId, Sale,
+    SaleOutcome, VatRateOnAChannel, WorkSetting, list_full_costs, read_channels,
+    read_costs_at_another_price, read_full_cost, read_margin_of_a_sale, read_margins_of_product,
+    read_margins_on_channel,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{IngredientReading, RecipeReading};
@@ -42,19 +44,19 @@ use crate::profitability::{FullCostsPorts, VenueReadings};
 const AT_MOST: &str = "au plus";
 
 /// The foot of the tile of a recipe a channel does not sell.
-const NOT_SOLD_HERE: &str = "Pas vendue ici";
+pub(super) const NOT_SOLD_HERE: &str = "Pas vendue ici";
 
 /// The foot of the tile of a recipe at a station that has no channel yet.
-const ON_NO_CHANNEL: &str = "Sur aucun canal";
+pub(super) const ON_NO_CHANNEL: &str = "Sur aucun canal";
 
 /// The foot of the tile of a recipe sold without a VAT rate, whose margin is not known.
-const NO_VAT_RATE: &str = "La TVA manque";
+pub(super) const NO_VAT_RATE: &str = "La TVA manque";
 
 /// What the table of the cups says of a recipe without a working time.
 const NO_WORKING_TIME: &str = "aucun";
 
 /// What a tile whose cost misses something says where its rate is.
-const INCOMPLETE: &str = "incomplet";
+pub(super) const INCOMPLETE: &str = "incomplet";
 
 /// What a setting of the venue missing is said with, after its name.
 const SETTING_NOT_TYPED: &str = "r\u{E9}glage de l'\u{E9}tablissement, non saisi";
@@ -1097,6 +1099,45 @@ where
     .await
     .map_err(failure)?;
     read.map_err(|refusal| refused(&refusal))
+}
+
+/// The full costs and the margins with some offers at another price, today at the venue, as the
+/// domain gives them (CPT-15.7), with labour or without it: an offer no article has refused as
+/// `unknown_offer`, a station without a venue as `no_venue` when a recipe costed is sold.
+pub(super) async fn costs_at_another_price<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    prices: PricesToChange,
+    labour: Labour,
+) -> Result<CostsAtAnotherPrice, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let (recipes, articles) = (
+        ports.costs.recipes_to_cost(),
+        ports.costs.articles_to_cost(),
+    );
+    let products = ports.products_to_sell();
+    let read = read_costs_at_another_price(
+        margin_ports!(ports, &recipes, &articles, &products),
+        CostsAtAnotherPriceRequest {
+            prices,
+            labour: labour_of(labour),
+        },
+    )
+    .await
+    .map_err(failure)?;
+    read.map_err(|refusal| {
+        let message = sentence_of(&refusal.message);
+        match refusal.outcome {
+            CostsAtAnotherPriceOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
+            CostsAtAnotherPriceOutcome::NoVenue => ErrorDto::NoVenue { message },
+        }
+    })
 }
 
 /// The margin of the sale given, kept nowhere, as the domain gives it (CPT-14.7): a product sold

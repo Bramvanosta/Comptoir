@@ -13,6 +13,7 @@ use super::supplier_ports::SupplierReading;
 use super::supplier_writes::unknown_supplier_message;
 use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::{Offer, OfferId};
+use crate::domain::offer_comparison::{OfferPricedPerUnit, is_cheaper_than_the_preferred};
 use crate::domain::offer_price::{ArticlePriced, ArticleUnitPrice, unit_price_of};
 use crate::domain::price_change::{
     PriceChange, price_change_since, prices_since, report_day_by_default,
@@ -321,30 +322,27 @@ impl Purchases {
     }
 
     /// The cheapest offer of one article that costs less per unit than its preferred one, among
-    /// the offers of that article: of two that cost the same, the first in the order shown. An
-    /// offer whose current price is zero, a free sample, is left out.
+    /// the offers of that article, as the comparison of offers rules it
+    /// (`is_cheaper_than_the_preferred`): of two that cost the same, the first in the order shown.
     fn cheaper_than_the_preferred(&self, offers: Vec<OfferOfArticle>) -> Option<CheaperElsewhere> {
         let offers = in_the_order_shown(offers);
         let (preferred, others) = offers.split_first()?;
         if !preferred.offer.is_preferred() {
             return None;
         }
-        let priced = |one: &OfferOfArticle| self.current_unit_price_of(one).ok();
-        let preferred_unit_price = priced(preferred)?;
+        let preferred_unit_price = self.current_unit_price_of(preferred);
         let (cheapest, cheapest_unit_price) = others
             .iter()
-            .filter(|one| one.offer.variant_id() == preferred.offer.variant_id())
-            // A free sample, at a price of zero, is not a place to buy for less.
-            .filter(|one| {
-                one.current_price
-                    .as_ref()
-                    .is_some_and(|p| !p.amount().is_zero())
+            .map(|one| (one, self.current_unit_price_of(one)))
+            .filter(|(one, unit_price)| {
+                is_cheaper_than_the_preferred(
+                    priced_per_unit(preferred, &preferred_unit_price),
+                    priced_per_unit(one, unit_price),
+                )
             })
-            .filter_map(|one| Some((one, priced(one)?)))
-            .filter(|(_, priced)| {
-                priced.amount.compare(&preferred_unit_price.amount) == Sign::Negative
-            })
+            .filter_map(|(one, unit_price)| Some((one, unit_price.ok()?)))
             .min_by(|(_, one), (_, other)| one.amount.compare(&other.amount).into())?;
+        let preferred_unit_price = preferred_unit_price.ok()?;
         Some(CheaperElsewhere {
             article: self.article_of(&preferred.offer).clone(),
             difference: preferred_unit_price
@@ -429,6 +427,19 @@ impl Purchases {
             .collect();
         changed.sort_by(by_largest_change);
         changed
+    }
+}
+
+/// An offer read with what the article costs per unit from it, as the comparison of offers reads
+/// it.
+fn priced_per_unit<'a>(
+    one: &'a OfferOfArticle,
+    unit_price: &'a ArticleUnitPrice,
+) -> OfferPricedPerUnit<'a> {
+    OfferPricedPerUnit {
+        offer: &one.offer,
+        current_price: one.current_price.as_ref(),
+        unit_price,
     }
 }
 

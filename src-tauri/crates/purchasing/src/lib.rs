@@ -51,6 +51,11 @@ pub use application::choose_variant_for_article::{
     ChooseVariantForArticleOutcome, ChooseVariantForArticlePorts, ChooseVariantForArticleRequest,
     choose_variant_for_article,
 };
+pub use application::compare_offers::{
+    CompareOffersOutcome, CompareOffersPorts, LastPriceChange, LastPriceChangePorts, OfferCompared,
+    OffersCompared, ReadLastPriceChangeOutcome, compare_offers_of_article,
+    read_last_price_change_of_article,
+};
 pub use application::component_ports::ArticleComponents;
 pub use application::correct_purchase_price::{
     CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
@@ -162,7 +167,7 @@ pub use domain::offer_price::{
 };
 pub use domain::pack::{MAXIMUM_PACK_NAME_LENGTH, Pack, PackDefinitionOutcome, PackDescription};
 pub use domain::price_change::{
-    PriceChange, price_change_since, prices_since, report_day_by_default,
+    PriceChange, last_change_among, price_change_since, prices_since, report_day_by_default,
 };
 pub use domain::purchase_price::{
     PurchasePrice, PurchasePriceCorrection, PurchasePriceCorrectionOutcome,

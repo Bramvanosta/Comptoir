@@ -719,6 +719,22 @@ impl ArticleOffers {
         })
     }
 
+    /// Whether the offer, once chosen (`choose`), is the preferred offer of the article: what
+    /// making it preferred would change is costed on its article too, or on its variant alone.
+    pub fn is_of_the_article_once_chosen(
+        &self,
+        offer_id: OfferId,
+    ) -> Result<bool, Refusal<OfferChoiceOutcome>> {
+        let to_write = self.choose(offer_id)?;
+        let chosen = to_write
+            .to_replace
+            .iter()
+            .map(|replaced| &replaced.after)
+            .chain(self.find(offer_id))
+            .find(|offer| offer.id == offer_id);
+        Ok(chosen.is_some_and(|offer| offer.is_preferred))
+    }
+
     /// Makes a variant the variant for the article: the preferred offer of the variant becomes the
     /// preferred offer of the article, the one that was stays the preferred offer of its own
     /// variant. Refused for a variant without offer. Choosing the variant for the article changes

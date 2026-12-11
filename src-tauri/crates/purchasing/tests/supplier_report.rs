@@ -23,7 +23,7 @@ use comptoir_purchasing::{
     OfferBought, OfferCounts, OfferId, OfferOfArticle, OfferReading, PreferredOfferOfArticle,
     PurchasePrice, PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, ReadSupplierReportOutcome,
     Supplier, SupplierId, SupplierReading, SupplierReport, SupplierReportPorts, Variant, VariantId,
-    read_purchases_of_supplier, read_supplier_report, report_day_by_default,
+    last_change_among, read_purchases_of_supplier, read_supplier_report, report_day_by_default,
 };
 use support::the_example_data;
 
@@ -332,6 +332,52 @@ fn cpt_15_6_ac1_a_price_back_to_its_amount_before_is_no_change_a_rise_from_zero_
         .collect();
     assert_eq!(offers, [from_zero, risen, fallen]);
     assert_eq!(report.changed_prices[0].change.relative, None);
+}
+
+/// CPT-15.9: the last change of a price goes from the latest earlier price of another amount to
+/// the current one; a price typed again at the same amount, a single price and a price that waits
+/// change nothing.
+#[test]
+fn cpt_15_9_the_last_change_of_a_price_starts_from_the_latest_earlier_price_of_another_amount() {
+    let offer: OfferId = uuid(0xb1).into();
+    let price = |n: u128, date: &str, cents: i64| {
+        a_purchase_price()
+            .with_id(uuid(0xd0 | n).into())
+            .of_offer(offer)
+            .dated(date)
+            .of(euros(cents))
+            .build()
+    };
+    let today = day("2026-11-30");
+    let said = |prices: &[PurchasePrice]| {
+        last_change_among(prices, &today).map(|change| {
+            (
+                change.before.date().to_string(),
+                change.current.date().to_string(),
+            )
+        })
+    };
+    let typed_again = [
+        price(1, "2026-09-04", 895),
+        price(2, "2026-10-02", 910),
+        price(3, "2026-11-12", 940),
+        price(4, "2026-11-20", 940),
+        price(5, "2026-12-01", 1000),
+    ];
+    let back = [price(1, "2026-10-02", 910), price(2, "2026-11-12", 940)];
+    let alone = [price(1, "2026-10-02", 910)];
+    let waiting = [price(1, "2026-10-02", 910), price(2, "2026-12-01", 940)];
+
+    assert_eq!(
+        said(&typed_again),
+        Some(("2026-10-02".to_string(), "2026-11-20".to_string()))
+    );
+    assert_eq!(
+        said(&back),
+        Some(("2026-10-02".to_string(), "2026-11-12".to_string()))
+    );
+    assert_eq!(said(&alone), None);
+    assert_eq!(said(&waiting), None);
 }
 
 /// The message of the refusal of a day after the example data's today.

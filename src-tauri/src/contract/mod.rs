@@ -19,6 +19,7 @@ mod full_costs;
 mod icons;
 mod journal;
 mod menus;
+mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
@@ -97,6 +98,10 @@ pub use journal::{
     JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
 pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
+pub use offer_comparison::{
+    CalloutTone, FigureShown, IfChosen, RecipeChanged, RecipeIfChosen, ShownComparedOffer,
+    ShownOfferComparison, ShownPriceChange,
+};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
     OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,

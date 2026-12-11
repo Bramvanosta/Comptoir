@@ -379,6 +379,16 @@ export const commands = {
 	readSupplierReport: (since: string | null, search: string, options?: InvokeOptions) => typedError<ShownSupplierReport, ErrorDto>(__TAURI_INVOKE("read_supplier_report", { since, search }, options)),
 	/**  The purchases of one supplier since a day, `null` for the day by default. */
 	readPurchasesOfSupplier: (supplierId: string, since: string | null, options?: InvokeOptions) => typedError<ShownPurchasesOfSupplier, ErrorDto>(__TAURI_INVOKE("read_purchases_of_supplier", { supplierId, since }, options)),
+	/**
+	 *  The offers of an article compared, an offer selected; what making it preferred would
+	 *  change shown on the channel and with the labour the station keeps.
+	 */
+	compareOffersOfArticle: (articleId: string, offerId: string, options?: InvokeOptions) => typedError<ShownOfferComparison, ErrorDto>(__TAURI_INVOKE("compare_offers_of_article", { articleId, offerId }, options)),
+	/**
+	 *  What the last change of the price of an article's preferred offer did, with the labour the
+	 *  station keeps; `null` without a change.
+	 */
+	readLastPriceChangeOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownPriceChange | null, ErrorDto>(__TAURI_INVOKE("read_last_price_change_of_article", { articleId }, options)),
 };
 
 /* Types */
@@ -645,6 +655,9 @@ export type BaseOnASheet = {
 	nameShown: string,
 	quantityShown: string,
 };
+
+/**  The tone of a callout: one that warns, or one that informs. */
+export type CalloutTone = "warn" | "info";
 
 /**  Every category, in its order: a category created comes last, and one is moved to any place. */
 export type Categories = {
@@ -1301,6 +1314,12 @@ export type FailureShown = {
 	hint: string,
 };
 
+/**  A figure with what it is a figure of: `0,50 €`, `de moins par kg`. */
+export type FigureShown = {
+	value: string,
+	unit: string,
+};
+
 /**
  *  The first offer of an article created with it: its supplier, its pack as typed, and the amount
  *  of that pack before tax as typed (`9,40`), its price from today at the venue, none for an offer
@@ -1392,6 +1411,22 @@ export type HoursSetting = {
 	date: string,
 	hoursPerWeek: string,
 	weeksPerYear: string,
+};
+
+/**
+ *  What making the offer selected preferred would change: the title of the section (`Si tu
+ *  retiens Grossiste exemple`) and its count (`6 recettes`), the name of the channel its rates are
+ *  on (`null` at a station without a channel), each recipe whose cost per unit changes; its
+ *  difference per unit with the preferred offer (`0,50 €`, `de moins par kg`; `null` when either has no unit price or they cost
+ *  the same), and the sentence (`6 recettes moins chères, aucune ne passe sous son objectif.`).
+ */
+export type IfChosen = {
+	title: string,
+	recipesShown: string,
+	channelName: string | null,
+	recipes: RecipeIfChosen[],
+	figure: FigureShown | null,
+	said: string,
 };
 
 /**
@@ -2249,6 +2284,19 @@ export type RecipeChange = {
 };
 
 /**
+ *  A recipe whose cost per unit a change of price changed, as its line shows it: its name, its
+ *  detail (`par pièce`, `au moins, par pièce` when its cost misses something), its cost per unit
+ *  before (`2,86 €`) and today (`2,88 €`).
+ */
+export type RecipeChanged = {
+	recipeId: string,
+	name: string,
+	detail: string,
+	before: string,
+	after: string,
+};
+
+/**
  *  A component that is a nested recipe, answered with its name and its yield, without its own
  *  components. `onDemand` is `true` when it is offered on demand, out of the cost.
  */
@@ -2330,6 +2378,25 @@ export type RecipeDraft = {
 	linesToReview: number,
 	linesToReviewShown: string | null,
 	toReviewLeftShown: (string | null)[],
+};
+
+/**
+ *  A recipe whose cost per unit making the offer preferred would change, as its line shows it:
+ *  its name, the key of its icon, its category (`null` in none), its cost per unit at that offer
+ *  (`3,73 € / pièce`, after `au moins` when it misses something) and today's (`3,74 € avant`), and
+ *  its rate on the channel shown at that offer (`40,5 %` in the good tone at its target, in the
+ *  bad tone under it), or why it has none there: `base` for a recipe whose yield is a mass or a
+ *  volume, `Pas vendue ici`, `Sur aucun canal` at a station without a channel, `incomplet`, `La TVA
+ *  manque`, each muted.
+ */
+export type RecipeIfChosen = {
+	recipeId: string,
+	name: string,
+	icon: string,
+	category: Category | null,
+	costShown: string,
+	beforeShown: string,
+	rate: Toned,
 };
 
 /**  The word of a component that is a nested recipe, and of a recipe among the uses of another. */
@@ -2703,6 +2770,32 @@ export type ShownChannelsOfARecipe = {
 };
 
 /**
+ *  An offer compared with the preferred one, as its line shows it: its supplier with what is said
+ *  under its name (`Offre retenue` for the preferred offer, the note of the supplier for another,
+ *  `Sans note` without one), its pack at the start of a sentence (`Carton de 10 kg`) and the price
+ *  of the pack (`carton de 10 kg à 89,00 €`, `sans prix` without a price), what the article costs
+ *  per unit from it (`8,90 €`, `/ kg`, `depuis le 20 oct.`; the amount of the pack without a unit
+ *  when the pack does not convert, nothing without a price), and its difference with the preferred
+ *  offer (`Retenue` in the good tone for the preferred offer itself, `-5,3 %` in the good tone for
+ *  one that costs less per unit, `+2,1 %` for one that costs more, `même prix`), `null` when either
+ *  has no unit price.
+ */
+export type ShownComparedOffer = {
+	offerId: string,
+	supplierId: string,
+	supplierName: string,
+	supplierSaid: string,
+	pack: string,
+	detail: string,
+	price: string | null,
+	per: string | null,
+	priceSince: string | null,
+	difference: Toned | null,
+	isPreferred: boolean,
+	isSelected: boolean,
+};
+
+/**
  *  A cost of a step as its page writes it: `Main d'oeuvre 5,00 €`, `Énergie 0,38 €`, or the
  *  setting it misses (`Énergie : le prix du kWh manque`), and whether one is missing.
  */
@@ -2988,6 +3081,24 @@ export type ShownOffer = {
 };
 
 /**
+ *  The offers of an article compared, as the screen `Article-comparer-offres` shows them: the
+ *  article, its subtitle (`Comparer les offres, 2 offres`), the count of the offers (`2`), the
+ *  offers of the variant of the offer selected, the preferred one first, what the inspector says of
+ *  the offer selected, the preferred one too (`Carton de 10 kg, 8,90 € / kg`), and what making the
+ *  offer selected preferred would change, `null` when it is the preferred one.
+ */
+export type ShownOfferComparison = {
+	articleId: string,
+	name: string,
+	icon: string,
+	subtitle: string,
+	offersShown: string,
+	offers: ShownComparedOffer[],
+	selectedSaid: string,
+	ifChosen: IfChosen | null,
+};
+
+/**
  *  The offers of one article as its page shows them, in the order of their list: the preferred one
  *  first, then by the name of the supplier whatever the case of its letters, then by the pack. And
  *  the variants of the article, as the page of the article shows them.
@@ -3018,6 +3129,24 @@ export type ShownPreferredOffer = {
 	packName: string | null,
 	packSize: string,
 	variantName: string | null,
+};
+
+/**
+ *  What the last change of the price of the preferred offer of an article did, as `Article-hausse`
+ *  shows it: its title (`Ce que la hausse a changé`, `Ce que la baisse a changé`) and the tone of
+ *  its callout (`warn` after a rise, `info` after a fall), the count of the recipes (`6 recettes`),
+ *  each recipe whose cost per unit changed, and one sentence for each margin under its target after
+ *  the change that the change lowered, whether it fell below it or was under it already
+ *  (`Paris-brest individuel passe de 31,5 % à 31,2 % sur Salon de thé, sous l'objectif de 40 %.`),
+ *  and for each margin the change raised to its target (`Tartelette citron meringuée passe de 39,6 %
+ *  à 40,3 % sur Salon de thé et atteint l'objectif de 40 %.`).
+ */
+export type ShownPriceChange = {
+	title: string,
+	tone: CalloutTone,
+	recipesShown: string,
+	recipes: RecipeChanged[],
+	said: string[],
 };
 
 /**
