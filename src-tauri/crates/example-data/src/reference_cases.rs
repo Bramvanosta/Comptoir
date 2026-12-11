@@ -309,14 +309,20 @@ pub(crate) fn is_a_table_rule(row: &str) -> bool {
             .all(|c| c.is_whitespace() || matches!(c, '|' | ':' | '-'))
 }
 
-/// The refusal of a second line of what a case writes once, such as its total.
-fn refuse_a_second(is_read: bool, what: &str, line: usize) -> Result<(), MalformedCase> {
-    if is_read {
+/// Sets a field written once, refusing a second line of it.
+pub(crate) fn once<Value>(
+    field: &mut Option<Value>,
+    value: Value,
+    what: &str,
+    line: usize,
+) -> Result<(), MalformedCase> {
+    if field.is_some() {
         return Err(malformed(
             line,
             format!("the case has one {what}: this line writes a second one"),
         ));
     }
+    *field = Some(value);
     Ok(())
 }
 
@@ -339,17 +345,20 @@ fn read_line(reading: &mut CaseInReading, text: &str, line: usize) -> Result<(),
             reading.lines.push(line_of(&cells, line)?);
         }
     } else if let Some(written) = text.strip_prefix(YIELD).filter(|rest| !rest.is_empty()) {
-        refuse_a_second(reading.r#yield.is_some(), "yield", line)?;
-        reading.r#yield = Some(quantity_of(written, line)?);
+        once(
+            &mut reading.r#yield,
+            quantity_of(written, line)?,
+            "yield",
+            line,
+        )?;
     } else if let Some(written) = text.strip_prefix(TOTAL).filter(|rest| !rest.is_empty()) {
-        refuse_a_second(reading.total.is_some(), "total", line)?;
-        reading.total = Some(amount_of(written, line)?);
+        once(&mut reading.total, amount_of(written, line)?, "total", line)?;
     } else if let Some((amount, unit)) = per_unit_parts(text) {
-        refuse_a_second(reading.per_unit.is_some(), "cost per unit", line)?;
-        reading.per_unit = Some(PerUnit {
+        let per_unit = PerUnit {
             amount: amount_of(amount, line)?,
             unit: unit_of(unit, line)?,
-        });
+        };
+        once(&mut reading.per_unit, per_unit, "cost per unit", line)?;
     }
     Ok(())
 }

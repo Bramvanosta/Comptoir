@@ -7,7 +7,7 @@ use comptoir_kernel::{Amount, Quantity, Ratio, UnitPrice};
 
 use crate::reference_cases::{
     MalformedCase, PerUnit, amount_of, figure_and_unit, in_unit, is_a_table_rule, malformed, named,
-    per_unit_parts, quantity_of, shape_refused, unit_of, unit_price_of,
+    once, per_unit_parts, quantity_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Whether a figure is the figure itself, what the product costs at least, or a margin at most.
@@ -352,23 +352,6 @@ struct ChannelInReading {
     margin_rate: Option<Bounded<Ratio>>,
     target: Option<(Ratio, TargetState)>,
     minimum_price: Option<Option<Amount>>,
-}
-
-/// Sets a field written once, refusing a second line of it.
-fn once<Value>(
-    field: &mut Option<Value>,
-    value: Value,
-    what: &str,
-    line: usize,
-) -> Result<(), MalformedCase> {
-    if field.is_some() {
-        return Err(malformed(
-            line,
-            format!("the case has one {what}: this line writes a second one"),
-        ));
-    }
-    *field = Some(value);
-    Ok(())
 }
 
 fn per_unit_of(text: &str, line: usize) -> Result<Bounded<PerUnit>, MalformedCase> {

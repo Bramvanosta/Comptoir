@@ -8,8 +8,8 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, UnitPrice};
 
 use crate::full_cost_cases::{TargetState, state_of};
 use crate::reference_cases::{
-    MalformedCase, PerUnit, amount_of, in_unit, is_a_table_rule, malformed, named, quantity_of,
-    shape_refused, unit_of, unit_price_of,
+    MalformedCase, PerUnit, amount_of, in_unit, is_a_table_rule, malformed, named, once,
+    quantity_of, shape_refused, unit_of, unit_price_of,
 };
 
 /// Which side of the change a price is: the one it goes from, or the one it goes to.
@@ -203,13 +203,7 @@ impl PriceChangeInReading {
         // A line out of a table ends it, an empty one too.
         self.table = None;
         if let Some(written) = text.strip_prefix(ARTICLE) {
-            if self.article.is_some() {
-                return Err(malformed(
-                    line,
-                    "the case has one article: this line writes a second one".to_string(),
-                ));
-            }
-            self.article = Some(named(written, line)?);
+            once(&mut self.article, named(written, line)?, "article", line)?;
         }
         Ok(())
     }
@@ -265,14 +259,7 @@ impl PriceChangeInReading {
             Side::Before => (&mut self.before, "price before"),
             Side::After => (&mut self.after, "price after"),
         };
-        if field.is_some() {
-            return Err(malformed(
-                line,
-                format!("the case has one {what}: this line writes a second one"),
-            ));
-        }
-        *field = Some(price);
-        Ok(())
+        once(field, price, what, line)
     }
 
     pub(crate) fn finished(self) -> Result<PriceChangeCase, MalformedCase> {
