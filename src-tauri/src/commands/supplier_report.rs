@@ -12,8 +12,7 @@ use std::fmt::Display;
 use comptoir_kernel::{
     Amount, CalendarDay, Ratio as Exact, Sign, holds_the_search, in_french_order, said_day,
     said_day_beside, shown_amount, shown_amount_per_reference_unit, shown_count, shown_number,
-    shown_per_reference_unit, shown_percentage, shown_quantity, shown_reference_unit,
-    shown_unit_price_amount,
+    shown_per_reference_unit, shown_percentage, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_profitability::{
     ApplianceReading, MarginState, Product, RecipeId, RecipeToCost, RecipesToCost, recipes_reaching,
@@ -74,10 +73,6 @@ const NO_OFFER_PRICED: &str = "Aucune offre n'a de prix.";
 
 /// The percent a ratio is multiplied by to be written as a percentage.
 const PERCENT: i32 = 100;
-
-/// The pack names whose first word ends in `e` and is masculine, which the price of a pack says
-/// with `le`: every other such word is said with `la` (`la plaque`, `la brique`, `la cagette`).
-const MASCULINE_ENDING_IN_E: [&str; 4] = ["tube", "verre", "cube", "pack"];
 
 /// The day the report is read since: the one asked, in the words a day is typed in or as the
 /// wire writes it, refused on `since` when it is none; by default none, which the core reads as
@@ -201,42 +196,11 @@ fn type_said(article_type: ArticleType) -> &'static str {
     }
 }
 
-/// Whether a word starts with a vowel or an `h`, which the article before it elides.
-fn elides(word: &str) -> bool {
-    word.chars().next().is_some_and(|first| {
-        "aeiouyh\u{E0}\u{E2}\u{E9}\u{E8}\u{EA}\u{EB}\u{EE}\u{EF}\u{F4}\u{FB}\u{F9}\u{FC}\u{153}\u{E6}"
-            .contains(first)
-    })
-}
-
-/// The definite article before the name of a pack: `l'` before a vowel or an `h`, `les` before a
-/// plural, `la` before a word ending in `e` but a few masculine ones, `le` otherwise.
-fn the_pack_named(name: &str) -> String {
-    let lower = name.trim().to_lowercase();
-    let first = lower.split_whitespace().next().unwrap_or_default();
-    let determiner = if elides(first) {
-        "l'"
-    } else if first.ends_with(['s', 'x']) {
-        "les "
-    } else if first.ends_with('e') && !MASCULINE_ENDING_IN_E.contains(&first) {
-        "la "
-    } else {
-        "le "
-    };
-    format!("{determiner}{}", name.trim())
-}
-
-/// The price of a pack as a line says it: `9,40 € la plaque`, `28,00 € le lot`, or for a pack
-/// without a name `9,40 € pour 500 g`.
+/// The price of a pack as a line says it, as the prices of an article say it: `plaque de 1 kg à
+/// 9,40 €`, or for a pack without a name `500 g à 3,00 €`. Without an article before the pack, whose
+/// gender is not known (G-25.20-3).
 fn pack_priced(amount: &Amount, pack: &purchasing::Pack) -> String {
-    match pack.name() {
-        Some(name) => format!("{} {}", shown_amount(amount), the_pack_named(name)),
-        None => format!(
-            "{} pour {}",
-            shown_amount(amount),
-            shown_quantity(pack.size())
-        ),
-    }
+    format!("{} \u{E0} {}", shown_pack(pack), shown_amount(amount))
 }
 
 /// The recipes reaching an article and those under their target on the channel shown, written:

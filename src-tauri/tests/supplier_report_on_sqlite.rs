@@ -356,7 +356,10 @@ async fn cpt_15_8_ac4_laiterie_has_the_butter_with_its_curve_and_the_milk_unchan
     assert_eq!(butter.name, "Beurre doux 82 %");
     assert_eq!(butter.subtitle, "Ingr\u{E9}dient, 2 offres");
     assert_eq!(butter.pack, "Plaque de 1 kg");
-    assert_eq!(butter.detail, "retenue, 9,40\u{A0}\u{20AC} la plaque");
+    assert_eq!(
+        butter.detail,
+        "retenue, plaque de 1 kg \u{E0} 9,40\u{A0}\u{20AC}"
+    );
     assert_eq!(butter.price.as_deref(), Some("9,40\u{A0}\u{20AC}"));
     assert_eq!(butter.price_since.as_deref(), Some("depuis le 12 nov."));
     assert_eq!(butter.change, plain("+5,0\u{A0}%"));

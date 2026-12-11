@@ -156,7 +156,7 @@ fn cpt_15_8_ac4_the_purchases_of_laiterie_and_emballages_and_an_unknown_supplier
     );
     assert_eq!(
         laiterie.offers[0].detail,
-        "retenue, 9,40\u{A0}\u{20AC} la plaque"
+        "retenue, plaque de 1 kg \u{E0} 9,40\u{A0}\u{20AC}"
     );
     assert_eq!(laiterie.offers[0].recipes_shown, "6");
     assert_eq!(
