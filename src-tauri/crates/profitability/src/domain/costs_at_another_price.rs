@@ -29,10 +29,14 @@ pub struct OfferAtAnotherPrice {
 /// The prices to change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PricesToChange {
-    /// Another offer made preferred, costed at its price today, as Purchasing chooses it: an offer
-    /// of a variant becomes the preferred offer of its variant, and of the article only when its
-    /// variant is the variant for the article.
-    OfferMadePreferred(OfferId),
+    /// Another offer made preferred, costed at its price today: the preferred offer of its
+    /// variant when it has one, and of its article when `of_the_article`. Purchasing decides
+    /// which (`ArticleOffers::choose`, the one place of the rules of its preferred offers), and
+    /// the app crate, which composes the two contexts, says it here.
+    OfferMadePreferred {
+        offer_id: OfferId,
+        of_the_article: bool,
+    },
     /// One or several offers, of one article or of several, each at another unit price: the
     /// components costed at that offer, pinned on it or at the preferred offer of their article
     /// or of their variant, cost at that price.
@@ -75,38 +79,31 @@ pub struct ArticlesAtAnotherPrice {
 /// The articles given with the prices changed, everything else as given, or the refusal of an
 /// offer no article has. An offer at another price takes it, and so do its article when it is the
 /// preferred offer of the article and its variant when it is the preferred offer of its variant.
-/// An offer made preferred gives its price to its variant, and to its article when its variant is
-/// the variant for the article; an article without variants takes it at once. An offer given twice
-/// at another price is at the last price given.
+/// An offer made preferred gives its price to its variant, and to its article when Purchasing says
+/// so. An offer given twice at another price is at the last price given.
 pub fn articles_at_another_price(
     articles: &[ArticleToCost],
     prices: &PricesToChange,
 ) -> Result<ArticlesAtAnotherPrice, Refusal<CostsAtAnotherPriceOutcome>> {
     let mut at_another_price = articles.to_vec();
     let mut changed = Vec::new();
-    let offers: Vec<(OfferId, Option<OfferAtAnotherPrice>)> = match prices {
-        PricesToChange::OfferMadePreferred(offer_id) => vec![(*offer_id, None)],
-        PricesToChange::OffersAtAnotherPrice(offers) => offers
-            .iter()
-            .map(|offer| (offer.offer_id, Some(offer.clone())))
-            .collect(),
-    };
-    for (offer_id, at_a_price) in offers {
-        let Some(article) = at_another_price
-            .iter_mut()
-            .find(|article| article.offers.iter().any(|offer| offer.id == offer_id))
-        else {
-            return Err(Refusal {
-                outcome: CostsAtAnotherPriceOutcome::UnknownOffer,
-                message: unknown_offer_to_cost_message(offer_id),
-            });
-        };
-        match at_a_price {
-            None => made_preferred(article, offer_id),
-            Some(at_a_price) => at_another_unit_price(article, &at_a_price),
-        }
-        if !changed.contains(&article.id) {
+    match prices {
+        PricesToChange::OfferMadePreferred {
+            offer_id,
+            of_the_article,
+        } => {
+            let article = article_of(&mut at_another_price, *offer_id)?;
+            made_preferred(article, *offer_id, *of_the_article);
             changed.push(article.id);
+        }
+        PricesToChange::OffersAtAnotherPrice(offers) => {
+            for offer in offers {
+                let article = article_of(&mut at_another_price, offer.offer_id)?;
+                at_another_unit_price(article, offer);
+                if !changed.contains(&article.id) {
+                    changed.push(article.id);
+                }
+            }
         }
     }
     Ok(ArticlesAtAnotherPrice {
@@ -115,9 +112,23 @@ pub fn articles_at_another_price(
     })
 }
 
-/// The article with the offer made preferred, of its variant and of the article as Purchasing
-/// chooses it; nothing changes when it is preferred already.
-fn made_preferred(article: &mut ArticleToCost, offer_id: OfferId) {
+/// The article that has the offer, or the refusal of an offer no article has.
+fn article_of(
+    articles: &mut [ArticleToCost],
+    offer_id: OfferId,
+) -> Result<&mut ArticleToCost, Refusal<CostsAtAnotherPriceOutcome>> {
+    articles
+        .iter_mut()
+        .find(|article| article.offers.iter().any(|offer| offer.id == offer_id))
+        .ok_or_else(|| Refusal {
+            outcome: CostsAtAnotherPriceOutcome::UnknownOffer,
+            message: unknown_offer_to_cost_message(offer_id),
+        })
+}
+
+/// The article with the offer made preferred priced at it: its variant always when it has one, and
+/// the article when Purchasing says the offer becomes the article's preferred one too.
+fn made_preferred(article: &mut ArticleToCost, offer_id: OfferId, of_the_article: bool) {
     let Some(chosen) = article
         .offers
         .iter()
@@ -126,38 +137,16 @@ fn made_preferred(article: &mut ArticleToCost, offer_id: OfferId) {
     else {
         return;
     };
-    let Some(variant_id) = chosen.variant_id else {
-        for offer in &mut article.offers {
-            offer.is_preferred = offer.id == offer_id;
-        }
-        article.price = chosen.price;
-        article.priced_on = chosen.priced_on;
-        return;
-    };
-    if chosen.is_preferred_in_variant {
-        return;
-    }
-    let for_the_article = article
-        .offers
-        .iter()
-        .any(|offer| offer.is_preferred && offer.variant_id == Some(variant_id));
-    for offer in &mut article.offers {
-        if offer.variant_id == Some(variant_id) {
-            offer.is_preferred_in_variant = offer.id == offer_id;
-            if for_the_article {
-                offer.is_preferred = offer.id == offer_id;
-            }
-        }
-    }
-    if let Some(variant) = article
-        .variants
-        .iter_mut()
-        .find(|variant| variant.id == variant_id)
-    {
+    if let Some(variant) = chosen.variant_id.and_then(|variant_id| {
+        article
+            .variants
+            .iter_mut()
+            .find(|variant| variant.id == variant_id)
+    }) {
         variant.price = chosen.price.clone();
         variant.priced_on = chosen.priced_on;
     }
-    if for_the_article {
+    if of_the_article {
         article.price = chosen.price;
         article.priced_on = chosen.priced_on;
     }

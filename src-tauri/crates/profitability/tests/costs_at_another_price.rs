@@ -127,7 +127,10 @@ fn the_four_under_it(change: MarginChange) -> Vec<(RecipeId, usize, MarginChange
 #[test]
 fn ac1_the_carton_made_preferred_costs_the_six_recipes_and_their_margins_as_the_file_writes() {
     let case = price_change_case(CARTON_MADE_PREFERRED);
-    let prices = PricesToChange::OfferMadePreferred(OfferId::from(offer_id::BEURRE_GROSSISTE));
+    let prices = PricesToChange::OfferMadePreferred {
+        offer_id: OfferId::from(offer_id::BEURRE_GROSSISTE),
+        of_the_article: true,
+    };
     let today = example_set_to_cost(None).articles;
 
     let at_another_price = articles_at_another_price(&today, &prices).expect("an offer");
@@ -264,23 +267,34 @@ fn prices_of(article: &ArticleToCost) -> (ArticlePrice, Vec<ArticlePrice>) {
     (article.price.clone(), variants.collect())
 }
 
+/// The offer given made preferred, of the article or of its variant alone, as Purchasing says.
+fn made_preferred(offer: u128, of_the_article: bool) -> PricesToChange {
+    PricesToChange::OfferMadePreferred {
+        offer_id: OfferId::from(id(offer)),
+        of_the_article,
+    }
+}
+
 #[test]
-fn an_offer_of_the_variant_for_the_article_made_preferred_prices_the_variant_and_the_article() {
-    let made = PricesToChange::OfferMadePreferred(OfferId::from(id(GROSSES_AT_ANOTHER)));
+fn an_offer_made_preferred_of_the_article_prices_its_variant_and_the_article() {
+    // Petites is not the variant for the article: whether the article takes the offer is
+    // Purchasing's to say, not Profitability's to judge.
+    let made = made_preferred(PETITES_AT_ANOTHER, true);
 
     assert_eq!(
         prices_of(&changed(&made)),
-        (Ok(per_kg(280)), vec![Ok(per_kg(280)), Ok(per_kg(400))])
+        (Ok(per_kg(360)), vec![Ok(per_kg(300)), Ok(per_kg(360))])
     );
 }
 
 #[test]
-fn an_offer_of_another_variant_made_preferred_prices_its_variant_alone() {
-    let made = PricesToChange::OfferMadePreferred(OfferId::from(id(PETITES_AT_ANOTHER)));
+fn an_offer_made_preferred_of_its_variant_alone_prices_its_variant_alone() {
+    // Grosses is the variant for the article: Purchasing said the article keeps its offer.
+    let made = made_preferred(GROSSES_AT_ANOTHER, false);
 
     assert_eq!(
         prices_of(&changed(&made)),
-        (Ok(per_kg(300)), vec![Ok(per_kg(300)), Ok(per_kg(360))])
+        (Ok(per_kg(300)), vec![Ok(per_kg(280)), Ok(per_kg(400))])
     );
 }
 

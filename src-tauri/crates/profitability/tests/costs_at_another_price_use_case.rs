@@ -114,7 +114,10 @@ fn read(prices: PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnotherPri
 }
 
 fn the_carton_made_preferred() -> PricesToChange {
-    PricesToChange::OfferMadePreferred(OfferId::from(offer_id::BEURRE_GROSSISTE))
+    PricesToChange::OfferMadePreferred {
+        offer_id: OfferId::from(offer_id::BEURRE_GROSSISTE),
+        of_the_article: true,
+    }
 }
 
 /// An offer of the set at another price, in cents for the kilogram.
