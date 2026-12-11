@@ -2,17 +2,21 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
-use comptoir_kernel::{CalendarDay, Name};
+use comptoir_journal::{ChangeAction, Entries, FieldChange, ObjectChange};
+use comptoir_kernel::{CalendarDay, Name, Quantity};
+use serde_json::json;
+use uuid::Uuid;
 
 use crate::{
-    Article, ArticleAddition, ArticleId, ArticleReading, ArticleReplacement, ArticleRepository,
-    ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading, ArticlesByIdentifier,
-    ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault,
-    OfferId, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository,
-    PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
-    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier, SupplierAddition,
-    SupplierId, SupplierReading, SupplierReplacement, SupplierRepository, SupplierUses, Variant,
-    VariantId, current_price_among, in_the_order_named, in_the_order_of_their_names,
+    Article, ArticleAddition, ArticleComponents, ArticleId, ArticleReading, ArticleReplacement,
+    ArticleRepository, ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading,
+    ArticlesByIdentifier, ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, NamedRecipe,
+    Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
+    OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
+    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier,
+    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
+    SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
+    in_the_order_of_their_names,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -27,6 +31,9 @@ pub struct InMemoryPurchasing {
     offers: Vec<Offer>,
     variants: Vec<Variant>,
     purchase_prices: Vec<PurchasePrice>,
+    /// The components of recipes that name an article, standing for those Recipes keeps in the
+    /// same database, which the app crate composes with Purchasing.
+    components: Vec<ComponentOfRecipe>,
     /// The offers these stores answer they neither replaced nor removed, as stores at fault would.
     offers_written_nothing_of: Vec<OfferId>,
     /// Whether these stores answer they neither replaced nor removed any purchase price, as stores
@@ -63,6 +70,17 @@ impl InMemoryPurchasing {
     pub fn holding_purchase_price(mut self, price: PurchasePrice) -> Self {
         self.purchase_prices.push(price);
         self
+    }
+
+    /// These stores with the component of a recipe kept: its article is among them.
+    pub fn holding_component(mut self, component: ComponentOfRecipe) -> Self {
+        self.components.push(component);
+        self
+    }
+
+    /// The components of recipes these stores keep, in the order they were kept.
+    pub fn components(&self) -> &[ComponentOfRecipe] {
+        &self.components
     }
 
     /// These stores, which answer that they neither replaced nor removed the offer, although they
@@ -748,6 +766,79 @@ impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArt
             .iter()
             .filter(|(used, _)| *used == variant_id);
         Ok(of_the_variant.map(|(_, used)| used.clone()).collect())
+    }
+}
+
+/// A component of a recipe that names an article, as a test keeps it for Recipes: its identifier,
+/// its recipe, its article, its quantity, its note and the offer it is pinned on, if it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComponentOfRecipe {
+    pub id: Uuid,
+    pub recipe: NamedRecipe,
+    pub article_id: ArticleId,
+    pub quantity: Quantity,
+    pub note: Option<String>,
+    pub pinned_on: Option<OfferId>,
+}
+
+/// The kind of object a component is in the change journal, as Recipes names it.
+const COMPONENT_OBJECT_KIND: &str = "recipe-component";
+
+/// The components of the recipes that name an article, as the app crate composes them from
+/// Recipes: read and written in the stores in memory, so that a unit that keeps nothing keeps none
+/// of their changes either.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryArticleComponents;
+
+impl ArticleComponents<InMemoryPurchasing> for InMemoryArticleComponents {
+    type Error = InMemoryFailure;
+
+    async fn recipes_holding(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        article_id: ArticleId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        let mut recipes: Vec<NamedRecipe> = Vec::new();
+        let naming = stores
+            .components
+            .iter()
+            .filter(|c| c.article_id == article_id);
+        for component in naming {
+            if !recipes
+                .iter()
+                .any(|recipe| recipe.id == component.recipe.id)
+            {
+                recipes.push(component.recipe.clone());
+            }
+        }
+        Ok(recipes)
+    }
+
+    async fn point_components_at(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        entries: &mut Entries,
+        from: ArticleId,
+        to: ArticleId,
+    ) -> Result<(), InMemoryFailure> {
+        let naming = stores
+            .components
+            .iter_mut()
+            .filter(|c| c.article_id == from);
+        for component in naming {
+            component.article_id = to;
+            entries.record(ObjectChange {
+                object_kind: COMPONENT_OBJECT_KIND.to_string(),
+                object_id: component.id.to_string(),
+                action: ChangeAction::Changed,
+                fields: vec![FieldChange::changed(
+                    "articleId",
+                    json!(from.to_string()),
+                    json!(to.to_string()),
+                )],
+            });
+        }
+        Ok(())
     }
 }
 
