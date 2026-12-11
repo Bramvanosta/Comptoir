@@ -28,7 +28,7 @@ const LAST_CHANGE_AT_LAITERIE: &str = "The butter's last change at Laiterie exem
 
 /// The costs of the example data set on its today, with the prices to change on the side given,
 /// labour included as the file counts it.
-fn costed(prices: &PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnotherPrice {
+fn costed(prices: &PricesToChange) -> CostsAtAnotherPrice {
     let set = example_data();
     let recipes = recipes_of_the_set_linked();
     let today = example_set_to_cost(None).articles;
@@ -45,7 +45,6 @@ fn costed(prices: &PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnother
         recipes: &recipes,
         today: &today,
         at_another_price: &at_another_price,
-        side,
         settings: &settings,
         day: &set.today,
         sales: Some(SalesToCost {
@@ -60,11 +59,14 @@ fn costed(prices: &PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnother
 }
 
 /// Laiterie exemple's plaque of 1 kg at the amount given, for the kilogram.
-fn laiterie_at(cents: i64) -> PricesToChange {
-    PricesToChange::OffersAtAnotherPrice(vec![OfferAtAnotherPrice {
-        offer_id: OfferId::from(offer_id::BEURRE_LAITERIE),
-        price: unit_price(euros(cents, 100), &per_kilogram()),
-    }])
+fn laiterie_at(cents: i64, side: SideOfThePricesGiven) -> PricesToChange {
+    PricesToChange::OffersAtAnotherPrice {
+        side,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(offer_id::BEURRE_LAITERIE),
+            price: unit_price(euros(cents, 100), &per_kilogram()),
+        }],
+    }
 }
 
 fn margin_of(
@@ -134,7 +136,7 @@ fn ac1_the_carton_made_preferred_costs_the_six_recipes_and_their_margins_as_the_
     let today = example_set_to_cost(None).articles;
 
     let at_another_price = articles_at_another_price(&today, &prices).expect("an offer");
-    let costs = costed(&prices, SideOfThePricesGiven::After);
+    let costs = costed(&prices);
 
     let butter = at_another_price
         .articles
@@ -170,7 +172,7 @@ fn ac2_the_butters_last_change_costs_each_recipe_and_margin_as_the_file_writes()
         unit_price(euros(910, 100), &per_kilogram())
     );
 
-    let costs = costed(&laiterie_at(910), SideOfThePricesGiven::Before);
+    let costs = costed(&laiterie_at(910, SideOfThePricesGiven::Before));
 
     assert_costs_as_the_case_writes(&costs, &case, &channels_of_the_set());
     let paris_brest = costs
@@ -200,7 +202,7 @@ fn ac2_the_butters_last_change_costs_each_recipe_and_margin_as_the_file_writes()
 
 #[test]
 fn ac3_the_plaque_at_eleven_euros_takes_the_tart_on_salon_de_the_below_its_target() {
-    let costs = costed(&laiterie_at(1100), SideOfThePricesGiven::After);
+    let costs = costed(&laiterie_at(1100, SideOfThePricesGiven::After));
 
     assert_eq!(
         rates(margin_of(&costs, recipe_id::TARTELETTE, SALON_DE_THE)),
@@ -300,10 +302,13 @@ fn an_offer_made_preferred_of_its_variant_alone_prices_its_variant_alone() {
 
 #[test]
 fn the_preferred_offer_of_a_variant_at_another_price_prices_its_variant_and_not_the_article() {
-    let at_another_price = PricesToChange::OffersAtAnotherPrice(vec![OfferAtAnotherPrice {
-        offer_id: OfferId::from(id(PETITES_AT_ONE)),
-        price: per_kg(450),
-    }]);
+    let at_another_price = PricesToChange::OffersAtAnotherPrice {
+        side: SideOfThePricesGiven::After,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(id(PETITES_AT_ONE)),
+            price: per_kg(450),
+        }],
+    };
 
     assert_eq!(
         prices_of(&changed(&at_another_price)),
@@ -313,10 +318,13 @@ fn the_preferred_offer_of_a_variant_at_another_price_prices_its_variant_and_not_
 
 #[test]
 fn an_offer_preferred_nowhere_at_another_price_changes_its_offer_alone() {
-    let at_another_price = PricesToChange::OffersAtAnotherPrice(vec![OfferAtAnotherPrice {
-        offer_id: OfferId::from(id(GROSSES_AT_ANOTHER)),
-        price: per_kg(100),
-    }]);
+    let at_another_price = PricesToChange::OffersAtAnotherPrice {
+        side: SideOfThePricesGiven::After,
+        offers: vec![OfferAtAnotherPrice {
+            offer_id: OfferId::from(id(GROSSES_AT_ANOTHER)),
+            price: per_kg(100),
+        }],
+    };
 
     let article = changed(&at_another_price);
 

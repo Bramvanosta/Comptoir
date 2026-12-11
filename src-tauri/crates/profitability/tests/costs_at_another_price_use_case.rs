@@ -80,10 +80,9 @@ fn the_costs_of_the_set() -> InMemoryCostsToRead {
     )
 }
 
-fn request(prices: PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnotherPriceRequest {
+fn request(prices: PricesToChange) -> CostsAtAnotherPriceRequest {
     CostsAtAnotherPriceRequest {
         prices,
-        side,
         labour: Labour::Included,
     }
 }
@@ -104,11 +103,11 @@ fn read_on(
 }
 
 /// Read on the example data set and the venue that sells what it sells.
-fn read(prices: PricesToChange, side: SideOfThePricesGiven) -> CostsAtAnotherPrice {
+fn read(prices: PricesToChange) -> CostsAtAnotherPrice {
     read_on(
         &the_costs_of_the_set(),
         &the_venue_of_the_set(),
-        request(prices, side),
+        request(prices),
     )
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
@@ -128,8 +127,19 @@ fn at(offer: Uuid, cents: i64) -> OfferAtAnotherPrice {
     }
 }
 
-fn laiterie_at(cents: i64) -> PricesToChange {
-    PricesToChange::OffersAtAnotherPrice(vec![at(offer_id::BEURRE_LAITERIE, cents)])
+/// The offers given at another price, after today's.
+fn after(offers: Vec<OfferAtAnotherPrice>) -> PricesToChange {
+    PricesToChange::OffersAtAnotherPrice {
+        offers,
+        side: SideOfThePricesGiven::After,
+    }
+}
+
+fn laiterie_at(cents: i64, side: SideOfThePricesGiven) -> PricesToChange {
+    PricesToChange::OffersAtAnotherPrice {
+        offers: vec![at(offer_id::BEURRE_LAITERIE, cents)],
+        side,
+    }
 }
 
 /// What is told of each margin, by its recipe and its channel, those with something told.
@@ -183,7 +193,7 @@ fn the_four_under_it() -> Vec<(Product, ChannelId, MarginChange)> {
 
 #[test]
 fn ac1_the_carton_made_preferred_reads_the_six_recipes_and_their_margins_as_the_file_writes() {
-    let costs = read(the_carton_made_preferred(), SideOfThePricesGiven::After);
+    let costs = read(the_carton_made_preferred());
 
     assert_costs_as_the_case_writes(
         &costs,
@@ -195,7 +205,7 @@ fn ac1_the_carton_made_preferred_reads_the_six_recipes_and_their_margins_as_the_
 
 #[test]
 fn ac2_the_butters_last_change_reads_each_recipe_and_margin_as_the_file_writes() {
-    let costs = read(laiterie_at(910), SideOfThePricesGiven::Before);
+    let costs = read(laiterie_at(910, SideOfThePricesGiven::Before));
 
     assert_costs_as_the_case_writes(
         &costs,
@@ -207,7 +217,7 @@ fn ac2_the_butters_last_change_reads_each_recipe_and_margin_as_the_file_writes()
 
 #[test]
 fn ac3_the_plaque_at_eleven_euros_tells_the_tart_on_salon_de_the_fallen_below_its_target() {
-    let costs = read(laiterie_at(1100), SideOfThePricesGiven::After);
+    let costs = read(laiterie_at(1100, SideOfThePricesGiven::After));
 
     let mut expected = vec![(
         recipe(recipe_id::TARTELETTE),
@@ -221,7 +231,7 @@ fn ac3_the_plaque_at_eleven_euros_tells_the_tart_on_salon_de_the_fallen_below_it
 #[test]
 fn a_margin_back_at_its_target_is_told_raised_to_it() {
     // The way back from AC3: the plaque at 11,00 € before, today's 9,40 € after.
-    let costs = read(laiterie_at(1100), SideOfThePricesGiven::Before);
+    let costs = read(laiterie_at(1100, SideOfThePricesGiven::Before));
 
     let raised: Vec<_> = told(&costs)
         .into_iter()
@@ -241,13 +251,13 @@ fn a_margin_back_at_its_target_is_told_raised_to_it() {
 fn labour_left_out_costs_each_recipe_without_it() {
     let request = CostsAtAnotherPriceRequest {
         labour: Labour::LeftOut,
-        ..request(laiterie_at(1100), SideOfThePricesGiven::After)
+        ..request(laiterie_at(1100, SideOfThePricesGiven::After))
     };
 
     let costs =
         read_on(&the_costs_of_the_set(), &the_venue_of_the_set(), request).expect("a venue");
 
-    let with_labour = read(laiterie_at(1100), SideOfThePricesGiven::After);
+    let with_labour = read(laiterie_at(1100, SideOfThePricesGiven::After));
     assert_eq!(costs.labour, Labour::LeftOut);
     for (without, with) in costs.recipes.iter().zip(&with_labour.recipes) {
         assert!(
@@ -282,19 +292,12 @@ fn changes(costs: &CostsAtAnotherPrice) -> Vec<(RecipeId, Amount)> {
 fn ac4_two_offers_of_two_articles_costed_together_give_each_recipe_once_holding_both_prices() {
     let sugar = at(offer_id::SUCRE, 250);
     let eggs = at(offer_id::OEUFS, 900);
-    let together = PricesToChange::OffersAtAnotherPrice(vec![sugar.clone(), eggs.clone()]);
-    let after = SideOfThePricesGiven::After;
+    let together = after(vec![sugar.clone(), eggs.clone()]);
 
-    let both = read(together, after);
+    let both = read(together);
 
-    let sugar_alone = changes(&read(
-        PricesToChange::OffersAtAnotherPrice(vec![sugar]),
-        after,
-    ));
-    let eggs_alone = changes(&read(
-        PricesToChange::OffersAtAnotherPrice(vec![eggs]),
-        after,
-    ));
+    let sugar_alone = changes(&read(after(vec![sugar])));
+    let eggs_alone = changes(&read(after(vec![eggs])));
     let mut reaching: Vec<RecipeId> = sugar_alone
         .iter()
         .chain(&eggs_alone)
@@ -344,7 +347,7 @@ fn the_tart_pinned_on_laiterie() -> InMemoryCostsToRead {
 
 #[test]
 fn ac4_a_component_pinned_on_laiterie_keeps_its_cost_when_the_carton_is_made_preferred() {
-    let request = request(the_carton_made_preferred(), SideOfThePricesGiven::After);
+    let request = request(the_carton_made_preferred());
 
     let costs = read_on(
         &the_tart_pinned_on_laiterie(),
@@ -368,7 +371,7 @@ fn ac4_a_component_pinned_on_laiterie_keeps_its_cost_when_the_carton_is_made_pre
 
 #[test]
 fn a_component_pinned_on_an_offer_costs_at_its_other_price() {
-    let request = request(laiterie_at(1100), SideOfThePricesGiven::After);
+    let request = request(laiterie_at(1100, SideOfThePricesGiven::After));
 
     let pinned = read_on(
         &the_tart_pinned_on_laiterie(),
@@ -388,12 +391,12 @@ fn a_component_pinned_on_an_offer_costs_at_its_other_price() {
 
 #[test]
 fn ac5_an_article_no_recipe_reaches_brings_no_recipe() {
-    let prices = PricesToChange::OffersAtAnotherPrice(vec![OfferAtAnotherPrice {
+    let prices = after(vec![OfferAtAnotherPrice {
         offer_id: OfferId::from(offer_id::LIMONADE),
         price: unit_price(euros(90, 100), &Quantity::of(1, Unit::Piece)),
     }]);
 
-    let costs = read(prices, SideOfThePricesGiven::After);
+    let costs = read(prices);
 
     assert_eq!(costs, CostsAtAnotherPrice::none(Labour::Included));
 }
@@ -401,7 +404,7 @@ fn ac5_an_article_no_recipe_reaches_brings_no_recipe() {
 #[test]
 fn an_offer_no_article_has_is_refused() {
     let unknown = OfferId::from(id(0x99));
-    let prices = PricesToChange::OffersAtAnotherPrice(vec![OfferAtAnotherPrice {
+    let prices = after(vec![OfferAtAnotherPrice {
         offer_id: unknown,
         price: unit_price(euros(1, 1), &per_kilogram()),
     }]);
@@ -409,7 +412,7 @@ fn an_offer_no_article_has_is_refused() {
     let read = read_on(
         &the_costs_of_the_set(),
         &the_venue_of_the_set(),
-        request(prices, SideOfThePricesGiven::After),
+        request(prices),
     );
 
     assert_eq!(
@@ -428,7 +431,7 @@ fn a_station_without_a_venue_is_refused_when_a_recipe_costed_is_sold() {
     let read = read_on(
         &the_costs_of_the_set(),
         &without_a_venue,
-        request(laiterie_at(910), SideOfThePricesGiven::Before),
+        request(laiterie_at(910, SideOfThePricesGiven::Before)),
     );
 
     assert_eq!(
@@ -596,7 +599,7 @@ fn a_set_of(count: u128) -> (InMemoryCostsToRead, Vec<Sale>, PricesToChange) {
     (
         InMemoryCostsToRead::holding(recipes, articles),
         sales,
-        PricesToChange::OffersAtAnotherPrice(prices),
+        after(prices),
     )
 }
 
@@ -638,10 +641,7 @@ fn reads_for(count: u128) -> (usize, usize, usize) {
         },
         venue: &venue,
     };
-    let read = at_once(read_costs_at_another_price(
-        ports,
-        request(prices, SideOfThePricesGiven::After),
-    ));
+    let read = at_once(read_costs_at_another_price(ports, request(prices)));
     let costs = match read {
         Ok(Ok(costs)) => costs,
         Ok(Err(refusal)) => panic!("{}", refusal.message),

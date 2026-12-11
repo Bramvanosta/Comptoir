@@ -29,7 +29,7 @@ pub struct OfferAtAnotherPrice {
 /// The prices to change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PricesToChange {
-    /// Another offer made preferred, costed at its price today: the preferred offer of its
+    /// Another offer made preferred, costed at its price today, after today's prices: the preferred offer of its
     /// variant when it has one, and of its article when `of_the_article`. Purchasing decides
     /// which (`ArticleOffers::choose`, the one place of the rules of its preferred offers), and
     /// the app crate, which composes the two contexts, says it here.
@@ -39,8 +39,11 @@ pub enum PricesToChange {
     },
     /// One or several offers, of one article or of several, each at another unit price: the
     /// components costed at that offer, pinned on it or at the preferred offer of their article
-    /// or of their variant, cost at that price.
-    OffersAtAnotherPrice(Vec<OfferAtAnotherPrice>),
+    /// or of their variant, cost at that price; on the side of the change given.
+    OffersAtAnotherPrice {
+        offers: Vec<OfferAtAnotherPrice>,
+        side: SideOfThePricesGiven,
+    },
 }
 
 /// Which side of the change the prices given are, today's prices being the other one.
@@ -68,12 +71,13 @@ pub fn unknown_offer_to_cost_message(id: OfferId) -> String {
     format!("no offer of an article has the identifier {id}")
 }
 
-/// The articles to cost at another price, and the articles whose prices changed, each once, in
-/// the order the prices to change name them.
+/// The articles to cost at another price, the articles whose prices changed, each once, in the
+/// order the prices to change name them, and which side of the change those prices are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticlesAtAnotherPrice {
     pub articles: Vec<ArticleToCost>,
     pub changed: Vec<ArticleId>,
+    pub side: SideOfThePricesGiven,
 }
 
 /// The articles given with the prices changed, everything else as given, or the refusal of an
@@ -87,6 +91,10 @@ pub fn articles_at_another_price(
 ) -> Result<ArticlesAtAnotherPrice, Refusal<CostsAtAnotherPriceOutcome>> {
     let mut at_another_price = articles.to_vec();
     let mut changed = Vec::new();
+    let side = match prices {
+        PricesToChange::OfferMadePreferred { .. } => SideOfThePricesGiven::After,
+        PricesToChange::OffersAtAnotherPrice { side, .. } => *side,
+    };
     match prices {
         PricesToChange::OfferMadePreferred {
             offer_id,
@@ -96,7 +104,7 @@ pub fn articles_at_another_price(
             made_preferred(article, *offer_id, *of_the_article);
             changed.push(article.id);
         }
-        PricesToChange::OffersAtAnotherPrice(offers) => {
+        PricesToChange::OffersAtAnotherPrice { offers, .. } => {
             for offer in offers {
                 let article = article_of(&mut at_another_price, offer.offer_id)?;
                 at_another_unit_price(article, offer);
@@ -109,6 +117,7 @@ pub fn articles_at_another_price(
     Ok(ArticlesAtAnotherPrice {
         articles: at_another_price,
         changed,
+        side,
     })
 }
 
@@ -238,7 +247,6 @@ pub struct CostsToCompare<'a> {
     pub recipes: &'a [RecipeToCost],
     pub today: &'a [ArticleToCost],
     pub at_another_price: &'a ArticlesAtAnotherPrice,
-    pub side: SideOfThePricesGiven,
     pub settings: &'a SettingsToCost,
     pub day: &'a CalendarDay,
     pub sales: Option<SalesToCost<'a>>,
@@ -326,7 +334,7 @@ pub fn costs_at_another_price(
     reaching: &[RecipeId],
     labour: Labour,
 ) -> Result<CostsAtAnotherPrice, CostFault> {
-    let (before, after) = match inputs.side {
+    let (before, after) = match inputs.at_another_price.side {
         SideOfThePricesGiven::After => (inputs.today, inputs.at_another_price.articles.as_slice()),
         SideOfThePricesGiven::Before => (inputs.at_another_price.articles.as_slice(), inputs.today),
     };

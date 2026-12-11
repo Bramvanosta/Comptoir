@@ -17,17 +17,16 @@ use super::venue_ports::VenueReading;
 use super::work_setting_ports::WorkSettingReading;
 use crate::domain::costs_at_another_price::{
     CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsToCompare, PricesToChange, SalesToCost,
-    SideOfThePricesGiven, articles_at_another_price, costs_at_another_price, recipes_reaching,
+    articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
 use crate::domain::labour_cost::Labour;
 use crate::domain::sale::{ArticleToSell, Product, ProductToSell, Sale};
 
-/// The prices to change, which side of the change they are, today's prices being the other, and
-/// whether labour counts.
+/// The prices to change, with the side of the change they are, today's prices being the other,
+/// and whether labour counts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CostsAtAnotherPriceRequest {
     pub prices: PricesToChange,
-    pub side: SideOfThePricesGiven,
     pub labour: Labour,
 }
 
@@ -58,11 +57,7 @@ where
     P: ProductToSellReading<Error = R::Error>,
     V: VenueReading<Error = R::Error>,
 {
-    let CostsAtAnotherPriceRequest {
-        prices,
-        side,
-        labour,
-    } = request;
+    let CostsAtAnotherPriceRequest { prices, labour } = request;
     let ports_of_costs = &ports.full_costs.costs;
     let day = ports_of_costs.station_time.today();
     let recipes = ports_of_costs.recipes.every_recipe_to_cost();
@@ -106,7 +101,6 @@ where
         recipes: &recipes,
         today: &today,
         at_another_price: &at_another_price,
-        side,
         settings: &settings,
         day: &day,
         sales: venue.as_ref().map(|venue| SalesToCost {
