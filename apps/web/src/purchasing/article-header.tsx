@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { IconPicker } from "../recipes/icon-picker.tsx";
-import { ArticleConversions } from "./article-conversions.tsx";
+import { ArticleConversions, weightsOf } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
@@ -134,6 +134,7 @@ function ArticleIcon({
  * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon,
  * which opens the grid of the catalogue, its name changed where it is shown, and its tags: its
  * type and its unit, which open the choice of another type and the conversions of the article,
+ * each weight the article holds, `60 g la pièce`,
  * then how many variants it has, and how many recipes use it, as the core writes it, once read; and its menu "…" at the end.
  */
 export function ArticleHeader({
@@ -155,6 +156,7 @@ export function ArticleHeader({
   /** The article once its conversions changed, which change the unit prices of its offers. */
   readonly onConversionsChanged: (article: Article) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <header className="article-inspector-head">
       <ArticleIcon article={article} onChanged={onChanged} />
@@ -163,6 +165,9 @@ export function ArticleHeader({
         <div className="article-inspector-tags">
           <TypeChip article={article} onChanged={onChanged} />
           <ArticleConversions article={article} onChanged={onConversionsChanged} />
+          {weightsOf(article, t).map((weight) => (
+            <Tag key={weight}>{weight}</Tag>
+          ))}
           {variantsShown === undefined ? null : <Tag>{variantsShown}</Tag>}
           {recipesShown === undefined ? null : <Tag>{recipesShown}</Tag>}
         </div>

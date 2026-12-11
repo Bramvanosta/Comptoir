@@ -851,3 +851,12 @@ The mockup of the popover of an icon is the pane "Après" of the section "Icône
 - Followed: The emoji picker of macOS answers a search in one list without its groups.
 - Mockup: artifact "Comptoir, popovers à la manière de macOS", section "Icône de la recette", pane "Après"
 - Built: evidence/rc6/recipe-editing-icon-groups-light-1280.png
+
+## Acceptance of 0.1.0-rc.7
+
+### G-rc7-1
+- Ticket: Recette rc.7, the conversions of an article seen without opening them
+- Gap: The mockup draws the head of an article with its tags "Ingrédient", "En grammes" and "6 recettes" alone; each weight the article holds now has a tag of its own after the tag of its unit, "60 g la pièce", "1,032 kg le litre", which the mockup does not draw.
+- Followed: A conversion typed by hand or by the assistant was seen only once the tag of the unit was opened; a tag of its own keeps the tag of the unit as the mockup writes it, and the tags wrap on the lines of the head.
+- Mockup: assets/25.21/mockup-articles-list-conversions-light-1280.png
+- Built: evidence/rc7/article-offers-weights-on-the-tag-light-1280.png

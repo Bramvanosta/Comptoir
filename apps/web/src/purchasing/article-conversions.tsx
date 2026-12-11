@@ -9,6 +9,7 @@ import {
   TriggerLook,
   TwoWaySwitch,
 } from "@comptoir/ui";
+import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto, ShownWeight, TypedQuantity } from "../api/bindings.ts";
@@ -193,6 +194,27 @@ export function ConversionsForm({
       </div>
     </form>
   );
+}
+
+/** A weight as the tag writes it: `60 g`, `1,032 kg`. */
+function weightShown(weight: ShownWeight, t: TFunction): string {
+  const unit = isMassUnit(weight.unit) ? t(`purchasing.article.${weight.unit}`) : weight.unit;
+  return t("purchasing.article.weightShown", { value: weight.value, unit });
+}
+
+/**
+ * Each weight the article holds, as the tags beside its unit write it: `60 g la pièce`,
+ * `0,911 kg le litre`.
+ */
+export function weightsOf(article: Article, t: TFunction): readonly string[] {
+  return [
+    article.pieceWeight === null
+      ? undefined
+      : t("purchasing.article.weightOfAPiece", { weight: weightShown(article.pieceWeight, t) }),
+    article.litreWeight === null
+      ? undefined
+      : t("purchasing.article.weightOfALitre", { weight: weightShown(article.litreWeight, t) }),
+  ].filter((weight) => weight !== undefined);
 }
 
 /**

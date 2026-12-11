@@ -1017,6 +1017,11 @@ export const catalog = {
         litre: "En litres",
         piece: "À la pièce",
       },
+      // The tags of the weights the article holds, beside the chip of its unit:
+      // `60 g la pièce`, `1,032 kg le litre`.
+      weightShown: "{{value}}\u00a0{{unit}}",
+      weightOfAPiece: "{{weight}} la pièce",
+      weightOfALitre: "{{weight}} le litre",
       conversionsTitle: "Conversions de l'article",
       pieceWeight: "Poids d'une pièce",
       litreWeight: "Poids d'un litre",
