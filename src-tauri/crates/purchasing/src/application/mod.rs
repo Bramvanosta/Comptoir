@@ -9,6 +9,7 @@ pub mod change_supplier;
 pub mod change_variant;
 pub mod choose_preferred_offer;
 pub mod choose_variant_for_article;
+pub mod compare_offers;
 pub mod component_ports;
 pub mod correct_purchase_price;
 pub mod create_article;

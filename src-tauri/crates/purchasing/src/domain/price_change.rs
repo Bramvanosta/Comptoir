@@ -1,6 +1,6 @@
 use comptoir_kernel::{CalendarDay, Ratio, Sign};
 
-use super::purchase_price::{PurchasePrice, current_price_among};
+use super::purchase_price::{PurchasePrice, current_price_among, from_the_latest};
 
 /// How many months before today's month the supplier report starts by default: on its first day,
 /// 1 September 2026 on 30 November 2026.
@@ -85,6 +85,30 @@ pub fn prices_since(
         .collect();
     drawn.sort_by(|one, other| one.date().compare(other.date()).into());
     drawn
+}
+
+/// The last change of the price of one offer up to today at the venue: from the latest of its
+/// earlier prices of another amount to its current price.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LastChange<'prices> {
+    pub before: &'prices PurchasePrice,
+    pub current: &'prices PurchasePrice,
+}
+
+/// The last change of the price of one offer, among its prices, read on today at the venue: none
+/// for an offer without a price up to today, or whose earlier prices are all of the amount of its
+/// current one, a price typed again at the same amount changing nothing. A price dated after today
+/// waits.
+pub fn last_change_among<'prices>(
+    prices: &'prices [PurchasePrice],
+    today: &CalendarDay,
+) -> Option<LastChange<'prices>> {
+    let current = current_price_among(prices, today)?;
+    let before = from_the_latest(prices).into_iter().find(|price| {
+        price.date().compare(current.date()) == Sign::Negative
+            && price.amount().compare(current.amount()) != Sign::Zero
+    })?;
+    Some(LastChange { before, current })
 }
 
 /// The day the supplier report starts from when none is asked: the first day of the month two

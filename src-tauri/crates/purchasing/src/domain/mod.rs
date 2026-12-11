@@ -2,6 +2,7 @@ pub mod article;
 pub mod channel;
 pub mod named;
 pub mod offer;
+pub mod offer_comparison;
 pub mod offer_details;
 pub mod offer_price;
 pub mod pack;
