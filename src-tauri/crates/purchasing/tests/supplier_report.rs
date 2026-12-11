@@ -587,6 +587,46 @@ fn cpt_15_6_ac3_an_offer_of_another_variant_or_whose_pack_does_not_convert_is_ne
     assert_amount(&flour.difference, &euros(200), "the difference");
 }
 
+/// The example flour with its offers of 1 kg from the example supplier, the first preferred, each
+/// at its price of 3 November 2026 in cents: `0xb1`, `0xb2` and so on.
+fn the_flour_priced(cents: &[i64]) -> InMemoryPurchasing {
+    let flour = an_article().build();
+    let mut stores = InMemoryPurchasing::default()
+        .holding_article(flour.clone())
+        .holding_supplier(a_supplier().build());
+    for (n, cents) in (1..).zip(cents) {
+        let built = an_offer()
+            .with_id(uuid(0xb0 | n).into())
+            .of_article(flour.id());
+        let offer = if n == 1 { built.preferred() } else { built }.build();
+        let price = a_purchase_price()
+            .with_id(uuid(0xd0 | n).into())
+            .of_offer(offer.id())
+            .dated("2026-11-03")
+            .of(euros(*cents))
+            .build();
+        stores = stores.holding_offer(offer).holding_purchase_price(price);
+    }
+    stores
+}
+
+#[test]
+fn cpt_15_6_ac3_an_offer_whose_current_price_is_zero_a_free_sample_is_never_the_cheapest() {
+    // 10,00 € the kg preferred; a free sample; 8,00 € elsewhere.
+    let with_a_cheaper_offer = the_flour_priced(&[1000, 0, 800]);
+    // 10,00 € the kg preferred; a free sample alone.
+    let with_a_sample_alone = the_flour_priced(&[1000, 0]);
+
+    let report = Given::on(with_a_cheaper_offer, "2026-11-30").report(None);
+    let sample_alone = Given::on(with_a_sample_alone, "2026-11-30").report(None);
+
+    let cheaper = &report.cheaper_elsewhere;
+    assert_eq!(cheaper.len(), 1, "{cheaper:#?}");
+    assert_eq!(cheaper[0].cheapest.offer.id(), uuid(0xb3).into());
+    assert_amount(&cheaper[0].difference, &euros(200), "the difference");
+    assert_eq!(sample_alone.cheaper_elsewhere, []);
+}
+
 // AC4: the purchases of one supplier.
 
 impl Given {

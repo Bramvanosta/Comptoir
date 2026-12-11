@@ -297,7 +297,8 @@ impl Purchases {
     }
 
     /// The cheapest offer of one article that costs less per unit than its preferred one, among
-    /// the offers of that article: of two that cost the same, the first in the order shown.
+    /// the offers of that article: of two that cost the same, the first in the order shown. An
+    /// offer whose current price is zero, a free sample, is left out.
     fn cheaper_than_the_preferred(&self, offers: Vec<OfferOfArticle>) -> Option<CheaperElsewhere> {
         let offers = in_the_order_shown(offers);
         let (preferred, others) = offers.split_first()?;
@@ -309,6 +310,12 @@ impl Purchases {
         let (cheapest, cheapest_unit_price) = others
             .iter()
             .filter(|one| one.offer.variant_id() == preferred.offer.variant_id())
+            // A free sample, at a price of zero, is not a place to buy for less.
+            .filter(|one| {
+                one.current_price
+                    .as_ref()
+                    .is_some_and(|p| !p.amount().is_zero())
+            })
             .filter_map(|one| Some((one, priced(one)?)))
             .filter(|(_, priced)| {
                 priced.amount.compare(&preferred_unit_price.amount) == Sign::Negative
