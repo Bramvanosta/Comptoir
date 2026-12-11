@@ -1,10 +1,11 @@
 use std::fmt;
 
-use comptoir_kernel::{Quantity, Refusal};
+use comptoir_kernel::{Dimension, Quantity, Refusal};
 use uuid::Uuid;
 
-use super::article::ArticleId;
+use super::article::{Article, ArticleId};
 use super::offer_details::{OfferDetail, OfferDetails};
+use super::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use super::pack::{Pack, PackDefinitionOutcome, PackDescription};
 use super::supplier::SupplierId;
 use super::variant::{Variant, VariantChanging, VariantField, VariantId};
@@ -158,7 +159,8 @@ impl From<PackDefinitionOutcome> for OfferDefinitionOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferDescription {
     pub id: OfferId,
-    /// The article the offer sells, and the supplier that sells it: neither changes afterwards.
+    /// The article the offer sells, and the supplier that sells it: its supplier never changes
+    /// afterwards, its article by a move or a merge alone.
     pub article_id: ArticleId,
     pub supplier_id: SupplierId,
     /// The quantity the offer is sold in, above zero, in any unit.
@@ -370,6 +372,28 @@ pub enum ArticleOffersOutcome {
     OfferIsPreferred,
 }
 
+/// Why an offer is refused a move to another article.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OfferMoveOutcome {
+    /// `not_an_offer_of_the_article`: the offer is not one of the offers of the article it leaves.
+    NotAnOfferOfTheArticle,
+    /// `same_article`: the offer is on the article it is moved to already.
+    SameArticle,
+    /// `preferred_offer_with_others`: the offer is the preferred one of an article, or of a
+    /// variant, that has other offers, which would be left without one.
+    PreferredOfferWithOthers,
+    /// `variant_required`: the article it is moved to has variants, and the move names none of
+    /// them.
+    VariantRequired,
+    /// `unknown_variant`: the variant is not one of the variants of the article it is moved to,
+    /// which may have none.
+    UnknownVariant,
+    /// `pack_does_not_convert`: the pack of the offer does not convert to the unit of the article
+    /// it is moved to; it names the conversion that article lacks, from the dimension of the pack
+    /// to the dimension the article is dosed in.
+    PackDoesNotConvert { from: Dimension, to: Dimension },
+}
+
 /// Why an offer added to an article is refused the variant it names, or names none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OfferVariantOutcome {
@@ -422,6 +446,13 @@ pub struct OffersToWrite {
 /// An offer added to an article: the offer as it is added, and what is written of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferAdding {
+    pub offer: Offer,
+    pub to_write: OffersToWrite,
+}
+
+/// An offer moved to another article: the offer as it is kept there, and what is written of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferMoving {
     pub offer: Offer,
     pub to_write: OffersToWrite,
 }
@@ -710,6 +741,93 @@ impl ArticleOffers {
         Ok(OffersToWrite {
             to_remove: vec![removed.clone()],
             ..OffersToWrite::default()
+        })
+    }
+
+    /// Moves an offer of the article, its identifier kept, to another article whose offers and
+    /// variants are given: there it is the preferred offer when that article has none, and the
+    /// preferred offer of its variant when that variant has none, as an offer added is. Refused
+    /// for the article it is on, for the preferred offer of an article or of a variant that has
+    /// other offers, which would be left without one, for a variant that is not one of the other
+    /// article or none named when it has variants, and for a pack that does not convert to the
+    /// unit of the other article, as its variant converts when it has one; in that order. Answers
+    /// the offer as it is kept there, one replacement whose fields are its article and those of
+    /// its preferences that change.
+    pub fn move_offer(
+        &self,
+        offer_id: OfferId,
+        to: &Article,
+        there: &ArticleOffers,
+        variant_id: Option<VariantId>,
+    ) -> Result<OfferMoving, Refusal<OfferMoveOutcome>> {
+        let moved = self.find(offer_id).ok_or_else(|| {
+            refused(
+                OfferMoveOutcome::NotAnOfferOfTheArticle,
+                NOT_AN_OFFER_OF_THE_ARTICLE,
+            )
+        })?;
+        if moved.article_id == to.id() {
+            return Err(refused(
+                OfferMoveOutcome::SameArticle,
+                "the offer is on that article already: choose another article",
+            ));
+        }
+        self.remove(offer_id).map_err(|refusal| Refusal {
+            outcome: OfferMoveOutcome::PreferredOfferWithOthers,
+            message: refusal.message,
+        })?;
+        let sent = Offer {
+            article_id: to.id(),
+            variant: variant_id.map(|id| OfferVariant {
+                id,
+                is_preferred: false,
+            }),
+            ..moved.clone()
+        };
+        let after = there
+            .add(&sent)
+            .map_err(|refusal| Refusal {
+                outcome: match refusal.outcome {
+                    OfferVariantOutcome::VariantRequired => OfferMoveOutcome::VariantRequired,
+                    OfferVariantOutcome::UnknownVariant => OfferMoveOutcome::UnknownVariant,
+                },
+                message: refusal.message,
+            })?
+            .offer;
+        let converting = match after.variant_id().and_then(|id| there.find_variant(id)) {
+            Some(variant) => to.as_its_variant(variant),
+            None => to.clone(),
+        };
+        if let Err(PackDoesNotConvert { from, to }) =
+            pack_in_the_unit_of(&converting, after.pack.size())
+        {
+            return Err(refused(
+                OfferMoveOutcome::PackDoesNotConvert { from, to },
+                format!(
+                    "the pack of the offer does not convert to the unit of the article: the conversion from {from} to {to} is missing"
+                ),
+            ));
+        }
+        let changed_fields = [
+            Some(OfferField::ArticleId),
+            (moved.is_preferred != after.is_preferred).then_some(OfferField::IsPreferred),
+            (moved.variant_id() != after.variant_id()).then_some(OfferField::VariantId),
+            (moved.is_preferred_in_variant() != after.is_preferred_in_variant())
+                .then_some(OfferField::IsPreferredInVariant),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        Ok(OfferMoving {
+            to_write: OffersToWrite {
+                to_replace: vec![OfferReplacement {
+                    before: moved.clone(),
+                    after: after.clone(),
+                    changed_fields,
+                }],
+                ..OffersToWrite::default()
+            },
+            offer: after,
         })
     }
 

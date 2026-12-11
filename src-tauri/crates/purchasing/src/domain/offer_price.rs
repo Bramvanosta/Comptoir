@@ -36,6 +36,38 @@ pub struct ArticlePriced {
 /// article has none and why: an answer a screen shows as it is, not a refusal.
 pub type ArticleUnitPrice = Result<ArticlePriced, NoUnitPriceReason>;
 
+/// A pack that does not convert to the unit of an article: the conversion the article lacks, in
+/// the words of the kernel, from the dimension of the pack to the dimension the article is dosed
+/// in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PackDoesNotConvert {
+    pub from: Dimension,
+    pub to: Dimension,
+}
+
+/// The size of a pack counted in the unit of the reference quantity of an article: by itself in
+/// the dimension of the article, with the conversion the article holds between the two otherwise,
+/// in either direction, or the conversion it lacks. An offer of a variant converts as the article
+/// as its variant (`Article::as_its_variant`). What the unit price of an article divides by, and
+/// what an offer moved to an article is judged by.
+pub fn pack_in_the_unit_of(
+    article: &Article,
+    pack_size: &Quantity,
+) -> Result<Quantity, PackDoesNotConvert> {
+    let unit = reference_quantity_of(article).unit();
+    // The conversion of the article that links the two dimensions, if it holds one: a quantity
+    // converts with a conversion only when it links them.
+    article
+        .conversions()
+        .iter()
+        .find_map(|conversion| pack_size.in_unit(unit, Some(conversion)).ok())
+        .map_or_else(|| pack_size.in_unit(unit, None), Ok)
+        .map_err(|refusal| {
+            let QuantityOutcome::MissingConversion { from, to } = refusal.outcome;
+            PackDoesNotConvert { from, to }
+        })
+}
+
 /// The reference quantity of an article, the one its unit price is an amount for: one kilogram
 /// when it is dosed in grams or kilograms, one litre for millilitres or litres, one piece for
 /// pieces.
@@ -71,18 +103,9 @@ pub fn unit_price_of(
         return Err(NoUnitPriceReason::NoPrice);
     };
     let per = reference_quantity_of(article);
-    let pack_size = offer.pack().size();
-    // The conversion of the article that links the two dimensions, if it holds one: a quantity
-    // converts with a conversion only when it links them.
-    let pack = article
-        .conversions()
-        .iter()
-        .find_map(|conversion| pack_size.in_unit(per.unit(), Some(conversion)).ok())
-        .map_or_else(|| pack_size.in_unit(per.unit(), None), Ok)
-        .map_err(|refusal| {
-            let QuantityOutcome::MissingConversion { from, to } = refusal.outcome;
-            NoUnitPriceReason::PackDoesNotConvert { from, to }
-        })?;
+    let pack = pack_in_the_unit_of(article, offer.pack().size()).map_err(
+        |PackDoesNotConvert { from, to }| NoUnitPriceReason::PackDoesNotConvert { from, to },
+    )?;
     // Never refused: a pack size is above zero, and so is each quantity of a conversion of an
     // article.
     let unit_price = UnitPrice::of(price.amount(), &pack)

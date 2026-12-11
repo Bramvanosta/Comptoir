@@ -18,6 +18,7 @@ pub mod delete_article;
 pub mod delete_offer;
 pub mod delete_supplier;
 pub mod delete_variant;
+pub mod move_offer;
 pub mod offer_ports;
 pub mod offer_writes;
 pub mod purchase_price_ports;
