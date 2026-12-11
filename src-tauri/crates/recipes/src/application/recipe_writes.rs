@@ -201,6 +201,27 @@ pub fn component_deleted(
     )
 }
 
+/// The entry of a component pointed at another article, as a merge of two articles points every
+/// component of the article merged at the article kept: `articleId` alone, from the article it
+/// named to the one it names, every other field of it kept.
+pub fn component_pointed_at(
+    component_id: ComponentId,
+    from: ArticleId,
+    to: ArticleId,
+) -> comptoir_journal::ObjectChange {
+    let field = name_of_component_field(ComponentEntryField::ArticleId);
+    comptoir_journal::ObjectChange {
+        object_kind: COMPONENT_OBJECT_KIND.to_string(),
+        object_id: component_id.to_string(),
+        action: comptoir_journal::ChangeAction::Changed,
+        fields: vec![comptoir_journal::FieldChange::changed(
+            field,
+            json!(from.to_string()),
+            json!(to.to_string()),
+        )],
+    }
+}
+
 /// The fields of a component its creation and its removal list: every field, with its offer only
 /// when it is pinned on one, its variant only when it asks for one and whether it is on demand only
 /// when it is, each before its position.

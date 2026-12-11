@@ -21,9 +21,9 @@ mod steps;
 
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
-    ArticleId, CategoryIcon, CategoryId, ComponentDescription, ListedRecipe, NamedRecipe,
-    NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition, RecipeDescription, RecipeId,
-    RecipeReading, RecipeReplacement, RecipeRepository, Step, StepDescription, StepId,
+    ArticleId, CategoryIcon, CategoryId, ComponentDescription, ComponentId, ListedRecipe,
+    NamedRecipe, NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition, RecipeDescription,
+    RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, Step, StepDescription, StepId,
     StepOfARecipe, VariantId, YieldDescription, icon_suggested_for_a_recipe,
 };
 use serde_json::Value;
@@ -583,6 +583,16 @@ impl RecipeRepository for SqliteStores {
         .fetch_all(self.connection())
         .await?;
         named_in_order(rows)
+    }
+
+    /// One statement, which writes the article alone and gives the components it wrote; the
+    /// foreign key of the column refuses an article `to` that is not kept.
+    async fn point_components_at_article(
+        &mut self,
+        from: ArticleId,
+        to: ArticleId,
+    ) -> Result<Vec<ComponentId>, sqlx::Error> {
+        components::point_at_article(self.connection(), from, to).await
     }
 
     async fn steps_with_an_appliance_for_change(
