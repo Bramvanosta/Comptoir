@@ -152,6 +152,8 @@ const COMMANDS: &[&str] = &[
     "read_products_sold_on_channel",
     "read_channels_of_recipe",
     "read_margin_of_a_sale",
+    "read_supplier_report",
+    "read_purchases_of_supplier",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

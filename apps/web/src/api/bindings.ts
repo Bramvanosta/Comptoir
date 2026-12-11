@@ -371,6 +371,14 @@ export const commands = {
 	readChannelsOfRecipe: (recipeId: string, stoppingOn: string[], labour: Labour, options?: InvokeOptions) => typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE("read_channels_of_recipe", { recipeId, stoppingOn, labour }, options)),
 	/**  The margin a product would have on a channel sold as typed, with labour or without it. */
 	readMarginOfASale: (channelId: string, sale: SaleCreation, labour: Labour, options?: InvokeOptions) => typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE("read_margin_of_a_sale", { channelId, sale, labour }, options)),
+	/**
+	 *  The supplier report since a day, `null` for the day by default, its articles kept by a
+	 *  search; the recipes under their target counted on the channel and with the labour the
+	 *  station keeps.
+	 */
+	readSupplierReport: (since: string | null, search: string, options?: InvokeOptions) => typedError<ShownSupplierReport, ErrorDto>(__TAURI_INVOKE("read_supplier_report", { since, search }, options)),
+	/**  The purchases of one supplier since a day, `null` for the day by default. */
+	readPurchasesOfSupplier: (supplierId: string, since: string | null, options?: InvokeOptions) => typedError<ShownPurchasesOfSupplier, ErrorDto>(__TAURI_INVOKE("read_purchases_of_supplier", { supplierId, since }, options)),
 };
 
 /* Types */
@@ -708,6 +716,30 @@ export type CategoryOffered = {
 export type CauseAction = { kind: "give_price"; articleId: string } | { kind: "link"; name: string } | { kind: "type_setting"; setting: VenueSettingShown } | { kind: "none" };
 
 /**
+ *  An offer whose price changed since the day, as its line in "Prix changés" shows it: its
+ *  article and the key of its icon, its pack (`cagette de 5 kg`), its supplier, the unit price of
+ *  its article at its current price (`3,20 €`) and its unit (`/ kg`, `null` when the pack does not
+ *  convert and the prices are the pack's), the price before and the day the current one counts
+ *  from (`2,80 € avant le 17 nov.`), its change (`+14,3 %`, a fall in the good tone), and the
+ *  recipes that reach its article at any depth, with those under their target on the channel
+ *  shown (`6, dont 1 sous l'objectif`, in the bad tone).
+ */
+export type ChangedPriceShown = {
+	offerId: string,
+	articleId: string,
+	name: string,
+	icon: string,
+	pack: string,
+	supplierId: string,
+	supplierName: string,
+	price: string,
+	per: string | null,
+	before: string,
+	change: Toned,
+	recipes: Toned,
+};
+
+/**
  *  What changes a channel, as typed: only the fields given change. A name is changed, never
  *  removed; a setting typed blank is emptied. The rates are in percent (`10`, `5,5 %`), the flat
  *  amount in euros excluding tax (`0,15`, `0,15 €`).
@@ -747,6 +779,18 @@ export type ChannelsNamed = {
 
 /**  What an amount of a fixed charge is typed for: a month or a year. */
 export type ChargePeriod = "month" | "year";
+
+/**
+ *  An article cheaper elsewhere, as "Moins cher ailleurs" shows it: the article, the key of its
+ *  icon, and what its cheapest offer costs against its preferred one
+ *  (`Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenue`).
+ */
+export type CheaperElsewhereShown = {
+	articleId: string,
+	name: string,
+	icon: string,
+	said: string,
+};
 
 /**
  *  An amount being typed, checked: its amount per month (`35,00 €`) and what the field says
@@ -1133,6 +1177,11 @@ export type ErrorDto =
 { kind: "article_used_as_packaging"; message: string; data: ChannelsNamed } | 
 /**  The station has no venue yet: the core makes it at the opening. */
 { kind: "no_venue"; message: string } | 
+/**
+ *  The supplier report, or the purchases of a supplier, are read since a day after today at
+ *  the venue: no price after it counts yet.
+ */
+{ kind: "report_day_after_today"; message: string } | 
 /**
  *  Another fixed charge has the name, whatever its accents and the case of its letters: the
  *  field it is on, `name`.
@@ -1732,6 +1781,30 @@ export type OfferAddition = {
 };
 
 /**
+ *  An offer of one supplier, as its line in "Ce qui s'achète ici" shows it: its article, the key
+ *  of its icon, its type and its count of offers (`Ingrédient, 2 offres`), its pack at the start
+ *  of a sentence (`Plaque de 1 kg`), whether it is preferred and the price of its pack
+ *  (`retenue, 9,40 € la plaque`, `sans prix` without one), the unit price of its article
+ *  (`9,40 €`) and its unit (`/ kg`, `null` when the pack does not convert), the day the price
+ *  counts from (`depuis le 12 nov.`), both `null` without a price, its change since the day
+ *  (`+5,0 %`, `inchangé` muted) and the count of the recipes that reach its article (`6`).
+ */
+export type OfferBoughtShown = {
+	offerId: string,
+	articleId: string,
+	name: string,
+	icon: string,
+	subtitle: string,
+	pack: string,
+	detail: string,
+	price: string | null,
+	per: string | null,
+	priceSince: string | null,
+	change: Toned,
+	recipesShown: string,
+};
+
+/**
  *  What changes the pack and the details of an offer: only the fields given change, as typed, and
  *  a name of the pack or a detail given as `null`, or empty, is removed. Which offer is the preferred one is not changed
  *  here.
@@ -1878,6 +1951,19 @@ export type PriceChange = {
 	way: DifferenceWay,
 	amount: string,
 	percent: string | null,
+};
+
+/**
+ *  The curve of the prices of one offer since the day, under "Évolution des prix": the article
+ *  and the pack it is titled with, what it is labelled with
+ *  (`Beurre doux 82 %, plaque de 1 kg, depuis le 1er sept.`), and its points as the price history
+ *  of an article sends them.
+ */
+export type PriceCurve = {
+	offerId: string,
+	name: string,
+	label: string,
+	prices: ShownPurchasePrices,
 };
 
 /**  Where a price stands in time: past, the current price, or waiting for its day. */
@@ -2381,6 +2467,17 @@ export type RecipesInTheSidebar = {
 /**  The field a refusal of a rule is on, which the screen shows it beside. */
 export type RefusedField = {
 	field: string,
+};
+
+/**
+ *  A day the report can be read since, as the pop-up "Depuis" offers it: the day as the wire
+ *  writes it (`2026-09-01`), as the pop-up says it (`le 1er sept. 2026`), and whether it is the
+ *  day the report is read since when none is asked.
+ */
+export type ReportDayChoice = {
+	day: string,
+	shown: string,
+	isDefault: boolean,
 };
 
 /**
@@ -2981,6 +3078,25 @@ export type ShownPurchasePrices = {
 };
 
 /**
+ *  The purchases of one supplier as its screen shows them, read since a day on today at the
+ *  venue: the supplier, its subtitle (`Minimum de commande : 60 €, 2 offres retenues`), the day
+ *  as the wire writes it and as a heading says it (`le 1er sept.`), its offers counted
+ *  (`2 offres`) and each of them; the curve of each offer with more than one price since the day,
+ *  in the order of the offers, or what is said when there is none.
+ */
+export type ShownPurchasesOfSupplier = {
+	supplierId: string,
+	name: string,
+	subtitle: string,
+	since: string,
+	sinceShown: string,
+	offersShown: string,
+	offers: OfferBoughtShown[],
+	curves: PriceCurve[],
+	unchanged: UnchangedPrices | null,
+};
+
+/**
  *  A dated value of the target hourly rate as its history shows it: its amount written
  *  (`20,00 €`), as its field holds it (`20,00`) and on its line (`20,00 € de l'heure`), and the
  *  days it holds (`depuis le 1er nov. 2026`, `du 1er sept. au 31 oct.`, `à partir du 1er janv.
@@ -3099,6 +3215,27 @@ export type ShownSupplier = {
 	note: string | null,
 	offersShown: string,
 	hasOffers: boolean,
+};
+
+/**
+ *  The supplier report as its screen shows it, read since a day on today at the venue: the day
+ *  as the wire writes it and as "Depuis" says it, the days "Depuis" offers, from the latest, the
+ *  subtitle (`6 fournisseurs, 4 prix changés depuis le 1er sept.`); what is bought from each
+ *  supplier with the meta of its section (`16 offres retenues`); the articles cheaper elsewhere
+ *  (`1`) and the prices changed (`4, dont 4 en hausse`), both kept by the search, the largest rise
+ *  first.
+ */
+export type ShownSupplierReport = {
+	since: string,
+	sinceShown: string,
+	choices: ReportDayChoice[],
+	subtitle: string,
+	suppliersShown: string,
+	suppliers: SupplierInTheReport[],
+	cheaperElsewhereShown: string,
+	cheaperElsewhere: CheaperElsewhereShown[],
+	changedPricesShown: string,
+	changedPrices: ChangedPriceShown[],
 };
 
 /**
@@ -3368,6 +3505,22 @@ export type SupplierCreation = {
 };
 
 /**
+ *  What is bought from one supplier, as its line in the report shows it: its name, its note
+ *  (`Sans note` without one), its preferred offers counted (`6`), its other offers (`1`, `aucune`
+ *  muted), its offers whose price changed since the day (`1`, `aucun` muted) and the day of its
+ *  latest price up to today (`le 3 nov.`, `aucun prix` without one), muted.
+ */
+export type SupplierInTheReport = {
+	id: string,
+	name: string,
+	noteShown: string,
+	preferredOffersShown: string,
+	otherOffers: Toned,
+	changedPrices: Toned,
+	latestPrice: Toned,
+};
+
+/**
  *  The offers of a supplier a deletion is refused for, their number written (`2 offres`), and
  *  what to do of them first, agreeing with their number (`Supprime-les d'abord depuis la page de
  *  leur article`).
@@ -3414,6 +3567,18 @@ export type TileOnAChannel = "sold" | "not_sold" | "no_channel" | "base";
 export type TimeOfAStep = {
 	value: string,
 	shown: string,
+};
+
+/**
+ *  The tone a text is shown in: plain, good (a price that fell), bad (recipes under their target)
+ *  or muted (nothing to count, a price that did not move, the day of a latest price).
+ */
+export type Tone = "plain" | "good" | "bad" | "muted";
+
+/**  A text with the tone it is shown in. */
+export type Toned = {
+	shown: string,
+	tone: Tone,
 };
 
 /**
@@ -3482,6 +3647,15 @@ export type TypedStepChange = {
 	applianceId?: string,
 	applianceTime?: string,
 	restingTime?: string,
+};
+
+/**
+ *  What "Évolution des prix" says when no offer has more than one price since the day: its title
+ *  (`Aucun prix n'a changé`) and its text (`Un seul prix par offre, depuis le 8 sept. 2026.`).
+ */
+export type UnchangedPrices = {
+	title: string,
+	text: string,
 };
 
 /**  A unit a quantity is written in. */
