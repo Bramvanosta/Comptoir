@@ -470,6 +470,41 @@ fn none_chosen_the_article_kept_keeps_its_preferred_offer_or_takes_the_one_of_th
     );
 }
 
+#[test]
+fn an_article_without_offers_or_components_merged_is_deleted_alone_and_the_article_kept_keeps_its_offers()
+ {
+    let given = Given::new();
+
+    let merged = given.merging(beurre_82(), beurre_en_portions(), None);
+
+    let merged = merged.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(merged.offers_moved, []);
+    assert_eq!(merged.preferred_offer.map(|o| o.id()), Some(the_plaque()));
+    assert_eq!(merged.recipes_following, []);
+    assert_eq!(given.article(beurre_en_portions()), None);
+    assert_eq!(
+        given.offers_of(beurre_82()),
+        [(the_plaque(), true), (the_carton(), false)]
+    );
+    assert_eq!(given.components(), Given::new().components());
+    let said: Vec<(String, String, ChangeAction)> = given
+        .entries()
+        .iter()
+        .map(|entry| {
+            let kind = entry.object_kind().to_string();
+            (kind, entry.object_id().to_string(), entry.action())
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [(
+            "article".to_string(),
+            beurre_en_portions().to_string(),
+            ChangeAction::Deleted
+        )]
+    );
+}
+
 /// CPT-15.16 AC2.
 #[test]
 fn ac2_two_types_an_article_with_variants_a_pack_that_does_not_convert_an_article_on_a_channel_and_one_article_twice_are_refused_and_nothing_is_kept()
