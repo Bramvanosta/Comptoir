@@ -728,6 +728,7 @@ dependencies = [
 name = "comptoir-purchasing"
 version = "0.0.0"
 dependencies = [
+ "comptoir-example-data",
  "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",

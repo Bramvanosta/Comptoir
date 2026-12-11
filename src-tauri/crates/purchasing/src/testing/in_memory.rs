@@ -7,12 +7,12 @@ use comptoir_kernel::{CalendarDay, Name};
 use crate::{
     Article, ArticleAddition, ArticleId, ArticleReading, ArticleReplacement, ArticleRepository,
     ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading, ArticlesByIdentifier,
-    ArticlesKeptFromDeletion, NamedChannel, Offer, OfferCounts, OfferFault, OfferId,
-    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PreferredOfferOfArticle,
-    PurchasePrice, PurchasePriceAddition, PurchasePriceFault, PurchasePriceId,
-    PurchasePriceReading, PurchasePriceRepository, Supplier, SupplierAddition, SupplierId,
-    SupplierReading, SupplierReplacement, SupplierRepository, SupplierUses, Variant, VariantId,
-    current_price_among, in_the_order_named, in_the_order_of_their_names,
+    ArticlesKeptFromDeletion, EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault,
+    OfferId, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository,
+    PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
+    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier, SupplierAddition,
+    SupplierId, SupplierReading, SupplierReplacement, SupplierRepository, SupplierUses, Variant,
+    VariantId, current_price_among, in_the_order_named, in_the_order_of_their_names,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -651,6 +651,15 @@ impl PurchasePriceReading for InMemoryWriteUnit<InMemoryPurchasing> {
         offer_id: OfferId,
     ) -> Result<Vec<PurchasePrice>, InMemoryFailure> {
         Ok(self.stores().prices_of(offer_id).cloned().collect())
+    }
+}
+
+/// Every purchase price as the units committed them, read outside any unit in one read.
+impl EveryPurchasePrice for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn every_purchase_price(&self) -> Result<Vec<PurchasePrice>, InMemoryFailure> {
+        Ok(self.stores().purchase_prices)
     }
 }
 

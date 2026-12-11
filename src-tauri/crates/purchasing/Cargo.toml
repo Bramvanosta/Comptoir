@@ -36,5 +36,7 @@ test-support = [
 [dev-dependencies]
 # The crate itself with its test support, for its own tests.
 comptoir-purchasing = { path = ".", features = ["test-support"] }
+# The example data, read by the supplier report (tests/supplier_report.rs).
+comptoir-example-data = { path = "../example-data" }
 # The properties of the unit price.
 proptest = { workspace = true }

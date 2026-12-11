@@ -86,7 +86,8 @@ pub use application::offer_ports::{
 };
 pub use application::offer_writes::OFFER_OBJECT_KIND;
 pub use application::purchase_price_ports::{
-    PurchasePriceAddition, PurchasePriceFault, PurchasePriceReading, PurchasePriceRepository,
+    EveryPurchasePrice, PurchasePriceAddition, PurchasePriceFault, PurchasePriceReading,
+    PurchasePriceRepository,
 };
 pub use application::purchase_price_writes::PURCHASE_PRICE_OBJECT_KIND;
 pub use application::read_articles::{
@@ -99,6 +100,9 @@ pub use application::read_offers::{
 pub use application::read_purchase_prices::{
     ListPurchasePricesOfOfferPorts, ListPurchasePricesOutcome, PurchasePricesOfOffer,
     list_purchase_prices_of_offer,
+};
+pub use application::read_supplier_report::{
+    ChangedPrice, SupplierReport, SupplierReportPorts, read_supplier_report,
 };
 pub use application::read_suppliers::{
     ListSuppliersWithTheirOfferCountsPorts, ReadSupplierOutcome, SupplierWithItsOfferCount,
@@ -144,6 +148,9 @@ pub use domain::offer_price::{
     ArticlePriced, ArticleUnitPrice, NoUnitPriceReason, reference_quantity_of, unit_price_of,
 };
 pub use domain::pack::{MAXIMUM_PACK_NAME_LENGTH, Pack, PackDefinitionOutcome, PackDescription};
+pub use domain::price_change::{
+    PriceChange, price_change_since, prices_since, report_day_by_default,
+};
 pub use domain::purchase_price::{
     PurchasePrice, PurchasePriceCorrection, PurchasePriceCorrectionOutcome,
     PurchasePriceDefinitionOutcome, PurchasePriceDescription, PurchasePriceField, PurchasePriceId,
