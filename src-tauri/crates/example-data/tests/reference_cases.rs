@@ -51,8 +51,9 @@ fn with_line_added(text: &'static str) -> String {
     lines.join("\n")
 }
 
+/// What the parser of the file says of a text: its refusal, or that it refuses nothing.
 fn refusal_of(text: &str) -> String {
-    match parse_reference_cases(text) {
+    match parse_reference_file(text) {
         Ok(_) => "no refusal".to_string(),
         Err(malformed) => malformed.to_string(),
     }
@@ -1039,13 +1040,6 @@ fn full_cost_with_line(number: usize, text: Option<&'static str>) -> String {
     lines.join("\n")
 }
 
-fn full_cost_refusal_of(text: &str) -> String {
-    match parse_reference_file(text) {
-        Ok(_) => "no refusal".to_string(),
-        Err(malformed) => malformed.to_string(),
-    }
-}
-
 #[test]
 fn reads_a_case_of_the_full_cost_its_part_and_its_channel_after_the_heading_of_its_part() {
     let read = parse_reference_file(&a_full_cost_case().join("\n")).expect("the case is read");
@@ -1135,7 +1129,7 @@ fn refuses_each_malformed_line_of_the_full_cost_naming_its_line() {
         ),
     ];
     for (what, text, line, message) in refused {
-        let refusal = full_cost_refusal_of(&text);
+        let refusal = refusal_of(&text);
 
         assert!(
             refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
@@ -1148,13 +1142,13 @@ fn refuses_each_malformed_line_of_the_full_cost_naming_its_line() {
 #[test]
 fn refuses_a_case_of_the_full_cost_or_of_a_channel_that_misses_a_figure_naming_its_heading() {
     assert_eq!(
-        full_cost_refusal_of(&full_cost_with_line(TARGET_LINE, None)),
+        refusal_of(&full_cost_with_line(TARGET_LINE, None)),
         format!(
             "reference-cases.md, line {CHANNEL_HEADING}: the case on Marché exemple needs its prices, its VAT rate, its full cost, its margin, its rate, its target and its minimum price"
         )
     );
     assert_eq!(
-        full_cost_refusal_of(&full_cost_with_line(7, None)),
+        refusal_of(&full_cost_with_line(7, None)),
         format!(
             "reference-cases.md, line {FULL_COST_HEADING}: the case of Limonade exemple needs its kind, its yield, a table of its parts, its batch and its cost per unit with and without labour, and a channel"
         )
@@ -1962,7 +1956,7 @@ fn refuses_each_malformed_line_of_a_price_that_changes_naming_its_line() {
         ),
     ];
     for (what, text, line, message) in refused {
-        let refusal = full_cost_refusal_of(&text);
+        let refusal = refusal_of(&text);
 
         assert!(
             refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
@@ -1980,7 +1974,7 @@ fn refuses_a_case_of_a_price_that_changes_without_its_article_a_price_or_a_recip
     );
     for missing in [ARTICLE_LINE, BEFORE_ROW + 1, RECIPE_ROW] {
         assert_eq!(
-            full_cost_refusal_of(&price_change_with_line(missing, None)),
+            refusal_of(&price_change_with_line(missing, None)),
             refusal,
             "without its line {missing}"
         );
