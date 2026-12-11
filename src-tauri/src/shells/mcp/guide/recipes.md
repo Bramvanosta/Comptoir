@@ -1,0 +1,38 @@
+# Recipes
+
+## What it holds
+
+- A **recipe** has a name, a yield (`{"value", "unit"}`, with `yieldNoun` for pieces, an example:
+  12 tartelettes) and an optional category.
+- A **category** groups recipes, with a colour and an icon, in an order the person sets.
+- A **component** is an article (an ingredient) or another recipe (a nested recipe), with a
+  quantity, an optional note and, for an ingredient, a loss in percent. An ingredient can be pinned
+  on one offer of its article (`offerId`), costed at that offer alone, or ask for one variant
+  (`variantId`), costed at that variant's preferred offer. A component `onDemand` (an example: the
+  milk offered with a tea) is shown with its cost but left out of the recipe's cost.
+- A **step** has a text, and in whole minutes a working time, a time on an appliance, and a resting
+  time. The appliance is named, or given by the identifier of an appliance of the venue. Working
+  time carries labour and the workshop; appliance time carries energy (see `profitability`).
+
+## The material cost
+
+`read_recipe` answers the recipe with its components and steps, and its material cost at today's
+unit prices: each line, the total, the cost per unit of its yield, and what it misses (a component
+without a price, a quantity that does not convert) with every path to it through nested recipes.
+It lists each purchase price the cost uses with its `daysOld`.
+
+## Reading
+
+- `list_recipes`: the recipes with their yield and category.
+- `list_categories`: the categories in their order.
+- `read_recipe`: one recipe and its material cost.
+
+## Writing
+
+- `create_recipe`, `change_recipe`.
+- `create_category`, `change_category`, `move_category`.
+- `add_component` (an `articleId` or a `nestedRecipeId`), `change_component`.
+- `add_step`, `change_step`.
+
+Before `add_component`, find the article with `list_articles` or the recipe with `list_recipes`;
+create the article first if it does not exist.

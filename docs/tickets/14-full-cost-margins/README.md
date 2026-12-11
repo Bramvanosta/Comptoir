@@ -13,3 +13,5 @@ The order inside the epic: the example data and the reference cases of M2 (CPT-1
 CPT-14.12 was split from CPT-14.1 in the rewrite, so that the domain and the use cases stay apart from the composition and the commands, as CPT-08.4 and CPT-08.5 are. CPT-14.5 lost its authorisation page, which went with the accounts, and CPT-14.8 keeps its preferences on the station instead of an account.
 
 The drinks joined M2 on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The drinks in milestone M2"): CPT-14.13 brings the component on demand, out of the cost, and CPT-14.14 the drinks of the example data and the table of a category of cups, after the list of recipes (CPT-14.4) and the channel cards (CPT-14.7).
+
+The guide of the connector joined M2 on 2026-12-07 ([`../../decisions.md`](../../decisions.md), "The guide of the connector in milestone M2"): CPT-14.15, a reading tool of the local MCP server that says how its tools work together, after CPT-14.11.

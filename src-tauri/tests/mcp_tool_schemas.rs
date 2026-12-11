@@ -7,9 +7,11 @@
 
 mod mcp_support;
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use comptoir_lib::shells::mcp::ComptoirMcp;
+use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS};
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
@@ -185,4 +187,113 @@ fn cpt_14_11_ac1_the_writing_tools_of_m2_have_a_title_say_whether_they_change_an
             );
         }
     }
+}
+
+/// CPT-14.15 AC1: the guide has a title, is read only, and takes `topic`, one of its topics, or
+/// nothing, in the tools listed and in the committed snapshot.
+#[test]
+fn cpt_14_15_ac1_the_guide_is_read_only_and_takes_one_of_its_topics_or_nothing() {
+    let listed: serde_json::Value = serde_json::from_str(&listed()).expect("the tools in JSON");
+    let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT))
+        .expect("the snapshot");
+    let committed: serde_json::Value = serde_json::from_str(&committed).expect("the snapshot");
+
+    for tools in [&listed["tools"], &committed["tools"]] {
+        let tool = tools
+            .as_array()
+            .expect("the tools")
+            .iter()
+            .find(|tool| tool["name"] == "guide")
+            .expect("the tool guide");
+        assert_eq!(tool["title"], "Guide of the tools");
+        let annotations = &tool["annotations"];
+        assert_eq!(annotations["title"], "Guide of the tools");
+        assert_eq!(annotations["readOnlyHint"], true);
+        assert_eq!(annotations["destructiveHint"], false);
+        assert_eq!(annotations["idempotentHint"], true);
+        assert_eq!(annotations["openWorldHint"], false);
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["required"], serde_json::Value::Null, "{schema}");
+        let topics: Vec<String> = Topic::ALL.iter().map(|t| t.name().to_string()).collect();
+        assert_eq!(
+            topics,
+            [
+                "start",
+                "conventions",
+                "purchasing",
+                "recipes",
+                "profitability"
+            ]
+        );
+        let schema_text = schema.to_string();
+        for topic in &topics {
+            assert!(
+                schema_text.contains(&format!("\"{topic}\"")),
+                "{topic}: {schema}"
+            );
+        }
+    }
+}
+
+/// The names written between backquotes in a text.
+fn quoted_in(text: &str) -> BTreeSet<String> {
+    text.split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
+}
+
+/// CPT-14.15 AC4: every tool the guide names is listed by the server, and every tool listed is
+/// named in the guide. A name between backquotes is taken for a tool when it is the name of one
+/// or begins with the verb of one (`read_`, `create_`, ...).
+#[test]
+fn cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other() {
+    let tools: BTreeSet<String> = ComptoirMcp::tools()
+        .iter()
+        .map(|tool| tool.name.to_string())
+        .collect();
+    let verbs: BTreeSet<String> = tools
+        .iter()
+        .filter_map(|name| name.split_once('_').map(|(verb, _)| format!("{verb}_")))
+        .collect();
+    let named: BTreeSet<String> = Topic::ALL
+        .iter()
+        .flat_map(|topic| quoted_in(&topic.text()))
+        .collect();
+
+    let unknown: Vec<&String> = named
+        .iter()
+        .filter(|name| {
+            !tools.contains(*name) && verbs.iter().any(|verb| name.starts_with(verb.as_str()))
+        })
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "the guide names tools the server does not list: {unknown:?}"
+    );
+    let unnamed: Vec<&String> = tools.iter().filter(|tool| !named.contains(*tool)).collect();
+    assert!(
+        unnamed.is_empty(),
+        "the guide does not name these tools: {unnamed:?}"
+    );
+}
+
+/// CPT-14.15 AC2: the text of `start` names every other topic.
+#[test]
+fn cpt_14_15_ac2_start_names_every_other_topic() {
+    let named = quoted_in(&Topic::Start.text());
+    for topic in Topic::ALL.iter().filter(|topic| **topic != Topic::Start) {
+        assert!(named.contains(topic.name()), "{}", topic.name());
+    }
+}
+
+/// CPT-14.15 AC5: the instructions say to call `guide` first.
+#[test]
+fn cpt_14_15_ac5_the_instructions_say_to_call_the_guide_first() {
+    assert!(
+        ComptoirMcp::instructions().contains("Call `guide` first"),
+        "{}",
+        ComptoirMcp::instructions()
+    );
 }

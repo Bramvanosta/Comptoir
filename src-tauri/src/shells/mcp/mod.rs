@@ -8,6 +8,7 @@
 pub mod actor;
 pub mod answers;
 pub mod calls;
+pub mod guide;
 pub mod opening;
 mod profitability;
 mod profitability_writes;

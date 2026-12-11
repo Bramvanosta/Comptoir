@@ -205,9 +205,11 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         })
         .collect();
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
-    // tests/mcp_profitability_reading_tools.rs, its writing tools by tests/mcp_tool_schemas.rs.
+    // tests/mcp_profitability_reading_tools.rs, its writing tools and the guide by
+    // tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
-        !RECIPES_TOOLS.contains(&name.as_str())
+        name != "guide"
+            && !RECIPES_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_WRITING_TOOLS
                 .iter()
