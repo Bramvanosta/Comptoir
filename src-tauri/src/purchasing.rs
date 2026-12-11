@@ -1,7 +1,11 @@
 //! Purchasing composed at the root of the application: its use cases on the stores of SQLite, with
 //! what uses an article (its offers, then the recipes it is a component of, `WhatUsesAnArticle`),
-//! then where it is sold and packaging, from the sales of Profitability (`SalesOfProfitability`,
-//! CPT-13.9), the identifiers, the time at the station and the actor of every write.
+//! which also points the components of an article at another when two articles are merged
+//! (CPT-15.10), then where it is sold and packaging, from the sales of Profitability
+//! (`SalesOfProfitability`, CPT-13.9), the identifiers, the time at the station and the actor of
+//! every write. A move of an offer and a merge of two articles are each one write unit of the one
+//! database, whose stores are those of the three contexts: kept whole, entries included, or not
+//! at all.
 //! The operations of Purchasing (`commands`) take its ports, generic over the
 //! write unit, so that their tests run them on the stores in memory as well. The actor is composed,
 //! never given by a command: the application and the journeys' shell compose the person at the
@@ -10,14 +14,15 @@
 
 use std::sync::Arc;
 
-use comptoir_journal::{Actor, ChangeRecorder, StationId, WriteUnit};
+use comptoir_journal::{Actor, ChangeRecorder, Entries, StationId, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator, StationTime};
 use comptoir_purchasing::{
-    ArticleId, ArticleReading, ArticleRepository, ArticleUse, ArticleUses, ArticleUsesReading,
-    OfferCounts, OfferId, OfferReading, OfferRepository, PurchasePriceReading,
-    PurchasePriceRepository, SupplierReading, SupplierRepository, SupplierUses, VariantId,
+    ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading, ArticleRepository,
+    ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, OfferCounts, OfferId,
+    OfferReading, OfferRepository, PurchasePriceReading, PurchasePriceRepository, SupplierReading,
+    SupplierRepository, SupplierUses, VariantId, read_articles_to_merge,
 };
-use comptoir_recipes::{NamedRecipe, RecipeRepository};
+use comptoir_recipes::{NamedRecipe, RecipeRepository, point_components_at_article};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
 use uuid::Uuid;
 
@@ -157,9 +162,31 @@ where
     }
 }
 
+/// The components of the recipes that name an article, pointed at another by the unit that merges
+/// two articles: Recipes points them and journals each (`point_components_at_article`), through
+/// the stores of that unit, so that Purchasing never learns what a component is.
+impl<S> ArticleComponents<S> for WhatUsesAnArticle
+where
+    S: OfferRepository + RecipeRepository<Error = <S as OfferRepository>::Error>,
+{
+    type Error = <S as OfferRepository>::Error;
+
+    async fn point_components_at(
+        &self,
+        stores: &mut S,
+        entries: &mut Entries,
+        from: ArticleId,
+        to: ArticleId,
+    ) -> Result<(), Self::Error> {
+        let (from, to) = (Uuid::from(from).into(), Uuid::from(to).into());
+        point_components_at_article(stores, entries, from, to).await
+    }
+}
+
 /// Where an article is used on SQLite, read outside any write unit: the article and what uses it
 /// (`WhatUsesAnArticle`: its offers, then the recipes it is a component of), in one read
-/// transaction, as a unit that deletes it would read them.
+/// transaction, as a unit that deletes it would read them; and what a merge of two articles is
+/// judged by, as the unit of the merge reads it (`ArticleMergeReading`).
 pub struct WhereAnArticleIsUsed {
     reads: SqliteReadUnit,
 }
@@ -189,6 +216,25 @@ impl ArticleUsesReading for WhereAnArticleIsUsed {
                 }
                 Ok(Some(WhatUsesAnArticle.uses_of(stores, id).await?))
             })
+            .await
+    }
+}
+
+/// What a merge of two articles is judged by on SQLite, read outside any write unit for its
+/// preview: `read_articles_to_merge` through the stores of one read transaction, with what uses an
+/// article (`WhatUsesAnArticle`) and where it is sold or packaging (`SalesOfProfitability`), as the
+/// unit of the merge reads them, so that the preview takes no lock of writing.
+impl ArticleMergeReading for WhereAnArticleIsUsed {
+    type Error = SqliteFailure;
+
+    async fn articles_to_merge(
+        &self,
+        merged_id: ArticleId,
+        kept_id: ArticleId,
+    ) -> Result<ArticlesToMerge, SqliteFailure> {
+        let ports = (&WhatUsesAnArticle, &SalesOfProfitability);
+        self.reads
+            .read(async |stores| read_articles_to_merge(stores, ports, merged_id, kept_id).await)
             .await
     }
 }
