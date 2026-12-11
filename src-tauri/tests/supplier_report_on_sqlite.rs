@@ -9,7 +9,7 @@
 use std::process::Command;
 use std::sync::Arc;
 
-use comptoir_example_data::{example_data, offer_id, supplier_id};
+use comptoir_example_data::{channel_id, example_data, offer_id, supplier_id};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
@@ -114,6 +114,16 @@ impl LoadedSet {
         since: Option<&str>,
         search: &str,
     ) -> Result<ShownSupplierReport, ErrorDto> {
+        self.report_on(since, search, AS_THE_STATION_KEEPS).await
+    }
+
+    /// The report on the channel and with the labour a station keeps.
+    async fn report_on(
+        &self,
+        since: Option<&str>,
+        search: &str,
+        shown_on: ShownOn,
+    ) -> Result<ShownSupplierReport, ErrorDto> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
@@ -121,7 +131,7 @@ impl LoadedSet {
             &ports,
             since.map(str::to_string),
             search.to_string(),
-            AS_THE_STATION_KEEPS,
+            shown_on,
         )
         .await
     }
@@ -613,4 +623,67 @@ fn cpt_15_8_ac5_ten_and_a_hundred_suppliers_and_offers_on_sqlite_take_the_same_n
         output.status.success() && said.contains("1 passed"),
         "the count in its child process:\n{said}"
     );
+}
+
+/// The recipes of each price changed, as the report on `shown_on` writes them.
+async fn recipes_of_the_changed_prices(set: &LoadedSet, shown_on: ShownOn) -> Vec<String> {
+    set.report_on(None, "", shown_on)
+        .await
+        .expect("the report")
+        .changed_prices
+        .into_iter()
+        .map(|changed| changed.recipes.shown)
+        .collect()
+}
+
+/// CPT-15.8 AC3: the recipes under their target are those of the channel the station keeps, not
+/// those of the first channel, and with the labour it keeps: labour left out, none of the example
+/// recipes is under its target on Salon de thé. The prices changed in their order: the citron
+/// jaune, the chocolat noir, the butter and the sucre semoule.
+#[tokio::test]
+async fn cpt_15_8_ac3_the_recipes_under_their_target_are_counted_on_the_channel_and_with_the_labour_the_station_keeps()
+ {
+    let set = LoadedSet::new().await;
+    let on = |channel: Uuid, labour: Labour| ShownOn {
+        channel_id: Some(channel),
+        labour,
+    };
+
+    let salon =
+        recipes_of_the_changed_prices(&set, on(channel_id::SALON_DE_THE, Labour::Included)).await;
+    let commande =
+        recipes_of_the_changed_prices(&set, on(channel_id::COMMANDE, Labour::Included)).await;
+    let marche =
+        recipes_of_the_changed_prices(&set, on(channel_id::MARCHE, Labour::Included)).await;
+    let without_labour =
+        recipes_of_the_changed_prices(&set, on(channel_id::SALON_DE_THE, Labour::LeftOut)).await;
+
+    assert_eq!(
+        salon,
+        [
+            "2",
+            "2",
+            "6, dont 1 sous l'objectif",
+            "11, dont 1 sous l'objectif"
+        ]
+    );
+    assert_eq!(
+        commande,
+        [
+            "2, dont 1 sous l'objectif",
+            "2",
+            "6, dont 2 sous l'objectif",
+            "11, dont 2 sous l'objectif"
+        ]
+    );
+    assert_eq!(
+        marche,
+        [
+            "2, dont 1 sous l'objectif",
+            "2",
+            "6, dont 1 sous l'objectif",
+            "11, dont 1 sous l'objectif"
+        ]
+    );
+    assert_eq!(without_labour, ["2", "2", "6", "11"]);
 }
