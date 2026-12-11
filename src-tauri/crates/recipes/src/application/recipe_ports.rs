@@ -299,7 +299,8 @@ pub trait RecipeRepository {
     /// Gives the components it pointed, in the order of their identifiers: none when no component
     /// names `from`. Purchasing asks it, through the app crate, in the unit that merges two
     /// articles, under the lock that unit holds on both (CPT-15.10). On a database it fails when
-    /// no article has the identifier `to`, as the foreign key of the table refuses it.
+    /// it points a component at an article that is not kept, as the foreign key of the table
+    /// refuses it; with no component naming `from`, it points none and fails for none.
     fn point_components_at_article(
         &mut self,
         from: ArticleId,

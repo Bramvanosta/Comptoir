@@ -586,7 +586,7 @@ impl RecipeRepository for SqliteStores {
     }
 
     /// One statement, which writes the article alone and gives the components it wrote; the
-    /// foreign key of the column refuses an article `to` that is not kept.
+    /// foreign key of the column refuses a component pointed at an article `to` that is not kept.
     async fn point_components_at_article(
         &mut self,
         from: ArticleId,
