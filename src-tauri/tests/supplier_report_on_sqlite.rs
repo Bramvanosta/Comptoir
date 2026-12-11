@@ -9,11 +9,11 @@
 use std::process::Command;
 use std::sync::Arc;
 
-use comptoir_example_data::{channel_id, example_data, offer_id, supplier_id};
+use comptoir_example_data::{article_id, channel_id, example_data, offer_id, supplier_id};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    ShownOn, add_component_inner, add_purchase_price_inner, create_article_inner,
+    ShownOn, add_component_inner, add_offer_inner, add_purchase_price_inner, create_article_inner,
     create_recipe_inner, create_supplier_inner, read_purchases_of_supplier_inner,
     read_supplier_report_inner,
 };
@@ -708,4 +708,76 @@ async fn cpt_15_8_ac3_the_recipes_under_their_target_are_counted_on_the_channel_
         ]
     );
     assert_eq!(without_labour, ["2", "2", "6", "11"]);
+}
+
+/// CPT-15.8, the words of none: a supplier with an offer of the flour and no price says "aucun
+/// prix" in the report; its page says "aucune offre retenue", its offer "sans prix" and
+/// "Aucune offre n'a de prix."; and a report since a day no price changed after says "aucun prix
+/// changé".
+#[tokio::test]
+async fn cpt_15_8_a_supplier_without_a_price_and_a_report_without_a_change_say_none() {
+    let set = LoadedSet::new().await;
+    let purchasing = set.purchasing.ports().await;
+    let supplier = create_supplier_inner(
+        &purchasing,
+        SupplierCreation {
+            name: "Fournisseur exemple".to_string(),
+            note: None,
+        },
+    )
+    .await
+    .expect("the supplier");
+    let supplier = Uuid::parse_str(&supplier.id).expect("an identifier");
+    add_offer_inner(
+        &purchasing,
+        article_id::FARINE,
+        serde_json::from_value(serde_json::json!({
+            "supplierId": supplier,
+            "packSize": { "value": "25", "unit": "kilogram" },
+            "packName": "sac",
+        }))
+        .expect("an addition"),
+    )
+    .await
+    .expect("the offer");
+
+    let report = set.report(None, "").await.expect("the report");
+    let purchases = set
+        .purchases_of(supplier, None)
+        .await
+        .expect("its purchases");
+    let unchanged = set
+        .report(Some("29 nov."), "")
+        .await
+        .expect("the report since 29 November");
+
+    let in_the_report = report
+        .suppliers
+        .iter()
+        .find(|one| one.name == "Fournisseur exemple")
+        .expect("the supplier in the report");
+    assert_eq!(in_the_report.preferred_offers_shown, "0");
+    assert_eq!(in_the_report.latest_price, muted("aucun prix"));
+    assert_eq!(purchases.subtitle, "Sans note, aucune offre retenue");
+    let flour = &purchases.offers[0];
+    assert_eq!(flour.detail, "sans prix");
+    assert_eq!(
+        (flour.price.as_deref(), flour.price_since.as_deref()),
+        (None, None)
+    );
+    assert_eq!(flour.change, muted("inchang\u{E9}"));
+    assert!(purchases.curves.is_empty());
+    assert_eq!(
+        purchases.unchanged.map(|none| (none.title, none.text)),
+        Some((
+            "Aucun prix n'a chang\u{E9}".to_string(),
+            "Aucune offre n'a de prix.".to_string()
+        ))
+    );
+    assert_eq!(
+        unchanged.subtitle,
+        "7 fournisseurs, aucun prix chang\u{E9} depuis le 29 nov."
+    );
+    assert_eq!(unchanged.changed_prices_shown, "0");
+    assert!(unchanged.changed_prices.is_empty());
 }

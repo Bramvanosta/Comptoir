@@ -775,3 +775,84 @@ pub mod tauri_commands {
         .await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use comptoir_kernel::{Quantity, Unit};
+    use comptoir_purchasing::{
+        PackDescription, PurchasePrice, PurchasePriceDescription, price_change_since,
+    };
+
+    use super::*;
+
+    // Examples, on a fictional offer: its prices, the day they count from and today.
+    const SINCE: &str = "2026-09-01";
+    const TODAY: &str = "2026-11-30";
+
+    fn day(text: &str) -> CalendarDay {
+        CalendarDay::parse(text).expect("an example day")
+    }
+
+    fn euros(text: &str) -> Amount {
+        Amount::parse(text).expect("an example amount")
+    }
+
+    fn price(number: u128, date: &str, amount: &str) -> PurchasePrice {
+        PurchasePrice::define(PurchasePriceDescription {
+            id: Uuid::from_u128(number).into(),
+            offer_id: Uuid::from_u128(0xf1).into(),
+            date: day(date),
+            amount: euros(amount),
+        })
+        .expect("an example price")
+    }
+
+    /// The change of an offer priced `before` on 4 September and `current` on 17 November, its
+    /// figures the amounts of its pack.
+    fn changed(before: &str, current: &str) -> Toned {
+        let prices = [
+            price(1, "2026-09-04", before),
+            price(2, "2026-11-17", current),
+        ];
+        let change =
+            price_change_since(&prices, &day(SINCE), &day(TODAY)).expect("an example change");
+        change_shown(&change, &euros(before), &euros(current))
+    }
+
+    #[test]
+    fn a_change_is_said_with_its_sign_a_fall_in_the_good_tone_and_from_zero_in_euros() {
+        let table = [
+            (("2,80", "3,20"), ("+14,3\u{A0}%", Tone::Plain)),
+            (("3,20", "2,80"), ("-12,5\u{A0}%", Tone::Good)),
+            (("0", "3,20"), ("+3,20\u{A0}\u{20AC}", Tone::Plain)),
+        ];
+
+        for ((before, current), (shown, tone)) in table {
+            assert_eq!(
+                changed(before, current),
+                Toned {
+                    shown: shown.to_string(),
+                    tone,
+                },
+                "from {before} to {current}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_price_of_a_pack_is_said_without_an_article_with_its_name_or_its_size_alone() {
+        let pack = |value: i32, unit: Unit, name: Option<&str>| {
+            purchasing::Pack::define(PackDescription {
+                size: Quantity::of(value, unit),
+                name: name.map(str::to_string),
+            })
+            .expect("an example pack")
+        };
+
+        let named = pack_priced(&euros("9,40"), &pack(1, Unit::Kilogram, Some("plaque")));
+        let nameless = pack_priced(&euros("3"), &pack(500, Unit::Gram, None));
+
+        assert_eq!(named, "plaque de 1 kg \u{E0} 9,40\u{A0}\u{20AC}");
+        assert_eq!(nameless, "500 g \u{E0} 3,00\u{A0}\u{20AC}");
+    }
+}
