@@ -1171,8 +1171,8 @@ macro_rules! purchase_prices_contract {
 }
 
 /// The test of the read of every price for a harness whose unit reads it
-/// (`EveryPurchasePrice`): `every_purchase_price_contract!(Harness, #[test] with at_once)`. Apart
-/// from `purchase_prices_contract!` until the stores of the database read every price (CPT-15.8).
+/// (`EveryPurchasePrice`): `every_purchase_price_contract!(Harness, #[test] with at_once)`. A suite
+/// of its own, as the port is; CPT-15.8 runs it on the stores of the database.
 #[macro_export]
 macro_rules! every_purchase_price_contract {
     ($($form:tt)*) => {

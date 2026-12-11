@@ -46,8 +46,8 @@ pub trait PurchasePriceReading {
 }
 
 /// Every purchase price as a use case reads them outside any write unit, for the supplier report:
-/// one read whatever the number of offers and of their prices. Apart from `PurchasePriceReading`
-/// until its stores of the database read it too (CPT-15.8). It offers no write, as that port.
+/// one read whatever the number of offers and of their prices. A read-only port of its own, as
+/// `OfferCounts` is; the stores of the database implement it in CPT-15.8. It offers no write.
 pub trait EveryPurchasePrice {
     type Error;
 
