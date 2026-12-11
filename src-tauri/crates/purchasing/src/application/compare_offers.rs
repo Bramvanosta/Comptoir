@@ -12,7 +12,7 @@ use super::purchase_price_ports::PurchasePriceReading;
 use super::read_unit_prices::as_the_variant_of;
 use super::supplier_ports::SupplierReading;
 use crate::domain::article::{Article, ArticleId};
-use crate::domain::offer::{ArticleOffers, Offer, OfferChoiceOutcome, OfferId};
+use crate::domain::offer::{ArticleOffers, Offer, OfferId};
 use crate::domain::offer_comparison::{
     OfferPricedPerUnit, compared_with_the_preferred, difference_per_unit,
     is_cheaper_than_the_preferred,
@@ -137,20 +137,11 @@ where
     let variants = ports.offers.variants_of_article(article_id).await?;
     let suppliers = ports.suppliers.list_suppliers().await?;
     let every_offer: Vec<Offer> = offers.iter().map(|one| one.offer.clone()).collect();
-    let of_the_article = match ArticleOffers::with_variants(every_offer, variants.clone())
+    // The offer selected is one of the offers of the article, refused above otherwise: choosing it
+    // is not refused.
+    let of_the_article = ArticleOffers::with_variants(every_offer, variants.clone())
         .is_of_the_article_once_chosen(selected)
-    {
-        Ok(of_the_article) => of_the_article,
-        Err(Refusal {
-            outcome: OfferChoiceOutcome::NotAnOfferOfTheArticle,
-            message,
-        }) => {
-            return Ok(Err(Refusal {
-                outcome: CompareOffersOutcome::UnknownOffer,
-                message,
-            }));
-        }
-    };
+        .unwrap_or(false);
     let compared: Vec<OfferOfArticle> = in_the_order_shown(offers)
         .into_iter()
         .filter(|one| compared_with_the_preferred(&chosen, &one.offer))

@@ -369,7 +369,10 @@ fn an_offer_preferred_already_in_another_variant_is_not_the_preferred_offer_of_t
         ],
     );
 
-    assert_eq!(offers.is_of_the_article_once_chosen(id_of(THIRD)), Ok(false));
+    assert_eq!(
+        offers.is_of_the_article_once_chosen(id_of(THIRD)),
+        Ok(false)
+    );
 }
 
 #[test]

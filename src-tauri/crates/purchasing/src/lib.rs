@@ -157,10 +157,6 @@ pub use domain::offer::{
     OfferVariant, OfferVariantOutcome, OffersToWrite, VariantReplacement, VariantsOutcome,
     VariantsToWrite,
 };
-pub use domain::offer_comparison::{
-    OfferPricedPerUnit, compared_with_the_preferred, difference_per_unit,
-    is_cheaper_than_the_preferred,
-};
 pub use domain::offer_details::{
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH, OfferDetail,
     OfferDetails,
@@ -171,8 +167,7 @@ pub use domain::offer_price::{
 };
 pub use domain::pack::{MAXIMUM_PACK_NAME_LENGTH, Pack, PackDefinitionOutcome, PackDescription};
 pub use domain::price_change::{
-    LastChange, PriceChange, last_change_among, price_change_since, prices_since,
-    report_day_by_default,
+    PriceChange, last_change_among, price_change_since, prices_since, report_day_by_default,
 };
 pub use domain::purchase_price::{
     PurchasePrice, PurchasePriceCorrection, PurchasePriceCorrectionOutcome,
