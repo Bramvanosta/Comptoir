@@ -19,7 +19,7 @@ use comptoir_lib::commands::{
 use comptoir_lib::contract::{
     CalloutTone, ErrorDto, FigureShown, Labour, ShownOfferComparison, ShownPriceChange, Tone, Toned,
 };
-use comptoir_purchasing::testing::{a_purchase_price, an_offer};
+use comptoir_purchasing::testing::{a_purchase_price, a_variant, an_article, an_offer};
 use costs_support::{Kept, the_example_set_with_its_steps};
 use full_costs_support::{StationOfM2, venue_of_the_set};
 use uuid::Uuid;
@@ -490,6 +490,131 @@ fn cpt_15_9_a_free_sample_selected_is_not_said_cheaper() {
             None,
             "6 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
         )
+    );
+}
+
+/// CPT-15.9: an article with two variants, an offer selected in the variant that is not the
+/// article's: the offers compared are those of its variant, the preferred offer of that variant
+/// first; making it preferred would make it the preferred offer of its variant alone, which no
+/// recipe takes, so no recipe changes.
+#[test]
+fn cpt_15_9_an_offer_in_another_variant_is_compared_within_its_variant() {
+    let id = |n: u128| Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 + n);
+    let (article, seventy, fifty) = (id(0xa01), id(0xe01), id(0xe02));
+    let (of_the_article, other_seventy, preferred_fifty, selected) =
+        (id(0xb01), id(0xb02), id(0xb03), id(0xb04));
+    let offer = |offer: Uuid, supplier: Uuid, kilograms: u32| {
+        an_offer()
+            .with_id(offer.into())
+            .of_article(article.into())
+            .from_supplier(supplier.into())
+            .in_a_pack_named("sac")
+            .packed_by(Quantity::of(kilograms, Unit::Kilogram))
+    };
+    let mut kept = the_example_set_with_its_steps()
+        .holding_article(
+            an_article()
+                .with_id(article.into())
+                .named("Chocolat de couverture exemple")
+                .dosed_in(Unit::Gram)
+                .build(),
+        )
+        .holding_variant(
+            a_variant()
+                .with_id(seventy.into())
+                .of_article(article.into())
+                .named("70 %")
+                .build(),
+        )
+        .holding_variant(
+            a_variant()
+                .with_id(fifty.into())
+                .of_article(article.into())
+                .named("50 %")
+                .build(),
+        )
+        .holding_offer(
+            offer(of_the_article, supplier_id::CHOCOLATIER, 1)
+                .preferred()
+                .of_variant(seventy.into(), true)
+                .build(),
+        )
+        .holding_offer(
+            offer(other_seventy, supplier_id::GROSSISTE, 5)
+                .of_variant(seventy.into(), false)
+                .build(),
+        )
+        .holding_offer(
+            offer(preferred_fifty, supplier_id::CHOCOLATIER, 1)
+                .of_variant(fifty.into(), true)
+                .build(),
+        )
+        .holding_offer(
+            offer(selected, supplier_id::GROSSISTE, 5)
+                .of_variant(fifty.into(), false)
+                .build(),
+        );
+    for (n, (offer, euros)) in [
+        (of_the_article, "30"),
+        (other_seventy, "140"),
+        (preferred_fifty, "20"),
+        (selected, "90"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        kept = kept.holding_purchase_price(
+            a_purchase_price()
+                .with_id(id(0xd01 + n as u128).into())
+                .of_offer(offer.into())
+                .dated("2026-11-02")
+                .of(Amount::parse(euros).expect("an example amount"))
+                .build(),
+        );
+    }
+    let station = station_of(kept);
+
+    let comparison = at_once(compare_offers_of_article_inner(
+        &station.ports(),
+        article,
+        selected,
+        AS_THE_STATION_KEEPS,
+    ))
+    .expect("the comparison");
+
+    let offers: Vec<(String, bool, bool, Option<Toned>)> = comparison
+        .offers
+        .iter()
+        .map(|offer| {
+            (
+                offer.offer_id.clone(),
+                offer.is_preferred,
+                offer.is_selected,
+                offer.difference.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        offers,
+        [
+            (
+                preferred_fifty.to_string(),
+                true,
+                false,
+                Some(toned("Retenue", Tone::Good))
+            ),
+            (
+                selected.to_string(),
+                false,
+                true,
+                Some(toned("-10,0\u{A0}%", Tone::Good))
+            ),
+        ]
+    );
+    let if_chosen = comparison.if_chosen.expect("what retaining it changes");
+    assert_eq!(
+        (if_chosen.recipes.len(), if_chosen.said.as_str()),
+        (0, "Aucune recette ne change de co\u{FB}t.")
     );
 }
 

@@ -350,6 +350,28 @@ fn an_offer_once_chosen_is_the_preferred_offer_of_the_article_or_of_its_variant_
     );
 }
 
+/// CPT-15.9: an offer preferred already in a variant that is not the variant for the article
+/// stays the preferred offer of its variant alone.
+#[test]
+fn an_offer_preferred_already_in_another_variant_is_not_the_preferred_offer_of_the_article() {
+    let (fifty, seventy) = (
+        VariantId::from(Uuid::from_u128(0xe1)),
+        VariantId::from(Uuid::from_u128(0xe2)),
+    );
+    let offers = ArticleOffers::with_variants(
+        vec![
+            first().preferred().of_variant(fifty, true).build(),
+            third().of_variant(seventy, true).build(),
+        ],
+        vec![
+            a_variant().with_id(fifty).named("50 %").build(),
+            a_variant().with_id(seventy).named("70 %").build(),
+        ],
+    );
+
+    assert_eq!(offers.is_of_the_article_once_chosen(id_of(THIRD)), Ok(false));
+}
+
 #[test]
 fn refuses_to_choose_and_to_remove_an_offer_that_is_not_one_of_the_article() {
     let offers = ArticleOffers::of(vec![first().preferred().build()]);
