@@ -35,6 +35,7 @@ mod sheet;
 mod sidebar;
 mod station_preferences;
 mod steps;
+mod supplier_report;
 mod suppliers;
 mod updates;
 mod variants;
@@ -145,6 +146,11 @@ pub use steps::{
     ApplianceOfAStep, LinkedStep, NameLinking, ShownCostOfAStep, ShownTimeOfTheSteps,
     StepCostOnItsPage, StepCostsOnItsPage, StepOnItsPage, StepsLinked, StepsOnItsPage, TimeOfAStep,
     TypedStepAddition, TypedStepChange, UnknownApplianceOfAStep,
+};
+pub use supplier_report::{
+    ChangedPriceShown, CheaperElsewhereShown, OfferBoughtShown, PriceCurve, ReportDayChoice,
+    ShownPurchasesOfSupplier, ShownSupplierReport, SupplierInTheReport, Tone, Toned,
+    UnchangedPrices,
 };
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,

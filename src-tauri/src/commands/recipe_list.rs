@@ -154,6 +154,21 @@ fn channel_shown(channels: &[ChannelListed], asked: Option<Uuid>) -> Option<&Cha
         .or_else(|| channels.first())
 }
 
+/// The identifier of the channel the list of recipes is shown on: the one asked when the core
+/// lists it, else the first created, none at a station without a channel. The supplier report
+/// counts the recipes under their target on it (CPT-15.8).
+pub(super) async fn channel_shown_id<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    asked: Option<Uuid>,
+) -> Result<Option<Uuid>, ErrorDto>
+where
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let channels = channels_of_the_list(ports).await?;
+    Ok(channel_shown(&channels, asked).map(|channel| channel.id))
+}
+
 /// The list of recipes on a channel (CPT-14.4): the lines of the list as `list_shown_recipes_inner`
 /// keeps them by the search and the category, each recipe with its tile on the channel asked, or on
 /// the first created when the core does not list it, or on none at a station without a channel,

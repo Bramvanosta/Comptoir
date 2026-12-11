@@ -139,6 +139,9 @@ pub enum ErrorDto {
     },
     /// The station has no venue yet: the core makes it at the opening.
     NoVenue { message: String },
+    /// The supplier report, or the purchases of a supplier, are read since a day after today at
+    /// the venue: no price after it counts yet.
+    ReportDayAfterToday { message: String },
     /// Another fixed charge has the name, whatever its accents and the case of its letters: the
     /// field it is on, `name`.
     FixedChargeNameAlreadyUsed { message: String, data: RefusedField },
