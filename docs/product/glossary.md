@@ -40,9 +40,9 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 | Packaging | emballage | An article used to sell a recipe on a channel: a box, a bag, a label | The "conditionnement" of an offer |
 | Supplier | fournisseur | Who sells articles: a name, which belongs to one supplier whatever the case of its letters, and an optional note | |
 | Offer | offre | A supplier, a pack and a price for one article. Its supplier never changes; its article changes by a move to another article or a merge of two articles alone, its prices with it. An article may have several offers from one supplier | |
-| Preferred offer | offre retenue | The one offer of an article used for the computation. The first offer of an article is it; choosing another makes that one the only preferred offer; it is not deleted while the article has other offers | |
+| Preferred offer | offre retenue | The one offer of an article used for the computation. The first offer of an article is it; choosing another makes that one the only preferred offer; it is neither deleted nor moved to another article while the article, or its variant, has other offers | |
 | Pack | conditionnement | What an offer is sold in: a pack size and an optional name, such as "plaque" or "sac" | Packaging |
-| Pack size | (shown with the pack) | The quantity an offer is sold in, above zero, in any unit, whether or not it converts to the unit of the article | Packaging |
+| Pack size | (shown with the pack) | The quantity an offer is sold in, above zero, in any unit, whether or not it converts to the unit of the article; an offer is moved to another article only when its pack converts to the unit of that article, or of its variant | Packaging |
 | Purchase price | prix d'achat | The dated price of an offer: the amount of its pack, excluding tax, from a day on. An offer has one per day. Old prices are kept; a price typed by mistake is corrected or removed | |
 | Current price | prix actuel | The purchase price of an offer with the latest date up to today, today being the day at the venue: a price counts from its date only, so a price dated tomorrow waits and becomes the current price at midnight of the venue | |
 | Unit | unité | Gram, kilogram, millilitre, litre or piece | A dimension |
