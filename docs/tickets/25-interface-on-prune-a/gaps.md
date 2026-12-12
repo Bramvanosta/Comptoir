@@ -851,3 +851,42 @@ The mockup of the popover of an icon is the pane "Après" of the section "Icône
 - Followed: The emoji picker of macOS answers a search in one list without its groups.
 - Mockup: artifact "Comptoir, popovers à la manière de macOS", section "Icône de la recette", pane "Après"
 - Built: evidence/rc6/recipe-editing-icon-groups-light-1280.png
+
+## CPT-15.3, the supplier report
+
+The mockup and the screenshot are those of epic 15, under `../15-supplier-report/`.
+
+### G-15.3-1
+- Ticket: CPT-15.3
+- Gap: The row of the butter under "Moins cher ailleurs" has no "Comparer les offres", which the mockup draws at its end.
+- Followed: The button opens the comparison of the offers, which CPT-15.1 builds and adds to the row; a button that opens nothing is not drawn until then.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-2
+- Ticket: CPT-15.3
+- Gap: The mockup draws the row of Laiterie exemple selected; no row of the suppliers is selected, and a row opens nothing.
+- Followed: A row opens its supplier's page, which CPT-15.12 builds; the row is selected then, as the page it opens.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-3
+- Ticket: CPT-15.3
+- Gap: "Chercher un article" is 220 wide where the mockup gives it 200, so "Depuis" starts about 20 points further left.
+- Followed: The width of Prune A's `SearchField` in every toolbar but that of Recettes (232); no third width for one screen.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-4
+- Ticket: CPT-15.3
+- Gap: The figures and the order are the core's on the example data, where the mockup draws its own: "16 offres retenues" for 14, "4 prix changés" for 8, Emballages exemple second with 3 offers retained, Grossiste exemple at 6, 1, 1, Laiterie exemple at 2, aucune, 1 and "le 17 nov.", the sucre semoule with "11, dont 1 sous l'objectif" in the bad tone; no pistache émondée, crème liquide, lait entier nor framboise surgelée changed.
+- Followed: The interface shows what the core computes and words; the ticket compares the frame, the butter's rows and the order.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-5
+- Ticket: CPT-15.3
+- Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate (epic 16), the spacing of Prune A's tokens.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
