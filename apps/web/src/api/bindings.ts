@@ -389,6 +389,17 @@ export const commands = {
 	 *  station keeps; `null` without a change.
 	 */
 	readLastPriceChangeOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownPriceChange | null, ErrorDto>(__TAURI_INVOKE("read_last_price_change_of_article", { articleId }, options)),
+	/**  Moves an offer to another article, and to one of its variants when it has variants. */
+	moveOffer: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<OfferWithItsUnitPrice, ErrorDto>(__TAURI_INVOKE("move_offer", { offerId, articleId, variantId }, options)),
+	/**  What moving an offer to an article would change, with the labour the station keeps. */
+	previewOfferMove: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<ShownOfferMove, ErrorDto>(__TAURI_INVOKE("preview_offer_move", { offerId, articleId, variantId }, options)),
+	/**
+	 *  What merging an article into the one kept would change, with the labour the station
+	 *  keeps.
+	 */
+	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
+	/**  Merges an article into the one kept, with the labour the station keeps. */
+	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 };
 
 /* Types */
@@ -790,6 +801,17 @@ export type ChannelsNamed = {
 	channelsShown: string,
 };
 
+/**
+ *  The channels the article merged is sold or packaging on, which a merge is refused for, on the
+ *  field of the form it is about, `mergedArticleId`: each once, in the order of their names, and
+ *  their names joined as French writes a list, as `ChannelsNamed` writes them.
+ */
+export type ChannelsOfAField = {
+	field: string,
+	channels: Named[],
+	channelsShown: string,
+};
+
 /**  What an amount of a fixed charge is typed for: a month or a year. */
 export type ChargePeriod = "month" | "year";
 
@@ -1132,6 +1154,35 @@ export type ErrorDto =
  *  kept.
  */
 { kind: "offer_is_preferred"; message: string } | 
+/**
+ *  The offer is on the article it is moved to already, or one article is given twice to a
+ *  merge, kept and merged: the field of the form it is about.
+ */
+{ kind: "same_article"; message: string; data: RefusedField } | 
+/**
+ *  The offer moved is the preferred one of an article, or of a variant, that has other offers,
+ *  which would be left without one: the field it is about, `isPreferred`.
+ */
+{ kind: "preferred_offer_with_others"; message: string; data: RefusedField } | 
+/**
+ *  The pack of an offer does not convert to the unit of the article it would be on: the
+ *  offer and the conversion that article lacks.
+ */
+{ kind: "pack_does_not_convert"; message: string; data: PackNotConverting } | 
+/**
+ *  Recipes are costed at the offer, one of their components pinned on it: it is not moved, and
+ *  they are named.
+ */
+{ kind: "offer_pinned"; message: string; data: UsesOfAnArticle } | 
+/**  The two articles of a merge are not of one type: the field it is about, `keptArticleId`. */
+{ kind: "articles_of_different_types"; message: string; data: RefusedField } | 
+/**  An article of a merge has variants: the field of the one that has them. */
+{ kind: "article_with_variants"; message: string; data: RefusedField } | 
+/**
+ *  The article merged, which would be deleted, is sold or packaging on these channels, which
+ *  are named.
+ */
+{ kind: "article_on_a_channel"; message: string; data: ChannelsOfAField } | 
 /**  No variant has the identifier, or the article has no variant that has it. */
 { kind: "unknown_variant"; message: string } | 
 /**  Another variant of the article has the name, whatever the case of its letters. */
@@ -1881,6 +1932,15 @@ export type OfferDifference = {
 };
 
 /**
+ *  An offer moved by a merge, by its supplier and its pack as its line writes it (`Grossiste
+ *  exemple, carton de 10 kg`).
+ */
+export type OfferMovedShown = {
+	offerId: string,
+	shown: string,
+};
+
+/**
  *  An offer of a supplier, with its article and its pack: `pack` as a person knows it, `packShown`
  *  as a screen writes it (`plaque de 1 kg`, or its size alone), `packSize` the quantity it is sold
  *  in, `packName` `null` when the pack has no name.
@@ -1931,6 +1991,18 @@ export type OldPriceSetting = {
 
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
+
+/**
+ *  The pack of an offer that does not convert to the unit of an article: the field of the form
+ *  it is about (`articleId` for a move, `keptArticleId` for a merge), the offer, and the
+ *  conversion the article lacks, from the dimension of the pack to the dimension it is dosed in.
+ */
+export type PackNotConverting = {
+	field: string,
+	offerId: string,
+	from: string,
+	to: string,
+};
 
 /**
  *  A choice of the pop-up of packaging of a product on a channel: an article of the type packaging,
@@ -2672,6 +2744,29 @@ export type ShownArticle = {
 };
 
 /**
+ *  What merging an article into the one kept changes, or changed once merged, as the sheet
+ *  `Article-fusionner` shows it: its title (`Fusionner Beurre doux`) and its text, the lines of
+ *  "Ce que la fusion change" (each recipe that follows, `Beurre doux devient Beurre doux 82 %`,
+ *  with its cost per unit once merged, `0,38 € / pièce`, then `Offres reprises` and
+ *  `Offre retenue`), the offers moved, the preferred offer of the
+ *  article kept once merged (`null` when neither article has offers), the recipes that follow and
+ *  those that hold both articles, which will hold the article kept on two lines, said in one
+ *  sentence (`null` when none does).
+ */
+export type ShownArticleMerge = {
+	keptArticleId: string,
+	mergedArticleId: string,
+	title: string,
+	text: string,
+	changes: ShownChange[],
+	offersMoved: OfferMovedShown[],
+	preferredOfferId: string | null,
+	recipesFollowing: Named[],
+	recipesHoldingBoth: Named[],
+	holdingBothSaid: string | null,
+};
+
+/**
  *  The list of the articles as a person reads it: the articles its filter keeps, in its order,
  *  those without a unit price first, then in the order of French; `count` the number of every
  *  article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
@@ -2702,6 +2797,17 @@ export type ShownCause = {
 	labelShown: string,
 	detailShown: string,
 	action: CauseAction,
+};
+
+/**
+ *  A line of what changes, as the sheet shows it: what it is about (`Beurre doux`), what is said
+ *  under it (`sans offre jusqu'ici`, `null` for nothing) and its value (`la retient, 8,90 € /
+ *  kg`, `null` for none).
+ */
+export type ShownChange = {
+	label: string,
+	detail: string | null,
+	value: string | null,
 };
 
 /**
@@ -3096,6 +3202,31 @@ export type ShownOfferComparison = {
 	offers: ShownComparedOffer[],
 	selectedSaid: string,
 	ifChosen: IfChosen | null,
+};
+
+/**
+ *  What moving an offer to an article changes, as the sheet `Article-deplacer-offre` shows it,
+ *  written nowhere: its title (`Déplacer l'offre de Grossiste exemple`), its text with the pack and
+ *  the price of the offer (`Carton de 10 kg à 89,00 €. Elle part avec son prix vers l'article que
+ *  tu choisis.`), the note under the article chosen (`Un article qui se dose en grammes, comme le
+ *  conditionnement de l'offre : carton de 10 kg.`, no possessive before the pack's name, whose
+ *  gender is not known), and the lines of "Ce qui change": the article that gains the offer and
+ *  whether it becomes its preferred offer, the article it leaves and its preferred offer kept, then
+ *  each recipe of the article that gains it whose material, missing an article today, misses none
+ *  once moved. `becomesPreferred` says whether the offer is the preferred offer of the article it
+ *  goes to once moved, `preferredKeptOfferId` the preferred offer the article it leaves keeps,
+ *  `null` when it is left without offers.
+ */
+export type ShownOfferMove = {
+	offerId: string,
+	articleId: string,
+	title: string,
+	text: string,
+	note: string,
+	changes: ShownChange[],
+	becomesPreferred: boolean,
+	preferredKeptOfferId: string | null,
+	recipesCompleted: Named[],
 };
 
 /**

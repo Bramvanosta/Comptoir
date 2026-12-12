@@ -3,7 +3,8 @@
 //! are known), the suppliers, the offers that tie them in a pack, one of them the preferred offer
 //! of its article, the dated purchase prices of an offer, and the unit price of an article. Its
 //! application: the use cases that create, change, delete and read an article or a supplier, that
-//! add, change, choose, delete and read the offers of an article and move one to another article,
+//! add, change, choose, delete and read the offers of an article and move one to another article
+//! or preview that move,
 //! that merge an article into another and preview that merge, that add, correct, remove and read
 //! the prices of an offer, that read the unit prices of the articles today at the venue, and that
 //! read the supplier report since a day and the purchases of one supplier, each write with its
@@ -93,7 +94,11 @@ pub use application::merge_articles::{
     MergeArticlesPorts, MergeArticlesRequest, PreviewArticleMergeRequest, merge_articles,
     preview_article_merge, read_articles_to_merge,
 };
-pub use application::move_offer::{MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, move_offer};
+pub use application::move_offer::{
+    ArticleOfAMove, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, OfferMove,
+    OfferMoveReading, OfferToMove, PreviewOfferMoveRequest, move_offer, preview_offer_move,
+    read_offer_to_move,
+};
 pub use application::offer_ports::{
     OfferFault, OfferOfArticle, OfferReading, OfferRepository, PreferredOfferOfArticle,
     in_the_order_shown,

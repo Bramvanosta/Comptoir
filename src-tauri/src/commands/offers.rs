@@ -486,7 +486,7 @@ fn offer_of(
     }
 }
 
-fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
+pub(super) fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
     let Offer {
         id,
         supplier,

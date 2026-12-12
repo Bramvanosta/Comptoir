@@ -7,9 +7,9 @@
 
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
-    Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day, shown_amount,
-    shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
-    shown_with_its_noun,
+    Amount, BEFORE_A_COLON, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day,
+    shown_amount, shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity,
+    shown_quantity_value, shown_with_its_noun,
 };
 use comptoir_profitability::{
     APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
@@ -34,7 +34,6 @@ const UNNAMED: &str = "sans nom";
 // What joins the parts of a detail. French puts a narrow space that never breaks before a colon
 // and inside quotation marks.
 const BETWEEN_FIELDS: &str = ", ";
-const BEFORE_A_COLON: &str = "\u{202F}:";
 const BECOMES: &str = "devient";
 const NOTHING: &str = "rien";
 
@@ -89,6 +88,10 @@ enum Shape {
     /// The appliance of a step: its name without an appliance as it is written, or the appliance
     /// of the venue its identifier names (`applianceId`), by its name at the entry.
     ApplianceOfAStep,
+    /// The article an offer or a component is on (`articleId`), by the name the article its
+    /// identifier names had at the entry: said only by an entry that changes it, an offer moved or
+    /// a component pointed at another article (CPT-15.11), `Beurre doux 82 % devient Beurre doux`.
+    ArticleOfAnEntry,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -160,6 +163,7 @@ static KINDS: [Kind; 19] = [
         kind: OFFER_OBJECT_KIND,
         said: JournalSaid::Offer,
         fields: &[
+            labelled("articleId", Shape::ArticleOfAnEntry, "Article"),
             labelled("packSize", Shape::Quantity, "Conditionnement"),
             labelled("packName", Shape::Text, "Nom du conditionnement"),
             labelled("isPreferred", Shape::YesOrNo, "Retenue"),
@@ -210,6 +214,7 @@ static KINDS: [Kind; 19] = [
         kind: COMPONENT_OBJECT_KIND,
         said: JournalSaid::Component,
         fields: &[
+            labelled("articleId", Shape::ArticleOfAnEntry, "Article"),
             unlabelled("quantity", Shape::Quantity),
             labelled("loss", Shape::Percent, "Perte"),
             NOTE,
@@ -528,6 +533,8 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
             }
             .to_string(),
         ),
+        // Said by its name, which the objects of the entry hold (`article_of_an_entry_said`).
+        Shape::ArticleOfAnEntry => None,
         Shape::Text
         | Shape::ApplianceOfAStep
         | Shape::Quoted
@@ -632,6 +639,32 @@ fn appliance_of_a_step_said(
     }
 }
 
+/// The article an entry moved an offer or pointed a component from and to, each by the name it
+/// had at the entry, `sans nom` for one no entry named: `Beurre doux 82 % devient Beurre doux`;
+/// nothing for an entry that creates or deletes the object, whose sentence names its article, nor
+/// for one that writes the same article before and after.
+fn article_of_an_entry_said(
+    field: &FieldChange,
+    action: ChangeAction,
+    names: &[ObjectName],
+) -> Option<String> {
+    if action != ChangeAction::Changed || field.before() == field.after() {
+        return None;
+    }
+    let named =
+        |value: Option<&Value>| match value {
+            Some(Value::String(id)) => Some(said_name(names.iter().find(|named| {
+                named.kind == ARTICLE_OBJECT_KIND && named.id.eq_ignore_ascii_case(id)
+            }))),
+            _ => None,
+        };
+    Some(format!(
+        "{} {BECOMES} {}",
+        named(field.before())?,
+        named(field.after())?
+    ))
+}
+
 /// What comes before the fields: a step by its place, a price by its supplier, a line of a recipe
 /// changed by what it is.
 fn heading_of(
@@ -650,7 +683,15 @@ fn heading_of(
             Some(format!("\u{C9}tape {}", place.as_i64()?))
         }
         JournalSaid::PurchasePrice => Some(names.supplier.clone()),
-        JournalSaid::Component if action == ChangeAction::Changed => Some(names.component.clone()),
+        // A component pointed at another article is said by its line `Article`, which names both:
+        // no heading of the article it now names before it.
+        JournalSaid::Component
+            if action == ChangeAction::Changed
+                && !told(fields, "articleId")
+                    .is_some_and(|article| article.before() != article.after()) =>
+        {
+            Some(names.component.clone())
+        }
         _ => None,
     }
 }
@@ -692,6 +733,8 @@ pub fn detail_shown(
             let field = told(fields, said.name)?;
             let value = if said.shape == Shape::ApplianceOfAStep {
                 appliance_of_a_step_said(field, fields, action, object_names)?
+            } else if said.shape == Shape::ArticleOfAnEntry {
+                article_of_an_entry_said(field, action, object_names)?
             } else {
                 values_said(said, field, action, fields)?
             };

@@ -2400,3 +2400,154 @@ async fn cpt_15_9_ac5_the_commands_of_the_comparison_of_offers_asked_over_the_lo
         ]
     );
 }
+
+/// CPT-15.11 AC5: the move of an offer, the merge of two articles and their previews asked over the
+/// loopback answer as their operations do, a refusal with the same kind, message and data.
+#[tokio::test]
+async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_lib::commands::{
+        ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
+        preview_article_merge_inner, preview_offer_move_inner,
+    };
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let mut suppliers = Vec::new();
+    for name in ["Laiterie exemple", "Grossiste exemple"] {
+        let created = invoke(
+            address,
+            "create_supplier",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        suppliers.push(created.json()["id"].clone());
+    }
+    let butter_82 = invoke(
+        address,
+        "create_article",
+        &json!({ "creation": {
+            "name": "Beurre doux 82 % exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": suppliers[0],
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let carton = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": butter_82, "addition": {
+            "supplierId": suppliers[1],
+            "packSize": { "value": "10", "unit": "kilogram" },
+            "packName": "carton",
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": carton, "addition": { "date": "2026-10-20", "amount": "89,00" } }),
+    )
+    .await;
+    let butter = invoke(
+        address,
+        "create_article",
+        &json!({ "creation": { "name": "Beurre doux exemple", "type": "ingredient", "unit": "gram" } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let as_uuid = |value: &Value| {
+        uuid::Uuid::parse_str(value.as_str().expect("an identifier")).expect("an identifier")
+    };
+    let move_of = |article: &Value| OfferMoveAsked {
+        offer_id: as_uuid(&carton),
+        article_id: as_uuid(article),
+        variant_id: None,
+    };
+    let move_asked =
+        |article: &Value| json!({ "offerId": carton, "articleId": article, "variantId": null });
+    let merge_of = |merged: &Value| ArticleMergeAsked {
+        kept_article_id: as_uuid(&butter_82),
+        merged_article_id: as_uuid(merged),
+        preferred_offer_id: None,
+    };
+    let merge_asked = |merged: &Value| json!({ "keptArticleId": butter_82, "mergedArticleId": merged, "preferredOfferId": null });
+    let labour = ShownOn::kept_in(folder.path()).labour;
+    let previewed_move = async |article: &Value| {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        as_json(
+            preview_offer_move_inner(&ports, purchasing.uses_reading, move_of(article), labour)
+                .await,
+        )
+    };
+
+    let move_previewed = invoke(address, "preview_offer_move", &move_asked(&butter)).await;
+    let move_previewed_read = previewed_move(&butter).await;
+    let same_previewed = invoke(address, "preview_offer_move", &move_asked(&butter_82)).await;
+    let same_previewed_read = previewed_move(&butter_82).await;
+    let same_moved = invoke(address, "move_offer", &move_asked(&butter_82)).await;
+    let same_moved_read =
+        as_json(move_offer_inner(&shell.purchasing.ports().await, move_of(&butter_82)).await);
+    let moved = invoke(address, "move_offer", &move_asked(&butter)).await;
+    let offers_read = as_json(
+        list_offers_of_article_inner(&shell.purchasing.ports().await, as_uuid(&butter)).await,
+    );
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let merge_previewed = invoke(address, "preview_article_merge", &merge_asked(&butter)).await;
+    let merge_previewed_read =
+        as_json(preview_article_merge_inner(&purchasing, &costs, merge_of(&butter), labour).await);
+    let same_merge_previewed =
+        invoke(address, "preview_article_merge", &merge_asked(&butter_82)).await;
+    let same_merge_previewed_read = as_json(
+        preview_article_merge_inner(&purchasing, &costs, merge_of(&butter_82), labour).await,
+    );
+    let same_merged = invoke(address, "merge_articles", &merge_asked(&butter_82)).await;
+    let same_merged_read =
+        as_json(merge_articles_inner(&purchasing, &costs, merge_of(&butter_82), labour).await);
+    let merged = invoke(address, "merge_articles", &merge_asked(&butter)).await;
+
+    assert_eq!(
+        [&move_previewed, &moved, &merge_previewed, &merged].map(|answer| answer.status),
+        [200; 4]
+    );
+    assert_eq!(move_previewed.json(), move_previewed_read);
+    assert_eq!(move_previewed.json()["becomesPreferred"], json!(true));
+    assert_eq!(moved.json(), offers_read["offers"][0]);
+    assert_eq!(merge_previewed.json(), merge_previewed_read);
+    assert_eq!(merged.json(), merge_previewed_read);
+    let refusals = [
+        &same_previewed,
+        &same_moved,
+        &same_merge_previewed,
+        &same_merged,
+    ]
+    .map(|answer| (answer.status, answer.json()["kind"].clone()));
+    let same_article = (422, json!("same_article"));
+    assert_eq!(refusals, [(); 4].map(|()| same_article.clone()));
+    assert_eq!(
+        [
+            same_previewed.json(),
+            same_moved.json(),
+            same_merge_previewed.json(),
+            same_merged.json()
+        ],
+        [
+            same_previewed_read,
+            same_moved_read,
+            same_merge_previewed_read,
+            same_merged_read
+        ]
+    );
+}

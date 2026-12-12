@@ -44,6 +44,12 @@ pub enum ObjectNaming {
     /// may change: a step, by its recipe, then by its appliance after and before. Each object
     /// referred to is named as it was at the entry; one referred to by no value is left out.
     TheObjectsItRefersToThenBeforeAndAfter(&'static [Reference], &'static [Reference]),
+    /// The object has none and is named by the objects its fields refer to, then by each object
+    /// one of those fields referred to just before the entry when the entry changed it: an offer
+    /// moved, by its article and its supplier, then by the article it left; a component pointed at
+    /// another article, by its recipe and its article, then by the article it named before. An
+    /// entry that changes no reference is named as `TheObjectsItRefersTo` names it.
+    TheObjectsItRefersToThenThoseItLeft(&'static [Reference]),
 }
 
 impl ObjectNaming {
@@ -51,7 +57,8 @@ impl ObjectNaming {
     pub(crate) fn fields(&self) -> Vec<&'static str> {
         match self {
             Self::ItsField(field) => vec![field],
-            Self::TheObjectsItRefersTo(references) => {
+            Self::TheObjectsItRefersTo(references)
+            | Self::TheObjectsItRefersToThenThoseItLeft(references) => {
                 references.iter().map(|reference| reference.field).collect()
             }
             Self::TheObjectsItRefersToThenOfAToldKind(references, told) => references
@@ -70,7 +77,8 @@ impl ObjectNaming {
     /// The fields whose values just before the entry name an object of the kind too.
     pub(crate) fn fields_before(&self) -> Vec<&'static str> {
         match self {
-            Self::TheObjectsItRefersToThenBeforeAndAfter(_, changing) => {
+            Self::TheObjectsItRefersToThenBeforeAndAfter(_, changing)
+            | Self::TheObjectsItRefersToThenThoseItLeft(changing) => {
                 changing.iter().map(|reference| reference.field).collect()
             }
             Self::ItsField(_)

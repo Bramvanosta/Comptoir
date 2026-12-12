@@ -172,7 +172,7 @@ fn changed(costs: &CostsAtAnotherPrice) -> Vec<&RecipeAtAnotherPrice> {
 }
 
 /// A cost per unit, after `au moins` when it misses something: `3,73 €`.
-fn per_unit_shown(total: &FullCostTotal) -> String {
+pub(super) fn per_unit_shown(total: &FullCostTotal) -> String {
     at_least(
         shown_unit_price_amount(total.per_unit.amount()),
         !total.is_complete(),

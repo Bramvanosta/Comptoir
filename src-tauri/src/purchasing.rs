@@ -19,8 +19,9 @@ use comptoir_kernel::{Clock, IdGenerator, StationTime};
 use comptoir_purchasing::{
     ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading, ArticleRepository,
     ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, OfferCounts, OfferId,
-    OfferReading, OfferRepository, PurchasePriceReading, PurchasePriceRepository, SupplierReading,
-    SupplierRepository, SupplierUses, VariantId, read_articles_to_merge,
+    OfferMoveReading, OfferReading, OfferRepository, OfferToMove, PurchasePriceReading,
+    PurchasePriceRepository, SupplierReading, SupplierRepository, SupplierUses, VariantId,
+    read_articles_to_merge, read_offer_to_move,
 };
 use comptoir_recipes::{NamedRecipe, RecipeRepository, point_components_at_article};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
@@ -235,6 +236,26 @@ impl ArticleMergeReading for WhereAnArticleIsUsed {
         let ports = (&WhatUsesAnArticle, &SalesOfProfitability);
         self.reads
             .read(async |stores| read_articles_to_merge(stores, ports, merged_id, kept_id).await)
+            .await
+    }
+}
+
+/// What a move of an offer is judged by on SQLite, read outside any write unit for its preview:
+/// `read_offer_to_move` through the stores of one read transaction, with what tells the recipes
+/// pinned on an offer (`WhatUsesAnArticle`), as the unit of the move reads them, so that the
+/// preview takes no lock of writing.
+impl OfferMoveReading for WhereAnArticleIsUsed {
+    type Error = SqliteFailure;
+
+    async fn offer_to_move(
+        &self,
+        offer_id: OfferId,
+        article_id: ArticleId,
+    ) -> Result<OfferToMove, SqliteFailure> {
+        self.reads
+            .read(async |stores| {
+                read_offer_to_move(stores, &WhatUsesAnArticle, offer_id, article_id).await
+            })
             .await
     }
 }

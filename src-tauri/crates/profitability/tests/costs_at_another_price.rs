@@ -9,10 +9,10 @@ use comptoir_example_data::{example_data, offer_id, recipe_id};
 use comptoir_kernel::{Unit, UnitPrice, shown_percent};
 use comptoir_profitability::testing::a_venue;
 use comptoir_profitability::{
-    ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsToCompare, Labour,
-    MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, OfferId, PricesToChange, Product,
-    RecipeId, SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
-    recipes_reaching,
+    ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome,
+    CostsToCompare, Labour, MarginAtAnotherPrice, MarginChange, NoUnitPriceReason,
+    OfferAtAnotherPrice, OfferId, PricesToChange, Product, RecipeId, SalesToCost,
+    SideOfThePricesGiven, articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
 
 use support::channel_cost_cases::{
@@ -21,7 +21,7 @@ use support::channel_cost_cases::{
 use support::example_set::{example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set};
 use support::full_cost_cases::shown;
 use support::price_change_cases::{assert_costs_as_the_case_writes, price_change_case};
-use support::{an_article_to_cost, euros, id, per_kilogram, unit_price};
+use support::{an_article_to_cost, conversion, euros, id, per_kilogram, unit_price};
 
 const CARTON_MADE_PREFERRED: &str = "The butter at the unit price of Grossiste exemple's carton";
 const LAST_CHANGE_AT_LAITERIE: &str = "The butter's last change at Laiterie exemple";
@@ -341,5 +341,211 @@ fn an_offer_preferred_nowhere_at_another_price_changes_its_offer_alone() {
         offer.price,
         Ok(per_kg(100)),
         "what a line pinned on it costs"
+    );
+}
+
+/// CPT-15.11: an offer moved to an article without offers, its preferred offer there, prices it;
+/// the article it leaves, of which it was the only offer, has none left.
+#[test]
+fn an_offer_moved_prices_the_article_it_goes_to_and_leaves_the_one_it_leaves_without_it() {
+    let (from, to, offer) = (id(0x71), id(0x72), id(0x73));
+    let price = per_kg(890);
+    let mut leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Beurre exemple")
+        .priced_at(price.clone())
+        .with_offer(offer, Ok(price))
+        .build();
+    leaving.offers[0].is_preferred = true;
+    let gaining = an_article_to_cost()
+        .with_id(to)
+        .named("Beurre doux")
+        .not_priced(NoUnitPriceReason::NoOffer)
+        .build();
+    let mut moved = leaving.offers[0].clone();
+    moved.price = Ok(per_kg(445));
+    let prices = PricesToChange::OfferMoved {
+        offer: moved.clone(),
+        to: ArticleId::from(to),
+    };
+
+    let at_another_price = articles_at_another_price(&[leaving, gaining], &prices)
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+
+    let [left, gained] = at_another_price.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(left.price, Err(NoUnitPriceReason::NoOffer));
+    assert_eq!(left.offers, []);
+    assert_eq!(gained.price, Ok(per_kg(445)));
+    assert_eq!(gained.offers, [moved]);
+    assert_eq!(
+        at_another_price.changed,
+        [ArticleId::from(from), ArticleId::from(to)]
+    );
+    assert_eq!(at_another_price.side, SideOfThePricesGiven::After);
+}
+
+/// CPT-15.11: an offer of a variant, the preferred offer of its article and of its variant, moved
+/// to the variant of an article without offers: the variant it leaves and its article have no
+/// price left; the variant it goes to and its article are priced at it, the article converting as
+/// that variant does, with its own weight of a piece.
+#[test]
+fn an_offer_moved_onto_a_variant_prices_it_and_its_article_which_converts_as_the_variant() {
+    use comptoir_kernel::Quantity;
+    let (from, to, offer) = (id(0x81), id(0x82), id(0x83));
+    let (white, large) = (id(0x84), id(0x85));
+    let price = per_kg(900);
+    let mut leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Sucre exemple")
+        .priced_at(price.clone())
+        .with_variant(white, "Blanc", Ok(price.clone()), [])
+        .with_offer_of_variant(offer, white, Ok(price))
+        .build();
+    leaving.offers[0].is_preferred = true;
+    leaving.offers[0].is_preferred_in_variant = true;
+    let a_piece = conversion(Quantity::of(1, Unit::Piece), Quantity::of(60, Unit::Gram));
+    let gaining = an_article_to_cost()
+        .with_id(to)
+        .named("\u{152}uf exemple")
+        .not_priced(NoUnitPriceReason::NoOffer)
+        .with_variant(
+            large,
+            "Calibre L",
+            Err(NoUnitPriceReason::NoOffer),
+            [a_piece.clone()],
+        )
+        .build();
+    let mut moved = leaving.offers[0].clone();
+    moved.variant_id = Some(large.into());
+    let prices = PricesToChange::OfferMoved {
+        offer: moved.clone(),
+        to: ArticleId::from(to),
+    };
+
+    let at_another_price = articles_at_another_price(&[leaving, gaining], &prices)
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+
+    let [left, gained] = at_another_price.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(
+        (&left.price, &left.variants[0].price),
+        (
+            &Err(NoUnitPriceReason::NoOffer),
+            &Err(NoUnitPriceReason::NoOffer)
+        )
+    );
+    assert_eq!(
+        (
+            &gained.price,
+            &gained.variants[0].price,
+            &gained.conversions
+        ),
+        (&moved.price, &moved.price, &vec![a_piece])
+    );
+}
+
+/// CPT-15.11: an offer moved to an article the articles to cost do not hold is refused as
+/// `UnknownArticle`, naming it.
+#[test]
+fn an_offer_moved_to_an_article_not_given_is_refused_as_unknown() {
+    let (from, to, offer) = (id(0x91), id(0x92), id(0x93));
+    let leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Beurre exemple")
+        .priced_at(per_kg(890))
+        .with_offer(offer, Ok(per_kg(890)))
+        .build();
+    let prices = PricesToChange::OfferMoved {
+        offer: leaving.offers[0].clone(),
+        to: ArticleId::from(to),
+    };
+
+    let refused = articles_at_another_price(&[leaving], &prices).expect_err("refused");
+
+    assert_eq!(
+        (refused.outcome, refused.message),
+        (
+            CostsAtAnotherPriceOutcome::UnknownArticle,
+            comptoir_profitability::unknown_article_to_cost_message(ArticleId::from(to)),
+        )
+    );
+}
+
+/// CPT-15.11: an article merged into the one kept costs as the article kept, which takes its
+/// offers beside its own and is priced at the offer chosen; none chosen, neither has a price.
+#[test]
+fn an_article_merged_costs_as_the_article_kept_priced_at_the_offer_chosen() {
+    let (merged, kept, of_the_merged, of_the_kept) = (id(0xa1), id(0xa2), id(0xa3), id(0xa4));
+    let mut merging = an_article_to_cost()
+        .with_id(merged)
+        .named("Beurre doux")
+        .priced_at(per_kg(445))
+        .with_offer(of_the_merged, Ok(per_kg(445)))
+        .build();
+    merging.offers[0].is_preferred = true;
+    let mut keeping = an_article_to_cost()
+        .with_id(kept)
+        .named("Beurre doux 82 %")
+        .priced_at(per_kg(890))
+        .with_offer(of_the_kept, Ok(per_kg(890)))
+        .build();
+    keeping.offers[0].is_preferred = true;
+    let merge = |preferred_offer: Option<uuid::Uuid>| PricesToChange::ArticlesMerged {
+        merged: ArticleId::from(merged),
+        kept: ArticleId::from(kept),
+        preferred_offer: preferred_offer.map(OfferId::from),
+    };
+    let articles = [merging, keeping];
+
+    let chosen = articles_at_another_price(&articles, &merge(Some(of_the_merged)))
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let none = articles_at_another_price(&articles, &merge(None))
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let unknown = PricesToChange::ArticlesMerged {
+        merged: ArticleId::from(id(0xa5)),
+        kept: ArticleId::from(kept),
+        preferred_offer: None,
+    };
+
+    let [as_kept, kept_after] = chosen.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(
+        (as_kept.id, &as_kept.name, &as_kept.price, &kept_after.price),
+        (
+            ArticleId::from(merged),
+            &"Beurre doux 82 %".to_string(),
+            &Ok(per_kg(445)),
+            &Ok(per_kg(445))
+        )
+    );
+    let preferred: Vec<(OfferId, bool)> = kept_after
+        .offers
+        .iter()
+        .map(|offer| (offer.id, offer.is_preferred))
+        .collect();
+    assert_eq!(
+        preferred,
+        [
+            (OfferId::from(of_the_kept), false),
+            (OfferId::from(of_the_merged), true)
+        ]
+    );
+    assert_eq!(as_kept.offers, kept_after.offers);
+    assert_eq!(
+        chosen.changed,
+        [ArticleId::from(merged), ArticleId::from(kept)]
+    );
+    assert!(
+        none.articles
+            .iter()
+            .all(|article| article.price == Err(NoUnitPriceReason::NoOffer))
+    );
+    assert_eq!(
+        articles_at_another_price(&articles, &unknown).map_err(|refusal| refusal.outcome),
+        Err(CostsAtAnotherPriceOutcome::UnknownArticle)
     );
 }

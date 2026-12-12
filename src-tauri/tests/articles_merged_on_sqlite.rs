@@ -30,8 +30,9 @@ use comptoir_purchasing::{
     ArticleComponents, ArticleId, ArticleMerge, ArticleMergeField, ArticleReading,
     ArticleRepository, ArticleUse, ArticleUses, MergeArticlesOutcome, MergeArticlesPorts,
     MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, NamedChannel, Offer,
-    OfferId, OfferReading, OfferRepository, PreviewArticleMergeRequest, PurchasePriceReading,
-    SupplierRepository, VariantId, merge_articles, move_offer, preview_article_merge,
+    OfferId, OfferReading, OfferRepository, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
+    PurchasePriceReading, SupplierRepository, VariantId, merge_articles, move_offer,
+    preview_article_merge, preview_offer_move,
 };
 use comptoir_recipes::testing::a_recipe;
 use comptoir_recipes::{
@@ -724,4 +725,61 @@ async fn the_preview_of_a_merge_reads_outside_any_unit_what_the_merge_does() {
     assert_eq!(preview_alone, merge);
     assert_eq!(preview_meanwhile, merge);
     assert!(!set.article_kept(beurre_doux).await);
+}
+
+/// CPT-15.11: the preview of a move on SQLite reads what the move reads, outside any unit: while
+/// the unit of the move of the carton onto "Beurre doux" holds the lock of writing, its work done
+/// and not yet committed, the preview does not wait for it, reads the carton still on "Beurre doux
+/// 82 %" and answers what the move then does; it keeps nothing and journals nothing.
+#[tokio::test]
+async fn the_preview_of_a_move_reads_outside_any_unit_what_the_move_does() {
+    let set = LoadedSet::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let request = PreviewOfferMoveRequest {
+        offer_id: the_carton(),
+        article_id: beurre_doux,
+        variant_id: None,
+    };
+    let previewing = async || {
+        let ports = set.purchasing.ports().await;
+        let previewed = preview_offer_move(ports.uses_reading, request.clone()).await;
+        previewed.expect("the read").expect("the preview")
+    };
+    let entries_before = set.entries().await;
+    let preview_alone = previewing().await;
+    assert_eq!(set.entries().await, entries_before);
+
+    let (has_worked, move_has_worked) = oneshot::channel();
+    let (preview_ends, preview_ended) = oneshot::channel();
+    let ports = set.purchasing.ports().await;
+    let waiting = WaitingForThePreview {
+        unit: ports.unit,
+        has_worked: Mutex::new(Some(has_worked)),
+        preview_ended: Mutex::new(Some(preview_ended)),
+    };
+    let moving = move_offer(
+        MoveOfferPorts {
+            writes: &waiting,
+            pins: ports.uses,
+        },
+        MoveOfferRequest {
+            offer_id: the_carton(),
+            article_id: beurre_doux,
+            variant_id: None,
+            actor: Actor::Person,
+        },
+    );
+    let previewing_meanwhile = async {
+        move_has_worked.await.expect("the move has worked");
+        let previewed = tokio::time::timeout(A_PREVIEW_THAT_WAITS, previewing()).await;
+        let _ = preview_ends.send(());
+        previewed.expect("the preview did not wait for the lock of writing")
+    };
+    let (moved, preview_meanwhile) = tokio::join!(moving, previewing_meanwhile);
+
+    let moved = moved.expect("the unit").expect("the move");
+    assert_eq!(preview_alone.offer, moved);
+    assert_eq!(preview_meanwhile, preview_alone);
+    assert_eq!(preview_meanwhile.from.id(), beurre_82());
+    assert_eq!(set.article_of_offer(the_carton()).await, Some(beurre_doux));
 }

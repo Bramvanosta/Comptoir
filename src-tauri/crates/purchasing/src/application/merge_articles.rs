@@ -9,7 +9,7 @@ use super::article_ports::{
 use super::article_writes::{JOURNALED_ARTICLE, unknown_article_message};
 use super::component_ports::ArticleComponents;
 use super::offer_ports::OfferRepository;
-use super::offer_writes::write_with_their_entries;
+use super::offer_writes::{article_for_change_with_its_offers, write_with_their_entries};
 use super::sale_ports::ArticleSales;
 use crate::domain::article::{Article, ArticleField, ArticleId};
 use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
@@ -206,11 +206,10 @@ where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
     A: ArticleUses<S, Error = E>,
 {
-    let Some(article) = stores.find_article_for_change(id).await? else {
+    let Some((article, offers, variants)) = article_for_change_with_its_offers(stores, id).await?
+    else {
         return Ok(None);
     };
-    let offers = stores.list_offers_of_article(id).await?;
-    let variants = stores.list_variants_of_article(id).await?;
     let uses_as_an_ingredient = uses.uses_as_an_ingredient(stores, id).await?;
     Ok(Some(ArticleToMerge {
         article,

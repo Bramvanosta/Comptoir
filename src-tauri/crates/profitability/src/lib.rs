@@ -188,7 +188,7 @@ pub use domain::costs_at_another_price::{
     ArticlesAtAnotherPrice, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsToCompare,
     MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, PricesToChange, RecipeAtAnotherPrice,
     SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
-    recipes_reaching, unknown_offer_to_cost_message,
+    recipes_reaching, unknown_article_to_cost_message, unknown_offer_to_cost_message,
 };
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,

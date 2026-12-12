@@ -16,10 +16,13 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange, ObjectChange,
 };
 use comptoir_kernel::{Dimension, Quantity, Refusal, Unit};
-use comptoir_purchasing::testing::{InMemoryArticleUses, InMemoryPurchasing, an_article, an_offer};
+use comptoir_purchasing::testing::{
+    InMemoryArticleUses, InMemoryOfferMoveReading, InMemoryPurchasing, an_article, an_offer,
+};
 use comptoir_purchasing::{
     ArticleId, ArticleUse, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, Offer, OfferField,
-    OfferId, OfferReading, PurchasePrice, PurchasePriceReading, move_offer,
+    OfferId, OfferMove, OfferReading, PreviewOfferMoveRequest, PurchasePrice, PurchasePriceReading,
+    move_offer, preview_offer_move,
 };
 use serde_json::json;
 use support::the_example_data;
@@ -347,4 +350,67 @@ fn names_the_field_of_each_refusal_the_article_it_is_moved_to_or_its_variant() {
         Some(OfferField::IsPreferred)
     );
     assert_eq!(MoveOfferOutcome::UnknownOffer.field(), None);
+}
+
+impl Given {
+    fn previewing(
+        &self,
+        offer_id: OfferId,
+        article_id: ArticleId,
+    ) -> Result<OfferMove, Refusal<MoveOfferOutcome>> {
+        let reading = InMemoryOfferMoveReading {
+            unit: self.unit.clone(),
+            pins: self.pins.clone(),
+        };
+        let request = PreviewOfferMoveRequest {
+            offer_id,
+            article_id,
+            variant_id: None,
+        };
+        at_once(preview_offer_move(&reading, request)).unwrap_or_else(|e| panic!("the read: {e}"))
+    }
+}
+
+/// CPT-15.11: the preview of a move answers what the move then does, and writes nothing.
+#[test]
+fn the_preview_of_a_move_answers_what_the_move_does_and_writes_nothing() {
+    let given = Given::new();
+
+    let previewed = given.previewing(the_carton(), beurre_doux());
+
+    let previewed = previewed.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_nothing_kept(&given);
+    assert_eq!(previewed.from.id(), beurre_82());
+    assert_eq!(previewed.to.id(), beurre_doux());
+    assert_eq!(
+        previewed.preferred_kept.map(|offer| offer.id()),
+        Some(the_plaque())
+    );
+    let moved = given.moving(the_carton(), beurre_doux());
+    assert_eq!(Ok(previewed.offer), moved);
+}
+
+/// CPT-15.11: a preview the move would refuse is refused as the move is.
+#[test]
+fn the_preview_of_a_move_is_refused_as_the_move_is() {
+    let given = Given::new();
+    let pinned = Given::new().pinning_the_carton_on_the_tart();
+    let unknown = id(0xb9);
+
+    let cases = [
+        (&given, the_carton(), beurre_en_portions()),
+        (&given, the_plaque(), beurre_doux()),
+        (&pinned, the_carton(), beurre_doux()),
+        (&given, the_carton(), beurre_82()),
+        (&given, unknown.into(), beurre_doux()),
+        (&given, the_carton(), unknown.into()),
+    ];
+
+    for (on, offer, article) in cases {
+        let previewed = on.previewing(offer, article).map(|_| ());
+        let refused = previewed.expect_err("a refusal");
+        assert_eq!(Err(refused), on.moving(offer, article).map(|_| ()));
+    }
+    assert_nothing_kept(&given);
+    assert_nothing_kept(&pinned);
 }
