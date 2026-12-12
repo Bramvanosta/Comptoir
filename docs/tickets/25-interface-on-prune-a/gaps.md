@@ -992,3 +992,19 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 follows.
 - Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
 - Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+## CPT-15.15, the journeys of the supplier report
+
+### G-15.15-1
+- Ticket: CPT-15.15
+- Gap: On the example data the venue has no name: the sidebar shows no "Pâtisserie exemple" under "Comptoir" on the screens the journeys cross.
+- Followed: As G-14.10-1 follows: the loader of the example data writes the settings of the venue but not the set's name.
+- Mockup: ../15-supplier-report/assets/15.15/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/supplier-report-journey-light-1280.png
+
+### G-15.15-2
+- Ticket: CPT-15.15
+- Gap: In the application at 1280, the comparison of the butter's offers cuts Grossiste exemple's "Livraison le mardi et le vendredi" with an ellipsis, where the mockup writes it whole: the column "Offre" takes the width of "carton de 10 kg à 89,00 €", longer than the mockup's "89,00 € le carton" (G-15.1-1), and the fonts of macOS are wider than those of the container of the component tests.
+- Followed: The day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name of a table is the column that gives up its width, its subtitle cut with the ellipsis Prune A's row text has, rather than the day breaking before its month or the table growing past its column. The shorter detail of a pack waits for its gender (G-25.20-3).
+- Mockup: ../15-supplier-report/assets/15.15/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/article-offers-compared-journey-light-1280.png

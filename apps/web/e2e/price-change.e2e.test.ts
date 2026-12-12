@@ -112,21 +112,73 @@ const whatTheChangeDid = (page: Page) =>
     .getByRole("region", { name: "Inspecteur de l'article" })
     .getByRole("region", { name: /^Ce que la (hausse|baisse) a changé/u });
 
-test("CPT-15.2 AC2: a price of 11,00 € added to the butter's plaque on the set's today from the inspector reads what the change did again, five sentences, the tart on Salon de thé going under its target", async ({
+/** A sub-entry of the sidebar, by its name. */
+const subEntry = (page: Page, name: string) =>
+  page
+    .getByRole("navigation")
+    .getByRole("link")
+    .filter({ has: page.getByText(name, { exact: true }) });
+
+// What follows the price (CPT-15.15): 11,00 € added to the butter's plaque from Articles on the
+// set's today reads what the rise did to each recipe and margin in the inspector, the tart on
+// Salon de thé going from 40,3 % to 39,6 %, under its target; and the report, since 1 September,
+// shows the butter at 11,00 € / kg, 22,9 % above the price it had then. Every figure and
+// sentence the journey reads is the core's.
+
+test("CPT-15.2 AC2, CPT-15.15 AC1 and AC3: a price of 11,00 € added to the butter's plaque on the set's today from Articles reads what the change did again, five sentences, the tart on Salon de thé going under its target, and the report shows the butter among the prices changed at 11,00 € / kg and +22,9 %, every screen accessible and kept", async ({
   page,
   exampleStation,
 }) => {
-  await page.goto(exampleStation.address("/achats/articles/20000000-0000-4000-8000-000000000002"));
+  await page.goto(exampleStation.address("/achats"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
+  await page
+    .getByRole("table", { name: "Articles" })
+    .getByRole("row")
+    .filter({ has: page.getByText(BUTTER, { exact: true }) })
+    .click();
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
+  await expect(prices(page)).toContainText("Laiterie exemple");
+  await expect(prices(page)).toContainText(/plaque de 1 kg à 9,40\s€ HT/u);
   await expect(whatTheChangeDid(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
   await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(4);
+  await checkAndKeepScreen(page, { screen: "articles", state: "butter-selected-journey" });
 
+  await expect(prices(page).getByLabel("À partir du", { exact: true })).toHaveValue("30 nov. 2026");
   await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
   await prices(page).getByRole("button", { name: "Enregistrer" }).click();
 
+  await expect(page.getByRole("status").filter({ hasText: "11,00" })).toHaveText(
+    "Le prix de 11,00 € du 30 nov. 2026 est enregistré.",
+  );
   await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(5);
   await expect(whatTheChangeDid(page).locator(".ui-callout")).toContainText(
     "Tartelette citron meringuée passe de 40,3 % à 39,6 % sur Salon de thé, sous l'objectif de 40 %.",
   );
-  await checkAndKeepScreen(page, { screen: "articles-list", state: "price-change-journey" });
+  // The section shows on the screen kept, as in `Article-hausse`, under the prices of the offer.
+  await whatTheChangeDid(page).scrollIntoViewIfNeeded();
+  await checkAndKeepScreen(page, { screen: "articles", state: "price-rise-journey" });
+
+  await subEntry(page, "Rapport").click();
+  await expect(page).toHaveURL(/\/achats\/rapport$/u);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
+    "Rapport fournisseur",
+  );
+  const butter = page
+    .getByRole("main")
+    .getByRole("table", { name: "Prix changés" })
+    .locator("tbody tr")
+    .filter({ hasText: BUTTER });
+  await expect(butter).toContainText("Laiterie exemple");
+  await expect(butter.locator(".ui-cell-price")).toContainText(/^11,00\s€\s*\/\s*kg/u);
+  await expect(butter.locator(".ui-cell-figure")).toHaveText(/^\+22,9\s%$/u);
+  await checkAndKeepScreen(page, { screen: "supplier-report", state: "price-rise-journey" });
+
+  for (const file of [
+    "articles-butter-selected-journey",
+    "articles-price-rise-journey",
+    "supplier-report-price-rise-journey",
+  ]) {
+    const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-1280.png`);
+    expect(widthOfPng(screenshot), `${file}-light-1280.png`).toBe(1280);
+  }
 });
