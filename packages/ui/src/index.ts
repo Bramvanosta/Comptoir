@@ -245,6 +245,7 @@ export {
   ColumnAlign,
   FigureCell,
   NameCell,
+  OfferCell,
   PriceCell,
   Table,
   type TableColumn,

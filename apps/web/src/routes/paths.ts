@@ -15,6 +15,8 @@ export const Path = {
   Purchasing: "/achats",
   /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */
   Suppliers: "/achats/fournisseurs",
+  /** Rapport (CPT-15.3), the supplier report, the third sub-entry of Achats. */
+  SupplierReport: "/achats/rapport",
   /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
   /**

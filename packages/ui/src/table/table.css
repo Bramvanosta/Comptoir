@@ -80,6 +80,11 @@
   margin-left: var(--space-12);
 }
 
+/* An offer, its name lighter than the name of a row. */
+.ui-cell-offer > b {
+  font-weight: 500;
+}
+
 .ui-cell-price > b {
   font-variant-numeric: tabular-nums;
 }

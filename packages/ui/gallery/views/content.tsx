@@ -43,6 +43,7 @@ import {
   ListRow,
   MilkIcon,
   NameCell,
+  OfferCell,
   PackageIcon,
   Popover,
   PriceCell,
@@ -278,6 +279,47 @@ const marginRows = [
       <TextCell key="vat" text="5,5 %" isMuted />,
       <TextCell key="packaging" text="aucun" isMuted />,
       <FigureCell key="rate" figure="56,0 %" />,
+    ],
+  },
+];
+
+const CHANGED_COLUMNS = [
+  { label: "Article" },
+  { label: "Fournisseur" },
+  { label: "Offre" },
+] as const;
+
+/** An offer named alone, as the prices changed name their supplier; and an offer with its detail. */
+const offerCellRows = [
+  {
+    id: "alone",
+    cells: [
+      <NameCell key="name" badge={BUTTER} title="Beurre doux" subtitle="plaque de 1 kg" />,
+      <OfferCell key="supplier" offer="Laiterie exemple" />,
+      <OfferCell key="offer" offer="Plaque de 1 kg" detail="retenue, plaque de 1 kg à 9,40 €" />,
+    ],
+  },
+];
+
+const PRICE_COLUMNS = [{ label: "Article" }, { label: "Prix", align: ColumnAlign.End }] as const;
+
+/**
+ * A price with its unit as its owner writes it after a price (`per`), the price before under it;
+ * and the price of a pack that does not convert, without a unit.
+ */
+const priceCellRows = [
+  {
+    id: "per",
+    cells: [
+      <NameCell key="name" badge={BUTTER} title="Beurre doux" subtitle="plaque de 1 kg" />,
+      <PriceCell key="price" price="9,40 €" per="/ kg" since="8,95 € avant le 12 nov." />,
+    ],
+  },
+  {
+    id: "pack",
+    cells: [
+      <NameCell key="name" badge={BOX} title="Gobelet exemple" subtitle="lot de 100 pièces" />,
+      <PriceCell key="price" price="12,00 €" since="11,00 € avant le 3 nov." />,
     ],
   },
 ];
@@ -754,6 +796,26 @@ export const CONTENT_VIEWS: readonly View[] = [
     render: () => (
       <div className="content">
         <Table label="Produits" columns={MARGIN_COLUMNS} rows={marginRows} />
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "table",
+    state: "offer",
+    render: () => (
+      <div className="content">
+        <Table label="Prix changés" columns={CHANGED_COLUMNS} rows={offerCellRows} />
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "table",
+    state: "prices",
+    render: () => (
+      <div className="content">
+        <Table label="Prix" columns={PRICE_COLUMNS} rows={priceCellRows} />
       </div>
     ),
   },

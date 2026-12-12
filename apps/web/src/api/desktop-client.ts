@@ -96,6 +96,7 @@ import {
   type ShownPurchasePrices,
   type ShownRecipeSheet,
   type ShownSale,
+  type ShownSupplierReport,
   type ShownSuppliers,
   type ShownTimeZone,
   type ShownVenue,
@@ -397,6 +398,12 @@ export const desktopApi = {
   deleteArticle: (id: string): Promise<null> => answered(() => commands.deleteArticle(id)),
   /** Every supplier, in the order of French, each with the number of its offers. */
   listSuppliers: (): Promise<ShownSuppliers> => answered(() => commands.listSuppliers()),
+  /**
+   * The supplier report since a day (`null` for the day the core reads it since when none is
+   * asked), its articles kept by the search: every figure, day and sentence written by the core.
+   */
+  readSupplierReport: (since: string | null, search: string): Promise<ShownSupplierReport> =>
+    answered(() => commands.readSupplierReport(since, search)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),
