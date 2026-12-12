@@ -5,7 +5,7 @@ import {
   CUP,
 } from "../testing/articles-of-the-example.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
-import { answerCommand, callsHandedBackTo } from "../testing/command-answers.ts";
+import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
 import {
   answerTheComparison,
   BUTTER,
@@ -374,4 +374,36 @@ test("CPT-15.1 AC6: an article with variants has Comparer les offres when the co
   await expect(variantsOf().getByRole("heading", { name: /^Variantes/u })).toBeVisible();
   await expect(variantsOf().getByRole("button", { name: "Ajouter une variante" })).toBeVisible();
   await expect(variantsOf().getByRole("button", { name: "Comparer les offres" })).toHaveCount(0);
+});
+
+test("CPT-15.1: an address that names an offer the article no longer has forgets it, and the comparison opens on the offer the core chooses", async ({
+  page,
+}) => {
+  const gone = "30000000-0000-4000-8000-0000000000ff";
+  answerTheComparison(page, [
+    { offerId: null, answer: CARTON_SELECTED },
+    { offerId: CARTON, answer: CARTON_SELECTED },
+  ]);
+  failCommand(page, {
+    command: "compareOffersOfArticle",
+    arguments: [BUTTER, gone],
+    refusal: {
+      kind: "unknown_offer",
+      message: `The article has no offer with the identifier ${gone}.`,
+    },
+  });
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "offer-gone",
+    path: `/achats/articles/${BUTTER}/comparer?offre=${gone}`,
+  });
+
+  await expect(page).toHaveURL(
+    new RegExp(`/achats/articles/${BUTTER}/comparer\\?offre=${CARTON}$`, "u"),
+  );
+  await expect(offerOf(page, "Grossiste exemple")).toHaveAttribute("aria-current", "true");
+  await expect(
+    mainOf(page).getByText("La comparaison des offres n'a pas pu être chargée."),
+  ).toHaveCount(0);
+  await checkScreen(page);
 });

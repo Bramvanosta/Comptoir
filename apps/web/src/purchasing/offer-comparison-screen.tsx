@@ -331,9 +331,25 @@ export function OfferComparisonScreen(): ReactElement {
   const { id = "" } = useParams();
   const [parameters, setParameters] = useSearchParams();
   const offer = parameters.get(ComparisonParameter.Offer);
-  const asked = useAskedListing(() => desktopApi.compareOffersOfArticle(id, offer), {
-    atOnce: `${id} ${offer ?? ""}`,
-  });
+  const asked = useAskedListing(
+    async () => {
+      const answer = await answerOrError(desktopApi.compareOffersOfArticle(id, offer));
+      if ("data" in answer) {
+        return answer.data;
+      }
+      // An offer the article no longer has, from an address kept from before: the address forgets
+      // it, and the core chooses the offer selected.
+      if (offer !== null && answer.error.kind === "unknown_offer") {
+        setParameters(
+          (before) =>
+            new URLSearchParams([...before].filter(([name]) => name !== ComparisonParameter.Offer)),
+          { replace: true },
+        );
+      }
+      return undefined;
+    },
+    { atOnce: `${id} ${offer ?? ""}` },
+  );
   const comparison = asked.listed;
   const selectedByTheCore = comparison?.offers.find(({ isSelected }) => isSelected)?.offerId;
   // Opened without an offer, the core chooses one: the address keeps it, so that reading the
