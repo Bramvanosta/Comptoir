@@ -652,12 +652,13 @@ fn article_of_an_entry_said(
     if action != ChangeAction::Changed || field.before() == field.after() {
         return None;
     }
-    let named = |value: Option<&Value>| match value {
-        Some(Value::String(id)) => Some(said_name(names.iter().find(|named| {
-            named.kind == ARTICLE_OBJECT_KIND && named.id.eq_ignore_ascii_case(id)
-        }))),
-        _ => None,
-    };
+    let named =
+        |value: Option<&Value>| match value {
+            Some(Value::String(id)) => Some(said_name(names.iter().find(|named| {
+                named.kind == ARTICLE_OBJECT_KIND && named.id.eq_ignore_ascii_case(id)
+            }))),
+            _ => None,
+        };
     Some(format!(
         "{} {BECOMES} {}",
         named(field.before())?,

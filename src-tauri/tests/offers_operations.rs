@@ -6,9 +6,9 @@
 //! before any operation runs.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
-mod support;
-#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod moves_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
 
 use comptoir_journal::{ActorKind, ChangeAction, FieldChange};
 use comptoir_kernel::Unit;
@@ -1000,9 +1000,9 @@ async fn cpt_23_5_ac1_answers_no_difference_when_the_preferred_offer_costs_nothi
 
 /// The component of the tart that holds "Beurre doux 82 %", pinned on Grossiste exemple's carton.
 async fn tart_pinned_on_the_carton(set: &moves_support::MovesOnSqlite) {
+    use comptoir_example_data::{article_id, offer_id, recipe_id};
     use comptoir_recipes::RecipeReading;
     use uuid::Uuid;
-    use comptoir_example_data::{article_id, offer_id, recipe_id};
     let tart = set
         .recipes
         .ports()
@@ -1225,7 +1225,10 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
         let previewed = set.move_previewed(offer, article).await;
         let sent = set.moved(offer, article).await;
         assert_eq!(
-            (json_of(previewed.expect_err("refused")), json_of(sent.expect_err("refused"))),
+            (
+                json_of(previewed.expect_err("refused")),
+                json_of(sent.expect_err("refused"))
+            ),
             (refusal.clone(), refusal),
         );
     }
@@ -1248,7 +1251,10 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
         .await;
     let sent = set.moved(offer_id::BEURRE_GROSSISTE, beurre_doux).await;
     assert_eq!(
-        (json_of(previewed.expect_err("refused")), json_of(sent.expect_err("refused"))),
+        (
+            json_of(previewed.expect_err("refused")),
+            json_of(sent.expect_err("refused"))
+        ),
         (pinned.clone(), pinned),
     );
 

@@ -6,13 +6,13 @@
 //! that use an article are told to the in-memory uses, standing for Recipes.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
-mod support;
-#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod moves_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
 
 use comptoir_journal::{Actor, ActorKind, ChangeAction};
-use comptoir_lib::commands::create_variants_inner;
 use comptoir_kernel::Unit;
+use comptoir_lib::commands::create_variants_inner;
 use comptoir_lib::commands::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     create_supplier_inner, delete_article_inner, list_articles_inner, list_shown_articles_inner,
@@ -1844,7 +1844,10 @@ async fn cpt_15_11_ac2_a_merge_the_domain_refuses_is_refused_previewed_and_sent_
         let previewed = set.merge_previewed(kept, merged, preferred).await;
         let sent = set.merged(kept, merged, preferred).await;
         assert_eq!(
-            (json_of(previewed.expect_err("refused")), json_of(sent.expect_err("refused"))),
+            (
+                json_of(previewed.expect_err("refused")),
+                json_of(sent.expect_err("refused"))
+            ),
             (refusal.clone(), refusal),
         );
     }

@@ -11,6 +11,10 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
+    ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
+    preview_article_merge_inner, preview_offer_move_inner,
+};
+use crate::commands::{
     DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
     add_offer_inner, add_purchase_price_inner, add_step_on_its_page_inner,
     cancel_photo_reading_inner, change_article_on_its_page_inner, change_category_inner,
@@ -64,10 +68,6 @@ use crate::commands::{
 };
 use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
 use crate::commands::{compare_offers_of_article_inner, read_last_price_change_of_article_inner};
-use crate::commands::{
-    ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
-    preview_article_merge_inner, preview_offer_move_inner,
-};
 use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_component_menu_inner,
     open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,

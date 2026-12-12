@@ -21,8 +21,8 @@ use comptoir_purchasing::testing::{
 };
 use comptoir_purchasing::{
     ArticleId, ArticleUse, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, Offer, OfferField,
-    OfferId, OfferMove, OfferReading, PreviewOfferMoveRequest, PurchasePrice,
-    PurchasePriceReading, move_offer, preview_offer_move,
+    OfferId, OfferMove, OfferReading, PreviewOfferMoveRequest, PurchasePrice, PurchasePriceReading,
+    move_offer, preview_offer_move,
 };
 use serde_json::json;
 use support::the_example_data;
@@ -382,7 +382,10 @@ fn the_preview_of_a_move_answers_what_the_move_does_and_writes_nothing() {
     assert_nothing_kept(&given);
     assert_eq!(previewed.from.id(), beurre_82());
     assert_eq!(previewed.to.id(), beurre_doux());
-    assert_eq!(previewed.preferred_kept.map(|offer| offer.id()), Some(the_plaque()));
+    assert_eq!(
+        previewed.preferred_kept.map(|offer| offer.id()),
+        Some(the_plaque())
+    );
     assert_eq!(previewed.preferred_there, None);
     let moved = given.moving(the_carton(), beurre_doux());
     assert_eq!(Ok(previewed.offer), moved);

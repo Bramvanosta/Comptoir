@@ -19,10 +19,8 @@ use comptoir_purchasing::{
     self as purchasing, ArticleComponents, ArticleMerge, ArticleMergeField, ArticleMergeReading,
     ArticleReading, ArticleSales, ArticleUse, ArticleUses as UsesPort, MergeArticlesOutcome,
     MergeArticlesPorts, MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest,
-    OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest,
-    PreviewOfferMoveRequest, Supplier, merge_articles, move_offer,
-    preview_article_merge,
-    preview_offer_move, unit_price_of,
+    OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
+    Supplier, merge_articles, move_offer, preview_article_merge, preview_offer_move, unit_price_of,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
@@ -119,10 +117,7 @@ pub struct OfferMoveAsked {
 
 /// The refusal of a move, in French, on the field of the form it is about, the recipes pinned on
 /// the offer named.
-fn move_refused(
-    refusal: Refusal<MoveOfferOutcome>,
-    asked: OfferMoveAsked,
-) -> ErrorDto {
+fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> ErrorDto {
     match refusal.outcome {
         MoveOfferOutcome::UnknownOffer => no_offer(asked.offer_id),
         MoveOfferOutcome::UnknownArticle => no_article(asked.article_id),
@@ -342,9 +337,10 @@ where
         Some(&moving.offer),
         moved.current_price.as_ref(),
     );
-    let kept = moving.preferred_kept.as_ref().map(|preferred| {
-        unit_price_of(&moving.from, Some(preferred), current_of(preferred.id()))
-    });
+    let kept = moving
+        .preferred_kept
+        .as_ref()
+        .map(|preferred| unit_price_of(&moving.from, Some(preferred), current_of(preferred.id())));
     let offer_to_cost = OfferToCost {
         id: Uuid::from(moving.offer.id()).into(),
         price: price_to_cost(&gained),
@@ -378,9 +374,7 @@ where
         offer_id: asked.offer_id.to_string(),
         article_id: asked.article_id.to_string(),
         title: format!("D\u{E9}placer l'offre de {}", moved.supplier_name.value()),
-        text: format!(
-            "{priced}. Elle part avec son prix vers l'article que tu choisis."
-        ),
+        text: format!("{priced}. Elle part avec son prix vers l'article que tu choisis."),
         note: format!(
             "Un article qui {}, comme son {}.",
             dosed(moving.from.unit()),
@@ -408,10 +402,7 @@ pub struct ArticleMergeAsked {
 }
 
 /// The refusal of a merge, in French, on the field of the form it is about, the channels named.
-fn merge_refused(
-    refusal: Refusal<MergeArticlesOutcome>,
-    asked: ArticleMergeAsked,
-) -> ErrorDto {
+fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAsked) -> ErrorDto {
     let field = merge_field(refusal.outcome.field());
     match refusal.outcome {
         MergeArticlesOutcome::UnknownArticle { field } => no_article(match field {
@@ -527,7 +518,10 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
             shown: offer_shown(offer, suppliers),
         })
         .collect();
-    let moved: Vec<&str> = offers_moved.iter().map(|offer| offer.shown.as_str()).collect();
+    let moved: Vec<&str> = offers_moved
+        .iter()
+        .map(|offer| offer.shown.as_str())
+        .collect();
     changes.push(ShownChange {
         label: "Offres reprises".to_string(),
         detail: None,
@@ -592,7 +586,11 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
             .as_ref()
             .map(|offer| offer.id().to_string()),
         recipes_following: merge.recipes_following.iter().map(recipe_named).collect(),
-        recipes_holding_both: merge.recipes_holding_both.iter().map(recipe_named).collect(),
+        recipes_holding_both: merge
+            .recipes_holding_both
+            .iter()
+            .map(recipe_named)
+            .collect(),
         holding_both_said,
     }
 }
@@ -618,7 +616,11 @@ where
         .await
         .map_err(ErrorDto::database)?
         .map_err(|refusal| merge_refused(refusal, asked))?;
-    let suppliers = ports.unit.list_suppliers().await.map_err(ErrorDto::database)?;
+    let suppliers = ports
+        .unit
+        .list_suppliers()
+        .await
+        .map_err(ErrorDto::database)?;
     Ok(merge_shown(&merge, &suppliers))
 }
 
@@ -651,7 +653,11 @@ where
         .await
         .map_err(ErrorDto::database)?
         .map_err(|refusal| merge_refused(refusal, asked))?;
-    let suppliers = ports.unit.list_suppliers().await.map_err(ErrorDto::database)?;
+    let suppliers = ports
+        .unit
+        .list_suppliers()
+        .await
+        .map_err(ErrorDto::database)?;
     Ok(merge_shown(&merge, &suppliers))
 }
 

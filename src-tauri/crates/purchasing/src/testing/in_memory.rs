@@ -12,11 +12,12 @@ use crate::{
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
     EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
-    OfferOfArticle, OfferOfSupplier, OfferToMove, OfferReading, OfferRepository, PreferredOfferOfArticle, PurchasePrice,
-    PurchasePriceAddition, PurchasePriceFault, PurchasePriceId, PurchasePriceReading,
-    PurchasePriceRepository, RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading,
-    SupplierReplacement, SupplierRepository, SupplierUses, Variant, VariantId, current_price_among,
-    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
+    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, OfferToMove,
+    PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
+    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, RecipeId, Supplier,
+    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
+    SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
+    in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the

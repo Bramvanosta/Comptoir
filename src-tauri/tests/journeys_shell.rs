@@ -2472,17 +2472,14 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
         article_id: as_uuid(article),
         variant_id: None,
     };
-    let move_asked = |article: &Value| {
-        json!({ "offerId": carton, "articleId": article, "variantId": null })
-    };
+    let move_asked =
+        |article: &Value| json!({ "offerId": carton, "articleId": article, "variantId": null });
     let merge_of = |merged: &Value| ArticleMergeAsked {
         kept_article_id: as_uuid(&butter_82),
         merged_article_id: as_uuid(merged),
         preferred_offer_id: None,
     };
-    let merge_asked = |merged: &Value| {
-        json!({ "keptArticleId": butter_82, "mergedArticleId": merged, "preferredOfferId": null })
-    };
+    let merge_asked = |merged: &Value| json!({ "keptArticleId": butter_82, "mergedArticleId": merged, "preferredOfferId": null });
     let labour = ShownOn::kept_in(folder.path()).labour;
     let previewed_move = async |article: &Value| {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
@@ -2499,9 +2496,8 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
     let same_previewed = invoke(address, "preview_offer_move", &move_asked(&butter_82)).await;
     let same_previewed_read = previewed_move(&butter_82).await;
     let same_moved = invoke(address, "move_offer", &move_asked(&butter_82)).await;
-    let same_moved_read = as_json(
-        move_offer_inner(&shell.purchasing.ports().await, move_of(&butter_82)).await,
-    );
+    let same_moved_read =
+        as_json(move_offer_inner(&shell.purchasing.ports().await, move_of(&butter_82)).await);
     let moved = invoke(address, "move_offer", &move_asked(&butter)).await;
     let offers_read = as_json(
         list_offers_of_article_inner(&shell.purchasing.ports().await, as_uuid(&butter)).await,
@@ -2511,9 +2507,8 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
         preview_article_merge_inner(&shell.purchasing.ports().await, merge_of(&butter)).await,
     );
     let same_merged = invoke(address, "merge_articles", &merge_asked(&butter_82)).await;
-    let same_merged_read = as_json(
-        merge_articles_inner(&shell.purchasing.ports().await, merge_of(&butter_82)).await,
-    );
+    let same_merged_read =
+        as_json(merge_articles_inner(&shell.purchasing.ports().await, merge_of(&butter_82)).await);
     let merged = invoke(address, "merge_articles", &merge_asked(&butter)).await;
 
     assert_eq!(

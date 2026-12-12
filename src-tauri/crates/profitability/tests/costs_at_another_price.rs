@@ -11,9 +11,8 @@ use comptoir_profitability::testing::a_venue;
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsToCompare, Labour,
     MarginAtAnotherPrice, MarginChange, NoUnitPriceReason, OfferAtAnotherPrice, OfferId,
-    PricesToChange, Product,
-    RecipeId, SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
-    recipes_reaching,
+    PricesToChange, Product, RecipeId, SalesToCost, SideOfThePricesGiven,
+    articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
 
 use support::channel_cost_cases::{
