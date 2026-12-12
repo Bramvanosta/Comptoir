@@ -38,17 +38,23 @@ pub fn difference_per_unit(
     Some(other.amount.minus(&preferred.amount))
 }
 
+/// Whether an offer is a place to buy the article: a current price above zero (a free sample is
+/// not one) and a pack that converts, so that it has a price per unit.
+pub fn is_a_place_to_buy(offer: OfferPricedPerUnit<'_>) -> bool {
+    offer
+        .current_price
+        .is_some_and(|price| !price.amount().is_zero())
+        && offer.unit_price.is_ok()
+}
+
 /// Whether an offer is a place to buy the article for less than at the preferred offer: compared
-/// with it, at a current price above zero (a free sample is not one), its pack converting, and
-/// costing less per unit.
+/// with it, a place to buy (`is_a_place_to_buy`), and costing less per unit.
 pub fn is_cheaper_than_the_preferred(
     preferred: OfferPricedPerUnit<'_>,
     other: OfferPricedPerUnit<'_>,
 ) -> bool {
     compared_with_the_preferred(preferred.offer, other.offer)
-        && other
-            .current_price
-            .is_some_and(|price| !price.amount().is_zero())
+        && is_a_place_to_buy(other)
         && difference_per_unit(preferred.unit_price, other.unit_price)
             .is_some_and(|difference| difference.sign() == Sign::Negative)
 }
@@ -64,31 +70,21 @@ pub fn is_the_preferred_compared(offer: &Offer) -> bool {
 }
 
 /// The offer a comparison of the offers of an article opens on when none is chosen, among its
-/// offers in the order shown: the cheapest per unit of those that are not the preferred one of
-/// what they are compared with and that are a place to buy (a current price above zero, which a
-/// free sample is not, and a pack that converts), the first of two at the same price; else the
-/// first offer that is not the preferred one; else the first offer. None without an offer.
+/// offers in the order shown: the cheapest per unit of those that are not the preferred one of what
+/// they are compared with and that are a place to buy (`is_a_place_to_buy`), the first in the
+/// order shown of two at the same price; else the first that is not the preferred one; else the
+/// first. None without an offer.
 pub fn compared_first<'a>(offers: &[OfferPricedPerUnit<'a>]) -> Option<&'a Offer> {
     let others = || {
         offers
             .iter()
             .filter(|one| !is_the_preferred_compared(one.offer))
     };
-    let cheapest = others()
-        .filter(|one| {
-            one.current_price
-                .is_some_and(|price| !price.amount().is_zero())
-        })
+    others()
+        .filter(|one| is_a_place_to_buy(**one))
         .filter_map(|one| Some((one.offer, one.unit_price.as_ref().ok()?)))
-        .reduce(|cheapest, one| {
-            if one.1.amount.compare(&cheapest.1.amount) == Sign::Negative {
-                one
-            } else {
-                cheapest
-            }
-        })
-        .map(|(offer, _)| offer);
-    cheapest
+        .min_by(|(_, one), (_, other)| one.amount.compare(&other.amount).into())
+        .map(|(offer, _)| offer)
         .or_else(|| others().next().map(|one| one.offer))
         .or_else(|| offers.first().map(|one| one.offer))
 }
