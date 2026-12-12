@@ -1004,7 +1004,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-15.15-2
 - Ticket: CPT-15.15
-- Gap: In the application at 1280, the comparison of the butter's offers breaks "depuis le 12 nov." and "depuis le 20 oct." before their month under the prices, where the mockup keeps each on one line: the column "Offre" takes the width of "carton de 10 kg à 89,00 €", longer than the mockup's "89,00 € le carton" (G-15.1-1). The screenshot of CPT-15.1, drawn in the container of the component tests, whose font is narrower, does not show it.
-- Followed: The layout as built. Keeping the prices on one line, as Prune A's `pa-num` does, was tried: the table then grows wider than its column and cuts "Écart" and "Retenue" at its right edge, worse than the break. The shorter detail waits for the gender of a pack (G-25.20-3).
+- Gap: In the application at 1280, the comparison of the butter's offers cuts Grossiste exemple's "Livraison le mardi et le vendredi" with an ellipsis, where the mockup writes it whole: the column "Offre" takes the width of "carton de 10 kg à 89,00 €", longer than the mockup's "89,00 € le carton" (G-15.1-1), and the fonts of macOS are wider than those of the container of the component tests.
+- Followed: The day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name of a table is the column that gives up its width, its subtitle cut with the ellipsis Prune A's row text has, rather than the day breaking before its month or the table growing past its column. The shorter detail of a pack waits for its gender (G-25.20-3).
 - Mockup: ../15-supplier-report/assets/15.15/mockup-article-offers-compared-light-1280.png
 - Built: ../15-supplier-report/evidence/15.15/article-offers-compared-journey-light-1280.png
