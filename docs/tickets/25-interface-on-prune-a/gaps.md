@@ -923,13 +923,6 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-15.12-5
 - Ticket: CPT-15.12
-- Gap: The badge of the lait entier is in the hue the catalogue gives its icon, where the mockup draws it blue.
-- Followed: An article's badge takes the hue the catalogue gives its icon (Prune A, "Iconography"), as on every screen.
-- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
-- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
-
-### G-15.12-6
-- Ticket: CPT-15.12
 - Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
 - Followed: As G-15.3-5 follows.
 - Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
