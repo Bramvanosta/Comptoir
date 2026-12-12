@@ -1,5 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
-import { callsHandedBackTo } from "../testing/command-answers.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  callsHandedBackTo,
+} from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
   answerTheSupplierReport,
@@ -192,7 +196,42 @@ test("CPT-15.3 AC4: le 1er oct. 2026 chosen in Depuis reads the report again fro
   await keepScreen(page);
 });
 
-test("CPT-15.3 AC5: a station without any price changed nor any cheaper offer shows Ce qui s'achète chez chaque fournisseur alone", async ({
+test("CPT-15.3 AC4: a day chosen back while the core reads another is asked, and the earlier answer arriving after it is dropped", async ({
+  page,
+}) => {
+  answerTheSupplierReport(page);
+  const october = answerCommandOnceReleased(page, {
+    command: "readSupplierReport",
+    arguments: ["2026-10-01", ""],
+    answer: SINCE_OCTOBER,
+  });
+  const september = answerCommand(page, {
+    command: "readSupplierReport",
+    arguments: ["2026-09-01", ""],
+    answer: SINCE_SEPTEMBER,
+  });
+  await openScreen(page, { screen: Screen.SupplierReport, state: "since-back" });
+
+  await sincePopUp(page).click();
+  await page.getByRole("menuitemradio", { name: "le 1er oct. 2026" }).click();
+  await expect.poll(() => october.received.length).toBe(1);
+  // October is read, its answer held: the day asked is October, so September is asked again.
+  await sincePopUp(page).click();
+  await expect(page.getByRole("menuitemradio", { name: "le 1er oct. 2026" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitemradio", { name: "le 1er sept. 2026" }).click();
+  await expect.poll(() => september.length).toBe(1);
+  october.release();
+  await october.handedBack();
+
+  await expect(sincePopUp(page)).toHaveText(/^Depuis\s*le 1er sept\. 2026$/u);
+  await expect(toolbarOf(page)).toContainText("6 fournisseurs, 4 prix changés depuis le 1er sept.");
+  await checkScreen(page);
+});
+
+test("CPT-15.3 AC5:a station without any price changed nor any cheaper offer shows Ce qui s'achète chez chaque fournisseur alone", async ({
   page,
 }) => {
   await openTheReport(page, "nothing-changed", [

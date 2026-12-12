@@ -66,12 +66,19 @@ const textOf = ({ shown, tone }: Toned): ReactNode => (
 const recipesOf = (recipes: Toned): ReactNode =>
   recipes.tone === "bad" ? <Rate tone={RateTone.Bad}>{recipes.shown}</Rate> : textOf(recipes);
 
-/** The days "Depuis" offers, the one the report is read since checked. */
+/**
+ * The days "Depuis" offers, the one asked checked: the day chosen last, or else the one the core
+ * read the report since. A day is chosen against the day asked, not the last answer, which may be
+ * that of an earlier day while the core reads the one chosen.
+ */
 function SincePopUp({
   report,
+  asked,
   onChoose,
 }: {
   readonly report: ShownSupplierReport;
+  /** The day the report is asked since, as the wire writes it. */
+  readonly asked: string;
   readonly onChoose: (day: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -87,10 +94,10 @@ function SincePopUp({
       items={report.choices.map(({ day, shown }) => ({
         value: day,
         label: shown,
-        isChecked: day === report.since,
+        isChecked: day === asked,
       }))}
       onChoose={(day) => {
-        if (day !== report.since) {
+        if (day !== asked) {
           onChoose(day);
         }
       }}
@@ -269,7 +276,7 @@ export function SupplierReportScreen(): ReactElement {
   return (
     <>
       <ScreenToolbar title={title} subtitle={report.subtitle}>
-        <SincePopUp report={report} onChoose={setSince} />
+        <SincePopUp report={report} asked={since ?? report.since} onChoose={setSince} />
         <ScreenSearchField
           label={t("purchasing.report.search")}
           value={search}
