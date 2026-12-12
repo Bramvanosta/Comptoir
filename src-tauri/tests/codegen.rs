@@ -415,3 +415,40 @@ fn cpt_15_9_ac5_the_bindings_carry_the_comparison_of_offers_and_the_last_change_
         );
     }
 }
+
+/// CPT-15.11 AC4: the bindings carry the move of an offer and the merge of two articles, their
+/// previews, with their arguments and their answers typed, and each refusal of CPT-15.4 and
+/// CPT-15.16 a member of the typed error, `unknown_offer` and `unknown_article` among them.
+#[test]
+fn cpt_15_11_ac4_the_bindings_carry_the_move_of_an_offer_and_the_merge_of_two_articles_and_their_refusals()
+ {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "moveOffer: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<OfferWithItsUnitPrice, ErrorDto>(__TAURI_INVOKE(\"move_offer\", { offerId, articleId, variantId }, options))",
+        "previewOfferMove: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<ShownOfferMove, ErrorDto>(__TAURI_INVOKE(\"preview_offer_move\", { offerId, articleId, variantId }, options))",
+        "previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE(\"preview_article_merge\", { keptArticleId, mergedArticleId, preferredOfferId }, options))",
+        "mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE(\"merge_articles\", { keptArticleId, mergedArticleId, preferredOfferId }, options))",
+        "export type ShownOfferMove = {\n\tofferId: string,\n\tarticleId: string,\n\ttitle: string,\n\ttext: string,\n\tnote: string,\n\tchanges: ShownChange[],\n\tbecomesPreferred: boolean,\n\trecipesCompleted: Named[],\n};",
+        "\tofferId: string,\n\tshown: string,\n};",
+        "\tchanges: ShownChange[],\n\toffersMoved: OfferMovedShown[],\n\tpreferredOfferId: string | null,\n\trecipesFollowing: Named[],\n\trecipesHoldingBoth: Named[],\n\tholdingBothSaid: string | null,\n};",
+        "{ kind: \"same_article\"; message: string; data: RefusedField }",
+        "{ kind: \"preferred_offer_with_others\"; message: string; data: RefusedField }",
+        "{ kind: \"pack_does_not_convert\"; message: string; data: PackNotConverting }",
+        "{ kind: \"offer_pinned\"; message: string; data: UsesOfAnArticle }",
+        "{ kind: \"articles_of_different_types\"; message: string; data: RefusedField }",
+        "{ kind: \"article_with_variants\"; message: string; data: RefusedField }",
+        "{ kind: \"article_on_a_channel\"; message: string; data: ChannelsOfAField }",
+        "{ kind: \"unknown_offer\"; message: string }",
+        "{ kind: \"unknown_article\"; message: string }",
+        "{ kind: \"unknown_variant\"; message: string }",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

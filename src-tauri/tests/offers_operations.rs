@@ -7,6 +7,8 @@
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod moves_support;
 
 use comptoir_journal::{ActorKind, ChangeAction, FieldChange};
 use comptoir_kernel::Unit;
@@ -991,4 +993,267 @@ async fn cpt_23_5_ac1_answers_no_difference_when_the_preferred_offer_costs_nothi
         offer_in(&list, &a_cent_more)["currentPrice"],
         json!("1\u{202f}000,01\u{a0}€")
     );
+}
+
+// CPT-15.11: the move of an offer to another article, and its preview, on SQLite as the
+// application composes them, on the example data with "Beurre doux" made beside "Beurre doux 82 %".
+
+/// The component of the tart that holds "Beurre doux 82 %", pinned on Grossiste exemple's carton.
+async fn tart_pinned_on_the_carton(set: &moves_support::MovesOnSqlite) {
+    use comptoir_recipes::RecipeReading;
+    use uuid::Uuid;
+    use comptoir_example_data::{article_id, offer_id, recipe_id};
+    let tart = set
+        .recipes
+        .ports()
+        .unit
+        .find_recipe(recipe_id::TARTELETTE.into())
+        .await
+        .expect("the read")
+        .expect("the tart");
+    let of_the_butter = tart
+        .components()
+        .iter()
+        .find(|component| component.article_id() == Some(article_id::BEURRE.into()))
+        .expect("the butter of the tart");
+    comptoir_lib::commands::change_component_inner(
+        &set.recipes.ports(),
+        recipe_id::TARTELETTE,
+        Uuid::from(of_the_butter.id()),
+        arguments(json!({ "offerId": offer_id::BEURRE_GROSSISTE })),
+    )
+    .await
+    .expect("the component pinned on the carton");
+}
+
+/// CPT-15.11 AC1: Grossiste exemple's carton moved onto "Beurre doux" is read there with its
+/// prices, its entry names the person at the station, and Activité says the offer, "Beurre doux
+/// 82 %" before and "Beurre doux" after.
+#[tokio::test]
+async fn cpt_15_11_ac1_the_carton_moved_onto_beurre_doux_is_read_there_with_its_prices_and_activite_says_both_articles()
+ {
+    use comptoir_example_data::{article_id, offer_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+
+    let moved = set.moved(offer_id::BEURRE_GROSSISTE, beurre_doux).await;
+
+    let moved = json_of(moved.expect("the move"));
+    assert_eq!(
+        (
+            &moved["id"],
+            &moved["isPreferred"],
+            &moved["supplier"]["name"],
+            &moved["currentPrice"],
+        ),
+        (
+            &json!(offer_id::BEURRE_GROSSISTE),
+            &json!(true),
+            &json!("Grossiste exemple"),
+            &json!({ "amount": { "numerator": "89", "denominator": "1" }, "date": "2026-10-20" }),
+        )
+    );
+    let offers = set.offers_of(beurre_doux).await;
+    let read = &offers["offers"][0];
+    assert_eq!(
+        (&read["id"], &read["currentPrice"], &moved["unitPrice"]),
+        (
+            &json!(offer_id::BEURRE_GROSSISTE),
+            &moved["currentPrice"],
+            &read["unitPrice"]
+        )
+    );
+    let left = set.offers_of(article_id::BEURRE).await;
+    let left: Vec<&Value> = left["offers"]
+        .as_array()
+        .expect("the offers")
+        .iter()
+        .map(|offer| &offer["id"])
+        .collect();
+    assert_eq!(left, [&json!(offer_id::BEURRE_LAITERIE)]);
+    let said = set.said().await;
+    assert_eq!(
+        moves_support::said_of(&said[0]),
+        json!({
+            "actor": "person",
+            "said": "offer",
+            "action": "changed",
+            "names": {
+                "article": "Beurre doux", "channel": "sans nom", "charge": "sans nom",
+                "component": "Beurre doux", "name": "sans nom", "product": "sans nom",
+                "recipe": "sans nom", "supplier": "Grossiste exemple",
+            },
+            "detail": "Article\u{202F}: Beurre doux 82 % devient Beurre doux, Retenue\u{202F}: non devient oui.",
+        })
+    );
+}
+
+/// CPT-15.11 AC6: the move of the carton onto "Beurre doux" previewed says that "Beurre doux"
+/// retains it and "Beurre doux 82 %" keeps Laiterie exemple's, and writes nothing.
+#[tokio::test]
+async fn cpt_15_11_ac6_the_preview_of_the_move_says_beurre_doux_retains_the_carton_and_beurre_doux_82_keeps_laiterie_and_writes_nothing()
+ {
+    use comptoir_example_data::{article_id, offer_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let entries_before = set.entries().await;
+
+    let previewed = set
+        .move_previewed(offer_id::BEURRE_GROSSISTE, beurre_doux)
+        .await;
+
+    assert_eq!(
+        json_of(previewed.expect("the preview")),
+        json!({
+            "offerId": offer_id::BEURRE_GROSSISTE,
+            "articleId": beurre_doux,
+            "title": "D\u{E9}placer l'offre de Grossiste exemple",
+            "text": "Carton de 10 kg \u{E0} 89,00\u{A0}\u{20AC}. Elle part avec son prix vers l'article que tu choisis.",
+            "note": "Un article qui se dose en grammes, comme son carton de 10 kg.",
+            "changes": [
+                {
+                    "label": "Beurre doux",
+                    "detail": "sans offre jusqu'ici",
+                    "value": "la retient, 8,90\u{A0}\u{20AC} / kg",
+                },
+                {
+                    "label": "Beurre doux 82 %",
+                    "detail": "garde son offre retenue",
+                    "value": "9,40\u{A0}\u{20AC} / kg",
+                },
+            ],
+            "becomesPreferred": true,
+            "recipesCompleted": [],
+        })
+    );
+    assert_eq!(set.entries().await, entries_before);
+    let offers = set.offers_of(article_id::BEURRE).await;
+    assert_eq!(offers["offers"].as_array().map(Vec::len), Some(2));
+}
+
+/// CPT-15.11: a recipe that holds "Beurre doux" alone has no cost until an offer prices it; the
+/// preview of the move of the carton onto it names that recipe, whose cost becomes complete.
+#[tokio::test]
+async fn cpt_15_11_the_preview_of_a_move_names_the_recipe_of_the_article_that_gains_the_offer_whose_cost_becomes_complete()
+ {
+    use comptoir_example_data::offer_id;
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let recipe = set
+        .recipe_holding("Sabl\u{E9} exemple", &[beurre_doux])
+        .await;
+
+    let previewed = set
+        .move_previewed(offer_id::BEURRE_GROSSISTE, beurre_doux)
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    assert_eq!(
+        (&previewed["recipesCompleted"], &previewed["changes"][2]),
+        (
+            &json!([{ "id": recipe, "name": "Sabl\u{E9} exemple" }]),
+            &json!({
+                "label": "Sabl\u{E9} exemple",
+                "detail": "Beurre doux",
+                "value": "a maintenant un co\u{FB}t",
+            }),
+        )
+    );
+}
+
+/// CPT-15.11 AC2 and AC6: each move the domain refuses, previewed then sent, is refused with its
+/// kind, its whole message in French and the field of the form it is about, the recipe that pins
+/// the offer named, and nothing is kept.
+#[tokio::test]
+async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_with_its_kind_its_message_in_french_and_its_field_and_nothing_is_kept()
+ {
+    use comptoir_example_data::{article_id, offer_id, recipe_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let egg = set
+        .article(json!({ "name": "\u{152}uf exemple", "type": "ingredient", "unit": "piece" }))
+        .await;
+    let unknown = id_of(UNKNOWN);
+    let cases = [
+        (
+            (offer_id::BEURRE_GROSSISTE, article_id::BEURRE),
+            json!({
+                "kind": "same_article",
+                "message": "L'offre est d\u{E9}j\u{E0} sur cet article\u{202F}: choisis-en un autre.",
+                "data": { "field": "articleId" },
+            }),
+        ),
+        (
+            (offer_id::BEURRE_LAITERIE, beurre_doux),
+            json!({
+                "kind": "preferred_offer_with_others",
+                "message": "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres\u{202F}: retiens-en d'abord une autre.",
+                "data": { "field": "isPreferred" },
+            }),
+        ),
+        (
+            (offer_id::BEURRE_GROSSISTE, egg),
+            json!({
+                "kind": "pack_does_not_convert",
+                "message": "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article\u{202F}: il lui manque le poids d'une pi\u{E8}ce.",
+                "data": {
+                    "field": "articleId",
+                    "offerId": offer_id::BEURRE_GROSSISTE,
+                    "from": "mass",
+                    "to": "piece",
+                },
+            }),
+        ),
+        (
+            (offer_id::BEURRE_GROSSISTE, unknown),
+            json!({
+                "kind": "unknown_article",
+                "message": format!("Aucun article n'a l'identifiant {UNKNOWN}."),
+            }),
+        ),
+        (
+            (unknown, beurre_doux),
+            json!({
+                "kind": "unknown_offer",
+                "message": format!("Aucune offre n'a l'identifiant {UNKNOWN}."),
+            }),
+        ),
+    ];
+    let entries_before = set.entries().await;
+
+    for ((offer, article), refusal) in cases {
+        let previewed = set.move_previewed(offer, article).await;
+        let sent = set.moved(offer, article).await;
+        assert_eq!(
+            (json_of(previewed.expect_err("refused")), json_of(sent.expect_err("refused"))),
+            (refusal.clone(), refusal),
+        );
+    }
+    tart_pinned_on_the_carton(&set).await;
+    let entries_pinned = set.entries().await;
+    let pinned = json!({
+        "kind": "offer_pinned",
+        "message": "Cette offre ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant qu'une recette est calcul\u{E9}e \u{E0} son prix\u{202F}: la recette \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}.",
+        "data": {
+            "uses": [{
+                "kind": "recipe",
+                "id": recipe_id::TARTELETTE,
+                "name": "Tartelette citron meringu\u{E9}e",
+            }],
+            "usesShown": "la recette \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}",
+        },
+    });
+    let previewed = set
+        .move_previewed(offer_id::BEURRE_GROSSISTE, beurre_doux)
+        .await;
+    let sent = set.moved(offer_id::BEURRE_GROSSISTE, beurre_doux).await;
+    assert_eq!(
+        (json_of(previewed.expect_err("refused")), json_of(sent.expect_err("refused"))),
+        (pinned.clone(), pinned),
+    );
+
+    assert_eq!(entries_before + 1, entries_pinned);
+    assert_eq!(set.entries().await, entries_pinned);
+    let offers = set.offers_of(beurre_doux).await;
+    assert_eq!(offers["offers"], json!([]));
 }

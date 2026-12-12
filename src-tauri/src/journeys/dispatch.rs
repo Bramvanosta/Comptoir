@@ -65,6 +65,10 @@ use crate::commands::{
 use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
 use crate::commands::{compare_offers_of_article_inner, read_last_price_change_of_article_inner};
 use crate::commands::{
+    ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
+    preview_article_merge_inner, preview_offer_move_inner,
+};
+use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_component_menu_inner,
     open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,
     search_everything_inner, search_icons_inner,
@@ -640,6 +644,26 @@ routes! { shell;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
         answer(read_last_price_change_of_article_inner(&ports, article_id, labour).await)
+    };
+    "move_offer" (offer_id, article_id, variant_id) => {
+        let asked = OfferMoveAsked { offer_id, article_id, variant_id };
+        answer(move_offer_inner(&shell.purchasing.ports().await, asked).await)
+    };
+    "preview_offer_move" (offer_id, article_id, variant_id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+        let asked = OfferMoveAsked { offer_id, article_id, variant_id };
+        answer(preview_offer_move_inner(&ports, purchasing.uses_reading, asked, labour).await)
+    };
+    "preview_article_merge" (kept_article_id, merged_article_id, preferred_offer_id) => {
+        let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
+        answer(preview_article_merge_inner(&shell.purchasing.ports().await, asked).await)
+    };
+    "merge_articles" (kept_article_id, merged_article_id, preferred_offer_id) => {
+        let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
+        answer(merge_articles_inner(&shell.purchasing.ports().await, asked).await)
     };
 }
 

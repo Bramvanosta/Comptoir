@@ -1135,6 +1135,7 @@ where
         let message = sentence_of(&refusal.message);
         match refusal.outcome {
             CostsAtAnotherPriceOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
+            CostsAtAnotherPriceOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
             CostsAtAnotherPriceOutcome::NoVenue => ErrorDto::NoVenue { message },
         }
     })

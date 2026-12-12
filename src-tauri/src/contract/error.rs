@@ -4,6 +4,7 @@ use specta::Type;
 use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::ChannelsNamed;
+use super::moves::{ChannelsOfAField, PackNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
@@ -62,6 +63,34 @@ pub enum ErrorDto {
     /// The offer is the preferred one of an article, or of a variant, that has other offers: it is
     /// kept.
     OfferIsPreferred { message: String },
+    /// The offer is on the article it is moved to already, or one article is given twice to a
+    /// merge, kept and merged: the field of the form it is about.
+    SameArticle { message: String, data: RefusedField },
+    /// The offer moved is the preferred one of an article, or of a variant, that has other offers,
+    /// which would be left without one: the field it is about, `isPreferred`.
+    PreferredOfferWithOthers { message: String, data: RefusedField },
+    /// The pack of an offer does not convert to the unit of the article it would be on: the
+    /// offer and the conversion that article lacks.
+    PackDoesNotConvert {
+        message: String,
+        data: PackNotConverting,
+    },
+    /// Recipes are costed at the offer, one of their components pinned on it: it is not moved, and
+    /// they are named.
+    OfferPinned {
+        message: String,
+        data: UsesOfAnArticle,
+    },
+    /// The two articles of a merge are not of one type: the field it is about, `keptArticleId`.
+    ArticlesOfDifferentTypes { message: String, data: RefusedField },
+    /// An article of a merge has variants: the field of the one that has them.
+    ArticleWithVariants { message: String, data: RefusedField },
+    /// The article merged, which would be deleted, is sold or packaging on these channels, which
+    /// are named.
+    ArticleOnAChannel {
+        message: String,
+        data: ChannelsOfAField,
+    },
     /// No variant has the identifier, or the article has no variant that has it.
     UnknownVariant { message: String },
     /// Another variant of the article has the name, whatever the case of its letters.

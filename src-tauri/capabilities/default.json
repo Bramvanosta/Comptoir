@@ -139,6 +139,10 @@
     "allow-read-purchases-of-supplier",
     "allow-compare-offers-of-article",
     "allow-read-last-price-change-of-article",
+    "allow-move-offer",
+    "allow-preview-offer-move",
+    "allow-preview-article-merge",
+    "allow-merge-articles",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

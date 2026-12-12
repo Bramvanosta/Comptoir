@@ -1,0 +1,750 @@
+//! The operations of the move of an offer to another article and of the merge of two articles
+//! (CPT-15.11): the move and its preview, the merge and its preview, on the use cases of Purchasing
+//! (`move_offer`, `preview_offer_move`, `merge_articles`, `preview_article_merge`). What a move
+//! does to the costs of the recipes is Profitability's (`PricesToChange::OfferMoved`), composed
+//! here. Every name, price and sentence of what changes is written here, in the words of the
+//! mockups `Article-deplacer-offre` and `Article-fusionner`, and every refusal said in French on
+//! the field of the form it is about. The previews write nothing and take no lock of writing.
+
+use std::fmt::Display;
+
+use comptoir_kernel::{
+    Dimension, Refusal, Unit, listed_in_french, shown_amount_per_reference_unit,
+};
+use comptoir_profitability::{
+    ApplianceReading, FullCostCause, FullCostTotal, OfferToCost, PricesToChange,
+    RecipeAtAnotherPrice,
+};
+use comptoir_purchasing::{
+    self as purchasing, ArticleComponents, ArticleMerge, ArticleMergeField, ArticleMergeReading,
+    ArticleReading, ArticleSales, ArticleUse, ArticleUses as UsesPort, MergeArticlesOutcome,
+    MergeArticlesPorts, MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest,
+    OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest,
+    PreviewOfferMoveRequest, Supplier, merge_articles, move_offer,
+    preview_article_merge,
+    preview_offer_move, unit_price_of,
+};
+use comptoir_recipes::{IngredientReading, RecipeReading};
+use uuid::Uuid;
+
+use super::articles::uses_of_an_article;
+use super::full_costs::costs_at_another_price;
+use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sentence};
+use super::supplier_report::{WITHOUT_A_PRICE, pack_priced};
+use crate::contract::{
+    ChannelsNamed, ChannelsOfAField, ErrorDto, InvalidInput, Labour, Named, OfferMovedShown,
+    OfferWithItsUnitPrice, PackNotConverting, RefusedField, ShownArticleMerge, ShownChange,
+    ShownOfferMove,
+};
+use crate::profitability::{FullCostsPorts, VenueReadings, price_to_cost, priced_on};
+use crate::purchasing::{PurchasingPorts, PurchasingUnit};
+
+// The fields of the forms a refusal is about, as the commands name their arguments.
+const ARTICLE_ID: &str = "articleId";
+const VARIANT_ID: &str = "variantId";
+const IS_PREFERRED: &str = "isPreferred";
+const KEPT_ARTICLE_ID: &str = "keptArticleId";
+const MERGED_ARTICLE_ID: &str = "mergedArticleId";
+const PREFERRED_OFFER_ID: &str = "preferredOfferId";
+
+/// French puts a narrow space that never breaks before a colon.
+const COLON: &str = "\u{202F}:";
+
+/// What the value of a recipe whose material misses no article once the offer moved says.
+const NOW_COSTED: &str = "a maintenant un co\u{FB}t";
+
+/// What the offers moved or the preferred offer say when there is none.
+const NONE: &str = "aucune";
+
+/// The field of the form a refusal of a merge is about.
+fn merge_field(field: ArticleMergeField) -> &'static str {
+    match field {
+        ArticleMergeField::KeptArticleId => KEPT_ARTICLE_ID,
+        ArticleMergeField::MergedArticleId => MERGED_ARTICLE_ID,
+        ArticleMergeField::PreferredOfferId => PREFERRED_OFFER_ID,
+    }
+}
+
+fn on_the_field(field: &str) -> RefusedField {
+    RefusedField {
+        field: field.to_string(),
+    }
+}
+
+/// The conversion an article lacks for a pack of the dimension `from` to convert to its
+/// dimension `to`, as a person gives it: the weight of a piece, of a litre, or both.
+fn conversion_lacking(from: Dimension, to: Dimension) -> &'static str {
+    match (from, to) {
+        (Dimension::Mass, Dimension::Volume) | (Dimension::Volume, Dimension::Mass) => {
+            "le poids d'un litre"
+        }
+        (Dimension::Volume, Dimension::Piece) | (Dimension::Piece, Dimension::Volume) => {
+            "le poids d'une pi\u{E8}ce et celui d'un litre"
+        }
+        _ => "le poids d'une pi\u{E8}ce",
+    }
+}
+
+/// A dimension as the wire names it.
+fn dimension_key(dimension: Dimension) -> String {
+    match dimension {
+        Dimension::Mass => "mass",
+        Dimension::Volume => "volume",
+        Dimension::Piece => "piece",
+    }
+    .to_string()
+}
+
+/// The identifier no article or no offer has, said: `Aucun article n'a l'identifiant ….`
+fn no_article(id: Uuid) -> ErrorDto {
+    ErrorDto::UnknownArticle {
+        message: format!("Aucun article n'a l'identifiant {id}."),
+    }
+}
+
+fn no_offer(id: Uuid) -> ErrorDto {
+    ErrorDto::UnknownOffer {
+        message: format!("Aucune offre n'a l'identifiant {id}."),
+    }
+}
+
+/// The move of an offer the person at the station asks: the offer, the article it goes to and
+/// the variant of that article, when it has variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OfferMoveAsked {
+    pub offer_id: Uuid,
+    pub article_id: Uuid,
+    pub variant_id: Option<Uuid>,
+}
+
+/// The refusal of a move, in French, on the field of the form it is about, the recipes pinned on
+/// the offer named.
+fn move_refused(
+    refusal: Refusal<MoveOfferOutcome>,
+    asked: OfferMoveAsked,
+) -> ErrorDto {
+    match refusal.outcome {
+        MoveOfferOutcome::UnknownOffer => no_offer(asked.offer_id),
+        MoveOfferOutcome::UnknownArticle => no_article(asked.article_id),
+        MoveOfferOutcome::SameArticle => ErrorDto::SameArticle {
+            message: format!(
+                "L'offre est d\u{E9}j\u{E0} sur cet article{COLON} choisis-en un autre."
+            ),
+            data: on_the_field(ARTICLE_ID),
+        },
+        MoveOfferOutcome::PreferredOfferWithOthers => ErrorDto::PreferredOfferWithOthers {
+            message: format!(
+                "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres{COLON} retiens-en d'abord une autre."
+            ),
+            data: on_the_field(IS_PREFERRED),
+        },
+        MoveOfferOutcome::VariantRequired => ErrorDto::InvalidInput {
+            message: format!("L'article a des variantes{COLON} choisis-en une."),
+            data: InvalidInput {
+                field: VARIANT_ID.to_string(),
+                reason: None,
+            },
+        },
+        MoveOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant {
+            message: "Cette variante n'est pas une variante de l'article.".to_string(),
+        },
+        MoveOfferOutcome::PackDoesNotConvert { from, to } => ErrorDto::PackDoesNotConvert {
+            message: format!(
+                "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{COLON} il lui manque {}.",
+                conversion_lacking(from, to)
+            ),
+            data: PackNotConverting {
+                field: ARTICLE_ID.to_string(),
+                offer_id: asked.offer_id.to_string(),
+                from: dimension_key(from),
+                to: dimension_key(to),
+            },
+        },
+        MoveOfferOutcome::OfferPinned { uses } => {
+            let data = uses_of_an_article(&uses, &[]);
+            ErrorDto::OfferPinned {
+                message: format!(
+                    "Cette offre ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant qu'une recette est calcul\u{E9}e \u{E0} son prix{COLON} {}.",
+                    data.uses_shown
+                ),
+                data,
+            }
+        }
+    }
+}
+
+/// Moves an offer to another article, and to one of its variants when it has variants, its prices
+/// with it, the change journaled with the actor of the ports; answers the offer as the list of the
+/// offers of the article it went to answers it, with its unit price there. A move the domain
+/// refuses is refused in French on its field, and nothing is kept.
+pub async fn move_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    asked: OfferMoveAsked,
+) -> Result<OfferWithItsUnitPrice, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    A: UsesPort<U::Stores, Error = E>,
+    E: Display,
+{
+    let request = MoveOfferRequest {
+        offer_id: asked.offer_id.into(),
+        article_id: asked.article_id.into(),
+        variant_id: asked.variant_id.map(Into::into),
+        actor: ports.actor.clone(),
+    };
+    let move_ports = MoveOfferPorts {
+        writes: ports.unit,
+        pins: ports.uses,
+    };
+    let moved = move_offer(move_ports, request)
+        .await
+        .map_err(ErrorDto::database)?
+        .map_err(|refusal| move_refused(refusal, asked))?;
+    let offers = offers_of_article(ports, asked.article_id).await?;
+    offers
+        .iter()
+        .find(|listed| listed.offer.id() == moved.id())
+        .map(listed_offer)
+        .ok_or_else(|| no_offer(asked.offer_id))
+}
+
+/// The unit price an offer gives an article as the line of what changes writes it: `8,90 € / kg`,
+/// or `sans prix`.
+fn unit_price_shown(unit_price: &purchasing::ArticleUnitPrice) -> String {
+    match unit_price {
+        Ok(priced) => shown_amount_per_reference_unit(&priced.amount, priced.per.unit()),
+        Err(_) => WITHOUT_A_PRICE.to_string(),
+    }
+}
+
+/// How an article is dosed, as the note under the article chosen says it: `se dose en grammes`.
+fn dosed(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Gram => "se dose en grammes",
+        Unit::Kilogram => "se dose en kilogrammes",
+        Unit::Millilitre => "se dose en millilitres",
+        Unit::Litre => "se dose en litres",
+        Unit::Piece => "se dose \u{E0} la pi\u{E8}ce",
+    }
+}
+
+/// The lines of "Ce qui change" of a move: the article that gains the offer, then the article it
+/// leaves.
+fn articles_changed(
+    moving: &OfferMove,
+    gained: &purchasing::ArticleUnitPrice,
+    kept: Option<&purchasing::ArticleUnitPrice>,
+) -> Vec<ShownChange> {
+    let to = moving.to.name().value().to_string();
+    let from = moving.from.name().value().to_string();
+    let gaining = if moving.offer.is_preferred() {
+        let value = match gained {
+            Ok(_) => format!("la retient, {}", unit_price_shown(gained)),
+            Err(_) => "la retient".to_string(),
+        };
+        ShownChange {
+            label: to,
+            detail: Some("sans offre jusqu'ici".to_string()),
+            value: Some(value),
+        }
+    } else if moving.offer.is_preferred_in_variant() {
+        ShownChange {
+            label: to,
+            detail: Some("garde son offre retenue".to_string()),
+            value: Some("la retient pour sa variante".to_string()),
+        }
+    } else {
+        ShownChange {
+            label: to,
+            detail: Some("garde son offre retenue".to_string()),
+            value: Some("une offre de plus".to_string()),
+        }
+    };
+    let leaving = match kept {
+        Some(unit_price) => ShownChange {
+            label: from,
+            detail: Some("garde son offre retenue".to_string()),
+            value: Some(unit_price_shown(unit_price)),
+        },
+        None => ShownChange {
+            label: from,
+            detail: Some("n'a plus d'offre".to_string()),
+            value: Some(WITHOUT_A_PRICE.to_string()),
+        },
+    };
+    vec![gaining, leaving]
+}
+
+/// The recipes whose material misses an article today and none once the offer moved, in the order
+/// Profitability gives them: what they lack besides, a working time or a setting of the venue, is
+/// not the move's to give, so a recipe without steps is named too.
+fn completed(recipes: &[RecipeAtAnotherPrice]) -> Vec<&RecipeAtAnotherPrice> {
+    let misses_an_article = |total: &FullCostTotal| {
+        total
+            .missing
+            .iter()
+            .any(|cause| matches!(cause, FullCostCause::Article(_)))
+    };
+    recipes
+        .iter()
+        .filter(|recipe| misses_an_article(&recipe.before) && !misses_an_article(&recipe.after))
+        .collect()
+}
+
+/// What moving an offer to an article would change, today at the venue, written nowhere, as the
+/// sheet `Article-deplacer-offre` shows it: the article that gains the offer and whether it becomes
+/// its preferred offer, with the unit price it gives it; the article it leaves and its preferred
+/// offer kept; the recipes whose material misses no article once it moved. A move the domain
+/// would refuse is refused as the move is, in French on its field.
+pub async fn preview_offer_move_inner<P, R, I, A, V, E, M>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    moves: &M,
+    asked: OfferMoveAsked,
+    labour: Labour,
+) -> Result<ShownOfferMove, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    M: OfferMoveReading<Error = E>,
+    E: Display,
+{
+    let request = PreviewOfferMoveRequest {
+        offer_id: asked.offer_id.into(),
+        article_id: asked.article_id.into(),
+        variant_id: asked.variant_id.map(Into::into),
+    };
+    let moving = preview_offer_move(moves, request)
+        .await
+        .map_err(ErrorDto::database)?
+        .map_err(|refusal| move_refused(refusal, asked))?;
+    let today = ports.costs.station_time.today();
+    let offers = ports
+        .costs
+        .purchasing
+        .offers_of_article(moving.from.id(), &today)
+        .await
+        .map_err(ErrorDto::database)?;
+    let current_of = |offer_id| {
+        offers
+            .iter()
+            .find(|read| read.offer.id() == offer_id)
+            .and_then(|read| read.current_price.as_ref())
+    };
+    let moved = offers
+        .iter()
+        .find(|read| read.offer.id() == moving.offer.id())
+        .ok_or_else(|| no_offer(asked.offer_id))?;
+    let gained = unit_price_of(
+        &moving.to,
+        Some(&moving.offer),
+        moved.current_price.as_ref(),
+    );
+    let kept = moving.preferred_kept.as_ref().map(|preferred| {
+        unit_price_of(&moving.from, Some(preferred), current_of(preferred.id()))
+    });
+    let offer_to_cost = OfferToCost {
+        id: Uuid::from(moving.offer.id()).into(),
+        price: price_to_cost(&gained),
+        priced_on: priced_on(&gained),
+        variant_id: moving.offer.variant_id().map(|id| Uuid::from(id).into()),
+        is_preferred: moving.offer.is_preferred(),
+        is_preferred_in_variant: moving.offer.is_preferred_in_variant(),
+    };
+    let prices = PricesToChange::OfferMoved {
+        offer: offer_to_cost,
+        to: Uuid::from(moving.to.id()).into(),
+    };
+    let costs = costs_at_another_price(ports, prices, labour).await?;
+    let completed = completed(&costs.recipes);
+    let to_name = moving.to.name().value();
+    let mut changes = articles_changed(&moving, &gained, kept.as_ref());
+    changes.extend(completed.iter().map(|recipe| ShownChange {
+        label: recipe.name.clone(),
+        detail: Some(to_name.to_string()),
+        value: Some(NOW_COSTED.to_string()),
+    }));
+    let pack = moving.offer.pack();
+    let priced = match &moved.current_price {
+        Some(price) => starting_a_sentence(&pack_priced(price.amount(), pack)),
+        None => format!(
+            "{}, {WITHOUT_A_PRICE}",
+            starting_a_sentence(&shown_pack(pack))
+        ),
+    };
+    Ok(ShownOfferMove {
+        offer_id: asked.offer_id.to_string(),
+        article_id: asked.article_id.to_string(),
+        title: format!("D\u{E9}placer l'offre de {}", moved.supplier_name.value()),
+        text: format!(
+            "{priced}. Elle part avec son prix vers l'article que tu choisis."
+        ),
+        note: format!(
+            "Un article qui {}, comme son {}.",
+            dosed(moving.from.unit()),
+            shown_pack(pack)
+        ),
+        changes,
+        becomes_preferred: moving.offer.is_preferred(),
+        recipes_completed: completed
+            .iter()
+            .map(|recipe| Named {
+                id: recipe.recipe_id.to_string(),
+                name: recipe.name.clone(),
+            })
+            .collect(),
+    })
+}
+
+/// The merge of two articles the person at the station asks: the article kept, the article merged
+/// into it and the offer of either chosen as the preferred offer of the article kept, if one is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArticleMergeAsked {
+    pub kept_article_id: Uuid,
+    pub merged_article_id: Uuid,
+    pub preferred_offer_id: Option<Uuid>,
+}
+
+/// The refusal of a merge, in French, on the field of the form it is about, the channels named.
+fn merge_refused(
+    refusal: Refusal<MergeArticlesOutcome>,
+    asked: ArticleMergeAsked,
+) -> ErrorDto {
+    let field = merge_field(refusal.outcome.field());
+    match refusal.outcome {
+        MergeArticlesOutcome::UnknownArticle { field } => no_article(match field {
+            ArticleMergeField::MergedArticleId => asked.merged_article_id,
+            ArticleMergeField::KeptArticleId | ArticleMergeField::PreferredOfferId => {
+                asked.kept_article_id
+            }
+        }),
+        MergeArticlesOutcome::UnknownOffer => ErrorDto::UnknownOffer {
+            message: "L'offre choisie n'est une offre d'aucun des deux articles.".to_string(),
+        },
+        MergeArticlesOutcome::SameArticle => ErrorDto::SameArticle {
+            message: format!(
+                "C'est le m\u{EA}me article{COLON} choisis-en un autre \u{E0} garder."
+            ),
+            data: on_the_field(field),
+        },
+        MergeArticlesOutcome::ArticlesOfDifferentTypes => ErrorDto::ArticlesOfDifferentTypes {
+            message: format!(
+                "Les deux articles ne sont pas du m\u{EA}me type{COLON} garde un article du m\u{EA}me type."
+            ),
+            data: on_the_field(field),
+        },
+        MergeArticlesOutcome::ArticleWithVariants { field: which } => {
+            let article = match which {
+                ArticleMergeField::MergedArticleId => "L'article fusionn\u{E9}",
+                ArticleMergeField::KeptArticleId | ArticleMergeField::PreferredOfferId => {
+                    "L'article gard\u{E9}"
+                }
+            };
+            ErrorDto::ArticleWithVariants {
+                message: format!(
+                    "{article} a des variantes{COLON} un article qui en a ne se fusionne pas."
+                ),
+                data: on_the_field(field),
+            }
+        }
+        MergeArticlesOutcome::PackDoesNotConvert { offer_id, from, to } => {
+            ErrorDto::PackDoesNotConvert {
+                message: format!(
+                    "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{COLON} il lui manque {}.",
+                    conversion_lacking(from, to)
+                ),
+                data: PackNotConverting {
+                    field: field.to_string(),
+                    offer_id: offer_id.to_string(),
+                    from: dimension_key(from),
+                    to: dimension_key(to),
+                },
+            }
+        }
+        MergeArticlesOutcome::ArticleOnAChannel { channels } => {
+            let named = ChannelsNamed::of(
+                channels
+                    .iter()
+                    .map(|channel| (channel.id.to_string(), channel.name.as_str())),
+            );
+            let (noun, them) = if channels.len() >= 2 {
+                ("les canaux", "les")
+            } else {
+                ("le canal", "le")
+            };
+            ErrorDto::ArticleOnAChannel {
+                message: format!(
+                    "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur {noun} {}{COLON} retire-{them}-lui d'abord.",
+                    named.channels_shown
+                ),
+                data: ChannelsOfAField::on(field, named),
+            }
+        }
+    }
+}
+
+/// An offer as a line of a merge names it: its supplier and its pack, `Grossiste exemple, carton
+/// de 10 kg`.
+fn offer_shown(offer: &purchasing::Offer, suppliers: &[Supplier]) -> String {
+    let supplier = suppliers
+        .iter()
+        .find(|supplier| supplier.id() == offer.supplier_id())
+        .map_or("", |supplier| supplier.name().value());
+    format!("{supplier}, {}", shown_pack(offer.pack()))
+}
+
+fn recipe_named(used: &ArticleUse) -> Named {
+    let id = match used {
+        ArticleUse::Recipe { id, .. } => id.to_string(),
+        ArticleUse::Offer { id, .. } => id.to_string(),
+    };
+    Named {
+        id,
+        name: used.name().to_string(),
+    }
+}
+
+/// What a merge does, written: its lines, the offers moved by supplier and pack, the preferred
+/// offer and the recipes that hold both articles said in one sentence.
+fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerge {
+    let (kept, merged) = (merge.kept.name().value(), merge.merged.name().value());
+    let mut changes: Vec<ShownChange> = merge
+        .recipes_following
+        .iter()
+        .map(|recipe| ShownChange {
+            label: recipe.name().to_string(),
+            detail: Some(format!("{merged} devient {kept}")),
+            value: None,
+        })
+        .collect();
+    let offers_moved: Vec<OfferMovedShown> = merge
+        .offers_moved
+        .iter()
+        .map(|offer| OfferMovedShown {
+            offer_id: offer.id().to_string(),
+            shown: offer_shown(offer, suppliers),
+        })
+        .collect();
+    let moved: Vec<&str> = offers_moved.iter().map(|offer| offer.shown.as_str()).collect();
+    changes.push(ShownChange {
+        label: "Offres reprises".to_string(),
+        detail: None,
+        value: Some(if moved.is_empty() {
+            NONE.to_string()
+        } else {
+            comptoir_kernel::joined_in_french(&moved)
+        }),
+    });
+    changes.push(match &merge.preferred_offer {
+        Some(preferred) => {
+            let of_the_merged = merge
+                .offers_moved
+                .iter()
+                .any(|offer| offer.id() == preferred.id());
+            let supplier = suppliers
+                .iter()
+                .find(|supplier| supplier.id() == preferred.supplier_id())
+                .map(|supplier| supplier.name().value().to_string());
+            ShownChange {
+                label: "Offre retenue".to_string(),
+                detail: Some(format!(
+                    "celle de {}",
+                    if of_the_merged { merged } else { kept }
+                )),
+                value: supplier,
+            }
+        }
+        None => ShownChange {
+            label: "Offre retenue".to_string(),
+            detail: None,
+            value: Some(NONE.to_string()),
+        },
+    });
+    let holding_both: Vec<&str> = merge
+        .recipes_holding_both
+        .iter()
+        .map(ArticleUse::name)
+        .collect();
+    let holding_both_said = match holding_both.len() {
+        0 => None,
+        1 => Some(format!(
+            "La recette {} contient les deux articles{COLON} elle gardera deux lignes de {kept}.",
+            listed_in_french(&holding_both)
+        )),
+        _ => Some(format!(
+            "Les recettes {} contiennent les deux articles{COLON} elles garderont deux lignes de {kept}.",
+            listed_in_french(&holding_both)
+        )),
+    };
+    ShownArticleMerge {
+        kept_article_id: merge.kept.id().to_string(),
+        merged_article_id: merge.merged.id().to_string(),
+        title: format!("Fusionner {merged}"),
+        text: format!(
+            "{merged} dispara\u{EE}t{COLON} ses recettes et ses offres passent \u{E0} l'article que tu gardes."
+        ),
+        changes,
+        offers_moved,
+        preferred_offer_id: merge
+            .preferred_offer
+            .as_ref()
+            .map(|offer| offer.id().to_string()),
+        recipes_following: merge.recipes_following.iter().map(recipe_named).collect(),
+        recipes_holding_both: merge.recipes_holding_both.iter().map(recipe_named).collect(),
+        holding_both_said,
+    }
+}
+
+/// What merging an article into the one kept would change, written nowhere and read outside any
+/// write unit, as the sheet `Article-fusionner` shows it. A merge the domain would refuse is refused
+/// as the merge is, in French on its field.
+pub async fn preview_article_merge_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    asked: ArticleMergeAsked,
+) -> Result<ShownArticleMerge, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    R: ArticleMergeReading<Error = E>,
+    E: Display,
+{
+    let request = PreviewArticleMergeRequest {
+        kept_article_id: asked.kept_article_id.into(),
+        merged_article_id: asked.merged_article_id.into(),
+        preferred_offer_id: asked.preferred_offer_id.map(Into::into),
+    };
+    let merge = preview_article_merge(ports.uses_reading, request)
+        .await
+        .map_err(ErrorDto::database)?
+        .map_err(|refusal| merge_refused(refusal, asked))?;
+    let suppliers = ports.unit.list_suppliers().await.map_err(ErrorDto::database)?;
+    Ok(merge_shown(&merge, &suppliers))
+}
+
+/// Merges an article into the one kept in one unit, each change journaled with the actor of the
+/// ports: its offers moved, the offer chosen made preferred, every component that named it pointed
+/// at the article kept, then the article merged deleted; answers what the merge did, as its preview
+/// says it. A merge the domain refuses is refused in French on its field, and nothing is kept.
+pub async fn merge_articles_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    asked: ArticleMergeAsked,
+) -> Result<ShownArticleMerge, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    A: UsesPort<U::Stores, Error = E> + ArticleComponents<U::Stores, Error = E>,
+    C: ArticleSales<U::Stores, Error = E>,
+    E: Display,
+{
+    let request = MergeArticlesRequest {
+        kept_article_id: asked.kept_article_id.into(),
+        merged_article_id: asked.merged_article_id.into(),
+        preferred_offer_id: asked.preferred_offer_id.map(Into::into),
+        actor: ports.actor.clone(),
+    };
+    let merge_ports = MergeArticlesPorts {
+        writes: ports.unit,
+        uses: ports.uses,
+        sales: ports.sales,
+    };
+    let merge = merge_articles(merge_ports, request)
+        .await
+        .map_err(ErrorDto::database)?
+        .map_err(|refusal| merge_refused(refusal, asked))?;
+    let suppliers = ports.unit.list_suppliers().await.map_err(ErrorDto::database)?;
+    Ok(merge_shown(&merge, &suppliers))
+}
+
+/// The Tauri commands of the move of an offer and of the merge of two articles, each its operation
+/// on the Purchasing of the application, the actor of each write the one Purchasing is composed
+/// with.
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use comptoir_sqlite::Database;
+    use tauri::State;
+    use uuid::Uuid;
+
+    use super::super::ShownOn;
+    use super::{ArticleMergeAsked, OfferMoveAsked};
+    use crate::contract::{ErrorDto, OfferWithItsUnitPrice, ShownArticleMerge, ShownOfferMove};
+    use crate::export::folder_of_the_data;
+    use crate::profitability::{CostsPorts, FullCostsPorts};
+    use crate::purchasing::Purchasing;
+    use crate::recipes::Recipes;
+    use crate::venue::VenueSettings;
+
+    /// Moves an offer to another article, and to one of its variants when it has variants.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn move_offer(
+        purchasing: State<'_, Purchasing>,
+        offer_id: Uuid,
+        article_id: Uuid,
+        variant_id: Option<Uuid>,
+    ) -> Result<OfferWithItsUnitPrice, ErrorDto> {
+        let asked = OfferMoveAsked {
+            offer_id,
+            article_id,
+            variant_id,
+        };
+        super::move_offer_inner(&purchasing.ports().await, asked).await
+    }
+
+    /// What moving an offer to an article would change, with the labour the station keeps.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn preview_offer_move(
+        database: State<'_, Database>,
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        offer_id: Uuid,
+        article_id: Uuid,
+        variant_id: Option<Uuid>,
+    ) -> Result<ShownOfferMove, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
+        let asked = OfferMoveAsked {
+            offer_id,
+            article_id,
+            variant_id,
+        };
+        super::preview_offer_move_inner(&ports, purchasing.uses_reading, asked, labour).await
+    }
+
+    /// What merging an article into the one kept would change.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn preview_article_merge(
+        purchasing: State<'_, Purchasing>,
+        kept_article_id: Uuid,
+        merged_article_id: Uuid,
+        preferred_offer_id: Option<Uuid>,
+    ) -> Result<ShownArticleMerge, ErrorDto> {
+        let asked = ArticleMergeAsked {
+            kept_article_id,
+            merged_article_id,
+            preferred_offer_id,
+        };
+        super::preview_article_merge_inner(&purchasing.ports().await, asked).await
+    }
+
+    /// Merges an article into the one kept.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn merge_articles(
+        purchasing: State<'_, Purchasing>,
+        kept_article_id: Uuid,
+        merged_article_id: Uuid,
+        preferred_offer_id: Option<Uuid>,
+    ) -> Result<ShownArticleMerge, ErrorDto> {
+        let asked = ArticleMergeAsked {
+            kept_article_id,
+            merged_article_id,
+            preferred_offer_id,
+        };
+        super::merge_articles_inner(&purchasing.ports().await, asked).await
+    }
+}
