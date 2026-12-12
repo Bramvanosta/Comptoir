@@ -43,6 +43,7 @@ import {
   ListRow,
   MilkIcon,
   NameCell,
+  OfferCell,
   PackageIcon,
   Popover,
   PriceCell,
@@ -278,6 +279,24 @@ const marginRows = [
       <TextCell key="vat" text="5,5 %" isMuted />,
       <TextCell key="packaging" text="aucun" isMuted />,
       <FigureCell key="rate" figure="56,0 %" />,
+    ],
+  },
+];
+
+const CHANGED_COLUMNS = [
+  { label: "Article" },
+  { label: "Fournisseur" },
+  { label: "Offre" },
+] as const;
+
+/** An offer named alone, as the prices changed name their supplier; and an offer with its detail. */
+const offerCellRows = [
+  {
+    id: "alone",
+    cells: [
+      <NameCell key="name" badge={BUTTER} title="Beurre doux" subtitle="plaque de 1 kg" />,
+      <OfferCell key="supplier" offer="Laiterie exemple" />,
+      <OfferCell key="offer" offer="Plaque de 1 kg" detail="retenue, plaque de 1 kg à 9,40 €" />,
     ],
   },
 ];
@@ -754,6 +773,16 @@ export const CONTENT_VIEWS: readonly View[] = [
     render: () => (
       <div className="content">
         <Table label="Produits" columns={MARGIN_COLUMNS} rows={marginRows} />
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "table",
+    state: "offer",
+    render: () => (
+      <div className="content">
+        <Table label="Prix changés" columns={CHANGED_COLUMNS} rows={offerCellRows} />
       </div>
     ),
   },

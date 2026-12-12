@@ -8,10 +8,10 @@ import {
   ListRow,
   Menu,
   NameCell,
+  OfferCell,
   PriceCell,
   Rate,
   RateTone,
-  RowText,
   Section,
   SectionHeader,
   Table,
@@ -207,7 +207,7 @@ function ChangedPrices({
               title={price.name}
               subtitle={price.pack}
             />,
-            <RowText key="supplier" title={price.supplierName} />,
+            <OfferCell key="supplier" offer={price.supplierName} />,
             <PriceCell
               key="price"
               price={price.price}
