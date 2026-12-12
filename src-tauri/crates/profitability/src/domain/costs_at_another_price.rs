@@ -191,12 +191,19 @@ fn left_by(article: &mut ArticleToCost, offer_id: OfferId) {
 }
 
 /// The article an offer goes to, with it: priced at it where it is the preferred offer there, of
-/// the article or of its variant.
+/// the article or of its variant; converting as its variant does where the offer, of a variant,
+/// becomes the preferred offer of the article.
 fn joined_by(article: &mut ArticleToCost, offer: &OfferToCost) {
     article.offers.push(offer.clone());
     if offer.is_preferred {
         article.price = offer.price.clone();
         article.priced_on = offer.priced_on;
+        if let Some(variant) = offer
+            .variant_id
+            .and_then(|id| article.variants.iter().find(|variant| variant.id == id))
+        {
+            article.conversions = variant.conversions.clone();
+        }
     }
     if let Some(variant) = offer
         .variant_id

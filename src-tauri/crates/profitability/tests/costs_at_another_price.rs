@@ -21,7 +21,7 @@ use support::channel_cost_cases::{
 use support::example_set::{example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set};
 use support::full_cost_cases::shown;
 use support::price_change_cases::{assert_costs_as_the_case_writes, price_change_case};
-use support::{an_article_to_cost, euros, id, per_kilogram, unit_price};
+use support::{an_article_to_cost, conversion, euros, id, per_kilogram, unit_price};
 
 const CARTON_MADE_PREFERRED: &str = "The butter at the unit price of Grossiste exemple's carton";
 const LAST_CHANGE_AT_LAITERIE: &str = "The butter's last change at Laiterie exemple";
@@ -384,4 +384,61 @@ fn an_offer_moved_prices_the_article_it_goes_to_and_leaves_the_one_it_leaves_wit
         [ArticleId::from(from), ArticleId::from(to)]
     );
     assert_eq!(at_another_price.side, SideOfThePricesGiven::After);
+}
+
+/// CPT-15.11: an offer of a variant, the preferred offer of its article and of its variant, moved
+/// to the variant of an article without offers: the variant it leaves and its article have no
+/// price left; the variant it goes to and its article are priced at it, the article converting as
+/// that variant does, with its own weight of a piece.
+#[test]
+fn an_offer_moved_onto_a_variant_prices_it_and_its_article_which_converts_as_the_variant() {
+    use comptoir_kernel::Quantity;
+    let (from, to, offer) = (id(0x81), id(0x82), id(0x83));
+    let (white, large) = (id(0x84), id(0x85));
+    let price = per_kg(900);
+    let mut leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Sucre exemple")
+        .priced_at(price.clone())
+        .with_variant(white, "Blanc", Ok(price.clone()), [])
+        .with_offer_of_variant(offer, white, Ok(price))
+        .build();
+    leaving.offers[0].is_preferred = true;
+    leaving.offers[0].is_preferred_in_variant = true;
+    let a_piece = conversion(Quantity::of(1, Unit::Piece), Quantity::of(60, Unit::Gram));
+    let gaining = an_article_to_cost()
+        .with_id(to)
+        .named("\u{152}uf exemple")
+        .not_priced(NoUnitPriceReason::NoOffer)
+        .with_variant(
+            large,
+            "Calibre L",
+            Err(NoUnitPriceReason::NoOffer),
+            [a_piece.clone()],
+        )
+        .build();
+    let mut moved = leaving.offers[0].clone();
+    moved.variant_id = Some(large.into());
+    let prices = PricesToChange::OfferMoved {
+        offer: moved.clone(),
+        to: ArticleId::from(to),
+    };
+
+    let at_another_price = articles_at_another_price(&[leaving, gaining], &prices)
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+
+    let [left, gained] = at_another_price.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(
+        (&left.price, &left.variants[0].price),
+        (
+            &Err(NoUnitPriceReason::NoOffer),
+            &Err(NoUnitPriceReason::NoOffer)
+        )
+    );
+    assert_eq!(
+        (&gained.price, &gained.variants[0].price, &gained.conversions),
+        (&moved.price, &moved.price, &vec![a_piece])
+    );
 }

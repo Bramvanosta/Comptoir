@@ -20,7 +20,7 @@ use comptoir_purchasing::{
     ArticleReading, ArticleSales, ArticleUse, ArticleUses as UsesPort, MergeArticlesOutcome,
     MergeArticlesPorts, MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest,
     OfferField, OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
-    Supplier, merge_articles, move_offer, preview_article_merge, preview_offer_move, unit_price_of,
+    Supplier, as_the_variant_of, merge_articles, move_offer, preview_article_merge, preview_offer_move, unit_price_of,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
@@ -346,15 +346,20 @@ where
         .iter()
         .find(|read| read.offer.id() == moving.offer.id())
         .ok_or_else(|| no_offer(asked.offer_id))?;
+    // Each offer converts as the article of its variant (`as_the_variant_of`): the moved one on
+    // the variant it goes to, the preferred one kept on its own.
     let gained = unit_price_of(
-        &moving.to,
+        &as_the_variant_of(&moving.to, &moving.offer, &moving.to_variants),
         Some(&moving.offer),
         moved.current_price.as_ref(),
     );
-    let kept = moving
-        .preferred_kept
-        .as_ref()
-        .map(|preferred| unit_price_of(&moving.from, Some(preferred), current_of(preferred.id())));
+    let kept = moving.preferred_kept.as_ref().map(|preferred| {
+        unit_price_of(
+            &as_the_variant_of(&moving.from, preferred, &moving.from_variants),
+            Some(preferred),
+            current_of(preferred.id()),
+        )
+    });
     let offer_to_cost = OfferToCost {
         id: Uuid::from(moving.offer.id()).into(),
         price: price_to_cost(&gained),

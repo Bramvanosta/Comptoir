@@ -1289,3 +1289,59 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
     let offers = set.offers_of(beurre_doux).await;
     assert_eq!(offers["offers"], json!([]));
 }
+
+/// CPT-15.11: the carton moved onto the variant of an article dosed in pieces whose variant has its
+/// own weight of a piece is priced as that variant converts, by the piece; and a recipe holding the
+/// article, without a price until then, is named among those it completes.
+#[tokio::test]
+async fn cpt_15_11_the_preview_of_a_move_onto_a_variant_prices_the_offer_as_its_variant_converts() {
+    use comptoir_example_data::offer_id;
+    let set = moves_support::MovesOnSqlite::new().await;
+    let egg = set
+        .article(json!({ "name": "\u{152}uf exemple", "type": "ingredient", "unit": "piece" }))
+        .await;
+    let page = comptoir_lib::commands::create_variants_inner(
+        &set.purchasing.ports().await,
+        egg,
+        arguments(json!({
+            "firstName": "Calibre M",
+            "name": "Calibre L",
+            "pieceWeight": { "value": "60", "unit": "gram" },
+        })),
+    )
+    .await
+    .expect("the variants");
+    let page = json_of(page);
+    let large = page["variants"]
+        .as_array()
+        .expect("the variants")
+        .iter()
+        .find(|variant| variant["name"] == "Calibre L")
+        .map(|variant| id_of(variant["id"].as_str().expect("an id")))
+        .expect("Calibre L");
+    let recipe = set.recipe_holding("Flan exemple", &[]).await;
+    comptoir_lib::commands::add_component_inner(
+        &set.recipes.ports(),
+        recipe,
+        arguments(json!({ "articleId": egg, "quantity": { "value": "2", "unit": "piece" } })),
+    )
+    .await
+    .expect("the component");
+
+    let previewed = set
+        .move_previewed_to(offer_id::BEURRE_GROSSISTE, egg, Some(large))
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    assert_eq!(
+        (&previewed["changes"][0], &previewed["recipesCompleted"]),
+        (
+            &json!({
+                "label": "\u{152}uf exemple",
+                "detail": "sans offre jusqu'ici",
+                "value": "la retient, 0,53\u{A0}\u{20AC} / pi\u{E8}ce",
+            }),
+            &json!([{ "id": recipe, "name": "Flan exemple" }]),
+        )
+    );
+}
