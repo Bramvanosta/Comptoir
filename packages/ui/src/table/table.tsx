@@ -26,17 +26,17 @@ export type TableProps = {
   readonly label: string;
   readonly columns: readonly TableColumn[];
   readonly rows: readonly TableRow[];
-  /** The id of the row open in the inspector. */
+  /** The id of the row open in the inspector, or whose page was opened last. */
   readonly selected?: string;
   /**
-   * The action of a row, chosen with the pointer or reached with the arrows: with it, each row is
-   * a stop of the keyboard, the selected one first.
+   * The action of a row, chosen with the pointer or with Enter, or reached with the arrows: the
+   * selected row, or else the first, is the stop of the keyboard.
    */
   readonly onSelect?: (id: string) => void;
   /**
    * What opens the page of a row, chosen with the pointer or with Enter, in place of `onSelect`:
-   * each row is a stop of the keyboard, the selected one first, and the arrows move the focus from
-   * row to row without opening any.
+   * the selected row, or else the first, is the stop of the keyboard, and the arrows move the focus
+   * from row to row without opening any, nor selecting it.
    */
   readonly onOpen?: (id: string) => void;
   /**
@@ -55,7 +55,9 @@ const STEP_OF_A_KEY: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown
 
 /**
  * Prune A's `Table`: a native table on the surface, its head sunken, a selected row. With an
- * action, the arrows move the selection from row to row and call the action of the row reached.
+ * action, Tab reaches the selected row, or else the first, and the arrows the others: with
+ * `onSelect`, they move the selection and call it for the row reached; with `onOpen`, they move
+ * the focus alone, and a click or Enter opens the row.
  */
 export function Table({
   label,
