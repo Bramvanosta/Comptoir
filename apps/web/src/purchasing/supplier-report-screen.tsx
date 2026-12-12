@@ -1,9 +1,6 @@
 import {
-  BadgeColour,
   ColumnAlign,
   FigureCell,
-  hueOfIcon,
-  iconOfKey,
   List,
   ListRow,
   Menu,
@@ -17,47 +14,25 @@ import {
   Table,
   TextCell,
   TriggerLook,
-  TruckIcon,
-  WheatIcon,
 } from "@comptoir/ui";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { generatePath, useNavigate, useSearchParams } from "react-router";
 import type {
   ChangedPriceShown,
   CheaperElsewhereShown,
   ShownSupplierReport,
   SupplierInTheReport,
-  Tone,
   Toned,
 } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { Path, ReportParameter } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
-
-/** The badge of a supplier, the truck of its type. */
-const SUPPLIER_BADGE = { colour: BadgeColour.TypeFournisseur, icon: TruckIcon } as const;
-
-/** The badge of an article of the report: its own icon in the hue the catalogue gives it. */
-const badgeOf = (icon: string) => ({
-  colour: hueOfIcon(icon, BadgeColour.TypeIngredient),
-  icon: iconOfKey(icon, WheatIcon),
-});
-
-/** The tone of a figure, as the core gives it: a fall in the good tone. */
-const RATE_TONE_OF: Readonly<Record<Tone, RateTone>> = {
-  plain: RateTone.Plain,
-  good: RateTone.Good,
-  bad: RateTone.Bad,
-  muted: RateTone.Plain,
-};
-
-/** A text of the core in its cell, muted when the core says nothing is there. */
-const textOf = ({ shown, tone }: Toned): ReactNode => (
-  <TextCell text={shown} isMuted={tone === "muted"} />
-);
+import { badgeOf, RATE_TONE_OF, SUPPLIER_BADGE, textOf } from "./supplier-report-cells.tsx";
 
 /**
  * The recipes an article reaches, in a cell: the count alone, or with those under their target in
@@ -105,13 +80,20 @@ function SincePopUp({
   );
 }
 
-/** What is bought from each supplier, a row each, in the core's order. */
+/**
+ * What is bought from each supplier, a row each, in the core's order: a row opens its supplier's
+ * page, and the one opened last stays selected.
+ */
 function SuppliersBought({
   meta,
   suppliers,
+  opened,
+  onOpen,
 }: {
   readonly meta: string;
   readonly suppliers: readonly SupplierInTheReport[];
+  readonly opened: string | undefined;
+  readonly onOpen: (id: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const end = ColumnAlign.End;
@@ -121,6 +103,8 @@ function SuppliersBought({
       <SectionHeader title={title} meta={meta} />
       <Table
         label={title}
+        {...(opened === undefined ? {} : { selected: opened })}
+        onOpen={onOpen}
         columns={[
           { label: t("purchasing.report.bought.supplier") },
           { label: t("purchasing.report.bought.preferredOffers"), align: end },
@@ -228,10 +212,23 @@ function ChangedPrices({
 }
 
 /** The report as the core answered it: its three sections, those the core answers empty left out. */
-function ReportShown({ report }: { readonly report: ShownSupplierReport }): ReactElement {
+function ReportShown({
+  report,
+  opened,
+  onOpen,
+}: {
+  readonly report: ShownSupplierReport;
+  readonly opened: string | undefined;
+  readonly onOpen: (id: string) => void;
+}): ReactElement {
   return (
     <>
-      <SuppliersBought meta={report.suppliersShown} suppliers={report.suppliers} />
+      <SuppliersBought
+        meta={report.suppliersShown}
+        suppliers={report.suppliers}
+        opened={opened}
+        onOpen={onOpen}
+      />
       {report.cheaperElsewhere.length === 0 ? null : (
         <CheaperElsewhere meta={report.cheaperElsewhereShown} articles={report.cheaperElsewhere} />
       )}
@@ -247,11 +244,17 @@ function ReportShown({ report }: { readonly report: ShownSupplierReport }): Reac
  * supplier, the articles cheaper elsewhere and the prices changed since the day "Depuis" chooses,
  * the articles kept by the search. Every figure, day and sentence is the core's, read in one call,
  * `read_supplier_report`; the day chosen reads it again at once, the search once the typing rests,
- * and so does a change of the database. The frame puts it in a `Content`.
+ * and so does a change of the database. A row of the suppliers opens its supplier's page on the
+ * day the report is read (CPT-15.12); the address keeps the day chosen and the supplier opened, so
+ * back finds the report on the same day, that supplier's row selected. The frame puts it in a
+ * `Content`.
  */
 export function SupplierReportScreen(): ReactElement {
   const { t } = useTranslation();
-  const [since, setSince] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [parameters, setParameters] = useSearchParams();
+  const since = parameters.get(ReportParameter.Since);
+  const opened = parameters.get(ReportParameter.Supplier) ?? undefined;
   const [search, setSearch] = useState("");
   const asked = useAskedListing(() => desktopApi.readSupplierReport(since, search), {
     atOnce: since ?? "",
@@ -273,10 +276,23 @@ export function SupplierReportScreen(): ReactElement {
       </>
     );
   }
+  /** Keeps a parameter of the report in its address, in place of the entry of the history. */
+  const keep = (parameter: ReportParameter, value: string): void =>
+    setParameters(
+      (before) => {
+        before.set(parameter, value);
+        return before;
+      },
+      { replace: true },
+    );
   return (
     <>
       <ScreenToolbar title={title} subtitle={report.subtitle}>
-        <SincePopUp report={report} asked={since ?? report.since} onChoose={setSince} />
+        <SincePopUp
+          report={report}
+          asked={since ?? report.since}
+          onChoose={(day) => keep(ReportParameter.Since, day)}
+        />
         <ScreenSearchField
           label={t("purchasing.report.search")}
           value={search}
@@ -287,7 +303,15 @@ export function SupplierReportScreen(): ReactElement {
       {asked.hasFailed ? (
         <ListingFailure message={t("purchasing.report.loadFailed")} onRetry={asked.readAgain} />
       ) : null}
-      <ReportShown report={report} />
+      <ReportShown
+        report={report}
+        opened={opened}
+        onOpen={(id) => {
+          keep(ReportParameter.Supplier, id);
+          const day = new URLSearchParams({ [ReportParameter.Since]: report.since });
+          void navigate(`${generatePath(Path.SupplierReportOfASupplier, { id })}?${day}`);
+        }}
+      />
     </>
   );
 }

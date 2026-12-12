@@ -907,6 +907,23 @@ export const catalog = {
         change: "Écart",
         recipes: "Recettes",
       },
+      // The page of one supplier in the report (CPT-15.12).
+      supplier: {
+        loadFailed: "Les achats de ce fournisseur n'ont pas pu être chargés.",
+        change: "Modifier",
+        bought: {
+          title: "Ce qui s'achète ici",
+          article: "Article",
+          offer: "Offre",
+          price: "Prix",
+          since: "Depuis {{day}}",
+          recipes: "Recettes",
+        },
+        evolution: {
+          title: "Évolution des prix",
+          meta: "depuis {{day}}",
+        },
+      },
     },
     suppliers: {
       title: "Fournisseurs",

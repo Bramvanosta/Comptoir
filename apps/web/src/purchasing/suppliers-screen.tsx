@@ -13,6 +13,7 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useParams } from "react-router";
 import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import type { ShownSupplier, ShownSuppliers, Supplier } from "../api/bindings.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
@@ -31,10 +32,13 @@ const SUPPLIER_BADGE = { colour: BadgeColour.TypeFournisseur, icon: TruckIcon } 
 /**
  * What the screen shows once the suppliers are listed, and what changes them. The core answers the
  * list again after a write that may move a supplier in its order or change what it writes: the
- * last answer replaces the rows, and what was listed stays when the core does not answer.
+ * last answer replaces the rows, and what was listed stays when the core does not answer. The
+ * supplier the address names is selected first, as "Modifier" of the report opens it (CPT-15.12),
+ * else the first listed.
  */
 function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
   const { t } = useTranslation();
+  const { id: chosen } = useParams();
   const { isHidden } = usePendingRemovals();
   const [suppliers, setSuppliers] = useState(listed.suppliers);
   // The answer the rows were last taken from: a new one replaces them.
@@ -43,7 +47,9 @@ function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
     setTaken(listed);
     setSuppliers(listed.suppliers);
   }
-  const [selectedId, setSelectedId] = useState(listed.suppliers[0]?.id);
+  const [selectedId, setSelectedId] = useState(
+    listed.suppliers.find(({ id }) => id === chosen)?.id ?? listed.suppliers[0]?.id,
+  );
   // What changed, said by the status region of the screen (WCAG 4.1.3).
   const [said, setSaid] = useState("");
   // The row that takes the focus once it is drawn in its place: the one created, or the one

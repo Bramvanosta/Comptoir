@@ -866,7 +866,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.3-2
 - Ticket: CPT-15.3
 - Gap: The mockup draws the row of Laiterie exemple selected; no row of the suppliers is selected, and a row opens nothing.
-- Followed: A row opens its supplier's page, which CPT-15.12 builds; the row is selected then, as the page it opens.
+- Followed: A row opens its supplier's page, which CPT-15.12 builds; the row is selected then, as the page it opens. Closed by CPT-15.12: a row opens its supplier's page, and back returns to the report on the same day with that supplier's row selected; a report opened from the sidebar has no row selected, since no supplier was opened from it.
 - Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
 - Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
 
@@ -890,3 +890,47 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate (epic 16), the spacing of Prune A's tokens.
 - Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
 - Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+## CPT-15.12, one supplier in the report
+
+### G-15.12-1
+- Ticket: CPT-15.12
+- Gap: The price of a pack reads "retenue, plaque de 1 kg à 9,40 €" where the mockup writes "retenue, 9,40 € la plaque": the gender of a pack is not known (G-25.20-3), as the core writes it (CPT-15.8).
+- Followed: Without the article, as the core writes it and as the prices of an article say it.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-2
+- Ticket: CPT-15.12
+- Gap: The packs of Emballages exemple read "Lot de 100 pièces" and "retenue, lot de 100 pièces à 28,00 €", the wording of the offers the core writes, where the mockup shortens them to "Lot de 100" and "retenue, 28,00 € le lot".
+- Followed: The wording of the offers, which the core writes alike everywhere.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-prices-unchanged-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-prices-unchanged-light-1280.png
+
+### G-15.12-3
+- Ticket: CPT-15.12
+- Gap: The figures are the core's on the example data, where the mockup draws its own: Laiterie exemple has two offers (the butter and the milk, "2 offres retenues"), no crème liquide, the milk "1,00 € / l" "depuis le 17 nov." "inchangé" with 4 recipes, so one curve; Emballages exemple has three ("3 offres retenues"), the sachet kraft beside, the gobelet "Lot de 100 pièces" at 0,12 € "depuis le 3 nov.", each with 0 recipes.
+- Followed: The interface shows what the core computes and words; the evidence compares the frame and the butter.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-4
+- Ticket: CPT-15.12
+- Gap: The butter's curve labels "min 8,95 €" and "9,40 € max", leaves 9,10 € unlabelled and marks "oct. 2026" and "nov." on its axis, where the mockup labels each of its three prices without "min" nor "max" and marks the days of the prices ("4 sept.", "2 oct.", "12 nov.").
+- Followed: The curve of the inspector of an article, as Bram decided it on 2026-12-05 ("The price history in the inspector of an article"): only the current price, the lowest and the highest carry an amount, the axis marks four days at most.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-5
+- Ticket: CPT-15.12
+- Gap: The badge of the lait entier is in the hue the catalogue gives its icon, where the mockup draws it blue.
+- Followed: An article's badge takes the hue the catalogue gives its icon (Prune A, "Iconography"), as on every screen.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-6
+- Ticket: CPT-15.12
+- Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png

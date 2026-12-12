@@ -34,6 +34,12 @@ export type TableProps = {
    */
   readonly onSelect?: (id: string) => void;
   /**
+   * What opens the page of a row, chosen with the pointer or with Enter, in place of `onSelect`:
+   * each row is a stop of the keyboard, the selected one first, and the arrows move the focus from
+   * row to row without opening any.
+   */
+  readonly onOpen?: (id: string) => void;
+  /**
    * The row under the table that adds to it; while it searches what to add, the field of its search
    * in place of its invitation (`search`), drawn as the invitation is, after its icon.
    */
@@ -51,18 +57,28 @@ const STEP_OF_A_KEY: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown
  * Prune A's `Table`: a native table on the surface, its head sunken, a selected row. With an
  * action, the arrows move the selection from row to row and call the action of the row reached.
  */
-export function Table({ label, columns, rows, selected, onSelect, add }: TableProps): ReactElement {
+export function Table({
+  label,
+  columns,
+  rows,
+  selected,
+  onSelect,
+  onOpen,
+  add,
+}: TableProps): ReactElement {
   const elements = useRef(new Map<string, HTMLTableRowElement>());
   const stop = rows.some((row) => row.id === selected) ? selected : rows[0]?.id;
   const AddIcon = add?.icon ?? PlusIcon;
+  // What a click and Enter do: open the row, or else select it.
+  const action = onOpen ?? onSelect;
 
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, index: number): void {
     const row = rows[index];
-    if (onSelect === undefined || row === undefined || event.altKey || event.metaKey) {
+    if (action === undefined || row === undefined || event.altKey || event.metaKey) {
       return;
     }
     if (event.key === "Enter") {
-      onSelect(row.id);
+      action(row.id);
       return;
     }
     const step = STEP_OF_A_KEY[event.key];
@@ -73,7 +89,7 @@ export function Table({ label, columns, rows, selected, onSelect, add }: TablePr
     const next = rows[index + step];
     if (next !== undefined) {
       elements.current.get(next.id)?.focus();
-      onSelect(next.id);
+      onSelect?.(next.id);
     }
   }
 
@@ -103,11 +119,11 @@ export function Table({ label, columns, rows, selected, onSelect, add }: TablePr
               aria-current={row.id === selected ? "true" : undefined}
               data-selected={row.id === selected ? "" : undefined}
               data-flagged={row.isFlagged === true ? "" : undefined}
-              {...(onSelect === undefined
+              {...(action === undefined
                 ? {}
                 : {
                     tabIndex: row.id === stop ? 0 : -1,
-                    onClick: () => onSelect(row.id),
+                    onClick: () => action(row.id),
                     onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) =>
                       onKeyDown(event, index),
                   })}

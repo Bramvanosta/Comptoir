@@ -17,6 +17,13 @@ export const Path = {
   Suppliers: "/achats/fournisseurs",
   /** Rapport (CPT-15.3), the supplier report, the third sub-entry of Achats. */
   SupplierReport: "/achats/rapport",
+  /**
+   * The page of one supplier in the report (CPT-15.12), which its row opens, "Rapport" staying
+   * current; the day of "Depuis" kept as `?depuis=`.
+   */
+  SupplierReportOfASupplier: "/achats/rapport/fournisseurs/:id",
+  /** Fournisseurs with one supplier selected in its inspector (CPT-15.12), which "Modifier" opens. */
+  Supplier: "/achats/fournisseurs/:id",
   /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
   /**
@@ -50,3 +57,11 @@ export type Path = (typeof Path)[keyof typeof Path];
  */
 export const HomeParameter = { ToLookAt: "a-regarder", Category: "categorie" } as const;
 export type HomeParameter = (typeof HomeParameter)[keyof typeof HomeParameter];
+
+/**
+ * The parameters of the supplier report and of the page of one of its suppliers (CPT-15.12):
+ * `?depuis=<day>` the day "Depuis" chose, as the wire writes it, which back finds again;
+ * `?fournisseur=<id>` the supplier whose page the report opened last, its row selected.
+ */
+export const ReportParameter = { Since: "depuis", Supplier: "fournisseur" } as const;
+export type ReportParameter = (typeof ReportParameter)[keyof typeof ReportParameter];

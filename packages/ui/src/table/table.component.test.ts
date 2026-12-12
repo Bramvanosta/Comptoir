@@ -34,3 +34,27 @@ test("CPT-25.4 AC2: the arrows move the selection of a table from row to row and
   await rows.nth(2).click();
   await expect(asked).toHaveText("eggs flour butter eggs");
 });
+
+test("CPT-15.12 AC1: the rows of a table that open their page open on a click and on Enter, and the arrows only move the focus", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "opened" });
+  const table = shown.getByRole("table", { name: "Offres" });
+  const rows = table.locator("tbody tr");
+  const opened = shown.getByRole("status");
+
+  await page.keyboard.press("Tab");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(2)).toBeFocused();
+  // Moving opens nothing, and the row opened last stays selected.
+  await expect(opened).toHaveText("");
+  await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
+
+  await page.keyboard.press("Enter");
+  await expect(opened).toHaveText("eggs");
+  await expect(rows.nth(2)).toHaveAttribute("aria-current", "true");
+
+  await rows.first().click();
+  await expect(opened).toHaveText("eggs butter");
+});

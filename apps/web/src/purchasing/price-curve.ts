@@ -85,9 +85,14 @@ export function hasPeriods(read: OfferPrices): boolean {
  * The chart of the prices of an offer over a period, listed from the earliest as the core answers
  * them: the price in effect on the first day of the period, carried in, then a point per price
  * after it; the width runs to today, or to a price that waits past it. Nothing for an offer
- * without a price.
+ * without a price. The marks of the axis are chosen for the width it is drawn at, the
+ * inspector's by default.
  */
-export function chartOf(read: OfferPrices, period: Period = Period.All): Chart | undefined {
+export function chartOf(
+  read: OfferPrices,
+  period: Period = Period.All,
+  width: number = CHART_WIDTH,
+): Chart | undefined {
   const [first] = read.prices;
   if (first === undefined) {
     return undefined;
@@ -119,7 +124,7 @@ export function chartOf(read: OfferPrices, period: Period = Period.All): Chart |
     current: current === -1 ? points.length - 1 : current,
     days,
     today: read.drawnToday - start,
-    ticks: ticksOf(read.marks, start, read.drawnToday, days),
+    ticks: ticksOf(read.marks, start, read.drawnToday, days, width),
   };
 }
 
@@ -133,17 +138,17 @@ function ticksOf(
   start: number,
   today: number,
   days: number,
+  width: number,
 ): ChartTick[] {
   const isByTheDay = today - start <= DAYS_MARKED_BY_THE_DAY;
-  const x = (day: number): number =>
-    CHART_START + (day / days) * (CHART_WIDTH - CHART_START - CHART_END);
+  const x = (day: number): number => CHART_START + (day / days) * (width - CHART_START - CHART_END);
   const candidates = marks.filter(
     (mark) =>
       mark.drawnDay > start &&
       mark.drawnDay <= today &&
       (isByTheDay || mark.isFirstOfAMonth) &&
       x(mark.drawnDay - start) >= MARK_FROM_AN_EDGE &&
-      x(mark.drawnDay - start) <= CHART_WIDTH - MARK_FROM_AN_EDGE,
+      x(mark.drawnDay - start) <= width - MARK_FROM_AN_EDGE,
   );
   const step = Math.max(1, Math.ceil(candidates.length / MOST_MARKS));
   const chosen = candidates.filter((_, place) => (candidates.length - 1 - place) % step === 0);

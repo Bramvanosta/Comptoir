@@ -1,0 +1,16 @@
+/* The curves of the prices of one supplier (CPT-15.12): three to a row, 16 points apart, each in
+   its panel, as `Rapport-un-fournisseur` draws them; a grid, whose gap Safari 13.1 has. */
+.supplier-report-curves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-gap: var(--space-16);
+  align-items: start;
+}
+
+/* The name of the article over its curve, 12 points above it. */
+.supplier-report-curve {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  margin: 0;
+}
