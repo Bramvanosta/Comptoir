@@ -69,15 +69,53 @@ pub fn is_the_preferred_compared(offer: &Offer) -> bool {
     }
 }
 
-/// The offer a comparison of the offers of an article opens on when none is chosen, among its
-/// offers in the order shown: the cheapest per unit of those that are not the preferred one of what
-/// they are compared with and that are a place to buy (`is_a_place_to_buy`), the first in the
-/// order shown of two at the same price; else the first that is not the preferred one; else the
-/// first. None without an offer.
-pub fn compared_first<'a>(offers: &[OfferPricedPerUnit<'a>]) -> Option<&'a Offer> {
-    let others = || {
+/// How many offers a comparison needs to compare them: the preferred one and another.
+const OFFERS_TO_COMPARE: usize = 2;
+
+/// The offers a comparison of the offers of an article opens on when none is chosen, among its
+/// offers in the order shown: those compared with the preferred offer of the article (of its
+/// variant, or every offer of an article without variants) when they are two or more; else those
+/// of the first variant that has two offers or more; else those compared with the preferred offer
+/// of the article, or with its first offer when none is preferred. None without an offer.
+pub fn offers_compared_first<'o, T>(
+    offers: &'o [T],
+    offer_of: impl Fn(&T) -> &Offer,
+) -> Vec<&'o T> {
+    let compared_with = |anchor: &Offer| -> Vec<&'o T> {
         offers
             .iter()
+            .filter(|one| compared_with_the_preferred(anchor, offer_of(one)))
+            .collect()
+    };
+    let Some(anchor) = offers
+        .iter()
+        .find(|one| offer_of(one).is_preferred())
+        .or_else(|| offers.first())
+    else {
+        return Vec::new();
+    };
+    let of_the_anchor = compared_with(offer_of(anchor));
+    if of_the_anchor.len() >= OFFERS_TO_COMPARE {
+        return of_the_anchor;
+    }
+    offers
+        .iter()
+        .map(|one| compared_with(offer_of(one)))
+        .find(|group| group.len() >= OFFERS_TO_COMPARE)
+        .unwrap_or(of_the_anchor)
+}
+
+/// The offer a comparison of the offers of an article opens on when none is chosen, among the
+/// offers it opens on (`offers_compared_first`): the cheapest per unit of those that are not the
+/// preferred one of what they are compared with and that are a place to buy
+/// (`is_a_place_to_buy`), the first in the order shown of two at the same price; else the first
+/// that is not the preferred one; else the first. None without an offer.
+pub fn compared_first<'a>(offers: &[OfferPricedPerUnit<'a>]) -> Option<&'a Offer> {
+    let compared = offers_compared_first(offers, |one| one.offer);
+    let others = || {
+        compared
+            .iter()
+            .copied()
             .filter(|one| !is_the_preferred_compared(one.offer))
     };
     others()
@@ -86,5 +124,5 @@ pub fn compared_first<'a>(offers: &[OfferPricedPerUnit<'a>]) -> Option<&'a Offer
         .min_by(|(_, one), (_, other)| one.amount.compare(&other.amount).into())
         .map(|(offer, _)| offer)
         .or_else(|| others().next().map(|one| one.offer))
-        .or_else(|| offers.first().map(|one| one.offer))
+        .or_else(|| compared.first().map(|one| one.offer))
 }
