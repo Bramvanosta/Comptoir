@@ -62,7 +62,14 @@ function ShownArticle({
   async function readAgain(): Promise<readonly Offer[] | undefined> {
     const read = await readOffersAgain();
     onListChanged();
-    priceChange.readAgain();
+    // Another offer retained reads the change again by its key; the same one, whose prices may
+    // have changed, is read again here: the core is asked once either way.
+    if (
+      read.outcome === ReadAgain.Read &&
+      read.offers.find(({ isPreferred }) => isPreferred)?.id === preferred?.id
+    ) {
+      priceChange.readAgain();
+    }
     if (read.outcome !== ReadAgain.Superseded) {
       setNotice(
         read.outcome === ReadAgain.Read ? undefined : t("purchasing.article.readAgainFailed"),

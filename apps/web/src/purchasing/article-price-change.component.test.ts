@@ -4,6 +4,7 @@ import { answerCommand, callsHandedBackTo, failCommand } from "../testing/comman
 import { BUTTER } from "../testing/offer-comparison-of-the-example.ts";
 import {
   answerElevenEurosOnThePlaque,
+  answerTheCartonRetained,
   answerTheFlourAndTheDarkChocolate,
   DARK_CHOCOLATE,
   FLOUR,
@@ -205,4 +206,29 @@ test("CPT-15.2: a change the core does not answer says so with a new try, which 
     ),
   ).toHaveCount(0);
   await checkScreen(page);
+});
+
+test("CPT-15.2: another offer retained from the inspector reads the change again, once, and shows what the core answers of the carton: no change", async ({
+  page,
+}) => {
+  await openTheArticle(page, "carton-retained", BUTTER);
+  await expect(changeOf(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
+  const before = await callsHandedBackTo(page, "read_last_price_change_of_article");
+  const chosen = answerTheCartonRetained(page);
+
+  await inspectorOf(page)
+    .getByRole("button", { name: "Retenir l'offre Grossiste exemple, carton de 10 kg" })
+    .click();
+
+  await expect(page.getByRole("status").filter({ hasText: "est retenue" })).toHaveText(
+    "L'offre Grossiste exemple, carton de 10 kg est retenue.",
+  );
+  expect(chosen).toHaveLength(1);
+  await expect
+    .poll(() => callsHandedBackTo(page, "read_last_price_change_of_article"))
+    .toBe(before + 1);
+  // The carton has one price up to the set's today: the core answers no change.
+  await expect(changeOf(page)).toHaveCount(0);
+  await checkScreen(page);
+  expect(await callsHandedBackTo(page, "read_last_price_change_of_article")).toBe(before + 1);
 });

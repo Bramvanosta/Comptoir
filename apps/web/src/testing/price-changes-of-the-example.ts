@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type {
   ArticleOnItsPage,
   ArticleUses,
+  OffersWithTheirUnitPrices,
   PurchasePrice,
   RecipeOnItsPage,
   ShownArticles,
@@ -10,14 +11,14 @@ import type {
   ShownPurchasePrices,
 } from "../api/bindings.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
-import { BUTTER, PLAQUE } from "./offer-comparison-of-the-example.ts";
+import { BUTTER, CARTON, PLAQUE } from "./offer-comparison-of-the-example.ts";
 
 // Examples: what the last change of a price did, on the fictional example data set as the core
 // answers it on the set's today, 30 November 2026, labour included as a station that chose nothing
 // reads it (CPT-15.9, CPT-15.2): the butter, the flour and the dark chocolate in the inspector of
-// Articles, then the butter once a price of 11,00 € is added to its plaque on that day. Dumped once
-// from the commands' `_inner` functions on SQLite by a test not committed, for the exact requests
-// the screens make; a space that never breaks before "€" and "%".
+// Articles, then the butter once a price of 11,00 € is added to its plaque on that day, or once its
+// carton is retained. Dumped once from the commands' `_inner` functions on SQLite by tests not
+// committed, for the exact requests the screens make; a space that never breaks before "€" and "%".
 
 /** The identifier of the flour, Farine T55, whose preferred offer has one price. */
 export const FLOUR: string = "20000000-0000-4000-8000-000000000003";
@@ -1458,5 +1459,711 @@ export function answerElevenEurosOnThePlaque(
     command: "addPurchasePrice",
     arguments: [PLAQUE, { date: "30 nov. 2026", amount: "11,00" }],
     answer: ELEVEN_EUROS_ADDED,
+  });
+}
+
+/** What retaining the carton from the butter's inspector answers: its offers with their unit prices. */
+const CARTON_RETAINED_FROM_THE_INSPECTOR: OffersWithTheirUnitPrices = {
+  offers: [
+    {
+      currentPrice: {
+        amount: {
+          denominator: "1",
+          numerator: "89",
+        },
+        date: "2026-10-20",
+      },
+      details: {
+        brand: null,
+        label: null,
+        link: null,
+        note: null,
+        range: null,
+      },
+      id: "30000000-0000-4000-8000-000000000002",
+      isPreferred: true,
+      isPreferredInVariant: false,
+      packName: "carton",
+      packSize: {
+        unit: "kilogram",
+        value: {
+          denominator: "1",
+          numerator: "10",
+        },
+      },
+      supplier: {
+        id: "10000000-0000-4000-8000-000000000001",
+        name: "Grossiste exemple",
+      },
+      unitPrice: {
+        amount: {
+          denominator: "10",
+          numerator: "89",
+        },
+        offerId: "30000000-0000-4000-8000-000000000002",
+        outcome: "priced",
+        per: {
+          unit: "kilogram",
+          value: {
+            denominator: "1",
+            numerator: "1",
+          },
+        },
+        priceDate: "2026-10-20",
+      },
+      variantId: null,
+    },
+    {
+      currentPrice: {
+        amount: {
+          denominator: "5",
+          numerator: "47",
+        },
+        date: "2026-11-12",
+      },
+      details: {
+        brand: null,
+        label: null,
+        link: null,
+        note: null,
+        range: null,
+      },
+      id: "30000000-0000-4000-8000-000000000001",
+      isPreferred: false,
+      isPreferredInVariant: false,
+      packName: "plaque",
+      packSize: {
+        unit: "kilogram",
+        value: {
+          denominator: "1",
+          numerator: "1",
+        },
+      },
+      supplier: {
+        id: "10000000-0000-4000-8000-000000000002",
+        name: "Laiterie exemple",
+      },
+      unitPrice: {
+        amount: {
+          denominator: "5",
+          numerator: "47",
+        },
+        offerId: "30000000-0000-4000-8000-000000000001",
+        outcome: "priced",
+        per: {
+          unit: "kilogram",
+          value: {
+            denominator: "1",
+            numerator: "1",
+          },
+        },
+        priceDate: "2026-11-12",
+      },
+      variantId: null,
+    },
+  ],
+};
+
+/** The butter's offers once the carton is retained. */
+const OFFERS_OF_THE_BUTTER_THE_CARTON_RETAINED: ShownOffers = {
+  canBeCompared: true,
+  offers: [
+    {
+      currentPrice: "89,00\u00a0€",
+      details: {
+        brand: null,
+        label: null,
+        link: null,
+        note: null,
+        range: null,
+      },
+      difference: null,
+      id: "30000000-0000-4000-8000-000000000002",
+      isPreferred: true,
+      isPreferredInVariant: false,
+      pack: "carton de 10 kg",
+      packName: "carton",
+      packSizeHeld: {
+        unit: "kilogram",
+        value: "10",
+      },
+      packStartingASentence: "Carton de 10 kg",
+      supplier: {
+        id: "10000000-0000-4000-8000-000000000001",
+        name: "Grossiste exemple",
+      },
+      unitPrice: {
+        amountShown: "8,90\u00a0€",
+        daysOld: 41,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "8,90\u00a0€ / kg",
+        since: "20 oct. 2026",
+        sinceBeside: "20 oct.",
+      },
+      variantId: null,
+    },
+    {
+      currentPrice: "9,40\u00a0€",
+      details: {
+        brand: null,
+        label: null,
+        link: null,
+        note: null,
+        range: null,
+      },
+      difference: {
+        amount: "0,50\u00a0€",
+        per: "par kg",
+        percent: "5,6",
+        way: "more",
+      },
+      id: "30000000-0000-4000-8000-000000000001",
+      isPreferred: false,
+      isPreferredInVariant: false,
+      pack: "plaque de 1 kg",
+      packName: "plaque",
+      packSizeHeld: {
+        unit: "kilogram",
+        value: "1",
+      },
+      packStartingASentence: "Plaque de 1 kg",
+      supplier: {
+        id: "10000000-0000-4000-8000-000000000002",
+        name: "Laiterie exemple",
+      },
+      unitPrice: {
+        amountShown: "9,40\u00a0€",
+        daysOld: 18,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "9,40\u00a0€ / kg",
+        since: "12 nov. 2026",
+        sinceBeside: "12 nov.",
+      },
+      variantId: null,
+    },
+  ],
+  variants: [],
+};
+
+/** The carton's prices, as the inspector reads those of the preferred offer. */
+const PRICES_OF_THE_RETAINED_CARTON: ShownPurchasePrices = {
+  countShown: "2",
+  drawnToday: 20787,
+  marks: [
+    {
+      day: "1 nov.",
+      drawnDay: 20758,
+      drawnYear: 2026,
+      isFirstOfAMonth: true,
+      month: "nov.",
+      monthOfTheYear: "nov. 2026",
+    },
+    {
+      day: "15 nov.",
+      drawnDay: 20772,
+      drawnYear: 2026,
+      isFirstOfAMonth: false,
+      month: "nov.",
+      monthOfTheYear: "nov. 2026",
+    },
+  ],
+  per: "kg",
+  prices: [
+    {
+      amount: "89,00\u00a0€",
+      change: null,
+      day: "20 oct. 2026",
+      dayBeside: "20 oct.",
+      dayOfTheYear: "20 oct.",
+      drawnDay: 20746,
+      drawnShown: 89000,
+      id: "40000000-0000-4000-8000-000000000004",
+      shown: "8,90\u00a0€",
+      standing: "current",
+      value: "89,00",
+    },
+    {
+      amount: "91,00\u00a0€",
+      change: {
+        amount: "+0,20\u00a0€",
+        percent: "+2,2\u00a0%",
+        way: "more",
+      },
+      day: "1 déc. 2026",
+      dayBeside: "1 déc.",
+      dayOfTheYear: "1 déc.",
+      drawnDay: 20788,
+      drawnShown: 91000,
+      id: "40000000-0000-4000-8000-000000000005",
+      shown: "9,10\u00a0€",
+      standing: "waiting",
+      value: "91,00",
+    },
+  ],
+  today: "2026-11-30",
+  todayShown: "30 nov. 2026",
+};
+
+/** Articles once the carton is retained. */
+const ARTICLES_THE_CARTON_RETAINED: ShownArticles = {
+  articles: [
+    {
+      icon: "framboise",
+      id: "20000000-0000-4000-8000-000000000010",
+      name: "Purée de framboise",
+      offerCount: 0,
+      offersShown: "0 offre",
+      preferredOffer: null,
+      type: "ingredient",
+      unitPrice: {
+        outcome: "not_priced",
+        reason: "no_offer",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "beurre",
+      id: "20000000-0000-4000-8000-000000000002",
+      name: "Beurre doux 82 %",
+      offerCount: 2,
+      offersShown: "2 offres",
+      preferredOffer: {
+        packName: "carton",
+        packSize: "10 kg",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "8,90\u00a0€",
+        daysOld: 41,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "8,90\u00a0€ / kg",
+        since: "20 oct. 2026",
+        sinceBeside: "20 oct.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "boite",
+      id: "20000000-0000-4000-8000-000000000008",
+      name: "Boîte à tartelette",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "lot",
+        packSize: "100 pièces",
+        supplierName: "Emballages exemple",
+        variantName: null,
+      },
+      type: "packaging",
+      unitPrice: {
+        amountShown: "0,28\u00a0€",
+        daysOld: 83,
+        outcome: "priced",
+        referenceUnitShown: "pièce",
+        shown: "0,28\u00a0€ / pièce",
+        since: "8 sept. 2026",
+        sinceBeside: "8 sept.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "coffee",
+      id: "20000000-0000-4000-8000-000000000015",
+      name: "Café en grains",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sachet",
+        packSize: "1 kg",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "25,00\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "25,00\u00a0€ / kg",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "chocolat",
+      id: "20000000-0000-4000-8000-000000000016",
+      name: "Chocolat en poudre",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sac",
+        packSize: "1 kg",
+        supplierName: "Chocolatier exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "16,24\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "16,24\u00a0€ / kg",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "chocolat",
+      id: "20000000-0000-4000-8000-000000000007",
+      name: "Chocolat noir 64 %",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sac",
+        packSize: "5 kg",
+        supplierName: "Chocolatier exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "14,80\u00a0€",
+        daysOld: 59,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "14,80\u00a0€ / kg",
+        since: "2 oct. 2026",
+        sinceBeside: "2 oct.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "citron",
+      id: "20000000-0000-4000-8000-000000000006",
+      name: "Citron jaune",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "cagette",
+        packSize: "5 kg",
+        supplierName: "Primeur exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "3,20\u00a0€",
+        daysOld: 13,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "3,20\u00a0€ / kg",
+        since: "17 nov. 2026",
+        sinceBeside: "17 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "citron",
+      id: "20000000-0000-4000-8000-000000000001",
+      name: "Citron vert",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "filet",
+        packSize: "1 kg",
+        supplierName: "Primeur exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "2,00\u00a0€",
+        daysOld: 13,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "2,00\u00a0€ / kg",
+        since: "17 nov. 2026",
+        sinceBeside: "17 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "farine",
+      id: "20000000-0000-4000-8000-000000000003",
+      name: "Farine T55",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sac",
+        packSize: "25 kg",
+        supplierName: "Minoterie exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "0,92\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "0,92\u00a0€ / kg",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "gobelet",
+      id: "20000000-0000-4000-8000-000000000014",
+      name: "Gobelet à emporter",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "lot",
+        packSize: "100 pièces",
+        supplierName: "Emballages exemple",
+        variantName: null,
+      },
+      type: "packaging",
+      unitPrice: {
+        amountShown: "0,12\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "pièce",
+        shown: "0,12\u00a0€ / pièce",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "milk",
+      id: "20000000-0000-4000-8000-000000000013",
+      name: "Lait entier",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "brique",
+        packSize: "1 l",
+        supplierName: "Laiterie exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "1,00\u00a0€",
+        daysOld: 13,
+        outcome: "priced",
+        referenceUnitShown: "l",
+        shown: "1,00\u00a0€ / l",
+        since: "17 nov. 2026",
+        sinceBeside: "17 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "limonade",
+      id: "20000000-0000-4000-8000-000000000012",
+      name: "Limonade 33 cl",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "pack",
+        packSize: "24 pièces",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "resold_as_it_is",
+      unitPrice: {
+        amountShown: "1,10\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "pièce",
+        shown: "1,10\u00a0€ / pièce",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "egg",
+      id: "20000000-0000-4000-8000-000000000005",
+      name: "Oeufs entiers liquides",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "bidon",
+        packSize: "2 kg",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "4,60\u00a0€",
+        daysOld: 41,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "4,60\u00a0€ / kg",
+        since: "20 oct. 2026",
+        sinceBeside: "20 oct.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "shopping-bag",
+      id: "20000000-0000-4000-8000-000000000011",
+      name: "Sachet kraft",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "lot",
+        packSize: "500 pièces",
+        supplierName: "Emballages exemple",
+        variantName: null,
+      },
+      type: "packaging",
+      unitPrice: {
+        amountShown: "0,05\u00a0€",
+        daysOld: 83,
+        outcome: "priced",
+        referenceUnitShown: "pièce",
+        shown: "0,05\u00a0€ / pièce",
+        since: "8 sept. 2026",
+        sinceBeside: "8 sept.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "sucre",
+      id: "20000000-0000-4000-8000-000000000004",
+      name: "Sucre semoule",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sac",
+        packSize: "10 kg",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "1,35\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "1,35\u00a0€ / kg",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "the",
+      id: "20000000-0000-4000-8000-000000000017",
+      name: "Thé matcha",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "boîte",
+        packSize: "100 g",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "ingredient",
+      unitPrice: {
+        amountShown: "130,00\u00a0€",
+        daysOld: 27,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "130,00\u00a0€ / kg",
+        since: "3 nov. 2026",
+        sinceBeside: "3 nov.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+    {
+      icon: "the",
+      id: "20000000-0000-4000-8000-000000000009",
+      name: "Thé vert en vrac",
+      offerCount: 1,
+      offersShown: "1 offre",
+      preferredOffer: {
+        packName: "sachet",
+        packSize: "1 kg",
+        supplierName: "Grossiste exemple",
+        variantName: null,
+      },
+      type: "resold_as_it_is",
+      unitPrice: {
+        amountShown: "38,00\u00a0€",
+        daysOld: 83,
+        outcome: "priced",
+        referenceUnitShown: "kg",
+        shown: "38,00\u00a0€ / kg",
+        since: "8 sept. 2026",
+        sinceBeside: "8 sept.",
+      },
+      variantCount: 0,
+      variantsShown: null,
+    },
+  ],
+  count: 17,
+  countShown: "17 articles",
+  daysOldOfEveryPrice: [41, 83, 27, 27, 59, 13, 13, 27, 27, 13, 27, 41, 83, 27, 27, 83],
+  keptShown: "17 articles",
+  withoutPriceShown: "1",
+};
+
+/**
+ * Answers from now on what the core answers once the carton is retained from the butter's
+ * inspector: the choice, the butter's offers, the carton's prices, Articles, and the butter's last
+ * change, `null` since the carton has one price up to the set's today; returns the calls of the
+ * choice.
+ */
+export function answerTheCartonRetained(
+  page: Page,
+): readonly ArgumentsOf<"choosePreferredOffer">[] {
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER],
+    answer: OFFERS_OF_THE_BUTTER_THE_CARTON_RETAINED,
+  });
+  answerCommand(page, {
+    command: "listPurchasePricesOfOffer",
+    arguments: [CARTON],
+    answer: PRICES_OF_THE_RETAINED_CARTON,
+  });
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "", type: null }],
+    answer: ARTICLES_THE_CARTON_RETAINED,
+  });
+  answerCommand(page, {
+    command: "readLastPriceChangeOfArticle",
+    arguments: [BUTTER],
+    answer: null,
+  });
+  return answerCommand(page, {
+    command: "choosePreferredOffer",
+    arguments: [BUTTER, { offerId: CARTON }],
+    answer: CARTON_RETAINED_FROM_THE_INSPECTOR,
   });
 }
