@@ -992,3 +992,19 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 follows.
 - Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
 - Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+## CPT-15.15, the journeys of the supplier report
+
+### G-15.15-1
+- Ticket: CPT-15.15
+- Gap: On the example data the venue has no name: the sidebar shows no "Pâtisserie exemple" under "Comptoir" on the screens the journeys cross.
+- Followed: As G-14.10-1 follows: the loader of the example data writes the settings of the venue but not the set's name.
+- Mockup: ../15-supplier-report/assets/15.15/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/supplier-report-journey-light-1280.png
+
+### G-15.15-2
+- Ticket: CPT-15.15
+- Gap: In the application at 1280, the comparison of the butter's offers breaks "depuis le 12 nov." and "depuis le 20 oct." before their month under the prices, where the mockup keeps each on one line: the column "Offre" takes the width of "carton de 10 kg à 89,00 €", longer than the mockup's "89,00 € le carton" (G-15.1-1). The screenshot of CPT-15.1, drawn in the container of the component tests, whose font is narrower, does not show it.
+- Followed: The layout as built. Keeping the prices on one line, as Prune A's `pa-num` does, was tried: the table then grows wider than its column and cuts "Écart" and "Retenue" at its right edge, worse than the break. The shorter detail waits for the gender of a pack (G-25.20-3).
+- Mockup: ../15-supplier-report/assets/15.15/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/article-offers-compared-journey-light-1280.png
