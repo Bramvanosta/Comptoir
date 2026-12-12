@@ -122,7 +122,7 @@ test("CPT-15.3 AC2: the table of the suppliers has six rows, Grossiste exemple f
   await expect(metaOf(page, "Moins cher ailleurs")).toHaveText("1");
   await expect(cheaperOf(page)).toHaveCount(1);
   await expect(cheaperOf(page)).toHaveText(
-    "Beurre doux 82 %Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenue",
+    "Beurre doux 82 %Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenueComparer les offres",
   );
 });
 

@@ -27,6 +27,12 @@ export const Path = {
   /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
   /**
+   * The offers of one article compared (CPT-15.1), which "Comparer les offres" opens from the
+   * report and from the inspector of the article, "Articles" staying current; the offer selected
+   * kept as `?offre=`.
+   */
+  OfferComparison: "/achats/articles/:id/comparer",
+  /**
    * Canaux (CPT-12.6, its screen CPT-13.5), the first entry of Rentabilité: the entry Rentabilité
    * and its item of Présentation (⌘3) lead there.
    */
@@ -65,3 +71,17 @@ export type HomeParameter = (typeof HomeParameter)[keyof typeof HomeParameter];
  */
 export const ReportParameter = { Since: "depuis", Supplier: "fournisseur" } as const;
 export type ReportParameter = (typeof ReportParameter)[keyof typeof ReportParameter];
+
+/**
+ * The parameter of the comparison of the offers of an article (CPT-15.1): `?offre=<id>` the offer
+ * selected, the cheapest that is not the preferred one when none is given.
+ */
+export const ComparisonParameter = { Offer: "offre" } as const;
+export type ComparisonParameter = (typeof ComparisonParameter)[keyof typeof ComparisonParameter];
+
+/**
+ * The parameter of the address of an article that opens the form of a new offer in its inspector,
+ * as "Ajouter une offre" of the comparison of its offers does (CPT-15.1): `?nouvelle-offre`.
+ */
+export const ArticleParameter = { NewOffer: "nouvelle-offre" } as const;
+export type ArticleParameter = (typeof ArticleParameter)[keyof typeof ArticleParameter];

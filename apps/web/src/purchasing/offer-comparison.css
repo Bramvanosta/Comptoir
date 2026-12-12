@@ -1,0 +1,21 @@
+/* The inspector of the offer selected in the comparison of the offers of an article (CPT-15.1),
+   drawn with the parts of the inspectors of an article and of a supplier. */
+
+/* The name of the offer's supplier takes the focus once the offer is retained. */
+.ui-keys-focus .offer-comparison-name:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The sentence of the recipes under the figure, muted, as Prune A's `.pa-isec-text`. */
+.offer-comparison-said {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+/* The chart of its prices, under how its price moved. */
+.offer-comparison-curve {
+  margin: var(--space-12) 0 0;
+}

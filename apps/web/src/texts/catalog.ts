@@ -899,6 +899,9 @@ export const catalog = {
         latestPrice: "Dernier prix",
       },
       cheaperElsewhere: "Moins cher ailleurs",
+      // The button of an article cheaper elsewhere, which opens the comparison of its offers.
+      compare: "Comparer les offres",
+      compareNamed: "Comparer les offres de {{name}}",
       changed: {
         title: "Prix changés",
         article: "Article",
@@ -925,6 +928,32 @@ export const catalog = {
           meta: "depuis {{day}}",
         },
       },
+    },
+    // The comparison of the offers of an article (CPT-15.1).
+    comparison: {
+      untitled: "Un article",
+      loadFailed: "La comparaison des offres n'a pas pu être chargée.",
+      addOffer: "Ajouter une offre",
+      offers: {
+        title: "Offres",
+        supplier: "Fournisseur",
+        offer: "Offre",
+        price: "Prix",
+        difference: "Écart",
+      },
+      // The columns of the recipes it changes: the rate on the channel shown, or on none.
+      recipes: {
+        recipe: "Recette",
+        cost: "Coût",
+        onNoChannel: "Marge",
+      },
+      inspector: "Offre choisie",
+      ifChosen: "En la retenant",
+      choose: "Retenir cette offre",
+      choosing: "Choix en cours…",
+      price: "Son prix",
+      chart: "Les prix de cette offre dans le temps",
+      pricesFailed: "Les prix de l'offre n'ont pas pu être chargés.",
     },
     suppliers: {
       title: "Fournisseurs",
@@ -1132,6 +1161,8 @@ export const catalog = {
       conversionsSaved: "Les conversions de l'article sont enregistrées.",
       cancel: "Annuler",
       addOffer: "Ajouter une offre",
+      // Opens the comparison of the offers of an article with two offers or more (CPT-15.1).
+      compareOffers: "Comparer les offres",
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
       newOffer: "Nouvelle offre",

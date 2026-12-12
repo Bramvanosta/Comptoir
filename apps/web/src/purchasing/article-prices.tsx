@@ -33,7 +33,7 @@ import "./article-prices.css";
 type OfAVariant = { readonly variant: string; readonly name: string };
 
 /** The current price among the prices of an offer, as the core says which it is. */
-function currentOf(read: OfferPrices): PurchasePrice | undefined {
+export function currentOf(read: OfferPrices): PurchasePrice | undefined {
   return read.prices.find(({ standing }) => standing === PriceStanding.Current);
 }
 
@@ -109,16 +109,17 @@ function CurrentPrice({
 /**
  * How the current price moved: unchanged since its day when it is the first, otherwise its change
  * from the price before it, a rise in the tone that warns and a fall in the good one, with that
- * price, which opens it (recette rc.5, entry 32).
+ * price, which opens it (recette rc.5, entry 32); a text where nothing opens a price, as in the
+ * comparison of the offers of an article (CPT-15.1).
  */
-function Movement({
+export function Movement({
   read,
   current,
   onOpen,
 }: {
   readonly read: OfferPrices;
   readonly current: PurchasePrice;
-  readonly onOpen: Opener;
+  readonly onOpen?: Opener;
 }): ReactElement {
   const { t } = useTranslation();
   const place = read.prices.indexOf(current);
@@ -147,14 +148,18 @@ function Movement({
       </span>
       <span>
         {t("purchasing.article.prices.changedOn", { day: current.dayBeside })}
-        <button
-          type="button"
-          className="article-prices-before"
-          aria-haspopup="dialog"
-          onClick={(event) => onOpen(before, event.currentTarget)}
-        >
-          {t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })}
-        </button>
+        {onOpen === undefined ? (
+          t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })
+        ) : (
+          <button
+            type="button"
+            className="article-prices-before"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpen(before, event.currentTarget)}
+          >
+            {t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })}
+          </button>
+        )}
       </span>
     </p>
   );
