@@ -452,7 +452,8 @@ async fn cpt_15_2_the_butters_last_change_lists_the_pieces_then_the_bases() {
 }
 
 /// CPT-15.2 AC4: the dark chocolate's last change reaches the cookie and the entremets, whose cost
-/// is incomplete and whose detail says so before its unit, as `Article-hausse` writes it.
+/// is incomplete and whose detail says so before its unit, with the comma of the mockup
+/// (`au moins, par pièce`); the noun stays "pièce", the mockup's "entremets" being open (G-15.2-1).
 #[tokio::test]
 async fn cpt_15_2_ac4_the_dark_chocolates_last_change_says_the_entremets_at_least() {
     let set = LoadedSet::new().await;
