@@ -73,3 +73,44 @@ test("CPT-15.12 AC1: the row of Laiterie exemple opens its page with its subtitl
   );
   await expect(laiterie).toHaveAttribute("aria-current", "true");
 });
+
+/** A figure or a sentence of the core, its spaces before a unit or a sign written as it writes them. */
+const written = (text: string): RegExp => new RegExp(`^${text.replaceAll(" ", "\\s")}$`, "u");
+
+test("CPT-15.1 AC1 and AC4: Comparer les offres on the butter opens its comparison, the carton selected at -5,3 %; Retenir cette offre makes it Retenue, and the tart then costs 3,73 € par pièce, as the core reads the example data", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats/rapport"));
+  await mainOf(page)
+    .getByRole("button", { name: "Comparer les offres de Beurre doux 82 %" })
+    .click();
+
+  await expect(page).toHaveURL(/\/achats\/articles\/[^/?]+\/comparer\?offre=[^/?]+$/u);
+  await expect(subEntry(page, "Articles")).toHaveAttribute("aria-current", "page");
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Beurre doux 82 %");
+  await expect(toolbarOf(page)).toContainText("Comparer les offres, 2 offres");
+  const offers = mainOf(page).getByRole("table", { name: "Offres" }).locator("tbody tr");
+  const carton = offers.filter({ hasText: "Grossiste exemple" });
+  await expect(offers.first()).toContainText("Laiterie exemple");
+  await expect(offers.first().locator(".ui-rate")).toHaveText("Retenue");
+  await expect(carton).toHaveAttribute("aria-current", "true");
+  await expect(carton.locator(".ui-cell-price > b")).toHaveText(written("8,90 €"));
+  await expect(carton.locator(".ui-cell-figure")).toHaveText(written("-5,3 %"));
+  await checkAndKeepScreen(page, { screen: "article", state: "offers-compared-journey" });
+
+  const inspector = page.getByRole("region", { name: "Offre choisie" });
+  await inspector.getByRole("button", { name: "Retenir cette offre" }).click();
+
+  await expect(carton.locator(".ui-rate")).toHaveText("Retenue");
+  await expect(offers.first()).toContainText("Grossiste exemple");
+  await expect(inspector.getByRole("button", { name: "Retenir cette offre" })).toHaveCount(0);
+
+  await page.goto(exampleStation.address("/recettes/60000000-0000-4000-8000-000000000005"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron meringuée",
+  );
+  await expect(
+    page.getByRole("region", { name: /^Coût de revient( complet)?$/u }).locator(".ui-figure"),
+  ).toHaveText(written("3,73 € par pièce"));
+});
