@@ -438,3 +438,93 @@ test("CPT-15.1 AC1: Ajouter une offre of offers of a variant opens the article o
   await expect(sixtyFour.getByRole("form", { name: "Nouvelle offre" })).toBeVisible();
   await expect(page.getByRole("form", { name: "Nouvelle offre" })).toHaveCount(1);
 });
+
+test("CPT-15.1: a comparison the core does not answer says so without a title, and Réessayer reads it", async ({
+  page,
+}) => {
+  answerTheComparison(page, []);
+  failCommand(page, {
+    command: "compareOffersOfArticle",
+    arguments: [BUTTER, CARTON],
+    refusal: { kind: "database", message: "An example of a message." },
+  });
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "failed",
+    path: `/achats/articles/${BUTTER}/comparer?offre=${CARTON}`,
+  });
+
+  await expect(
+    mainOf(page).getByText("La comparaison des offres n'a pas pu être chargée."),
+  ).toBeVisible();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Un article");
+  await expect(offersOf(page)).toHaveCount(0);
+  await checkScreen(page);
+
+  answerTheComparison(page, [{ offerId: CARTON, answer: CARTON_SELECTED }]);
+  await mainOf(page).getByRole("button", { name: "Réessayer" }).click();
+
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Beurre doux 82 %");
+  await expect(offerOf(page, "Grossiste exemple")).toHaveAttribute("aria-current", "true");
+  await expect(
+    mainOf(page).getByText("La comparaison des offres n'a pas pu être chargée."),
+  ).toHaveCount(0);
+});
+
+test("CPT-15.1: prices of the offer selected the core does not answer are said failed under Son prix, and Réessayer reads them", async ({
+  page,
+}) => {
+  answerTheComparison(page, [{ offerId: CARTON, answer: CARTON_SELECTED }]);
+  failCommand(page, {
+    command: "listPurchasePricesOfOffer",
+    arguments: [CARTON],
+    refusal: { kind: "database", message: "An example of a message." },
+  });
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "prices-failed",
+    path: `/achats/articles/${BUTTER}/comparer?offre=${CARTON}`,
+  });
+
+  const price = partOf(page, "Son prix");
+  await expect(price.getByText("Les prix de l'offre n'ont pas pu être chargés.")).toBeVisible();
+  await expect(
+    partOf(page, "En la retenant").getByRole("button", { name: "Retenir cette offre" }),
+  ).toBeVisible();
+  await checkScreen(page);
+
+  answerTheComparison(page, []);
+  await price.getByRole("button", { name: "Réessayer" }).click();
+
+  await expect(price.locator(".article-prices-since")).toHaveText([
+    "Prix inchangé depuis le 20 oct. 2026",
+    "Puis 91,00 € à partir du 1 déc. 2026.",
+  ]);
+  await expect(price.getByText("Les prix de l'offre n'ont pas pu être chargés.")).toHaveCount(0);
+});
+
+test("CPT-15.1 AC4: Retenir cette offre refused by the core says so in the inspector, the carton not retained and the comparison not read again", async ({
+  page,
+}) => {
+  await openTheComparison(page, "retain-refused", CARTON);
+  const before = await callsHandedBackTo(page, "compare_offers_of_article");
+  const chosen = failCommand(page, {
+    command: "choosePreferredOffer",
+    arguments: [BUTTER, { offerId: CARTON }],
+    refusal: { kind: "database", message: "An example of a message." },
+  });
+
+  await partOf(page, "En la retenant").getByRole("button", { name: "Retenir cette offre" }).click();
+
+  await expect(partOf(page, "En la retenant").getByRole("alert")).toHaveText(
+    "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+  );
+  expect(chosen).toHaveLength(1);
+  await expect(
+    partOf(page, "En la retenant").getByRole("button", { name: "Retenir cette offre" }),
+  ).toBeEnabled();
+  await expect(offerOf(page, "Grossiste exemple").locator(".ui-rate")).toHaveCount(0);
+  await expect(inspectorOf(page).getByRole("status")).toHaveText("");
+  expect(await callsHandedBackTo(page, "compare_offers_of_article")).toBe(before);
+  await checkScreen(page);
+});
