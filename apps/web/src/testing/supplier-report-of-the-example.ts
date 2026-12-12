@@ -12,8 +12,8 @@ import { VENUE_NAME } from "./venue-of-the-mockup.ts";
 
 // Examples: the supplier report of the fictional example data set as the core answers it on the
 // set's today, 30 November 2026 (`read_supplier_report`, CPT-15.8), since 1 September and since 1
-// October, without a search and with "beur", and a station where nothing changed; a space that
-// never breaks before "€" and "%".
+// October, without a search and with "beur", and, read without a day on 15 February 2027, a station
+// where nothing changed; a space that never breaks before "€" and "%".
 
 /** The sidebar of the venue of the example, its articles and its suppliers counted. */
 export const SIDEBAR_OF_THE_REPORT: Sidebar = {
@@ -362,125 +362,188 @@ export const SINCE_OCTOBER_BEUR: ShownSupplierReport = {
   changedPrices: [BUTTER_AT_LAITERIE],
 };
 
-const QUIET_SUPPLIERS: readonly SupplierInTheReport[] = [
-  {
-    id: "10000000-0000-4000-8000-000000000001",
-    name: "Grossiste exemple",
-    noteShown: "Livraison le mardi et le vendredi",
-    preferredOffersShown: "7",
-    otherOffers: {
-      shown: "aucune",
-      tone: "muted",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 3 nov.",
-      tone: "muted",
-    },
-  },
-  {
-    id: "10000000-0000-4000-8000-000000000006",
-    name: "Emballages exemple",
-    noteShown: "Sans note",
-    preferredOffersShown: "3",
-    otherOffers: {
-      shown: "aucune",
-      tone: "muted",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 3 nov.",
-      tone: "muted",
-    },
-  },
-  {
-    id: "10000000-0000-4000-8000-000000000004",
-    name: "Primeur exemple",
-    noteShown: "Au marché, le jeudi",
-    preferredOffersShown: "2",
-    otherOffers: {
-      shown: "aucune",
-      tone: "muted",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 17 nov.",
-      tone: "muted",
-    },
-  },
-  {
-    id: "10000000-0000-4000-8000-000000000005",
-    name: "Chocolatier exemple",
-    noteShown: "Sans note",
-    preferredOffersShown: "2",
-    otherOffers: {
-      shown: "aucune",
-      tone: "muted",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 3 nov.",
-      tone: "muted",
-    },
-  },
-  {
-    id: "10000000-0000-4000-8000-000000000002",
-    name: "Laiterie exemple",
-    noteShown: "Minimum de commande : 60 €",
-    preferredOffersShown: "1",
-    otherOffers: {
-      shown: "1",
-      tone: "plain",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 17 nov.",
-      tone: "muted",
-    },
-  },
-  {
-    id: "10000000-0000-4000-8000-000000000003",
-    name: "Minoterie exemple",
-    noteShown: "Sans note",
-    preferredOffersShown: "1",
-    otherOffers: {
-      shown: "aucune",
-      tone: "muted",
-    },
-    changedPrices: {
-      shown: "aucun",
-      tone: "muted",
-    },
-    latestPrice: {
-      shown: "le 3 nov.",
-      tone: "muted",
-    },
-  },
-];
-
-/** A station where the butter's cheapest offer is its preferred one, read since 29 November 2026: no price changed, no article cheaper elsewhere. */
+/**
+ * The example data read on 15 February 2027, the butter bought at its cheapest offer, Grossiste
+ * exemple's, made its preferred one: read without a day, since 1 December 2026, no price changed
+ * and no article cheaper elsewhere.
+ */
 export const NOTHING_CHANGED: ShownSupplierReport = {
-  since: "2026-11-29",
-  sinceShown: "le 29 nov. 2026",
-  choices: [...CHOICES],
-  subtitle: "6 fournisseurs, aucun prix changé depuis le 29 nov.",
+  since: "2026-12-01",
+  sinceShown: "le 1er déc. 2026",
+  choices: [
+    {
+      day: "2027-01-01",
+      shown: "le 1er janv. 2027",
+      isDefault: false,
+    },
+    {
+      day: "2026-12-01",
+      shown: "le 1er déc. 2026",
+      isDefault: true,
+    },
+    {
+      day: "2026-11-01",
+      shown: "le 1er nov. 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-10-01",
+      shown: "le 1er oct. 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-09-01",
+      shown: "le 1er sept. 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-08-01",
+      shown: "le 1er août 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-07-01",
+      shown: "le 1er juil. 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-06-01",
+      shown: "le 1er juin 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-05-01",
+      shown: "le 1er mai 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-04-01",
+      shown: "le 1er avr. 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-03-01",
+      shown: "le 1er mars 2026",
+      isDefault: false,
+    },
+    {
+      day: "2026-02-01",
+      shown: "le 1er févr. 2026",
+      isDefault: false,
+    },
+  ],
+  subtitle: "6 fournisseurs, aucun prix changé depuis le 1er déc. 2026",
   suppliersShown: "16 offres retenues",
-  suppliers: [...QUIET_SUPPLIERS],
+  suppliers: [
+    {
+      id: "10000000-0000-4000-8000-000000000001",
+      name: "Grossiste exemple",
+      noteShown: "Livraison le mardi et le vendredi",
+      preferredOffersShown: "7",
+      otherOffers: {
+        shown: "aucune",
+        tone: "muted",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 1er déc. 2026",
+        tone: "muted",
+      },
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000006",
+      name: "Emballages exemple",
+      noteShown: "Sans note",
+      preferredOffersShown: "3",
+      otherOffers: {
+        shown: "aucune",
+        tone: "muted",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 3 nov. 2026",
+        tone: "muted",
+      },
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000004",
+      name: "Primeur exemple",
+      noteShown: "Au marché, le jeudi",
+      preferredOffersShown: "2",
+      otherOffers: {
+        shown: "aucune",
+        tone: "muted",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 17 nov. 2026",
+        tone: "muted",
+      },
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000005",
+      name: "Chocolatier exemple",
+      noteShown: "Sans note",
+      preferredOffersShown: "2",
+      otherOffers: {
+        shown: "aucune",
+        tone: "muted",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 3 nov. 2026",
+        tone: "muted",
+      },
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000002",
+      name: "Laiterie exemple",
+      noteShown: "Minimum de commande : 60 €",
+      preferredOffersShown: "1",
+      otherOffers: {
+        shown: "1",
+        tone: "plain",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 17 nov. 2026",
+        tone: "muted",
+      },
+    },
+    {
+      id: "10000000-0000-4000-8000-000000000003",
+      name: "Minoterie exemple",
+      noteShown: "Sans note",
+      preferredOffersShown: "1",
+      otherOffers: {
+        shown: "aucune",
+        tone: "muted",
+      },
+      changedPrices: {
+        shown: "aucun",
+        tone: "muted",
+      },
+      latestPrice: {
+        shown: "le 3 nov. 2026",
+        tone: "muted",
+      },
+    },
+  ],
   cheaperElsewhereShown: "0",
   cheaperElsewhere: [],
   changedPricesShown: "0",

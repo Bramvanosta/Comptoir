@@ -200,7 +200,7 @@ test("CPT-15.3 AC5: a station without any price changed nor any cheaper offer sh
   ]);
 
   await expect(toolbarOf(page)).toContainText(
-    "6 fournisseurs, aucun prix changé depuis le 29 nov.",
+    "6 fournisseurs, aucun prix changé depuis le 1er déc. 2026",
   );
   await expect(mainOf(page).locator(".ui-section-title")).toHaveText([
     "Ce qui s'achète chez chaque fournisseur",
