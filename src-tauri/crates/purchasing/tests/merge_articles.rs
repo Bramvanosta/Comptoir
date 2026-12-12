@@ -352,11 +352,9 @@ fn ac1_beurre_doux_merged_into_beurre_doux_82_is_deleted_its_offers_and_componen
             (kind, entry.object_id().to_string(), entry.action())
         })
         .collect();
-    // The deletion of the article merged first, the entry the write is told by (CPT-15.11).
     assert_eq!(
         said,
         [
-            ("article", beurre_doux().to_string(), ChangeAction::Deleted),
             ("offer", the_motte().id().to_string(), ChangeAction::Changed),
             (
                 "recipe-component",
@@ -368,10 +366,11 @@ fn ac1_beurre_doux_merged_into_beurre_doux_82_is_deleted_its_offers_and_componen
                 id(0xa2).to_string(),
                 ChangeAction::Changed
             ),
+            ("article", beurre_doux().to_string(), ChangeAction::Deleted),
         ]
     );
     assert_eq!(
-        entries[1].fields(),
+        entries[0].fields(),
         [
             FieldChange::changed(
                 "articleId",
@@ -386,10 +385,10 @@ fn ac1_beurre_doux_merged_into_beurre_doux_82_is_deleted_its_offers_and_componen
         json!(beurre_doux().to_string()),
         json!(beurre_82().to_string()),
     )];
+    assert_eq!(entries[1].fields(), pointed);
     assert_eq!(entries[2].fields(), pointed);
-    assert_eq!(entries[3].fields(), pointed);
     assert!(
-        entries[0]
+        entries[3]
             .fields()
             .contains(&FieldChange::deleted("name", json!("Beurre doux")))
     );

@@ -1719,11 +1719,16 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
             "supplier": supplier,
         })
     };
-    // The latest first: the component pointed, the motte moved, then the deletion of the article
-    // merged, the first entry of the unit.
+    // The latest first, in the order of the write: the deletion of the article merged, the last
+    // entry of the unit, named by the name it had; the component pointed; the motte moved.
     assert_eq!(
         said,
         [
+            json!({
+                "actor": "person", "said": "article", "action": "deleted",
+                "names": names("Beurre doux", "sans nom", "sans nom", "Beurre doux"),
+                "detail": "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Beurre.",
+            }),
             json!({
                 "actor": "person", "said": "component", "action": "changed",
                 "names": names("Beurre doux 82 %", "sans nom", "Tarte exemple", "sans nom"),
@@ -1733,11 +1738,6 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
                 "actor": "person", "said": "offer", "action": "changed",
                 "names": names("Beurre doux 82 %", "Laiterie exemple", "sans nom", "sans nom"),
                 "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %, Retenue\u{202F}: oui devient non.",
-            }),
-            json!({
-                "actor": "person", "said": "article", "action": "deleted",
-                "names": names("Beurre doux", "sans nom", "sans nom", "Beurre doux"),
-                "detail": "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Beurre.",
             }),
             json!({
                 "actor": "person", "said": "component", "action": "created",

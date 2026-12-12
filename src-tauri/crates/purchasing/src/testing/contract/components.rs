@@ -436,14 +436,13 @@ pub async fn merges_an_article_into_another_its_offer_moved_its_components_point
             (entry.object_id().to_string(), entry.action())
         })
         .collect();
-    // The deletion of the article merged first, the entry the write is told by (CPT-15.11).
     assert_eq!(
         entries,
         [
-            (beurre().to_string(), ChangeAction::Deleted),
             (example_id(0x6b01).to_string(), ChangeAction::Changed),
             (example_id(0x6c01).to_string(), ChangeAction::Changed),
             (example_id(0x6c02).to_string(), ChangeAction::Changed),
+            (beurre().to_string(), ChangeAction::Deleted),
         ]
     );
 }

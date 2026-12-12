@@ -258,12 +258,6 @@ where
             Ok(merging) => merging,
             Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
         };
-        // The deletion of the article merged is the first entry of the unit, the one a write is
-        // told by (CPT-16.16), so that the merge reads as the article merged gone, its offers and
-        // its components after it; it is written last, once nothing names it.
-        let merged = &merging.answer.merged;
-        let id = merged_article_id.to_string();
-        entries.record(JOURNALED_ARTICLE.deleted(id, &ArticleField::ALL, merged));
         write_with_their_entries(stores, entries, &merging.offers.to_write).await?;
         uses.point_components_at(stores, entries, ids.0, ids.1)
             .await?;
@@ -273,6 +267,9 @@ where
                 merged_article_id,
             ))));
         }
+        let merged = &merging.answer.merged;
+        let id = merged_article_id.to_string();
+        entries.record(JOURNALED_ARTICLE.deleted(id, &ArticleField::ALL, merged));
         Ok(Outcome::Commit(Ok(merging.answer)))
     };
     ports.writes.run(&actor, work).await
