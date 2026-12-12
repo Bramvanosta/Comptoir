@@ -18,7 +18,8 @@ use super::{
 };
 use crate::OfferDetails;
 use crate::testing::{
-    InMemoryArticleSales, OfferBuilder, a_supplier, a_variant, an_article, an_offer, day,
+    InMemoryArticleSales, OfferBuilder, a_purchase_price, a_supplier, a_variant, an_article,
+    an_offer, day,
 };
 use crate::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
@@ -27,10 +28,11 @@ use crate::{
     ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteOfferOutcome,
     DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome, DeleteSupplierPorts,
-    DeleteSupplierRequest, Offer, OfferChange, OfferCounts, OfferId, OfferOfArticle,
-    OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading, SupplierId,
-    SupplierRepository, SupplierUses, Variant, VariantId, add_offer, add_purchase_price,
-    change_offer, choose_preferred_offer, delete_article, delete_offer, delete_supplier,
+    DeleteSupplierRequest, MoveOfferPorts, MoveOfferRequest, Offer, OfferChange, OfferCounts,
+    OfferId, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading,
+    PurchasePriceRepository, SupplierId, SupplierRepository, SupplierUses, Variant, VariantId,
+    add_offer, add_purchase_price, change_offer, choose_preferred_offer, delete_article,
+    delete_offer, delete_supplier, move_offer,
 };
 
 /// How many offers the case of the additions at the same time adds.
@@ -1348,6 +1350,122 @@ pub async fn keeps_the_variant_of_an_offer_and_whether_it_is_its_preferred_offer
     assert_eq!(kept_of(&harness, kept.article).await, [in_neither]);
 }
 
+/// CPT-15.10 AC1: moves the offer that is not the preferred one of an article onto the variant of
+/// another article that has no offer: it is kept there, its article and its variant written, the
+/// preferred offer of that article and of its variant, its price following it, one entry holding
+/// its article from and to; the article it left keeps its preferred offer alone.
+pub async fn moves_an_offer_onto_the_variant_of_another_article_its_price_following_it_with_one_entry<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let kept = article_and_suppliers(&harness, 35).await;
+    let there: ArticleId = id(0xa, 35, 2).into();
+    let article = an_article()
+        .with_id(there)
+        .named("Farine exemple 35 bis")
+        .build();
+    let variant = a_variant()
+        .with_id(variant_id(35, 1))
+        .of_article(there)
+        .build();
+    let preferred = kept.offer(1).preferred().build();
+    let moving = kept.offer(2).from_supplier(kept.mill).build();
+    let price = a_purchase_price()
+        .with_id(id(0xd, 35, 1).into())
+        .of_offer(moving.id())
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&article).await?;
+        stores.add_variant(&variant).await?;
+        stores.add_offer(&preferred).await?;
+        stores.add_offer(&moving).await?;
+        stores.add_purchase_price(&price).await
+    })
+    .await;
+
+    let ports = MoveOfferPorts {
+        writes: harness.unit(),
+        pins: harness.uses(),
+    };
+    let request = MoveOfferRequest {
+        offer_id: moving.id(),
+        article_id: there,
+        variant_id: Some(variant.id()),
+        actor: an_actor(),
+    };
+    let moved = read(move_offer(ports, request).await, "the move");
+
+    let found = find(&harness, moving.id()).await;
+    assert_eq!(moved.as_ref().ok(), found.as_ref());
+    let found = found.unwrap_or_else(|| panic!("the offer moved is kept"));
+    assert_eq!(found.article_id(), there);
+    assert_eq!(found.variant_id(), Some(variant.id()));
+    assert!(found.is_preferred() && found.is_preferred_in_variant());
+    assert_eq!(kept_of(&harness, there).await, [found]);
+    assert_eq!(kept_of(&harness, kept.article).await, [preferred]);
+    let prices = harness.unit().purchase_prices_of_offer(moving.id()).await;
+    assert_eq!(read(prices, "the prices of the offer"), [price]);
+    let entries = journaled(&harness, moving.id()).await;
+    let moved_from = FieldChange::changed(
+        "articleId",
+        json!(kept.article.to_string()),
+        json!(there.to_string()),
+    );
+    let [(action, fields)] = entries.as_slice() else {
+        panic!("one entry of the offer: {entries:?}");
+    };
+    assert_eq!(*action, ChangeAction::Changed);
+    assert!(fields.contains(&moved_from), "{fields:?}");
+}
+
+/// CPT-15.10 AC1: replaces the article and the variant of an offer alone, then puts them back:
+/// each replacement is read back as it was kept, by its identifier and among the offers of each
+/// article.
+pub async fn replaces_the_article_and_the_variant_of_an_offer_and_puts_them_back<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let kept = article_and_suppliers(&harness, 36).await;
+    let there: ArticleId = id(0xa, 36, 2).into();
+    let article = an_article()
+        .with_id(there)
+        .named("Farine exemple 36 bis")
+        .build();
+    let variant = a_variant()
+        .with_id(variant_id(36, 1))
+        .of_article(there)
+        .build();
+    let offer = kept.offer(1).preferred().build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&article).await?;
+        stores.add_variant(&variant).await?;
+        stores.add_offer(&offer).await
+    })
+    .await;
+
+    let elsewhere = kept
+        .offer(1)
+        .of_article(there)
+        .preferred()
+        .of_variant(variant.id(), true)
+        .build();
+    let replaced = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.replace_offer(&elsewhere).await
+    })
+    .await;
+    assert!(replaced);
+    assert_eq!(find(&harness, offer.id()).await.as_ref(), Some(&elsewhere));
+    assert_eq!(kept_of(&harness, there).await, [elsewhere]);
+    assert_eq!(kept_of(&harness, kept.article).await, []);
+
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.replace_offer(&offer).await
+    })
+    .await;
+    assert_eq!(kept_of(&harness, kept.article).await, [offer]);
+    assert_eq!(kept_of(&harness, there).await, []);
+}
+
 /// The tests of every case of this suite for a harness: `offers_contract!(Harness, #[test] with
 /// at_once)` or `offers_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1378,6 +1496,8 @@ macro_rules! offers_contract {
             refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_deletes_them_once_it_is_deleted_with_its_prices,
             keeps_the_variants_of_an_article_replaces_one_and_removes_the_other,
             keeps_the_variant_of_an_offer_and_whether_it_is_its_preferred_offer,
+            moves_an_offer_onto_the_variant_of_another_article_its_price_following_it_with_one_entry,
+            replaces_the_article_and_the_variant_of_an_offer_and_puts_them_back,
         );
     };
 }

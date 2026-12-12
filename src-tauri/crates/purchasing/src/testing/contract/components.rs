@@ -1,8 +1,9 @@
 //! The contract of the components of the recipes that name an article, pointed at another article
 //! by a merge (`ArticleComponents`, CPT-15.16): every field of a component but its article kept,
-//! and an entry for each, all kept with the unit or not at all. It runs on the stores in memory
-//! here, and on SQLite once the app crate composes the port from Recipes (CPT-15.10), whose
-//! harness keeps the recipes its components need.
+//! and an entry for each, all kept with the unit or not at all; then the merge itself, through
+//! what uses an article and where it is sold as the adapter composes them. It runs on the stores
+//! in memory here, and on SQLite where the app crate composes the port from Recipes (CPT-15.10),
+//! whose harness keeps the recipes its components need.
 
 use comptoir_journal::testing::{IdsInOrder, InMemoryWriteUnit};
 use comptoir_journal::{
@@ -13,12 +14,13 @@ use serde_json::json;
 
 use super::{example_id, recorder};
 use crate::testing::{
-    ComponentOfRecipe, InMemoryArticleUses, InMemoryPurchasing, a_component, a_supplier, a_variant,
-    an_article, an_offer,
+    ComponentOfRecipe, InMemoryArticleSales, InMemoryArticleUses, InMemoryPurchasing, a_component,
+    a_supplier, a_variant, an_article, an_offer,
 };
 use crate::{
-    Article, ArticleComponents, ArticleId, ArticleRepository, Offer, OfferRepository, Supplier,
-    Variant,
+    Article, ArticleComponents, ArticleId, ArticleMerge, ArticleRepository, ArticleSales,
+    ArticleUse, ArticleUses, MergeArticlesPorts, MergeArticlesRequest, Offer, OfferRepository,
+    Supplier, Variant, merge_articles,
 };
 
 /// What the stores of a case hold before it runs: the suppliers, the articles, the offers and the
@@ -38,13 +40,19 @@ pub trait ComponentsHarness: Sized {
     type Error: std::error::Error + Send + Sync + 'static;
     type Stores: ArticleRepository<Error = Self::Error> + OfferRepository<Error = Self::Error>;
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>;
-    type Components: ArticleComponents<Self::Stores, Error = Self::Error>;
+    /// What points the components of an article at another, and tells what uses an article, as a
+    /// merge asks both.
+    type Components: ArticleComponents<Self::Stores, Error = Self::Error>
+        + ArticleUses<Self::Stores, Error = Self::Error>;
+    /// Where an article is sold or packaging: nowhere in these cases.
+    type Sales: ArticleSales<Self::Stores, Error = Self::Error>;
 
     /// Stores holding what is given, and the unit that writes into them, which makes its entries
     /// with `recorder`.
     async fn holding(recorder: ChangeRecorder, held: Held) -> Self;
     fn unit(&self) -> &Self::Unit;
     fn components(&self) -> &Self::Components;
+    fn sales(&self) -> &Self::Sales;
     /// Every component kept, read back as the adapter stores it, in the order of its identifiers.
     async fn components_kept(&self) -> Vec<ComponentOfRecipe>;
     /// The entries kept, in the order of their recording numbers.
@@ -56,6 +64,7 @@ pub trait ComponentsHarness: Sized {
 pub struct InMemoryComponents {
     unit: InMemoryWriteUnit<InMemoryPurchasing>,
     uses: InMemoryArticleUses,
+    sales: InMemoryArticleSales,
 }
 
 impl ComponentsHarness for InMemoryComponents {
@@ -63,6 +72,7 @@ impl ComponentsHarness for InMemoryComponents {
     type Stores = InMemoryPurchasing;
     type Unit = InMemoryWriteUnit<InMemoryPurchasing>;
     type Components = InMemoryArticleUses;
+    type Sales = InMemoryArticleSales;
 
     async fn holding(recorder: ChangeRecorder, held: Held) -> Self {
         let mut stores = InMemoryPurchasing::default();
@@ -84,6 +94,7 @@ impl ComponentsHarness for InMemoryComponents {
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
             uses: InMemoryArticleUses::default(),
+            sales: InMemoryArticleSales::default(),
         }
     }
 
@@ -93,6 +104,10 @@ impl ComponentsHarness for InMemoryComponents {
 
     fn components(&self) -> &Self::Components {
         &self.uses
+    }
+
+    fn sales(&self) -> &Self::Sales {
+        &self.sales
     }
 
     async fn components_kept(&self) -> Vec<ComponentOfRecipe> {
@@ -266,6 +281,172 @@ pub async fn keeps_no_component_pointed_and_no_entry_when_the_unit_keeps_nothing
     assert_eq!(harness.recorded().await, []);
 }
 
+/// "Beurre exemple", one offer of its own, merged into "Beurre exemple 82 %", which has its
+/// preferred offer; the tart holds both, the shortbread the first, pinned on its offer.
+fn held_for_a_merge() -> Held {
+    let supplier = a_supplier().with_id(example_id(0x6f01).into()).build();
+    let articles = [
+        (beurre(), "Beurre exemple"),
+        (beurre_82(), "Beurre exemple 82 %"),
+        (farine(), "Farine exemple"),
+    ];
+    let articles = articles
+        .into_iter()
+        .map(|(id, name)| an_article().with_id(id).named(name).build())
+        .collect();
+    let offer = |last, article| {
+        an_offer()
+            .with_id(example_id(last).into())
+            .of_article(article)
+            .from_supplier(supplier.id())
+            .preferred()
+            .build()
+    };
+    let (merged_offer, kept_offer) = (offer(0x6b01, beurre()), offer(0x6b02, beurre_82()));
+    let line = |last, recipe: (u128, &str), article, position| ComponentOfRecipe {
+        id: example_id(last),
+        recipe_id: example_id(recipe.0).into(),
+        recipe_name: recipe.1.to_string(),
+        article_id: article,
+        position,
+        ..a_component()
+    };
+    let (tart, shortbread) = ((0x6d01, "Tarte exemple"), (0x6d02, "Sablé exemple"));
+    let pinned = ComponentOfRecipe {
+        offer_id: Some(merged_offer.id()),
+        note: Some("en pommade".to_string()),
+        loss: Some(Ratio::of(5, 1)),
+        ..line(0x6c01, shortbread, beurre(), 1)
+    };
+    Held {
+        suppliers: vec![supplier],
+        articles,
+        offers: vec![merged_offer, kept_offer],
+        variants: Vec::new(),
+        components: vec![
+            pinned,
+            line(0x6c02, tart, beurre(), 1),
+            line(0x6c03, tart, beurre_82(), 2),
+            line(0x6c04, tart, farine(), 3),
+        ],
+    }
+}
+
+/// CPT-15.10 AC1: merges "Beurre exemple" into "Beurre exemple 82 %": its offer moves there, no
+/// longer preferred, the offer of the article kept staying its preferred one, its components name
+/// the article kept, every other field of each kept, the one pinned on the offer moved still
+/// pinned on it, and the article merged is deleted, each with its entry, all in one unit.
+pub async fn merges_an_article_into_another_its_offer_moved_its_components_pointed_and_it_deleted<
+    H: ComponentsHarness,
+>() {
+    let harness = H::holding(recorder(IdsInOrder::default()), held_for_a_merge()).await;
+    let before = harness.components_kept().await;
+
+    let ports = MergeArticlesPorts {
+        writes: harness.unit(),
+        uses: harness.components(),
+        sales: harness.sales(),
+    };
+    let request = MergeArticlesRequest {
+        kept_article_id: beurre_82(),
+        merged_article_id: beurre(),
+        preferred_offer_id: None,
+        actor: an_actor(),
+    };
+    let merged = merge_articles(ports, request).await;
+    let merge: ArticleMerge = match merged {
+        Ok(Ok(merge)) => merge,
+        Ok(Err(refusal)) => panic!("the merge is refused: {}", refusal.message),
+        Err(e) => panic!("the merge: {e}"),
+    };
+
+    let recipe = |last, name: &str| ArticleUse::Recipe {
+        id: example_id(last).into(),
+        name: name.to_string(),
+    };
+    assert_eq!(
+        merge.recipes_following,
+        [
+            recipe(0x6d02, "Sablé exemple"),
+            recipe(0x6d01, "Tarte exemple")
+        ]
+    );
+    assert_eq!(
+        merge.recipes_holding_both,
+        [recipe(0x6d01, "Tarte exemple")]
+    );
+    let moved: Vec<(String, ArticleId, bool)> = merge
+        .offers_moved
+        .iter()
+        .map(|offer| {
+            (
+                offer.id().to_string(),
+                offer.article_id(),
+                offer.is_preferred(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        moved,
+        [(example_id(0x6b01).to_string(), beurre_82(), false)]
+    );
+    assert_eq!(
+        merge.preferred_offer.map(|offer| offer.id().to_string()),
+        Some(example_id(0x6b02).to_string())
+    );
+
+    let expected: Vec<ComponentOfRecipe> = before
+        .iter()
+        .map(|component| ComponentOfRecipe {
+            article_id: if component.article_id == beurre() {
+                beurre_82()
+            } else {
+                component.article_id
+            },
+            ..component.clone()
+        })
+        .collect();
+    assert_eq!(harness.components_kept().await, expected);
+    let read = async |stores: &mut H::Stores, _: &mut Entries| {
+        let merged = stores.find_article_for_change(beurre()).await?;
+        let mut kept = stores.list_offers_of_article(beurre_82()).await?;
+        kept.sort_by_key(|offer| offer.id().to_string());
+        let kept: Vec<(String, bool)> = kept
+            .iter()
+            .map(|offer| (offer.id().to_string(), offer.is_preferred()))
+            .collect();
+        Ok(Outcome::Undo((merged, kept)))
+    };
+    let read = harness.unit().run(&an_actor(), read).await;
+    let (merged, kept) = read.unwrap_or_else(|e| panic!("the articles read: {e}"));
+    assert_eq!(merged, None);
+    assert_eq!(
+        kept,
+        [
+            (example_id(0x6b01).to_string(), false),
+            (example_id(0x6b02).to_string(), true),
+        ]
+    );
+    let entries: Vec<(String, ChangeAction)> = harness
+        .recorded()
+        .await
+        .into_iter()
+        .map(|recorded| {
+            let entry = recorded.entry;
+            (entry.object_id().to_string(), entry.action())
+        })
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            (example_id(0x6b01).to_string(), ChangeAction::Changed),
+            (example_id(0x6c01).to_string(), ChangeAction::Changed),
+            (example_id(0x6c02).to_string(), ChangeAction::Changed),
+            (beurre().to_string(), ChangeAction::Deleted),
+        ]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `components_contract!(Harness, #[test]
 /// with at_once)` or `components_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -274,6 +455,7 @@ macro_rules! components_contract {
         $crate::__purchasing_contract_tests!(components; [$($form)*];
             points_every_component_of_an_article_at_another_keeping_every_other_field_each_with_its_entry,
             keeps_no_component_pointed_and_no_entry_when_the_unit_keeps_nothing,
+            merges_an_article_into_another_its_offer_moved_its_components_pointed_and_it_deleted,
         );
     };
 }

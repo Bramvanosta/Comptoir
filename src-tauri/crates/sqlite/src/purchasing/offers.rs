@@ -457,20 +457,23 @@ impl OfferRepository for SqliteStores {
         .map(|_| ())
     }
 
-    /// A replacement writes its pack, whether it is preferred, its details, and its variant and
-    /// whether it is preferred in it; the supplier of an offer never changes. Its article is not
-    /// written yet: CPT-15.10 brings it, so no move of an offer is composed on SQLite before then.
+    /// A replacement writes its article, its pack, whether it is preferred, its details, and its
+    /// variant and whether it is preferred in it, so that an offer moved to another article
+    /// (`move_offer`, `merge_articles`) is kept there, its prices following it since they name the
+    /// offer; the supplier of an offer never changes. The partial unique indexes refuse a second
+    /// preferred offer of the article or of the variant it is kept on.
     async fn replace_offer(&mut self, offer: &Offer) -> Result<bool, sqlx::Error> {
         let RatioWireForm {
             numerator,
             denominator,
         } = RatioWireForm::of(offer.pack().size().value());
         let done = sqlx::query(
-            "UPDATE offer SET pack_size_numerator = ?, pack_size_denominator = ?, \
+            "UPDATE offer SET article_id = ?, pack_size_numerator = ?, pack_size_denominator = ?, \
              pack_size_unit = ?, pack_name = ?, is_preferred = ?, brand = ?, product_range = ?, \
              label = ?, link = ?, note = ?, variant_id = ?, is_preferred_in_variant = ? \
              WHERE id = ?",
         )
+        .bind(offer.article_id().to_string())
         .bind(numerator)
         .bind(denominator)
         .bind(offer.pack().size().unit().name())
