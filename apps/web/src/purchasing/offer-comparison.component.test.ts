@@ -225,6 +225,46 @@ test("CPT-15.1 AC4: Retenir cette offre makes the carton the preferred offer, th
   await keepScreen(page);
 });
 
+test("CPT-15.1 AC4: opened without an offer, the carton the core chose stays selected once retained, Retenue, with what is said and the focus", async ({
+  page,
+}) => {
+  answerTheComparison(page, [
+    { offerId: null, answer: CARTON_SELECTED },
+    { offerId: CARTON, answer: CARTON_SELECTED },
+  ]);
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "retained-without-offer",
+    path: `/achats/articles/${BUTTER}/comparer`,
+  });
+  await expect(page).toHaveURL(
+    new RegExp(`/achats/articles/${BUTTER}/comparer\\?offre=${CARTON}$`, "u"),
+  );
+  // Once retained, the comparison of the carton reads it retained; without an offer, the core
+  // would choose the plaque.
+  answerTheComparison(page, [
+    { offerId: CARTON, answer: CARTON_RETAINED },
+    { offerId: null, answer: PLAQUE_SELECTED },
+  ]);
+  answerCommand(page, {
+    command: "choosePreferredOffer",
+    arguments: [BUTTER, { offerId: CARTON }],
+    answer: CARTON_CHOSEN,
+  });
+
+  await partOf(page, "En la retenant").getByRole("button", { name: "Retenir cette offre" }).click();
+
+  await expect(offerOf(page, "Grossiste exemple").locator(".ui-rate")).toHaveText("Retenue");
+  await expect(offerOf(page, "Grossiste exemple")).toHaveAttribute("aria-current", "true");
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Grossiste exemple",
+  );
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(inspectorOf(page).getByRole("status")).toHaveText(
+    "L'offre Grossiste exemple est retenue.",
+  );
+});
+
 test("CPT-15.1 AC5: the row of Laiterie exemple chosen shows the plaque and its prices without En la retenant nor Retenir cette offre, and the screen has no accessibility violation", async ({
   page,
 }) => {
@@ -262,7 +302,10 @@ test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres b
   page,
 }) => {
   answerTheArticlesOfTheExample(page);
-  answerTheComparison(page, [{ offerId: null, answer: CARTON_SELECTED }]);
+  answerTheComparison(page, [
+    { offerId: null, answer: CARTON_SELECTED },
+    { offerId: CARTON, answer: CARTON_SELECTED },
+  ]);
   await openScreen(page, {
     screen: Screen.Article,
     state: "compare-button",
@@ -284,7 +327,10 @@ test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres b
 
   await actions.getByRole("button", { name: "Comparer les offres" }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER}/comparer$`, "u"));
+  // The core chose the carton, which the address then keeps.
+  await expect(page).toHaveURL(
+    new RegExp(`/achats/articles/${BUTTER}/comparer\\?offre=${CARTON}$`, "u"),
+  );
   await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Beurre doux 82 %");
   await expect(offerOf(page, "Grossiste exemple")).toHaveAttribute("aria-current", "true");
   await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText(

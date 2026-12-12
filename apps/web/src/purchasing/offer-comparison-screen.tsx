@@ -23,7 +23,7 @@ import {
   TextCell,
   TruckIcon,
 } from "@comptoir/ui";
-import { type ReactElement, type ReactNode, useId, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate, useParams, useSearchParams } from "react-router";
 import type {
@@ -335,6 +335,15 @@ export function OfferComparisonScreen(): ReactElement {
     atOnce: `${id} ${offer ?? ""}`,
   });
   const comparison = asked.listed;
+  const selectedByTheCore = comparison?.offers.find(({ isSelected }) => isSelected)?.offerId;
+  // Opened without an offer, the core chooses one: the address keeps it, so that reading the
+  // comparison again, once an offer is retained or the database changes, keeps it selected.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address is written, not read.
+  useEffect(() => {
+    if (offer === null && selectedByTheCore !== undefined) {
+      setParameters({ [ComparisonParameter.Offer]: selectedByTheCore }, { replace: true });
+    }
+  }, [offer, selectedByTheCore]);
   usePurchasingInTheSidebar(PurchasingSubEntry.Articles, {
     isAsked: comparison !== undefined || asked.hasFailed,
     counted: "",
