@@ -421,6 +421,36 @@ async fn cpt_15_9_an_unknown_article_and_an_offer_of_another_article_are_refused
     );
 }
 
+/// CPT-15.2: the butter's last change lists the recipes sold by the piece first, then the bases,
+/// each in Profitability's order, as the recipes if an offer is retained are listed.
+#[tokio::test]
+async fn cpt_15_2_the_butters_last_change_lists_the_pieces_then_the_bases() {
+    let set = LoadedSet::new().await;
+
+    let change = set
+        .last_change(article_id::BEURRE)
+        .await
+        .expect("the last change")
+        .expect("a change");
+
+    let names: Vec<&str> = change
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "Tartelette citron meringu\u{E9}e",
+            "Cookie chocolat noisette",
+            "Financier noisette",
+            "Paris-brest individuel",
+            "P\u{E2}te sucr\u{E9}e",
+            "Cr\u{E8}me citron",
+        ]
+    );
+}
+
 /// CPT-15.2 AC4: the dark chocolate's last change reaches the cookie and the entremets, whose cost
 /// is incomplete and whose detail says so before its unit, as `Article-hausse` writes it.
 #[tokio::test]

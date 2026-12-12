@@ -54,6 +54,11 @@ test("CPT-15.2 AC1: the butter's inspector shows under Prix de l'offre retenue w
   await expect(headings.nth(0)).toHaveText("Prix de l'offre retenue");
   await expect(headings.nth(1)).toHaveText("Ce que la hausse a changé 6 recettes");
   await expect(changeOf(page).locator(".ui-line")).toHaveCount(6);
+  // The recipes sold by the piece first, the bases last, in the core's order.
+  await expect(changeOf(page).locator(".ui-line-label").first()).toContainText(
+    "Tartelette citron meringuée",
+  );
+  await expect(changeOf(page).locator(".ui-line-label").last()).toContainText("Crème citron");
   expect(await partsOf(lineOf(page, "Tartelette citron meringuée"))).toEqual([
     "Tartelette citron meringuéepar pièce",
     "par pièce",

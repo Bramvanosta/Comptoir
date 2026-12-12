@@ -161,14 +161,18 @@ fn shown_compared_offer(
     }
 }
 
-/// The recipes whose cost per unit really changes, in the order Profitability gives them: it
-/// answers every recipe that reaches the article, some at an equal cost.
+/// The recipes whose cost per unit really changes (Profitability answers every recipe that
+/// reaches the article, some at an equal cost): those sold by the piece first, then the bases,
+/// each in the order Profitability gives them, as the mockups `Article-comparer-offres` and
+/// `Article-hausse` list them.
 fn changed(costs: &CostsAtAnotherPrice) -> Vec<&RecipeAtAnotherPrice> {
-    costs
+    let (mut pieces, bases): (Vec<_>, Vec<_>) = costs
         .recipes
         .iter()
         .filter(|recipe| recipe.before != recipe.after)
-        .collect()
+        .partition(|recipe| recipe.after.per_unit.unit() == Unit::Piece);
+    pieces.extend(bases);
+    pieces
 }
 
 /// A cost per unit, after `au moins` when it misses something: `3,73 €`.
@@ -406,12 +410,7 @@ where
         shown_on.labour,
     )
     .await?;
-    // The recipes sold by the piece first, then the bases, each in their order, as the mockup
-    // lists them.
-    let (mut changed, bases): (Vec<_>, Vec<_>) = changed(&costs)
-        .into_iter()
-        .partition(|recipe| recipe.after.per_unit.unit() == Unit::Piece);
-    changed.extend(bases);
+    let changed = changed(&costs);
     let channels = channels_of(ports).await?;
     let channel = shown_among(&channels, |one| one.id().into(), shown_on.channel_id);
     let (listed, categories) = if changed.is_empty() {
@@ -609,12 +608,12 @@ fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labou
 
 /// What the last change of the price of the preferred offer of an article did, today at the
 /// venue, with the labour the station keeps: its title and the tone of its callout, the recipes
-/// whose cost per unit changed, each before and today, and one sentence for each margin under its
-/// target after the change that the change lowered and each margin a fall raised to its target, on
-/// every channel, as decided on 2026-12-07. `null` for an article without an offer, whose preferred
-/// offer has no earlier price of another amount, or whose pack does not convert. An unknown article
-/// is refused (`unknown_article`), then a station without a venue when a recipe costed is sold
-/// (`no_venue`). The reads do not grow with the offers and the recipes.
+/// whose cost per unit changed, those sold by the piece first, then the bases, each before and
+/// today, and one sentence for each margin under its target after the change that the change
+/// lowered and each margin a fall raised to its target, on every channel, as decided on
+/// 2026-12-07. `null` for an article without an offer, whose preferred offer has no earlier price
+/// of another amount, or whose pack does not convert. An unknown article is refused
+/// (`unknown_article`), then a station without a venue when a recipe costed is sold (`no_venue`). The reads do not grow with the offers and the recipes.
 pub async fn read_last_price_change_of_article_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     article_id: Uuid,

@@ -974,7 +974,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-15.2-2
 - Ticket: CPT-15.2
-- Gap: The figures are the core's on the example data, where the mockup draws its own on the crème liquide 35 %, which the set does not have: the butter changes "6 recettes", the two bases first ("Pâte sucrée" and "Crème citron", "par kg"), then the pieces in the core's order, the tart and the cookie at the same cost before and after; its callout holds four sentences, on Salon de thé and on the set's other channels, Commande and Marché, where the mockup holds one, "sur le salon de thé" where the core names the channel "Salon de thé".
+- Gap: The figures are the core's on the example data, where the mockup draws its own on the crème liquide 35 %, which the set does not have: the butter changes "6 recettes", four pieces then two bases ("Pâte sucrée" and "Crème citron", "par kg"), the tart and the cookie at the same cost before and after; its callout holds four sentences, on Salon de thé and on the set's other channels, Commande and Marché, where the mockup holds one, "sur le salon de thé" where the core names the channel "Salon de thé".
 - Followed: The interface shows what the core computes and words (the sentences on every channel, decided on 2026-12-07); the evidence compares the section on the butter.
 - Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
 - Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png

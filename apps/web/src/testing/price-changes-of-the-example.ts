@@ -29,20 +29,6 @@ export const DARK_CHOCOLATE: string = "20000000-0000-4000-8000-000000000007";
 export const THE_BUTTERS_LAST_CHANGE: ShownPriceChange = {
   recipes: [
     {
-      after: "12,67\u00a0€",
-      before: "12,55\u00a0€",
-      detail: "par kg",
-      name: "Pâte sucrée",
-      recipeId: "60000000-0000-4000-8000-000000000002",
-    },
-    {
-      after: "20,01\u00a0€",
-      before: "19,92\u00a0€",
-      detail: "par kg",
-      name: "Crème citron",
-      recipeId: "60000000-0000-4000-8000-000000000003",
-    },
-    {
       after: "3,74\u00a0€",
       before: "3,74\u00a0€",
       detail: "par pièce",
@@ -70,6 +56,20 @@ export const THE_BUTTERS_LAST_CHANGE: ShownPriceChange = {
       name: "Paris-brest individuel",
       recipeId: "60000000-0000-4000-8000-000000000009",
     },
+    {
+      after: "12,67\u00a0€",
+      before: "12,55\u00a0€",
+      detail: "par kg",
+      name: "Pâte sucrée",
+      recipeId: "60000000-0000-4000-8000-000000000002",
+    },
+    {
+      after: "20,01\u00a0€",
+      before: "19,92\u00a0€",
+      detail: "par kg",
+      name: "Crème citron",
+      recipeId: "60000000-0000-4000-8000-000000000003",
+    },
   ],
   recipesShown: "6 recettes",
   said: [
@@ -85,20 +85,6 @@ export const THE_BUTTERS_LAST_CHANGE: ShownPriceChange = {
 /** What the butter's last change did once its plaque costs 11,00 € from 30 November. */
 export const THE_BUTTERS_LAST_CHANGE_AT_ELEVEN: ShownPriceChange = {
   recipes: [
-    {
-      after: "13,27\u00a0€",
-      before: "12,67\u00a0€",
-      detail: "par kg",
-      name: "Pâte sucrée",
-      recipeId: "60000000-0000-4000-8000-000000000002",
-    },
-    {
-      after: "20,50\u00a0€",
-      before: "20,01\u00a0€",
-      detail: "par kg",
-      name: "Crème citron",
-      recipeId: "60000000-0000-4000-8000-000000000003",
-    },
     {
       after: "3,79\u00a0€",
       before: "3,74\u00a0€",
@@ -126,6 +112,20 @@ export const THE_BUTTERS_LAST_CHANGE_AT_ELEVEN: ShownPriceChange = {
       detail: "par pièce",
       name: "Paris-brest individuel",
       recipeId: "60000000-0000-4000-8000-000000000009",
+    },
+    {
+      after: "13,27\u00a0€",
+      before: "12,67\u00a0€",
+      detail: "par kg",
+      name: "Pâte sucrée",
+      recipeId: "60000000-0000-4000-8000-000000000002",
+    },
+    {
+      after: "20,50\u00a0€",
+      before: "20,01\u00a0€",
+      detail: "par kg",
+      name: "Crème citron",
+      recipeId: "60000000-0000-4000-8000-000000000003",
     },
   ],
   recipesShown: "6 recettes",
