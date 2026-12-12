@@ -154,9 +154,17 @@ function Unchanged({
   readonly unchanged: UnchangedPrices;
   readonly offers: readonly OfferBoughtShown[];
 }): ReactElement {
-  // An article bought in several offers, or two articles of one icon, show one badge.
-  const icons = [...new Set(offers.map((offer) => offer.icon))];
-  return <EmptyState marks={icons.map(badgeOf)} title={unchanged.title} text={unchanged.text} />;
+  // A badge for each article, in its own icon: an article bought in several offers shows one.
+  const articles = offers.filter(
+    (offer, place) => offers.findIndex(({ articleId }) => articleId === offer.articleId) === place,
+  );
+  return (
+    <EmptyState
+      marks={articles.map((offer) => ({ id: offer.articleId, ...badgeOf(offer.icon) }))}
+      title={unchanged.title}
+      text={unchanged.text}
+    />
+  );
 }
 
 /** "Évolution des prix": a curve for each offer whose price changed since the day, or why none. */

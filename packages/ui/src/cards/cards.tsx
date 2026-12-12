@@ -110,8 +110,15 @@ export function RecipeCard({
 }
 
 export type EmptyStateProps = {
-  /** The badges of what the area will hold. */
-  readonly marks: readonly { readonly colour: BadgeColour; readonly icon: Icon }[];
+  /**
+   * The badges of what the area will hold; each named by `id` when two may share a hue and an
+   * icon, as two articles of one icon.
+   */
+  readonly marks: readonly {
+    readonly id?: string;
+    readonly colour: BadgeColour;
+    readonly icon: Icon;
+  }[];
   readonly title: string;
   /** One sentence on where to begin; none for a list that could not be loaded. */
   readonly text?: string;
@@ -126,7 +133,7 @@ export function EmptyState({ marks, title, text, children }: EmptyStateProps): R
       <div className="ui-empty-marks">
         {marks.map((mark) => (
           <Badge
-            key={`${mark.colour}-${mark.icon.displayName ?? ""}`}
+            key={mark.id ?? `${mark.colour}-${mark.icon.displayName ?? ""}`}
             colour={mark.colour}
             icon={mark.icon}
             size={BadgeSize.Head}
