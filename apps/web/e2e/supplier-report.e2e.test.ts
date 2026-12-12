@@ -35,6 +35,9 @@ test("CPT-15.3 AC1, CPT-15.1 AC1 and AC4, CPT-15.15 AC2 and AC3: Rapport chosen 
   exampleStation,
 }) => {
   await page.goto(exampleStation.address("/achats/fournisseurs"));
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Fournisseurs");
+  await expect(mainOf(page).getByText("Laiterie exemple").first()).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "suppliers", state: "journey" });
   await subEntry(page, "Rapport").click();
 
   await expect(page).toHaveURL(/\/achats\/rapport$/u);
@@ -82,6 +85,8 @@ test("CPT-15.3 AC1, CPT-15.1 AC1 and AC4, CPT-15.15 AC2 and AC3: Rapport chosen 
   await checkAndKeepScreen(page, { screen: "article", state: "carton-retained-journey" });
 
   await entry(page, "Recettes").click();
+  await expect(tileOf(page, TART)).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipes", state: "carton-retained-journey" });
   await tileOf(page, TART).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART);
   await expect(
@@ -90,6 +95,11 @@ test("CPT-15.3 AC1, CPT-15.1 AC1 and AC4, CPT-15.15 AC2 and AC3: Rapport chosen 
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "carton-retained-journey" });
 
   await entry(page, "Achats").click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Articles");
+  await expect(
+    mainOf(page).getByRole("table", { name: "Articles" }).locator("tbody tr").first(),
+  ).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "articles", state: "carton-retained-journey" });
   await subEntry(page, "Rapport").click();
   await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Rapport fournisseur");
   await expect(
@@ -100,10 +110,13 @@ test("CPT-15.3 AC1, CPT-15.1 AC1 and AC4, CPT-15.15 AC2 and AC3: Rapport chosen 
   await checkAndKeepScreen(page, { screen: "supplier-report", state: "carton-retained-journey" });
 
   for (const file of [
+    "suppliers-journey",
     "supplier-report-journey",
     "article-offers-compared-journey",
     "article-carton-retained-journey",
+    "recipes-carton-retained-journey",
     "recipe-editing-carton-retained-journey",
+    "articles-carton-retained-journey",
     "supplier-report-carton-retained-journey",
   ]) {
     const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-1280.png`);

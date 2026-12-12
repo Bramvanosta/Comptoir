@@ -141,6 +141,7 @@ test("CPT-15.2 AC2, CPT-15.15 AC1 and AC3: a price of 11,00 € added to the but
   await expect(prices(page)).toContainText(/plaque de 1 kg à 9,40\s€ HT/u);
   await expect(whatTheChangeDid(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
   await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(4);
+  await checkAndKeepScreen(page, { screen: "articles", state: "butter-selected-journey" });
 
   await expect(prices(page).getByLabel("À partir du", { exact: true })).toHaveValue("30 nov. 2026");
   await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
@@ -172,7 +173,11 @@ test("CPT-15.2 AC2, CPT-15.15 AC1 and AC3: a price of 11,00 € added to the but
   await expect(butter.locator(".ui-cell-figure")).toHaveText(/^\+22,9\s%$/u);
   await checkAndKeepScreen(page, { screen: "supplier-report", state: "price-rise-journey" });
 
-  for (const file of ["articles-price-rise-journey", "supplier-report-price-rise-journey"]) {
+  for (const file of [
+    "articles-butter-selected-journey",
+    "articles-price-rise-journey",
+    "supplier-report-price-rise-journey",
+  ]) {
     const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-1280.png`);
     expect(widthOfPng(screenshot), `${file}-light-1280.png`).toBe(1280);
   }
