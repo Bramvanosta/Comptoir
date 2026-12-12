@@ -155,19 +155,32 @@ export function NameCell({
   );
 }
 
-/** A price in a cell: the price, its unit, and since when it holds. */
+/**
+ * A price in a cell: the price, its unit, and since when it holds. The unit is given alone
+ * (`unit`, `kg`, written after its slash) or as its owner writes it after a price (`per`,
+ * `/ kg`); a price without either is a pack's.
+ */
 export function PriceCell({
   price,
   unit,
+  per,
   since,
 }: {
   readonly price: string;
-  readonly unit: string;
+  readonly unit?: string;
+  readonly per?: string;
   readonly since?: string;
 }): ReactElement {
+  const written = per ?? (unit === undefined ? undefined : `/ ${unit}`);
   return (
     <span className="ui-cell-price">
-      <b>{price}</b> <span>/ {unit}</span>
+      <b>{price}</b>
+      {written === undefined ? null : (
+        <>
+          {" "}
+          <span>{written}</span>
+        </>
+      )}
       {since === undefined ? null : <small>{since}</small>}
     </span>
   );

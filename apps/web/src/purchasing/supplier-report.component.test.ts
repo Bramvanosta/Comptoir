@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
-import { answerTheSupplierReport } from "../testing/supplier-report-of-the-example.ts";
+import { callsHandedBackTo } from "../testing/command-answers.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import {
+  answerTheSupplierReport,
+  NOTHING_CHANGED,
+  SINCE_OCTOBER,
+  SINCE_OCTOBER_BEUR,
+  SINCE_SEPTEMBER,
+  SINCE_SEPTEMBER_BEUR,
+} from "../testing/supplier-report-of-the-example.ts";
 
 // Examples, on the fictional example data set: the supplier report as the core answers it on the
 // set's today (CPT-15.8); the core is the test's, in the stage.
@@ -18,6 +26,10 @@ const suppliersOf = (page: Page) =>
   mainOf(page)
     .getByRole("table", { name: "Ce qui s'achète chez chaque fournisseur" })
     .locator("tbody tr");
+const changedOf = (page: Page) =>
+  mainOf(page).getByRole("table", { name: "Prix changés" }).locator("tbody tr");
+const cheaperOf = (page: Page) =>
+  mainOf(page).getByRole("list", { name: "Moins cher ailleurs" }).getByRole("listitem");
 const subEntry = (page: Page, name: string) =>
   page
     .getByRole("navigation")
@@ -62,7 +74,7 @@ test("CPT-15.3 AC1: Rapport under Achats opens at its path, current in the sideb
   await keepScreen(page);
 });
 
-test("CPT-15.3 AC2: the table of the suppliers has six rows, Grossiste exemple first and Minoterie exemple last with its muted aucune and aucun", async ({
+test("CPT-15.3 AC2: the table of the suppliers has six rows, Grossiste exemple first and Minoterie exemple last with its muted aucune and aucun, and Moins cher ailleurs shows the butter", async ({
   page,
 }) => {
   await openTheReport(page, "suppliers");
@@ -103,4 +115,97 @@ test("CPT-15.3 AC2: the table of the suppliers has six rows, Grossiste exemple f
     "Chocolatier exemple",
     "Minoterie exemple",
   ]);
+
+  await expect(metaOf(page, "Moins cher ailleurs")).toHaveText("1");
+  await expect(cheaperOf(page)).toHaveCount(1);
+  await expect(cheaperOf(page)).toHaveText(
+    "Beurre doux 82 %Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenue",
+  );
+});
+
+test("CPT-15.3 AC3: Prix changés reads 4, dont 4 en hausse, the citron jaune first and the butter with its recipes under their target in the bad tone", async ({
+  page,
+}) => {
+  await openTheReport(page, "changed");
+
+  await expect(metaOf(page, "Prix changés")).toHaveText("4, dont 4 en hausse");
+  const rows = changedOf(page);
+  await expect(rows).toHaveCount(4);
+  expect(await cellsOf(rows.first())).toEqual([
+    "Citron jaunecagette de 5 kg",
+    "Primeur exemple",
+    "3,20 € / kg2,80 € avant le 17 nov.",
+    "+14,3 %",
+    "2",
+  ]);
+  await expect(rows.first().locator(".ui-cell-figure")).toHaveAttribute("data-tone", "plain");
+  const butter = rows.filter({ hasText: "Beurre doux" });
+  expect(await cellsOf(butter)).toEqual([
+    "Beurre doux 82 %plaque de 1 kg",
+    "Laiterie exemple",
+    "9,40 € / kg8,95 € avant le 12 nov.",
+    "+5,0 %",
+    "6, dont 1 sous l'objectif",
+  ]);
+  await expect(butter.locator(".ui-rate")).toHaveAttribute("data-tone", "bad");
+  await expect(rows.locator(".ui-cell-name .ui-row-text > b")).toHaveText([
+    /^Citron jaune$/u,
+    /^Chocolat noir 64\s%$/u,
+    /^Beurre doux 82\s%$/u,
+    /^Sucre semoule$/u,
+  ]);
+});
+
+test("CPT-15.3 AC4: le 1er oct. 2026 chosen in Depuis reads the report again from that day, and beur typed keeps the butter's rows alone", async ({
+  page,
+}) => {
+  await openTheReport(page, "since", [
+    { since: null, search: "", answer: SINCE_SEPTEMBER },
+    { since: "2026-10-01", search: "", answer: SINCE_OCTOBER },
+    { since: "2026-10-01", search: "beur", answer: SINCE_OCTOBER_BEUR },
+    { since: null, search: "beur", answer: SINCE_SEPTEMBER_BEUR },
+  ]);
+
+  await sincePopUp(page).click();
+  // The twelve days the core offers, from the latest, the one read checked.
+  await expect(page.getByRole("menuitemradio")).toHaveCount(12);
+  await expect(page.getByRole("menuitemradio").first()).toHaveText(/le 1er oct\. 2026$/u);
+  await expect(page.getByRole("menuitemradio").last()).toHaveText(/le 1er nov\. 2025$/u);
+  await expect(page.getByRole("menuitemradio", { name: "le 1er sept. 2026" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitemradio", { name: "le 1er oct. 2026" }).click();
+
+  await expect(toolbarOf(page)).toContainText("6 fournisseurs, 4 prix changés depuis le 1er oct.");
+  await expect(sincePopUp(page)).toHaveText(/^Depuis\s*le 1er oct\. 2026$/u);
+  await expect(changedOf(page)).toHaveCount(4);
+  expect(await callsHandedBackTo(page, "read_supplier_report")).toBe(2);
+
+  await search(page).fill("beur");
+  await expect(changedOf(page)).toHaveCount(1);
+  await expect(metaOf(page, "Prix changés")).toHaveText("1, dont 1 en hausse");
+  await expect(changedOf(page)).toContainText("Laiterie exemple");
+  await expect(cheaperOf(page)).toHaveCount(1);
+  await expect(suppliersOf(page)).toHaveCount(6);
+  await checkScreen(page);
+  await keepScreen(page);
+});
+
+test("CPT-15.3 AC5: a station without any price changed nor any cheaper offer shows Ce qui s'achète chez chaque fournisseur alone", async ({
+  page,
+}) => {
+  await openTheReport(page, "nothing-changed", [
+    { since: null, search: "", answer: NOTHING_CHANGED },
+  ]);
+
+  await expect(toolbarOf(page)).toContainText(
+    "6 fournisseurs, aucun prix changé depuis le 29 nov.",
+  );
+  await expect(mainOf(page).locator(".ui-section-title")).toHaveText([
+    "Ce qui s'achète chez chaque fournisseur",
+  ]);
+  await expect(mainOf(page).getByRole("table")).toHaveCount(1);
+  await expect(mainOf(page).getByRole("list", { name: "Moins cher ailleurs" })).toHaveCount(0);
+  await keepScreen(page);
 });

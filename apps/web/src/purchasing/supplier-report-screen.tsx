@@ -1,18 +1,35 @@
 import {
   BadgeColour,
   ColumnAlign,
+  FigureCell,
+  hueOfIcon,
+  iconOfKey,
+  List,
+  ListRow,
   Menu,
   NameCell,
+  PriceCell,
+  Rate,
+  RateTone,
+  RowText,
   Section,
   SectionHeader,
   Table,
   TextCell,
   TriggerLook,
   TruckIcon,
+  WheatIcon,
 } from "@comptoir/ui";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownSupplierReport, SupplierInTheReport, Toned } from "../api/bindings.ts";
+import type {
+  ChangedPriceShown,
+  CheaperElsewhereShown,
+  ShownSupplierReport,
+  SupplierInTheReport,
+  Tone,
+  Toned,
+} from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -23,10 +40,31 @@ import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-t
 /** The badge of a supplier, the truck of its type. */
 const SUPPLIER_BADGE = { colour: BadgeColour.TypeFournisseur, icon: TruckIcon } as const;
 
+/** The badge of an article of the report: its own icon in the hue the catalogue gives it. */
+const badgeOf = (icon: string) => ({
+  colour: hueOfIcon(icon, BadgeColour.TypeIngredient),
+  icon: iconOfKey(icon, WheatIcon),
+});
+
+/** The tone of a figure, as the core gives it: a fall in the good tone. */
+const RATE_TONE_OF: Readonly<Record<Tone, RateTone>> = {
+  plain: RateTone.Plain,
+  good: RateTone.Good,
+  bad: RateTone.Bad,
+  muted: RateTone.Plain,
+};
+
 /** A text of the core in its cell, muted when the core says nothing is there. */
 const textOf = ({ shown, tone }: Toned): ReactNode => (
   <TextCell text={shown} isMuted={tone === "muted"} />
 );
+
+/**
+ * The recipes an article reaches, in a cell: the count alone, or with those under their target in
+ * the bad tone, as a rate is said.
+ */
+const recipesOf = (recipes: Toned): ReactNode =>
+  recipes.tone === "bad" ? <Rate tone={RateTone.Bad}>{recipes.shown}</Rate> : textOf(recipes);
 
 /** The days "Depuis" offers, the one the report is read since checked. */
 function SincePopUp({
@@ -103,18 +141,104 @@ function SuppliersBought({
   );
 }
 
-/** The report as the core answered it: what is bought from each supplier. */
+/** The articles cheaper at another supplier than at their preferred offer. */
+function CheaperElsewhere({
+  meta,
+  articles,
+}: {
+  readonly meta: string;
+  readonly articles: readonly CheaperElsewhereShown[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const title = t("purchasing.report.cheaperElsewhere");
+  return (
+    <Section>
+      <SectionHeader title={title} meta={meta} />
+      <List label={title}>
+        {articles.map((article) => (
+          <ListRow
+            key={article.articleId}
+            badge={badgeOf(article.icon)}
+            title={article.name}
+            subtitle={article.said}
+          />
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+/** The prices that changed since the day, the largest rise first, as the core orders them. */
+function ChangedPrices({
+  meta,
+  prices,
+}: {
+  readonly meta: string;
+  readonly prices: readonly ChangedPriceShown[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const end = ColumnAlign.End;
+  const title = t("purchasing.report.changed.title");
+  return (
+    <Section>
+      <SectionHeader title={title} meta={meta} />
+      <Table
+        label={title}
+        columns={[
+          { label: t("purchasing.report.changed.article") },
+          { label: t("purchasing.report.changed.supplier") },
+          { label: t("purchasing.report.changed.price"), align: end },
+          { label: t("purchasing.report.changed.change"), align: end },
+          { label: t("purchasing.report.changed.recipes"), align: end },
+        ]}
+        rows={prices.map((price) => ({
+          id: price.offerId,
+          cells: [
+            <NameCell
+              key="name"
+              badge={badgeOf(price.icon)}
+              title={price.name}
+              subtitle={price.pack}
+            />,
+            <RowText key="supplier" title={price.supplierName} />,
+            <PriceCell
+              key="price"
+              price={price.price}
+              {...(price.per === null ? {} : { per: price.per })}
+              since={price.before}
+            />,
+            <FigureCell
+              key="change"
+              figure={price.change.shown}
+              tone={RATE_TONE_OF[price.change.tone]}
+            />,
+            recipesOf(price.recipes),
+          ],
+        }))}
+      />
+    </Section>
+  );
+}
+
+/** The report as the core answered it: its three sections, those the core answers empty left out. */
 function ReportShown({ report }: { readonly report: ShownSupplierReport }): ReactElement {
   return (
     <>
       <SuppliersBought meta={report.suppliersShown} suppliers={report.suppliers} />
+      {report.cheaperElsewhere.length === 0 ? null : (
+        <CheaperElsewhere meta={report.cheaperElsewhereShown} articles={report.cheaperElsewhere} />
+      )}
+      {report.changedPrices.length === 0 ? null : (
+        <ChangedPrices meta={report.changedPricesShown} prices={report.changedPrices} />
+      )}
     </>
   );
 }
 
 /**
  * Rapport, the third sub-entry of Achats (`Rapport-fournisseur`): what is bought from each
- * supplier since the day "Depuis" chooses. Every figure, day and sentence is the core's, read in one call,
+ * supplier, the articles cheaper elsewhere and the prices changed since the day "Depuis" chooses,
+ * the articles kept by the search. Every figure, day and sentence is the core's, read in one call,
  * `read_supplier_report`; the day chosen reads it again at once, the search once the typing rests,
  * and so does a change of the database. The frame puts it in a `Content`.
  */
