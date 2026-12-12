@@ -962,3 +962,33 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 follows.
 - Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
 - Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+## CPT-15.2, what a price's last change did
+
+### G-15.2-1
+- Ticket: CPT-15.2
+- Gap: The entremets, whose cost is incomplete, reads "au moins, par pièce" in its detail where the mockup and AC4 write "au moins, par entremets": the cost per unit of a recipe yielding pieces with a noun says "pièce", and whether it should say the noun is open in `docs/questions.md`.
+- Followed: The detail the core writes, as every cost per unit says it today; the comma of the mockup is taken.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-2
+- Ticket: CPT-15.2
+- Gap: The figures are the core's on the example data, where the mockup draws its own on the crème liquide 35 %, which the set does not have: the butter changes "6 recettes", the two bases first ("Pâte sucrée" and "Crème citron", "par kg"), then the pieces in the core's order, the tart and the cookie at the same cost before and after; its callout holds four sentences, on Salon de thé and on the set's other channels, Commande and Marché, where the mockup holds one, "sur le salon de thé" where the core names the channel "Salon de thé".
+- Followed: The interface shows what the core computes and words (the sentences on every channel, decided on 2026-12-07); the evidence compares the section on the butter.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-3
+- Ticket: CPT-15.2
+- Gap: Above the section, the inspector keeps the form of a new price of CPT-06.8 under the curve, where the mockup has the chart alone; Articles counts 17 articles, 1 without a price.
+- Followed: "Prix de l'offre retenue" as Bram decided it on 2026-12-05, which the ticket keeps; the screenshot shows the inspector scrolled to the section.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-4
+- Ticket: CPT-15.2
+- Gap: The sidebar shows no status card and no pill "3" on Activité.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
