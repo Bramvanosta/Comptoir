@@ -399,7 +399,7 @@ where
         title: format!("D\u{E9}placer l'offre de {}", moved.supplier_name.value()),
         text,
         note: format!(
-            "Un article qui {}, comme son {}.",
+            "Un article qui {}, comme le conditionnement de l'offre{BEFORE_A_COLON} {}.",
             dosed(pack.size().dimension()),
             shown_pack(pack)
         ),

@@ -1109,7 +1109,7 @@ async fn cpt_15_11_ac6_the_preview_of_the_move_says_beurre_doux_retains_the_cart
             "articleId": beurre_doux,
             "title": "D\u{E9}placer l'offre de Grossiste exemple",
             "text": "Carton de 10 kg \u{E0} 89,00\u{A0}\u{20AC}. Elle part avec son prix vers l'article que tu choisis.",
-            "note": "Un article qui se dose en grammes, comme son carton de 10 kg.",
+            "note": "Un article qui se dose en grammes, comme le conditionnement de l'offre\u{202F}: carton de 10 kg.",
             "changes": [
                 {
                     "label": "Beurre doux",
@@ -1367,7 +1367,9 @@ async fn cpt_15_11_the_preview_of_a_move_of_an_offer_without_a_price_says_it_goe
         (&previewed["text"], &previewed["note"]),
         (
             &json!("Motte de 5 kg, sans prix. Elle part vers l'article que tu choisis."),
-            &json!("Un article qui se dose en grammes, comme son motte de 5 kg."),
+            &json!(
+                "Un article qui se dose en grammes, comme le conditionnement de l'offre\u{202F}: motte de 5 kg."
+            ),
         )
     );
 }

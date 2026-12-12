@@ -22,8 +22,9 @@ pub struct ShownChange {
 /// What moving an offer to an article changes, as the sheet `Article-deplacer-offre` shows it,
 /// written nowhere: its title (`Déplacer l'offre de Grossiste exemple`), its text with the pack and
 /// the price of the offer (`Carton de 10 kg à 89,00 €. Elle part avec son prix vers l'article que
-/// tu choisis.`), the note under the article chosen (`Un article qui se dose en grammes, comme son
-/// carton de 10 kg.`), and the lines of "Ce qui change": the article that gains the offer and
+/// tu choisis.`), the note under the article chosen (`Un article qui se dose en grammes, comme le
+/// conditionnement de l'offre : carton de 10 kg.`, no possessive before the pack's name, whose
+/// gender is not known), and the lines of "Ce qui change": the article that gains the offer and
 /// whether it becomes its preferred offer, the article it leaves and its preferred offer kept, then
 /// each recipe of the article that gains it whose material, missing an article today, misses none
 /// once moved. `becomesPreferred` says whether the offer is the preferred offer of the article it
