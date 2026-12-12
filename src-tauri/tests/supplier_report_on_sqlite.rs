@@ -290,6 +290,11 @@ async fn cpt_15_8_ac2_the_suppliers_come_in_the_order_of_the_mockup_and_the_butt
     assert_eq!(minoterie.note_shown, "Sans note");
     assert_eq!(report.cheaper_elsewhere.len(), 1);
     assert_eq!(report.cheaper_elsewhere[0].name, "Beurre doux 82 %");
+    // CPT-15.1: the carton, which "Comparer les offres" selects.
+    assert_eq!(
+        report.cheaper_elsewhere[0].offer_id,
+        offer_id::BEURRE_GROSSISTE.to_string()
+    );
     assert_eq!(
         report.cheaper_elsewhere[0].said,
         "Grossiste exemple, carton de 10 kg : 8,90\u{A0}\u{20AC} / kg, 5,3\u{A0}% de moins que \

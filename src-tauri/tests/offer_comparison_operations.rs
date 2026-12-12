@@ -53,7 +53,7 @@ fn the_carton_compared(station: &StationOfM2, shown_on: ShownOn) -> ShownOfferCo
     at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        offer_id::BEURRE_GROSSISTE,
+        Some(offer_id::BEURRE_GROSSISTE),
         shown_on,
     ))
     .expect("the comparison")
@@ -294,7 +294,7 @@ fn cpt_15_9_an_offer_at_the_same_unit_price_changes_no_recipe() {
     let comparison = at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        seau,
+        Some(seau),
         AS_THE_STATION_KEEPS,
     ))
     .expect("the comparison");
@@ -359,10 +359,75 @@ fn the_block_compared(station: &StationOfM2, shown_on: ShownOn) -> ShownOfferCom
     at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        BLOC,
+        Some(BLOC),
         shown_on,
     ))
     .expect("the comparison")
+}
+
+/// The offer selected when the comparison of an article opens without one, on a station.
+fn selected_without_a_choice(station: &StationOfM2, article: Uuid) -> Result<String, ErrorDto> {
+    let comparison = at_once(compare_offers_of_article_inner(
+        &station.ports(),
+        article,
+        None,
+        AS_THE_STATION_KEEPS,
+    ))?;
+    Ok(comparison
+        .offers
+        .into_iter()
+        .find(|offer| offer.is_selected)
+        .expect("an offer selected")
+        .offer_id)
+}
+
+/// CPT-15.1: opened from the inspector of an article, without an offer chosen, the comparison
+/// selects the cheapest offer that is not the preferred one: the carton; a free sample is no place
+/// to buy and is passed over; a block cheaper than the carton is the one; an article with one
+/// offer selects it, and one without an offer is refused.
+#[test]
+fn cpt_15_1_without_an_offer_chosen_the_cheapest_other_offer_is_selected() {
+    let free_sample =
+        with_a_block(&[(0x0000_0000_0000_4000_8000_0000_0000_0d55, "2026-11-02", "0")]);
+    let cheaper_block = with_a_block(&[(
+        0x0000_0000_0000_4000_8000_0000_0000_0d56,
+        "2026-11-02",
+        "16",
+    )]);
+    let example = the_example_station();
+    let without_an_offer = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a02);
+    let with_an_article_without_an_offer = station_of(
+        the_example_set_with_its_steps().holding_article(
+            an_article()
+                .with_id(without_an_offer.into())
+                .named("Vanille exemple")
+                .dosed_in(Unit::Gram)
+                .build(),
+        ),
+    );
+
+    assert_eq!(
+        selected_without_a_choice(&example, article_id::BEURRE),
+        Ok(offer_id::BEURRE_GROSSISTE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&free_sample, article_id::BEURRE),
+        Ok(offer_id::BEURRE_GROSSISTE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&cheaper_block, article_id::BEURRE),
+        Ok(BLOC.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&example, article_id::FARINE),
+        Ok(offer_id::FARINE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&with_an_article_without_an_offer, without_an_offer),
+        Err(ErrorDto::UnknownOffer {
+            message: "The article has no offer.".to_string(),
+        })
+    );
 }
 
 /// CPT-15.9: an offer without a price selected: the recipes' costs become incomplete, so whether
@@ -577,7 +642,7 @@ fn cpt_15_9_an_offer_in_another_variant_is_compared_within_its_variant() {
     let comparison = at_once(compare_offers_of_article_inner(
         &station.ports(),
         article,
-        selected,
+        Some(selected),
         AS_THE_STATION_KEEPS,
     ))
     .expect("the comparison");
@@ -628,7 +693,7 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
         at_once(compare_offers_of_article_inner(
             &ports,
             article,
-            offer,
+            Some(offer),
             AS_THE_STATION_KEEPS,
         ))
     };
