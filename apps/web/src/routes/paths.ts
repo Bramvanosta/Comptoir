@@ -81,7 +81,8 @@ export type ComparisonParameter = (typeof ComparisonParameter)[keyof typeof Comp
 
 /**
  * The parameter of the address of an article that opens the form of a new offer in its inspector,
- * as "Ajouter une offre" of the comparison of its offers does (CPT-15.1): `?nouvelle-offre`.
+ * as "Ajouter une offre" of the comparison of its offers does (CPT-15.1): `?nouvelle-offre`, its
+ * value the variant the offer goes into, empty for an article without variants.
  */
 export const ArticleParameter = { NewOffer: "nouvelle-offre" } as const;
 export type ArticleParameter = (typeof ArticleParameter)[keyof typeof ArticleParameter];

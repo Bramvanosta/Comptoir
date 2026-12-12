@@ -392,7 +392,11 @@ export function OfferComparisonScreen(): ReactElement {
         <Button
           variant={ButtonVariant.Secondary}
           onClick={() => {
-            const newOffer = new URLSearchParams({ [ArticleParameter.NewOffer]: "" });
+            // The new offer goes into the variant of the offers compared, if the article has
+            // variants.
+            const newOffer = new URLSearchParams({
+              [ArticleParameter.NewOffer]: comparison.variantId ?? "",
+            });
             void navigate(
               `${generatePath(Path.Article, { id: comparison.articleId })}?${newOffer}`,
             );

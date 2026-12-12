@@ -180,6 +180,7 @@ export const CARTON_SELECTED: ShownOfferComparison = {
     },
     said: "6 recettes moins chères, aucune ne passe sous son objectif.",
   },
+  variantId: null,
 };
 
 /** The butter's offers compared, the plaque, the preferred offer, selected. */
@@ -227,6 +228,7 @@ export const PLAQUE_SELECTED: ShownOfferComparison = {
   ],
   selectedSaid: "Plaque de 1 kg, 9,40\u00a0€ / kg",
   ifChosen: null,
+  variantId: null,
 };
 
 /** The butter's offers compared once the carton is retained, the carton selected. */
@@ -274,6 +276,7 @@ export const CARTON_RETAINED: ShownOfferComparison = {
   ],
   selectedSaid: "Carton de 10 kg, 8,90\u00a0€ / kg",
   ifChosen: null,
+  variantId: null,
 };
 
 /** The prices of the carton: one current from 20 October 2026, one that waits for 1 December. */

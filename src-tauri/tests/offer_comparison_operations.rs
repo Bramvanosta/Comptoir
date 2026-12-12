@@ -927,6 +927,7 @@ fn cpt_15_9_an_offer_in_another_variant_is_compared_within_its_variant() {
             ),
         ]
     );
+    assert_eq!(comparison.variant_id, Some(fifty.to_string()));
     let if_chosen = comparison.if_chosen.expect("what retaining it changes");
     assert_eq!(
         (if_chosen.recipes.len(), if_chosen.said.as_str()),
@@ -960,6 +961,7 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
     ));
 
     assert_eq!(preferred.if_chosen, None);
+    assert_eq!(preferred.variant_id, None);
     assert_eq!(
         preferred.selected_said,
         "Plaque de 1 kg, 9,40\u{A0}\u{20AC} / kg"

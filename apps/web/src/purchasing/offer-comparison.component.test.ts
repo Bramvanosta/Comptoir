@@ -21,6 +21,7 @@ import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../te
 import { answerTheSupplierReport } from "../testing/supplier-report-of-the-example.ts";
 import {
   DELICATESSEN_70,
+  SIXTY_FOUR,
   SUPERMARKET_64,
   THE_DARK_CHOCOLATE,
 } from "../testing/variants-of-the-mockup.ts";
@@ -406,4 +407,34 @@ test("CPT-15.1: an address that names an offer the article no longer has forgets
     mainOf(page).getByText("La comparaison des offres n'a pas pu être chargée."),
   ).toHaveCount(0);
   await checkScreen(page);
+});
+
+test("CPT-15.1 AC1: Ajouter une offre of offers of a variant opens the article on the form of a new offer in that variant", async ({
+  page,
+}) => {
+  const dark = THE_DARK_CHOCOLATE.article.id;
+  answerTheComparison(page, []);
+  answerCommand(page, {
+    command: "compareOffersOfArticle",
+    arguments: [dark, CARTON],
+    answer: { ...CARTON_SELECTED, articleId: dark, variantId: SIXTY_FOUR.id },
+  });
+  answerTheArticle(page, THE_DARK_CHOCOLATE);
+  answerCommand(page, {
+    command: "listSuppliers",
+    arguments: [],
+    answer: SUPPLIERS_OF_THE_EXAMPLE,
+  });
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "add-offer-variant",
+    path: `/achats/articles/${dark}/comparer?offre=${CARTON}`,
+  });
+
+  await toolbarOf(page).getByRole("button", { name: "Ajouter une offre" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${dark}$`, "u"));
+  const sixtyFour = page.getByRole("list", { name: `Offres de la variante ${SIXTY_FOUR.name}` });
+  await expect(sixtyFour.getByRole("form", { name: "Nouvelle offre" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nouvelle offre" })).toHaveCount(1);
 });

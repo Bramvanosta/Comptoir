@@ -520,6 +520,11 @@ where
             .collect(),
         selected_said: offer_said(compared.selected()),
         if_chosen,
+        variant_id: compared
+            .selected()
+            .offer
+            .variant_id()
+            .map(|variant| variant.to_string()),
     })
 }
 

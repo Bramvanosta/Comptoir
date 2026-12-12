@@ -136,13 +136,19 @@ export function ArticleOffers({
   const oldAfter = useOldPriceDays();
   const [parameters, setParameters] = useSearchParams();
   // Where the form of a new offer is open: among the offers, in the variant of its identifier;
-  // among the offers at once when the address asks for it, as "Ajouter une offre" of the
-  // comparison of the offers does, for an article without variants (CPT-15.1).
-  const [addingTo, setAddingTo] = useState<string | undefined>(() =>
-    parameters.has(ArticleParameter.NewOffer) && variants.length === 0
-      ? AMONG_THE_OFFERS
-      : undefined,
-  );
+  // at once where the address asks for it, as "Ajouter une offre" of the comparison of the offers
+  // does (CPT-15.1): among the offers of an article without variants, in the variant it names of
+  // an article with variants.
+  const [addingTo, setAddingTo] = useState<string | undefined>(() => {
+    const asked = parameters.get(ArticleParameter.NewOffer);
+    if (asked === null) {
+      return undefined;
+    }
+    if (variants.length === 0) {
+      return AMONG_THE_OFFERS;
+    }
+    return variants.some(({ id }) => id === asked) ? asked : undefined;
+  });
   // How many times the form closed: the button that opens it takes the focus once it is drawn
   // again, which an answer of the core may come before.
   const [additionsClosed, setAdditionsClosed] = useState(0);

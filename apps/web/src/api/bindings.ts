@@ -3205,6 +3205,11 @@ export type ShownOfferComparison = {
 	offers: ShownComparedOffer[],
 	selectedSaid: string,
 	ifChosen: IfChosen | null,
+	/**
+	 *  The variant of the offers compared, which "Ajouter une offre" adds an offer to; `null` for
+	 *  an article without variants (CPT-15.1).
+	 */
+	variantId: string | null,
 };
 
 /**
