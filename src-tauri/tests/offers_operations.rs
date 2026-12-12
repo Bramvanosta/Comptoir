@@ -1345,3 +1345,29 @@ async fn cpt_15_11_the_preview_of_a_move_onto_a_variant_prices_the_offer_as_its_
         )
     );
 }
+
+/// CPT-15.11: an offer without a price, of an article dosed in kilograms, previewed onto "Beurre
+/// doux 82 %": the text does not say it goes with its price, and the note under the article chosen
+/// says how an article is dosed by its pack, in grams for a pack weighed, not by the article left.
+#[tokio::test]
+async fn cpt_15_11_the_preview_of_a_move_of_an_offer_without_a_price_says_it_goes_without_one() {
+    use comptoir_example_data::article_id;
+    let set = moves_support::MovesOnSqlite::new().await;
+    let block = set
+        .article(
+            json!({ "name": "Beurre en bloc exemple", "type": "ingredient", "unit": "kilogram" }),
+        )
+        .await;
+    let motte = set.motte_of(block).await;
+
+    let previewed = set.move_previewed(motte, article_id::BEURRE).await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    assert_eq!(
+        (&previewed["text"], &previewed["note"]),
+        (
+            &json!("Motte de 5 kg, sans prix. Elle part vers l'article que tu choisis."),
+            &json!("Un article qui se dose en grammes, comme son motte de 5 kg."),
+        )
+    );
+}

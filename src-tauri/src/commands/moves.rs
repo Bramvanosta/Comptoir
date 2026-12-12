@@ -8,9 +8,7 @@
 
 use std::fmt::Display;
 
-use comptoir_kernel::{
-    Dimension, Refusal, Unit, listed_in_french, shown_amount_per_reference_unit,
-};
+use comptoir_kernel::{Dimension, Refusal, listed_in_french, shown_amount_per_reference_unit};
 use comptoir_profitability::{
     ApplianceReading, FullCostCause, FullCostTotal, OfferToCost, PricesToChange,
     RecipeAtAnotherPrice,
@@ -19,8 +17,9 @@ use comptoir_purchasing::{
     self as purchasing, ArticleComponents, ArticleMerge, ArticleMergeField, ArticleMergeReading,
     ArticleReading, ArticleSales, ArticleUse, ArticleUses as UsesPort, MergeArticlesOutcome,
     MergeArticlesPorts, MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest,
-    OfferField, OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
-    Supplier, as_the_variant_of, merge_articles, move_offer, preview_article_merge, preview_offer_move, unit_price_of,
+    OfferField, OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest,
+    PreviewOfferMoveRequest, Supplier, as_the_variant_of, merge_articles, move_offer,
+    preview_article_merge, preview_offer_move, unit_price_of,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
@@ -226,14 +225,13 @@ fn unit_price_shown(unit_price: &purchasing::ArticleUnitPrice) -> String {
     }
 }
 
-/// How an article is dosed, as the note under the article chosen says it: `se dose en grammes`.
-fn dosed(unit: Unit) -> &'static str {
-    match unit {
-        Unit::Gram => "se dose en grammes",
-        Unit::Kilogram => "se dose en kilogrammes",
-        Unit::Millilitre => "se dose en millilitres",
-        Unit::Litre => "se dose en litres",
-        Unit::Piece => "se dose \u{E0} la pi\u{E8}ce",
+/// How an article the pack converts to without a weight is dosed, as the note under the article
+/// chosen says it, by the dimension of the pack: `se dose en grammes` for a pack of 10 kg.
+fn dosed(pack: Dimension) -> &'static str {
+    match pack {
+        Dimension::Mass => "se dose en grammes",
+        Dimension::Volume => "se dose en millilitres",
+        Dimension::Piece => "se dose \u{E0} la pi\u{E8}ce",
     }
 }
 
@@ -382,10 +380,14 @@ where
         value: Some(NOW_COSTED.to_string()),
     }));
     let pack = moving.offer.pack();
-    let priced = match &moved.current_price {
-        Some(price) => starting_a_sentence(&pack_priced(price.amount(), pack)),
+    // An offer without a price goes without one: the text says so rather than its price.
+    let text = match &moved.current_price {
+        Some(price) => format!(
+            "{}. Elle part avec son prix vers l'article que tu choisis.",
+            starting_a_sentence(&pack_priced(price.amount(), pack))
+        ),
         None => format!(
-            "{}, {WITHOUT_A_PRICE}",
+            "{}, {WITHOUT_A_PRICE}. Elle part vers l'article que tu choisis.",
             starting_a_sentence(&shown_pack(pack))
         ),
     };
@@ -393,10 +395,10 @@ where
         offer_id: asked.offer_id.to_string(),
         article_id: asked.article_id.to_string(),
         title: format!("D\u{E9}placer l'offre de {}", moved.supplier_name.value()),
-        text: format!("{priced}. Elle part avec son prix vers l'article que tu choisis."),
+        text,
         note: format!(
             "Un article qui {}, comme son {}.",
-            dosed(moving.from.unit()),
+            dosed(pack.size().dimension()),
             shown_pack(pack)
         ),
         changes,
@@ -483,14 +485,14 @@ fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAske
                     .iter()
                     .map(|channel| (channel.id.to_string(), channel.name.as_str())),
             );
-            let (noun, them) = if channels.len() >= 2 {
-                ("les canaux", "les")
+            let (noun, from_them) = if channels.len() >= 2 {
+                ("les canaux", "de ces canaux")
             } else {
-                ("le canal", "le")
+                ("le canal", "de ce canal")
             };
             ErrorDto::ArticleOnAChannel {
                 message: format!(
-                    "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur {noun} {}{COLON} retire-{them}-lui d'abord.",
+                    "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur {noun} {}{COLON} retire-le d'abord {from_them}.",
                     named.channels_shown
                 ),
                 data: ChannelsOfAField::on(field, named),

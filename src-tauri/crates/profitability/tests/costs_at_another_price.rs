@@ -438,7 +438,11 @@ fn an_offer_moved_onto_a_variant_prices_it_and_its_article_which_converts_as_the
         )
     );
     assert_eq!(
-        (&gained.price, &gained.variants[0].price, &gained.conversions),
+        (
+            &gained.price,
+            &gained.variants[0].price,
+            &gained.conversions
+        ),
         (&moved.price, &moved.price, &vec![a_piece])
     );
 }

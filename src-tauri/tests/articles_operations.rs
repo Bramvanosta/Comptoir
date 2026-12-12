@@ -1732,7 +1732,7 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
             json!({
                 "actor": "person", "said": "component", "action": "changed",
                 "names": names("Beurre doux 82 %", "sans nom", "Tarte exemple", "sans nom"),
-                "detail": "Beurre doux 82 %\u{202F}: Beurre doux devient Beurre doux 82 %.",
+                "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %.",
             }),
             json!({
                 "actor": "person", "said": "offer", "action": "changed",
@@ -1812,7 +1812,7 @@ async fn cpt_15_11_ac2_a_merge_the_domain_refuses_is_refused_previewed_and_sent_
             (lemonade, article_id::LIMONADE, None),
             json!({
                 "kind": "article_on_a_channel",
-                "message": "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur les canaux \u{AB}\u{202F}Commande\u{202F}\u{BB} et \u{AB}\u{202F}March\u{E9}\u{202F}\u{BB}\u{202F}: retire-les-lui d'abord.",
+                "message": "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur les canaux \u{AB}\u{202F}Commande\u{202F}\u{BB} et \u{AB}\u{202F}March\u{E9}\u{202F}\u{BB}\u{202F}: retire-le d'abord de ces canaux.",
                 "data": {
                     "field": "mergedArticleId",
                     "channels": [

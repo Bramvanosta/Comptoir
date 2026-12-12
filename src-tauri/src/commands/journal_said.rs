@@ -215,7 +215,7 @@ static KINDS: [Kind; 19] = [
         kind: COMPONENT_OBJECT_KIND,
         said: JournalSaid::Component,
         fields: &[
-            unlabelled("articleId", Shape::ArticleOfAnEntry),
+            labelled("articleId", Shape::ArticleOfAnEntry, "Article"),
             unlabelled("quantity", Shape::Quantity),
             labelled("loss", Shape::Percent, "Perte"),
             NOTE,
@@ -684,7 +684,15 @@ fn heading_of(
             Some(format!("\u{C9}tape {}", place.as_i64()?))
         }
         JournalSaid::PurchasePrice => Some(names.supplier.clone()),
-        JournalSaid::Component if action == ChangeAction::Changed => Some(names.component.clone()),
+        // A component pointed at another article is said by its line `Article`, which names both:
+        // no heading of the article it now names before it.
+        JournalSaid::Component
+            if action == ChangeAction::Changed
+                && !told(fields, "articleId")
+                    .is_some_and(|article| article.before() != article.after()) =>
+        {
+            Some(names.component.clone())
+        }
         _ => None,
     }
 }
