@@ -420,3 +420,30 @@ async fn cpt_15_9_an_unknown_article_and_an_offer_of_another_article_are_refused
         })
     );
 }
+
+/// CPT-15.2 AC4: the dark chocolate's last change reaches the cookie and the entremets, whose cost
+/// is incomplete and whose detail says so before its unit, as `Article-hausse` writes it.
+#[tokio::test]
+async fn cpt_15_2_ac4_the_dark_chocolates_last_change_says_the_entremets_at_least() {
+    let set = LoadedSet::new().await;
+
+    let change = set
+        .last_change(article_id::CHOCOLAT)
+        .await
+        .expect("the last change")
+        .expect("a change");
+
+    assert_eq!(change.recipes_shown, "2 recettes");
+    let details: Vec<(&str, &str)> = change
+        .recipes
+        .iter()
+        .map(|recipe| (recipe.name.as_str(), recipe.detail.as_str()))
+        .collect();
+    assert_eq!(
+        details,
+        [
+            ("Cookie chocolat noisette", "par pi\u{E8}ce"),
+            ("Entremets framboise pistache", "au moins, par pi\u{E8}ce"),
+        ]
+    );
+}

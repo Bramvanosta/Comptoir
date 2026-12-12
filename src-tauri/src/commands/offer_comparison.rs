@@ -9,7 +9,7 @@
 use std::fmt::Display;
 
 use comptoir_kernel::{
-    Amount, CalendarDay, Ratio as Exact, Sign, Unit, UnitPrice, shown_amount,
+    AT_LEAST, Amount, CalendarDay, Ratio as Exact, Sign, Unit, UnitPrice, shown_amount,
     shown_amount_per_reference_unit, shown_by_reference_unit, shown_per_reference_unit,
     shown_percentage, shown_unit_price_amount,
 };
@@ -534,6 +534,17 @@ fn unit_price_before(unit_price: &ArticleUnitPrice) -> Option<UnitPrice> {
     UnitPrice::of(&priced.amount, &priced.per).ok()
 }
 
+/// The detail of the line of a recipe a change of price changed: `par pièce`, or `au moins, par
+/// pièce` when its cost misses something.
+fn detail_of(recipe: &RecipeAtAnotherPrice) -> String {
+    let per = shown_by_reference_unit(recipe.after.per_unit.unit());
+    if recipe.after.is_complete() {
+        per
+    } else {
+        format!("{AT_LEAST}, {per}")
+    }
+}
+
 /// A margin a change lowered under its target, said: `Paris-brest individuel passe de 31,5 % à
 /// 31,2 % sur Salon de thé, sous l'objectif de 40 %.`; or raised to it: `Tartelette citron
 /// meringuée passe de 39,6 % à 40,3 % sur Salon de thé et atteint l'objectif de 40 %.`
@@ -676,10 +687,7 @@ where
             .map(|recipe| RecipeChanged {
                 recipe_id: recipe.recipe_id.to_string(),
                 name: recipe.name.clone(),
-                detail: at_least(
-                    shown_by_reference_unit(recipe.after.per_unit.unit()),
-                    !recipe.after.is_complete(),
-                ),
+                detail: detail_of(recipe),
                 before: per_unit_shown(&recipe.before),
                 after: per_unit_shown(&recipe.after),
             })

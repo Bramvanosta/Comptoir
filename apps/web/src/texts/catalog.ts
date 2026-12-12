@@ -1374,6 +1374,11 @@ export const catalog = {
         loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
         noCategory: "Sans catégorie",
       },
+      // What the last change of the price of the preferred offer did (CPT-15.2): the core writes
+      // the rest.
+      priceChange: {
+        loadFailed: "Ce que le dernier changement de prix a fait n'a pas pu être chargé.",
+      },
     },
   },
   // The journal of changes, read on the screen Activité.

@@ -335,9 +335,10 @@
   color: var(--muted);
 }
 
+/* The arrow of a value that changed, on the baseline of the first line, as Prune A's `.pa-arrow`:
+   beside the values when the label has its detail under it. */
 .ui-line > svg {
   flex: none;
-  align-self: center;
   width: 13px;
   height: 13px;
   color: var(--muted);
@@ -404,6 +405,7 @@
   margin: 0;
 }
 
-.ui-callout-body > * + * {
+.ui-callout-body > * + *,
+.ui-callout-body p + p {
   margin-top: var(--space-8);
 }

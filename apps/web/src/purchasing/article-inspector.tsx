@@ -16,12 +16,13 @@ import {
   ReadAgain,
   useArticlePage,
 } from "./article-page.ts";
+import { ArticlePriceChange, type PriceChangeRead } from "./article-price-change.tsx";
 import { ArticlePrices } from "./article-prices.tsx";
 import { ArticleUsesShown } from "./article-uses.tsx";
 
 /**
  * The article the core answered, in the inspector: its head with its menu, the prices of its
- * preferred offer, its offers, and the recipes it serves in.
+ * preferred offer and what their last change did, its offers, and the recipes it serves in.
  */
 function ShownArticle({
   id,
@@ -39,10 +40,20 @@ function ShownArticle({
   const [said, setSaid] = useState("");
   const uses = useAskedListing(() => desktopApi.readArticleUses(id));
   const { page, showArticle, readOffersAgain } = state;
+  const preferred =
+    page.status === PageStatus.Shown
+      ? page.offers.find(({ isPreferred }) => isPreferred)
+      : undefined;
+  // What the last change of its price did, read for an article with a preferred offer alone, and
+  // again once another offer is retained.
+  const priceChange = useAskedListing(
+    () =>
+      desktopApi.readLastPriceChangeOfArticle(id).then((change): PriceChangeRead => ({ change })),
+    { atOnce: preferred?.id ?? "", skip: preferred === undefined },
+  );
   if (page.status !== PageStatus.Shown) {
     return null;
   }
-  const preferred = page.offers.find(({ isPreferred }) => isPreferred);
   const variantOfThePreferred = page.variants.find(({ id }) => id === preferred?.variantId);
   // The tag of the recipes, only once a recipe uses the article.
   const usesARecipe = uses.listed?.uses.some(({ kind }) => kind === "recipe") === true;
@@ -51,6 +62,7 @@ function ShownArticle({
   async function readAgain(): Promise<readonly Offer[] | undefined> {
     const read = await readOffersAgain();
     onListChanged();
+    priceChange.readAgain();
     if (read.outcome !== ReadAgain.Superseded) {
       setNotice(
         read.outcome === ReadAgain.Read ? undefined : t("purchasing.article.readAgainFailed"),
@@ -96,6 +108,11 @@ function ShownArticle({
           onSaid={setSaid}
         />
       )}
+      <ArticlePriceChange
+        read={priceChange.listed}
+        hasFailed={priceChange.hasFailed}
+        onRetry={priceChange.readAgain}
+      />
       <ArticleOffers
         article={page.article}
         offers={page.offers}
@@ -151,8 +168,9 @@ function InspectedArticle({
  * The inspector of Articles (CPT-06.7, CPT-25.20), in place of the page an article had: the
  * article of the row selected, its name changed where it is shown, its type and its conversions
  * from their tags, the prices of its preferred offer with their chart and the form of a new price,
- * its offers, which are added, chosen and deleted there, the recipes it serves in, and its
- * deletion from its menu "…". A change that the row of the article shows reads the list again.
+ * what the last change of that price did (CPT-15.2), its offers, which are added, chosen and
+ * deleted there, the recipes it serves in, and its deletion from its menu "…". A change that the
+ * row of the article shows reads the list again.
  */
 export function ArticleInspector({
   id,
