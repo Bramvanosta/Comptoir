@@ -94,6 +94,7 @@ import {
   type ShownMargin,
   type ShownOffers,
   type ShownPurchasePrices,
+  type ShownOfferComparison,
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownSale,
@@ -414,6 +415,16 @@ export const desktopApi = {
     since: string | null,
   ): Promise<ShownPurchasesOfSupplier> =>
     answered(() => commands.readPurchasesOfSupplier(supplierId, since)),
+  /**
+   * The offers of an article compared with its preferred one, the offer given selected, or else
+   * the cheapest that is not the preferred one (`null`): every figure, day and sentence written by
+   * the core, with what making the offer selected preferred would change (CPT-15.1).
+   */
+  compareOffersOfArticle: (
+    articleId: string,
+    offerId: string | null,
+  ): Promise<ShownOfferComparison> =>
+    answered(() => commands.compareOffersOfArticle(articleId, offerId)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),

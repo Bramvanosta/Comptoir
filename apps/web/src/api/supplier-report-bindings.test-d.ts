@@ -78,7 +78,10 @@ describe("the commands of the supplier report", () => {
 describe("the commands of the comparison of offers", () => {
   it("CPT-15.9 AC5: the offers of an article are compared for an offer selected", () => {
     expectTypeOf<Parameters<typeof commands.compareOffersOfArticle>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Parameters<typeof commands.compareOffersOfArticle>[1]>().toEqualTypeOf<string>();
+    // The offer selected, or none for the cheapest that is not the preferred one (CPT-15.1).
+    expectTypeOf<Parameters<typeof commands.compareOffersOfArticle>[1]>().toEqualTypeOf<
+      string | null
+    >();
     expectTypeOf<
       Answer<typeof commands.compareOffersOfArticle>
     >().toEqualTypeOf<ShownOfferComparison>();

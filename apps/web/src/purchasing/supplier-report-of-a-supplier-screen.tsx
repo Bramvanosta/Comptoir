@@ -8,7 +8,6 @@ import {
   OfferCell,
   Panel,
   PencilIcon,
-  PriceChart,
   PriceCell,
   Section,
   SectionHeader,
@@ -29,8 +28,7 @@ import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path, ReportParameter } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import { pointName } from "./price-curve.tsx";
-import { chartOf, Period } from "./price-curve.ts";
+import { PricesDrawn } from "./price-curve.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import { badgeOf, RATE_TONE_OF, SUPPLIER_BADGE, textOf } from "./supplier-report-cells.tsx";
 import "./supplier-report.css";
@@ -97,51 +95,22 @@ function Bought({ purchases }: { readonly purchases: ShownPurchasesOfSupplier })
 
 /**
  * The curve of the prices of one offer since the day, in its panel under the name of its article:
- * the curve of the inspector of an article, as Bram decided it on 2026-12-05, which labels only
- * the current price, the lowest and the highest, the axis four days at most. The text alternative
- * lists every price, from the earliest.
+ * the curve of the inspector of an article, as Bram decided it on 2026-12-05.
  */
-function Curve({ curve }: { readonly curve: PriceCurve }): ReactElement | null {
-  const { t } = useTranslation();
-  const chart = chartOf(curve.prices, Period.All, CURVE_WIDTH);
-  if (chart === undefined) {
-    return null;
-  }
-  const [first, ...others] = chart.points.map((point) => ({
-    day: point.day,
-    value: point.value,
-    text: point.price.shown,
-    isCarried: point.isCarried,
-  }));
-  if (first === undefined) {
-    return null;
-  }
+function Curve({ curve }: { readonly curve: PriceCurve }): ReactElement {
   return (
     <Panel>
-      <figure className="supplier-report-curve">
+      <PricesDrawn
+        prices={curve.prices}
+        label={curve.label}
+        width={CURVE_WIDTH}
+        height={CURVE_HEIGHT}
+        className="supplier-report-curve"
+      >
         <p className="ui-label" aria-hidden="true">
           {curve.name}
         </p>
-        <PriceChart
-          label={curve.label}
-          lowestWord={t("purchasing.article.prices.lowest")}
-          highestWord={t("purchasing.article.prices.highest")}
-          points={[first, ...others]}
-          current={chart.current}
-          days={chart.days}
-          today={chart.today}
-          ticks={chart.ticks}
-          width={CURVE_WIDTH}
-          height={CURVE_HEIGHT}
-        />
-        <figcaption className="visually-hidden">
-          <ul>
-            {curve.prices.prices.map((price) => (
-              <li key={price.id}>{pointName(t, price)}</li>
-            ))}
-          </ul>
-        </figcaption>
-      </figure>
+      </PricesDrawn>
     </Panel>
   );
 }

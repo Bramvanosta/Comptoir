@@ -453,13 +453,16 @@ where
 /// with the preferred one; and, for an offer selected that is not the preferred one, what making it
 /// preferred would change: the recipes whose cost per unit changes, at that offer and today, their
 /// rate on the channel the station shows, with the labour it keeps (`shown_on`), its difference per
-/// unit and the sentence. An unknown article is refused (`unknown_article`), then an offer that is
-/// not one of its offers (`unknown_offer`), then a station without a venue when a recipe costed is
-/// sold (`no_venue`). The reads do not grow with the offers and the recipes.
+/// unit and the sentence. Without an offer selected (`null`), the comparison opens on the cheapest
+/// offer that is not the preferred one, as Purchasing rules it (`compared_first`). An unknown
+/// article is refused (`unknown_article`), then an offer that is not one of its offers, or an
+/// article without an offer when none is selected (`unknown_offer`), then a station without a
+/// venue when a recipe costed is sold (`no_venue`). The reads do not grow with the offers and the
+/// recipes.
 pub async fn compare_offers_of_article_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     article_id: Uuid,
-    offer_id: Uuid,
+    offer_id: Option<Uuid>,
     shown_on: ShownOn,
 ) -> Result<ShownOfferComparison, ErrorDto>
 where
@@ -479,7 +482,7 @@ where
             station_time: costs.station_time,
         },
         article_id.into(),
-        offer_id.into(),
+        offer_id.map(Into::into),
     )
     .await
     .map_err(ErrorDto::database)?;
@@ -517,6 +520,11 @@ where
             .collect(),
         selected_said: offer_said(compared.selected()),
         if_chosen,
+        variant_id: compared
+            .selected()
+            .offer
+            .variant_id()
+            .map(|variant| variant.to_string()),
     })
 }
 
@@ -696,8 +704,9 @@ pub mod tauri_commands {
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The offers of an article compared, an offer selected; what making it preferred would
-    /// change shown on the channel and with the labour the station keeps.
+    /// The offers of an article compared, an offer selected, or else the cheapest that is not
+    /// the preferred one; what making it preferred would change shown on the channel and with the
+    /// labour the station keeps.
     #[tauri::command]
     #[specta::specta]
     pub async fn compare_offers_of_article(
@@ -706,7 +715,7 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         article_id: Uuid,
-        offer_id: Uuid,
+        offer_id: Option<Uuid>,
     ) -> Result<ShownOfferComparison, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;

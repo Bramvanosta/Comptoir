@@ -1,4 +1,6 @@
 import {
+  Button,
+  ButtonSize,
   ColumnAlign,
   FigureCell,
   List,
@@ -28,7 +30,7 @@ import type {
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import { Path, ReportParameter } from "../routes/paths.ts";
+import { ComparisonParameter, Path, ReportParameter } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
@@ -132,7 +134,10 @@ function SuppliersBought({
   );
 }
 
-/** The articles cheaper at another supplier than at their preferred offer. */
+/**
+ * The articles cheaper at another supplier than at their preferred offer, each with "Comparer les
+ * offres", which opens the comparison of its offers, its cheapest offer selected (CPT-15.1).
+ */
 function CheaperElsewhere({
   meta,
   articles,
@@ -140,6 +145,7 @@ function CheaperElsewhere({
   readonly meta: string;
   readonly articles: readonly CheaperElsewhereShown[];
 }): ReactElement {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const title = t("purchasing.report.cheaperElsewhere");
   return (
@@ -152,7 +158,22 @@ function CheaperElsewhere({
             badge={badgeOf(article.icon)}
             title={article.name}
             subtitle={article.said}
-          />
+          >
+            <Button
+              size={ButtonSize.Small}
+              aria-label={t("purchasing.report.compareNamed", { name: article.name })}
+              onClick={() => {
+                const offer = new URLSearchParams({
+                  [ComparisonParameter.Offer]: article.offerId,
+                });
+                void navigate(
+                  `${generatePath(Path.OfferComparison, { id: article.articleId })}?${offer}`,
+                );
+              }}
+            >
+              {t("purchasing.report.compare")}
+            </Button>
+          </ListRow>
         ))}
       </List>
     </Section>

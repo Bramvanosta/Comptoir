@@ -927,3 +927,38 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 follows.
 - Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
 - Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.1-1
+- Ticket: CPT-15.1
+- Gap: The detail of an offer reads "plaque de 1 kg à 9,40 €" and "carton de 10 kg à 89,00 €" where the mockup writes "9,40 € la plaque" and "89,00 € le carton": the gender of a pack is not known (G-25.20-3), as the core writes it (CPT-15.9).
+- Followed: Without the article, as the core writes it and as G-15.12-1 follows.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-2
+- Ticket: CPT-15.1
+- Gap: The figures are the core's on the example data, where the mockup draws its own: the carton's price dates from 20 October, not 3 November; "Si tu retiens Grossiste exemple" lists the cookie and the financier "Pas vendue ici" (they are not sold on Salon de thé in the set), the Paris-brest at 31,7 % in the bad tone and no flan vanille; the bases cost 12,48 € and 19,86 € per kg; Articles counts 17 articles, 1 without a price.
+- Followed: The interface shows what the core computes and words; the evidence compares the frame, the offers and the figure of the inspector.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-3
+- Ticket: CPT-15.1
+- Gap: "Son prix" draws no curve for the carton and has no meta "depuis septembre": in the example data the carton has one price, from 20 October 2026, and one that waits for 1 December, where the mockup draws two (9,20 € on 4 September, 8,90 € on 3 November).
+- Followed: How a price shows, as Bram decided it on 2026-12-05: one price, "Prix inchangé depuis le …" and the price waiting under it; the compact chart from three prices (the plaque's). The day the prices start is said in each line, so no meta.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-4
+- Ticket: CPT-15.1
+- Gap: Under the butter's offers, "Ajouter une offre", "Comparer les offres" and "Ajouter une variante" wrap on two lines, where the mockup shows the first two alone on one line; the inspector also keeps the curve and the form of a new price of CPT-06.8 above the offers, and the offers read "Grossiste exemple", "Carton de 10 kg à 89,00 €" and "0,50 € de moins par kg (5,3 %)" as CPT-15.9 words them.
+- Followed: "Ajouter une variante" stays, as the acceptance of 0.1.0-rc.5 added it, so the actions wrap; the screenshot shows the inspector scrolled to its offers.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-compare-button-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-compare-button-light-1280.png
+
+### G-15.1-5
+- Ticket: CPT-15.1
+- Gap: The sidebar shows no status card and no pill "3" on Activité.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png

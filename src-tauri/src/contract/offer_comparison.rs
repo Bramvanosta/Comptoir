@@ -92,6 +92,9 @@ pub struct ShownOfferComparison {
     pub offers: Vec<ShownComparedOffer>,
     pub selected_said: String,
     pub if_chosen: Option<IfChosen>,
+    /// The variant of the offers compared, which "Ajouter une offre" adds an offer to; `null` for
+    /// an article without variants (CPT-15.1).
+    pub variant_id: Option<String>,
 }
 
 /// A recipe whose cost per unit a change of price changed, as its line shows it: its name, its

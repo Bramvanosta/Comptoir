@@ -4,6 +4,7 @@ import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
+import { OfferComparisonScreen } from "../purchasing/offer-comparison-screen.tsx";
 import { SupplierReportOfASupplierScreen } from "../purchasing/supplier-report-of-a-supplier-screen.tsx";
 import { SupplierReportScreen } from "../purchasing/supplier-report-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
@@ -44,6 +45,13 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   // element, so that choosing a row keeps it.
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
+  // The offers of one article compared, its content and the inspector of the offer selected.
+  {
+    path: Path.OfferComparison,
+    area: Area.Purchasing,
+    isSplit: true,
+    element: <OfferComparisonScreen />,
+  },
   // Fournisseurs, and Fournisseurs with the supplier its address names selected.
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
   { path: Path.Supplier, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },

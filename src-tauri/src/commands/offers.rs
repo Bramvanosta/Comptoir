@@ -66,8 +66,9 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
-    let OffersAndVariants { offers, variants } =
-        offers_and_variants_of_article(ports, article_id).await?;
+    let OffersAndVariants {
+        offers, variants, ..
+    } = offers_and_variants_of_article(ports, article_id).await?;
     Ok(OffersAndVariantsOfArticle {
         offers: offers.iter().map(listed_offer).collect(),
         variants: variants.iter().map(variant_of).collect(),
@@ -86,8 +87,11 @@ where
     E: Display,
 {
     let today = ports.station_time.today();
-    let OffersAndVariants { offers, variants } =
-        offers_and_variants_of_article(ports, article_id).await?;
+    let OffersAndVariants {
+        offers,
+        variants,
+        can_be_compared,
+    } = offers_and_variants_of_article(ports, article_id).await?;
     let preferred = offers
         .iter()
         .find(|listed| listed.offer.is_preferred())
@@ -104,6 +108,7 @@ where
             })
             .collect(),
         variants: variants.iter().map(shown_variant).collect(),
+        can_be_compared,
     })
 }
 

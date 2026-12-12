@@ -54,12 +54,14 @@ pub struct SupplierInTheReport {
 }
 
 /// An article cheaper elsewhere, as "Moins cher ailleurs" shows it: the article, the key of its
-/// icon, and what its cheapest offer costs against its preferred one
+/// icon, its cheapest offer, which "Comparer les offres" selects, and what it costs against its
+/// preferred one
 /// (`Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenue`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CheaperElsewhereShown {
     pub article_id: String,
+    pub offer_id: String,
     pub name: String,
     pub icon: String,
     pub said: String,

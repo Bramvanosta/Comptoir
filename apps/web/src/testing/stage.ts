@@ -61,6 +61,10 @@ export const Screen = {
   ArticleOffers: { name: "article-offers", path: Path.Article },
   // The prices of the preferred offer, on the page of its article (CPT-06.8).
   ArticlePrices: { name: "article-prices", path: Path.Article },
+  // An article in Articles, and the comparison of its offers (CPT-15.1), at the paths the test
+  // gives: `article-<state>`, as the evidence names them.
+  Article: { name: "article", path: Path.Article },
+  OfferComparison: { name: "article", path: Path.OfferComparison },
   // A new recipe from the photo of its sheet (CPT-24.8).
   RecipePhoto: { name: "recipe-photo", path: Path.RecipeFromAPhoto },
   // At the path of one recipe, which the test gives.

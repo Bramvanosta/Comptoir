@@ -116,7 +116,7 @@ impl LoadedSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        compare_offers_of_article_inner(&ports, article, offer, shown_on).await
+        compare_offers_of_article_inner(&ports, article, Some(offer), shown_on).await
     }
 
     async fn last_change(&self, article: Uuid) -> Result<Option<ShownPriceChange>, ErrorDto> {

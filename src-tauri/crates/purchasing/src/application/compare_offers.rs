@@ -14,13 +14,16 @@ use super::supplier_ports::SupplierReading;
 use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::{ArticleOffers, Offer, OfferId};
 use crate::domain::offer_comparison::{
-    OfferPricedPerUnit, compared_with_the_preferred, difference_per_unit,
-    is_cheaper_than_the_preferred,
+    OfferPricedPerUnit, compared_first, compared_with_the_preferred, difference_per_unit,
+    is_cheaper_than_the_preferred, is_the_preferred_compared,
 };
 use crate::domain::offer_price::{ArticleUnitPrice, unit_price_of};
 use crate::domain::price_change::last_change_among;
 use crate::domain::purchase_price::PurchasePrice;
 use crate::domain::supplier::Supplier;
+
+/// The message of an article without an offer, compared without an offer selected.
+const NO_OFFER_TO_COMPARE: &str = "the article has no offer";
 
 /// What the comparison of the offers of an article reads, outside any unit: the articles, the
 /// offers, the suppliers, and the time at the station, which today is read from.
@@ -92,27 +95,19 @@ impl OffersCompared {
     }
 }
 
-/// Whether the offer is the preferred one of what is compared: of its variant when it has one, of
-/// the article otherwise.
-fn is_the_preferred_compared(offer: &Offer) -> bool {
-    if offer.variant_id().is_some() {
-        offer.is_preferred_in_variant()
-    } else {
-        offer.is_preferred()
-    }
-}
-
 /// The offers of an article compared with the preferred offer of the variant of the offer
 /// selected, or of the article without variants, today at the venue, each with its supplier, its
 /// current price, what the article costs per unit from it as it converts, and its difference with
 /// the preferred one per unit; and whether the offer selected, made preferred, would be the
-/// preferred offer of the article. Four reads whatever the number of offers: the article, its
-/// offers, its variants and the suppliers. An unknown article is refused (`unknown_article`), then
-/// an offer selected that is not one of its offers (`unknown_offer`).
+/// preferred offer of the article. Without an offer selected, the one the comparison opens on
+/// (`compared_first`): the cheapest that is not the preferred one. Four reads whatever the number
+/// of offers: the article, its offers, its variants and the suppliers. An unknown article is
+/// refused (`unknown_article`), then an offer selected that is not one of its offers, or an article
+/// without an offer when none is selected (`unknown_offer`).
 pub async fn compare_offers_of_article<A, O, S>(
     ports: CompareOffersPorts<'_, A, O, S>,
     article_id: ArticleId,
-    selected: OfferId,
+    selected: Option<OfferId>,
 ) -> Result<Result<OffersCompared, Refusal<CompareOffersOutcome>>, A::Error>
 where
     A: ArticleReading,
@@ -126,29 +121,8 @@ where
         }));
     };
     let today = ports.station_time.today();
-    let offers = ports.offers.offers_of_article(article_id, &today).await?;
-    let Some(chosen) = offers.iter().find(|one| one.offer.id() == selected) else {
-        return Ok(Err(Refusal {
-            outcome: CompareOffersOutcome::UnknownOffer,
-            message: unknown_offer_of_the_article_message(selected),
-        }));
-    };
-    let chosen = chosen.offer.clone();
+    let offers = in_the_order_shown(ports.offers.offers_of_article(article_id, &today).await?);
     let variants = ports.offers.variants_of_article(article_id).await?;
-    let suppliers = ports.suppliers.list_suppliers().await?;
-    let every_offer: Vec<Offer> = offers.iter().map(|one| one.offer.clone()).collect();
-    // The offer selected is one of the offers of the article, refused above otherwise: choosing it
-    // is not refused.
-    let of_the_article = ArticleOffers::with_variants(every_offer, variants.clone())
-        .is_of_the_article_once_chosen(selected)
-        .unwrap_or(false);
-    let compared: Vec<OfferOfArticle> = in_the_order_shown(offers)
-        .into_iter()
-        .filter(|one| compared_with_the_preferred(&chosen, &one.offer))
-        .collect();
-    let (preferred, others): (Vec<OfferOfArticle>, Vec<OfferOfArticle>) = compared
-        .into_iter()
-        .partition(|one| is_the_preferred_compared(&one.offer));
     let unit_price_of_one = |one: &OfferOfArticle| {
         unit_price_of(
             &as_the_variant_of(&article, &one.offer, &variants),
@@ -156,10 +130,61 @@ where
             one.current_price.as_ref(),
         )
     };
-    let preferred_unit_price = preferred.first().map(|one| (one, unit_price_of_one(one)));
+    let selected = match selected {
+        Some(selected) => offers
+            .iter()
+            .any(|one| one.offer.id() == selected)
+            .then_some(selected)
+            .ok_or_else(|| unknown_offer_of_the_article_message(selected)),
+        None => {
+            let unit_prices: Vec<ArticleUnitPrice> = offers.iter().map(unit_price_of_one).collect();
+            let priced: Vec<OfferPricedPerUnit<'_>> = offers
+                .iter()
+                .zip(&unit_prices)
+                .map(|(one, unit_price)| OfferPricedPerUnit {
+                    offer: &one.offer,
+                    current_price: one.current_price.as_ref(),
+                    unit_price,
+                })
+                .collect();
+            compared_first(&priced)
+                .map(Offer::id)
+                .ok_or_else(|| NO_OFFER_TO_COMPARE.to_string())
+        }
+    };
+    let selected = match selected {
+        Ok(selected) => selected,
+        Err(message) => {
+            return Ok(Err(Refusal {
+                outcome: CompareOffersOutcome::UnknownOffer,
+                message,
+            }));
+        }
+    };
+    let chosen = offers
+        .iter()
+        .find(|one| one.offer.id() == selected)
+        .map(|one| one.offer.clone())
+        .expect("the offer selected is one of the offers of the article");
+    let suppliers = ports.suppliers.list_suppliers().await?;
+    let every_offer: Vec<Offer> = offers.iter().map(|one| one.offer.clone()).collect();
+    // The offer selected is one of the offers of the article, refused above otherwise: choosing it
+    // is not refused.
+    let of_the_article = ArticleOffers::with_variants(every_offer, variants.clone())
+        .is_of_the_article_once_chosen(selected)
+        .unwrap_or(false);
+    let compared: Vec<&OfferOfArticle> = offers
+        .iter()
+        .filter(|one| compared_with_the_preferred(&chosen, &one.offer))
+        .collect();
+    let (preferred, others): (Vec<&OfferOfArticle>, Vec<&OfferOfArticle>) = compared
+        .into_iter()
+        .partition(|one| is_the_preferred_compared(&one.offer));
+    let preferred_unit_price = preferred.first().map(|one| (*one, unit_price_of_one(one)));
     let offers = preferred
         .iter()
         .chain(&others)
+        .copied()
         .map(|one| {
             let unit_price = unit_price_of_one(one);
             let is_preferred = is_the_preferred_compared(&one.offer);

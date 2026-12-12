@@ -1,11 +1,12 @@
-import { Button, ButtonSize, List, PlusIcon } from "@comptoir/ui";
+import { Button, ButtonSize, List, PlusIcon, ScaleIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router";
+import { generatePath, useLocation, useNavigate, useSearchParams } from "react-router";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { ArticleParameter, Path } from "../routes/paths.ts";
 import type { Article, Offer, Variant } from "./article-page.ts";
 import { NewVariant, VariantAddition, VariantHead } from "./article-variants.tsx";
 import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
@@ -18,6 +19,11 @@ export type ArticleOffersProps = {
   readonly offers: readonly Offer[];
   /** The variants of the article, the one for the article first; none for an article without. */
   readonly variants: readonly Variant[];
+  /**
+   * Whether its offers can be compared, as the core rules it: two offers or more of one variant,
+   * or of an article without variants (CPT-15.1).
+   */
+  readonly canBeCompared: boolean;
   /** Shows the article as the core answered a change of its variants. */
   readonly onArticleChanged: (article: Article) => void;
   /**
@@ -82,6 +88,25 @@ async function deletionOfAVariant(
 const AMONG_THE_OFFERS = "";
 
 /**
+ * "Comparer les offres", beside "Ajouter une offre" under the offers of an article with two offers
+ * or more (`Article-comparer-bouton`): it opens the comparison of its offers, the cheapest that is
+ * not the preferred one selected, as the core chooses it.
+ */
+function CompareOffers({ article }: { readonly article: Article }): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <Button
+      size={ButtonSize.Small}
+      onClick={() => void navigate(generatePath(Path.OfferComparison, { id: article.id }))}
+    >
+      <ScaleIcon />
+      {t("purchasing.article.compareOffers")}
+    </Button>
+  );
+}
+
+/**
  * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
  * preferred one first and selected, each other with its difference to the preferred one; the
  * button that adds an offer, and its form, the last row of the list. Making an offer the preferred one moves the selection
@@ -96,6 +121,7 @@ export function ArticleOffers({
   article,
   offers,
   variants,
+  canBeCompared,
   onArticleChanged,
   onChanged,
   onSaid,
@@ -108,8 +134,21 @@ export function ArticleOffers({
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [choosing, setChoosing] = useState<string | undefined>(undefined);
   const oldAfter = useOldPriceDays();
-  // Where the form of a new offer is open: among the offers, in the variant of its identifier.
-  const [addingTo, setAddingTo] = useState<string | undefined>(undefined);
+  const [parameters, setParameters] = useSearchParams();
+  // Where the form of a new offer is open: among the offers, in the variant of its identifier;
+  // at once where the address asks for it, as "Ajouter une offre" of the comparison of the offers
+  // does (CPT-15.1): among the offers of an article without variants, in the variant it names of
+  // an article with variants.
+  const [addingTo, setAddingTo] = useState<string | undefined>(() => {
+    const asked = parameters.get(ArticleParameter.NewOffer);
+    if (asked === null) {
+      return undefined;
+    }
+    if (variants.length === 0) {
+      return AMONG_THE_OFFERS;
+    }
+    return variants.some(({ id }) => id === asked) ? asked : undefined;
+  });
   // How many times the form closed: the button that opens it takes the focus once it is drawn
   // again, which an answer of the core may come before.
   const [additionsClosed, setAdditionsClosed] = useState(0);
@@ -123,6 +162,19 @@ export function ArticleOffers({
       addition.current?.focus();
     }
   }, [additionsClosed]);
+
+  // The form asked by the address opens once: the address forgets it, in place of its entry.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, as the article opens.
+  useEffect(() => {
+    if (parameters.has(ArticleParameter.NewOffer)) {
+      // A new set of the others, as Safari before 14 has no `delete`.
+      setParameters(
+        (before) =>
+          new URLSearchParams([...before].filter(([name]) => name !== ArticleParameter.NewOffer)),
+        { replace: true },
+      );
+    }
+  }, []);
 
   /** Shows the article a change of its variants answered, reads the offers again, and says it. */
   async function variantsChanged(changed: Article, said: string): Promise<void> {
@@ -287,6 +339,10 @@ export function ArticleOffers({
 
   const shown = offers.filter(({ id }) => !isHidden(id));
   const variantsShown = variants.filter(({ id }) => !isHidden(id));
+  // "Comparer les offres" as the core rules it, unless the deletion of an offer is under way: the
+  // offers are read again once it is done.
+  const compare =
+    canBeCompared && shown.length === offers.length ? <CompareOffers article={article} /> : null;
 
   /** The card of an offer, which keeps its line to be focused. */
   const card = (offer: Offer) => (
@@ -379,6 +435,7 @@ export function ArticleOffers({
         })}
         {refused}
         <div className="article-inspector-actions" data-start="">
+          {compare}
           <VariantAddition
             article={article}
             kind={NewVariant.Another}
@@ -415,6 +472,7 @@ export function ArticleOffers({
             <PlusIcon />
             {t("purchasing.article.addOffer")}
           </Button>
+          {compare}
           {/* The current offers go into the first variant: an article without one has none to make. */}
           {shown.length === 0 ? null : (
             <VariantAddition

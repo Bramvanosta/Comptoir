@@ -380,10 +380,11 @@ export const commands = {
 	/**  The purchases of one supplier since a day, `null` for the day by default. */
 	readPurchasesOfSupplier: (supplierId: string, since: string | null, options?: InvokeOptions) => typedError<ShownPurchasesOfSupplier, ErrorDto>(__TAURI_INVOKE("read_purchases_of_supplier", { supplierId, since }, options)),
 	/**
-	 *  The offers of an article compared, an offer selected; what making it preferred would
-	 *  change shown on the channel and with the labour the station keeps.
+	 *  The offers of an article compared, an offer selected, or else the cheapest that is not
+	 *  the preferred one; what making it preferred would change shown on the channel and with the
+	 *  labour the station keeps.
 	 */
-	compareOffersOfArticle: (articleId: string, offerId: string, options?: InvokeOptions) => typedError<ShownOfferComparison, ErrorDto>(__TAURI_INVOKE("compare_offers_of_article", { articleId, offerId }, options)),
+	compareOffersOfArticle: (articleId: string, offerId: string | null, options?: InvokeOptions) => typedError<ShownOfferComparison, ErrorDto>(__TAURI_INVOKE("compare_offers_of_article", { articleId, offerId }, options)),
 	/**
 	 *  What the last change of the price of an article's preferred offer did, with the labour the
 	 *  station keeps; `null` without a change.
@@ -817,11 +818,13 @@ export type ChargePeriod = "month" | "year";
 
 /**
  *  An article cheaper elsewhere, as "Moins cher ailleurs" shows it: the article, the key of its
- *  icon, and what its cheapest offer costs against its preferred one
+ *  icon, its cheapest offer, which "Comparer les offres" selects, and what it costs against its
+ *  preferred one
  *  (`Grossiste exemple, carton de 10 kg : 8,90 € / kg, 5,3 % de moins que l'offre retenue`).
  */
 export type CheaperElsewhereShown = {
 	articleId: string,
+	offerId: string,
 	name: string,
 	icon: string,
 	said: string,
@@ -3202,6 +3205,11 @@ export type ShownOfferComparison = {
 	offers: ShownComparedOffer[],
 	selectedSaid: string,
 	ifChosen: IfChosen | null,
+	/**
+	 *  The variant of the offers compared, which "Ajouter une offre" adds an offer to; `null` for
+	 *  an article without variants (CPT-15.1).
+	 */
+	variantId: string | null,
 };
 
 /**
@@ -3237,6 +3245,11 @@ export type ShownOfferMove = {
 export type ShownOffers = {
 	offers: ShownOffer[],
 	variants: ShownVariant[],
+	/**
+	 *  Whether the offers can be compared, as the comparison of the offers rules it: it opens on
+	 *  two offers or more, of one variant or of an article without variants (CPT-15.1).
+	 */
+	canBeCompared: boolean,
 };
 
 /**

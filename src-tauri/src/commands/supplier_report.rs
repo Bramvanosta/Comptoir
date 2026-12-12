@@ -293,6 +293,7 @@ fn cheaper_elsewhere_shown(cheaper: &CheaperElsewhere) -> CheaperElsewhereShown 
         );
     CheaperElsewhereShown {
         article_id: cheaper.article.id().to_string(),
+        offer_id: cheaper.cheapest.offer.id().to_string(),
         name: cheaper.article.name().value().to_string(),
         icon: cheaper.article.icon().as_str().to_string(),
         said: format!(

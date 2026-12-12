@@ -2360,7 +2360,7 @@ async fn cpt_15_9_ac5_the_commands_of_the_comparison_of_offers_asked_over_the_lo
     };
     let butter_id = uuid::Uuid::parse_str(&butter.id).expect("an identifier");
     let compared_read =
-        compare_offers_of_article_inner(&ports, butter_id, as_uuid(&carton), shown_on).await;
+        compare_offers_of_article_inner(&ports, butter_id, Some(as_uuid(&carton)), shown_on).await;
     let last_change_read =
         read_last_price_change_of_article_inner(&ports, butter_id, shown_on.labour).await;
     assert_eq!((compared.status, last_change.status), (200, 200));

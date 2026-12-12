@@ -53,7 +53,7 @@ fn the_carton_compared(station: &StationOfM2, shown_on: ShownOn) -> ShownOfferCo
     at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        offer_id::BEURRE_GROSSISTE,
+        Some(offer_id::BEURRE_GROSSISTE),
         shown_on,
     ))
     .expect("the comparison")
@@ -294,7 +294,7 @@ fn cpt_15_9_an_offer_at_the_same_unit_price_changes_no_recipe() {
     let comparison = at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        seau,
+        Some(seau),
         AS_THE_STATION_KEEPS,
     ))
     .expect("the comparison");
@@ -359,10 +359,326 @@ fn the_block_compared(station: &StationOfM2, shown_on: ShownOn) -> ShownOfferCom
     at_once(compare_offers_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        BLOC,
+        Some(BLOC),
         shown_on,
     ))
     .expect("the comparison")
+}
+
+/// The offer selected when the comparison of an article opens without one, on a station.
+fn selected_without_a_choice(station: &StationOfM2, article: Uuid) -> Result<String, ErrorDto> {
+    let comparison = at_once(compare_offers_of_article_inner(
+        &station.ports(),
+        article,
+        None,
+        AS_THE_STATION_KEEPS,
+    ))?;
+    Ok(comparison
+        .offers
+        .into_iter()
+        .find(|offer| offer.is_selected)
+        .expect("an offer selected")
+        .offer_id)
+}
+
+/// CPT-15.1: opened from the inspector of an article, without an offer chosen, the comparison
+/// selects the cheapest offer that is not the preferred one: the carton; a free sample is no place
+/// to buy and is passed over; a block cheaper than the carton is the one; an article with one
+/// offer selects it, and one without an offer is refused.
+#[test]
+fn cpt_15_1_without_an_offer_chosen_the_cheapest_other_offer_is_selected() {
+    let free_sample =
+        with_a_block(&[(0x0000_0000_0000_4000_8000_0000_0000_0d55, "2026-11-02", "0")]);
+    let cheaper_block = with_a_block(&[(
+        0x0000_0000_0000_4000_8000_0000_0000_0d56,
+        "2026-11-02",
+        "16",
+    )]);
+    let example = the_example_station();
+    let without_an_offer = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a02);
+    let with_an_article_without_an_offer = station_of(
+        the_example_set_with_its_steps().holding_article(
+            an_article()
+                .with_id(without_an_offer.into())
+                .named("Vanille exemple")
+                .dosed_in(Unit::Gram)
+                .build(),
+        ),
+    );
+
+    assert_eq!(
+        selected_without_a_choice(&example, article_id::BEURRE),
+        Ok(offer_id::BEURRE_GROSSISTE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&free_sample, article_id::BEURRE),
+        Ok(offer_id::BEURRE_GROSSISTE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&cheaper_block, article_id::BEURRE),
+        Ok(BLOC.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&example, article_id::FARINE),
+        Ok(offer_id::FARINE.to_string())
+    );
+    assert_eq!(
+        selected_without_a_choice(&with_an_article_without_an_offer, without_an_offer),
+        Err(ErrorDto::UnknownOffer {
+            message: "The article has no offer.".to_string(),
+        })
+    );
+}
+
+/// An offer of an article of the tests of the offer a comparison opens on: its last digits, its
+/// supplier, its pack, its size in kilograms, whether it is the article's preferred offer, its
+/// variant and whether it is the preferred offer of that variant, and its price, if any.
+struct Offered {
+    id: u128,
+    supplier: Uuid,
+    pack: &'static str,
+    kilograms: u32,
+    is_preferred: bool,
+    variant: Option<(u128, bool)>,
+    euros: Option<&'static str>,
+}
+
+/// An identifier of the tests of the offer a comparison opens on, by its last digits.
+fn example_id(last: u128) -> Uuid {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 + last)
+}
+
+/// The example set with one more article, "Praliné exemple", its variants, each its last digits
+/// and its name, and its offers, each priced on 2 November 2026.
+fn with_an_article(article: u128, variants: &[(u128, &str)], offers: &[Offered]) -> StationOfM2 {
+    let article = example_id(article);
+    let mut kept = the_example_set_with_its_steps().holding_article(
+        an_article()
+            .with_id(article.into())
+            .named("Pralin\u{E9} exemple")
+            .dosed_in(Unit::Gram)
+            .build(),
+    );
+    for (variant, name) in variants {
+        kept = kept.holding_variant(
+            a_variant()
+                .with_id(example_id(*variant).into())
+                .of_article(article.into())
+                .named(name)
+                .build(),
+        );
+    }
+    for offered in offers {
+        let mut offer = an_offer()
+            .with_id(example_id(offered.id).into())
+            .of_article(article.into())
+            .from_supplier(offered.supplier.into())
+            .in_a_pack_named(offered.pack)
+            .packed_by(Quantity::of(offered.kilograms, Unit::Kilogram));
+        if offered.is_preferred {
+            offer = offer.preferred();
+        }
+        if let Some((variant, is_preferred_in_variant)) = offered.variant {
+            offer = offer.of_variant(example_id(variant).into(), is_preferred_in_variant);
+        }
+        kept = kept.holding_offer(offer.build());
+        if let Some(euros) = offered.euros {
+            kept = kept.holding_purchase_price(
+                a_purchase_price()
+                    .with_id(example_id(offered.id + 0x100).into())
+                    .of_offer(example_id(offered.id).into())
+                    .dated("2026-11-02")
+                    .of(Amount::parse(euros).expect("an example amount"))
+                    .build(),
+            );
+        }
+    }
+    station_of(kept)
+}
+
+/// An offer of the tests, outside any variant, without being preferred.
+fn offered(
+    id: u128,
+    supplier: Uuid,
+    pack: &'static str,
+    kilograms: u32,
+    euros: Option<&'static str>,
+) -> Offered {
+    Offered {
+        id,
+        supplier,
+        pack,
+        kilograms,
+        is_preferred: false,
+        variant: None,
+        euros,
+    }
+}
+
+/// An offer of the tests in a variant, priced: whether it is the preferred offer of its variant.
+fn in_variant(
+    id: u128,
+    supplier: Uuid,
+    kilograms: u32,
+    euros: &'static str,
+    variant: u128,
+    is_preferred_in_variant: bool,
+) -> Offered {
+    Offered {
+        variant: Some((variant, is_preferred_in_variant)),
+        ..offered(id, supplier, "sac", kilograms, Some(euros))
+    }
+}
+
+/// The offers of an article compared without an offer chosen, by their identifier, in the order
+/// shown, and the one selected.
+fn compared_without_a_choice(station: &StationOfM2, article: u128) -> (Vec<String>, String) {
+    let comparison = at_once(compare_offers_of_article_inner(
+        &station.ports(),
+        example_id(article),
+        None,
+        AS_THE_STATION_KEEPS,
+    ))
+    .expect("the comparison");
+    let selected = comparison
+        .offers
+        .iter()
+        .find(|offer| offer.is_selected)
+        .expect("an offer selected")
+        .offer_id
+        .clone();
+    (
+        comparison
+            .offers
+            .into_iter()
+            .map(|offer| offer.offer_id)
+            .collect(),
+        selected,
+    )
+}
+
+/// The identifiers of the tests, by their last digits, as the comparison writes them.
+fn ids(lasts: &[u128]) -> Vec<String> {
+    lasts
+        .iter()
+        .map(|last| example_id(*last).to_string())
+        .collect()
+}
+
+/// CPT-15.1: the preferred offer is the cheapest, at 8,00 € the kg: the comparison opens on the
+/// cheapest of the others, the sac of Grossiste exemple at 9,00 €, not on the preferred offer nor
+/// on the first of the others, at 10,00 €.
+#[test]
+fn cpt_15_1_when_the_preferred_offer_is_the_cheapest_the_cheapest_other_is_selected() {
+    let station = with_an_article(
+        0xc01,
+        &[],
+        &[
+            Offered {
+                is_preferred: true,
+                ..offered(0xc11, supplier_id::LAITERIE, "plaque", 1, Some("8"))
+            },
+            offered(0xc12, supplier_id::CHOCOLATIER, "sac", 5, Some("50")),
+            offered(0xc13, supplier_id::GROSSISTE, "sac", 10, Some("90")),
+        ],
+    );
+
+    let (offers, selected) = compared_without_a_choice(&station, 0xc01);
+
+    assert_eq!(offers, ids(&[0xc11, 0xc12, 0xc13]));
+    assert_eq!(selected, example_id(0xc13).to_string());
+}
+
+/// CPT-15.1: two other offers at the same price per unit, 9,00 € the kg: the first in the order
+/// shown is selected.
+#[test]
+fn cpt_15_1_of_two_other_offers_at_the_same_price_the_first_shown_is_selected() {
+    let station = with_an_article(
+        0xc02,
+        &[],
+        &[
+            Offered {
+                is_preferred: true,
+                ..offered(0xc21, supplier_id::LAITERIE, "plaque", 1, Some("10"))
+            },
+            offered(0xc22, supplier_id::GROSSISTE, "sac", 2, Some("18")),
+            offered(0xc23, supplier_id::GROSSISTE, "bloc", 2, Some("18")),
+        ],
+    );
+
+    let (offers, selected) = compared_without_a_choice(&station, 0xc02);
+
+    assert_eq!(offers, ids(&[0xc21, 0xc23, 0xc22]));
+    assert_eq!(selected, example_id(0xc23).to_string());
+}
+
+/// CPT-15.1: no other offer is a place to buy, one without a price, the other a free sample: the
+/// first other offer in the order shown is selected, never the preferred one.
+#[test]
+fn cpt_15_1_without_another_place_to_buy_the_first_other_offer_is_selected() {
+    let station = with_an_article(
+        0xc03,
+        &[],
+        &[
+            Offered {
+                is_preferred: true,
+                ..offered(0xc31, supplier_id::LAITERIE, "plaque", 1, Some("10"))
+            },
+            offered(0xc32, supplier_id::GROSSISTE, "sac", 2, None),
+            offered(0xc33, supplier_id::CHOCOLATIER, "sac", 2, Some("0")),
+        ],
+    );
+
+    let (offers, selected) = compared_without_a_choice(&station, 0xc03);
+
+    assert_eq!(offers, ids(&[0xc31, 0xc33, 0xc32]));
+    assert_eq!(selected, example_id(0xc33).to_string());
+}
+
+/// CPT-15.1: an article with two variants. The comparison opens on the variant of the article's
+/// preferred offer, "70 %", and selects its other offer at 28,00 € the kg, though an offer of
+/// "50 %" costs 18,00 €. When "70 %" has its preferred offer alone, it opens on "50 %", the first
+/// variant with two offers; when no variant has two, on the article's preferred offer alone.
+#[test]
+fn cpt_15_1_with_variants_the_comparison_opens_on_the_variant_of_the_preferred_offer() {
+    let variants = [(0xc41, "70 %"), (0xc42, "50 %")];
+    let of_the_article = || Offered {
+        is_preferred: true,
+        ..in_variant(0xc51, supplier_id::CHOCOLATIER, 1, "30", 0xc41, true)
+    };
+    let other_seventy = || in_variant(0xc52, supplier_id::GROSSISTE, 5, "140", 0xc41, false);
+    let preferred_fifty = || in_variant(0xc53, supplier_id::CHOCOLATIER, 1, "20", 0xc42, true);
+    let cheap_fifty = || in_variant(0xc54, supplier_id::GROSSISTE, 5, "90", 0xc42, false);
+
+    let both = with_an_article(
+        0xc04,
+        &variants,
+        &[
+            of_the_article(),
+            other_seventy(),
+            preferred_fifty(),
+            cheap_fifty(),
+        ],
+    );
+    let fifty_alone = with_an_article(
+        0xc04,
+        &variants,
+        &[of_the_article(), preferred_fifty(), cheap_fifty()],
+    );
+    let none = with_an_article(0xc04, &variants, &[of_the_article(), preferred_fifty()]);
+
+    assert_eq!(
+        compared_without_a_choice(&both, 0xc04),
+        (ids(&[0xc51, 0xc52]), example_id(0xc52).to_string())
+    );
+    assert_eq!(
+        compared_without_a_choice(&fifty_alone, 0xc04),
+        (ids(&[0xc53, 0xc54]), example_id(0xc54).to_string())
+    );
+    assert_eq!(
+        compared_without_a_choice(&none, 0xc04),
+        (ids(&[0xc51]), example_id(0xc51).to_string())
+    );
 }
 
 /// CPT-15.9: an offer without a price selected: the recipes' costs become incomplete, so whether
@@ -577,7 +893,7 @@ fn cpt_15_9_an_offer_in_another_variant_is_compared_within_its_variant() {
     let comparison = at_once(compare_offers_of_article_inner(
         &station.ports(),
         article,
-        selected,
+        Some(selected),
         AS_THE_STATION_KEEPS,
     ))
     .expect("the comparison");
@@ -611,6 +927,7 @@ fn cpt_15_9_an_offer_in_another_variant_is_compared_within_its_variant() {
             ),
         ]
     );
+    assert_eq!(comparison.variant_id, Some(fifty.to_string()));
     let if_chosen = comparison.if_chosen.expect("what retaining it changes");
     assert_eq!(
         (if_chosen.recipes.len(), if_chosen.said.as_str()),
@@ -628,7 +945,7 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
         at_once(compare_offers_of_article_inner(
             &ports,
             article,
-            offer,
+            Some(offer),
             AS_THE_STATION_KEEPS,
         ))
     };
@@ -644,6 +961,7 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
     ));
 
     assert_eq!(preferred.if_chosen, None);
+    assert_eq!(preferred.variant_id, None);
     assert_eq!(
         preferred.selected_said,
         "Plaque de 1 kg, 9,40\u{A0}\u{20AC} / kg"

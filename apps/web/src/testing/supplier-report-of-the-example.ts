@@ -217,6 +217,7 @@ const SUPPLIERS: readonly SupplierInTheReport[] = [
 
 const BUTTER_AT_GROSSISTE: CheaperElsewhereShown = {
   articleId: "20000000-0000-4000-8000-000000000002",
+  offerId: "30000000-0000-4000-8000-000000000002",
   name: "Beurre doux 82 %",
   icon: "beurre",
   said: "Grossiste exemple, carton de 10 kg : 8,90\u00a0€ / kg, 5,3\u00a0% de moins que l'offre retenue",
