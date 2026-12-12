@@ -15,12 +15,14 @@ import {
   PRICES_OF_THE_PLAQUE,
   SIDEBAR_OF_THE_EXAMPLE,
 } from "./offer-comparison-of-the-example.ts";
+import { THE_BUTTERS_LAST_CHANGE } from "./price-changes-of-the-example.ts";
 
 // Examples: Articles on the fictional example data set as the core answers it on the set's today,
 // 30 November 2026, as its screen reads it with the butter, then the paper cup, selected
 // (`list_articles`, `read_article`, `list_offers_of_article`, `read_article_uses`, the recipes that
-// use the butter and the categories, and the prices of the preferred offer). Dumped once from the
-// core on SQLite by a test not committed; a space that never breaks before "€" and "%".
+// use the butter and the categories, the prices of the preferred offer, and what their last change
+// did). Dumped once from the core on SQLite by a test not committed; a space that never breaks
+// before "€" and "%".
 
 /** The identifier of the paper cup, Gobelet à emporter, an article with one offer and no recipe. */
 export const CUP = "20000000-0000-4000-8000-000000000014";
@@ -1703,7 +1705,8 @@ const CUP_OFFER = "30000000-0000-4000-8000-000000000014";
 
 /**
  * Answers Articles on the example data set from now on: the list, the sidebar, and the inspector
- * of the butter and of the paper cup, each with what uses it and the prices of its preferred offer.
+ * of the butter and of the paper cup, each with what uses it, the prices of its preferred offer and
+ * what their last change did.
  */
 export function answerTheArticlesOfTheExample(page: Page): void {
   answerCommand(page, {
@@ -1743,6 +1746,12 @@ export function answerTheArticlesOfTheExample(page: Page): void {
     answer: OFFERS_OF_THE_CUP,
   });
   answerCommand(page, { command: "readArticleUses", arguments: [CUP], answer: USES_OF_THE_CUP });
+  answerCommand(page, {
+    command: "readLastPriceChangeOfArticle",
+    arguments: [BUTTER],
+    answer: THE_BUTTERS_LAST_CHANGE,
+  });
+  answerCommand(page, { command: "readLastPriceChangeOfArticle", arguments: [CUP], answer: null });
   answerCommand(page, {
     command: "listPurchasePricesOfOffer",
     arguments: [CUP_OFFER],

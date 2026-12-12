@@ -95,6 +95,7 @@ import {
   type ShownOffers,
   type ShownPurchasePrices,
   type ShownOfferComparison,
+  type ShownPriceChange,
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownSale,
@@ -425,6 +426,12 @@ export const desktopApi = {
     offerId: string | null,
   ): Promise<ShownOfferComparison> =>
     answered(() => commands.compareOffersOfArticle(articleId, offerId)),
+  /**
+   * What the last change of the price of an article's preferred offer did, with the labour the
+   * station keeps, every word and figure written by the core; `null` without a change (CPT-15.2).
+   */
+  readLastPriceChangeOfArticle: (articleId: string): Promise<ShownPriceChange | null> =>
+    answered(() => commands.readLastPriceChangeOfArticle(articleId)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),

@@ -105,3 +105,28 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
     }
   }
 });
+
+/** The section of what the butter's last price change did, in the inspector of Articles. */
+const whatTheChangeDid = (page: Page) =>
+  page
+    .getByRole("region", { name: "Inspecteur de l'article" })
+    .getByRole("region", { name: /^Ce que la (hausse|baisse) a changé/u });
+
+test("CPT-15.2 AC2: a price of 11,00 € added to the butter's plaque on the set's today from the inspector reads what the change did again, five sentences, the tart on Salon de thé going under its target", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats/articles/20000000-0000-4000-8000-000000000002"));
+  await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
+  await expect(whatTheChangeDid(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
+  await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(4);
+
+  await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
+  await prices(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(5);
+  await expect(whatTheChangeDid(page).locator(".ui-callout")).toContainText(
+    "Tartelette citron meringuée passe de 40,3 % à 39,6 % sur Salon de thé, sous l'objectif de 40 %.",
+  );
+  await checkAndKeepScreen(page, { screen: "articles-list", state: "price-change-journey" });
+});

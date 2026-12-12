@@ -7,6 +7,7 @@ import type {
   PurchasingInTheSidebar,
   ShownArticle,
   ShownOffer,
+  ShownPriceChange,
   ShownPurchasePrices,
 } from "../api/bindings.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
@@ -75,6 +76,11 @@ export type ArticleHeld = {
   readonly recipesUsing?: readonly RecipeOnItsPage[];
   /** The categories of the recipes, as "Sert dans" reads them: none unless said. */
   readonly categories?: readonly Category[];
+  /**
+   * What the last change of the price of its preferred offer did, if it has one, as the inspector
+   * reads it: `null`, no change, unless said.
+   */
+  readonly priceChange?: ShownPriceChange | null;
 };
 
 /**
@@ -107,8 +113,8 @@ export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
 
 /**
  * Answers the inspector of one article, from now on: the article, what uses it, its offers, and
- * the prices of its preferred offer, if it has one; returns the arguments of each read of the
- * offers, which a change asks again.
+ * the prices of its preferred offer and what their last change did, if it has one; returns the
+ * arguments of each read of the offers, which a change asks again.
  */
 export function answerTheInspector(
   page: Page,
@@ -119,6 +125,7 @@ export function answerTheInspector(
     uses = NO_USE,
     recipesUsing = [],
     categories = [],
+    priceChange = null,
   }: ArticleHeld,
 ): readonly ArgumentsOf<"listOffersOfArticle">[] {
   answerCommand(page, { command: "readArticle", arguments: [article.id], answer: article });
@@ -143,6 +150,11 @@ export function answerTheInspector(
       command: "listPurchasePricesOfOffer",
       arguments: [preferred.id],
       answer: prices,
+    });
+    answerCommand(page, {
+      command: "readLastPriceChangeOfArticle",
+      arguments: [article.id],
+      answer: priceChange,
     });
   }
   return answerCommand(page, {
