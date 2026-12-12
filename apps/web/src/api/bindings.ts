@@ -393,9 +393,12 @@ export const commands = {
 	moveOffer: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<OfferWithItsUnitPrice, ErrorDto>(__TAURI_INVOKE("move_offer", { offerId, articleId, variantId }, options)),
 	/**  What moving an offer to an article would change, with the labour the station keeps. */
 	previewOfferMove: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<ShownOfferMove, ErrorDto>(__TAURI_INVOKE("preview_offer_move", { offerId, articleId, variantId }, options)),
-	/**  What merging an article into the one kept would change. */
+	/**
+	 *  What merging an article into the one kept would change, with the labour the station
+	 *  keeps.
+	 */
 	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
-	/**  Merges an article into the one kept. */
+	/**  Merges an article into the one kept, with the labour the station keeps. */
 	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 };
 
@@ -2744,7 +2747,8 @@ export type ShownArticle = {
  *  What merging an article into the one kept changes, or changed once merged, as the sheet
  *  `Article-fusionner` shows it: its title (`Fusionner Beurre doux`) and its text, the lines of
  *  "Ce que la fusion change" (each recipe that follows, `Beurre doux devient Beurre doux 82 %`,
- *  then `Offres reprises` and `Offre retenue`), the offers moved, the preferred offer of the
+ *  with its cost per unit once merged, `0,38 € / pièce`, then `Offres reprises` and
+ *  `Offre retenue`), the offers moved, the preferred offer of the
  *  article kept once merged (`null` when neither article has offers), the recipes that follow and
  *  those that hold both articles, which will hold the article kept on two lines, said in one
  *  sentence (`null` when none does).

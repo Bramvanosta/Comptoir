@@ -209,7 +209,10 @@ impl MovesOnSqlite {
             merged_article_id,
             preferred_offer_id,
         };
-        preview_article_merge_inner(&self.purchasing.ports().await, asked).await
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included).await
     }
 
     pub async fn merged(
@@ -223,7 +226,10 @@ impl MovesOnSqlite {
             merged_article_id,
             preferred_offer_id,
         };
-        merge_articles_inner(&self.purchasing.ports().await, asked).await
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        merge_articles_inner(&purchasing, &costs, asked, Labour::Included).await
     }
 
     /// The offers of an article as their list answers them, as JSON.

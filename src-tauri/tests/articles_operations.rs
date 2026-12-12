@@ -1693,7 +1693,11 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
         "title": "Fusionner Beurre doux",
         "text": "Beurre doux dispara\u{EE}t\u{202F}: ses recettes et ses offres passent \u{E0} l'article que tu gardes.",
         "changes": [
-            { "label": "Tarte exemple", "detail": "Beurre doux devient Beurre doux 82 %", "value": null },
+            {
+                "label": "Tarte exemple",
+                "detail": "Beurre doux devient Beurre doux 82 %",
+                "value": "au moins 1,88\u{A0}\u{20AC} / kg",
+            },
             { "label": "Offres reprises", "detail": null, "value": "Laiterie exemple, motte de 5 kg" },
             {
                 "label": "Offre retenue",
@@ -1855,4 +1859,53 @@ async fn cpt_15_11_ac2_a_merge_the_domain_refuses_is_refused_previewed_and_sent_
     assert_eq!(set.entries().await, entries_before);
     let offers = set.offers_of(beurre_doux).await;
     assert_eq!(offers["offers"][0]["id"], json!(motte));
+}
+
+/// CPT-15.11, for CPT-15.13 AC4: "Beurre doux 82 %" merged into a "Beurre doux" whose motte costs
+/// 40,00 € the 5 kg, its preferred offer kept: each recipe of the example data that holds "Beurre
+/// doux 82 %" follows it, its line saying its cost per unit once merged, the tart cheaper than at
+/// the 9,40 € the kg of Laiterie exemple's plaque.
+#[tokio::test]
+async fn cpt_15_11_the_merge_previewed_says_the_cost_of_each_recipe_that_follows_once_merged() {
+    use comptoir_example_data::{article_id, recipe_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let motte = set.motte_of(beurre_doux).await;
+    comptoir_lib::commands::add_purchase_price_inner(
+        &set.purchasing.ports().await,
+        motte,
+        arguments(json!({ "date": "2026-10-01", "amount": "40,00" })),
+    )
+    .await
+    .expect("the price");
+
+    let previewed = set
+        .merge_previewed(beurre_doux, article_id::BEURRE, None)
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    let tart_id = recipe_id::TARTELETTE.to_string();
+    let tart = previewed["recipesFollowing"]
+        .as_array()
+        .expect("the recipes")
+        .iter()
+        .position(|recipe| recipe["id"] == json!(tart_id))
+        .expect("the tart follows");
+    assert_eq!(
+        previewed["changes"][tart],
+        json!({
+            "label": "Tartelette citron meringu\u{E9}e",
+            "detail": "Beurre doux 82 % devient Beurre doux",
+            "value": "3,70\u{A0}\u{20AC} / pi\u{E8}ce",
+        })
+    );
+    let following = previewed["recipesFollowing"].as_array().map(Vec::len);
+    let costed = previewed["changes"]
+        .as_array()
+        .expect("the lines")
+        .iter()
+        .filter(|line| line["detail"] == "Beurre doux 82 % devient Beurre doux")
+        .filter(|line| line["value"].is_string())
+        .count();
+    assert_eq!(following, Some(costed));
 }

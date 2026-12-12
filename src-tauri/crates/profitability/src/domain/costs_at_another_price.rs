@@ -53,6 +53,17 @@ pub enum PricesToChange {
     /// preferred one there. Purchasing decides which (`preview_offer_move`), and the app crate,
     /// which composes the two contexts, says it here.
     OfferMoved { offer: OfferToCost, to: ArticleId },
+    /// An article merged into the one kept, after today's prices: the article kept takes the
+    /// offers of the article merged beside its own, the offer given its preferred one, none for
+    /// none, and is priced at it; every component of the article merged costs as one of the
+    /// article kept, its pin on an offer kept. Purchasing decides which offer is preferred
+    /// (`preview_article_merge`), and the app crate, which composes the two contexts, says it
+    /// here.
+    ArticlesMerged {
+        merged: ArticleId,
+        kept: ArticleId,
+        preferred_offer: Option<OfferId>,
+    },
 }
 
 /// Which side of the change the prices given are, today's prices being the other one.
@@ -70,7 +81,8 @@ pub enum SideOfThePricesGiven {
 pub enum CostsAtAnotherPriceOutcome {
     /// `unknown_offer`: no offer of an article has the identifier.
     UnknownOffer,
-    /// `unknown_article`: no article has the identifier an offer is moved to.
+    /// `unknown_article`: no article has the identifier an offer is moved to, or an article of a
+    /// merge.
     UnknownArticle,
     /// `no_venue`: a recipe costed is sold, and the station has no venue yet, so whether VAT
     /// applies is not known.
@@ -108,9 +120,9 @@ pub fn articles_at_another_price(
     let mut at_another_price = articles.to_vec();
     let mut changed = Vec::new();
     let side = match prices {
-        PricesToChange::OfferMadePreferred { .. } | PricesToChange::OfferMoved { .. } => {
-            SideOfThePricesGiven::After
-        }
+        PricesToChange::OfferMadePreferred { .. }
+        | PricesToChange::OfferMoved { .. }
+        | PricesToChange::ArticlesMerged { .. } => SideOfThePricesGiven::After,
         PricesToChange::OffersAtAnotherPrice { side, .. } => *side,
     };
     match prices {
@@ -147,6 +159,24 @@ pub fn articles_at_another_price(
                 changed.push(to.id);
             }
         }
+        PricesToChange::ArticlesMerged {
+            merged,
+            kept,
+            preferred_offer,
+        } => {
+            let merged_at = place_of(&at_another_price, *merged)?;
+            let kept_at = place_of(&at_another_price, *kept)?;
+            let offers_merged = at_another_price[merged_at].offers.clone();
+            let as_kept = &mut at_another_price[kept_at];
+            as_kept.offers.extend(offers_merged);
+            preferred_among(as_kept, *preferred_offer);
+            let as_kept = ArticleToCost {
+                id: *merged,
+                ..as_kept.clone()
+            };
+            at_another_price[merged_at] = as_kept;
+            changed.extend([*merged, *kept]);
+        }
     }
     Ok(ArticlesAtAnotherPrice {
         articles: at_another_price,
@@ -167,6 +197,38 @@ fn article_of(
             outcome: CostsAtAnotherPriceOutcome::UnknownOffer,
             message: unknown_offer_to_cost_message(offer_id),
         })
+}
+
+/// Where the article is among those to cost, or the refusal of an article none of them is.
+fn place_of(
+    articles: &[ArticleToCost],
+    id: ArticleId,
+) -> Result<usize, Refusal<CostsAtAnotherPriceOutcome>> {
+    articles
+        .iter()
+        .position(|article| article.id == id)
+        .ok_or_else(|| Refusal {
+            outcome: CostsAtAnotherPriceOutcome::UnknownArticle,
+            message: unknown_article_to_cost_message(id),
+        })
+}
+
+/// The article with the offer given as its only preferred one, priced at it; without a price for
+/// none.
+fn preferred_among(article: &mut ArticleToCost, preferred: Option<OfferId>) {
+    for offer in &mut article.offers {
+        offer.is_preferred = Some(offer.id) == preferred;
+    }
+    match article.offers.iter().find(|offer| offer.is_preferred) {
+        Some(offer) => {
+            article.price = offer.price.clone();
+            article.priced_on = offer.priced_on;
+        }
+        None => {
+            article.price = Err(NoUnitPriceReason::NoOffer);
+            article.priced_on = None;
+        }
+    }
 }
 
 /// The article an offer leaves, without it: without a price where it was the preferred offer of

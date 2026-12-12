@@ -1,15 +1,17 @@
 //! The operations of the move of an offer to another article and of the merge of two articles
 //! (CPT-15.11): the move and its preview, the merge and its preview, on the use cases of Purchasing
 //! (`move_offer`, `preview_offer_move`, `merge_articles`, `preview_article_merge`). What a move
-//! does to the costs of the recipes is Profitability's (`PricesToChange::OfferMoved`), composed
-//! here. Every name, price and sentence of what changes is written here, in the words of the
-//! mockups `Article-deplacer-offre` and `Article-fusionner`, and every refusal said in French on
-//! the field of the form it is about. The previews write nothing and take no lock of writing.
+//! or a merge does to the costs of the recipes is Profitability's (`PricesToChange::OfferMoved`,
+//! `PricesToChange::ArticlesMerged`), composed here. Every name, price and sentence of what
+//! changes is written here, in the words of the mockups `Article-deplacer-offre` and
+//! `Article-fusionner`, and every refusal said in French on the field of the form it is about. The
+//! previews write nothing and take no lock of writing.
 
 use std::fmt::Display;
 
 use comptoir_kernel::{
     BEFORE_A_COLON, Dimension, Refusal, listed_in_french, shown_amount_per_reference_unit,
+    shown_per_reference_unit,
 };
 use comptoir_profitability::{
     ApplianceReading, FullCostCause, FullCostTotal, OfferToCost, PricesToChange,
@@ -28,6 +30,7 @@ use uuid::Uuid;
 
 use super::articles::uses_of_an_article;
 use super::full_costs::costs_at_another_price;
+use super::offer_comparison::per_unit_shown;
 use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sentence};
 use super::supplier_report::{WITHOUT_A_PRICE, pack_priced};
 use crate::contract::{
@@ -523,7 +526,11 @@ fn recipe_named(used: &ArticleUse) -> Named {
 
 /// What a merge does, written: its lines, the offers moved by supplier and pack, the preferred
 /// offer and the recipes that hold both articles said in one sentence.
-fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerge {
+fn merge_shown(
+    merge: &ArticleMerge,
+    suppliers: &[Supplier],
+    costs: &[RecipeAtAnotherPrice],
+) -> ShownArticleMerge {
     let (kept, merged) = (merge.kept.name().value(), merge.merged.name().value());
     let mut changes: Vec<ShownChange> = merge
         .recipes_following
@@ -531,7 +538,7 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
         .map(|recipe| ShownChange {
             label: recipe.name().to_string(),
             detail: Some(format!("{merged} devient {kept}")),
-            value: None,
+            value: cost_after(recipe, costs),
         })
         .collect();
     let offers_moved: Vec<OfferMovedShown> = merge
@@ -619,15 +626,91 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
     }
 }
 
+/// The cost per unit a recipe that follows the article merged has once merged, as its line writes
+/// it (`0,38 € / pièce`, after `au moins` when it misses something); none for a recipe the costs
+/// do not reach.
+fn cost_after(recipe: &ArticleUse, costs: &[RecipeAtAnotherPrice]) -> Option<String> {
+    let ArticleUse::Recipe { id, .. } = recipe else {
+        return None;
+    };
+    let id = id.to_string();
+    costs
+        .iter()
+        .find(|costed| costed.recipe_id.to_string() == id)
+        .map(|costed| {
+            format!(
+                "{} {}",
+                per_unit_shown(&costed.after),
+                shown_per_reference_unit(costed.after.per_unit.unit())
+            )
+        })
+}
+
+/// The costs of the recipes the merge reaches, today at the venue with the labour given, once the
+/// article merged costs as the article kept at the preferred offer the merge gives it
+/// (`PricesToChange::ArticlesMerged`).
+async fn merge_costs<P, R, I, A, V, E>(
+    costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    merge: &ArticleMerge,
+    labour: Labour,
+) -> Result<Vec<RecipeAtAnotherPrice>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let prices = PricesToChange::ArticlesMerged {
+        merged: Uuid::from(merge.merged.id()).into(),
+        kept: Uuid::from(merge.kept.id()).into(),
+        preferred_offer: merge
+            .preferred_offer
+            .as_ref()
+            .map(|offer| Uuid::from(offer.id()).into()),
+    };
+    Ok(costs_at_another_price(costs, prices, labour).await?.recipes)
+}
+
 /// What merging an article into the one kept would change, written nowhere and read outside any
-/// write unit, as the sheet `Article-fusionner` shows it. A merge the domain would refuse is refused
-/// as the merge is, in French on its field.
-pub async fn preview_article_merge_inner<U, A, R, C, E>(
+/// write unit, as the sheet `Article-fusionner` shows it: each recipe that follows with its cost
+/// once merged, with the labour given. A merge the domain would refuse is refused as the merge is,
+/// in French on its field.
+pub async fn preview_article_merge_inner<U, A, R, C, E, P, RR, I, AA, V>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
+    costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
+    labour: Labour,
 ) -> Result<ShownArticleMerge, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    R: ArticleMergeReading<Error = E>,
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    AA: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let merge = previewed_merge(ports, asked)
+        .await?
+        .map_err(|refusal| merge_refused(refusal, asked))?;
+    let recipes = merge_costs(costs, &merge, labour).await?;
+    let suppliers = ports
+        .unit
+        .list_suppliers()
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(merge_shown(&merge, &suppliers, &recipes))
+}
+
+/// The merge as its preview reads it, outside any write unit, or the refusal of the domain.
+async fn previewed_merge<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    asked: ArticleMergeAsked,
+) -> Result<Result<ArticleMerge, Refusal<MergeArticlesOutcome>>, ErrorDto>
+where
     R: ArticleMergeReading<Error = E>,
     E: Display,
 {
@@ -636,32 +719,39 @@ where
         merged_article_id: asked.merged_article_id.into(),
         preferred_offer_id: asked.preferred_offer_id.map(Into::into),
     };
-    let merge = preview_article_merge(ports.uses_reading, request)
+    preview_article_merge(ports.uses_reading, request)
         .await
-        .map_err(ErrorDto::database)?
-        .map_err(|refusal| merge_refused(refusal, asked))?;
-    let suppliers = ports
-        .unit
-        .list_suppliers()
-        .await
-        .map_err(ErrorDto::database)?;
-    Ok(merge_shown(&merge, &suppliers))
+        .map_err(ErrorDto::database)
 }
 
 /// Merges an article into the one kept in one unit, each change journaled with the actor of the
 /// ports: its offers moved, the offer chosen made preferred, every component that named it pointed
 /// at the article kept, then the article merged deleted; answers what the merge did, as its preview
-/// says it. A merge the domain refuses is refused in French on its field, and nothing is kept.
-pub async fn merge_articles_inner<U, A, R, C, E>(
+/// says it, the cost of each recipe that follows read as its preview reads it, just before the
+/// merge. A merge the domain refuses is refused in French on its field, and nothing is kept.
+pub async fn merge_articles_inner<U, A, R, C, E, P, RR, I, AA, V>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
+    costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
+    labour: Labour,
 ) -> Result<ShownArticleMerge, ErrorDto>
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E> + ArticleComponents<U::Stores, Error = E>,
+    R: ArticleMergeReading<Error = E>,
     C: ArticleSales<U::Stores, Error = E>,
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    AA: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
     E: Display,
 {
+    // A merge the preview refuses is refused by the merge too, which says it.
+    let recipes = match previewed_merge(ports, asked).await? {
+        Ok(previewed) => merge_costs(costs, &previewed, labour).await?,
+        Err(_) => Vec::new(),
+    };
     let request = MergeArticlesRequest {
         kept_article_id: asked.kept_article_id.into(),
         merged_article_id: asked.merged_article_id.into(),
@@ -682,7 +772,7 @@ where
         .list_suppliers()
         .await
         .map_err(ErrorDto::database)?;
-    Ok(merge_shown(&merge, &suppliers))
+    Ok(merge_shown(&merge, &suppliers, &recipes))
 }
 
 /// The Tauri commands of the move of an offer and of the merge of two articles, each its operation
@@ -744,37 +834,52 @@ pub mod tauri_commands {
         super::preview_offer_move_inner(&ports, purchasing.uses_reading, asked, labour).await
     }
 
-    /// What merging an article into the one kept would change.
+    /// What merging an article into the one kept would change, with the labour the station
+    /// keeps.
     #[tauri::command]
     #[specta::specta]
     pub async fn preview_article_merge(
+        database: State<'_, Database>,
         purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
         kept_article_id: Uuid,
         merged_article_id: Uuid,
         preferred_offer_id: Option<Uuid>,
     ) -> Result<ShownArticleMerge, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
         let asked = ArticleMergeAsked {
             kept_article_id,
             merged_article_id,
             preferred_offer_id,
         };
-        super::preview_article_merge_inner(&purchasing.ports().await, asked).await
+        super::preview_article_merge_inner(&purchasing, &costs, asked, labour).await
     }
 
-    /// Merges an article into the one kept.
+    /// Merges an article into the one kept, with the labour the station keeps.
     #[tauri::command]
     #[specta::specta]
     pub async fn merge_articles(
+        database: State<'_, Database>,
         purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
         kept_article_id: Uuid,
         merged_article_id: Uuid,
         preferred_offer_id: Option<Uuid>,
     ) -> Result<ShownArticleMerge, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
         let asked = ArticleMergeAsked {
             kept_article_id,
             merged_article_id,
             preferred_offer_id,
         };
-        super::merge_articles_inner(&purchasing.ports().await, asked).await
+        super::merge_articles_inner(&purchasing, &costs, asked, labour).await
     }
 }

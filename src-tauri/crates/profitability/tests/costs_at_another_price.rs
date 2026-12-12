@@ -473,3 +473,79 @@ fn an_offer_moved_to_an_article_not_given_is_refused_as_unknown() {
         )
     );
 }
+
+/// CPT-15.11: an article merged into the one kept costs as the article kept, which takes its
+/// offers beside its own and is priced at the offer chosen; none chosen, neither has a price.
+#[test]
+fn an_article_merged_costs_as_the_article_kept_priced_at_the_offer_chosen() {
+    let (merged, kept, of_the_merged, of_the_kept) = (id(0xa1), id(0xa2), id(0xa3), id(0xa4));
+    let mut merging = an_article_to_cost()
+        .with_id(merged)
+        .named("Beurre doux")
+        .priced_at(per_kg(445))
+        .with_offer(of_the_merged, Ok(per_kg(445)))
+        .build();
+    merging.offers[0].is_preferred = true;
+    let mut keeping = an_article_to_cost()
+        .with_id(kept)
+        .named("Beurre doux 82 %")
+        .priced_at(per_kg(890))
+        .with_offer(of_the_kept, Ok(per_kg(890)))
+        .build();
+    keeping.offers[0].is_preferred = true;
+    let merge = |preferred_offer: Option<uuid::Uuid>| PricesToChange::ArticlesMerged {
+        merged: ArticleId::from(merged),
+        kept: ArticleId::from(kept),
+        preferred_offer: preferred_offer.map(OfferId::from),
+    };
+    let articles = [merging, keeping];
+
+    let chosen = articles_at_another_price(&articles, &merge(Some(of_the_merged)))
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let none = articles_at_another_price(&articles, &merge(None))
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+    let unknown = PricesToChange::ArticlesMerged {
+        merged: ArticleId::from(id(0xa5)),
+        kept: ArticleId::from(kept),
+        preferred_offer: None,
+    };
+
+    let [as_kept, kept_after] = chosen.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(
+        (as_kept.id, &as_kept.name, &as_kept.price, &kept_after.price),
+        (
+            ArticleId::from(merged),
+            &"Beurre doux 82 %".to_string(),
+            &Ok(per_kg(445)),
+            &Ok(per_kg(445))
+        )
+    );
+    let preferred: Vec<(OfferId, bool)> = kept_after
+        .offers
+        .iter()
+        .map(|offer| (offer.id, offer.is_preferred))
+        .collect();
+    assert_eq!(
+        preferred,
+        [
+            (OfferId::from(of_the_kept), false),
+            (OfferId::from(of_the_merged), true)
+        ]
+    );
+    assert_eq!(as_kept.offers, kept_after.offers);
+    assert_eq!(
+        chosen.changed,
+        [ArticleId::from(merged), ArticleId::from(kept)]
+    );
+    assert!(
+        none.articles
+            .iter()
+            .all(|article| article.price == Err(NoUnitPriceReason::NoOffer))
+    );
+    assert_eq!(
+        articles_at_another_price(&articles, &unknown).map_err(|refusal| refusal.outcome),
+        Err(CostsAtAnotherPriceOutcome::UnknownArticle)
+    );
+}
