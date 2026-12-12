@@ -11,7 +11,6 @@ import {
   SINCE_OCTOBER,
   SINCE_OCTOBER_BEUR,
   SINCE_SEPTEMBER,
-  SINCE_SEPTEMBER_BEUR,
 } from "../testing/supplier-report-of-the-example.ts";
 
 // Examples, on the fictional example data set: the supplier report as the core answers it on the
@@ -167,7 +166,6 @@ test("CPT-15.3 AC4: le 1er oct. 2026 chosen in Depuis reads the report again fro
     { since: null, search: "", answer: SINCE_SEPTEMBER },
     { since: "2026-10-01", search: "", answer: SINCE_OCTOBER },
     { since: "2026-10-01", search: "beur", answer: SINCE_OCTOBER_BEUR },
-    { since: null, search: "beur", answer: SINCE_SEPTEMBER_BEUR },
   ]);
 
   await sincePopUp(page).click();

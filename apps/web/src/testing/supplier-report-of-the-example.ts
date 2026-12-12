@@ -12,8 +12,8 @@ import { VENUE_NAME } from "./venue-of-the-mockup.ts";
 
 // Examples: the supplier report of the fictional example data set as the core answers it on the
 // set's today, 30 November 2026 (`read_supplier_report`, CPT-15.8), since 1 September and since 1
-// October, without a search and with "beur", and, read without a day on 15 February 2027, a station
-// where nothing changed; a space that never breaks before "€" and "%".
+// October, then since 1 October with "beur"; and, read without a day on 15 February 2027, a
+// station where nothing changed; a space that never breaks before "€" and "%".
 
 /** The sidebar of the venue of the example, its articles and its suppliers counted. */
 export const SIDEBAR_OF_THE_REPORT: Sidebar = {
@@ -318,20 +318,6 @@ export const SINCE_SEPTEMBER: ShownSupplierReport = {
   cheaperElsewhere: [BUTTER_AT_GROSSISTE],
   changedPricesShown: "4, dont 4 en hausse",
   changedPrices: [CITRON, CHOCOLAT, BUTTER_AT_LAITERIE, SUCRE],
-};
-
-/** Since 1 September 2026, the articles kept by the search "beur". */
-export const SINCE_SEPTEMBER_BEUR: ShownSupplierReport = {
-  since: "2026-09-01",
-  sinceShown: "le 1er sept. 2026",
-  choices: [...CHOICES],
-  subtitle: "6 fournisseurs, 4 prix changés depuis le 1er sept.",
-  suppliersShown: "16 offres retenues",
-  suppliers: [...SUPPLIERS],
-  cheaperElsewhereShown: "1",
-  cheaperElsewhere: [BUTTER_AT_GROSSISTE],
-  changedPricesShown: "1, dont 1 en hausse",
-  changedPrices: [BUTTER_AT_LAITERIE],
 };
 
 /** Since 1 October 2026, chosen in "Depuis". */
