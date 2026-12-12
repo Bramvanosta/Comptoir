@@ -19,6 +19,11 @@ export type ArticleOffersProps = {
   readonly offers: readonly Offer[];
   /** The variants of the article, the one for the article first; none for an article without. */
   readonly variants: readonly Variant[];
+  /**
+   * Whether its offers can be compared, as the core rules it: two offers or more of one variant,
+   * or of an article without variants (CPT-15.1).
+   */
+  readonly canBeCompared: boolean;
   /** Shows the article as the core answered a change of its variants. */
   readonly onArticleChanged: (article: Article) => void;
   /**
@@ -82,9 +87,6 @@ async function deletionOfAVariant(
 /** Where the form of a new offer is open: nowhere, among the offers, or in a variant. */
 const AMONG_THE_OFFERS = "";
 
-/** How many offers an article has from which its inspector offers to compare them (CPT-15.1). */
-const OFFERS_TO_COMPARE = 2;
-
 /**
  * "Comparer les offres", beside "Ajouter une offre" under the offers of an article with two offers
  * or more (`Article-comparer-bouton`): it opens the comparison of its offers, the cheapest that is
@@ -119,6 +121,7 @@ export function ArticleOffers({
   article,
   offers,
   variants,
+  canBeCompared,
   onArticleChanged,
   onChanged,
   onSaid,
@@ -330,6 +333,10 @@ export function ArticleOffers({
 
   const shown = offers.filter(({ id }) => !isHidden(id));
   const variantsShown = variants.filter(({ id }) => !isHidden(id));
+  // "Comparer les offres" as the core rules it, unless the deletion of an offer is under way: the
+  // offers are read again once it is done.
+  const compare =
+    canBeCompared && shown.length === offers.length ? <CompareOffers article={article} /> : null;
 
   /** The card of an offer, which keeps its line to be focused. */
   const card = (offer: Offer) => (
@@ -422,7 +429,7 @@ export function ArticleOffers({
         })}
         {refused}
         <div className="article-inspector-actions" data-start="">
-          {shown.length < OFFERS_TO_COMPARE ? null : <CompareOffers article={article} />}
+          {compare}
           <VariantAddition
             article={article}
             kind={NewVariant.Another}
@@ -459,7 +466,7 @@ export function ArticleOffers({
             <PlusIcon />
             {t("purchasing.article.addOffer")}
           </Button>
-          {shown.length < OFFERS_TO_COMPARE ? null : <CompareOffers article={article} />}
+          {compare}
           {/* The current offers go into the first variant: an article without one has none to make. */}
           {shown.length === 0 ? null : (
             <VariantAddition

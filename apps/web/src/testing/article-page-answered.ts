@@ -148,8 +148,24 @@ export function answerTheInspector(
   return answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [article.id],
-    answer: { offers: [...offers], variants: [...article.variants] },
+    answer: {
+      offers: [...offers],
+      variants: [...article.variants],
+      canBeCompared: canBeCompared(offers),
+    },
   });
+}
+
+/**
+ * Whether offers can be compared, as the core answers it (`can_be_compared`): two offers or more of
+ * one variant, or of an article without variants.
+ */
+function canBeCompared(offers: readonly ShownOffer[]): boolean {
+  const byVariant = new Map<string | null, number>();
+  for (const { variantId } of offers) {
+    byVariant.set(variantId, (byVariant.get(variantId) ?? 0) + 1);
+  }
+  return [...byVariant.values()].some((count) => count >= 2);
 }
 
 /**

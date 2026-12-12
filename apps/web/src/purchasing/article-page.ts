@@ -25,6 +25,8 @@ export type Variant = Bindings.ShownVariant;
 type OffersAndVariants = {
   readonly offers: readonly Offer[];
   readonly variants: readonly Variant[];
+  /** Whether its offers can be compared, as the core rules it (CPT-15.1). */
+  readonly canBeCompared: boolean;
 };
 
 /** Where the page of an article is: loading, shown, unknown to the core, or failed. */
@@ -49,6 +51,11 @@ export type ArticleShown = {
    * price; none for an article without variants.
    */
   readonly variants: readonly Variant[];
+  /**
+   * Whether its offers can be compared, as the core rules it: two offers or more of one variant,
+   * or of an article without variants (CPT-15.1).
+   */
+  readonly canBeCompared: boolean;
 };
 
 export type ArticlePage =
@@ -63,7 +70,9 @@ export type ArticlePage =
  */
 async function askForOffers(id: string): Promise<OffersAndVariants | undefined> {
   const listed = await desktopApi.listOffersOfArticle(id).catch(() => undefined);
-  return listed === undefined ? undefined : { offers: listed.offers, variants: listed.variants };
+  return listed === undefined
+    ? undefined
+    : { offers: listed.offers, variants: listed.variants, canBeCompared: listed.canBeCompared };
 }
 
 async function askForArticle(id: string): Promise<ArticlePage> {

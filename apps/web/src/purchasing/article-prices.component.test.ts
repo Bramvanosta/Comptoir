@@ -271,6 +271,7 @@ function offersFollowing(page: Page, amount: string, since: string) {
     answer: {
       offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
       variants: [],
+      canBeCompared: false,
     },
   });
 }

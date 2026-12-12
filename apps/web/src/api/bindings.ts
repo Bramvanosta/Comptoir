@@ -3240,6 +3240,11 @@ export type ShownOfferMove = {
 export type ShownOffers = {
 	offers: ShownOffer[],
 	variants: ShownVariant[],
+	/**
+	 *  Whether the offers can be compared, as the comparison of the offers rules it: it opens on
+	 *  two offers or more, of one variant or of an article without variants (CPT-15.1).
+	 */
+	canBeCompared: boolean,
 };
 
 /**

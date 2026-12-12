@@ -4,6 +4,7 @@ import {
   answerTheArticlesOfTheExample,
   CUP,
 } from "../testing/articles-of-the-example.ts";
+import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { answerCommand, callsHandedBackTo } from "../testing/command-answers.ts";
 import {
   answerTheComparison,
@@ -18,6 +19,11 @@ import {
 import { SUPPLIERS_OF_THE_EXAMPLE } from "../testing/purchases-of-suppliers-of-the-example.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { answerTheSupplierReport } from "../testing/supplier-report-of-the-example.ts";
+import {
+  DELICATESSEN_70,
+  SUPERMARKET_64,
+  THE_DARK_CHOCOLATE,
+} from "../testing/variants-of-the-mockup.ts";
 
 // Examples, on the fictional example data set: the report, the comparison of the butter's offers
 // and Articles as the core answers them on the set's today, 30 November 2026 (CPT-15.9, CPT-15.1);
@@ -297,4 +303,29 @@ test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres b
   await expect(inspector.getByRole("heading", { name: /^Offres/u })).toBeVisible();
   await expect(inspector.getByRole("button", { name: "Ajouter une offre" })).toBeVisible();
   await expect(inspector.getByRole("button", { name: "Comparer les offres" })).toHaveCount(0);
+});
+
+test("CPT-15.1 AC6: an article with variants has Comparer les offres when the core says one variant has two offers, and none with one offer in each", async ({
+  page,
+}) => {
+  const variantsOf = () => page.getByRole("region", { name: "Inspecteur de l'article" });
+  answerTheArticle(page, THE_DARK_CHOCOLATE);
+  await openScreen(page, {
+    screen: Screen.Article,
+    state: "compare-button-variants",
+    path: `/achats/articles/${THE_DARK_CHOCOLATE.article.id}`,
+  });
+
+  await expect(variantsOf().getByRole("heading", { name: /^Variantes/u })).toBeVisible();
+  await expect(variantsOf().getByRole("button", { name: "Comparer les offres" })).toBeVisible();
+
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    offers: [SUPERMARKET_64, DELICATESSEN_70],
+  });
+  await page.reload();
+
+  await expect(variantsOf().getByRole("heading", { name: /^Variantes/u })).toBeVisible();
+  await expect(variantsOf().getByRole("button", { name: "Ajouter une variante" })).toBeVisible();
+  await expect(variantsOf().getByRole("button", { name: "Comparer les offres" })).toHaveCount(0);
 });

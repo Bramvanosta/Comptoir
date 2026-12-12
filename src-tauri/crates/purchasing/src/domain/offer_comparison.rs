@@ -105,6 +105,12 @@ pub fn offers_compared_first<'o, T>(
         .unwrap_or(of_the_anchor)
 }
 
+/// Whether the offers of an article can be compared: the comparison opens on two offers or more
+/// (`offers_compared_first`), of one variant or of an article without variants.
+pub fn can_be_compared(offers: &[&Offer]) -> bool {
+    offers_compared_first(offers, |one| one).len() >= OFFERS_TO_COMPARE
+}
+
 /// The offer a comparison of the offers of an article opens on when none is chosen, among the
 /// offers it opens on (`offers_compared_first`): the cheapest per unit of those that are not the
 /// preferred one of what they are compared with and that are a place to buy

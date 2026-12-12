@@ -545,6 +545,7 @@ const OFFERS_OF_THE_BUTTER: ShownOffers = {
     },
   ],
   variants: [],
+  canBeCompared: true,
 };
 
 /** What uses the butter: its two offers and six recipes. */
@@ -1648,6 +1649,7 @@ const OFFERS_OF_THE_CUP: ShownOffers = {
     },
   ],
   variants: [],
+  canBeCompared: false,
 };
 
 /** What uses the paper cup: its offer alone. */
