@@ -91,8 +91,17 @@
   margin-top: var(--space-12);
 }
 
+/* On the left, they wrap: "Ajouter une offre", "Comparer les offres" and "Ajouter une variante"
+   are wider than the inspector together. A margin after and under each, since Safari 13.1 has no
+   gap in a flex container. */
 .article-inspector-actions[data-start] {
+  flex-wrap: wrap;
   justify-content: flex-start;
+  margin-bottom: calc(0px - var(--space-8));
+}
+
+.article-inspector-actions[data-start] > :nth-child(n) {
+  margin: 0 var(--space-8) var(--space-8) 0;
 }
 
 .article-inspector-actions > :not(:first-child) {
