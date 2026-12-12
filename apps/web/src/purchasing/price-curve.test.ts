@@ -114,6 +114,26 @@ describe("the chart of the prices of an offer", () => {
     expect(chartOf(read, Period.SixMonths)?.days).toBe(183);
   });
 
+  it("CPT-15.12: the marks of the axis are kept from the edges at the width the chart is drawn at", () => {
+    // 100 days to today, 30 November 2026: a price on the first day, the current one after it,
+    // and the first of two months, 50 and 95 days after the first price.
+    const read = thePricesOfAnOffer()
+      .listing([drawn(1, "past", 20_687, 90_000), drawn(2, "current", 20_700, 94_000)])
+      .marking([
+        aMark(20_737, ["1 oct.", "oct.", "oct. 2026"], [true, 2026]),
+        aMark(20_782, ["1 nov.", "nov.", "nov. 2026"], [true, 2026]),
+      ])
+      .build();
+
+    // At the inspector's 304, the mark of day 95 stands 281 from the start, within 22 of the end
+    // only past 282: kept. At the report's 280, it stands 258.5, past 258: left out.
+    expect(chartOf(read)?.ticks).toEqual([
+      { day: 50, text: "oct. 2026" },
+      { day: 95, text: "nov." },
+    ]);
+    expect(chartOf(read, Period.All, 280)?.ticks).toEqual([{ day: 50, text: "oct. 2026" }]);
+  });
+
   it("Recette rc.5, entry 32: a history of three prices, or over six months alone, has no period to choose", () => {
     expect(hasPeriods(thePricesOfAnOffer().build())).toBe(false);
   });

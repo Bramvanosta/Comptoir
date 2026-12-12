@@ -510,7 +510,7 @@ test("CPT-25.23 AC2: the draft shows in Prune A's sheet over the list, the photo
     ["Farine T55", "slate", "farine"],
     ["Beurre doux 82 %", "gold", "beurre"],
     ["Oeufs entiers liquides", "amber", "egg"],
-    ["Graines de pavot", "amber", "nut"],
+    ["Graines de pavot", "copper", "nut"],
   ] as const) {
     await expect(badgeOf(name)).toHaveAttribute("data-colour", colour);
     await expect(badgeOf(name).locator("svg")).toHaveAttribute("data-icon", icon);

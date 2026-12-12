@@ -347,6 +347,25 @@ function SelectedTable(): ReactElement {
   );
 }
 
+/** The table whose rows open their page, the one opened last selected, for the test of its keyboard. */
+function OpenedTable(): ReactElement {
+  const [opened, setOpened] = useState<readonly string[]>([]);
+  return (
+    <div className="content">
+      <Table
+        label="Offres"
+        columns={OFFERS_COLUMNS}
+        rows={offerRows}
+        selected={opened[opened.length - 1] ?? "flour"}
+        onOpen={(id) => setOpened((before) => [...before, id])}
+      />
+      <p className="asked" role="status">
+        {opened.join(" ")}
+      </p>
+    </div>
+  );
+}
+
 /** The steps whose grip asks to move, for the test of its keyboard. */
 function MovedSteps(): ReactElement {
   const [asked, setAsked] = useState<readonly string[]>([]);
@@ -788,6 +807,13 @@ export const CONTENT_VIEWS: readonly View[] = [
     component: "table",
     state: "answered",
     render: () => <SelectedTable />,
+  },
+  {
+    isFixture: true,
+    interaction: Interaction.None,
+    component: "table",
+    state: "opened",
+    render: () => <OpenedTable />,
   },
   {
     ...MARKS,

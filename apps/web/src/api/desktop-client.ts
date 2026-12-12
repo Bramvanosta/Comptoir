@@ -94,6 +94,7 @@ import {
   type ShownMargin,
   type ShownOffers,
   type ShownPurchasePrices,
+  type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownSale,
   type ShownSupplierReport,
@@ -404,6 +405,15 @@ export const desktopApi = {
    */
   readSupplierReport: (since: string | null, search: string): Promise<ShownSupplierReport> =>
     answered(() => commands.readSupplierReport(since, search)),
+  /**
+   * The purchases of one supplier since a day (`null` for the day the core reads it since when
+   * none is asked): every figure, day, curve and sentence written by the core.
+   */
+  readPurchasesOfSupplier: (
+    supplierId: string,
+    since: string | null,
+  ): Promise<ShownPurchasesOfSupplier> =>
+    answered(() => commands.readPurchasesOfSupplier(supplierId, since)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),
