@@ -41,10 +41,10 @@ import { CATEGORY_COLOUR } from "../recipes/category-shown.ts";
 import { ArticleParameter, ComparisonParameter, Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { PageStatus } from "./article-page.ts";
-import { currentOf, Movement } from "./article-prices.tsx";
+import { PriceSummary } from "./article-prices.tsx";
 import { useOfferPrices } from "./offer-prices.ts";
 import { PricesDrawn } from "./price-curve.tsx";
-import { CHART_HEIGHT, CHART_WIDTH, PRICES_DRAWN, PriceStanding } from "./price-curve.ts";
+import { CHART_HEIGHT, CHART_WIDTH, PRICES_DRAWN } from "./price-curve.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import { badgeOf, RATE_TONE_OF, SUPPLIER_BADGE, textOf } from "./supplier-report-cells.tsx";
 import "./article-page.css";
@@ -175,11 +175,6 @@ function ItsPrice({ offerId }: { readonly offerId: string }): ReactElement {
   const { t } = useTranslation();
   const headingId = useId();
   const { read, retry } = useOfferPrices(offerId);
-  const current = read.status === PageStatus.Shown ? currentOf(read) : undefined;
-  const waiting =
-    read.status === PageStatus.Shown
-      ? read.prices.find(({ standing }) => standing === PriceStanding.Waiting)
-      : undefined;
   return (
     <section className="article-inspector-section" aria-labelledby={headingId}>
       <h3 id={headingId} className="article-inspector-heading">
@@ -190,21 +185,7 @@ function ItsPrice({ offerId }: { readonly offerId: string }): ReactElement {
       ) : null}
       {read.status === PageStatus.Shown ? (
         <>
-          {read.prices.length === 0 ? (
-            <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>
-          ) : current === undefined ? (
-            <p className="article-prices-none">{t("purchasing.article.prices.noCurrent")}</p>
-          ) : (
-            <Movement read={read} current={current} />
-          )}
-          {waiting === undefined ? null : (
-            <p className="article-prices-since">
-              {t("purchasing.article.prices.waiting", {
-                amount: waiting.amount,
-                day: waiting.day,
-              })}
-            </p>
-          )}
+          <PriceSummary read={read} />
           {read.prices.length < PRICES_DRAWN ? null : (
             <PricesDrawn
               prices={read}
