@@ -70,8 +70,13 @@
   border-top-right-radius: var(--radius-8);
 }
 
+/* The badge, then the name, which takes the width it needs when the table has it, and gives it up
+   when the table has not, its subtitle cut with the ellipsis of the row text: the track of the
+   name starts from nothing (`minmax(0, …)`), so the column of the name is the one that narrows
+   rather than the others breaking their lines or the table growing wider than its column. */
 .ui-cell-name {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, max-content);
   align-items: center;
   min-width: 0;
 }
@@ -93,12 +98,14 @@
   color: var(--muted);
 }
 
+/* The day under a price on one line, as Prune A's `pa-num` keeps it. */
 .ui-cell-price > small {
   display: block;
   margin-top: 2px;
   color: var(--muted);
   font-size: var(--caption-size);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* A figure of a table, a margin rate, in the display face and the tone of its target. */

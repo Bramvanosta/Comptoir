@@ -58,3 +58,41 @@ test("CPT-15.12 AC1: the rows of a table that open their page open on a click an
   await rows.first().click();
   await expect(opened).toHaveText("eggs butter");
 });
+
+/** The lines a text takes, as the browser lays it out. */
+const linesOf = (element: HTMLElement): number => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+};
+
+test("CPT-15.15: in a table narrower than what it holds, the day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name gives up its width, its subtitle cut with an ellipsis, so that no cell overflows the table", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "prices" });
+  const frame = shown.locator(".ui-table");
+  // As narrow as the column of a screen whose other cells take its width, the comparison of the
+  // offers of an article on the fonts of macOS (G-15.1-1).
+  await frame.evaluate((element) => {
+    element.style.width = "300px";
+  });
+
+  for (const day of await frame.locator(".ui-cell-price > small").all()) {
+    expect(await day.evaluate(linesOf), (await day.textContent()) ?? "").toBe(1);
+  }
+  const widths = await frame.evaluate((element) => ({
+    frame: element.getBoundingClientRect().width,
+    table: element.querySelector("table")?.getBoundingClientRect().width,
+    cells: [...element.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect().right),
+    right: element.getBoundingClientRect().right,
+  }));
+  expect(widths.table).toBeLessThanOrEqual(widths.frame);
+  for (const right of widths.cells) {
+    expect(right).toBeLessThanOrEqual(widths.right);
+  }
+  const subtitle = frame.locator(".ui-cell-name .ui-row-text > small").last();
+  expect(
+    await subtitle.evaluate((element) => element.scrollWidth > element.clientWidth),
+    "the name's subtitle is cut",
+  ).toBe(true);
+});
