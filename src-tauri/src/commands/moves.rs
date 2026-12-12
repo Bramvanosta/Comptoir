@@ -19,7 +19,7 @@ use comptoir_purchasing::{
     self as purchasing, ArticleComponents, ArticleMerge, ArticleMergeField, ArticleMergeReading,
     ArticleReading, ArticleSales, ArticleUse, ArticleUses as UsesPort, MergeArticlesOutcome,
     MergeArticlesPorts, MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest,
-    OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
+    OfferField, OfferMove, OfferMoveReading, OfferReading, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
     Supplier, merge_articles, move_offer, preview_article_merge, preview_offer_move, unit_price_of,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
@@ -53,6 +53,17 @@ const NOW_COSTED: &str = "a maintenant un co\u{FB}t";
 
 /// What the offers moved or the preferred offer say when there is none.
 const NONE: &str = "aucune";
+
+/// The field of the form a refusal of a move is about, as `MoveOfferOutcome::field` tells it: the
+/// article chosen, its variant, or the offer's being preferred; the article chosen for a refusal
+/// about no field of the form.
+fn move_field(field: Option<OfferField>) -> &'static str {
+    match field {
+        Some(OfferField::VariantId) => VARIANT_ID,
+        Some(OfferField::IsPreferred) => IS_PREFERRED,
+        _ => ARTICLE_ID,
+    }
+}
 
 /// The field of the form a refusal of a merge is about.
 fn merge_field(field: ArticleMergeField) -> &'static str {
@@ -118,6 +129,7 @@ pub struct OfferMoveAsked {
 /// The refusal of a move, in French, on the field of the form it is about, the recipes pinned on
 /// the offer named.
 fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> ErrorDto {
+    let field = move_field(refusal.outcome.field());
     match refusal.outcome {
         MoveOfferOutcome::UnknownOffer => no_offer(asked.offer_id),
         MoveOfferOutcome::UnknownArticle => no_article(asked.article_id),
@@ -125,21 +137,23 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
             message: format!(
                 "L'offre est d\u{E9}j\u{E0} sur cet article{COLON} choisis-en un autre."
             ),
-            data: on_the_field(ARTICLE_ID),
+            data: on_the_field(field),
         },
         MoveOfferOutcome::PreferredOfferWithOthers => ErrorDto::PreferredOfferWithOthers {
             message: format!(
                 "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres{COLON} retiens-en d'abord une autre."
             ),
-            data: on_the_field(IS_PREFERRED),
+            data: on_the_field(field),
         },
         MoveOfferOutcome::VariantRequired => ErrorDto::InvalidInput {
             message: format!("L'article a des variantes{COLON} choisis-en une."),
             data: InvalidInput {
-                field: VARIANT_ID.to_string(),
+                field: field.to_string(),
                 reason: None,
             },
         },
+        // An unknown object is said by its kind alone, as every command says it: the form
+        // knows the field of `unknown_variant` is `variantId`.
         MoveOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant {
             message: "Cette variante n'est pas une variante de l'article.".to_string(),
         },
@@ -149,7 +163,7 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
                 conversion_lacking(from, to)
             ),
             data: PackNotConverting {
-                field: ARTICLE_ID.to_string(),
+                field: field.to_string(),
                 offer_id: asked.offer_id.to_string(),
                 from: dimension_key(from),
                 to: dimension_key(to),

@@ -1174,10 +1174,20 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
     let egg = set
         .article(json!({ "name": "\u{152}uf exemple", "type": "ingredient", "unit": "piece" }))
         .await;
+    let sugar = set
+        .article(json!({ "name": "Sucre exemple", "type": "ingredient", "unit": "gram" }))
+        .await;
+    comptoir_lib::commands::create_variants_inner(
+        &set.purchasing.ports().await,
+        sugar,
+        arguments(json!({ "firstName": "Blanc", "name": "Roux" })),
+    )
+    .await
+    .expect("the variants");
     let unknown = id_of(UNKNOWN);
     let cases = [
         (
-            (offer_id::BEURRE_GROSSISTE, article_id::BEURRE),
+            (offer_id::BEURRE_GROSSISTE, article_id::BEURRE, None),
             json!({
                 "kind": "same_article",
                 "message": "L'offre est d\u{E9}j\u{E0} sur cet article\u{202F}: choisis-en un autre.",
@@ -1185,7 +1195,7 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
             }),
         ),
         (
-            (offer_id::BEURRE_LAITERIE, beurre_doux),
+            (offer_id::BEURRE_LAITERIE, beurre_doux, None),
             json!({
                 "kind": "preferred_offer_with_others",
                 "message": "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres\u{202F}: retiens-en d'abord une autre.",
@@ -1193,7 +1203,7 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
             }),
         ),
         (
-            (offer_id::BEURRE_GROSSISTE, egg),
+            (offer_id::BEURRE_GROSSISTE, egg, None),
             json!({
                 "kind": "pack_does_not_convert",
                 "message": "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article\u{202F}: il lui manque le poids d'une pi\u{E8}ce.",
@@ -1206,14 +1216,29 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
             }),
         ),
         (
-            (offer_id::BEURRE_GROSSISTE, unknown),
+            (offer_id::BEURRE_GROSSISTE, sugar, None),
+            json!({
+                "kind": "invalid_input",
+                "message": "L'article a des variantes\u{202F}: choisis-en une.",
+                "data": { "field": "variantId" },
+            }),
+        ),
+        (
+            (offer_id::BEURRE_GROSSISTE, sugar, Some(unknown)),
+            json!({
+                "kind": "unknown_variant",
+                "message": "Cette variante n'est pas une variante de l'article.",
+            }),
+        ),
+        (
+            (offer_id::BEURRE_GROSSISTE, unknown, None),
             json!({
                 "kind": "unknown_article",
                 "message": format!("Aucun article n'a l'identifiant {UNKNOWN}."),
             }),
         ),
         (
-            (unknown, beurre_doux),
+            (unknown, beurre_doux, None),
             json!({
                 "kind": "unknown_offer",
                 "message": format!("Aucune offre n'a l'identifiant {UNKNOWN}."),
@@ -1222,9 +1247,9 @@ async fn cpt_15_11_ac2_a_move_the_domain_refuses_is_refused_previewed_and_sent_w
     ];
     let entries_before = set.entries().await;
 
-    for ((offer, article), refusal) in cases {
-        let previewed = set.move_previewed(offer, article).await;
-        let sent = set.moved(offer, article).await;
+    for ((offer, article, variant), refusal) in cases {
+        let previewed = set.move_previewed_to(offer, article, variant).await;
+        let sent = set.moved_to(offer, article, variant).await;
         assert_eq!(
             (
                 json_of(previewed.expect_err("refused")),

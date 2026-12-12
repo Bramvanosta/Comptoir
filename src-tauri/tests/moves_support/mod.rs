@@ -154,10 +154,20 @@ impl MovesOnSqlite {
         offer_id: Uuid,
         article_id: Uuid,
     ) -> Result<OfferWithItsUnitPrice, ErrorDto> {
+        self.moved_to(offer_id, article_id, None).await
+    }
+
+    /// The offer moved to the article, and to its variant when one is given.
+    pub async fn moved_to(
+        &self,
+        offer_id: Uuid,
+        article_id: Uuid,
+        variant_id: Option<Uuid>,
+    ) -> Result<OfferWithItsUnitPrice, ErrorDto> {
         let asked = OfferMoveAsked {
             offer_id,
             article_id,
-            variant_id: None,
+            variant_id,
         };
         move_offer_inner(&self.purchasing.ports().await, asked).await
     }
@@ -167,13 +177,23 @@ impl MovesOnSqlite {
         offer_id: Uuid,
         article_id: Uuid,
     ) -> Result<ShownOfferMove, ErrorDto> {
+        self.move_previewed_to(offer_id, article_id, None).await
+    }
+
+    /// The move of the offer to the article, and to its variant when one is given, previewed.
+    pub async fn move_previewed_to(
+        &self,
+        offer_id: Uuid,
+        article_id: Uuid,
+        variant_id: Option<Uuid>,
+    ) -> Result<ShownOfferMove, ErrorDto> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let asked = OfferMoveAsked {
             offer_id,
             article_id,
-            variant_id: None,
+            variant_id,
         };
         preview_offer_move_inner(&ports, purchasing.uses_reading, asked, Labour::Included).await
     }
