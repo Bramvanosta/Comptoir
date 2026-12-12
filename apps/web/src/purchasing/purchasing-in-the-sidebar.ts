@@ -8,8 +8,12 @@ import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
 import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 
-/** The sub-entries of Achats: its two screens. */
-export const PurchasingSubEntry = { Articles: "articles", Suppliers: "suppliers" } as const;
+/** The sub-entries of Achats: its three screens. */
+export const PurchasingSubEntry = {
+  Articles: "articles",
+  Suppliers: "suppliers",
+  Report: "report",
+} as const;
 export type PurchasingSubEntry = (typeof PurchasingSubEntry)[keyof typeof PurchasingSubEntry];
 
 // What the core writes of a count of nothing: the sidebar then shows none, as Prune A draws a
@@ -19,7 +23,10 @@ const NONE = "0";
 /** A count as the sidebar shows it: none for nothing. */
 const countOf = (shown: string) => (shown === NONE ? {} : { count: shown });
 
-/** The sub-entries of Achats, Articles then Fournisseurs, with their counts as the core writes them. */
+/**
+ * The sub-entries of Achats, Articles then Fournisseurs, with their counts as the core writes them,
+ * then Rapport, without a count.
+ */
 function subEntriesOf(
   purchasing: PurchasingInTheSidebar,
   labels: Readonly<Record<PurchasingSubEntry, string>>,
@@ -37,6 +44,7 @@ function subEntriesOf(
       href: Path.Suppliers,
       ...countOf(purchasing.suppliersShown),
     },
+    { id: PurchasingSubEntry.Report, label: labels.report, href: Path.SupplierReport },
   ];
 }
 
@@ -52,6 +60,7 @@ export function usePurchasingInTheSidebar(
   const { t } = useTranslation();
   const articles = t("purchasing.tabs.articles");
   const suppliers = t("purchasing.tabs.suppliers");
+  const report = t("purchasing.tabs.report");
   const sidebar = useAskedListing(() => desktopApi.readSidebar(), {
     skip: !isAsked,
     atOnce: counted,
@@ -63,10 +72,10 @@ export function usePurchasingInTheSidebar(
         ? undefined
         : {
             area: Area.Purchasing,
-            subEntries: subEntriesOf(purchasing, { articles, suppliers }),
+            subEntries: subEntriesOf(purchasing, { articles, suppliers, report }),
             current,
           },
-    [purchasing, articles, suppliers, current],
+    [purchasing, articles, suppliers, report, current],
   );
   useSubEntriesInTheSidebar(given);
 }

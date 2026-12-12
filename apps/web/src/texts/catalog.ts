@@ -880,6 +880,33 @@ export const catalog = {
     tabs: {
       articles: "Articles",
       suppliers: "Fournisseurs",
+      report: "Rapport",
+    },
+    // The supplier report (CPT-15.3): every figure, day and sentence is the core's, but for the
+    // titles of the screen, its sections and its columns.
+    report: {
+      title: "Rapport fournisseur",
+      since: "Depuis",
+      sinceNamed: "Depuis {{day}}",
+      search: "Chercher un article",
+      loadFailed: "Le rapport n'a pas pu être chargé.",
+      bought: {
+        title: "Ce qui s'achète chez chaque fournisseur",
+        supplier: "Fournisseur",
+        preferredOffers: "Offres retenues",
+        otherOffers: "Autres offres",
+        changedPrices: "Prix changés",
+        latestPrice: "Dernier prix",
+      },
+      cheaperElsewhere: "Moins cher ailleurs",
+      changed: {
+        title: "Prix changés",
+        article: "Article",
+        supplier: "Fournisseur",
+        price: "Prix",
+        change: "Écart",
+        recipes: "Recettes",
+      },
     },
     suppliers: {
       title: "Fournisseurs",

@@ -55,6 +55,8 @@ export const Screen = {
   DesktopRecipes: { name: "desktop-recipes", path: Path.Home },
   ArticlesList: { name: "articles-list", path: Path.Purchasing },
   SuppliersList: { name: "suppliers-list", path: Path.Suppliers },
+  // The supplier report (CPT-15.3).
+  SupplierReport: { name: "supplier-report", path: Path.SupplierReport },
   // The page of an article: a test opens it at the path of its article.
   ArticleOffers: { name: "article-offers", path: Path.Article },
   // The prices of the preferred offer, on the page of its article (CPT-06.8).

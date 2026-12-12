@@ -4,6 +4,7 @@ import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
+import { SupplierReportScreen } from "../purchasing/supplier-report-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
@@ -43,6 +44,8 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
+  // The supplier report, its content alone.
+  { path: Path.SupplierReport, area: Area.Purchasing, element: <SupplierReportScreen /> },
   // The entries of Rentabilité: Canaux, its content alone; Établissement and Appareils, each its
   // content and its inspector.
   { path: Path.Channels, area: Area.Profitability, element: <ChannelsScreen /> },
