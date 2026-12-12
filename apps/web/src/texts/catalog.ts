@@ -910,6 +910,7 @@ export const catalog = {
       // The page of one supplier in the report (CPT-15.12).
       supplier: {
         loadFailed: "Les achats de ce fournisseur n'ont pas pu être chargés.",
+        untitled: "Un fournisseur",
         change: "Modifier",
         bought: {
           title: "Ce qui s'achète ici",

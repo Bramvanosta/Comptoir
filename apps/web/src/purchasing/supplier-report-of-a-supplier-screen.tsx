@@ -217,10 +217,17 @@ export function SupplierReportOfASupplierScreen(): ReactElement {
       onRetry={asked.readAgain}
     />
   ) : null;
+  // Until the core answers, or when it does not, the page has no supplier to be titled with: its
+  // toolbar shows no title, and its heading is read to assistive technology alone.
   if (purchases === undefined) {
     return (
       <>
-        <ScreenToolbar title={t("purchasing.report.title")} isReachedFromAList />
+        <ScreenToolbar
+          title={
+            <span className="visually-hidden">{t("purchasing.report.supplier.untitled")}</span>
+          }
+          isReachedFromAList
+        />
         {failure}
       </>
     );

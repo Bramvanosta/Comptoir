@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { answerCommand } from "../testing/command-answers.ts";
+import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
   answerThePurchases,
   EMBALLAGES,
@@ -100,6 +100,36 @@ test("CPT-15.12 AC1: the row of Laiterie exemple opens its page with its subtitl
   await expect(rowOf(page, "Laiterie exemple")).toHaveAttribute("aria-current", "true");
   await expect(suppliersOf(page).and(page.locator("[aria-current]"))).toHaveCount(1);
   await checkScreen(page);
+});
+
+test("CPT-15.12 AC1: a supplier whose purchases the core does not answer leaves the page untitled, says it, and asks again on Réessayer", async ({
+  page,
+}) => {
+  answerTheSupplierReport(page);
+  failCommand(page, {
+    command: "readPurchasesOfSupplier",
+    arguments: [LAITERIE, "2026-09-01"],
+    refusal: { kind: "database", message: "An example of a message." },
+  });
+  await openScreen(page, { screen: Screen.SupplierReport, state: "supplier-failed" });
+  await rowOf(page, "Laiterie exemple").click();
+
+  await expect(mainOf(page).getByRole("alert")).toHaveText(
+    "Les achats de ce fournisseur n'ont pas pu être chargés.",
+  );
+  // No title shown; the heading is read to assistive technology alone.
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Un fournisseur");
+  await expect(mainOf(page).locator(".ui-toolbar h1 > span")).toHaveClass("visually-hidden");
+  await expect(toolbarOf(page).getByRole("button", { name: "Précédent" })).toBeEnabled();
+  await expect(subEntry(page, "Rapport")).toHaveAttribute("aria-current", "page");
+  await checkScreen(page);
+
+  answerThePurchases(page, [
+    { supplierId: LAITERIE, since: "2026-09-01", answer: LAITERIE_SINCE_SEPTEMBER },
+  ]);
+  await mainOf(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Laiterie exemple");
+  await expect(mainOf(page).getByRole("alert")).toHaveCount(0);
 });
 
 test("CPT-15.12 AC2: Ce qui s'achète ici reads 2 offres, the butter with its pack, its price and its change since the day, and the milk inchangé, muted", async ({
