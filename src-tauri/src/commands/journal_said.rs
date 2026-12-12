@@ -7,9 +7,9 @@
 
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
-    Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day, shown_amount,
-    shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
-    shown_with_its_noun,
+    Amount, BEFORE_A_COLON, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day,
+    shown_amount, shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity,
+    shown_quantity_value, shown_with_its_noun,
 };
 use comptoir_profitability::{
     APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
@@ -34,7 +34,6 @@ const UNNAMED: &str = "sans nom";
 // What joins the parts of a detail. French puts a narrow space that never breaks before a colon
 // and inside quotation marks.
 const BETWEEN_FIELDS: &str = ", ";
-const BEFORE_A_COLON: &str = "\u{202F}:";
 const BECOMES: &str = "devient";
 const NOTHING: &str = "rien";
 

@@ -8,7 +8,9 @@
 
 use std::fmt::Display;
 
-use comptoir_kernel::{Dimension, Refusal, listed_in_french, shown_amount_per_reference_unit};
+use comptoir_kernel::{
+    BEFORE_A_COLON, Dimension, Refusal, listed_in_french, shown_amount_per_reference_unit,
+};
 use comptoir_profitability::{
     ApplianceReading, FullCostCause, FullCostTotal, OfferToCost, PricesToChange,
     RecipeAtAnotherPrice,
@@ -43,9 +45,6 @@ const IS_PREFERRED: &str = "isPreferred";
 const KEPT_ARTICLE_ID: &str = "keptArticleId";
 const MERGED_ARTICLE_ID: &str = "mergedArticleId";
 const PREFERRED_OFFER_ID: &str = "preferredOfferId";
-
-/// French puts a narrow space that never breaks before a colon.
-const COLON: &str = "\u{202F}:";
 
 /// What the value of a recipe whose material misses no article once the offer moved says.
 const NOW_COSTED: &str = "a maintenant un co\u{FB}t";
@@ -134,18 +133,18 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
         MoveOfferOutcome::UnknownArticle => no_article(asked.article_id),
         MoveOfferOutcome::SameArticle => ErrorDto::SameArticle {
             message: format!(
-                "L'offre est d\u{E9}j\u{E0} sur cet article{COLON} choisis-en un autre."
+                "L'offre est d\u{E9}j\u{E0} sur cet article{BEFORE_A_COLON} choisis-en un autre."
             ),
             data: on_the_field(field),
         },
         MoveOfferOutcome::PreferredOfferWithOthers => ErrorDto::PreferredOfferWithOthers {
             message: format!(
-                "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres{COLON} retiens-en d'abord une autre."
+                "L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant que son article ou sa variante a d'autres offres{BEFORE_A_COLON} retiens-en d'abord une autre."
             ),
             data: on_the_field(field),
         },
         MoveOfferOutcome::VariantRequired => ErrorDto::InvalidInput {
-            message: format!("L'article a des variantes{COLON} choisis-en une."),
+            message: format!("L'article a des variantes{BEFORE_A_COLON} choisis-en une."),
             data: InvalidInput {
                 field: field.to_string(),
                 reason: None,
@@ -158,7 +157,7 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
         },
         MoveOfferOutcome::PackDoesNotConvert { from, to } => ErrorDto::PackDoesNotConvert {
             message: format!(
-                "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{COLON} il lui manque {}.",
+                "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{BEFORE_A_COLON} il lui manque {}.",
                 conversion_lacking(from, to)
             ),
             data: PackNotConverting {
@@ -172,7 +171,7 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
             let data = uses_of_an_article(&uses, &[]);
             ErrorDto::OfferPinned {
                 message: format!(
-                    "Cette offre ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant qu'une recette est calcul\u{E9}e \u{E0} son prix{COLON} {}.",
+                    "Cette offre ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e tant qu'une recette est calcul\u{E9}e \u{E0} son prix{BEFORE_A_COLON} {}.",
                     data.uses_shown
                 ),
                 data,
@@ -441,13 +440,13 @@ fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAske
         },
         MergeArticlesOutcome::SameArticle => ErrorDto::SameArticle {
             message: format!(
-                "C'est le m\u{EA}me article{COLON} choisis-en un autre \u{E0} garder."
+                "C'est le m\u{EA}me article{BEFORE_A_COLON} choisis-en un autre \u{E0} garder."
             ),
             data: on_the_field(field),
         },
         MergeArticlesOutcome::ArticlesOfDifferentTypes => ErrorDto::ArticlesOfDifferentTypes {
             message: format!(
-                "Les deux articles ne sont pas du m\u{EA}me type{COLON} garde un article du m\u{EA}me type."
+                "Les deux articles ne sont pas du m\u{EA}me type{BEFORE_A_COLON} garde un article du m\u{EA}me type."
             ),
             data: on_the_field(field),
         },
@@ -460,7 +459,7 @@ fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAske
             };
             ErrorDto::ArticleWithVariants {
                 message: format!(
-                    "{article} a des variantes{COLON} un article qui en a ne se fusionne pas."
+                    "{article} a des variantes{BEFORE_A_COLON} un article qui en a ne se fusionne pas."
                 ),
                 data: on_the_field(field),
             }
@@ -468,7 +467,7 @@ fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAske
         MergeArticlesOutcome::PackDoesNotConvert { offer_id, from, to } => {
             ErrorDto::PackDoesNotConvert {
                 message: format!(
-                    "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{COLON} il lui manque {}.",
+                    "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} il lui manque {}.",
                     conversion_lacking(from, to)
                 ),
                 data: PackNotConverting {
@@ -492,7 +491,7 @@ fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAske
             };
             ErrorDto::ArticleOnAChannel {
                 message: format!(
-                    "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur {noun} {}{COLON} retire-le d'abord {from_them}.",
+                    "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur {noun} {}{BEFORE_A_COLON} retire-le d'abord {from_them}.",
                     named.channels_shown
                 ),
                 data: ChannelsOfAField::on(field, named),
@@ -589,11 +588,11 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
     let holding_both_said = match holding_both.len() {
         0 => None,
         1 => Some(format!(
-            "La recette {} contient les deux articles{COLON} elle gardera deux lignes de {kept}.",
+            "La recette {} contient les deux articles{BEFORE_A_COLON} elle gardera deux lignes de {kept}.",
             listed_in_french(&holding_both)
         )),
         _ => Some(format!(
-            "Les recettes {} contiennent les deux articles{COLON} elles garderont deux lignes de {kept}.",
+            "Les recettes {} contiennent les deux articles{BEFORE_A_COLON} elles garderont deux lignes de {kept}.",
             listed_in_french(&holding_both)
         )),
     };
@@ -602,7 +601,7 @@ fn merge_shown(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownArticleMerg
         merged_article_id: merge.merged.id().to_string(),
         title: format!("Fusionner {merged}"),
         text: format!(
-            "{merged} dispara\u{EE}t{COLON} ses recettes et ses offres passent \u{E0} l'article que tu gardes."
+            "{merged} dispara\u{EE}t{BEFORE_A_COLON} ses recettes et ses offres passent \u{E0} l'article que tu gardes."
         ),
         changes,
         offers_moved,

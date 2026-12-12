@@ -9,6 +9,7 @@ use crate::domain::offer::{
     ArticleOffers, Offer, OfferDefinitionOutcome, OfferField, OfferId, OfferReplacement,
     OffersToWrite,
 };
+use crate::domain::variant::Variant;
 
 /// The kind of object an offer is in the change journal.
 pub const OFFER_OBJECT_KIND: &str = "offer";
@@ -118,17 +119,17 @@ pub async fn offers_and_variants_for_change_of<S, E>(
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
 {
-    let found = article_with_its_offers_for_change(stores, article_id).await?;
-    Ok(found.map(|(_, offers)| offers))
+    let found = article_for_change_with_its_offers(stores, article_id).await?;
+    Ok(found.map(|(_, offers, variants)| ArticleOffers::with_variants(offers, variants)))
 }
 
-/// An article read for a change, with its offers and its variants read as
-/// `offers_and_variants_for_change_of` reads them: what an offer moved to it is judged by, its
-/// unit and its conversions among it. Nothing when no article has the identifier.
-pub async fn article_with_its_offers_for_change<S, E>(
+/// An article read for a change first, then its offers and its variants: what a change of its
+/// offers or of its variants reads, and what a move and a merge read of each article they are
+/// about. Nothing when no article has the identifier.
+pub async fn article_for_change_with_its_offers<S, E>(
     stores: &mut S,
     article_id: ArticleId,
-) -> Result<Option<(Article, ArticleOffers)>, E>
+) -> Result<Option<(Article, Vec<Offer>, Vec<Variant>)>, E>
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
 {
@@ -137,10 +138,7 @@ where
     };
     let offers = stores.list_offers_of_article(article_id).await?;
     let variants = stores.list_variants_of_article(article_id).await?;
-    Ok(Some((
-        article,
-        ArticleOffers::with_variants(offers, variants),
-    )))
+    Ok(Some((article, offers, variants)))
 }
 
 /// The offers of the article an offer belongs to, read as `offers_for_change_of` reads them: the

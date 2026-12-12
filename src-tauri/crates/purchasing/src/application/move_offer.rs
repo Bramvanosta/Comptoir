@@ -6,7 +6,9 @@ use comptoir_kernel::{Dimension, Refusal, said_used_by};
 use super::article_ports::{ArticleRepository, ArticleUse, ArticleUses};
 use super::article_writes::{said_uses, unknown_article_message};
 use super::offer_ports::OfferRepository;
-use super::offer_writes::{unknown_offer_message, write_with_their_entries};
+use super::offer_writes::{
+    article_for_change_with_its_offers, unknown_offer_message, write_with_their_entries,
+};
 use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::{
     ArticleOffers, Offer, OfferField, OfferId, OfferMoveOutcome, OfferMoving,
@@ -174,12 +176,8 @@ async fn article_of_a_move<S, E>(stores: &mut S, id: ArticleId) -> Result<Option
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
 {
-    let Some(article) = stores.find_article_for_change(id).await? else {
-        return Ok(None);
-    };
-    let offers = stores.list_offers_of_article(id).await?;
-    let variants = stores.list_variants_of_article(id).await?;
-    Ok(Some(ArticleOfAMove {
+    let found = article_for_change_with_its_offers(stores, id).await?;
+    Ok(found.map(|(article, offers, variants)| ArticleOfAMove {
         article,
         offers,
         variants,

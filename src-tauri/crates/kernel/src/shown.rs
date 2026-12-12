@@ -22,6 +22,9 @@ use crate::unit_price::UnitPrice;
 /// The words French writes before an amount that misses something: it is at least that amount.
 pub const AT_LEAST: &str = "au moins";
 
+/// A colon as French writes it, after a narrow space that never breaks: `Retenue : oui`.
+pub const BEFORE_A_COLON: &str = "\u{202F}:";
+
 const DECIMAL_BASE: u32 = 10;
 const CENTS: u32 = 2;
 const CENTS_IN_A_EURO: u32 = 100;
