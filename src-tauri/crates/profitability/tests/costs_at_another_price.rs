@@ -9,10 +9,10 @@ use comptoir_example_data::{example_data, offer_id, recipe_id};
 use comptoir_kernel::{Unit, UnitPrice, shown_percent};
 use comptoir_profitability::testing::a_venue;
 use comptoir_profitability::{
-    ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsToCompare, Labour,
-    MarginAtAnotherPrice, MarginChange, NoUnitPriceReason, OfferAtAnotherPrice, OfferId,
-    PricesToChange, Product, RecipeId, SalesToCost, SideOfThePricesGiven,
-    articles_at_another_price, costs_at_another_price, recipes_reaching,
+    ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome,
+    CostsToCompare, Labour, MarginAtAnotherPrice, MarginChange, NoUnitPriceReason,
+    OfferAtAnotherPrice, OfferId, PricesToChange, Product, RecipeId, SalesToCost,
+    SideOfThePricesGiven, articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
 
 use support::channel_cost_cases::{
@@ -444,5 +444,32 @@ fn an_offer_moved_onto_a_variant_prices_it_and_its_article_which_converts_as_the
             &gained.conversions
         ),
         (&moved.price, &moved.price, &vec![a_piece])
+    );
+}
+
+/// CPT-15.11: an offer moved to an article the articles to cost do not hold is refused as
+/// `UnknownArticle`, naming it.
+#[test]
+fn an_offer_moved_to_an_article_not_given_is_refused_as_unknown() {
+    let (from, to, offer) = (id(0x91), id(0x92), id(0x93));
+    let leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Beurre exemple")
+        .priced_at(per_kg(890))
+        .with_offer(offer, Ok(per_kg(890)))
+        .build();
+    let prices = PricesToChange::OfferMoved {
+        offer: leaving.offers[0].clone(),
+        to: ArticleId::from(to),
+    };
+
+    let refused = articles_at_another_price(&[leaving], &prices).expect_err("refused");
+
+    assert_eq!(
+        (refused.outcome, refused.message),
+        (
+            CostsAtAnotherPriceOutcome::UnknownArticle,
+            comptoir_profitability::unknown_article_to_cost_message(ArticleId::from(to)),
+        )
     );
 }

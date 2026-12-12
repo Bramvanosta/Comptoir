@@ -2506,6 +2506,11 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
     let merge_previewed_read = as_json(
         preview_article_merge_inner(&shell.purchasing.ports().await, merge_of(&butter)).await,
     );
+    let same_merge_previewed =
+        invoke(address, "preview_article_merge", &merge_asked(&butter_82)).await;
+    let same_merge_previewed_read = as_json(
+        preview_article_merge_inner(&shell.purchasing.ports().await, merge_of(&butter_82)).await,
+    );
     let same_merged = invoke(address, "merge_articles", &merge_asked(&butter_82)).await;
     let same_merged_read =
         as_json(merge_articles_inner(&shell.purchasing.ports().await, merge_of(&butter_82)).await);
@@ -2520,12 +2525,27 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
     assert_eq!(moved.json(), offers_read["offers"][0]);
     assert_eq!(merge_previewed.json(), merge_previewed_read);
     assert_eq!(merged.json(), merge_previewed_read);
-    let refusals = [&same_previewed, &same_moved, &same_merged].map(|answer| answer.status);
-    assert_eq!(refusals, [422; 3]);
+    let refusals = [
+        &same_previewed,
+        &same_moved,
+        &same_merge_previewed,
+        &same_merged,
+    ]
+    .map(|answer| (answer.status, answer.json()["kind"].clone()));
+    let same_article = (422, json!("same_article"));
+    assert_eq!(refusals, [(); 4].map(|()| same_article.clone()));
     assert_eq!(
-        [same_previewed.json(), same_moved.json(), same_merged.json()],
-        [same_previewed_read, same_moved_read, same_merged_read]
+        [
+            same_previewed.json(),
+            same_moved.json(),
+            same_merge_previewed.json(),
+            same_merged.json()
+        ],
+        [
+            same_previewed_read,
+            same_moved_read,
+            same_merge_previewed_read,
+            same_merged_read
+        ]
     );
-    assert_eq!(same_moved.json()["kind"], "same_article");
-    assert_eq!(same_merged.json()["kind"], "same_article");
 }
