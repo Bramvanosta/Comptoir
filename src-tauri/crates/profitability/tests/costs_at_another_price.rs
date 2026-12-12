@@ -10,7 +10,8 @@ use comptoir_kernel::{Unit, UnitPrice, shown_percent};
 use comptoir_profitability::testing::a_venue;
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsToCompare, Labour,
-    MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, OfferId, PricesToChange, Product,
+    MarginAtAnotherPrice, MarginChange, NoUnitPriceReason, OfferAtAnotherPrice, OfferId,
+    PricesToChange, Product,
     RecipeId, SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
     recipes_reaching,
 };
@@ -342,4 +343,46 @@ fn an_offer_preferred_nowhere_at_another_price_changes_its_offer_alone() {
         Ok(per_kg(100)),
         "what a line pinned on it costs"
     );
+}
+
+/// CPT-15.11: an offer moved to an article without offers, its preferred offer there, prices it;
+/// the article it leaves, of which it was the only offer, has none left.
+#[test]
+fn an_offer_moved_prices_the_article_it_goes_to_and_leaves_the_one_it_leaves_without_it() {
+    let (from, to, offer) = (id(0x71), id(0x72), id(0x73));
+    let price = per_kg(890);
+    let mut leaving = an_article_to_cost()
+        .with_id(from)
+        .named("Beurre exemple")
+        .priced_at(price.clone())
+        .with_offer(offer, Ok(price))
+        .build();
+    leaving.offers[0].is_preferred = true;
+    let gaining = an_article_to_cost()
+        .with_id(to)
+        .named("Beurre doux")
+        .not_priced(NoUnitPriceReason::NoOffer)
+        .build();
+    let mut moved = leaving.offers[0].clone();
+    moved.price = Ok(per_kg(445));
+    let prices = PricesToChange::OfferMoved {
+        offer: moved.clone(),
+        to: ArticleId::from(to),
+    };
+
+    let at_another_price = articles_at_another_price(&[leaving, gaining], &prices)
+        .unwrap_or_else(|refusal| panic!("{refusal:?}"));
+
+    let [left, gained] = at_another_price.articles.as_slice() else {
+        panic!("two articles");
+    };
+    assert_eq!(left.price, Err(NoUnitPriceReason::NoOffer));
+    assert_eq!(left.offers, []);
+    assert_eq!(gained.price, Ok(per_kg(445)));
+    assert_eq!(gained.offers, [moved]);
+    assert_eq!(
+        at_another_price.changed,
+        [ArticleId::from(from), ArticleId::from(to)]
+    );
+    assert_eq!(at_another_price.side, SideOfThePricesGiven::After);
 }

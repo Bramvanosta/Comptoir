@@ -14,7 +14,9 @@ use super::channel_full_cost::channel_full_costs_of;
 use super::full_cost::{FullCost, FullCostTotal, SettingsToCost, full_costs_of};
 use super::labour_cost::Labour;
 use super::margin::{Margin, MarginState, margins_of};
-use super::material_cost::{ArticleToCost, ComponentToCost, CostFault, OfferToCost, RecipeToCost};
+use super::material_cost::{
+    ArticleToCost, ComponentToCost, CostFault, NoUnitPriceReason, OfferToCost, RecipeToCost,
+};
 use super::sale::{ArticleToSell, Product, Sale};
 use super::venue::Venue;
 use super::{ArticleId, OfferId, RecipeId};
@@ -44,6 +46,13 @@ pub enum PricesToChange {
         offers: Vec<OfferAtAnotherPrice>,
         side: SideOfThePricesGiven,
     },
+    /// An offer moved to another article, after today's prices: it leaves its article, which loses
+    /// its price, or the price of its variant, where the offer was the preferred one; on the
+    /// article it goes to it is the offer given, priced there as Purchasing prices it in that
+    /// article's unit, and gives its price to that article, or to its variant, where it is the
+    /// preferred one there. Purchasing decides which (`preview_offer_move`), and the app crate,
+    /// which composes the two contexts, says it here.
+    OfferMoved { offer: OfferToCost, to: ArticleId },
 }
 
 /// Which side of the change the prices given are, today's prices being the other one.
@@ -61,6 +70,8 @@ pub enum SideOfThePricesGiven {
 pub enum CostsAtAnotherPriceOutcome {
     /// `unknown_offer`: no offer of an article has the identifier.
     UnknownOffer,
+    /// `unknown_article`: no article has the identifier an offer is moved to.
+    UnknownArticle,
     /// `no_venue`: a recipe costed is sold, and the station has no venue yet, so whether VAT
     /// applies is not known.
     NoVenue,
@@ -69,6 +80,11 @@ pub enum CostsAtAnotherPriceOutcome {
 /// The message of the refusal of an offer no article has.
 pub fn unknown_offer_to_cost_message(id: OfferId) -> String {
     format!("no offer of an article has the identifier {id}")
+}
+
+/// The message of the refusal of an article no article to cost has.
+pub fn unknown_article_to_cost_message(id: ArticleId) -> String {
+    format!("no article has the identifier {id}")
 }
 
 /// The articles to cost at another price, the articles whose prices changed, each once, in the
@@ -92,7 +108,9 @@ pub fn articles_at_another_price(
     let mut at_another_price = articles.to_vec();
     let mut changed = Vec::new();
     let side = match prices {
-        PricesToChange::OfferMadePreferred { .. } => SideOfThePricesGiven::After,
+        PricesToChange::OfferMadePreferred { .. } | PricesToChange::OfferMoved { .. } => {
+            SideOfThePricesGiven::After
+        }
         PricesToChange::OffersAtAnotherPrice { side, .. } => *side,
     };
     match prices {
@@ -111,6 +129,22 @@ pub fn articles_at_another_price(
                 if !changed.contains(&article.id) {
                     changed.push(article.id);
                 }
+            }
+        }
+        PricesToChange::OfferMoved { offer, to } => {
+            let from = article_of(&mut at_another_price, offer.id)?;
+            left_by(from, offer.id);
+            changed.push(from.id);
+            let to = at_another_price
+                .iter_mut()
+                .find(|article| article.id == *to)
+                .ok_or_else(|| Refusal {
+                    outcome: CostsAtAnotherPriceOutcome::UnknownArticle,
+                    message: unknown_article_to_cost_message(*to),
+                })?;
+            joined_by(to, offer);
+            if !changed.contains(&to.id) {
+                changed.push(to.id);
             }
         }
     }
@@ -133,6 +167,45 @@ fn article_of(
             outcome: CostsAtAnotherPriceOutcome::UnknownOffer,
             message: unknown_offer_to_cost_message(offer_id),
         })
+}
+
+/// The article an offer leaves, without it: without a price where it was the preferred offer of
+/// the article, or of its variant.
+fn left_by(article: &mut ArticleToCost, offer_id: OfferId) {
+    let Some(place) = article.offers.iter().position(|offer| offer.id == offer_id) else {
+        return;
+    };
+    let left = article.offers.remove(place);
+    if left.is_preferred {
+        article.price = Err(NoUnitPriceReason::NoOffer);
+        article.priced_on = None;
+    }
+    if let Some(variant) = left
+        .variant_id
+        .filter(|_| left.is_preferred_in_variant)
+        .and_then(|id| article.variants.iter_mut().find(|variant| variant.id == id))
+    {
+        variant.price = Err(NoUnitPriceReason::NoOffer);
+        variant.priced_on = None;
+    }
+}
+
+/// The article an offer goes to, with it: priced at it where it is the preferred offer there, of
+/// the article or of its variant.
+fn joined_by(article: &mut ArticleToCost, offer: &OfferToCost) {
+    article.offers.push(offer.clone());
+    if offer.is_preferred {
+        article.price = offer.price.clone();
+        article.priced_on = offer.priced_on;
+    }
+    if let Some(variant) = offer
+        .variant_id
+        .filter(|_| offer.is_preferred_in_variant)
+        .and_then(|id| article.variants.iter_mut().find(|variant| variant.id == id))
+    {
+        variant.price = offer.price.clone();
+        variant.priced_on = offer.priced_on;
+    }
 }
 
 /// The article with the offer made preferred priced at it: its variant always when it has one, and

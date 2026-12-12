@@ -11,12 +11,12 @@ use crate::{
     Article, ArticleAddition, ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading,
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
-    EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle,
-    OfferOfSupplier, OfferReading, OfferRepository, PreferredOfferOfArticle, PurchasePrice,
+    EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
+    OfferOfArticle, OfferOfSupplier, OfferToMove, OfferReading, OfferRepository, PreferredOfferOfArticle, PurchasePrice,
     PurchasePriceAddition, PurchasePriceFault, PurchasePriceId, PurchasePriceReading,
     PurchasePriceRepository, RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading,
     SupplierReplacement, SupplierRepository, SupplierUses, Variant, VariantId, current_price_among,
-    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge,
+    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -988,5 +988,27 @@ impl ArticleMergeReading for InMemoryArticleMergeReading {
         let mut stores = self.unit.stores();
         let ports = (&self.uses, &self.sales);
         read_articles_to_merge(&mut stores, ports, merged_id, kept_id).await
+    }
+}
+
+/// What a move of an offer is judged by, read outside any unit as the app crate composes it: the
+/// stores read from one copy of those of the unit, with the pins a test tells, as a move reads them
+/// in its unit (`read_offer_to_move`).
+#[derive(Clone)]
+pub struct InMemoryOfferMoveReading {
+    pub unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    pub pins: InMemoryArticleUses,
+}
+
+impl OfferMoveReading for InMemoryOfferMoveReading {
+    type Error = InMemoryFailure;
+
+    async fn offer_to_move(
+        &self,
+        offer_id: OfferId,
+        article_id: ArticleId,
+    ) -> Result<OfferToMove, InMemoryFailure> {
+        let mut stores = self.unit.stores();
+        read_offer_to_move(&mut stores, &self.pins, offer_id, article_id).await
     }
 }
