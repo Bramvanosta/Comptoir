@@ -1123,6 +1123,7 @@ async fn cpt_15_11_ac6_the_preview_of_the_move_says_beurre_doux_retains_the_cart
                 },
             ],
             "becomesPreferred": true,
+            "preferredKeptOfferId": offer_id::BEURRE_LAITERIE,
             "recipesCompleted": [],
         })
     );

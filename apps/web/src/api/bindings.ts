@@ -3209,7 +3209,8 @@ export type ShownOfferComparison = {
  *  whether it becomes its preferred offer, the article it leaves and its preferred offer kept, then
  *  each recipe of the article that gains it whose material, missing an article today, misses none
  *  once moved. `becomesPreferred` says whether the offer is the preferred offer of the article it
- *  goes to once moved.
+ *  goes to once moved, `preferredKeptOfferId` the preferred offer the article it leaves keeps,
+ *  `null` when it is left without offers.
  */
 export type ShownOfferMove = {
 	offerId: string,
@@ -3219,6 +3220,7 @@ export type ShownOfferMove = {
 	note: string,
 	changes: ShownChange[],
 	becomesPreferred: boolean,
+	preferredKeptOfferId: string | null,
 	recipesCompleted: Named[],
 };
 

@@ -382,6 +382,10 @@ where
         ),
         changes,
         becomes_preferred: moving.offer.is_preferred(),
+        preferred_kept_offer_id: moving
+            .preferred_kept
+            .as_ref()
+            .map(|offer| offer.id().to_string()),
         recipes_completed: completed
             .iter()
             .map(|recipe| Named {

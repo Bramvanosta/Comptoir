@@ -432,7 +432,7 @@ fn cpt_15_11_ac4_the_bindings_carry_the_move_of_an_offer_and_the_merge_of_two_ar
         "previewOfferMove: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<ShownOfferMove, ErrorDto>(__TAURI_INVOKE(\"preview_offer_move\", { offerId, articleId, variantId }, options))",
         "previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE(\"preview_article_merge\", { keptArticleId, mergedArticleId, preferredOfferId }, options))",
         "mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE(\"merge_articles\", { keptArticleId, mergedArticleId, preferredOfferId }, options))",
-        "export type ShownOfferMove = {\n\tofferId: string,\n\tarticleId: string,\n\ttitle: string,\n\ttext: string,\n\tnote: string,\n\tchanges: ShownChange[],\n\tbecomesPreferred: boolean,\n\trecipesCompleted: Named[],\n};",
+        "export type ShownOfferMove = {\n\tofferId: string,\n\tarticleId: string,\n\ttitle: string,\n\ttext: string,\n\tnote: string,\n\tchanges: ShownChange[],\n\tbecomesPreferred: boolean,\n\tpreferredKeptOfferId: string | null,\n\trecipesCompleted: Named[],\n};",
         "\tofferId: string,\n\tshown: string,\n};",
         "\tchanges: ShownChange[],\n\toffersMoved: OfferMovedShown[],\n\tpreferredOfferId: string | null,\n\trecipesFollowing: Named[],\n\trecipesHoldingBoth: Named[],\n\tholdingBothSaid: string | null,\n};",
         "{ kind: \"same_article\"; message: string; data: RefusedField }",

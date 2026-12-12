@@ -386,7 +386,6 @@ fn the_preview_of_a_move_answers_what_the_move_does_and_writes_nothing() {
         previewed.preferred_kept.map(|offer| offer.id()),
         Some(the_plaque())
     );
-    assert_eq!(previewed.preferred_there, None);
     let moved = given.moving(the_carton(), beurre_doux());
     assert_eq!(Ok(previewed.offer), moved);
 }

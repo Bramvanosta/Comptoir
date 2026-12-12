@@ -104,15 +104,13 @@ pub struct OfferToMove {
 
 /// What a move of an offer does: the offer as it is kept on the article it goes to, preferred
 /// there or not; the article it leaves and the article it goes to, as they were; the preferred
-/// offer the article it leaves keeps, none when it is left without offers; and the preferred offer
-/// the article it goes to had, none when it had none.
+/// offer the article it leaves keeps, none when it is left without offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfferMove {
     pub offer: Offer,
     pub from: Article,
     pub to: Article,
     pub preferred_kept: Option<Offer>,
-    pub preferred_there: Option<Offer>,
 }
 
 /// What a move of an offer is judged by, read outside any write unit at one time, so that a
@@ -267,7 +265,6 @@ fn judged(
         .iter()
         .find(|offer| offer.id() != offer_id && offer.is_preferred())
         .cloned();
-    let preferred_there = to.offers.iter().find(|offer| offer.is_preferred()).cloned();
     let here = ArticleOffers::with_variants(from.offers, from.variants);
     let there = ArticleOffers::with_variants(to.offers, to.variants);
     let moving = here
@@ -292,7 +289,6 @@ fn judged(
         from: from.article,
         to: to.article,
         preferred_kept,
-        preferred_there,
     };
     Ok((moving, answer))
 }

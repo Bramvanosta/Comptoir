@@ -53,6 +53,7 @@ describe("the commands of the move of an offer", () => {
     expectTypeOf<ShownOfferMove["changes"][number]>().toEqualTypeOf<ShownChange>();
     expectTypeOf<ShownChange["detail"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownOfferMove["becomesPreferred"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ShownOfferMove["preferredKeptOfferId"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownOfferMove["recipesCompleted"][number]>().toEqualTypeOf<Named>();
     expectTypeOf<Failure<typeof commands.previewOfferMove>>().toEqualTypeOf<ErrorDto>();
   });
