@@ -1,5 +1,9 @@
 use std::future::Future;
 
+use comptoir_kernel::Refusal;
+
+use super::write_unit::{Entries, Outcome};
+use crate::domain::undo::{UndoOutcome, undo_refused};
 use crate::domain::write::WriteId;
 use crate::domain::write_to_undo::{OwnedBy, WriteToUndo};
 
@@ -18,4 +22,23 @@ pub trait WriteToUndoReading {
         write: WriteId,
         owned: &[OwnedBy],
     ) -> impl Future<Output = Result<Option<WriteToUndo>, Self::Error>>;
+}
+
+/// The end of the work of an undo, refused `nothing_to_undo` when it would commit without having
+/// recorded an entry: a later write that took away what it would write back leaves it nothing to
+/// write, and an undo that writes nothing does not say it undid. A refusal, or an undo of the
+/// unit, is given as it is; `refused` turns the refusal of the undo into the outcome of the use
+/// case.
+pub fn unless_it_wrote_nothing<T, O>(
+    entries: &Entries,
+    done: Outcome<Result<T, Refusal<O>>>,
+    refused: impl FnOnce(Refusal<UndoOutcome>) -> Refusal<O>,
+) -> Outcome<Result<T, Refusal<O>>> {
+    match done {
+        Outcome::Commit(Ok(_)) if entries.is_empty() => Outcome::Undo(Err(refused(undo_refused(
+            UndoOutcome::NothingToUndo,
+            "the undo writes nothing: what the write did is gone or as it was already",
+        )))),
+        done => done,
+    }
 }

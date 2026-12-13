@@ -96,7 +96,8 @@ write of an identifier and the later writes about its objects, each whole, an en
 about an object the write created when it names it as its owner by a field of `OwnedBy` (a price
 by `offerId`, a variant by `articleId`); `WriteToUndo::undoable` nets out each later write with
 its undo, and refuses `changed_since` naming the latest later write still in effect (`LaterChange`),
-`not_undoable` for a write of the system, `nothing_to_undo` for a write undone. Purchasing undoes
+`not_undoable` for a write of the system, `nothing_to_undo` for a write undone; an undo that would
+record no entry is refused `nothing_to_undo` too (`unless_it_wrote_nothing`, on `Entries::is_empty`). Purchasing undoes
 its writes with `undo_purchasing_write`: a deletion as `undo_deletion` does, otherwise each entry
 the latest first, what it created deleted and what it changed changed back through the rules of
 each use case, then the offers of each article checked against its variants; a move, a merge and

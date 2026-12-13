@@ -21,7 +21,7 @@ pub use application::list_changes::{
     list_actors, list_changes,
 };
 pub use application::write_reading::WriteReading;
-pub use application::write_to_undo_reading::WriteToUndoReading;
+pub use application::write_to_undo_reading::{WriteToUndoReading, unless_it_wrote_nothing};
 pub use application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
 pub use domain::actor::{Actor, ActorKind};
 pub use domain::actor_key::{ActorKey, ActorKeyOutcome};

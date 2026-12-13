@@ -210,6 +210,11 @@ impl Entries {
         self.undoes = Some(undone);
     }
 
+    /// Whether the work has recorded no entry yet.
+    pub fn is_empty(&self) -> bool {
+        self.made.is_empty()
+    }
+
     /// The entries recorded, in order, each in the write of the lead, or of the first when the work
     /// named none, or the refusal of the first that could not be made.
     pub fn into_entries(self) -> Result<Vec<ChangeEntry>, Refusal<EntryOutcome>> {

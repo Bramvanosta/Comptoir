@@ -1,6 +1,7 @@
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
     ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, undo_refused,
+    unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use serde_json::Value;
@@ -161,7 +162,8 @@ where
         actor: &actor,
     };
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        undo_with_their_entries(stores, entries, &through, write).await
+        let done = undo_with_their_entries(stores, entries, &through, write).await?;
+        Ok(unless_it_wrote_nothing(entries, done, refused))
     };
     ports.writes.run(&actor, work).await
 }
