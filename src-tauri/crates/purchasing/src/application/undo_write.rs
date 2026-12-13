@@ -72,7 +72,7 @@ pub enum UndoPurchasingWriteOutcome {
     OffersOfTheArticle(OfferVariantOutcome),
     /// The offers a move or a merge moved are refused their way back to the article they were
     /// on, by the rules of a move (CPT-16.18): an article left with offers and no preferred one,
-    /// a pack that no longer converts, a recipe pinned on one of them since.
+    /// or with two, a pack that no longer converts.
     OfferNotMoved(MoveOfferOutcome),
 }
 

@@ -126,7 +126,7 @@ the `OwnedBy` of the three contexts (`PURCHASING_OWNED`, `RECIPES_OWNED`, `PROFI
 a component pinned on an offer the write moved, cuts its entries into runs of one context in their
 order and has each context undo its runs the latest first (`undo_purchasing_entries`,
 `undo_recipes_entries`, `undo_profitability_entries`, each the work of its context's undo without
-the reading of the write), then checks the pins of the offers it moved. A move or a merge takes its
+the reading of the write). A move or a merge takes its
 offers back as they were through `ArticleOffers::taken_back`, a merge's article restored first and
 its components pointed back by their identifiers (`RecipeRepository::point_component_at_article`).
 In tests, `InMemoryJournal` is the journal an

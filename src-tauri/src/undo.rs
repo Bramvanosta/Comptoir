@@ -9,8 +9,8 @@
 //! context reads the store of another: they meet here, through the ports the app crate gives them.
 
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeEntry, Entries, Outcome, OwnedBy, UndoOutcome, UnitOfADeletion,
-    WriteFailure, WriteId, WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
+    Actor, ChangeEntry, Entries, Outcome, OwnedBy, UndoOutcome, UnitOfADeletion, WriteFailure,
+    WriteId, WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
@@ -18,15 +18,13 @@ use comptoir_profitability::{
     undo_profitability_entries,
 };
 use comptoir_purchasing::{
-    ArticleUse, MoveOfferOutcome, OFFER_OBJECT_KIND, OfferRepository, PURCHASING_KINDS,
-    PURCHASING_OWNED, UndoPurchasingWriteOutcome, undo_purchasing_entries,
+    PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome, undo_purchasing_entries,
 };
 use comptoir_recipes::{
-    COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, RecipeRepository, UndoRecipesWriteOutcome,
+    COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome,
     undo_recipes_entries,
 };
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
-use uuid::Uuid;
 
 use crate::purchasing::{SqliteFailure, WhatUsesAnArticle};
 use crate::recipes::{IngredientsOfPurchasing, RecipesAndPurchasing};
@@ -39,8 +37,7 @@ pub enum UndoWriteOutcome {
     /// The undo is refused: `changed_since`, `not_undoable`, `nothing_to_undo`, and the refusals
     /// of the undo of a deletion (`name_taken`, `gone`, `place_taken`, `unreadable`).
     Undo(UndoOutcome),
-    /// Purchasing refuses its part: an article in use, an offer that would not go back, a recipe
-    /// pinned since on an offer a move or a merge moved (`OfferNotMoved` of `offer_pinned`).
+    /// Purchasing refuses its part: an article in use, an offer that would not go back.
     Purchasing(UndoPurchasingWriteOutcome),
     /// Recipes refuses its part: a recipe another holds, a recipe sold, a change refused.
     Recipes(UndoRecipesWriteOutcome),
@@ -111,9 +108,8 @@ fn context_of(entry: &ChangeEntry) -> Option<Context> {
 /// of a draft before the articles it created, the sales of a copy before the copy. A merge, whose
 /// deletion of the article merged is its last entry, brings that article back first under its
 /// identifier, then every component it pointed at the article kept names it again, then its
-/// offers go back to it, its preferred offer and the kept article's as they were. Once every
-/// context undid its part, each offer the write moved holds no pin of a component that names
-/// another article. The first refusal of a context refuses the whole, which writes nothing; an
+/// offers go back to it, its preferred offer and the kept article's as they were. The first
+/// refusal of a context refuses the whole, which writes nothing; an
 /// undo that would record no entry is refused `nothing_to_undo`.
 pub async fn undo_write(
     unit: &SqliteWriteUnit,
@@ -162,7 +158,7 @@ fn part<O>(
 }
 
 /// The work of the unit: reads the write and whether it undoes, then has each context undo its
-/// runs of entries, the latest first, then checks the pins of the offers it moved.
+/// runs of entries, the latest first.
 async fn undone_across(
     stores: &mut SqliteStores,
     entries: &mut Entries,
@@ -241,58 +237,5 @@ async fn undone_across(
             return Ok(Outcome::Undo(refusal));
         }
     }
-    pins_of_the_offers_moved(stores, &written).await
-}
-
-/// Once every context undid its part, each offer whose article the write changed holds no pin of
-/// a component that names another article, as a move refuses (`offer_pinned`): the recipes of
-/// those components are named, each once.
-async fn pins_of_the_offers_moved(
-    stores: &mut SqliteStores,
-    written: &[ChangeEntry],
-) -> Result<Outcome<Undone>, SqliteFailure> {
-    let moved = written.iter().filter(|entry| {
-        entry.object_kind() == OFFER_OBJECT_KIND
-            && entry.action() == ChangeAction::Changed
-            && entry
-                .fields()
-                .iter()
-                .any(|field| field.name() == "articleId")
-    });
-    let mut pinned: Vec<ArticleUse> = Vec::new();
-    for entry in moved {
-        let Ok(id) = Uuid::parse_str(entry.object_id()) else {
-            continue;
-        };
-        let Some(offer) = stores.find_offer_for_change(id.into()).await? else {
-            continue;
-        };
-        let article = Uuid::from(offer.article_id());
-        for recipe in stores.recipes_pinned_on_offer(id.into()).await? {
-            let Some(held) = stores.find_recipe_for_change(recipe.id).await? else {
-                continue;
-            };
-            let elsewhere = held.components().iter().any(|component| {
-                component.offer_id().map(Uuid::from) == Some(id)
-                    && component.article_id().map(Uuid::from) != Some(article)
-            });
-            let used = ArticleUse::Recipe {
-                id: Uuid::from(recipe.id).into(),
-                name: recipe.name,
-            };
-            if elsewhere && !pinned.contains(&used) {
-                pinned.push(used);
-            }
-        }
-    }
-    if pinned.is_empty() {
-        return Ok(Outcome::Commit(Ok(())));
-    }
-    let message = "a recipe is pinned on an offer the write moved, which would name an offer of another article: the offer cannot go back";
-    Ok(Outcome::Undo(Err(Refusal {
-        outcome: UndoWriteOutcome::Purchasing(UndoPurchasingWriteOutcome::OfferNotMoved(
-            MoveOfferOutcome::OfferPinned { uses: pinned },
-        )),
-        message: message.to_string(),
-    })))
+    Ok(Outcome::Commit(Ok(())))
 }
