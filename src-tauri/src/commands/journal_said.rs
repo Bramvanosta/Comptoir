@@ -365,7 +365,7 @@ fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::FixedCharge => ("charge fixe", "charges fixes"),
         JournalSaid::FixedChargeAmount => ("montant", "montants"),
         JournalSaid::TargetHourlyRate => ("taux horaire cible", "taux horaires cibles"),
-        JournalSaid::ProductionHours => ("horaire de production", "horaires de production"),
+        JournalSaid::ProductionHours => ("heures de production", "heures de production"),
         JournalSaid::Appliance => ("appareil", "appareils"),
         JournalSaid::KwhPrice => ("prix du kWh", "prix du kWh"),
         JournalSaid::Channel => ("canal", "canaux"),
