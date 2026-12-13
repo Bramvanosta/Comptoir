@@ -7,8 +7,9 @@
 //! or preview that move,
 //! that merge an article into another and preview that merge, that add, correct, remove and read
 //! the prices of an offer, that read the unit prices of the articles today at the venue, and that
-//! read the supplier report since a day and the purchases of one supplier, each write with its
-//! entries in the change journal, and the ports they read and write through.
+//! read the supplier report since a day and the purchases of one supplier, and that undo a write
+//! from the change journal, each write with its entries in the change journal, and the ports they
+//! read and write through.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -149,6 +150,10 @@ pub use application::supplier_writes::SUPPLIER_OBJECT_KIND;
 pub use application::undo_deletion::{
     DeletedPurchasingObject, UndoPurchasingDeletionPorts, UndoPurchasingDeletionRequest,
     undo_purchasing_deletion,
+};
+pub use application::undo_write::{
+    UndoPurchasingWriteOutcome, UndoPurchasingWritePorts, UndoPurchasingWriteRequest,
+    undo_purchasing_write,
 };
 pub use application::variant_writes::VARIANT_OBJECT_KIND;
 pub use domain::article::{

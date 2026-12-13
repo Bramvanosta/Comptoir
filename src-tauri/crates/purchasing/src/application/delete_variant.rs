@@ -60,7 +60,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-async fn delete_with_its_entry<S, E, A>(
+pub(super) async fn delete_with_its_entry<S, E, A>(
     stores: &mut S,
     entries: &mut Entries,
     uses: &A,

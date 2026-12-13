@@ -800,6 +800,15 @@ Claude's calls, 2026-12-13, for CPT-16.19, taken by the lead on the review of it
 - A searched page asks no more statements than a page without a search, and a number that does not grow with the journal: two, the values that name every entry of the journal read in one statement, then the page of the writes found, named from that read, where a page without a search asks the page and one per level of names (three for a page of recipes). Asking as many as a plain page would need the names folded in SQL, which the SQLite of the application cannot do. The first statement reads the whole journal, 0.3 s for 200,000 entries.
 - A search follows the rule of the ticket's scope: a write comes when one of its entries names an object, at that entry, by a name that holds the text. An object named by the article searched is found too: a component of a recipe made of it, a variant of it, a sale of it, a packaging made of it. On the example data, "beurre" gives the article Beurre doux 82 %, its offers, its prices and the components of the recipes made of it.
 
+### The undo of a write
+
+Claude's calls, 2026-12-13, for CPT-16.1; Bram can reverse each.
+
+- When several later writes changed the objects of a write, `changed_since` names the latest of them, the one to undo first ("Annule d'abord ce changement-là"), with the first object of its entries that the write is about.
+- A write undone, whose undo is not undone, has nothing left to undo (`nothing_to_undo`): it comes back by the undo of its undo ("Rétablir le changement"). Once that undo is undone, the write is changed since by it, and undoing it again goes through that last undo.
+- The undo of a change takes back the value each field had before; an article goes back through the rules of its change, so that it does not become packaging while a recipe uses it as an ingredient, nor change what a channel sells; a supplier, an offer, a variant and a price are written back as they were, a supplier or a variant refused when another has its name since.
+- A write of Purchasing that moved an offer to another article, alone or in a merge, and a write that holds an object of another context, are refused as `not_undoable` by the undo of Purchasing: their undo goes back through the rules of the move and across the contexts (CPT-16.18).
+
 ### A day typed in French
 
 Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.

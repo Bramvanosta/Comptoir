@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
-use comptoir_journal::{ChangeAction, Entries, FieldChange, ObjectChange};
+use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
+use comptoir_journal::{
+    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, UnitOfADeletion, WriteId,
+    WriteToUndo, WriteToUndoReading,
+};
 use comptoir_kernel::{CalendarDay, Name, Quantity, Ratio, Unit};
 use serde_json::json;
 use uuid::Uuid;
@@ -40,6 +43,8 @@ pub struct InMemoryPurchasing {
     /// Whether these stores answer they neither replaced nor removed any purchase price, as stores
     /// at fault would.
     write_nothing_of_purchase_prices: bool,
+    /// The journal of the unit, read inside a unit by the undo of a deletion and of a write.
+    journal: InMemoryJournal,
 }
 
 impl InMemoryPurchasing {
@@ -76,6 +81,13 @@ impl InMemoryPurchasing {
     /// These stores with the component of a recipe kept: its article is among them.
     pub fn holding_component(mut self, component: ComponentOfRecipe) -> Self {
         self.components.push(component);
+        self
+    }
+
+    /// These stores, reading the journal of the unit composed on it (`InMemoryWriteUnit::on`),
+    /// as the undo of a deletion and of a write read it inside a unit.
+    pub fn reading(mut self, journal: InMemoryJournal) -> Self {
+        self.journal = journal;
         self
     }
 
@@ -166,6 +178,33 @@ impl InMemoryPurchasing {
 
     fn writes_nothing_of(&self, offer_id: OfferId) -> bool {
         self.offers_written_nothing_of.contains(&offer_id)
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl DeletionReading for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn unit_of_the_deletion_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<UnitOfADeletion>, InMemoryFailure> {
+        self.journal
+            .unit_of_the_deletion_of(object_kind, object_id)
+            .await
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl WriteToUndoReading for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn write_to_undo(
+        &mut self,
+        write: WriteId,
+    ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
+        self.journal.write_to_undo(write).await
     }
 }
 

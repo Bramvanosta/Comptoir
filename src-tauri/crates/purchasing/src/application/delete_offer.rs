@@ -70,7 +70,7 @@ where
 /// The work of the unit: reads the offers of the article of the offer for a change, and removes its
 /// prices then the offer, each with its entry, unless the offers of the article refuse it or a
 /// recipe is costed at it.
-async fn delete_with_its_entry<S, E, A>(
+pub(super) async fn delete_with_its_entry<S, E, A>(
     stores: &mut S,
     entries: &mut Entries,
     uses: &A,
