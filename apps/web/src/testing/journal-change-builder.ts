@@ -64,9 +64,9 @@ export function aShownChange(): ShownChangeBuilder {
 }
 
 class ShownChangeBuilder {
-  #change: ShownJournalChange = {
+  /** The change without its write, which `build` names by its entry. */
+  #change: Omit<ShownJournalChange, "write"> = {
     id: "00000000-0000-4000-8000-00000000c001",
-    write: "00000000-0000-4000-8000-00000000c001",
     happenedAt: "2026-12-02T16:45:00.000Z",
     time: "17:45",
     actor: aPersonActor(THIS_STATION, "Ce poste"),
