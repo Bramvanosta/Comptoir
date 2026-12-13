@@ -365,7 +365,11 @@ fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::FixedCharge => ("charge fixe", "charges fixes"),
         JournalSaid::FixedChargeAmount => ("montant", "montants"),
         JournalSaid::TargetHourlyRate => ("taux horaire cible", "taux horaires cibles"),
-        JournalSaid::ProductionHours => ("heures de production", "heures de production"),
+        // The glossary's term kept, the noun counted is the entry typed, as "non saisi" says it.
+        JournalSaid::ProductionHours => (
+            "saisie des heures de production",
+            "saisies des heures de production",
+        ),
         JournalSaid::Appliance => ("appareil", "appareils"),
         JournalSaid::KwhPrice => ("prix du kWh", "prix du kWh"),
         JournalSaid::Channel => ("canal", "canaux"),
@@ -803,4 +807,23 @@ pub fn detail_shown(
     } else {
         format!("{detail}.")
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::others_shown;
+
+    /// Production hours are counted by the entry typed, the glossary's term kept: one, then two.
+    #[test]
+    fn counts_production_hours_by_the_entry_typed() {
+        let counted = |count: u64| others_shown(&[("production-hours".to_string(), count)]);
+
+        assert_eq!(
+            (counted(1), counted(2)),
+            (
+                Some("1 saisie des heures de production.".to_string()),
+                Some("2 saisies des heures de production.".to_string()),
+            )
+        );
+    }
 }
