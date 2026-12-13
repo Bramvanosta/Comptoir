@@ -309,8 +309,9 @@ pub trait RecipeRepository {
 
     /// Points the component of this identifier at the article `to`, and nothing else: every other
     /// field of it is kept, as `point_components_at_article` keeps them. What the undo of a merge
-    /// asks, in its unit, for each component the merge pointed (CPT-16.18). False when no
-    /// component has the identifier. On a database it fails when `to` is not kept, as the foreign
+    /// asks, in its unit, for each component the merge pointed (CPT-16.18). Only a component of
+    /// an article is pointed: false when no component has the identifier, or when it nests a
+    /// recipe, which is left as it is. On a database it fails when `to` is not kept, as the foreign
     /// key of the table refuses it.
     fn point_component_at_article(
         &mut self,

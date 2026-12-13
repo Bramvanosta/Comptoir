@@ -1229,7 +1229,8 @@ pub async fn points_the_components_of_an_article_at_another_every_other_field_ke
     assert_eq!(none, []);
 
     // CPT-16.18: one component pointed back by its identifier, the others as they are, every
-    // other field of it kept; an identifier no component has points none.
+    // other field of it kept; an identifier no component has points none, nor a component that
+    // nests a recipe.
     let pointed_back = in_a_unit(&harness, async |stores: &mut H::Stores| {
         let one = stores
             .point_component_at_article(component_id(90, 1), flour)
@@ -1237,10 +1238,20 @@ pub async fn points_the_components_of_an_article_at_another_every_other_field_ke
         let unknown = stores
             .point_component_at_article(component_id(90, 9), flour)
             .await?;
-        Ok((one, unknown))
+        let nesting = stores
+            .point_component_at_article(component_id(90, 5), flour)
+            .await?;
+        Ok((one, unknown, nesting))
     })
     .await;
-    assert_eq!(pointed_back, (true, false));
+    assert_eq!(pointed_back, (true, false, false));
+    assert_eq!(
+        article_of(find(&harness, shortbread.id()).await),
+        [
+            (component_id(90, 4), Some(kept.id)),
+            (component_id(90, 5), None)
+        ]
+    );
     let tart_back = find(&harness, tart.id()).await;
     assert_eq!(
         article_of(tart_back.clone()),
