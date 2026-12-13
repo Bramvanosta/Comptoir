@@ -1001,6 +1001,11 @@ async fn cpt_16_9_ac2_an_undo_is_named_as_the_change_it_undoes() {
     assert_eq!(undo["namesShown"]["supplier"], "Laiterie exemple");
     assert_eq!(undo["undoes"], write.to_string());
     assert_eq!(undo["undoneBy"], serde_json::Value::Null);
+    // Its detail, by the core: the price it took away, as the change it undoes said it.
+    assert_eq!(
+        undo["detailShown"],
+        "Laiterie exemple\u{202F}: 9,70\u{A0}\u{20AC}, \u{E0} partir du 30 nov. 2026."
+    );
     assert_eq!(undone["actor"]["nameShown"], undo_support::ASSISTANT);
     assert_eq!(undone["undoneBy"], undo["write"]);
 }

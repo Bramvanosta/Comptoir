@@ -77,6 +77,15 @@ describe("a change of the venue and its settings", () => {
     ]);
   });
 
+  it("CPT-16.9 AC2: an undo says it undid a change of its object, whatever its action", () => {
+    const undo = aShownChange()
+      .saying("purchasePrice", "deleted", { article: "Beurre doux 82 %" })
+      .undoing("5f0c2a4e-0000-4000-8000-000000000001")
+      .build();
+
+    expect(said(undo)).toBe("a annulé un changement de Beurre doux 82 %");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

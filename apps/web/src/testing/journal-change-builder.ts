@@ -110,6 +110,12 @@ class ShownChangeBuilder {
     return this;
   }
 
+  /** The write this one undoes, when it is an undo. */
+  undoing(write: string): this {
+    this.#change = { ...this.#change, undoes: write };
+    return this;
+  }
+
   build(): ShownJournalChange {
     return { ...this.#change, write: this.#change.id };
   }

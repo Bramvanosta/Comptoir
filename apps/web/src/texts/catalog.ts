@@ -1518,6 +1518,9 @@ export const catalog = {
       assistant: "Assistant",
       system: "Système",
     },
+    // What an undo did, after its actor's name and before the name of its object, whatever its
+    // kind and its action (CPT-16.9).
+    undid: "a annulé un changement de",
     // What an actor did, after its name and before the name of its object, by kind of object and
     // action (`said-change.ts` gives the object).
     said: {

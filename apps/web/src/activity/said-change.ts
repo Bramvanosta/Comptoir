@@ -42,8 +42,12 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   other: undefined,
 };
 
-/** What the actor did, after its name and before its object: `a créé l'article`. */
+/** What the actor did, after its name and before its object: `a créé l'article`; an undo, by
+ * its `undoes`, `a annulé un changement de` its object, whatever its action. */
 export function saidVerb(t: TFunction, change: ShownJournalChange): string {
+  if (change.undoes !== null) {
+    return t("activity.undid");
+  }
   return t(`activity.said.${change.said}.${change.action}`, { ...change.namesShown });
 }
 
