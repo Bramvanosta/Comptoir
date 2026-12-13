@@ -793,6 +793,13 @@ Claude's calls, 2026-12-13, for CPT-16.16; Bram can reverse each.
 - Each kind is counted by a noun of the glossary where it has one, with its plural (`composant`, `étape`, `offre`, `canal`, `canaux`; production hours as `saisie des heures de production`, `saisies des heures de production`, the glossary's term kept and the noun counted the entry typed, as "non saisi" says it elsewhere), otherwise by the word the screens use (`prix`, as the supplier report counts its prices, `variante`, `vente`), and `objet` for a kind the journal does not tell.
 - The mark of the next page is the recording number of the first entry of the page's last write, so a page asked after it starts with the write before; the count of a page added (`3 modifications de plus.`) counts writes.
 
+### The journal searched
+
+Claude's calls, 2026-12-13, for CPT-16.19, taken by the lead on the review of its pull request; Bram can reverse each. The ticket's criteria are amended to match in the same pull request.
+
+- A searched page asks no more statements than a page without a search, and a number that does not grow with the journal: two, the values that name every entry of the journal read in one statement, then the page of the writes found, named from that read, where a page without a search asks the page and one per level of names (three for a page of recipes). Asking as many as a plain page would need the names folded in SQL, which the SQLite of the application cannot do. The first statement reads the whole journal, 0.3 s for 200,000 entries.
+- A search follows the rule of the ticket's scope: a write comes when one of its entries names an object, at that entry, by a name that holds the text. An object named by the article searched is found too: a component of a recipe made of it, a variant of it, a sale of it, a packaging made of it. On the example data, "beurre" gives the article Beurre doux 82 %, its offers, its prices and the components of the recipes made of it.
+
 ### A day typed in French
 
 Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.
