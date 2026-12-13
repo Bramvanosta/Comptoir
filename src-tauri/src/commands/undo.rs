@@ -297,28 +297,44 @@ fn reach_said(count: usize) -> Option<String> {
     }
 }
 
-/// The offer whose being preferred an undo brings back: a write that changed only which offer of
-/// an article is preferred, the offer it stopped being preferred.
-fn preferred_again(entries: &[ListedEntry]) -> Option<Uuid> {
-    let is_preferred = |field: &FieldChange| field.name() == "isPreferred";
-    let only_preferred = entries.iter().all(|listed| {
-        listed.entry.object_kind() == OFFER_OBJECT_KIND
-            && listed.entry.action() == ChangeAction::Changed
-            && listed.entry.fields().iter().all(is_preferred)
-    });
-    if !only_preferred {
+/// The offer whose being preferred an undo brings back, and whether it is the preferred offer of
+/// its article again, else of its variant alone: a write that changed only which offer of an
+/// article, or of a variant, is preferred (`isPreferred`, `isPreferredInVariant`), the offer it
+/// stopped being preferred. The article's preference is said only when `isPreferred` changed.
+fn preferred_again(entries: &[ListedEntry]) -> Option<(Uuid, bool)> {
+    const OF_THE_ARTICLE: &str = "isPreferred";
+    const IN_THE_VARIANT: &str = "isPreferredInVariant";
+    let is_a_preference =
+        |field: &FieldChange| [OF_THE_ARTICLE, IN_THE_VARIANT].contains(&field.name());
+    let only_preferences = !entries.is_empty()
+        && entries.iter().all(|listed| {
+            listed.entry.object_kind() == OFFER_OBJECT_KIND
+                && listed.entry.action() == ChangeAction::Changed
+                && listed.entry.fields().iter().all(is_a_preference)
+        });
+    if !only_preferences {
         return None;
     }
-    entries.iter().find_map(|listed| {
-        let field = listed
+    let of_the_article = entries.iter().any(|listed| {
+        listed
             .entry
             .fields()
             .iter()
-            .find(|field| is_preferred(field))?;
-        (field.before().and_then(serde_json::Value::as_bool) == Some(true))
-            .then(|| Uuid::parse_str(listed.entry.object_id()).ok())
-            .flatten()
-    })
+            .any(|field| field.name() == OF_THE_ARTICLE)
+    });
+    let wanted = if of_the_article {
+        OF_THE_ARTICLE
+    } else {
+        IN_THE_VARIANT
+    };
+    let before = entries.iter().find(|listed| {
+        listed.entry.fields().iter().any(|field| {
+            field.name() == wanted
+                && field.before().and_then(serde_json::Value::as_bool) == Some(true)
+        })
+    })?;
+    let offer = Uuid::parse_str(before.entry.object_id()).ok()?;
+    Some((offer, of_the_article))
 }
 
 /// What an undo of one price of one offer brings back, said, and the value the inspector shows
@@ -513,10 +529,10 @@ where
                 object.values = vec![value];
             }
         }
-    } else if let Some(offer) = preferred_again(&listed.entries) {
+    } else if let Some((offer, of_the_article)) = preferred_again(&listed.entries) {
         to_change = Some(PricesToChange::OfferMadePreferred {
             offer_id: offer.into(),
-            of_the_article: true,
+            of_the_article,
         });
     }
     // Costed only when the prices after the undo can be said: an offer left without a unit price
@@ -640,5 +656,95 @@ pub mod tauri_commands {
     ) -> Result<(), ErrorDto> {
         let purchasing = purchasing.ports().await;
         super::undo_write_inner(purchasing.unit, purchasing.actor, write).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::DateTime;
+    use comptoir_journal::{
+        Actor, ChangeAction, ChangeEntry, FieldChange, ListedEntry, ObjectChange, StationId,
+    };
+    use serde_json::json;
+    use uuid::Uuid;
+
+    use super::preferred_again;
+
+    /// An example entry of an offer whose preferences changed, each field before and after.
+    fn changed(id: u128, fields: &[(&str, bool, bool)]) -> ListedEntry {
+        let fields = fields
+            .iter()
+            .map(|(name, before, after)| FieldChange::changed(name, json!(before), json!(after)))
+            .collect();
+        let entry = ChangeEntry::of(
+            Uuid::from_u128(0xe000 + id),
+            &Actor::Person,
+            StationId::new(Uuid::from_u128(0x5)),
+            DateTime::UNIX_EPOCH,
+            ObjectChange {
+                object_kind: "offer".to_string(),
+                object_id: Uuid::from_u128(id).to_string(),
+                action: ChangeAction::Changed,
+                fields,
+            },
+        )
+        .expect("an example entry");
+        ListedEntry {
+            recording_number: i64::try_from(id).expect("a small number"),
+            entry,
+            object_names: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_preferred_offer_of_an_article_comes_back_as_the_articles() {
+        let entries = [
+            changed(1, &[("isPreferred", true, false)]),
+            changed(2, &[("isPreferred", false, true)]),
+        ];
+
+        assert_eq!(preferred_again(&entries), Some((Uuid::from_u128(1), true)));
+    }
+
+    #[test]
+    fn the_preferred_offer_of_a_variant_alone_comes_back_as_the_variants() {
+        let entries = [
+            changed(3, &[("isPreferredInVariant", true, false)]),
+            changed(4, &[("isPreferredInVariant", false, true)]),
+        ];
+
+        assert_eq!(preferred_again(&entries), Some((Uuid::from_u128(3), false)));
+    }
+
+    #[test]
+    fn a_choice_of_the_article_and_of_its_variant_comes_back_as_the_articles() {
+        let entries = [
+            changed(
+                5,
+                &[
+                    ("isPreferred", true, false),
+                    ("isPreferredInVariant", true, false),
+                ],
+            ),
+            changed(
+                6,
+                &[
+                    ("isPreferred", false, true),
+                    ("isPreferredInVariant", false, true),
+                ],
+            ),
+        ];
+
+        assert_eq!(preferred_again(&entries), Some((Uuid::from_u128(5), true)));
+    }
+
+    #[test]
+    fn a_write_that_changed_more_than_preferences_is_not_a_choice() {
+        let entries = [changed(
+            7,
+            &[("isPreferred", true, false), ("note", false, true)],
+        )];
+
+        assert_eq!(preferred_again(&entries), None);
     }
 }
