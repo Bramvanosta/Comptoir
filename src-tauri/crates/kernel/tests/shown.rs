@@ -14,7 +14,7 @@ use comptoir_kernel::{
     shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes, shown_month,
     shown_month_of_the_year, shown_number, shown_per_reference_unit, shown_percent,
     shown_percentage, shown_quantity, shown_quantity_value, shown_reference_unit, shown_share,
-    shown_unit, shown_unit_price, shown_unit_price_amount, shown_with_its_noun,
+    shown_unit, shown_unit_price, shown_unit_price_amount, shown_weight, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -727,4 +727,26 @@ fn cpt_11_8_an_amount_of_a_bill_keeps_its_decimals_beyond_the_cent() {
             format!("{value}{BEFORE_THE_EURO}\u{20AC}")
         );
     }
+}
+
+#[test]
+fn recette_m2_4_a_weight_is_written_in_grams_under_a_kilogram_and_in_kilograms_from_one() {
+    let grams = |value| shown_weight(&Quantity::of(value, Unit::Gram));
+
+    assert_eq!(grams(exact(250, 1)), "250 g");
+    assert_eq!(grams(exact(1, 3)), "0,333 g");
+    assert_eq!(grams(exact(9_999_994, 10_000)), "999,999 g");
+    // 999,9996 g is written 1 000 g as grams: the kilogram is written instead.
+    assert_eq!(grams(exact(9_999_996, 10_000)), "1 kg");
+    assert_eq!(grams(exact(1_000, 1)), "1 kg");
+    assert_eq!(grams(exact(1_240, 1)), "1,24 kg");
+    assert_eq!(grams(exact(12_345_678, 1)), format!("12{GROUPS}345,678 kg"));
+    assert_eq!(
+        shown_weight(&Quantity::of(exact(3, 4), Unit::Kilogram)),
+        "750 g"
+    );
+    assert_eq!(
+        shown_weight(&Quantity::of(exact(2, 1), Unit::Piece)),
+        "2 pi\u{E8}ces"
+    );
 }

@@ -10,6 +10,9 @@ use comptoir_kernel::{Amount, CalendarDay, Conversion, Dimension, Quantity, Unit
 use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
+use super::ingredients_weight::{
+    IngredientsWeight, converted_to, weight_of_a_nested_recipe, weight_of_an_ingredient,
+};
 use super::labour_cost::StepToCost;
 use super::sale::{Product, SaleId};
 use super::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};
@@ -92,6 +95,8 @@ pub struct IngredientToCost {
     /// The identifier of the component in its recipe.
     pub id: ComponentId,
     pub article_id: ArticleId,
+    /// The quantity in the recipe, its loss not applied: what is weighed into the bowl.
+    pub quantity: Quantity,
     /// The quantity bought, as Recipes gives it: the quantity divided by one minus the loss.
     pub quantity_bought: Quantity,
     /// The offer of the article the ingredient is pinned on, costed at its price and never at
@@ -170,6 +175,9 @@ pub struct IngredientLine {
     pub line_cost: LineCost,
     /// The day of the purchase price the line is costed at, none when it has no price.
     pub priced_on: Option<CalendarDay>,
+    /// What its quantity weighs, in grams, converted with the conversions its cost converts with;
+    /// none when it does not convert to a mass.
+    pub weight: Option<Quantity>,
 }
 
 /// The line of a nested recipe, with the material cost of that recipe, the one the costs of the
@@ -181,6 +189,9 @@ pub struct NestedRecipeLine {
     pub name: String,
     pub nested_cost: Arc<MaterialCost>,
     pub line_cost: PricedCost,
+    /// What its quantity weighs, in grams: the quantity when it is a mass, otherwise its share of
+    /// the weight of the ingredients of the nested recipe; none when that weight is not known whole.
+    pub weight: Option<Quantity>,
 }
 
 /// A line of the material cost: one per component of the recipe, in their order.
@@ -207,6 +218,14 @@ impl CostLine {
             Self::NestedRecipe(line) => line.component.on_demand,
         }
     }
+
+    /// What the component of the line weighs, in grams, or none when it is not known.
+    pub fn weight(&self) -> Option<&Quantity> {
+        match self {
+            Self::Ingredient(line) => line.weight.as_ref(),
+            Self::NestedRecipe(line) => line.weight.as_ref(),
+        }
+    }
 }
 
 /// The material cost of a recipe, exact: a screen rounds it.
@@ -221,6 +240,8 @@ pub struct MaterialCost {
     /// What the cost misses, at any depth: empty when it is complete, otherwise it is incomplete.
     /// A line on demand misses nothing of it, as it counts in no cost.
     pub missing: Vec<MissingItem>,
+    /// The total weight of its ingredients, their loss not applied, the lines on demand left out.
+    pub ingredients_weight: IngredientsWeight,
 }
 
 /// A purchase price a material cost is costed at, with its day: on a line of the recipe, or down a
@@ -410,14 +431,7 @@ pub(crate) fn cost_at(
     conversions: &[Conversion],
 ) -> LineCost {
     let (from, to) = (quantity.dimension(), unit_price.unit().dimension());
-    let converted = if from == to {
-        quantity.in_unit(unit_price.unit(), None).ok()
-    } else {
-        conversions
-            .iter()
-            .find_map(|conversion| quantity.in_unit(unit_price.unit(), Some(conversion)).ok())
-    };
-    let Some(converted) = converted else {
+    let Some(converted) = converted_to(quantity, unit_price.unit(), conversions) else {
         return Err(MissingCost::QuantityDoesNotConvert { from, to });
     };
     Ok(PricedCost {
@@ -447,6 +461,7 @@ fn ingredient_line(component: &IngredientToCost, at: PricedAt<'_>) -> Ingredient
         name: at.name,
         priced_on: at.price.is_ok().then(|| priced_on.cloned()).flatten(),
         line_cost,
+        weight: weight_of_an_ingredient(&component.quantity, at.conversions),
     }
 }
 
@@ -533,12 +548,19 @@ impl<'a> MaterialCosts<'a> {
                 .flat_map(|line| self.missing_of(&named, line))
                 .collect::<Vec<_>>(),
         );
+        let ingredients_weight = IngredientsWeight::of(
+            lines
+                .iter()
+                .filter(|line| !line.is_on_demand())
+                .map(CostLine::weight),
+        );
         let cost = Arc::new(MaterialCost {
             recipe_id: recipe.id,
             lines,
             total,
             per_unit,
             missing,
+            ingredients_weight,
         });
         self.costs.insert(recipe.id, Arc::clone(&cost));
         Ok(cost)
@@ -567,11 +589,17 @@ impl<'a> MaterialCosts<'a> {
                             nested: nested.id,
                         }
                     })?;
+                let weight = weight_of_a_nested_recipe(
+                    &component.quantity,
+                    &nested.r#yield,
+                    &nested_cost.ingredients_weight,
+                );
                 Ok(CostLine::NestedRecipe(NestedRecipeLine {
                     component: component.clone(),
                     name: nested.name.clone(),
                     nested_cost,
                     line_cost,
+                    weight,
                 }))
             }
             ComponentToCost::Ingredient(component) => {

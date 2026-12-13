@@ -27,7 +27,6 @@ export const MenuItem = {
   Profitability: "profitability",
   Activity: "activity",
   SheetOrEditing: "sheet-or-editing",
-  Labour: "labour",
 } as const;
 export type MenuItem = (typeof MenuItem)[keyof typeof MenuItem];
 

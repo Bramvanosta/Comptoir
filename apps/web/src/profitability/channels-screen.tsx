@@ -51,9 +51,10 @@ function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
  * Canaux, the first entry of Rentabilité (`Canaux`, `Rentabilite-canal-nouveau`,
  * `Rentabilite-canal-vide`, `Rentabilite-canaux-sans-tva`): its toolbar, the count of the channels,
  * the channels in a segmented control and "Nouveau canal"; the settings of the channel chosen, each
- * changed in place; and its products, with the labour switch the station keeps (Q-405, Q-1006).
+ * changed in place; and its products, with the labour the station keeps, chosen in Réglages
+ * (Q-1006).
  * Every word and figure of a cost or a margin is the core's; the products are read again once a
- * setting changed, the labour is switched, a product changed or was taken off, or the database
+ * setting changed, the labour changed in Réglages, a product changed or was taken off, or the database
  * changed. The frame puts it in a `Content`.
  */
 export function ChannelsScreen(): ReactElement {
@@ -115,7 +116,6 @@ export function ChannelsScreen(): ReactElement {
           channel={chosen}
           sold={sold}
           labour={labour}
-          onLabourChosen={(chosenLabour) => station?.chooseLabour(chosenLabour)}
           onChanged={products.readAgain}
         />
       </>

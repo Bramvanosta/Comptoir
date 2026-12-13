@@ -180,10 +180,16 @@ test("CPT-25.27 AC2: Supprimer (⌘⌫) does what « Supprimer la recette » of 
     answer: { uses: [], usesShown: "" },
   });
   answerTheRecipes(page, WITH_THE_TART);
+  const deleted = answerCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    answer: null,
+  });
 
   await chooseInTheMenu(page, MenuItem.Delete);
 
   await expect(page).toHaveURL(/\/$/u);
+  await expect.poll(() => deleted.length).toBe(1);
   await expect(page.getByRole("status").filter({ hasText: "Annuler" })).toContainText(
     "Recette supprimée",
   );
@@ -244,37 +250,14 @@ test("CPT-25.27 AC2: an article says Saisir un nouveau prix… and Supprimer app
   await expect(page.getByRole("textbox", { name: "Nouveau prix HT" })).toBeFocused();
 });
 
-test("CPT-14.8 AC4: Avec la main d'oeuvre and a channel of Marge sur le canal, chosen in Présentation, change the preferences as the button does", async ({
+test("CPT-14.8 AC4: a channel of Marge sur le canal, chosen in Présentation, changes the preferences as the pop-up does", async ({
   page,
 }) => {
   const MARKET_ID = "00000000-0000-4000-8000-000000009703";
   answerTheRecipes(page, WITH_THE_TART);
-  await openScreen(page, { screen: Screen.RecipesList, state: "menu-labour" });
-  const labourButton = page.getByRole("button", { name: "Main d'oeuvre" });
-  await expect(labourButton).toHaveAttribute("aria-pressed", "true");
-
-  // Avec la main d'oeuvre (⇧⌘L), checked while labour counts: chosen, labour is left out.
-  const leftOut = answerCommand(page, {
-    command: "chooseLabour",
-    arguments: ["left_out"],
-    answer: { labour: "left_out", channelId: null },
-  });
-  // The list is read again on each choice, as the core writes it then.
-  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: null, labour: "left_out" });
+  // The list is read again on the channel chosen, as the core writes it then.
   answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: MARKET_ID, labour: "included" });
-  await chooseInTheMenu(page, MenuItem.Labour);
-  await expect(labourButton).toHaveAttribute("aria-pressed", "false");
-  expect(leftOut).toHaveLength(1);
-
-  // Chosen again, labour counts again.
-  const included = answerCommand(page, {
-    command: "chooseLabour",
-    arguments: ["included"],
-    answer: { labour: "included", channelId: null },
-  });
-  await chooseInTheMenu(page, MenuItem.Labour);
-  await expect(labourButton).toHaveAttribute("aria-pressed", "true");
-  expect(included).toHaveLength(1);
+  await openScreen(page, { screen: Screen.RecipesList, state: "menu-channel" });
 
   // Marché under Marge sur le canal: the channel chosen, as the pop-up chooses it.
   const market = answerCommand(page, {

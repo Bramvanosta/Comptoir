@@ -459,7 +459,24 @@ fn cost_on_its_page(cost: &MaterialCost, today: &kernel::CalendarDay) -> RecipeC
             .iter()
             .map(|dated| dated_price_on_its_page(dated, today))
             .collect(),
+        ingredients_weight_shown: ingredients_weight_shown(&cost.ingredients_weight),
     }
+}
+
+/// The total weight of the ingredients of a recipe as its page writes it beside its components:
+/// the weight known, then how many components it is without (`850 g, sans 1 composant`); none when
+/// no component has a weight known.
+fn ingredients_weight_shown(weight: &profitability::IngredientsWeight) -> Option<String> {
+    let known = kernel::shown_weight(weight.known.as_ref()?);
+    let without = u64::try_from(weight.lines_without_a_weight).unwrap_or(u64::MAX);
+    Some(if without == 0 {
+        known
+    } else {
+        format!(
+            "{known}, sans {}",
+            kernel::shown_count(without, "composant", "composants")
+        )
+    })
 }
 
 /// A purchase price the cost is costed at, as its page says it, on the day it is read.

@@ -54,6 +54,7 @@ import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-clien
 import { type Sent, sent } from "../api/sent.ts";
 import { failureOf, priceRefusalOf } from "../profitability/channel-product-cells.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import type { RecipeChannelsRead } from "./recipe-channels.ts";
 
 /**
@@ -599,6 +600,7 @@ export function RecipeChannels({
           ),
         });
       },
+      undo: () => undoneOrSaid(t, { kind: "sale", id: sale.id }),
       focusWhenBack: () => openerOf(on.channelId).current?.focus(),
     });
   }

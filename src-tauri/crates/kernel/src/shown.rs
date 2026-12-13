@@ -30,6 +30,7 @@ const CENTS: u32 = 2;
 const CENTS_IN_A_EURO: u32 = 100;
 // The decimals a quantity is shown with at most: a gram of a kilogram, a millilitre of a litre.
 const QUANTITY_DECIMALS: u32 = 3;
+const GRAMS_IN_A_KILOGRAM: u32 = 1_000;
 // The decimals a percentage is shown with.
 const PERCENT_DECIMALS: u32 = 1;
 const PERCENT: u32 = 100;
@@ -380,6 +381,26 @@ pub fn shown_quantity(quantity: &Quantity) -> String {
         shown_quantity_value(quantity.value()),
         shown_unit(quantity)
     )
+}
+
+/// A weight as French writes it: in grams under a kilogram, in kilograms from one, the gram as
+/// written deciding (`250 g`, `999,999 g`, `1 kg` for 999,9996 g, `1,24 kg`). A quantity that is
+/// no mass is written as it is.
+pub fn shown_weight(weight: &Quantity) -> String {
+    let Ok(grams) = weight.in_unit(Unit::Gram, None) else {
+        return shown_quantity(weight);
+    };
+    let unit = if Rounded::of(grams.value(), QUANTITY_DECIMALS).whole()
+        >= BigInt::from(GRAMS_IN_A_KILOGRAM)
+    {
+        Unit::Kilogram
+    } else {
+        Unit::Gram
+    };
+    // Never refused: a gram and a kilogram are both a mass.
+    weight
+        .in_unit(unit, None)
+        .map_or_else(|_| shown_quantity(weight), |shown| shown_quantity(&shown))
 }
 
 /// A number of minutes, as the catalog of the interface wrote it (`activity.detail.minutes`): its

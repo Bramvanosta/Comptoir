@@ -13,6 +13,7 @@ import {
   answerCommand,
   answerCommandOnceReleased,
   answerEveryCall,
+  commandsCalledBy,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -1186,7 +1187,7 @@ test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the
   );
 });
 
-test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the heading of the components, and once its banner is closed the removal is sent and the recipe and the cost are read again", async ({
+test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the heading of the components, and sends its removal at once, the recipe and the cost read again; its banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheFullTart(page, "removed");
@@ -1197,15 +1198,16 @@ test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the 
 
   await expect(lines(page)).toHaveCount(4);
   await expect(lineOf(page, "Meringue italienne")).toHaveCount(0);
-  // The count stays the core's until the removal is sent.
-  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeFocused();
-  expect(removed).toHaveLength(0);
-
-  await page.getByRole("button", { name: "Fermer" }).click();
+  // The count is the core's, read again once it answered the removal.
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toBeFocused();
   await expect.poll(() => costs.length).toBe(1);
-  await expect(page.getByRole("heading", { level: 2, name: "Composants 4" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 4" })).toBeFocused();
   // Answered only for the line of the meringue, of the tart.
   expect(removed).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  expect(removed).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
 test("CPT-07.6 AC2, CPT-07.12: the focus goes back to the heading of the components when the banner that had it closes, before the cost is read again", async ({
@@ -1227,14 +1229,14 @@ test("CPT-07.6 AC2, CPT-07.12: the focus goes back to the heading of the compone
   costs.release();
 });
 
-test("CPT-07.6 AC2, CPT-07.12: a removal that does not reach the core brings its line back at its place, and says why where the banner was", async ({
+test("CPT-07.6 AC2, CPT-07.12: a removal that does not reach the core brings its line back at its place, closes its banner, and says why where it was", async ({
   page,
 }) => {
   await openTheFullTart(page, "removal-unreachable");
   failToReachCommand(page, { command: "removeComponent", arguments: [TART_ID, BUTTER_LINE.id] });
 
   await page.getByRole("button", { name: "Retirer Beurre doux de la recette" }).click();
-  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
 
   await expect(page.getByRole("alert").filter({ hasText: "Beurre doux" })).toHaveText(
     "Le composant «\u202fBeurre doux\u202f» n'a pas été retiré. Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.",
@@ -1806,15 +1808,15 @@ for (const [name, quantity, button, nudged] of STEPS) {
   });
 }
 
-test("Recette rc.5, entry 4: the switch before the menu of the recipe stands 8 points from it, the labour switch since CPT-14.8", async ({
+test("Recette rc.5, entry 4: the switch before the menu of the recipe stands 8 points from it, the mode switch since the labour moved to Réglages (Recette M2 1)", async ({
   page,
 }) => {
   await openTheTart(page, "menu-apart");
 
   const actions = page.locator(".ui-toolbar-actions > *");
-  await expect(actions).toHaveCount(6);
+  await expect(actions).toHaveCount(4);
 
-  expect(await roomAcross(actions.nth(4), actions.nth(5))).toBe(8);
+  expect(await roomAcross(actions.nth(2), actions.nth(3))).toBe(8);
 });
 
 test("Recette rc.5, entry 7: the loss stands against its « % de perte », the room of the field on its left", async ({
@@ -2435,4 +2437,66 @@ test("CPT-14.13 AC5: a right click on a line on demand offers its item checked, 
 
   await expect.poll(() => changes.length).toBe(1);
   await expect(milk).not.toContainText("sur demande");
+});
+
+/** The full tart, its cost holding the total weight of its ingredients as the core writes it. */
+const tartWeighing = (ingredientsWeightShown: string | null): RecipePageHeld => ({
+  ...THE_FULL_TART,
+  cost: { ...THE_FULL_TART.cost, ingredientsWeightShown },
+});
+
+const componentsHeading = (page: Page) =>
+  page.getByRole("heading", { level: 2, name: /^Composants/u });
+
+test("Recette M2 4: the heading of the components says the total weight of their ingredients on its line, pushed to its end, in the small text of the count", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "ingredients-weight", tartWeighing("1,24 kg"));
+  const heading = componentsHeading(page);
+  const count = heading.locator("small").first();
+  const weight = heading.locator(".recipe-page-heading-aside");
+
+  await expect(heading).toHaveAccessibleName("Composants 5 Poids total 1,24 kg");
+  await expect(weight).toHaveText("Poids total 1,24 kg");
+  // The small text of the count: its size, its colour, its weight and its font.
+  for (const property of ["font-size", "color", "font-weight", "font-family"]) {
+    const styleOf = (drawn: Element, name: string) =>
+      getComputedStyle(drawn).getPropertyValue(name);
+    expect(await weight.evaluate(styleOf, property)).toBe(await count.evaluate(styleOf, property));
+  }
+  const [drawnHeading, drawnCount, drawnWeight] = await Promise.all([
+    boxOf(heading),
+    boxOf(count),
+    boxOf(weight),
+  ]);
+  // On the line of the count, after it, its end against the end of the heading.
+  expect(Math.round(drawnWeight.y)).toBe(Math.round(drawnCount.y));
+  expect(drawnWeight.x).toBeGreaterThan(drawnCount.x + drawnCount.width);
+  expect(Math.round(drawnWeight.x + drawnWeight.width)).toBe(
+    Math.round(drawnHeading.x + drawnHeading.width),
+  );
+  await keepScreen(page);
+});
+
+test("Recette M2 4: a weight that leaves out components whose weight is not known says how many, as the core writes it", async ({
+  page,
+}) => {
+  await openTheFullTart(
+    page,
+    "ingredients-weight-without",
+    tartWeighing("850 g, sans 2 composants"),
+  );
+
+  await expect(componentsHeading(page).locator(".recipe-page-heading-aside")).toHaveText(
+    "Poids total 850 g, sans 2 composants",
+  );
+});
+
+test("Recette M2 4: without a weight known, the heading of the components says none", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "ingredients-weight-none", tartWeighing(null));
+
+  await expect(componentsHeading(page)).toHaveAccessibleName("Composants 5");
+  await expect(componentsHeading(page)).not.toContainText("Poids total");
 });

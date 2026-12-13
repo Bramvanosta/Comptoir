@@ -14,6 +14,7 @@ import type { ShownFixedCharge, ShownFixedCharges } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { FixedChargeCreation } from "./fixed-charge-creation.tsx";
 import { FixedChargeOpened } from "./fixed-charge-opened.tsx";
 
@@ -97,6 +98,17 @@ export function FixedCharges({
               : "profitability.venue.changeFailed",
           ),
         });
+      },
+      // The charge back is read again with the others, so that the focus finds its row.
+      undo: async () => {
+        const said = await undoneOrSaid(t, { kind: "fixed_charge", id: charge.id });
+        if (said === undefined) {
+          const read = await sent(() => answerOrError(desktopApi.listFixedCharges()));
+          if ("data" in read) {
+            onAnswered(read.data);
+          }
+        }
+        return said;
       },
       focusWhenBack: () => rows.current.get(charge.id)?.focus(),
       focusWhenSent: focusTheAddRow,

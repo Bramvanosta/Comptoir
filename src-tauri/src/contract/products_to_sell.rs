@@ -68,7 +68,7 @@ pub struct PackagingChoice {
 }
 
 /// A product sold on a channel as a row of the table of Canaux shows it: its sale, which names the
-/// row and its removal waiting for its banner, a product sold again being another sale; its name,
+/// row, its removal and the undo of its removal, a product sold again being another sale; its name,
 /// the key of its icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one
 /// in none, `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
 /// something), the names of the articles that pack it there (`Boîte à tartelette`), `null`

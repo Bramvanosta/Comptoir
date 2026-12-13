@@ -416,6 +416,15 @@ fn written(figure: &str) -> String {
     figure.replace(' ', "\u{A0}")
 }
 
+/// A sentence written as the core writes it: a space that never breaks before `€` and `%`, and a
+/// narrow one before a colon.
+fn said(sentence: &str) -> String {
+    sentence
+        .replace(" \u{20AC}", "\u{A0}\u{20AC}")
+        .replace(" %", "\u{A0}%")
+        .replace(" :", "\u{202F}:")
+}
+
 #[tokio::test]
 async fn cpt_14_4_ac1_on_salon_de_the_a_regarder_holds_the_paris_brest_and_the_entremets_the_tart_reads_3_74_and_40_3_reached_and_the_sidebar_counts_2()
  {
@@ -425,10 +434,7 @@ async fn cpt_14_4_ac1_on_salon_de_the_a_regarder_holds_the_paris_brest_and_the_e
     let sidebar = the_sidebar(&contexts).await;
 
     let channel = list.channel.as_ref().expect("a channel");
-    assert_eq!(
-        (channel.name.as_str(), channel.target_said.as_deref()),
-        ("Salon de th\u{E9}", Some("objectif 40\u{A0}%"))
-    );
+    assert_eq!(channel.name, "Salon de th\u{E9}");
     assert_eq!(list.channels.len(), 4);
     assert_eq!(to_look_at(&list), [PARIS_BREST, ENTREMETS]);
     assert_eq!(list.to_look_at_shown.as_deref(), Some("2"));
@@ -456,6 +462,21 @@ async fn cpt_14_4_ac1_on_salon_de_the_a_regarder_holds_the_paris_brest_and_the_e
         (Some("40.31"), Some("40"))
     );
     assert!(!tart.is_to_look_at && tart.foot_shown.is_none());
+    // Recette M2 2: its selling price, and what its bar says on hover.
+    assert_eq!(
+        tart.sold_at_shown.as_deref(),
+        Some(said("Vendue 6,90 \u{20AC} TTC").as_str())
+    );
+    assert_eq!(
+        tart.margin_said.as_deref(),
+        Some(
+            said(
+                "Vendue 6,90 \u{20AC} TTC sur Salon de th\u{E9}, co\u{FB}t complet 3,74 \u{20AC}, \
+                 marge 2,53 \u{20AC}\nTaux de marque 40,3 %, objectif 40 % : objectif atteint"
+            )
+            .as_str()
+        )
+    );
     let entremets = tile(&list, ENTREMETS).tile.as_ref().expect("its tile");
     assert_eq!(
         entremets
@@ -465,6 +486,11 @@ async fn cpt_14_4_ac1_on_salon_de_the_a_regarder_holds_the_paris_brest_and_the_e
         Some(("incomplet", MarginStateShown::Incomplete))
     );
     assert!(entremets.is_foot_a_warning);
+    // Not sold on Salon de thé: no price, nothing for a bar to say.
+    assert_eq!(
+        (&entremets.sold_at_shown, &entremets.margin_said),
+        (&None, &None)
+    );
     assert_eq!(sidebar["recipes"]["toLookAtShown"], json!("2"));
 }
 
@@ -492,6 +518,16 @@ async fn cpt_14_4_ac2_on_marche_the_tiles_the_group_its_count_and_the_summary_fo
             rate.target_drawn.as_deref()
         ),
         (written("11,9 %"), MarginStateShown::Under, Some("35"))
+    );
+    assert_eq!(
+        tart.margin_said.as_deref(),
+        Some(
+            said(
+                "Vendue 5,00 \u{20AC} TTC sur March\u{E9}, co\u{FB}t complet 4,17 \u{20AC}, \
+                 marge 0,57 \u{20AC}\nTaux de marque 11,9 %, objectif 35 % : sous l'objectif"
+            )
+            .as_str()
+        )
     );
     let paris_brest = tile(&list, PARIS_BREST).tile.as_ref().expect("its tile");
     assert_eq!(paris_brest.on_the_channel, TileOnAChannel::NotSold);
@@ -662,4 +698,31 @@ async fn cpt_14_4_ac5_with_none_under_its_target_nor_incomplete_a_regarder_is_co
     );
     assert_eq!(started_again.channel_id, Some(id_of("March\u{E9}")));
     assert!(list.summary_shown.ends_with("sur March\u{E9}"));
+}
+
+/// Recette M2 2: on Commande, the entremets, sold there and its cost incomplete, says its price,
+/// its cost at least and its margin and its rate at most, and that its cost is incomplete.
+#[tokio::test]
+async fn recette_m2_2_on_commande_the_bar_of_the_entremets_says_its_cost_is_incomplete() {
+    let (_database, contexts) = the_example_data().await;
+
+    let list = the_list(&contexts, every_recipe(), on("Commande", Labour::Included)).await;
+
+    let entremets = tile(&list, ENTREMETS).tile.as_ref().expect("its tile");
+    assert_eq!(entremets.on_the_channel, TileOnAChannel::Sold);
+    assert_eq!(
+        entremets.sold_at_shown.as_deref(),
+        Some(said("Vendue 48,00 \u{20AC} TTC").as_str())
+    );
+    assert_eq!(
+        entremets.margin_said.as_deref(),
+        Some(
+            said(
+                "Vendue 48,00 \u{20AC} TTC sur Commande, co\u{FB}t complet au moins 16,65 \u{20AC}, \
+                 marge au plus 28,85 \u{20AC}\nTaux de marque au plus 63,4 %, objectif 35 % : \
+                 co\u{FB}t incomplet"
+            )
+            .as_str()
+        )
+    );
 }

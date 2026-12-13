@@ -28,12 +28,7 @@ import {
   MARCHE,
   ON_MARCHE,
 } from "../testing/channels-of-the-mockup.ts";
-import {
-  answerCommand,
-  callsHandedBackTo,
-  commandsCalledBy,
-  failCommand,
-} from "../testing/command-answers.ts";
+import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: Commande with the lemonade taken off, as the mockup
@@ -354,7 +349,7 @@ test("CPT-13.10 AC4: 0 € sent from the popover is refused on its field and not
   await checkScreen(page);
 });
 
-test("CPT-13.10 AC5: the flan's price emptied on Marché hides its row behind the banner; Annuler brings it back unchanged, and nothing was sent", async ({
+test("CPT-13.10 AC5: the flan's price emptied on Marché stops its sale at once behind the banner; Annuler has the core give it back from the journal, unchanged, the focus on its price", async ({
   page,
 }) => {
   answerTheChannelsScreen(page);
@@ -362,26 +357,48 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché hides its row behind th
   const rows = rowsOf(page, "Marché");
   await expect(rows).toHaveCount(5);
   const before = await cellsOf(rows);
+  const stopped = answerCommand(page, {
+    command: "stopSelling",
+    arguments: [MARCHE.id, FLAN],
+    answer: FLAN_STOPPED,
+  });
+  answerCommand(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [MARCHE.id, "included"],
+    answer: MARCHE_WITHOUT_FLAN,
+  });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "sale", id: FLAN_STOPPED.id }],
+    answer: null,
+  });
 
   await priceOf(page, "Flan vanille").fill("");
   await priceOf(page, "Flan vanille").press("Enter");
 
   await expect(rows).toHaveCount(4);
   await expect(rowOf(page, "Marché", "Flan vanille")).toHaveCount(0);
-  await expect(banner(page)).toContainText("Retiré de Marché : Flan vanille.");
+  await expect(banner(page)).toContainText("Retiré de Marché : Flan vanille.");
   await expect(banner(page).getByRole("button", { name: "Annuler" })).toBeVisible();
   await expect(banner(page).getByRole("button", { name: "Fermer" })).toBeVisible();
-  // The count stays the core's until the sale is stopped.
-  await expect(meta(page)).toHaveText(ON_MARCHE.productsShown);
+  await expect.poll(() => stopped.length).toBe(1);
+  // The count is the core's, read again once it stopped the sale.
+  await expect(meta(page)).toHaveText("4, dont 1 sous l'objectif");
   await keepScreen(page);
 
+  // The core gives the sale back: the products read again hold it as before.
+  answerCommand(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [MARCHE.id, "included"],
+    answer: ON_MARCHE,
+  });
   await banner(page).getByRole("button", { name: "Annuler" }).click();
 
   await expect(rows).toHaveCount(5);
   expect(await cellsOf(rows)).toEqual(before);
   await expect(priceOf(page, "Flan vanille")).toBeFocused();
   await expect(banner(page)).toHaveCount(0);
-  expect(commandsCalledBy(page)).not.toContain("stop_selling");
+  expect(undone).toHaveLength(1);
 });
 
 test("CPT-13.10 AC5: Fermer on the banner of the flan stops its sale on Marché, and the products are read again", async ({

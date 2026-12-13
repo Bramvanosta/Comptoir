@@ -24,6 +24,7 @@ import type {
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 
@@ -193,9 +194,9 @@ function DeletionRefusal({ refusal }: { readonly refusal: Refusal }): ReactEleme
 
 /**
  * The button that deletes the supplier, behind the banner that brings it back, as the deletion of
- * an article (decisions.md, "Every deletion behind its banner"): it leaves the list at once, and
- * the deletion is sent once the banner closes; a supplier the core kept shows again with why under
- * the banner. A supplier with offers is not hidden: the core is asked at once, keeps it, and each
+ * an article (decisions.md, "A deletion written at once, undone from the journal"): it leaves the
+ * list and the deletion is sent at once; a supplier the core kept shows again with why under the
+ * banner. A supplier with offers is not hidden: the core is asked at once, keeps it, and each
  * of its offers is named, with the way to its article.
  */
 function SupplierDeletion({
@@ -247,6 +248,7 @@ function SupplierDeletion({
           ? undefined
           : t("purchasing.suppliers.notDeleted", { name: supplier.name, why: refused.sentence });
       },
+      undo: () => undoneOrSaid(t, { kind: "supplier", id: supplier.id }),
     });
     onRemoved(supplier);
   }

@@ -13,28 +13,23 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
   channel: {
     id: "97000000-0000-4000-8000-000000000001",
     name: "Salon de thé",
-    targetSaid: "objectif 40\u00a0%",
   },
   channels: [
     {
       id: "97000000-0000-4000-8000-000000000001",
       name: "Salon de thé",
-      targetSaid: "objectif 40\u00a0%",
     },
     {
       id: "97000000-0000-4000-8000-000000000002",
       name: "Commande",
-      targetSaid: "objectif 35\u00a0%",
     },
     {
       id: "97000000-0000-4000-8000-000000000003",
       name: "Marché",
-      targetSaid: "objectif 35\u00a0%",
     },
     {
       id: "97000000-0000-4000-8000-000000000004",
       name: "Événement",
-      targetSaid: "objectif 40\u00a0%",
     },
   ],
   count: 14,
@@ -128,6 +123,8 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
             isFootAWarning: false,
             isIncomplete: false,
             isToLookAt: false,
+            marginSaid:
+              "Vendue 3,50\u00a0€ TTC sur Salon de thé, coût complet 0,85\u00a0€, marge 2,33\u00a0€\nTaux de marque 73,4\u00a0%, objectif 40\u00a0%\u202f: objectif atteint",
             onTheChannel: "sold",
             perShown: "/ pièce",
             rate: {
@@ -137,6 +134,7 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
               targetDrawn: "40",
             },
             recipeId: "60000000-0000-4000-8000-000000000012",
+            soldAtShown: "Vendue 3,50\u00a0€ TTC",
             unitShown: "pièce",
           },
         },
@@ -152,6 +150,8 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
             isFootAWarning: false,
             isIncomplete: false,
             isToLookAt: false,
+            marginSaid:
+              "Vendue 4,20\u00a0€ TTC sur Salon de thé, coût complet 1,63\u00a0€, marge 2,19\u00a0€\nTaux de marque 57,3\u00a0%, objectif 40\u00a0%\u202f: objectif atteint",
             onTheChannel: "sold",
             perShown: "/ pièce",
             rate: {
@@ -161,6 +161,7 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
               targetDrawn: "40",
             },
             recipeId: "60000000-0000-4000-8000-000000000013",
+            soldAtShown: "Vendue 4,20\u00a0€ TTC",
             unitShown: "pièce",
           },
         },
@@ -176,6 +177,8 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
             isFootAWarning: false,
             isIncomplete: false,
             isToLookAt: false,
+            marginSaid:
+              "Vendue 5,00\u00a0€ TTC sur Salon de thé, coût complet 1,60\u00a0€, marge 2,95\u00a0€\nTaux de marque 64,8\u00a0%, objectif 40\u00a0%\u202f: objectif atteint",
             onTheChannel: "sold",
             perShown: "/ pièce",
             rate: {
@@ -185,6 +188,7 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
               targetDrawn: "40",
             },
             recipeId: "60000000-0000-4000-8000-000000000014",
+            soldAtShown: "Vendue 5,00\u00a0€ TTC",
             unitShown: "pièce",
           },
         },
@@ -200,6 +204,8 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
             isFootAWarning: false,
             isIncomplete: false,
             isToLookAt: false,
+            marginSaid:
+              "Vendue 4,50\u00a0€ TTC sur Salon de thé, coût complet 0,66\u00a0€, marge 3,43\u00a0€\nTaux de marque 83,9\u00a0%, objectif 40\u00a0%\u202f: objectif atteint",
             onTheChannel: "sold",
             perShown: "/ pièce",
             rate: {
@@ -209,6 +215,7 @@ export const DRINKS_ON_THE_TEA_ROOM: RecipeTiles = {
               targetDrawn: "40",
             },
             recipeId: "60000000-0000-4000-8000-000000000011",
+            soldAtShown: "Vendue 4,50\u00a0€ TTC",
             unitShown: "pièce",
           },
         },

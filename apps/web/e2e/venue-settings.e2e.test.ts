@@ -82,7 +82,7 @@ test("CPT-14.10 AC2 and AC3: 21,00 € from the set's today on Établissement ma
     page.getByRole("list", { name: "Tartes et flans", exact: true }).getByRole("link", {
       name: /^Tartelette/u,
     }),
-  ).toHaveText(written(`${TART}12 pièces40,3 %3,74 €/ pièce`));
+  ).toHaveText(written(`${TART}12 pièces40,3 %3,74 €/ pièceVendue 6,90 € TTC`));
 
   await page.goto(exampleStation.address(VENUE_PATH));
   const work = workOf(page);
@@ -109,7 +109,7 @@ test("CPT-14.10 AC2 and AC3: 21,00 € from the set's today on Établissement ma
   ).toBeVisible();
   const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
   const tart = toLookAt.getByRole("link", { name: /^Tartelette/u });
-  await expect(tart).toHaveText(written(`${TART}12 pièces38,7 %3,84 €/ pièce`));
+  await expect(tart).toHaveText(written(`${TART}12 pièces38,7 %3,84 €/ pièceVendue 6,90 € TTC`));
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-rate-changed" });
 
   await tart.click();

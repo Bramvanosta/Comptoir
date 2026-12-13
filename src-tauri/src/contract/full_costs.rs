@@ -222,7 +222,12 @@ pub struct ShownRateOfATile {
 /// sold, `incomplet` for an incomplete cost wherever it is, none otherwise, its foot (`Pas vendue
 /// ici`, `Sur aucun canal` on a station without a channel, `La TVA manque`, `Au moins : Purée de
 /// framboise, aucune offre`) and whether it warns, and whether it is among those to look at (under
-/// the target, incomplete, or without a VAT rate), which come first.
+/// the target, incomplete, or without a VAT rate), which come first. A recipe sold also has its
+/// selling price as typed on the channel (`Vendue 6,90 € TTC`, `Vendue 6,90 €` at a venue not
+/// subject to VAT), and what its bar says, on two lines: the price, the channel, the full cost and
+/// the margin (`Vendue 6,90 € TTC sur Salon de thé, coût complet 3,74 €, marge 2,53 €`), then the
+/// rate, the target and where it stands (`Taux de marque 40,3 %, objectif 40 % : objectif
+/// atteint`); both are `null` for a recipe not sold there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRecipeTile {
@@ -233,6 +238,8 @@ pub struct ShownRecipeTile {
     pub per_shown: String,
     pub unit_shown: String,
     pub is_incomplete: bool,
+    pub sold_at_shown: Option<String>,
+    pub margin_said: Option<String>,
     pub rate: Option<ShownRateOfATile>,
     pub foot_shown: Option<String>,
     pub is_foot_a_warning: bool,

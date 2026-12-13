@@ -631,7 +631,7 @@ test("CPT-07.9 AC4: a move that does not reach the core is said, and the order s
 const binOf = (page: Page, number: string) =>
   page.getByRole("button", { name: `Supprimer l'étape ${number}`, exact: true });
 
-test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, the focus on the bin of the step now at its place; once its banner is closed the core removes it, numbered as it answers, and the totals follow", async ({
+test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, the focus on the bin of the step now at its place, and sent at once: the core removes it, numbered as it answers, and the totals follow; its banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheTart(page, "step-removed");
@@ -649,15 +649,10 @@ test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, th
   });
 
   await binOf(page, "2").click();
-  // Hidden, the others numbered as the core last wrote them until the removal is sent.
+  // Hidden, the others numbered as the core last wrote them until it answered the removal.
   await expect(numbers(page)).toHaveText(["1", "3"]);
   await expect(binOf(page, "3")).toBeFocused();
-  expect(removed.received).toHaveLength(0);
-
-  await page.getByRole("button", { name: "Fermer" }).click();
   await expect.poll(() => removed.received.length).toBe(1);
-  // The banner had the focus: it goes back to the bin of the step now at its place.
-  await expect(binOf(page, "3")).toBeFocused();
   removed.release();
 
   // The steps the removal answered, numbered by the core, before the recipe is read again.
@@ -667,6 +662,12 @@ test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, th
   await expect(binOf(page, "2")).toBeFocused();
   read.release();
   await expectTheTotals(page, "15 min de travail");
+
+  // The banner had the focus: it goes back to the bin of the step now at its place.
+  await page.getByRole("button", { name: "Fermer" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(binOf(page, "2")).toBeFocused();
+  expect(removed.received).toHaveLength(1);
 });
 
 test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin of the step before it, and the only step to the line that adds one", async ({
@@ -686,7 +687,7 @@ test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin o
   await expect(numbers(page)).toHaveText(["1", "2"]);
   await expect(binOf(page, "2")).toBeFocused();
 
-  // The second removal sends the first, whose banner it replaces.
+  // The second removal replaces the banner of the first, each sent at once.
   answerCommand(page, {
     command: "removeStep",
     arguments: [TART_ID, BAKE.id],
@@ -697,6 +698,12 @@ test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin o
   await expect(numbers(page)).toHaveText(["1"]);
   await expect(binOf(page, "1")).toBeFocused();
 
+  answerCommand(page, {
+    command: "removeStep",
+    arguments: [TART_ID, ROLL.id],
+    answer: { steps: [] },
+  });
+  answerTheReadAgain(page, tartWith([], null));
   await binOf(page, "1").click();
   await expect(page.getByText("Aucune étape pour l'instant.")).toBeVisible();
   await expect(adder(page)).toBeFocused();
@@ -714,7 +721,6 @@ test("CPT-07.9 AC5: when the recipe cannot be read again after a removal, the st
   failToReachCommand(page, { command: "readRecipe", arguments: [TART_ID] });
 
   await page.getByRole("button", { name: "Supprimer l'étape 2", exact: true }).click();
-  await page.getByRole("button", { name: "Fermer" }).click();
 
   await expect(page.locator(".recipe-steps > .recipe-steps-refusal")).toHaveText(
     "La recette n'a pas pu être relue. Recharge la page pour la voir à jour.",
@@ -724,30 +730,41 @@ test("CPT-07.9 AC5: when the recipe cannot be read again after a removal, the st
   await expectTheTotals(page, TOTALS);
 });
 
-test("CPT-07.9 AC4, CPT-07.12: a step moved while the one above it waits for its banner goes to the place it takes among the steps shown, sent as its place among every step", async ({
+test("CPT-07.9 AC4, CPT-07.12: a step moved while the core has not answered the removal of the one above it goes to the place it takes among the steps shown, sent once the removal is answered", async ({
   page,
 }) => {
   await openTheTart(page, "step-moved-past-a-hidden-one");
   const movedFirst = [
     { ...FILL, number: "1" },
     { ...ROLL, number: "2" },
-    { ...BAKE, number: "3" },
   ];
-  const moved = answerCommand(page, {
+  const moved = answerCommandOnceReleased(page, {
     command: "moveStep",
     arguments: [TART_ID, FILL.id, { position: 1 }],
     answer: { steps: movedFirst },
   });
-  answerTheReadAgain(page, tartWith(movedFirst, TOTALS));
+  const removedLeft = [ROLL, { ...FILL, number: "2" }];
+  answerTheReadAgain(page, tartWith(removedLeft, "15 min de travail"));
+  const removed = answerCommandOnceReleased(page, {
+    command: "removeStep",
+    arguments: [TART_ID, BAKE.id],
+    answer: { steps: removedLeft },
+  });
 
   await binOf(page, "2").click();
   await expect(numbers(page)).toHaveText(["1", "3"]);
+  await expect.poll(() => removed.received.length).toBe(1);
   await handleOf(page, "3").press("ArrowUp");
+  expect(moved.received).toHaveLength(0);
+  removed.release();
 
-  await expect.poll(() => moved.length).toBe(1);
+  // Sent as its place among the steps the core answered the removal with.
+  await expect.poll(() => moved.received.length).toBe(1);
+  answerTheReadAgain(page, tartWith(movedFirst, "15 min de travail"));
+  moved.release();
   await expect(numbers(page)).toHaveText(["1", "2"]);
   await expect(textOf(page, "1")).toHaveValue(FILL.text);
-  expect(commandsCalledBy(page)).not.toContain("remove_step");
+  expect(commandsCalledBy(page).filter((command) => command === "remove_step")).toHaveLength(1);
 });
 
 test("Recette rc.5, entry 18: « Ajouter une étape », its « + » and its keys stand on one line, centred together", async ({

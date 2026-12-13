@@ -52,10 +52,22 @@ export const catalog = {
     groups: "Groupes d'icônes",
     nothingFound: "Aucune icône ne correspond.",
   },
-  // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).
+  // The banner of a removal, written at once, whose "Annuler" brings the thing back from the
+  // change journal (CPT-07.12, decisions.md, "A deletion written at once, undone from the
+  // journal"), and what is said when it could not come back.
   removal: {
     undo: "Annuler",
     close: "Fermer",
+    notBack: "La suppression n'a pas été annulée. {{why}}",
+    whyNotBack: {
+      nothing_to_undo: "C'est déjà revenu.",
+      name_taken: "Son nom a été pris depuis.",
+      gone: "Ce dont il dépend a été supprimé depuis.",
+      place_taken: "Sa place a été prise depuis.",
+      unreadable: "Le journal des modifications ne permet pas de le rétablir.",
+    },
+    unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+    failed: "Ce n'est pas de ton fait.",
   },
   listing: {
     retry: "Réessayer",
@@ -84,9 +96,6 @@ export const catalog = {
       // The pop-up of the channel the margins are on, and its name for assistive technology.
       marginOn: "Marge sur",
       marginOnChannel: "Marge sur {{name}}",
-      // The bar of a rate on a tile, the target of the channel as the core says it.
-      bar: "Taux de marque {{rate}}",
-      barWithTarget: "Taux de marque {{rate}}, {{target}}",
       // The table under the cards of a category whose recipes all yield one cup (CPT-14.14).
       cups: {
         title: "Ce qu'il y a dans une tasse",
@@ -390,6 +399,9 @@ export const catalog = {
       pinnedOnAnOffer: ", dont {{count}} sur une offre choisie",
       // After the count of the components, those that hold a price grown old.
       withAnOldPrice: ", dont {{count}} avec un prix ancien",
+      // At the end of the heading of the components, the total weight of their ingredients as the
+      // core writes it: `Poids total 1,24 kg`, `Poids total 850 g, sans 1 composant`.
+      ingredientsWeight: "Poids total {{weight}}",
       // On the line of an ingredient whose price grew old, and of a recipe that holds some:
       // `Ingrédient, prix du 28 juil.`, `Recette, Bases, 1 prix ancien`.
       priceOf: "prix du {{day}}",
@@ -653,8 +665,6 @@ export const catalog = {
       margin: "Marge",
       marginRate: "Taux de marque",
       sell: "Vendre une recette ou un article revendu sur ce canal",
-      withLabour: "Avec main d'oeuvre",
-      withoutLabour: "Sans",
       // A product changed in its row (CPT-13.10): its price in place, its VAT and its packaging in
       // their pop-ups; its price emptied takes it off the channel behind the banner.
       priceOf: "Prix de {{name}}",
@@ -680,11 +690,6 @@ export const catalog = {
         sell: "Vendre sur {{name}}",
         sending: "Mise en vente",
       },
-    },
-    labour: {
-      name: "Main d'oeuvre",
-      included: "Les coûts comptent la main d'oeuvre",
-      leftOut: "Les coûts sont sans la main d'oeuvre",
     },
     // Établissement: the venue and the work (CPT-12.4).
     venue: {
@@ -1404,6 +1409,11 @@ export const catalog = {
       oldPriceAfter: "jours",
       oldPriceRefused: "Écris un nombre entier de jours, de 1 à 3650.",
       oldPriceLoadFailed: "Le nombre de jours n'a pas pu être lu.",
+      // Whether the costs count labour, chosen for the station.
+      labour: "Compter la main d'oeuvre",
+      labourSaid:
+        "Les coûts, les marges et les taux de marque comptent le temps de travail au taux horaire de l'établissement.",
+      labourLoadFailed: "Le choix de la main d'oeuvre n'a pas pu être lu.",
     },
     data: {
       tab: "Données",

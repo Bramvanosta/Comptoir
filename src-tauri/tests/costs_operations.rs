@@ -504,6 +504,8 @@ fn cpt_23_8_ac2_answers_the_total_the_cost_per_unit_and_each_line_its_cost_its_s
                 a_dated_price(0x5_0002, 2, "Sucre exemple", None),
                 a_dated_price(0x6_0002, 3, "Beurre exemple", Some("P\u{E2}te exemple")),
             ],
+            // The flour, the sugar and the pastry, 1 kg each.
+            "ingredientsWeightShown": "3 kg",
         }))
     );
 }
@@ -592,6 +594,12 @@ fn cpt_23_8_ac2_answers_a_line_without_a_price_and_a_line_that_does_not_convert_
         })
     );
     assert_eq!(cost["parts"][0]["share"]["shown"], json!("67\u{A0}%"));
+    // Recette M2 4: the vanilla without an offer weighs its 10 g all the same; the eggs, which
+    // have no weight of a piece, are left out and said.
+    assert_eq!(
+        cost["ingredientsWeightShown"],
+        json!("3,01 kg, sans 1 composant")
+    );
 }
 
 #[test]

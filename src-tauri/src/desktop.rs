@@ -218,6 +218,20 @@ pub fn run() {
 /// server) or from the application itself: what a screen shows of it is read again.
 pub const DATA_CHANGED_EVENT: &str = "comptoir:data-changed";
 
+/// The event the main window gets when Réglages changed whether the figures count labour: its
+/// screens read the preferences of the station again, and their costs with them.
+pub const STATION_PREFERENCES_CHANGED_EVENT: &str = "comptoir:station-preferences-changed";
+
+/// Tells the main window the preferences of the station changed (`STATION_PREFERENCES_CHANGED_EVENT`);
+/// without the window, nothing is told.
+pub(crate) fn tell_the_preferences_changed(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        let _ = window.eval(format!(
+            "window.dispatchEvent(new Event({STATION_PREFERENCES_CHANGED_EVENT:?}))"
+        ));
+    }
+}
+
 /// How often the database is asked whether it changed: a second, which costs nothing, the
 /// question reading no data.
 const DATA_WATCH_INTERVAL: Duration = Duration::from_secs(1);

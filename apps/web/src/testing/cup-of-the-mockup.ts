@@ -188,6 +188,7 @@ export const CUP_COUNTED: CupHeld = {
         throughShown: null,
       },
     ],
+    ingredientsWeightShown: "9 g, sans 1 composant",
     isIncomplete: false,
     lines: [
       {
@@ -729,6 +730,7 @@ export const CUP_ON_DEMAND: CupHeld = {
         throughShown: null,
       },
     ],
+    ingredientsWeightShown: "9 g",
     isIncomplete: false,
     lines: [
       {

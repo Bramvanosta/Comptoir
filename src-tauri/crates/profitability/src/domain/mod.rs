@@ -60,6 +60,7 @@ pub mod energy_cost;
 pub mod fixed_charge;
 pub mod full_cost;
 pub mod incomplete_cost;
+pub mod ingredients_weight;
 pub mod kwh_price;
 pub mod labour_cost;
 pub mod margin;

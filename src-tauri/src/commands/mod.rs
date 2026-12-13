@@ -13,6 +13,7 @@ mod channels;
 mod component_proposals;
 mod components;
 mod costs;
+mod deletions;
 mod exports;
 mod fixed_charges;
 mod full_costs;
@@ -84,6 +85,10 @@ pub use components::{
 pub use costs::{
     list_recipe_costs_inner, read_recipe_cost_and_its_prices_inner, read_recipe_cost_inner,
     read_recipe_cost_on_its_page_inner,
+};
+pub use deletions::{
+    DeletionOf, deletion_of, undo_profitability_deletion_inner, undo_purchasing_deletion_inner,
+    undo_recipes_deletion_inner,
 };
 pub use exports::read_last_export_inner;
 pub use fixed_charges::{
@@ -214,6 +219,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             suppliers::tauri_commands::create_supplier,
             suppliers::tauri_commands::change_supplier,
             suppliers::tauri_commands::delete_supplier,
+            deletions::tauri_commands::undo_deletion,
             offers::tauri_commands::list_offers_of_article,
             offers::tauri_commands::add_offer,
             offers::tauri_commands::choose_preferred_offer,

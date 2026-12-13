@@ -68,6 +68,9 @@ const AT_MOST_NOTE: &str = "Marge au plus : le co\u{FB}t est incomplet.";
 const NO_VAT_RATE_NOTE: &str =
     "La TVA manque : saisissez-la sur le canal ou sur le produit pour conna\u{EE}tre la marge.";
 
+/// What a bar says before a colon: a narrow space that never breaks, so that no line starts with it.
+const BEFORE_A_COLON: &str = "\u{202F}:";
+
 /// The percent a bar of rates is drawn on.
 const PERCENT: i32 = 100;
 
@@ -860,15 +863,20 @@ fn state_of(state: MarginState) -> MarginStateShown {
     }
 }
 
+/// What follows a price including tax: "TTC", left out at a venue not subject to VAT.
+fn tax_of(margin: &Margin) -> &'static str {
+    if margin.vat_rate == VatRateOnAChannel::NotSubjectToVat {
+        ""
+    } else {
+        " TTC"
+    }
+}
+
 /// The note of the minimum price of a margin: at the target from that price, the price it would
 /// need, or why there is none; "TTC" left out at a venue not subject to VAT.
 fn note_of(total: &MarginTotal, margin: &Margin) -> Option<String> {
     let target = margin.target.as_ref().map(|target| shown_rate(target).0);
-    let tax = if margin.vat_rate == VatRateOnAChannel::NotSubjectToVat {
-        ""
-    } else {
-        " TTC"
-    };
+    let tax = tax_of(margin);
     let minimum = total
         .minimum_price
         .as_ref()
@@ -1179,6 +1187,48 @@ fn incomplete_rate() -> ShownRateOfATile {
     }
 }
 
+/// Where a margin stands against the target of its channel, as the bar of a tile says it after its
+/// rate.
+fn standing_said(state: MarginStateShown) -> &'static str {
+    match state {
+        MarginStateShown::Reached => "objectif atteint",
+        MarginStateShown::Under => "sous l'objectif",
+        MarginStateShown::Incomplete => "co\u{FB}t incomplet",
+        MarginStateShown::NoTarget => "pas d'objectif sur ce canal",
+        MarginStateShown::NoVatRate => "la TVA manque",
+    }
+}
+
+/// What the bar of the tile of a recipe sold on a channel says, on two lines: its price as typed,
+/// the channel, its full cost and its margin (`Vendue 6,90 € TTC sur Salon de thé, coût complet
+/// 3,74 €, marge 2,53 €`), then its rate, the target of the channel and where the rate stands
+/// (`Taux de marque 40,3 %, objectif 40 % : objectif atteint`). An incomplete cost says `au moins`
+/// before the cost and `au plus` before the margin and the rate; without a VAT rate there is no
+/// margin, and the rate is unknown (`Taux de marque inconnu, objectif 40 % : la TVA manque`).
+fn margin_said(margin: &Margin, shown: &ShownMargin, channel: &str) -> String {
+    let sold = format!(
+        "Vendue {}{} sur {channel}, co\u{FB}t complet {}",
+        shown.price_shown,
+        tax_of(margin),
+        shown.full_cost_shown
+    );
+    let at_most = shown
+        .at_most_shown
+        .as_deref()
+        .map_or_else(String::new, |words| format!("{words} "));
+    let target = margin.target.as_ref().map_or_else(String::new, |target| {
+        format!(", objectif {}", shown_rate(target).0)
+    });
+    let standing = standing_said(shown.state);
+    match (&shown.margin_shown, &shown.rate_shown) {
+        (Some(margin_shown), Some(rate)) => format!(
+            "{sold}, marge {at_most}{margin_shown}\n\
+             Taux de marque {at_most}{rate}{target}{BEFORE_A_COLON} {standing}"
+        ),
+        _ => format!("{sold}\nTaux de marque inconnu{target}{BEFORE_A_COLON} {standing}"),
+    }
+}
+
 /// Where a tile is when its recipe is not sold on the channel shown: not sold there, on no channel
 /// at a station without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1190,10 +1240,11 @@ enum ChannelOfTheTiles {
 /// The tile of a recipe on a channel: sold there, its full cost on the channel and its rate; not
 /// sold there, or at a station without a channel, its own full cost; a base, its full cost per
 /// kilogram or litre, no rate. An incomplete cost reads `incomplet` where the rate is, and its
-/// foot what it misses first.
+/// foot what it misses first. A recipe sold has its price and what its bar says, with the name of
+/// the channel.
 fn tile_of(
     cost: &FullCost,
-    margin: Option<&Margin>,
+    sold: Option<(&Margin, &str)>,
     labour: Labour,
     channel: ChannelOfTheTiles,
 ) -> ShownRecipeTile {
@@ -1203,7 +1254,7 @@ fn tile_of(
     let unit_shown = shown_reference_unit(unit).to_string();
     let per_shown = shown_per_reference_unit(unit);
     let recipe_id = cost.recipe_id.to_string();
-    let (Some(margin), Unit::Piece) = (margin, unit) else {
+    let (Some((margin, channel_name)), Unit::Piece) = (sold, unit) else {
         let missing: Vec<ShownMissing> = own
             .missing
             .iter()
@@ -1229,6 +1280,8 @@ fn tile_of(
             per_shown,
             unit_shown,
             is_incomplete,
+            sold_at_shown: None,
+            margin_said: None,
             rate: is_incomplete.then(incomplete_rate),
             foot_shown,
             is_foot_a_warning: is_incomplete,
@@ -1248,6 +1301,8 @@ fn tile_of(
             target_drawn: shown.target_drawn.clone(),
         })
     };
+    let sold_at_shown = format!("Vendue {}{}", shown.price_shown, tax_of(margin));
+    let said = margin_said(margin, &shown, channel_name);
     // A sale without a VAT rate has no margin to show: its foot says what it misses.
     let foot_shown = foot_of_the_missing(&shown.missing)
         .or_else(|| (shown.state == MarginStateShown::NoVatRate).then(|| NO_VAT_RATE.to_string()));
@@ -1259,6 +1314,8 @@ fn tile_of(
         per_shown,
         unit_shown,
         is_incomplete,
+        sold_at_shown: Some(sold_at_shown),
+        margin_said: Some(said),
         is_foot_a_warning: foot_shown.is_some(),
         rate,
         foot_shown,
@@ -1276,20 +1333,24 @@ fn to_look_at_first(tiles: Vec<ShownRecipeTile>) -> Vec<ShownRecipeTile> {
 
 /// The full cost of every recipe today at the venue, and their margins on the channel shown, none
 /// at a station without a channel, with labour or without it: what the list of recipes shows, its
-/// tiles and the table of the cups of a category (CPT-14.14), read once.
+/// tiles and the table of the cups of a category (CPT-14.14), read once. The name of the channel
+/// shown is the one its bars say.
 pub(super) struct CostsOfTheList {
     costs: Vec<FullCost>,
     margins: Vec<Margin>,
     channel: ChannelOfTheTiles,
+    channel_name: String,
     labour: Labour,
 }
 
 impl CostsOfTheList {
-    /// The margin of a recipe on the channel shown, none where it is not sold.
-    fn margin_of(&self, recipe_id: RecipeId) -> Option<&Margin> {
+    /// The margin of a recipe on the channel shown and the name of the channel, none where it is
+    /// not sold.
+    fn margin_of(&self, recipe_id: RecipeId) -> Option<(&Margin, &str)> {
         self.margins
             .iter()
             .find(|margin| margin.product() == Product::Recipe(recipe_id))
+            .map(|margin| (margin, self.channel_name.as_str()))
     }
 
     fn tile_of(&self, cost: &FullCost) -> ShownRecipeTile {
@@ -1323,7 +1384,7 @@ impl CostsOfTheList {
                 let material = &cost.material;
                 let working_time = &cost.labour.working_time;
                 let price_shown = match (self.margin_of(cost.recipe_id), tile.on_the_channel) {
-                    (Some(margin), _) => shown_amount(&margin.price_including_tax),
+                    (Some((margin, _)), _) => shown_amount(&margin.price_including_tax),
                     (None, TileOnAChannel::NoChannel) => ON_NO_CHANNEL.to_string(),
                     (None, _) => NOT_SOLD_HERE.to_string(),
                 };
@@ -1374,12 +1435,13 @@ fn in_the_cup(material: &MaterialCost) -> String {
 }
 
 /// The full cost of every recipe today at the venue and their margins on the channel given, or
-/// none at a station without a channel, with labour or without it. Every recipe and the products
-/// of the channel are read once each, whatever their number. A channel none has is refused, and a
-/// station without a venue yet when something is sold on it.
+/// none at a station without a channel, with labour or without it, the channel given by its
+/// identifier and its name. Every recipe and the products of the channel are read once each,
+/// whatever their number. A channel none has is refused, and a station without a venue yet when
+/// something is sold on it.
 pub(super) async fn costs_of_the_list<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
-    channel_id: Option<Uuid>,
+    channel: Option<(Uuid, &str)>,
     labour: Labour,
 ) -> Result<CostsOfTheList, ErrorDto>
 where
@@ -1394,8 +1456,9 @@ where
         ports.costs.recipes_to_cost(),
         ports.costs.articles_to_cost(),
     );
-    let (margins, channel) = match channel_id {
-        Some(channel_id) => {
+    let channel_name = channel.map_or_else(String::new, |(_, name)| name.to_string());
+    let (margins, channel) = match channel {
+        Some((channel_id, _)) => {
             let products = ports.products_to_sell();
             let read = read_margins_on_channel(
                 margin_ports!(ports, &recipes, &articles, &products),
@@ -1418,15 +1481,17 @@ where
         costs,
         margins,
         channel,
+        channel_name,
         labour,
     })
 }
 
 /// The tiles of every recipe on the channel given, or at a station without a channel when none is
-/// given, today at the venue, with labour or without it: what the list of recipes shows.
+/// given by its identifier and its name, today at the venue, with labour or without it: what the
+/// list of recipes shows.
 pub(super) async fn tiles_of_every_recipe<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
-    channel_id: Option<Uuid>,
+    channel: Option<(Uuid, &str)>,
     labour: Labour,
 ) -> Result<Vec<ShownRecipeTile>, ErrorDto>
 where
@@ -1437,14 +1502,14 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    Ok(costs_of_the_list(ports, channel_id, labour).await?.tiles())
+    Ok(costs_of_the_list(ports, channel, labour).await?.tiles())
 }
 
 /// The tiles of every recipe on a channel, today at the venue, with labour or without it: those to
 /// look at first (sold under the target, or incomplete, or without a VAT rate), then the others,
 /// each in the order Recipes gives them. Every recipe and the products of the channel are read
-/// once each, whatever their number. A channel none has is refused, and a station without a venue
-/// yet when something is sold on it.
+/// once each, whatever their number, and the channels once more, for the name the bars say. A
+/// channel none has is refused, and a station without a venue yet when something is sold on it.
 pub async fn list_recipe_tiles_on_channel_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
@@ -1458,7 +1523,15 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    Ok(costs_of_the_list(ports, Some(channel_id), labour)
+    let channels = read_channels(ports.venue)
+        .await
+        .map_err(ErrorDto::database)?;
+    // A channel none has has no name: the read of its margins refuses it.
+    let name = channels
+        .iter()
+        .find(|channel| Uuid::from(channel.id()) == channel_id)
+        .map_or("", |channel| channel.name().value());
+    Ok(costs_of_the_list(ports, Some((channel_id, name)), labour)
         .await?
         .tiles())
 }

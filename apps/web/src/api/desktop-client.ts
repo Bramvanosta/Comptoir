@@ -29,6 +29,7 @@ import {
   type ComponentOnItsPage,
   type ComponentProposals,
   commands,
+  type DeletionToUndo,
   type DraftCreation,
   type ErrorDto,
   type FixedChargeAmountAddition,
@@ -234,6 +235,7 @@ const KINDS_OF_THE_CORE = {
   article_not_packaging: "article_not_packaging",
   article_already_packing: "article_already_packing",
   article_not_packing: "article_not_packing",
+  deletion_not_undone: "deletion_not_undone",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -440,6 +442,9 @@ export const desktopApi = {
     answered(() => commands.changeSupplier(id, change)),
   /** Deletes a supplier that has no offer. */
   deleteSupplier: (id: string): Promise<null> => answered(() => commands.deleteSupplier(id)),
+  /** Brings back what a deletion removed, from the change journal: what "Annuler" asks. */
+  undoDeletion: (deletion: DeletionToUndo): Promise<null> =>
+    answered(() => commands.undoDeletion(deletion)),
   /**
    * The offers of an article as its page shows them, the preferred one first, each with its pack,
    * its price, its unit price and its difference to the preferred one written.

@@ -49,12 +49,12 @@ export const PAGE_FIXTURE_PATH = "/fixture/achats/exemple";
 
 /**
  * A fixture screen of Recipes in the frame that shows the full cost of an example recipe with the
- * labour the station prefers, and the button "Main d'oeuvre": what a screen that shows a cost does
- * with the labour switch (CPT-14.8). The stage alone has it.
+ * labour the station prefers: what a screen that shows a cost does when Réglages changes it
+ * (CPT-14.8). The stage alone has it.
  */
 export const LABOUR_COST_FIXTURE_PATH = "/fixture/recettes/cout";
 
-/** The example recipe whose full cost the fixture of the labour switch shows. */
+/** The example recipe whose full cost the fixture of the labour of the station shows. */
 export const FIXTURE_RECIPE_ID = "00000000-0000-4000-8000-0000000007a1";
 
 /** A fixture screen that is bare: shown without the frame. The stage alone has it. */

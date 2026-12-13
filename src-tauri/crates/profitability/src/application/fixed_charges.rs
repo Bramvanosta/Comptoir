@@ -5,7 +5,8 @@
 //! `period`.
 
 use comptoir_journal::{
-    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+    Actor, Entries, Journaled, Outcome, UndoOutcome, UnitOfADeletion, ValuesBefore, WriteFailure,
+    WriteUnit, journaled_ratio, undo_refused,
 };
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Refusal, StationTime};
 use serde_json::{Value, json};
@@ -465,4 +466,65 @@ fn unknown_amount<T>(id: FixedChargeAmountId) -> Outcome<Written<T>> {
         FixedChargeOutcome::UnknownFixedChargeAmount,
         unknown_fixed_charge_amount_message(id),
     )
+}
+
+/// A charge a deletion removed, back under its name with the amounts its deletion removed, each
+/// with the entry of its creation, as `create_fixed_charge` records them; another charge with its
+/// name since refuses it (`name_taken`).
+pub(super) async fn restore_fixed_charge<S: FixedChargeRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    unit: &UnitOfADeletion,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error> {
+    let charge = match charge_of(unit, &before) {
+        Ok(charge) => charge,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    if stores.add_fixed_charge(&charge).await? == FixedChargeAddition::NameAlreadyUsed {
+        return Ok(Err(undo_refused(
+            UndoOutcome::NameTaken,
+            "another fixed charge has its name since",
+        )));
+    }
+    let id = charge.id().to_string();
+    entries.record(JOURNALED_CHARGE.created(id, &CHARGE_FIELDS, &charge));
+    for amount in charge.amounts() {
+        let amount_id = amount.id().to_string();
+        entries.record(JOURNALED_AMOUNT.created(amount_id, &AMOUNT_FIELDS, amount));
+    }
+    Ok(Ok(()))
+}
+
+/// The charge its deletion journaled, with the amounts its unit removed.
+fn charge_of(
+    unit: &UnitOfADeletion,
+    before: &ValuesBefore<'_>,
+) -> Result<FixedCharge, Refusal<UndoOutcome>> {
+    let id = before.id()?;
+    let mut amounts = Vec::new();
+    for amount in unit.deletions_of(FIXED_CHARGE_AMOUNT_OBJECT_KIND) {
+        if amount.uuid("chargeId")? != id {
+            continue;
+        }
+        let word = amount.text("period")?;
+        let period = [ChargePeriod::Month, ChargePeriod::Year]
+            .into_iter()
+            .find(|period| period.name() == word)
+            .ok_or_else(|| {
+                undo_refused(UndoOutcome::Unreadable, "the period of an amount is none")
+            })?;
+        amounts.push(FixedChargeAmountDescription {
+            id: amount.id()?.into(),
+            date: amount.day("date")?,
+            amount: Amount::of_euros(amount.ratio("amount")?),
+            period,
+        });
+    }
+    FixedCharge::define(FixedChargeDescription {
+        id: id.into(),
+        name: before.text("name")?.to_string(),
+        amounts,
+    })
+    .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))
 }

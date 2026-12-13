@@ -50,12 +50,15 @@ export type MarginBarProps = {
   /** Where the target is marked on a bar of 100, as the core draws it: "40". */
   readonly target?: string;
   readonly scale?: MarginBarScale;
+  /** Whether hovering the bar shows what it says, in the tooltip of the system. */
+  readonly isToldOnHover?: boolean;
 };
 
 /**
  * Prune A's `MarginBar`: a thin bar filled in its tone to where the core draws it, on a track as
  * wide as what holds it, and the target marked across it when there is one. Drawn as SVG, whose
- * widths are attributes: the policy of the page refuses a style.
+ * widths are attributes: the policy of the page refuses a style. Told on hover, it says on its
+ * holder what it says to assistive technology, which the system shows as a tooltip.
  */
 export function MarginBar({
   drawn,
@@ -63,6 +66,7 @@ export function MarginBar({
   label,
   target,
   scale = MarginBarScale.Hundred,
+  isToldOnHover = false,
 }: MarginBarProps): ReactElement {
   const bar = (
     <svg
@@ -76,21 +80,23 @@ export function MarginBar({
       <rect x={0} y={0} width={drawn} height={BAR_HEIGHT} rx={3} ry={3} />
     </svg>
   );
-  if (target === undefined) {
+  if (target === undefined && !isToldOnHover) {
     return bar;
   }
   const height = BAR_HEIGHT + 2 * TARGET_OVERHANG;
   return (
-    <span className="ui-margin-bar-holder">
+    <span className="ui-margin-bar-holder" {...(isToldOnHover ? { title: label } : {})}>
       {bar}
-      <svg
-        className="ui-margin-bar-target"
-        aria-hidden="true"
-        viewBox={`0 0 ${scale} ${height}`}
-        preserveAspectRatio="none"
-      >
-        <line x1={target} x2={target} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
-      </svg>
+      {target === undefined ? null : (
+        <svg
+          className="ui-margin-bar-target"
+          aria-hidden="true"
+          viewBox={`0 0 ${scale} ${height}`}
+          preserveAspectRatio="none"
+        >
+          <line x1={target} x2={target} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
     </span>
   );
 }

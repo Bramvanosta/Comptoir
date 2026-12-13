@@ -45,6 +45,8 @@ export const commands = {
 	changeSupplier: (id: string, change: SupplierChange, options?: InvokeOptions) => typedError<Supplier, ErrorDto>(__TAURI_INVOKE("change_supplier", { id, change }, options)),
 	/**  Deletes a supplier that has no offer. */
 	deleteSupplier: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_supplier", { id }, options)),
+	/**  Brings back what a deletion removed, from the change journal. */
+	undoDeletion: (deletion: DeletionToUndo, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_deletion", { deletion }, options)),
 	/**  The offers of an article as its page shows them, each value written. */
 	listOffersOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownOffers, ErrorDto>(__TAURI_INVOKE("list_offers_of_article", { articleId }, options)),
 	/**  Adds an offer to an article. */
@@ -154,7 +156,7 @@ export const commands = {
 	openComponentMenu: (menu: ComponentMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_component_menu", { menu }, options)),
 	/**  Whether the figures count labour, and the channel last chosen. */
 	readStationPreferences: (options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("read_station_preferences", undefined, options)),
-	/**  Keeps whether the figures count labour. */
+	/**  Keeps whether the figures count labour, chosen in Réglages, and tells the main window. */
 	chooseLabour: (labour: Labour, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_labour", { labour }, options)),
 	/**  Keeps the channel chosen. */
 	chooseChannel: (channelId: string, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_channel", { channelId }, options)),
@@ -781,14 +783,10 @@ export type ChannelCreation = {
 	name: string,
 };
 
-/**
- *  A channel the list of recipes can be shown on: its name and its target as the bar of a tile
- *  says it (`objectif 40 %`), `null` until typed.
- */
+/**  A channel the list of recipes can be shown on, by its name. */
 export type ChannelOfTheList = {
 	id: string,
 	name: string,
-	targetSaid: string | null,
 };
 
 /**
@@ -981,6 +979,22 @@ export type DatedPriceOnItsPage = {
 	daysOld: number,
 };
 
+/**  What kind of thing a deletion to undo removed: what a screen deletes behind its banner. */
+export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "supplier" | "recipe" | "component" | "step" | "fixed_charge" | 
+/**  The sale of a product on a channel, which stopping selling it removed. */
+"sale";
+
+/**  The reason of a refused undo, which the screen says. */
+export type DeletionNotUndone = {
+	reason: UndoReason,
+};
+
+/**  The deletion "Annuler" undoes: the kind of what it removed and its identifier. */
+export type DeletionToUndo = {
+	kind: DeletedKind,
+	id: string,
+};
+
 /**
  *  How the unit price of an offer compares with the one of the preferred offer: less, more, or the
  *  same once its difference is written to one decimal.
@@ -1136,6 +1150,8 @@ export type ErrorDto =
 { kind: "invalid_input"; message: string; data: InvalidInput } | 
 /**  No article has the identifier. */
 { kind: "unknown_article"; message: string } | 
+/**  The deletion was not undone, for the reason its data gives: what it removed stays deleted. */
+{ kind: "deletion_not_undone"; message: string; data: DeletionNotUndone } | 
 /**  Another article has the name, whatever the case of its letters. */
 { kind: "article_name_already_used"; message: string; data: ArticleNameAlreadyUsed } | 
 /**  Something uses the article: it is kept. */
@@ -2128,7 +2144,7 @@ export type ProductProposals = {
 
 /**
  *  A product sold on a channel as a row of the table of Canaux shows it: its sale, which names the
- *  row and its removal waiting for its banner, a product sold again being another sale; its name,
+ *  row, its removal and the undo of its removal, a product sold again being another sale; its name,
  *  the key of its icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one
  *  in none, `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
  *  something), the names of the articles that pack it there (`Boîte à tartelette`), `null`
@@ -2407,6 +2423,14 @@ export type RecipeCostOnItsPage = {
 	missing: MissingOnItsPage[],
 	/**  Each purchase price the cost is costed at, with its day: the window says those grown old. */
 	datedPrices: DatedPriceOnItsPage[],
+	/**
+	 *  The total weight of the ingredients of the recipe, their loss not applied and the
+	 *  components on demand left out, in grams under a kilogram and in kilograms from one, followed
+	 *  by how many components it is without when their weight is not known (`1,24 kg`, `850 g,
+	 *  sans 1 composant`); `null` when no component has a weight known, a recipe without
+	 *  components included.
+	 */
+	ingredientsWeightShown: string | null,
 };
 
 /**
@@ -3434,7 +3458,12 @@ export type ShownRecipeSheet = {
  *  sold, `incomplet` for an incomplete cost wherever it is, none otherwise, its foot (`Pas vendue
  *  ici`, `Sur aucun canal` on a station without a channel, `La TVA manque`, `Au moins : Purée de
  *  framboise, aucune offre`) and whether it warns, and whether it is among those to look at (under
- *  the target, incomplete, or without a VAT rate), which come first.
+ *  the target, incomplete, or without a VAT rate), which come first. A recipe sold also has its
+ *  selling price as typed on the channel (`Vendue 6,90 € TTC`, `Vendue 6,90 €` at a venue not
+ *  subject to VAT), and what its bar says, on two lines: the price, the channel, the full cost and
+ *  the margin (`Vendue 6,90 € TTC sur Salon de thé, coût complet 3,74 €, marge 2,53 €`), then the
+ *  rate, the target and where it stands (`Taux de marque 40,3 %, objectif 40 % : objectif
+ *  atteint`); both are `null` for a recipe not sold there.
  */
 export type ShownRecipeTile = {
 	recipeId: string,
@@ -3444,6 +3473,8 @@ export type ShownRecipeTile = {
 	perShown: string,
 	unitShown: string,
 	isIncomplete: boolean,
+	soldAtShown: string | null,
+	marginSaid: string | null,
 	rate: ShownRateOfATile | null,
 	footShown: string | null,
 	isFootAWarning: boolean,
@@ -3930,6 +3961,13 @@ export type UnchangedPrices = {
 	title: string,
 	text: string,
 };
+
+/**
+ *  Why the undo of a deletion is refused: nothing to undo (it is back already), its name taken
+ *  since, what it belongs to or names gone since, its place taken since, or an entry of the
+ *  journal that does not hold what it needs.
+ */
+export type UndoReason = "nothing_to_undo" | "name_taken" | "gone" | "place_taken" | "unreadable";
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";

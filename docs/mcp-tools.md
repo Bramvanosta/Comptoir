@@ -99,7 +99,7 @@ settings, its channels, the full cost and the margins) in
   what it belongs to or in the order of what it stands beside. The written figure is what a person
   reads on the screen; the exact one is what the assistant computes with. The full cost and the
   margins are read with labour or without it (`labour`: `included`, left out of the call, or
-  `left_out`), as the labour switch of the application says it; the preference of the station is
+  `left_out`), as the switch of Réglages, Général, says it in the application; the preference of the station is
   not read.
 - **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
   today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
@@ -130,6 +130,10 @@ settings, its channels, the full cost and the margins) in
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
   tool deletes until M3 (Q-209). `destructiveHint` is false for a tool that only creates or adds,
   true for one that changes an existing object, as the specification means it.
+- **Deletions of the window.** A deletion asked on a screen is written at once, its banner
+  undoing it from the journal (decisions.md, "A deletion written at once, undone from the
+  journal"): a read of a tool never sees what a screen deleted, and sees it again once
+  "Annuler" brought it back, its entries those of a creation by the person.
 
 Each input schema says `additionalProperties` false, each identifier `"format": "uuid"`, each
 description on one line, and no `default`, which would say `null` is taken where it is refused.

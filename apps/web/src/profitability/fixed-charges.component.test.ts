@@ -294,7 +294,7 @@ test("CPT-12.9 AC3: a charge opened in place is renamed on Return, its row showi
   await checkScreen(page);
 });
 
-test("CPT-12.9 AC4: Supprimer la charge hides the charge behind the banner; Annuler brings it back with nothing sent, and the banner closing deletes it", async ({
+test("CPT-12.9 AC4: Supprimer la charge deletes the charge at once behind the banner, the charges read again; Annuler has the core bring it back from the journal, and the banner closed sends nothing more", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
@@ -302,7 +302,7 @@ test("CPT-12.9 AC4: Supprimer la charge hides the charge behind the banner; Annu
   const charges = chargesOf(page);
   const withoutWater = chargesWith(
     THE_CHARGES.charges.filter(({ id }) => id !== WATER.id),
-    "1 013",
+    "1 013",
     "8,81",
   );
   const deletion = answerCommand(page, {
@@ -310,32 +310,45 @@ test("CPT-12.9 AC4: Supprimer la charge hides the charge behind the banner; Annu
     arguments: [WATER.id],
     answer: withoutWater,
   });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "fixed_charge", id: WATER.id }],
+    answer: null,
+  });
+  // Once the deletion is answered, the screen reads the charges again.
+  answerCommand(page, { command: "listFixedCharges", arguments: [], answer: withoutWater });
 
   await rowOf(page, "Eau").click();
   await openedOf(page, "Eau").getByRole("button", { name: "Supprimer la charge" }).click();
 
   await expect(rowOf(page, "Eau")).toHaveCount(0);
   await expect(banner(page)).toContainText("Charge fixe supprimée : Eau.");
+  await expect.poll(() => deletion.length).toBe(1);
+  await expect(charges.locator(".ui-section-meta")).toHaveText("1 013 € par mois");
+  await expect(workshopFigure(page)).toHaveText("8,81 € de l'heure");
   await keepScreen(page);
+  answerCommand(page, { command: "listFixedCharges", arguments: [], answer: THE_CHARGES });
   await page.getByRole("button", { name: "Annuler", exact: true }).click();
 
   await expect(banner(page)).toHaveCount(0);
   await expect(rowOf(page, "Eau")).toBeVisible();
   await expect(rowOf(page, "Eau")).toBeFocused();
-  expect(deletion).toHaveLength(0);
+  await expect(charges.locator(".ui-section-meta")).toHaveText(THE_CHARGES.totalSaid);
+  expect(undone).toHaveLength(1);
 
+  answerCommand(page, { command: "listFixedCharges", arguments: [], answer: withoutWater });
   await rowOf(page, "Eau").click();
   await openedOf(page, "Eau").getByRole("button", { name: "Supprimer la charge" }).click();
   await expect(rowOf(page, "Eau")).toHaveCount(0);
-  // Once the deletion is sent, the screen reads the charges again.
-  answerCommand(page, { command: "listFixedCharges", arguments: [], answer: withoutWater });
+  await expect.poll(() => deletion.length).toBe(2);
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(banner(page)).toHaveCount(0);
-  await expect.poll(() => deletion.length).toBe(1);
   await expect(rowOf(page, "Eau")).toHaveCount(0);
   await expect(charges.locator(".ui-section-meta")).toHaveText("1 013 € par mois");
   await expect(workshopFigure(page)).toHaveText("8,81 € de l'heure");
+  expect(deletion).toHaveLength(2);
+  expect(undone).toHaveLength(1);
   await checkScreen(page);
 });
 

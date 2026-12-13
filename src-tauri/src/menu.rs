@@ -6,7 +6,7 @@
 //! and Réglages by their ids, and sends the window the choice of every other item of its own.
 
 use crate::PRODUCT_NAME;
-use crate::contract::{ComponentMenu, Labour, RecipeCardMenu, ScreenAction};
+use crate::contract::{ComponentMenu, RecipeCardMenu, ScreenAction};
 use crate::export::{EXPORT_MENU_ITEM, EXPORT_MENU_LABEL};
 use crate::import::{IMPORT_MENU_ITEM, IMPORT_MENU_LABEL};
 
@@ -174,8 +174,6 @@ pub const PROFITABILITY_MENU_ITEM: &str = "profitability";
 pub const ACTIVITY_MENU_ITEM: &str = "activity";
 /// The id of "Fiche technique ou édition" in Présentation.
 pub const SHEET_OR_EDITING_MENU_ITEM: &str = "sheet-or-editing";
-/// The id of "Avec la main d'oeuvre" in Présentation, checked while the figures count labour.
-pub const LABOUR_MENU_ITEM: &str = "labour";
 /// The id of the submenu "Marge sur le canal" in Présentation.
 pub const CHANNEL_SUBMENU: &str = "channel-of-the-margins";
 /// What the id of a channel under "Marge sur le canal" starts with, its identifier after it.
@@ -215,30 +213,26 @@ pub struct ChannelOffered {
     pub name: String,
 }
 
-/// What Présentation shows of the preferences of the station: whether the figures count labour,
-/// the channels the core lists in their order, and the one chosen, if any.
+/// What Présentation shows of the preferences of the station: the channels the core lists in their
+/// order, and the one chosen, if any. Whether the figures count labour is chosen in Réglages alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Presentation {
-    pub labour: Labour,
     pub channels: Vec<ChannelOffered>,
     pub chosen: Option<String>,
 }
 
 impl Presentation {
-    /// Présentation as the shell builds it before the window read the preferences: labour
-    /// included, no channel.
+    /// Présentation as the shell builds it before the window read the preferences: no channel.
     pub fn at_first() -> Self {
         Self {
-            labour: Labour::Included,
             channels: Vec::new(),
             chosen: None,
         }
     }
 }
 
-/// The items of Présentation that say the preferences of the station: "Avec la main d'oeuvre"
-/// (⇧⌘L), checked while the figures count labour, and "Marge sur le canal", the channels with the
-/// one chosen checked, greyed while there is none.
+/// The items of Présentation that say the preferences of the station: "Marge sur le canal", the
+/// channels with the one chosen checked, greyed while there is none.
 pub fn presentation_entries(presentation: &Presentation) -> Vec<Entry> {
     let channels = presentation
         .channels
@@ -258,19 +252,11 @@ pub fn presentation_entries(presentation: &Presentation) -> Vec<Entry> {
             })
         })
         .collect();
-    vec![
-        Entry::Item(Item {
-            id: LABOUR_MENU_ITEM.to_string(),
-            title: "Avec la main d'oeuvre".to_string(),
-            behaviour: match presentation.labour {
-                Labour::Included => Behaviour::Checked,
-                Labour::LeftOut => Behaviour::Unchecked,
-            },
-            shortcut: Some("Shift+CmdOrCtrl+L"),
-            applies_on: None,
-        }),
-        Entry::Submenu(submenu(CHANNEL_SUBMENU, "Marge sur le canal", channels)),
-    ]
+    vec![Entry::Submenu(submenu(
+        CHANNEL_SUBMENU,
+        "Marge sur le canal",
+        channels,
+    ))]
 }
 
 /// The menu bar: the application's menu, Fichier, Recette, Article, Édition, Présentation, Fenêtre

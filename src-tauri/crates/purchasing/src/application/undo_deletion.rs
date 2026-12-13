@@ -1,0 +1,414 @@
+use comptoir_journal::{
+    Actor, DeletionReading, Entries, Outcome, UndoOutcome, UnitOfADeletion, ValuesBefore,
+    WriteFailure, WriteUnit, nothing_to_undo, undo_refused,
+};
+use comptoir_kernel::{Amount, Refusal, Unit};
+
+use super::article_ports::{ArticleAddition, ArticleRepository};
+use super::article_writes::{ARTICLE_OBJECT_KIND, JOURNALED_ARTICLE};
+use super::offer_ports::OfferRepository;
+use super::offer_writes::{
+    OFFER_OBJECT_KIND, offers_and_variants_for_change_of, write_with_their_entries,
+};
+use super::purchase_price_ports::{PurchasePriceAddition, PurchasePriceRepository};
+use super::purchase_price_writes::{
+    JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, PURCHASE_PRICE_OBJECT_KIND,
+    offer_for_change_of_its_prices,
+};
+use super::supplier_ports::{SupplierAddition, SupplierRepository};
+use super::supplier_writes::{JOURNALED_SUPPLIER, SUPPLIER_OBJECT_KIND};
+use super::variant_writes::{VARIANT_OBJECT_KIND, write_variants_with_their_entries};
+use crate::domain::article::{Article, ArticleDescription, ArticleField, ArticleId, ArticleType};
+use crate::domain::offer::{
+    Offer, OfferDescription, OfferId, OfferVariant, VariantsOutcome, VariantsToWrite,
+};
+use crate::domain::offer_details::OfferDetails;
+use crate::domain::purchase_price::{PurchasePrice, PurchasePriceDescription, PurchasePriceId};
+use crate::domain::supplier::{Supplier, SupplierDescription, SupplierField, SupplierId};
+use crate::domain::variant::{Variant, VariantDescription, VariantId};
+
+/// What of Purchasing a person deleted and wants back, by its identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DeletedPurchasingObject {
+    Article(ArticleId),
+    Variant(VariantId),
+    Offer(OfferId),
+    PurchasePrice(PurchasePriceId),
+    Supplier(SupplierId),
+}
+
+impl DeletedPurchasingObject {
+    /// The kind and the identifier the change journal names it by.
+    fn journaled(self) -> (&'static str, String) {
+        match self {
+            Self::Article(id) => (ARTICLE_OBJECT_KIND, id.to_string()),
+            Self::Variant(id) => (VARIANT_OBJECT_KIND, id.to_string()),
+            Self::Offer(id) => (OFFER_OBJECT_KIND, id.to_string()),
+            Self::PurchasePrice(id) => (PURCHASE_PRICE_OBJECT_KIND, id.to_string()),
+            Self::Supplier(id) => (SUPPLIER_OBJECT_KIND, id.to_string()),
+        }
+    }
+}
+
+/// What undoing a deletion of Purchasing goes through: the write unit.
+pub struct UndoPurchasingDeletionPorts<'a, U> {
+    pub writes: &'a U,
+}
+
+/// The deletion a person undoes, and who undoes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoPurchasingDeletionRequest {
+    pub object: DeletedPurchasingObject,
+    pub actor: Actor,
+}
+
+type Undoing = Result<(), Refusal<UndoOutcome>>;
+
+/// Undoes the deletion of an article, a variant, an offer, a purchase price or a supplier from the
+/// change journal (decisions.md, "A deletion written at once, undone from the journal"): what the
+/// unit that deleted it removed comes back under its identifiers with the value every field had,
+/// an article with its variants and an offer with its prices, and the creation of each is recorded
+/// in the change journal with the value of every field, all as one unit. The deletion is read
+/// inside the unit: it must be the latest entry of the object, or there is nothing to undo. What
+/// it belongs to must still be there (`gone`), its name free (`name_taken`), and its place free
+/// (`place_taken`): a price on its day, the preferred offer of a variant. An offer that was the
+/// preferred one of its article comes back as an added offer does, preferred only when its article
+/// has no offer since.
+pub async fn undo_purchasing_deletion<U>(
+    ports: UndoPurchasingDeletionPorts<'_, U>,
+    request: UndoPurchasingDeletionRequest,
+) -> Result<Undoing, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ArticleRepository<Error = U::Error>
+        + OfferRepository<Error = U::Error>
+        + PurchasePriceRepository<Error = U::Error>
+        + SupplierRepository<Error = U::Error>
+        + DeletionReading<Error = U::Error>,
+{
+    let UndoPurchasingDeletionRequest { object, actor } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        undo_with_its_entries(stores, entries, object).await
+    };
+    ports.writes.run(&actor, work).await
+}
+
+async fn undo_with_its_entries<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    object: DeletedPurchasingObject,
+) -> Result<Outcome<Undoing>, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>
+        + SupplierRepository<Error = E>
+        + DeletionReading<Error = E>,
+{
+    let (kind, id) = object.journaled();
+    let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
+        return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
+    };
+    let Some(before) = unit.deletion_of(kind, &id) else {
+        return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
+    };
+    let restored = match object {
+        DeletedPurchasingObject::Article(_) => {
+            restore_article(stores, entries, &unit, before).await?
+        }
+        DeletedPurchasingObject::Variant(_) => restore_variant(stores, entries, before).await?,
+        DeletedPurchasingObject::Offer(_) => restore_offer(stores, entries, &unit, before).await?,
+        DeletedPurchasingObject::PurchasePrice(_) => restore_price(stores, entries, before).await?,
+        DeletedPurchasingObject::Supplier(_) => restore_supplier(stores, entries, before).await?,
+    };
+    Ok(match restored {
+        Ok(()) => Outcome::Commit(Ok(())),
+        Err(refusal) => Outcome::Undo(Err(refusal)),
+    })
+}
+
+/// The refusal of what an entry holds that the domain no longer accepts as it.
+fn unreadable<O>(refusal: Refusal<O>) -> Refusal<UndoOutcome> {
+    undo_refused(UndoOutcome::Unreadable, refusal.message)
+}
+
+fn said_unreadable(message: impl Into<String>) -> Refusal<UndoOutcome> {
+    undo_refused(UndoOutcome::Unreadable, message)
+}
+
+fn gone(what: &str) -> Refusal<UndoOutcome> {
+    undo_refused(UndoOutcome::Gone, format!("{what} is gone since"))
+}
+
+fn name_taken(what: &str) -> Refusal<UndoOutcome> {
+    undo_refused(
+        UndoOutcome::NameTaken,
+        format!("another {what} has its name since"),
+    )
+}
+
+fn unit_of(before: &ValuesBefore<'_>, field: &str) -> Result<Unit, Refusal<UndoOutcome>> {
+    let name = before.text(field)?;
+    Unit::ALL
+        .into_iter()
+        .find(|unit| unit.name() == name)
+        .ok_or_else(|| said_unreadable(format!("the unit of {field} is none")))
+}
+
+fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<UndoOutcome>> {
+    let word = before.text("type")?;
+    let article_type = ArticleType::ALL
+        .into_iter()
+        .find(|kind| kind.word() == word)
+        .ok_or_else(|| said_unreadable("the type of the article is none"))?;
+    Article::define(ArticleDescription {
+        id: before.id()?.into(),
+        name: before.text("name")?.to_string(),
+        article_type,
+        unit: unit_of(before, "unit")?,
+        piece_weight: before.optional_quantity("pieceWeight")?,
+        litre_weight: before.optional_quantity("litreWeight")?,
+        icon: before.optional_text("icon")?.map(str::to_string),
+    })
+    .map_err(unreadable)
+}
+
+fn variant_of(before: &ValuesBefore<'_>) -> Result<Variant, Refusal<UndoOutcome>> {
+    Variant::define(VariantDescription {
+        id: before.id()?.into(),
+        article_id: before.uuid("articleId")?.into(),
+        name: before.text("name")?.to_string(),
+        piece_weight: before.optional_quantity("pieceWeight")?,
+        litre_weight: before.optional_quantity("litreWeight")?,
+    })
+    .map_err(unreadable)
+}
+
+fn offer_of(before: &ValuesBefore<'_>) -> Result<Offer, Refusal<UndoOutcome>> {
+    let text = |field| {
+        before
+            .optional_text(field)
+            .map(|text| text.map(str::to_string))
+    };
+    let variant = before
+        .optional_uuid("variantId")?
+        .map(|id| -> Result<OfferVariant, Refusal<UndoOutcome>> {
+            Ok(OfferVariant {
+                id: id.into(),
+                is_preferred: before.flag("isPreferredInVariant")?,
+            })
+        })
+        .transpose()?;
+    Offer::define(OfferDescription {
+        id: before.id()?.into(),
+        article_id: before.uuid("articleId")?.into(),
+        supplier_id: before.uuid("supplierId")?.into(),
+        pack_size: before.quantity("packSize")?,
+        pack_name: text("packName")?,
+        is_preferred: before.flag("isPreferred")?,
+        details: OfferDetails {
+            brand: text("brand")?,
+            range: text("range")?,
+            label: text("label")?,
+            link: text("link")?,
+            note: text("note")?,
+        },
+        variant,
+    })
+    .map_err(unreadable)
+}
+
+fn price_of(before: &ValuesBefore<'_>) -> Result<PurchasePrice, Refusal<UndoOutcome>> {
+    PurchasePrice::define(PurchasePriceDescription {
+        id: before.id()?.into(),
+        offer_id: before.uuid("offerId")?.into(),
+        date: before.day("date")?,
+        amount: Amount::of_euros(before.ratio("amount")?),
+    })
+    .map_err(unreadable)
+}
+
+fn supplier_of(before: &ValuesBefore<'_>) -> Result<Supplier, Refusal<UndoOutcome>> {
+    Supplier::define(SupplierDescription {
+        id: before.id()?.into(),
+        name: before.text("name")?.to_string(),
+        note: before.optional_text("note")?.map(str::to_string),
+    })
+    .map_err(unreadable)
+}
+
+/// What an entry holds, read back, or the refusal that ends the undo.
+macro_rules! read_or_refuse {
+    ($read:expr) => {
+        match $read {
+            Ok(value) => value,
+            Err(refusal) => return Ok(Err(refusal)),
+        }
+    };
+}
+
+/// An article comes back under its name, with the variants its deletion removed.
+async fn restore_article<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    unit: &UnitOfADeletion,
+    before: ValuesBefore<'_>,
+) -> Result<Undoing, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let article = read_or_refuse!(article_of(&before));
+    let variants = read_or_refuse!(
+        unit.deletions_of(VARIANT_OBJECT_KIND)
+            .map(|deleted| variant_of(&deleted))
+            .collect::<Result<Vec<_>, _>>()
+    );
+    if stores.add_article(&article).await? == ArticleAddition::NameAlreadyUsed {
+        return Ok(Err(name_taken("article")));
+    }
+    let id = article.id().to_string();
+    entries.record(JOURNALED_ARTICLE.created(id, &ArticleField::ALL, &article));
+    let to_write = VariantsToWrite {
+        to_add: variants
+            .into_iter()
+            .filter(|variant| variant.article_id() == article.id())
+            .collect(),
+        ..VariantsToWrite::default()
+    };
+    write_variants_with_their_entries(stores, entries, &to_write).await?;
+    Ok(Ok(()))
+}
+
+/// A variant comes back among the variants of its article, under its name.
+async fn restore_variant<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Undoing, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let variant = read_or_refuse!(variant_of(&before));
+    let Some(of_the_article) =
+        offers_and_variants_for_change_of(stores, variant.article_id()).await?
+    else {
+        return Ok(Err(gone("its article")));
+    };
+    let to_write = match of_the_article.add_variant(&variant) {
+        Ok(to_write) => to_write,
+        Err(refusal) if refusal.outcome == VariantsOutcome::NameAlreadyUsed => {
+            return Ok(Err(name_taken("variant of the article")));
+        }
+        Err(_) => return Ok(Err(gone("the other variants of its article"))),
+    };
+    write_variants_with_their_entries(stores, entries, &to_write).await?;
+    Ok(Ok(()))
+}
+
+/// An offer comes back to its article, with the prices its deletion removed.
+async fn restore_offer<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    unit: &UnitOfADeletion,
+    before: ValuesBefore<'_>,
+) -> Result<Undoing, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>
+        + SupplierRepository<Error = E>,
+{
+    let offer = read_or_refuse!(offer_of(&before));
+    let prices = read_or_refuse!(
+        unit.deletions_of(PURCHASE_PRICE_OBJECT_KIND)
+            .map(|deleted| price_of(&deleted))
+            .collect::<Result<Vec<_>, _>>()
+    );
+    let Some(of_the_article) =
+        offers_and_variants_for_change_of(stores, offer.article_id()).await?
+    else {
+        return Ok(Err(gone("its article")));
+    };
+    if stores
+        .find_supplier_for_change(offer.supplier_id())
+        .await?
+        .is_none()
+    {
+        return Ok(Err(gone("its supplier")));
+    }
+    let adding = match of_the_article.add(&offer) {
+        Ok(adding) => adding,
+        Err(_) => return Ok(Err(gone("its variant"))),
+    };
+    if offer.is_preferred_in_variant() && !adding.offer.is_preferred_in_variant() {
+        return Ok(Err(undo_refused(
+            UndoOutcome::PlaceTaken,
+            "its variant has another preferred offer since",
+        )));
+    }
+    write_with_their_entries(stores, entries, &adding.to_write).await?;
+    // The prices were deleted from the latest: they come back from the earliest.
+    for price in prices
+        .iter()
+        .rev()
+        .filter(|price| price.offer_id() == offer.id())
+    {
+        if stores.add_purchase_price(price).await? != PurchasePriceAddition::Added {
+            return Ok(Err(price_day_taken()));
+        }
+        let id = price.id().to_string();
+        entries.record(JOURNALED_PURCHASE_PRICE.created(id, &PURCHASE_PRICE_FIELDS, price));
+    }
+    Ok(Ok(()))
+}
+
+fn price_day_taken() -> Refusal<UndoOutcome> {
+    undo_refused(
+        UndoOutcome::PlaceTaken,
+        "its offer has another price on its day since",
+    )
+}
+
+/// A price comes back to its offer, on its day.
+async fn restore_price<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Undoing, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>,
+{
+    let price = read_or_refuse!(price_of(&before));
+    if offer_for_change_of_its_prices(stores, price.offer_id())
+        .await?
+        .is_none()
+    {
+        return Ok(Err(gone("its offer")));
+    }
+    if stores.add_purchase_price(&price).await? != PurchasePriceAddition::Added {
+        return Ok(Err(price_day_taken()));
+    }
+    let id = price.id().to_string();
+    entries.record(JOURNALED_PURCHASE_PRICE.created(id, &PURCHASE_PRICE_FIELDS, &price));
+    Ok(Ok(()))
+}
+
+/// A supplier comes back under its name.
+async fn restore_supplier<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Undoing, E>
+where
+    S: SupplierRepository<Error = E>,
+{
+    let supplier = read_or_refuse!(supplier_of(&before));
+    if stores.add_supplier(&supplier).await? == SupplierAddition::NameAlreadyUsed {
+        return Ok(Err(name_taken("supplier")));
+    }
+    let id = supplier.id().to_string();
+    entries.record(JOURNALED_SUPPLIER.created(id, &SupplierField::ALL, &supplier));
+    Ok(Ok(()))
+}

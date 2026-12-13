@@ -33,7 +33,7 @@ async function openChannel(page: Page, address: string, channel: string): Promis
   await expect(rowsOf(page, channel).first()).toBeVisible();
 }
 
-/** Empties the price of a product and closes its banner: the core stops the sale. */
+/** Empties the price of a product, which the core stops at once, and closes its banner. */
 async function takeOff(page: Page, channel: string, name: string): Promise<void> {
   await priceOf(page, name).fill("");
   await priceOf(page, name).press("Enter");
@@ -72,7 +72,7 @@ test("CPT-13.10 AC3: lim typed on Commande proposes the lemonade, and 3,50 € s
   await expect(priceOf(page, "Limonade 33 cl")).toHaveValue(/^3,50\s€$/u);
 });
 
-test("CPT-13.10 AC5: the flan's price emptied on Marché is hidden behind its banner; Annuler brings it back, Fermer stops its sale, which Activité lists", async ({
+test("CPT-13.10 AC5: the flan's price emptied on Marché stops its sale at once behind its banner; Annuler brings it back from the journal, Fermer keeps it stopped, which Activité lists", async ({
   page,
   exampleStation,
 }) => {
@@ -88,6 +88,10 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché is hidden behind its ba
   await banner(page).getByRole("button", { name: "Annuler" }).click();
   await expect(rowsOf(page, "Marché")).toHaveCount(9);
   await expect(priceOf(page, "Flan vanille")).toHaveValue(price);
+  // The sale was stopped at once and Annuler gave it back from the journal: the core holds it.
+  await page.reload();
+  await expect(rowsOf(page, "Marché")).toHaveCount(9);
+  await expect(priceOf(page, "Flan vanille")).toHaveValue(price);
 
   await takeOff(page, "Marché", "Flan vanille");
   await expect(rowsOf(page, "Marché")).toHaveCount(8);
@@ -95,8 +99,9 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché is hidden behind its ba
   await expect(rowsOf(page, "Marché")).toHaveCount(8);
   await expect(rowOf(page, "Marché", "Flan vanille")).toHaveCount(0);
 
+  // The journal holds both stops, the one Annuler undid and the one Fermer kept.
   await page.goto(exampleStation.address(ACTIVITY_PATH));
   await expect(
     mainOf(page).getByText("a arrêté la vente de Flan vanille sur le canal Marché"),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });

@@ -45,6 +45,8 @@ export type RecipeCardProps = {
   /** The cost per unit, and the unit after it as the core writes it: "0,77 €", "/ pièce". */
   readonly cost: string;
   readonly per: string;
+  /** The selling price of a recipe sold, under its cost, as the core writes it: "Vendue 6,50 € TTC". */
+  readonly sold?: string;
   /** Where a base is used, or what an incomplete recipe misses. */
   readonly foot?: ReactNode;
   readonly footTone?: CardFootTone;
@@ -59,7 +61,8 @@ export type RecipeCardProps = {
 
 /**
  * Prune A's `RecipeCard`: a stripe of the category's hue, the name on two lines at most, the batch
- * and the rate, the cost per unit as a figure, and a foot, or the bar of the rate in its place.
+ * and the rate, the cost per unit as a figure, the selling price under it when the recipe is sold,
+ * and a foot, or the bar of the rate in its place.
  * Hovering the card moves its icon.
  */
 export function RecipeCard({
@@ -71,6 +74,7 @@ export function RecipeCard({
   rateTone = RateTone.Plain,
   cost,
   per,
+  sold,
   foot,
   footTone = CardFootTone.Plain,
   bar,
@@ -90,6 +94,7 @@ export function RecipeCard({
         <b>{cost}</b>
         <span>{per}</span>
       </span>
+      {sold === undefined ? null : <span className="ui-card-sold">{sold}</span>}
       {bar === undefined ? (
         <span
           className="ui-card-foot"

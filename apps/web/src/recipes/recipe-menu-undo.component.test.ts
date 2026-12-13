@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { ComponentOnItsPage, Recipe } from "../api/bindings.ts";
+import type { ComponentOnItsPage, DeletedKind, Recipe } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import {
@@ -132,6 +132,14 @@ const removals = (page: Page, command: string) =>
 
 const answerTheLineRemoval = (page: Page, id: string) =>
   answerCommand(page, { command: "removeComponent", arguments: [TART_ID, id], answer: null });
+const answerTheStepRemoval = (page: Page, id: string, kept: readonly (typeof ROLL)[]) =>
+  answerCommand(page, {
+    command: "removeStep",
+    arguments: [TART_ID, id],
+    answer: { steps: [...kept] },
+  });
+const answerTheUndo = (page: Page, kind: DeletedKind, id: string) =>
+  answerCommand(page, { command: "undoDeletion", arguments: [{ kind, id }], answer: null });
 
 test("CPT-07.12, CPT-25.17: the menu of the recipe sits on the right of its toolbar, with Dupliquer and Supprimer la recette, without an ellipsis, and their keys", async ({
   page,
@@ -200,7 +208,7 @@ test("CPT-07.12 AC1: Dupliquer opens the copy the core made, in editing, under t
   expect(duplicated).toHaveLength(1);
 });
 
-test("CPT-07.12 AC1, AC3: Dupliquer with a banner open sends its removal first, and the copy is made once the core answered it", async ({
+test("CPT-07.12 AC1, AC3: Dupliquer while the core has not answered a removal waits for it, and the copy is made once the core answered it", async ({
   page,
 }) => {
   await openTheTart(page, "duplicated-after-a-removal");
@@ -245,11 +253,13 @@ test("CPT-07.12 AC1: a duplication the core refuses is said under the head, and 
   expect(new URL(page.url()).pathname).toBe(PATH_OF_THE_TART);
 });
 
-test("CPT-07.12 AC2: a component whose bin is pressed is hidden and the banner shows; Annuler, however late, brings it back at its place, the focus on its bin, and nothing was sent", async ({
+test("CPT-07.12 AC2: a component whose bin is pressed is removed at once and the banner shows; Annuler, however late, has the core bring it back from the journal at its place, the focus on its bin", async ({
   page,
 }) => {
   await holdTheClock(page);
   await openTheTart(page, "undo");
+  const removed = answerTheLineRemoval(page, BUTTER_LINE.id);
+  const undone = answerTheUndo(page, "component", BUTTER_LINE.id);
 
   await binOfLine(page, "Beurre doux").click();
 
@@ -266,14 +276,44 @@ test("CPT-07.12 AC2: a component whose bin is pressed is hidden and the banner s
   await expect(lines(page).first()).toContainText("Beurre doux");
   await expect(binOfLine(page, "Beurre doux")).toBeFocused();
   await expect(banner(page)).toHaveCount(0);
-  expect(commandsCalledBy(page)).not.toContain("remove_component");
+  expect(removed).toHaveLength(1);
+  expect(undone).toHaveLength(1);
+  // The recipe and its cost are read again once the core brought the line back.
+  const called = commandsCalledBy(page);
+  const undoneAt = called.indexOf("undo_deletion");
+  expect(called.indexOf("read_recipe", undoneAt)).toBeGreaterThan(undoneAt);
+  expect(called.indexOf("read_recipe_cost", undoneAt)).toBeGreaterThan(undoneAt);
 });
 
-test("CPT-07.12 AC2: a step whose bin is pressed is hidden and the banner shows; Annuler, however late, brings it back at its place, and nothing was sent", async ({
+test("CPT-07.12 AC2: an undo the core refuses leaves the component removed and says why where the banner was", async ({
+  page,
+}) => {
+  await openTheTart(page, "undo-refused");
+  answerTheLineRemoval(page, BUTTER_LINE.id);
+  failCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "component", id: BUTTER_LINE.id }],
+    refusal: { kind: "deletion_not_undone", message: MESSAGE, data: { reason: "gone" } },
+  });
+
+  await binOfLine(page, "Beurre doux").click();
+  await expect(banner(page)).toBeVisible();
+  await undo(page).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "annulée" })).toHaveText(
+    "La suppression n'a pas été annulée. Ce dont il dépend a été supprimé depuis.",
+  );
+  await expect(lines(page)).toHaveCount(1);
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("CPT-07.12 AC2: a step whose bin is pressed is removed at once and the banner shows; Annuler, however late, has the core bring it back at its place", async ({
   page,
 }) => {
   await holdTheClock(page);
   await openTheTart(page, "step-undone");
+  const removed = answerTheStepRemoval(page, ROLL.id, [{ ...FILL, number: "1" }]);
+  const undone = answerTheUndo(page, "step", ROLL.id);
 
   await binOfStep(page, "1").click();
 
@@ -284,10 +324,11 @@ test("CPT-07.12 AC2: a step whose bin is pressed is hidden and the banner shows;
   await undo(page).click();
 
   await expect(numbers(page)).toHaveText(["1", "2"]);
-  expect(commandsCalledBy(page)).not.toContain("remove_step");
+  expect(removed).toHaveLength(1);
+  expect(undone).toHaveLength(1);
 });
 
-test("CPT-07.12 AC3: a removal whose banner was closed is sent once, and the recipe and its cost are read again", async ({
+test("CPT-07.12 AC3: a removal is sent at once, the recipe and its cost read again, and its banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheTart(page, "removal-sent");
@@ -300,17 +341,21 @@ test("CPT-07.12 AC3: a removal whose banner was closed is sent once, and the rec
   });
 
   await binOfLine(page, "Citron vert").click();
-  await close(page).click();
 
   await expect(page.getByRole("heading", { level: 2, name: "Composants 1" })).toBeVisible();
-  await expect(banner(page)).toHaveCount(0);
+  await expect(banner(page)).toBeVisible();
   expect(removals(page, "remove_component")).toHaveLength(1);
   // The channels of the recipe are read again too (CPT-14.7), beside the recipe and its cost.
   const called = commandsCalledBy(page).filter((command) => command !== "read_channels_of_recipe");
   expect(called.slice(-3)).toEqual(["remove_component", "read_recipe", "read_recipe_cost"]);
+
+  await close(page).click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(removals(page, "remove_component")).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
-test("CPT-07.12 AC3: a page left inside the application with a banner open sends its removal once", async ({
+test("CPT-07.12 AC3: a page left inside the application with a banner open closes it and sends nothing more, the removal sent once", async ({
   page,
 }) => {
   await openTheTart(page, "removal-sent-on-leaving");
@@ -322,16 +367,17 @@ test("CPT-07.12 AC3: a page left inside the application with a banner open sends
   answerTheRecipes(page, WITH_THE_TART);
 
   await binOfLine(page, "Beurre doux").click();
+  await expect.poll(() => removed.received.length).toBe(1);
   await page.getByRole("link", { name: "Recettes" }).click();
 
-  await expect.poll(() => removed.received.length).toBe(1);
   removed.release();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
   await expect(banner(page)).toHaveCount(0);
   expect(removals(page, "remove_component")).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
-test("CPT-07.12 AC3: a removal outlives the frame, a bare screen opened with its banner sending it once", async ({
+test("CPT-07.12 AC3: a removal outlives the frame, a bare screen opened with its banner open, the removal sent once", async ({
   page,
 }) => {
   await openTheTart(page, "removal-sent-on-a-bare-screen");
@@ -352,18 +398,22 @@ test("CPT-07.12 AC3: a removal outlives the frame, a bare screen opened with its
   expect(removals(page, "remove_component")).toHaveLength(1);
 });
 
-test("CPT-07.12: an application that quits with a banner open sends nothing, and the thing stays", async ({
+test("CPT-07.12: an application that quits with a banner open sends nothing more, the removal written already", async ({
   page,
 }) => {
   await openTheTart(page, "removal-not-sent-on-quitting");
+  answerTheStepRemoval(page, FILL.id, [ROLL]);
 
   await binOfStep(page, "2").click();
   await expect(banner(page)).toBeVisible();
+  await expect.poll(() => removals(page, "remove_step").length).toBe(1);
   // The page loaded again is the window opened again: what the closed one held is gone with it.
   await page.reload();
 
-  await expect(numbers(page)).toHaveText(["1", "2"]);
-  expect(commandsCalledBy(page)).not.toContain("remove_step");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+  expect(removals(page, "remove_step")).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
 test("CPT-07.12 AC4: Supprimer la recette on a recipe others hold names them as the core joins them, and hides nothing", async ({
@@ -394,7 +444,7 @@ test("CPT-07.12 AC4: Supprimer la recette on a recipe others hold names them as 
   expect(commandsCalledBy(page)).not.toContain("delete_recipe");
 });
 
-test("CPT-07.12 AC4, CPT-25.17 AC4: Supprimer la recette on a recipe no other holds opens the list with the banner, the recipe hidden, without a question; the banner offers Annuler and Fermer and stays until one is pressed; Annuler brings it back and sends nothing", async ({
+test("CPT-07.12 AC4, CPT-25.17 AC4: Supprimer la recette on a recipe no other holds opens the list with the banner, the recipe hidden, without a question; the banner offers Annuler and Fermer and stays until one is pressed; the deletion is sent at once, and Annuler has the core bring the recipe back, the focus on its tile", async ({
   page,
 }) => {
   await holdTheClock(page);
@@ -405,6 +455,12 @@ test("CPT-07.12 AC4, CPT-25.17 AC4: Supprimer la recette on a recipe no other ho
     answer: { uses: [], usesShown: "" },
   });
   answerTheRecipes(page, WITH_THE_TART);
+  const deleted = answerCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    answer: null,
+  });
+  const undone = answerTheUndo(page, "recipe", TART_ID);
 
   await menuButton(page).click();
   await entry(page, "Supprimer la recette").click();
@@ -423,10 +479,11 @@ test("CPT-07.12 AC4, CPT-25.17 AC4: Supprimer la recette on a recipe no other ho
   await undo(page).press("Enter");
 
   await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toBeFocused();
-  expect(commandsCalledBy(page)).not.toContain("delete_recipe");
+  expect(deleted).toHaveLength(1);
+  expect(undone).toHaveLength(1);
 });
 
-test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on the list is closed, and the list is read again", async ({
+test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent at once, the list read again, and its banner closed sends nothing more", async ({
   page,
 }) => {
   await openTheTart(page, "deletion-sent");
@@ -436,37 +493,43 @@ test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on th
     answer: { uses: [], usesShown: "" },
   });
   answerTheRecipes(page, WITH_THE_TART);
-  const deleted = answerCommand(page, {
+
+  // The core answers the list without the tart once it deleted it.
+  const deletion = answerCommandOnceReleased(page, {
     command: "deleteRecipe",
     arguments: [TART_ID],
     answer: null,
   });
-
   await menuButton(page).click();
   await entry(page, "Supprimer la recette").click();
   await expect(banner(page)).toBeVisible();
   // The list's first read, asked as it opens under the banner, has its answer before the core's
-  // answer changes: else it reads the list without the tart before the deletion is sent.
+  // answer changes: else it reads the list without the tart before the deletion is answered.
   await expect.poll(() => callsHandedBackTo(page, "list_recipes")).toBe(1);
   answerTheRecipes(page, WITHOUT_THE_TART);
-  await close(page).click();
+  deletion.release();
 
   await expect(page.getByText("Pas encore de recette")).toBeVisible();
-  // Without the menu bar's items, which the empty list tells the shell no longer apply, and the
-  // settings of the assistant, which it reads to offer a recipe from a photo.
+  // The list and the sidebar are read again once the core answered the deletion, without the menu
+  // bar's items, which the empty list tells the shell no longer apply, and the settings of the
+  // assistant, which it reads to offer a recipe from a photo.
+  await expect.poll(() => callsHandedBackTo(page, "list_recipes")).toBe(2);
   await expect
     .poll(() =>
       commandsCalledBy(page)
         .filter(
           (command) => command !== "enable_menu_items" && command !== "read_assistant_settings",
         )
-        .slice(-3),
+        .slice(-2),
     )
-    .toEqual(["delete_recipe", "list_recipes", "read_sidebar"]);
-  expect(deleted).toHaveLength(1);
+    .toEqual(["list_recipes", "read_sidebar"]);
+  expect(deletion.received).toHaveLength(1);
+  await close(page).click();
+  await expect(banner(page)).toHaveCount(0);
+  expect(commandsCalledBy(page).filter((command) => command === "delete_recipe")).toHaveLength(1);
 });
 
-test("CPT-07.12 AC4: a deletion the core refuses once sent, since a recipe took the recipe meanwhile, shows it again and says why", async ({
+test("CPT-07.12 AC4: a deletion the core refuses, since a recipe took the recipe meanwhile, shows it again, closes its banner and says why", async ({
   page,
 }) => {
   await openTheTart(page, "deletion-refused");
@@ -491,15 +554,15 @@ test("CPT-07.12 AC4: a deletion the core refuses once sent, since a recipe took 
 
   await menuButton(page).click();
   await entry(page, "Supprimer la recette").click();
-  await close(page).click();
 
+  await expect(banner(page)).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "Plateau" })).toHaveText(
     "La recette « Tartelette citron meringuée » n'a pas été supprimée. Elle est utilisée dans « Plateau exemple ».",
   );
   await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toBeVisible();
 });
 
-test("CPT-07.12 AC5: a second removal shows its banner in place of the first, whose removal is then sent", async ({
+test("CPT-07.12 AC5: a second removal shows its banner in place of the first, each sent at once, the first left removed", async ({
   page,
 }) => {
   await openTheTart(page, "removal-replaced");
@@ -513,13 +576,17 @@ test("CPT-07.12 AC5: a second removal shows its banner in place of the first, wh
     },
   });
 
+  answerTheStepRemoval(page, FILL.id, [ROLL]);
+
   await binOfLine(page, "Beurre doux").click();
   await expect(banner(page)).toContainText("Beurre doux");
+  await expect.poll(() => removals(page, "remove_component").length).toBe(1);
   await binOfStep(page, "2").click();
 
   await expect(banner(page)).toHaveCount(1);
   await expect(banner(page)).toContainText("Étape 2 supprimée.");
-  await expect.poll(() => removals(page, "remove_component").length).toBe(1);
+  await expect.poll(() => removals(page, "remove_step").length).toBe(1);
   await expect(page.getByRole("heading", { level: 2, name: "Composants 1" })).toBeVisible();
-  expect(commandsCalledBy(page)).not.toContain("remove_step");
+  expect(removals(page, "remove_component")).toHaveLength(1);
+  expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });

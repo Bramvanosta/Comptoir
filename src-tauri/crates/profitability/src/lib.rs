@@ -142,6 +142,10 @@ pub use application::sales::{
     StopSellingRequest, change_selling_price, read_channels_of_product, read_products_of_channel,
     sell_product, sell_product_with_its_packaging, stop_selling,
 };
+pub use application::undo_deletion::{
+    DeletedProfitabilityObject, UndoProfitabilityDeletionPorts, UndoProfitabilityDeletionRequest,
+    undo_profitability_deletion,
+};
 pub use application::vat_rates::{
     RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,
     read_product_vat_rate, read_vat_rate_choices, remove_product_vat_rate, set_product_vat_rate,
@@ -206,6 +210,7 @@ pub use domain::full_cost::{
     FullCost, FullCostCause, FullCostTotal, SettingsToCost, WorkshopShare, full_costs_of,
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
+pub use domain::ingredients_weight::IngredientsWeight;
 pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
 pub use domain::labour_cost::{
     ApplianceOfAStepToCost, Labour, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE,

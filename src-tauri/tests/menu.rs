@@ -21,7 +21,7 @@ use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
     APPLICATION_SUBMENU, Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, FILES_SUBMENU,
-    LABOUR_MENU_ITEM, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
+    MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
     PROFITABILITY_MENU_ITEM, Presentation, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM,
     Submenu, VIEW_SUBMENU, about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar,
     menu_bar_showing,
@@ -125,7 +125,6 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                     "Rentabilité",
                     "Activité",
                     "Fiche technique ou édition",
-                    "Avec la main d'oeuvre",
                     "Plein écran",
                 ]),
             ),
@@ -174,7 +173,6 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
                     "Rentabilité ⌘3",
                     "Activité ⌘4",
                     "Fiche technique ou édition ⌘E",
-                    "Avec la main d'oeuvre ⇧⌘L",
                 ]),
             ),
             ("Fenêtre".to_string(), Vec::new()),
@@ -598,8 +596,7 @@ fn channel_ids(presentation: &Presentation) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_channels_the_core_lists()
- {
+async fn cpt_14_8_ac4_presentation_has_the_channels_the_core_lists_the_one_chosen_checked() {
     let data = TempDir::new().expect("a data folder");
     let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
     let ports = venue.ports();
@@ -624,7 +621,6 @@ async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_
         presentation_titles(&at_first.presentation),
         owned(&[
             "Fiche technique ou édition ⌘E",
-            "✓ Avec la main d'oeuvre",
             "Marge sur le canal ›",
             "  Salon de thé",
             "  Commande",
@@ -633,7 +629,6 @@ async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_
             "Plein écran",
         ])
     );
-    assert_eq!(keys_of(LABOUR_MENU_ITEM).as_deref(), Some("⇧⌘L"));
     let channel_items = channel_ids(&at_first.presentation);
     assert_eq!(
         channel_items,
@@ -641,13 +636,12 @@ async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_
             .map(|id| format!("channel:{id}"))
             .collect::<Vec<_>>()
     );
-    assert!(is_sent_to_the_window(LABOUR_MENU_ITEM));
     assert!(
         channel_items.iter().all(|id| is_sent_to_the_window(id)),
         "{channel_items:?}"
     );
 
-    // Labour left out and Marché chosen, as the button and the pop-up choose them.
+    // Labour left out in Réglages and Marché chosen in the pop-up: Présentation says the channel.
     choose_labour_read(data.path(), &ports, Labour::LeftOut)
         .await
         .expect("labour left out");
@@ -660,7 +654,6 @@ async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_
         presentation_titles(&chosen.presentation),
         owned(&[
             "Fiche technique ou édition ⌘E",
-            "Avec la main d'oeuvre ⇧⌘L",
             "Marge sur le canal ›",
             "  Salon de thé",
             "  Commande",
@@ -669,12 +662,24 @@ async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_
             "Plein écran",
         ])
     );
-    let labour = menu_bar_showing(&chosen.presentation)
+}
+
+/// Entry 1 of the acceptance of M2: whether the figures count labour is chosen in Réglages alone,
+/// not in Présentation, nor by ⇧⌘L.
+#[test]
+fn m2_acceptance_1_presentation_has_no_item_of_labour() {
+    let items: Vec<_> = menu_bar_showing(&Presentation::at_first())
         .iter()
         .flat_map(Submenu::items)
-        .find(|item| item.id == LABOUR_MENU_ITEM)
-        .map(|item| item.behaviour);
-    assert_eq!(labour, Some(Behaviour::Unchecked));
+        .map(|item| (item.id.clone(), item.title.clone(), item.shortcut))
+        .collect();
+    assert!(
+        items.iter().all(|(id, title, shortcut)| id != "labour"
+            && !title.contains("main d'oeuvre")
+            && *shortcut != Some("Shift+CmdOrCtrl+L")),
+        "{items:?}"
+    );
+    assert!(!is_sent_to_the_window("labour"));
 }
 
 #[test]
@@ -683,7 +688,6 @@ fn cpt_14_8_ac4_without_a_channel_marge_sur_le_canal_is_empty() {
         presentation_titles(&Presentation::at_first()),
         owned(&[
             "Fiche technique ou édition ⌘E",
-            "✓ Avec la main d'oeuvre",
             "Marge sur le canal ›",
             "—",
             "Plein écran",

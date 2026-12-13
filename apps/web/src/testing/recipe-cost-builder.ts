@@ -45,6 +45,7 @@ class RecipeCostBuilder {
   #parts: readonly Part[] = [];
   #missing: readonly MissingOnItsPage[] = [];
   #datedPrices: readonly DatedPriceOnItsPage[] = [];
+  #ingredientsWeightShown: string | null = null;
 
   /** The recipe costed. */
   of(recipe: Named): this {
@@ -135,6 +136,15 @@ class RecipeCostBuilder {
     return this;
   }
 
+  /**
+   * The total weight of the ingredients written, with the components it is without:
+   * `1,24 kg`, `850 g, sans 1 composant`; none unless given.
+   */
+  weighing(ingredientsWeightShown: string): this {
+    this.#ingredientsWeightShown = ingredientsWeightShown;
+    return this;
+  }
+
   #articleNamed(article: string | Named): Named {
     if (typeof article !== "string") {
       return { id: article.id, name: article.name };
@@ -156,6 +166,7 @@ class RecipeCostBuilder {
       lines: [...this.#lines],
       missing: [...this.#missing],
       datedPrices: [...this.#datedPrices],
+      ingredientsWeightShown: this.#ingredientsWeightShown,
     };
   }
 }

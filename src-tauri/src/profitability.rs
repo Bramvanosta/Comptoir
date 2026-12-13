@@ -66,6 +66,7 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
             ComponentToCost::Ingredient(IngredientToCost {
                 id: Uuid::from(component.id()).into(),
                 article_id: Uuid::from(read.ingredient.id).into(),
+                quantity: component.quantity().clone(),
                 quantity_bought,
                 offer_id: component.offer_id().map(|id| Uuid::from(id).into()),
                 variant_id: component.variant_id().map(|id| Uuid::from(id).into()),

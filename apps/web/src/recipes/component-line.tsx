@@ -151,7 +151,7 @@ export type ComponentLineProps = {
    */
   readonly menuOf: RefObject<string | undefined>;
   readonly onChanged: (component: Component) => Promise<void>;
-  /** Its bin was pressed: the line is to be hidden, and its removal sent once its banner closes. */
+  /** Its bin was pressed: the line is to be hidden, and its removal sent at once. */
   readonly onRemove: (component: Component) => void;
 };
 

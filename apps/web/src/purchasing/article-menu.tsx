@@ -21,6 +21,7 @@ import type { ArticleUse, ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
@@ -108,9 +109,8 @@ function DeletionRefused({
 /**
  * The menu "…" of the inspector of an article (P-16): "Supprimer l'article" first asks the core
  * what uses the article. One that recipes or offers use is kept, and a sheet says why; any other
- * is hidden behind the banner of its deletion and Articles opens on its first article, the
- * deletion sent once that banner closes, is replaced or Articles is left, "Annuler" bringing it
- * back.
+ * is deleted at once behind the banner of its deletion and Articles opens on its first article,
+ * "Annuler" bringing it back from the change journal.
  */
 export function ArticleMenu({
   article,
@@ -130,7 +130,7 @@ export function ArticleMenu({
       ? t("purchasing.article.unreachable")
       : t("purchasing.article.changeFailed");
 
-  /** Sends the deletion its banner kept, and says why when it did not go through. */
+  /** Sends the deletion, and says why when it did not go through. */
   async function sendTheDeletion(): Promise<string | undefined> {
     const deleted = await sent(() => answerOrError(desktopApi.deleteArticle(article.id)));
     // An article the core no longer has is deleted all the same.
@@ -166,6 +166,7 @@ export function ArticleMenu({
       message: t("purchasing.article.deleted", { name: article.name }),
       page: Path.Purchasing,
       send: sendTheDeletion,
+      undo: () => undoneOrSaid(t, { kind: "article", id: article.id }),
     });
     navigate(Path.Purchasing, { replace: true });
   }

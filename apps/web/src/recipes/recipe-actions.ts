@@ -4,6 +4,7 @@ import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
 
 /** A write that did not go through: refused, or not answered. */
@@ -20,7 +21,8 @@ type Said = (said: string | undefined) => void;
  * makes a copy, which the core names, of the recipe without what a banner still holds, and opens
  * it; Supprimer first asks the core what holds the recipe. A recipe other recipes hold is kept and
  * they are said as the core joins their names; any other is hidden behind the banner of its
- * deletion, the deletion sent once that banner closes, is replaced or the list is left.
+ * deletion, the deletion written at once and undone by "Annuler" (decisions.md, "A deletion
+ * written at once, undone from the journal").
  */
 export function useRecipeActions(onSaid: Said) {
   const { t } = useTranslation();
@@ -32,7 +34,8 @@ export function useRecipeActions(onSaid: Said) {
 
   async function duplicate(recipe: RecipeActedOn): Promise<void> {
     onSaid(undefined);
-    // A line or a step just removed is sent first, so that the copy is made without it.
+    // The core answers a line or a step just removed, or brought back, first, so that the copy is
+    // made as the recipe is.
     await flush();
     const copy = await sent(() => answerOrError(desktopApi.duplicateRecipe(recipe.id)));
     if ("data" in copy) {
@@ -42,7 +45,7 @@ export function useRecipeActions(onSaid: Said) {
     onSaid(notDone(copy));
   }
 
-  /** Sends the deletion its banner kept, and says why when it did not go through. */
+  /** Sends the deletion, and says why when it did not go through. */
   async function sendTheDeletion(recipe: RecipeActedOn): Promise<string | undefined> {
     const deleted = await sent(() => answerOrError(desktopApi.deleteRecipe(recipe.id)));
     // A recipe the core no longer has is deleted all the same.
@@ -74,6 +77,7 @@ export function useRecipeActions(onSaid: Said) {
       message: t("recipes.page.deleted", { name: recipe.name }),
       page: Path.Home,
       send: () => sendTheDeletion(recipe),
+      undo: () => undoneOrSaid(t, { kind: "recipe", id: recipe.id }),
       focusWhenBack: () => document.querySelector<HTMLElement>(`a[href="${tile}"]`)?.focus(),
     });
     return true;

@@ -317,7 +317,7 @@ test("CPT-14.7 AC3: at a venue not subject to VAT, no card has the lines TVA nor
   await expect(heading(page)).toHaveText("Par canal prix saisis, marge et taux de marque");
 });
 
-test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande behind the banner, its card dashed and one channel less; Annuler gives its price, its VAT and its packaging back", async ({
+test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande at once behind the banner, its card dashed and one channel less; Annuler has the core give its price, its VAT and its packaging back from the journal", async ({
   page,
 }) => {
   await openTheTart(page, "taken-off");
@@ -348,6 +348,11 @@ test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande behind
     answer: saleOn(ON_THE_FOUR, ORDER_ID),
   });
   answerTheChannels(page, STOPPING_ORDER, [ORDER_ID]);
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "sale", id: saleOn(ON_THE_FOUR, ORDER_ID).id }],
+    answer: null,
+  });
 
   await card(page, "Commande")
     .getByRole("button", { name: "Changer la vente sur Commande" })
@@ -361,6 +366,7 @@ test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande behind
   const order = card(page, "Commande");
   await expect(order).toHaveAttribute("data-empty", "");
   await expect(subtitle(page)).toContainText("vendue sur 2 canaux");
+  await expect.poll(() => stopped.length).toBe(1);
   await keepScreen(page);
 
   await banner(page).getByRole("button", { name: "Annuler" }).click();
@@ -371,7 +377,8 @@ test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande behind
     written("Emballage0,28 €"),
   ]);
   await expect(subtitle(page)).toContainText("vendue sur 3 canaux");
-  expect(stopped).toHaveLength(0);
+  expect(stopped).toHaveLength(1);
+  expect(undone).toHaveLength(1);
 });
 
 test("CPT-14.7 AC5: at a venue without a price of the kWh the costs are at least, the margins and the rates in amber, each saying its margin is at most", async ({

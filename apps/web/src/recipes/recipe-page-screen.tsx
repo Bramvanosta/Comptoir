@@ -49,6 +49,7 @@ function ShownRecipe({
   onComponentChanged,
   onComponentAdded,
   onComponentRemoved,
+  onComponentBack,
   banner,
 }: {
   readonly shown: RecipeShown;
@@ -59,6 +60,8 @@ function ShownRecipe({
   readonly onComponentChanged: (component: Component) => Promise<void>;
   readonly onComponentAdded: (component: Component) => Promise<void>;
   readonly onComponentRemoved: (component: Component) => Promise<void>;
+  /** Reads the recipe and its cost again once a component removed is back. */
+  readonly onComponentBack: () => Promise<void>;
   /** The banner of a recipe just created from a photo, if it is one. */
   readonly banner: ReactNode;
 }): ReactElement {
@@ -100,6 +103,7 @@ function ShownRecipe({
             onChanged={onComponentChanged}
             onAdded={onComponentAdded}
             onRemoved={onComponentRemoved}
+            onBack={onComponentBack}
           />
           <RecipeChannels recipeId={recipe.id} recipeName={recipe.name} channels={channels} />
           <RecipeSteps steps={steps} costs={fullCost.shown?.steps} />
@@ -190,6 +194,7 @@ function RecipePageOf({
     keepTheComponent,
     keepTheAddedComponent,
     forgetTheComponent,
+    readTheRecipeAgain,
   } = useRecipePage(id);
   if (page.status === PageStatus.Shown) {
     return (
@@ -202,6 +207,7 @@ function RecipePageOf({
         onComponentChanged={keepTheComponent}
         onComponentAdded={keepTheAddedComponent}
         onComponentRemoved={forgetTheComponent}
+        onComponentBack={readTheRecipeAgain}
         banner={banner}
       />
     );

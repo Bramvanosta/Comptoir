@@ -11,7 +11,8 @@
 use std::cmp::Ordering;
 
 use comptoir_journal::{
-    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+    Actor, Entries, Journaled, Outcome, UndoOutcome, UnitOfADeletion, ValuesBefore, WriteFailure,
+    WriteUnit, journaled_ratio, undo_refused,
 };
 use comptoir_kernel::{Amount, IdGenerator, Ratio, Refusal, in_french_order};
 use serde_json::{Value, json};
@@ -512,4 +513,79 @@ where
             Some(ChannelOfAProduct { channel, sale })
         })
         .collect())
+}
+
+/// A sale a deletion removed, back on its channel at its price, with its VAT rate of its own and
+/// the packaging its deletion removed, each with the entry of its creation, as
+/// `sell_product_with_its_packaging` records them. A channel, a product or an article of its
+/// packaging gone since, or a product that may no longer be sold or packed so, refuses it
+/// (`gone`); a product sold on the channel again since refuses it (`place_taken`).
+pub(super) async fn restore_sale<S, P>(
+    stores: &mut S,
+    entries: &mut Entries,
+    products: &P,
+    unit: &UnitOfADeletion,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, <S as SaleRepository>::Error>
+where
+    S: ChannelRepository<Error = <S as SaleRepository>::Error> + SaleRepository,
+    P: ProductsToSell<S, Error = <S as SaleRepository>::Error>,
+{
+    let sale = match sale_of(unit, &before) {
+        Ok(sale) => sale,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    if let Err(refused) = sell_in_a_unit(stores, products, &sale).await? {
+        let outcome = match refused.outcome {
+            SaleOutcome::AlreadySold => UndoOutcome::PlaceTaken,
+            _ => UndoOutcome::Gone,
+        };
+        return Ok(Err(undo_refused(outcome, refused.message)));
+    }
+    let id = sale.id().to_string();
+    entries.record(JOURNALED_SALE.created(id, &SaleField::ALL, &sale));
+    for packaging in sale.packaging() {
+        let (id, added) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
+        entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
+    }
+    Ok(Ok(()))
+}
+
+/// The sale its deletion journaled, with the packaging its unit removed, in its order.
+fn sale_of(
+    unit: &UnitOfADeletion,
+    before: &ValuesBefore<'_>,
+) -> Result<Sale, Refusal<UndoOutcome>> {
+    let id = before.id()?;
+    let product_id = before.uuid("productId")?;
+    let product = match before.text("productKind")? {
+        "recipe" => Product::Recipe(product_id.into()),
+        "article" => Product::Article(product_id.into()),
+        _ => {
+            return Err(undo_refused(
+                UndoOutcome::Unreadable,
+                "the kind of the product of a sale is none",
+            ));
+        }
+    };
+    let mut packaging = Vec::new();
+    for packed in unit.deletions_of(SALE_PACKAGING_OBJECT_KIND) {
+        if packed.uuid("saleId")? != id {
+            continue;
+        }
+        packaging.push(Packaging {
+            id: packed.id()?.into(),
+            article_id: packed.uuid("articleId")?.into(),
+            quantity_per_piece: packed.ratio("quantityPerPiece")?,
+        });
+    }
+    Sale::define(SaleDescription {
+        id: id.into(),
+        channel_id: before.uuid("channelId")?.into(),
+        product,
+        price: Amount::of_euros(before.ratio("price")?),
+        vat_rate: before.optional_ratio("vatRate")?,
+        packaging,
+    })
+    .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))
 }

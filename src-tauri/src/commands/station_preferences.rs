@@ -1,7 +1,8 @@
 //! The preferences of the station that the costs and the margins read, kept by the shell in the
 //! folder of the data (`crate::station_preferences`): whether the figures count labour, and the
-//! channel last chosen, read as none when the core no longer lists it, after an import. Read and
-//! chosen by the main window, each answer saying them as they are kept; Présentation says them too.
+//! channel last chosen, read as none when the core no longer lists it, after an import. The channel is
+//! chosen by the main window, labour in Réglages, each answer saying them as they are kept;
+//! Présentation says the channel.
 
 use std::fmt::Display;
 use std::path::Path;
@@ -47,7 +48,6 @@ where
             channel_id: chosen.clone(),
         },
         presentation: Presentation {
-            labour,
             channels: channels
                 .iter()
                 .map(|channel| ChannelOffered {
@@ -176,7 +176,7 @@ pub mod tauri_commands {
         Ok(said_in_the_menu(&app, read))
     }
 
-    /// Keeps whether the figures count labour.
+    /// Keeps whether the figures count labour, chosen in Réglages, and tells the main window.
     #[tauri::command]
     #[specta::specta]
     pub async fn choose_labour(
@@ -187,6 +187,7 @@ pub mod tauri_commands {
     ) -> Result<StationPreferences, ErrorDto> {
         let folder = folder_of_the_data(database.inner());
         let read = super::choose_labour_read(folder, &venue.ports().await, labour).await?;
+        crate::desktop::tell_the_preferences_changed(&app);
         Ok(said_in_the_menu(&app, read))
     }
 

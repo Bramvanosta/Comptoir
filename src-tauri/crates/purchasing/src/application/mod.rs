@@ -36,4 +36,5 @@ pub mod remove_purchase_price;
 pub mod sale_ports;
 pub mod supplier_ports;
 pub mod supplier_writes;
+pub mod undo_deletion;
 pub mod variant_writes;

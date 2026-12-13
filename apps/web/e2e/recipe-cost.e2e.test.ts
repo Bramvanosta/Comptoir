@@ -91,7 +91,11 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
     .fill("200");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: /^Composants/u })).toHaveText("Composants 1");
+  // The total weight of its ingredients at the end of the heading, as the core writes it
+  // (Recette M2 4).
+  await expect(page.getByRole("heading", { name: /^Composants/u })).toHaveText(
+    "Composants 1 Poids total 200 g",
+  );
   await expect(
     page.getByRole("textbox", { name: "Quantité de Beurre doux 82 %", exact: true }),
   ).toHaveValue("200");
@@ -177,7 +181,9 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
     page.getByText("15 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   const priced = tileOf(page, "Sablé exemple");
-  await expect(priced).toHaveText(written("Sablé exemple10 pièces48,5 %1,64 €/ pièce"));
+  await expect(priced).toHaveText(
+    written("Sablé exemple10 pièces48,5 %1,64 €/ pièceVendue 3,50 € TTC"),
+  );
   await priced.scrollIntoViewIfNeeded();
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "margins-journey" });
 

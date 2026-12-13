@@ -1,14 +1,16 @@
 //! The change journal: who changed what and when, one entry per change of one object, with its
 //! actor, its station and the fields with their values before and after; how a context tells the
 //! changes of one kind of object (`Journaled`); the write unit, the port through which a use case
-//! writes a change with its entries, all or nothing; and its reading, the changes listed latest
-//! first with the names their objects had then, and the actors.
+//! writes a change with its entries, all or nothing; what the undo of a deletion reads of it; and
+//! its reading, the changes listed latest first with the names their objects had then, and the
+//! actors.
 
 mod application;
 mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
+pub use application::deletion_reading::DeletionReading;
 pub use application::journal_reading::{
     ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
 };
@@ -29,3 +31,4 @@ pub use domain::object_naming::{
     KindNaming, ObjectName, ObjectNaming, ObjectNamings, Reference, ToldReference,
 };
 pub use domain::station::StationId;
+pub use domain::undo::{UndoOutcome, UnitOfADeletion, ValuesBefore, nothing_to_undo, undo_refused};
