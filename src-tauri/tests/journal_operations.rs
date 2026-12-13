@@ -13,7 +13,7 @@ use std::sync::Arc;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::reading_contract::other_station;
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_change_entry};
-use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source};
+use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source, WriteId};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::assistant_names::AssistantNames;
@@ -182,6 +182,22 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
         "id": ARTICLE,
         "names": [{ "kind": "article", "id": ARTICLE, "name": "Beurre exemple" }],
     });
+    let dairy = json!({
+        "kind": "supplier",
+        "id": SUPPLIER,
+        "names": [{ "kind": "supplier", "id": SUPPLIER, "name": "Laiterie exemple" }],
+    });
+    let dairy_deleted = json!([
+        { "name": "name", "before": "Laiterie exemple" },
+        { "name": "note", "before": null },
+    ]);
+    let butter_changed = json!([{ "name": "type", "before": "ingredient", "after": "resale" }]);
+    let butter_created = json!([
+        { "name": "name", "after": "Beurre exemple" },
+        { "name": "type", "after": "ingredient" },
+    ]);
+    // Each change is a write of one entry, which it holds.
+    let alone = |id: u128, action: &str, object: &Value, fields: &Value| json!([{ "id": entry_id(id).to_string(), "action": action, "object": object, "fields": fields }]);
     assert_eq!(
         page,
         Ok(json!({
@@ -190,46 +206,42 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
             "changes": [
                 {
                     "id": entry_id(0xe3).to_string(),
+                    "write": entry_id(0xe3).to_string(),
                     "happenedAt": "2026-03-02T08:15:00.000Z",
                     "day": "2026-03-02",
                     "time": "09:15",
                     "actor": system_actor(),
                     "action": "deleted",
-                    "object": {
-                        "kind": "supplier",
-                        "id": SUPPLIER,
-                        "names": [{ "kind": "supplier", "id": SUPPLIER, "name": "Laiterie exemple" }],
-                    },
-                    "fields": [
-                        { "name": "name", "before": "Laiterie exemple" },
-                        { "name": "note", "before": null },
-                    ],
+                    "object": dairy,
+                    "fields": dairy_deleted,
                     "source": null,
+                    "entries": alone(0xe3, "deleted", &dairy, &dairy_deleted),
                 },
                 {
                     "id": entry_id(0xe2).to_string(),
+                    "write": entry_id(0xe2).to_string(),
                     "happenedAt": "2026-03-02T08:00:00.250Z",
                     "day": "2026-03-02",
                     "time": "09:00",
                     "actor": assistant_actor(),
                     "action": "changed",
                     "object": butter,
-                    "fields": [{ "name": "type", "before": "ingredient", "after": "resale" }],
+                    "fields": butter_changed,
                     "source": null,
+                    "entries": alone(0xe2, "changed", &butter, &butter_changed),
                 },
                 {
                     "id": entry_id(0xe1).to_string(),
+                    "write": entry_id(0xe1).to_string(),
                     "happenedAt": "2026-03-01T22:30:00.000Z",
                     "day": "2026-03-01",
                     "time": "23:30",
                     "actor": person_actor(STATION, "Ce poste"),
                     "action": "created",
                     "object": butter,
-                    "fields": [
-                        { "name": "name", "after": "Beurre exemple" },
-                        { "name": "type", "after": "ingredient" },
-                    ],
+                    "fields": butter_created,
                     "source": null,
+                    "entries": alone(0xe1, "created", &butter, &butter_created),
                 },
             ],
             "next": null,
@@ -242,7 +254,12 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
 #[tokio::test]
 async fn gives_fifty_changes_a_page_and_the_mark_that_asks_for_the_next_ones() {
     let entries = (1..=51)
-        .map(|place| a_change_entry().with_id(entry_id(0x100 + place)).build())
+        .map(|place| {
+            a_change_entry()
+                .with_id(entry_id(0x100 + place))
+                .in_write(WriteId::new(entry_id(0x100 + place)))
+                .build()
+        })
         .collect();
     let journal = InMemory::holding(entries);
 
@@ -1089,6 +1106,7 @@ async fn ac2_groups_by_the_day_at_the_station_across_midnight_there_on_either_si
     let entry = |number: u128, at: &str| {
         a_change_entry()
             .with_id(entry_id(number))
+            .in_write(WriteId::new(entry_id(number)))
             .at(time(at))
             .of_object("article", ARTICLE)
             .changing([FieldChange::changed("name", json!("A"), json!("B"))])
@@ -1699,4 +1717,182 @@ async fn cpt_11_10_the_appliance_of_a_step_is_said_by_its_name_before_and_after(
         .collect();
     assert_eq!(recipes[0], json!("Tartelette exemple"));
     assert_eq!(recipes[4], json!("Tartelette exemple"));
+}
+
+/// Entries of one write, recorded in their order at one time, the write named by the first.
+fn one_write(
+    first: u128,
+    at: &str,
+    by: &Actor,
+    changes: Vec<(&str, String, Vec<FieldChange>)>,
+) -> Vec<ChangeEntry> {
+    let write = WriteId::new(entry_id(first));
+    changes
+        .into_iter()
+        .zip(0..)
+        .map(|((kind, id, fields), place)| {
+            a_change_entry()
+                .with_id(entry_id(first + place))
+                .by(by)
+                .at(time(at))
+                .in_write(write)
+                .of_object(kind, &id)
+                .creating(fields)
+                .build()
+        })
+        .collect()
+}
+
+/// CPT-16.16 AC1: a recipe written by an assistant in one unit with four components and two steps
+/// is one change on both pages, the creation of the recipe, whose detail closes with "4
+/// composants, 2 étapes.", named by its write, and through which its seven entries read in the
+/// order of their recording.
+#[tokio::test]
+async fn cpt_16_16_ac1_a_recipe_written_with_four_components_and_two_steps_is_one_change_that_counts_them()
+ {
+    let mut entries = one_write(
+        0x1610,
+        "2026-03-02T07:00:00Z",
+        &Actor::Person,
+        vec![(
+            "article",
+            ARTICLE.to_string(),
+            vec![FieldChange::created("name", json!("Beurre doux 82 %"))],
+        )],
+    );
+    let mut recipe = vec![(
+        "recipe",
+        RECIPE.to_string(),
+        vec![
+            FieldChange::created("name", json!("Financier noisette")),
+            FieldChange::created("yield", quantity("24", "piece")),
+            FieldChange::created("yieldNoun", json!("financiers")),
+        ],
+    )];
+    for place in 1..=4_u128 {
+        recipe.push((
+            "recipe-component",
+            entry_id(0x1630 + place).to_string(),
+            vec![
+                FieldChange::created("recipeId", json!(RECIPE)),
+                FieldChange::created("articleId", json!(ARTICLE)),
+                FieldChange::created("quantity", quantity("30", "piece")),
+            ],
+        ));
+    }
+    for place in 1..=2 {
+        recipe.push((
+            "recipe-step",
+            entry_id(0x1640 + place as u128).to_string(),
+            vec![
+                FieldChange::created("recipeId", json!(RECIPE)),
+                FieldChange::created("position", json!(place)),
+            ],
+        ));
+    }
+    entries.extend(one_write(
+        0x1620,
+        "2026-03-02T08:10:00Z",
+        &assistant(),
+        recipe,
+    ));
+    let journal = InMemory::holding(entries);
+
+    let shown = journal.shown(json!({})).await;
+    let page = journal.page(json!({})).await.expect("the page");
+
+    let change = &shown["days"][0]["changes"][0];
+    assert_eq!(
+        (
+            every(&shown, "id").len(),
+            &change["write"],
+            &change["actor"],
+            &change["said"],
+            &change["action"],
+            &change["namesShown"]["name"],
+            &change["detailShown"],
+        ),
+        (
+            2,
+            &json!(entry_id(0x1620).to_string()),
+            &assistant_actor(),
+            &json!("recipe"),
+            &json!("created"),
+            &json!("Financier noisette"),
+            &json!(format!(
+                "Rendement{NARROW}: 24 financiers. 4 composants, 2 \u{E9}tapes."
+            )),
+        )
+    );
+    let read: Vec<Value> = page["changes"][0]["entries"]
+        .as_array()
+        .expect("the entries of the write")
+        .iter()
+        .map(|entry| entry["id"].clone())
+        .collect();
+    let written: Vec<Value> = (0..7)
+        .map(|place| json!(entry_id(0x1620 + place).to_string()))
+        .collect();
+    assert_eq!(read, written);
+    assert_eq!(
+        page["changes"][0]["entries"][1]["object"]["names"][0]["name"],
+        json!("Financier noisette")
+    );
+}
+
+/// CPT-16.16 AC2: a price added by an assistant, a write of one entry, is said word for word as
+/// its entry was said: its supplier, its amount and its day, and nothing counted.
+#[tokio::test]
+async fn cpt_16_16_ac2_a_price_added_by_an_assistant_is_said_as_its_entry_was() {
+    let mut entries: Vec<ChangeEntry> = the_butter_of_the_dairy()
+        .into_iter()
+        .zip(0..)
+        .flat_map(|((kind, id, fields, _), place)| {
+            one_write(
+                0x1650 + place,
+                "2026-03-02T07:00:00Z",
+                &Actor::Person,
+                vec![(kind, id.to_string(), fields)],
+            )
+        })
+        .collect();
+    entries.extend(one_write(
+        0x1660,
+        "2026-03-02T08:12:00Z",
+        &assistant(),
+        vec![(
+            "purchase-price",
+            PRICE.to_string(),
+            vec![
+                FieldChange::created("offerId", json!(OFFER)),
+                FieldChange::created("date", json!("2026-03-02")),
+                FieldChange::created("amount", ratio("47", "5")),
+            ],
+        )],
+    ));
+    let journal = InMemory::holding(entries);
+
+    let shown = journal.shown(json!({})).await;
+
+    let change = &shown["days"][0]["changes"][0];
+    assert_eq!(
+        (
+            &change["id"],
+            &change["write"],
+            &change["said"],
+            &change["action"],
+            &change["namesShown"]["article"],
+            &change["detailShown"],
+        ),
+        (
+            &json!(entry_id(0x1660).to_string()),
+            &json!(entry_id(0x1660).to_string()),
+            &json!("purchasePrice"),
+            &json!("created"),
+            &json!("Beurre doux 82 %"),
+            &json!(format!(
+                "Laiterie exemple{NARROW}: 9,40\u{A0}\u{20AC}, \u{E0} partir du 2 mars 2026."
+            )),
+        )
+    );
 }

@@ -1,12 +1,13 @@
-//! AC2 of CPT-09.5: a page of the journal on SQLite asks as many statements whatever the number
-//! of its entries, the page and one per level of names. The statements are counted by
-//! `comptoir_sqlite::testing::statements`, this test alone in its binary.
+//! AC2 of CPT-09.5 and AC3 of CPT-16.16: a page of the journal on SQLite asks as many statements
+//! whatever the number of its entries and of its writes, the page and one per level of names. The
+//! statements are counted by `comptoir_sqlite::testing::statements`, this test alone in its
+//! binary: both cases are one test, run one after the other.
 
 use comptoir_journal::testing::a_change_entry;
 use comptoir_journal::testing::contract::time;
 use comptoir_journal::{
-    ChangeEntry, FieldChange, KindNaming, ListChangesPorts, ListChangesRequest, ObjectName,
-    ObjectNaming, ObjectNamings, Reference, list_changes,
+    CHANGES_PER_PAGE, ChangeEntry, ChangesPage, FieldChange, KindNaming, ListChangesPorts,
+    ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings, Reference, WriteId, list_changes,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_purchasing::{
@@ -91,7 +92,8 @@ fn example_id(last: u128) -> String {
 
 /// A journal of an example pastry shop: an object of every kind of M1 created, the article renamed
 /// `renames` times, then the amount of the price corrected, an entry that holds no offer: it is
-/// named through the price's creation, then its offer, then its article and its supplier.
+/// named through the price's creation, then its offer, then its article and its supplier. Each
+/// entry is a write of its own.
 fn journal_of_every_kind(renames: usize) -> Vec<ChangeEntry> {
     let [
         article,
@@ -108,6 +110,7 @@ fn journal_of_every_kind(renames: usize) -> Vec<ChangeEntry> {
         next_entry += 1;
         a_change_entry()
             .with_id(Uuid::from_u128(next_entry))
+            .in_write(WriteId::new(Uuid::from_u128(next_entry)))
             .of_object(kind, id)
     };
     let mut journal = vec![
@@ -173,9 +176,54 @@ fn journal_of_every_kind(renames: usize) -> Vec<ChangeEntry> {
     journal
 }
 
-/// The number of changes of the first page of the journal, the statements it asked, and the names
-/// of its first change.
-async fn first_page_of(journal: Vec<ChangeEntry>) -> (usize, usize, Vec<ObjectName>) {
+/// A journal of `writes` writes of an example pastry shop, each a recipe created with one
+/// component of an article created before them.
+fn journal_of_writes_of_two_entries(writes: u128) -> Vec<ChangeEntry> {
+    let article = example_id(0xb1);
+    let mut journal = vec![
+        a_change_entry()
+            .with_id(Uuid::from_u128(0x6000))
+            .in_write(WriteId::new(Uuid::from_u128(0x6000)))
+            .of_object(ARTICLE_OBJECT_KIND, &article)
+            .creating([FieldChange::created("name", json!("Sucre exemple"))])
+            .build(),
+    ];
+    for write in 1..=writes {
+        let recipe = Uuid::from_u128(0x7000 + write).to_string();
+        let first = Uuid::from_u128(0x6000 + 2 * write);
+        let second = Uuid::from_u128(0x6000 + 2 * write + 1);
+        journal.push(
+            a_change_entry()
+                .with_id(first)
+                .in_write(WriteId::new(first))
+                .of_object(RECIPE_OBJECT_KIND, &recipe)
+                .creating([FieldChange::created(
+                    "name",
+                    json!(format!("Caramel exemple {write}")),
+                )])
+                .build(),
+        );
+        journal.push(
+            a_change_entry()
+                .with_id(second)
+                .in_write(WriteId::new(first))
+                .of_object(
+                    COMPONENT_OBJECT_KIND,
+                    &Uuid::from_u128(0x8000 + write).to_string(),
+                )
+                .creating([
+                    FieldChange::created("recipeId", json!(recipe)),
+                    FieldChange::created("articleId", json!(article)),
+                ])
+                .build(),
+        );
+    }
+    journal
+}
+
+/// The first page of the journal, read once to open the pool, then read again with the
+/// statements it asked counted.
+async fn first_page_counted(journal: Vec<ChangeEntry>) -> (ChangesPage, usize) {
     let database = TestDatabase::new().await.holding_entries(journal).await;
     let reading = SqliteReadUnit::new(database.pool().clone());
     let station_time = FixedStationTime::at(time("2026-03-02T08:30:00Z"), 1);
@@ -192,17 +240,48 @@ async fn first_page_of(journal: Vec<ChangeEntry>) -> (usize, usize, Vec<ObjectNa
         .unwrap_or_else(|e| panic!("the page: {e}"))
     };
     read().await;
-    let (page, asked) = comptoir_sqlite::testing::statements::counted(read).await;
+    comptoir_sqlite::testing::statements::counted(read).await
+}
+
+/// The number of changes of the first page of the journal, the statements it asked, and the names
+/// of its first change.
+async fn first_page_of(journal: Vec<ChangeEntry>) -> (usize, usize, Vec<ObjectName>) {
+    let (page, asked) = first_page_counted(journal).await;
     let names = page.changes[0].object_names.clone();
     (page.changes.len(), asked, names)
 }
 
-/// AC2: a page of fifty entries of every kind of M1 asks four statements, the page and three
-/// levels of names, as a page of ten does. The latest change, a correction of a price, is named by the names
-/// its article and its supplier had then.
+/// The number of changes of the first page of a journal of writes of two entries, the number of
+/// entries of each, whether it gives a mark, and the statements it asked.
+async fn first_page_of_writes(writes: u128) -> (usize, Vec<usize>, bool, usize) {
+    let (page, asked) = first_page_counted(journal_of_writes_of_two_entries(writes)).await;
+    let entries = page
+        .changes
+        .iter()
+        .map(|change| change.entries.len())
+        .collect();
+    (page.changes.len(), entries, page.next.is_some(), asked)
+}
+
+/// CPT-09.5 AC2: a page of fifty entries of every kind of M1, each a write, asks four statements,
+/// the page and three levels of names, as a page of ten does. The latest change, a correction of a
+/// price, is named by the names its article and its supplier had then. CPT-16.16 AC3: a page of
+/// fifty writes of two entries each, out of sixty, gives the mark of the next page in as many
+/// statements as a page of three writes, the page and two levels of names.
 #[tokio::test]
-async fn ac2_reads_a_page_of_fifty_entries_of_every_kind_of_m1_in_four_statements_whatever_the_number_of_entries()
+async fn ac2_reads_a_page_of_fifty_entries_of_every_kind_of_m1_in_four_statements_and_ac3_a_page_of_fifty_writes_of_sixty_whatever_the_number_of_entries()
  {
+    let three = first_page_of_writes(3).await;
+    let sixty = first_page_of_writes(60).await;
+
+    assert_eq!(
+        (three, sixty),
+        (
+            (4, vec![2, 2, 2, 1], false, 3),
+            (CHANGES_PER_PAGE, vec![2; CHANGES_PER_PAGE], true, 3),
+        )
+    );
+
     let named = |id: u128, kind: &str, name: &str| ObjectName {
         kind: kind.to_string(),
         id: example_id(id),

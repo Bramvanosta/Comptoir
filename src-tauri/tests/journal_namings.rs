@@ -153,13 +153,15 @@ impl Contexts {
     }
 }
 
-/// The names of the entries of an object, the latest first.
+/// The names of the entries of an object, the latest first, each read through the change of its
+/// write (CPT-16.16).
 fn names_of(page: &ChangesPage, id: impl Into<Uuid>) -> Vec<Vec<ObjectName>> {
     let id = id.into().to_string();
     page.changes
         .iter()
-        .filter(|change| change.entry.object_id() == id)
-        .map(|change| change.object_names.clone())
+        .flat_map(|change| change.entries.iter().rev())
+        .filter(|listed| listed.entry.object_id() == id)
+        .map(|listed| listed.object_names.clone())
         .collect()
 }
 

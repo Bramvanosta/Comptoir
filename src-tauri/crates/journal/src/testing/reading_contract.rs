@@ -13,12 +13,13 @@ use uuid::Uuid;
 use super::change_entry_builder::a_change_entry;
 use super::contract::{changes_of_every_kind, example_station, time};
 use crate::application::journal_reading::{
-    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
 };
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeEntry, FieldChange, RecordedEntry};
 use crate::domain::station::StationId;
+use crate::domain::write::{JournalWrite, WriteId};
 
 /// What the contract needs of an adapter of the reading of the journal.
 // Test support only, awaited where it is called: no bound on its futures is needed.
@@ -251,7 +252,9 @@ pub async fn ac2_gives_the_entries_of_the_system_whatever_the_station_it_acted_o
 
 /// CPT-09.3 AC2: "gives each actor once, the one whose latest entry was recorded last first". The
 /// first actor records first and last, the assistant twice; (added) the system acts on two
-/// stations, and is listed once; (CPT-25.11) each with the number of its entries.
+/// stations, and is listed once; (CPT-25.11) each with a number, (CPT-16.16) that of its writes:
+/// the assistant's last write holds two entries, and the first actor's two entries, of one time
+/// but not recorded one after the other, are two writes.
 pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_last_first<
     H: JournalReadingHarness,
 >() {
@@ -275,7 +278,7 @@ pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_l
         second.clone(),
         first.clone(),
     ];
-    let entries = recorded
+    let mut entries: Vec<ChangeEntry> = recorded
         .iter()
         .enumerate()
         .map(|(place, (actor, station))| {
@@ -286,6 +289,17 @@ pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_l
                 .build()
         })
         .collect();
+    let write = WriteId::new(entry_id(0xe13));
+    entries[3] = entries[3].clone().in_write(Some(write));
+    entries.insert(
+        4,
+        a_change_entry()
+            .with_id(entry_id(0xe1f))
+            .by(&assistant.0)
+            .on(assistant.1)
+            .in_write(write)
+            .build(),
+    );
     let harness = H::holding(entries).await;
 
     let actors = harness
@@ -295,7 +309,7 @@ pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_l
         .unwrap_or_else(|e| panic!("the actors: {e}"));
 
     let key = |(actor, station): &(Actor, StationId)| ActorKey::of(actor, *station);
-    let counted = |actor: ActorKey, entry_count: u64| ActorWithItsEntries { actor, entry_count };
+    let counted = |actor: ActorKey, write_count: u64| ActorWithItsWrites { actor, write_count };
     assert_eq!(
         actors,
         [
@@ -310,6 +324,178 @@ pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_l
             counted(key(&assistant), 2),
         ]
     );
+}
+
+/// The writes asked, or a panic: the case cannot go on.
+async fn writes<H: JournalReadingHarness>(
+    harness: &H,
+    asked: WritesAsked<'_>,
+) -> Vec<JournalWrite> {
+    harness
+        .reading()
+        .latest_writes(asked)
+        .await
+        .unwrap_or_else(|e| panic!("the latest writes: {e}"))
+}
+
+/// The identifiers of the entries of each write, in the order read.
+fn ids_by_write(writes: &[JournalWrite]) -> Vec<Vec<Uuid>> {
+    writes
+        .iter()
+        .map(|write| write.entries().iter().map(|r| r.entry.id()).collect())
+        .collect()
+}
+
+/// Three writes of the person, of two, three and one entries, then one of an assistant, each
+/// entry in the write of its first, all at one time.
+fn three_writes_and_one_of_an_assistant() -> Vec<ChangeEntry> {
+    let assistant = Actor::Assistant {
+        name: "Assistant exemple".to_string(),
+    };
+    let in_write = |first: u128, last: u128, actor: &Actor| -> Vec<ChangeEntry> {
+        (first..=last)
+            .map(|id| {
+                a_change_entry()
+                    .with_id(entry_id(id))
+                    .by(actor)
+                    .in_write(WriteId::new(entry_id(first)))
+                    .build()
+            })
+            .collect()
+    };
+    [
+        in_write(0x4a1, 0x4a2, &Actor::Person),
+        in_write(0x4b1, 0x4b3, &Actor::Person),
+        in_write(0x4c1, 0x4c1, &Actor::Person),
+        in_write(0x4d1, 0x4d2, &assistant),
+    ]
+    .concat()
+}
+
+/// CPT-16.16 AC1: "gives the latest writes first, as many as asked, each whole with its entries in
+/// the order of their recording, named by its first entry".
+pub async fn gives_the_latest_writes_first_as_many_as_asked_each_whole_with_its_entries_in_the_order_of_their_recording<
+    H: JournalReadingHarness,
+>() {
+    let harness = H::holding(three_writes_and_one_of_an_assistant()).await;
+
+    let read = writes(
+        &harness,
+        WritesAsked {
+            count: 3,
+            before: None,
+            actor: None,
+        },
+    )
+    .await;
+
+    assert_eq!(
+        ids_by_write(&read),
+        [
+            vec![entry_id(0x4d1), entry_id(0x4d2)],
+            vec![entry_id(0x4c1)],
+            vec![entry_id(0x4b1), entry_id(0x4b2), entry_id(0x4b3)],
+        ]
+    );
+    let ids: Vec<WriteId> = read.iter().map(JournalWrite::id).collect();
+    assert_eq!(
+        ids,
+        [0x4d1, 0x4c1, 0x4b1].map(|first| WriteId::new(entry_id(first)))
+    );
+}
+
+/// CPT-16.16 AC3: "gives the writes recorded before the first entry of a write, and those of an
+/// actor alone when one is given".
+pub async fn gives_the_writes_before_a_mark_and_those_of_an_actor_alone<
+    H: JournalReadingHarness,
+>() {
+    let harness = H::holding(three_writes_and_one_of_an_assistant()).await;
+    let all = writes(
+        &harness,
+        WritesAsked {
+            count: 10,
+            before: None,
+            actor: None,
+        },
+    )
+    .await;
+    let mark = all[2].entries()[0].recording_number;
+    let person = ActorKey::of(&Actor::Person, example_station());
+
+    let before = writes(
+        &harness,
+        WritesAsked {
+            count: 10,
+            before: Some(mark),
+            actor: None,
+        },
+    )
+    .await;
+    let of_the_person = writes(
+        &harness,
+        WritesAsked {
+            count: 2,
+            before: None,
+            actor: Some(&person),
+        },
+    )
+    .await;
+
+    assert_eq!(
+        ids_by_write(&before),
+        [vec![entry_id(0x4a1), entry_id(0x4a2)]]
+    );
+    assert_eq!(
+        ids_by_write(&of_the_person),
+        [
+            vec![entry_id(0x4c1)],
+            vec![entry_id(0x4b1), entry_id(0x4b2), entry_id(0x4b3)],
+        ]
+    );
+}
+
+/// CPT-16.16: "gives as one write the entries kept before writes were kept of one time, one station
+/// and one actor recorded one after the other, and as two those another actor's entry parts".
+pub async fn gives_as_one_write_the_older_entries_of_one_time_station_and_actor_recorded_one_after_the_other<
+    H: JournalReadingHarness,
+>() {
+    let assistant = Actor::Assistant {
+        name: "Assistant exemple".to_string(),
+    };
+    let older = |id: u128, actor: &Actor| a_change_entry().with_id(entry_id(id)).by(actor).build();
+    let harness = H::holding(vec![
+        older(0x4e1, &Actor::Person),
+        older(0x4e2, &Actor::Person),
+        older(0x4e3, &Actor::Person),
+        older(0x4e4, &assistant),
+        older(0x4e5, &Actor::Person),
+        a_change_entry()
+            .with_id(entry_id(0x4e6))
+            .at(time("2026-03-02T08:31:00Z"))
+            .build(),
+    ])
+    .await;
+
+    let read = writes(
+        &harness,
+        WritesAsked {
+            count: 10,
+            before: None,
+            actor: None,
+        },
+    )
+    .await;
+
+    assert_eq!(
+        ids_by_write(&read),
+        [
+            vec![entry_id(0x4e6)],
+            vec![entry_id(0x4e5)],
+            vec![entry_id(0x4e4)],
+            vec![entry_id(0x4e1), entry_id(0x4e2), entry_id(0x4e3)],
+        ]
+    );
+    assert_eq!(read[3].id(), WriteId::new(entry_id(0x4e1)));
 }
 
 fn asked(kind: &str, id: &str, field: &str, at_or_before: i64) -> ValueAsked {
@@ -543,6 +729,9 @@ macro_rules! journal_reading_contract {
             ac2_gives_only_the_entries_of_an_actor_when_one_is_given,
             ac2_gives_the_entries_of_the_system_whatever_the_station_it_acted_on,
             ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_last_first,
+            gives_the_latest_writes_first_as_many_as_asked_each_whole_with_its_entries_in_the_order_of_their_recording,
+            gives_the_writes_before_a_mark_and_those_of_an_actor_alone,
+            gives_as_one_write_the_older_entries_of_one_time_station_and_actor_recorded_one_after_the_other,
             ac3_gives_the_value_a_field_had_at_an_entry_from_the_latest_entry_of_its_object_up_to_it_that_holds_one_a_value_before_for_a_deletion_in_the_order_asked,
             ac3_gives_the_value_of_the_object_of_its_kind_alone_and_the_value_before_of_an_object_whose_deletion_is_its_only_entry,
             gives_each_entry_as_it_was_recorded_every_actor_action_and_value,

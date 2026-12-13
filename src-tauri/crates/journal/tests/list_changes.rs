@@ -1,5 +1,5 @@
 //! The listing of the change journal and of its actors, on the journal of the write unit in memory
-//! (CPT-09.4). The cases of `list-changes.test.ts` and of the route tests of the journal (removed
+//! (CPT-09.4), one change per write since CPT-16.16. The cases of `list-changes.test.ts` and of the route tests of the journal (removed
 //! in CPT-05.9) that are not about HTTP or accounts. Examples of a fictional pastry shop: the
 //! person at the example station, an assistant on it, the system, the person at another station,
 //! and the objects they write.
@@ -14,10 +14,11 @@ use comptoir_journal::testing::{
     at_once,
 };
 use comptoir_journal::{
-    Actor, ActorKey, ActorKeyOutcome, ActorWithItsEntries, CHANGES_PER_PAGE, ChangeAction,
+    Actor, ActorKey, ActorKeyOutcome, ActorWithItsWrites, CHANGES_PER_PAGE, ChangeAction,
     ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked, FieldChange,
-    KindNaming, ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings,
-    RecordedEntry, Reference, StationId, ValueAsked, list_actors, list_changes,
+    JournalWrite, KindNaming, ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming,
+    ObjectNamings, RecordedEntry, Reference, StationId, ValueAsked, WriteId, WritesAsked,
+    list_actors, list_changes,
 };
 use comptoir_kernel::CalendarDay;
 use comptoir_kernel::testing::FixedStationTime;
@@ -180,6 +181,14 @@ impl ChangeJournalReading for Opened {
         self.unit.latest_entries(asked).await
     }
 
+    async fn latest_writes(
+        &self,
+        asked: WritesAsked<'_>,
+    ) -> Result<Vec<JournalWrite>, InMemoryFailure> {
+        self.reads.borrow_mut().pages += 1;
+        self.unit.latest_writes(asked).await
+    }
+
     async fn entry_values_at(
         &self,
         asked: &[ValueAsked],
@@ -188,7 +197,7 @@ impl ChangeJournalReading for Opened {
         self.unit.entry_values_at(asked).await
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, InMemoryFailure> {
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
         self.reads.borrow_mut().actors += 1;
         self.unit.entry_actors().await
     }
@@ -210,16 +219,29 @@ fn opened() -> Opened {
 }
 
 impl Opened {
-    /// Records one entry under a new identifier, by whom it names.
+    /// Records one entry under a new identifier, by whom it names, a write of its own.
     fn record(&mut self, who: Who, entry: ChangeEntryBuilder) -> ChangeEntry {
-        self.recorded += 1;
-        let entry = entry
-            .with_id(Uuid::from_u128(0xe000 + self.recorded as u128))
-            .by(&who.actor())
-            .on(who.station())
-            .build();
-        let _ = self.unit.clone().holding_entries([entry.clone()]);
-        entry
+        self.record_write(who, vec![entry]).remove(0)
+    }
+
+    /// Records the entries of one write, each under a new identifier, by whom it names, the write
+    /// named by the first.
+    fn record_write(&mut self, who: Who, entries: Vec<ChangeEntryBuilder>) -> Vec<ChangeEntry> {
+        let write = WriteId::new(Uuid::from_u128(0xe000 + self.recorded as u128 + 1));
+        let entries: Vec<ChangeEntry> = entries
+            .into_iter()
+            .map(|entry| {
+                self.recorded += 1;
+                entry
+                    .with_id(Uuid::from_u128(0xe000 + self.recorded as u128))
+                    .by(&who.actor())
+                    .on(who.station())
+                    .in_write(write)
+                    .build()
+            })
+            .collect();
+        let _ = self.unit.clone().holding_entries(entries.clone());
+        entries
     }
 
     /// Records the example change of a recipe.
@@ -1064,4 +1086,211 @@ fn a_naming_that_refers_deeper_than_four_objects_is_a_fault_of_the_composition()
     }
 
     journal.list_with(DEEP, first_page());
+}
+
+/// A recipe created in one write with four components of one article and two steps: the entries of
+/// the write, the recipe first.
+fn a_recipe_with_its_components_and_its_steps() -> Vec<ChangeEntryBuilder> {
+    let recipe = object("recipe", &id_of(0x16, 1));
+    let butter = object("article", &id_of(0x16, 2));
+    let mut entries = vec![of(&recipe).creating([created("name", json!("Financier exemple"))])];
+    for place in 1..=4 {
+        entries.push(
+            of(&object("recipe-component", &id_of(0x16, 10 + place))).creating([
+                created("recipeId", json!(recipe.1)),
+                created("articleId", json!(butter.1)),
+            ]),
+        );
+    }
+    for place in 1..=2 {
+        entries.push(
+            of(&object("recipe-step", &id_of(0x16, 20 + place))).creating([
+                created("recipeId", json!(recipe.1)),
+                created("position", json!(place)),
+            ]),
+        );
+    }
+    entries
+}
+
+/// CPT-16.16 AC1: a recipe written in one unit with four components and two steps is one change,
+/// the creation of the recipe, named by its name, which counts the other objects of the write by
+/// their kind, four components then two steps, and through which its seven entries read, in the
+/// order of their recording, each with the names its object had then.
+#[test]
+fn ac1_lists_a_recipe_written_with_its_components_and_its_steps_as_one_change_its_creation_counting_the_others_with_its_seven_entries()
+ {
+    let mut journal = opened();
+    journal.record_by(Who::Person);
+    let butter = object("article", &id_of(0x16, 2));
+    journal.record(
+        Who::Person,
+        of(&butter).creating([created("name", json!("Beurre exemple"))]),
+    );
+    let written =
+        journal.record_write(Who::Assistant, a_recipe_with_its_components_and_its_steps());
+
+    let page = journal.list(first_page());
+
+    assert_eq!(page.changes.len(), 3);
+    let change = &page.changes[0];
+    assert_eq!(change.write, WriteId::new(written[0].id()));
+    assert_eq!(change.entry, written[0]);
+    assert_eq!(change.actor, Who::Assistant.key());
+    assert_eq!(
+        change.object_names,
+        [named(
+            &object("recipe", &id_of(0x16, 1)),
+            "Financier exemple"
+        )]
+    );
+    assert_eq!(
+        change.others,
+        [
+            ("recipe-component".to_string(), 4),
+            ("recipe-step".to_string(), 2)
+        ]
+    );
+    let entries: Vec<ChangeEntry> = change.entries.iter().map(|e| e.entry.clone()).collect();
+    assert_eq!(entries, written);
+    assert_eq!(
+        change.entries[1].object_names,
+        [
+            named(&object("recipe", &id_of(0x16, 1)), "Financier exemple"),
+            named(&butter, "Beurre exemple"),
+        ]
+    );
+    assert_eq!(
+        journal.reads(),
+        Reads {
+            pages: 1,
+            values: 2,
+            actors: 0
+        }
+    );
+}
+
+/// CPT-16.16 (lead decision of CPT-15.11): a write that holds a deletion is told by the deletion it
+/// recorded last, the recipe deleted after its components and its steps, the article a merge
+/// deletes after the offers it moved; any other write by its first entry.
+#[test]
+fn tells_a_write_by_the_deletion_it_recorded_last_otherwise_by_its_first_entry() {
+    let mut journal = opened();
+    let recipe = object("recipe", &id_of(0x17, 1));
+    let component = object("recipe-component", &id_of(0x17, 2));
+    let step = object("recipe-step", &id_of(0x17, 3));
+    let deletion = journal.record_write(
+        Who::Person,
+        vec![
+            of(&component).deleting([FieldChange::deleted("recipeId", json!(recipe.1))]),
+            of(&step).deleting([FieldChange::deleted("recipeId", json!(recipe.1))]),
+            of(&recipe).deleting([FieldChange::deleted("name", json!("Tarte exemple"))]),
+        ],
+    );
+    let kept = object("article", &id_of(0x17, 4));
+    let merged = object("article", &id_of(0x17, 5));
+    let offer = object("offer", &id_of(0x17, 6));
+    let merge = journal.record_write(
+        Who::Person,
+        vec![
+            of(&offer).changing([changed("articleId", json!(merged.1), json!(kept.1))]),
+            of(&merged).deleting([FieldChange::deleted("name", json!("Beurre exemple"))]),
+        ],
+    );
+
+    let page = journal.list(first_page());
+
+    let told: Vec<(ChangeEntry, Vec<(String, u64)>)> = page
+        .changes
+        .iter()
+        .map(|change| (change.entry.clone(), change.others.clone()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (merge[1].clone(), vec![("offer".to_string(), 1)]),
+            (
+                deletion[2].clone(),
+                vec![
+                    ("recipe-component".to_string(), 1),
+                    ("recipe-step".to_string(), 1)
+                ]
+            ),
+        ]
+    );
+}
+
+/// CPT-16.16 AC2: a price added by an assistant, a write of one entry, is one change that is that
+/// entry, named as the entry is, with no other object.
+#[test]
+fn ac2_lists_a_price_added_by_an_assistant_as_the_change_of_its_entry() {
+    let mut journal = opened();
+    let price = journal.record(
+        Who::Assistant,
+        of(&object("purchase-price", &id_of(0x18, 1))).creating([created(
+            "amount",
+            json!({ "numerator": "47", "denominator": "5" }),
+        )]),
+    );
+
+    let page = journal.list(first_page());
+
+    let change = &page.changes[0];
+    assert_eq!(
+        (&change.entry, change.others.len(), change.entries.len()),
+        (&price, 0, 1)
+    );
+    assert_eq!(change.entries[0].entry, price);
+    assert_eq!(change.write, WriteId::new(price.id()));
+}
+
+/// CPT-16.16: fifty writes a page, whatever their entries; the mark is the first entry of the last
+/// write, and the next page holds the writes before it, the day it follows told.
+#[test]
+fn lists_fifty_writes_a_page_whatever_their_entries_and_the_next_page_after_the_first_entry_of_the_last()
+ {
+    let mut journal = opened();
+    let writes: Vec<Vec<ChangeEntry>> = (0..CHANGES_PER_PAGE + 2)
+        .map(|_| journal.record_write(Who::Person, vec![a_change_entry(), a_change_entry()]))
+        .collect();
+
+    let first = journal.list(first_page());
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+    });
+
+    assert_eq!(first.changes.len(), CHANGES_PER_PAGE);
+    assert_eq!(
+        first.changes.last().map(|change| change.entry.id()),
+        Some(writes[2][0].id())
+    );
+    assert_eq!(ids_of(&second), [writes[1][0].id(), writes[0][0].id()]);
+    assert_eq!(second.next, None);
+    assert_eq!(second.day_followed, Some(day("2026-03-02")));
+}
+
+/// CPT-16.16 (Bram, 2026-12-07): an actor counts its writes, not its entries.
+#[test]
+fn counts_the_writes_of_each_actor() {
+    let mut journal = opened();
+    journal.record_write(Who::Assistant, a_recipe_with_its_components_and_its_steps());
+    journal.record_by(Who::Person);
+    journal.record_by(Who::Assistant);
+
+    let actors = at_once(list_actors(&journal)).unwrap_or_else(|e| panic!("{e}"));
+
+    assert_eq!(
+        actors,
+        [
+            ActorWithItsWrites {
+                actor: Who::Assistant.key(),
+                write_count: 2
+            },
+            ActorWithItsWrites {
+                actor: Who::Person.key(),
+                write_count: 1
+            },
+        ]
+    );
 }

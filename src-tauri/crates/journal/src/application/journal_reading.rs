@@ -4,20 +4,32 @@ use serde_json::Value;
 
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::RecordedEntry;
+use crate::domain::write::JournalWrite;
 
-/// Which entries are asked, the latest first.
-/// An actor of the journal with the number of the entries it recorded.
+/// An actor of the journal with the number of the writes it made (Bram, 2026-12-07).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ActorWithItsEntries {
+pub struct ActorWithItsWrites {
     pub actor: ActorKey,
-    pub entry_count: u64,
+    pub write_count: u64,
 }
 
+/// Which entries are asked, the latest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntriesAsked<'a> {
     /// At most this many.
     pub count: usize,
     /// Only those recorded before the entry of this recording number, when given.
+    pub before: Option<i64>,
+    /// Only those of this actor, when given.
+    pub actor: Option<&'a ActorKey>,
+}
+
+/// Which writes are asked, the latest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WritesAsked<'a> {
+    /// At most this many writes.
+    pub count: usize,
+    /// Only the entries recorded before the entry of this recording number, when given.
     pub before: Option<i64>,
     /// Only those of this actor, when given.
     pub actor: Option<&'a ActorKey>,
@@ -45,6 +57,15 @@ pub trait ChangeJournalReading {
         asked: EntriesAsked<'_>,
     ) -> impl Future<Output = Result<Vec<RecordedEntry>, Self::Error>>;
 
+    /// The writes asked, the latest first, each with its entries in the order of their recording,
+    /// as `JournalWrite::of_the_latest` groups the entries read latest first: whole, but for the
+    /// entries a write recorded at or after `before`, the mark of a page being the first entry of
+    /// a write. The entries read do not depend on how many the journal holds beyond them.
+    fn latest_writes(
+        &self,
+        asked: WritesAsked<'_>,
+    ) -> impl Future<Output = Result<Vec<JournalWrite>, Self::Error>>;
+
     /// For each value asked, in the order asked: the value of its field in the latest entry of its
     /// object recorded at or before the number given that holds that field, its value after, or
     /// its value before when it has none after (a deletion); nothing when no such entry exists. A
@@ -54,7 +75,7 @@ pub trait ChangeJournalReading {
         asked: &[ValueAsked],
     ) -> impl Future<Output = Result<Vec<Option<Value>>, Self::Error>>;
 
-    /// Every actor of the journal once, with the number of its entries, the one whose latest entry
+    /// Every actor of the journal once, with the number of its writes, the one whose latest entry
     /// was recorded last first: what the journal can be filtered by.
-    fn entry_actors(&self) -> impl Future<Output = Result<Vec<ActorWithItsEntries>, Self::Error>>;
+    fn entry_actors(&self) -> impl Future<Output = Result<Vec<ActorWithItsWrites>, Self::Error>>;
 }

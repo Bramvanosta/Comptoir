@@ -1,14 +1,15 @@
 //! The reading of the change journal on SQLite, outside any write unit, in the table
 //! `change_entry` (migration 0001) and its index of the entries by object (migration 0009). Each
 //! method is one statement, so one read transaction of its own, whatever it is asked: a page of
-//! the journal asks one statement for its entries and one per level of the names of their
-//! objects, never one per entry. An entry is built by the domain again when it is read: a row the
+//! the journal asks one statement for the entries of its writes and one per level of the names of
+//! their objects, never one per entry or per write. An entry is built by the domain again when it is read: a row the
 //! domain refuses fails the read, naming the entry and never a value of the row.
 
 use chrono::DateTime;
 use comptoir_journal::{
-    Actor, ActorKey, ActorWithItsEntries, ChangeAction, ChangeEntry, ChangeJournalReading,
-    EntriesAsked, FieldChange, ObjectChange, RecordedEntry, Source, StationId, ValueAsked, WriteId,
+    Actor, ActorKey, ActorWithItsWrites, ChangeAction, ChangeEntry, ChangeJournalReading,
+    EntriesAsked, FieldChange, JournalWrite, ObjectChange, RecordedEntry, Source, StationId,
+    ValueAsked, WriteId, WritesAsked,
 };
 use serde_json::{Value, json};
 
@@ -30,6 +31,93 @@ const LATEST_ENTRIES: &str = concat!(
     "ORDER BY recording_number DESC LIMIT ?5"
 );
 
+/// Whether the entry `older` is of the write of `newer`, the entry recorded after it among those
+/// read, as `JournalWrite::of_the_latest` tells it: one identifier of a write, or none on both and
+/// one time, one station, one actor and recording numbers that follow each other. One for a new
+/// write, zero otherwise; a null compared is a new write.
+macro_rules! starts_a_write {
+    ($older:literal, $newer:literal) => {
+        concat!(
+            "CASE WHEN (",
+            $newer,
+            ".write_id IS NOT NULL AND ",
+            $newer,
+            ".write_id = ",
+            $older,
+            ".write_id) OR (",
+            $newer,
+            ".write_id IS NULL AND ",
+            $older,
+            ".write_id IS NULL AND ",
+            $newer,
+            ".happened_at = ",
+            $older,
+            ".happened_at AND ",
+            $newer,
+            ".station_id = ",
+            $older,
+            ".station_id AND ",
+            $newer,
+            ".actor_kind = ",
+            $older,
+            ".actor_kind AND ",
+            $newer,
+            ".actor_name IS ",
+            $older,
+            ".actor_name AND ",
+            $older,
+            ".recording_number = ",
+            $newer,
+            ".recording_number - 1) THEN 0 ELSE 1 END"
+        )
+    };
+}
+
+/// The filter of an actor on the entry `entry`, as `LATEST_ENTRIES` filters: its kind (`?2`), its
+/// station (`?3`) and its name (`?4`).
+macro_rules! of_the_actor {
+    ($entry:literal) => {
+        concat!(
+            "(?2 IS NULL OR (",
+            $entry,
+            ".actor_kind = ?2 AND (?3 IS NULL OR ",
+            $entry,
+            ".station_id = ?3) AND ",
+            $entry,
+            ".actor_name IS ?4))"
+        )
+    };
+}
+
+/// The entries of the latest writes (`?5`), below a recording number (`?1`), of an actor when its
+/// kind is given (`?2` to `?4`, as `LATEST_ENTRIES`), the latest first. The journal is walked back
+/// one entry at a time on the rowid, from the latest, each entry counting the writes up to it, and
+/// stops past the last write asked: the entries read are those of the page, whatever the journal
+/// holds before them. The domain groups them again (`JournalWrite::of_the_latest`).
+const LATEST_WRITES: &str = concat!(
+    "WITH RECURSIVE walk(recording_number, write_id, happened_at, station_id, actor_kind, ",
+    "actor_name, writes) AS (",
+    "SELECT * FROM (SELECT recording_number, write_id, happened_at, station_id, actor_kind, ",
+    "actor_name, 1 FROM change_entry AS entry WHERE recording_number < ?1 AND ",
+    of_the_actor!("entry"),
+    " ORDER BY recording_number DESC LIMIT 1) ",
+    "UNION ALL ",
+    "SELECT older.recording_number, older.write_id, older.happened_at, older.station_id, ",
+    "older.actor_kind, older.actor_name, walk.writes + ",
+    starts_a_write!("older", "walk"),
+    " FROM walk JOIN change_entry AS older ON older.recording_number = (",
+    "SELECT entry.recording_number FROM change_entry AS entry ",
+    "WHERE entry.recording_number < walk.recording_number AND ",
+    of_the_actor!("entry"),
+    " ORDER BY entry.recording_number DESC LIMIT 1) ",
+    "WHERE walk.writes <= ?5) ",
+    "SELECT entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
+    "entry.actor_kind, entry.actor_name, entry.object_kind, entry.object_id, entry.action, ",
+    "entry.fields, entry.source, entry.write_id, entry.undoes_write_id ",
+    "FROM walk CROSS JOIN change_entry AS entry ON entry.recording_number = walk.recording_number ",
+    "WHERE walk.writes <= ?5 ORDER BY entry.recording_number DESC"
+);
+
 /// For each value asked, in a JSON list of `{kind, id, field, at}`, in its order: the value of the
 /// field in the latest entry of the object at or before the number that holds the field, read on
 /// the index of the entries by object. `->` gives the JSON of a value, the text `null` for a value
@@ -48,13 +136,17 @@ pub(crate) const VALUES_AT: &str = concat!(
 );
 
 /// Every actor once, by its kind, its station (none for the system, one actor on every station)
-/// and its name, the one whose latest entry was recorded last first: one grouping of the whole
-/// journal, a cost accepted at a tea room's volume.
+/// and its name, with the number of its writes, the one whose latest entry was recorded last
+/// first: each entry compared with the one recorded before it to tell where a write starts, then
+/// one grouping of the whole journal, a cost accepted at a tea room's volume.
 const ENTRY_ACTORS: &str = concat!(
-    "SELECT actor_kind, CASE actor_kind WHEN 'system' THEN NULL ELSE station_id END, actor_name, ",
-    "count(*) FROM change_entry ",
-    "GROUP BY actor_kind, CASE actor_kind WHEN 'system' THEN NULL ELSE station_id END, actor_name ",
-    "ORDER BY max(recording_number) DESC"
+    "SELECT newer.actor_kind, CASE newer.actor_kind WHEN 'system' THEN NULL ",
+    "ELSE newer.station_id END AS station, newer.actor_name, sum(",
+    starts_a_write!("older", "newer"),
+    ") FROM change_entry AS newer LEFT JOIN change_entry AS older ",
+    "ON older.recording_number = newer.recording_number - 1 ",
+    "GROUP BY newer.actor_kind, station, newer.actor_name ",
+    "ORDER BY max(newer.recording_number) DESC"
 );
 
 /// Every entry of the journal, in the order of its recording, for the database of a test.
@@ -236,6 +328,29 @@ impl ChangeJournalReading for SqliteReadUnit {
         rows.into_iter().map(recorded_of).collect()
     }
 
+    async fn latest_writes(
+        &self,
+        asked: WritesAsked<'_>,
+    ) -> Result<Vec<JournalWrite>, sqlx::Error> {
+        let (kind, station, name) = columns_of(asked.actor);
+        let count = i64::try_from(asked.count).unwrap_or(i64::MAX);
+        let rows: Vec<EntryRow> = sqlx::query_as(LATEST_WRITES)
+            .bind(asked.before.unwrap_or(i64::MAX))
+            .bind(kind)
+            .bind(station)
+            .bind(name)
+            .bind(count)
+            .fetch_all(self.pool())
+            .await?;
+        let read = rows
+            .into_iter()
+            .map(recorded_of)
+            .collect::<Result<Vec<RecordedEntry>, _>>()?;
+        let mut writes = JournalWrite::of_the_latest(read);
+        writes.truncate(asked.count);
+        Ok(writes)
+    }
+
     async fn entry_values_at(
         &self,
         asked: &[ValueAsked],
@@ -271,15 +386,15 @@ impl ChangeJournalReading for SqliteReadUnit {
             .collect()
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, sqlx::Error> {
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, sqlx::Error> {
         let rows: Vec<(String, Option<String>, Option<String>, i64)> =
             sqlx::query_as(ENTRY_ACTORS).fetch_all(self.pool()).await?;
         rows.into_iter()
             .map(|(kind, station, name, count)| {
-                Ok(ActorWithItsEntries {
+                Ok(ActorWithItsWrites {
                     actor: listed_actor(kind, station, name)?,
-                    entry_count: u64::try_from(count).map_err(|_| {
-                        sqlx::Error::Decode("a count of entries is below zero".into())
+                    write_count: u64::try_from(count).map_err(|_| {
+                        sqlx::Error::Decode("a count of writes is below zero".into())
                     })?,
                 })
             })
@@ -289,8 +404,31 @@ impl ChangeJournalReading for SqliteReadUnit {
 
 #[cfg(test)]
 mod tests {
-    use super::VALUES_AT;
+    use super::{LATEST_WRITES, VALUES_AT};
     use crate::Database;
+
+    /// The latest writes are read by walking the journal back on its rowid, one entry at a time,
+    /// never by a scan of the journal: the plan of the statement the reading ships.
+    #[tokio::test]
+    async fn the_latest_writes_are_read_on_the_rowid_never_by_a_scan_of_the_journal() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {LATEST_WRITES}"
+        )))
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+
+        let details: Vec<String> = plan.into_iter().map(|(_, _, _, detail)| detail).collect();
+        assert!(
+            details.iter().all(
+                |detail| !detail.starts_with("SCAN entry") && !detail.starts_with("SCAN older")
+            ),
+            "{details:#?}"
+        );
+    }
 
     /// The values asked are read on the index of the entries by object, never by a scan of the
     /// journal: the plan of the statement the reading ships.

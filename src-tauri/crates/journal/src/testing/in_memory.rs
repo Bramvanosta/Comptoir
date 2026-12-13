@@ -6,7 +6,7 @@ use std::task::{Context, Poll, Waker};
 use serde_json::Value;
 
 use crate::application::journal_reading::{
-    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
 };
 use crate::application::write_reading::WriteReading;
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
@@ -191,6 +191,28 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             .collect())
     }
 
+    async fn latest_writes(
+        &self,
+        asked: WritesAsked<'_>,
+    ) -> Result<Vec<JournalWrite>, InMemoryFailure> {
+        let read: Vec<RecordedEntry> = self
+            .lock()
+            .recorded
+            .iter()
+            .rev()
+            .filter(|recorded| {
+                asked
+                    .before
+                    .is_none_or(|before| recorded.recording_number < before)
+            })
+            .filter(|recorded| asked.actor.is_none_or(|actor| actor.made(&recorded.entry)))
+            .cloned()
+            .collect();
+        let mut writes = JournalWrite::of_the_latest(read);
+        writes.truncate(asked.count);
+        Ok(writes)
+    }
+
     async fn entry_values_at(
         &self,
         asked: &[ValueAsked],
@@ -212,15 +234,16 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             .collect())
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, InMemoryFailure> {
-        let mut actors: Vec<ActorWithItsEntries> = Vec::new();
-        for recorded in self.lock().recorded.iter().rev() {
-            let actor = ActorKey::of_entry(&recorded.entry);
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
+        let latest_first: Vec<RecordedEntry> = self.lock().recorded.iter().rev().cloned().collect();
+        let mut actors: Vec<ActorWithItsWrites> = Vec::new();
+        for write in JournalWrite::of_the_latest(latest_first) {
+            let actor = ActorKey::of_entry(&write.entries()[0].entry);
             match actors.iter_mut().find(|counted| counted.actor == actor) {
-                Some(counted) => counted.entry_count += 1,
-                None => actors.push(ActorWithItsEntries {
+                Some(counted) => counted.write_count += 1,
+                None => actors.push(ActorWithItsWrites {
                     actor,
-                    entry_count: 1,
+                    write_count: 1,
                 }),
             }
         }

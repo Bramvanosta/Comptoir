@@ -783,6 +783,15 @@ Claude's calls, 2026-12-04, for CPT-25.11; Bram can reverse each.
 - The hue of a badge follows the kind of the actor: `slate` for the person of any station (P-20), `blue` for an assistant, `grey` for the system, as the table of the badges of Prune A gives them.
 - The port of the journal answers each actor with its count in the same read (`ActorWithItsEntries`), one `GROUP BY` on SQLite. The Activité page keeps its chips without a count until its screen (CPT-25.22).
 
+### The journal read by write
+
+Claude's calls, 2026-12-13, for CPT-16.16; Bram can reverse each.
+
+- A write that holds several deletions is told by the one it recorded last: every operation records what it deletes after what goes with it (a recipe after its components and its steps, a supplier after its offers, a fixed charge after its amounts, a sale after its packagings, the merged article after the offers and the components a merge moved).
+- The detail of a change keeps the fields of the object it is told by, as an entry said them, then the other objects of the write counted by kind in the order of their first entry: a recipe created with a yield says `Rendement : 24 financiers. 4 composants, 2 étapes.`, where `Activite-demandes` draws the counts alone. An object is counted once whatever its entries in the write; the object the change is told by is not counted.
+- Each kind is counted by a noun of the glossary with its plural (`composant`, `étape`, `offre`, `prix`, `canal`, `canaux`), `objet` for a kind the journal does not tell.
+- The mark of the next page is the recording number of the first entry of the page's last write, so a page asked after it starts with the write before; the count of a page added (`3 modifications de plus.`) counts writes.
+
 ### A day typed in French
 
 Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.

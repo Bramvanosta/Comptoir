@@ -244,9 +244,16 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
         .expect("the journal"),
     );
     let changes = page["changes"].as_array().expect("the changes");
-    assert_eq!(changes.len(), 16, "{page}");
-    let latest_first: Vec<String> = changes
+    // The export's entries hold no write, and share one time, one station and one actor with
+    // recording numbers that follow each other: read by write (CPT-16.16), they are one write,
+    // told by its first entry, whose sixteen entries read through it.
+    assert_eq!(changes.len(), 1, "{page}");
+    assert_eq!(changes[0]["object"]["kind"], "supplier", "{page}");
+    let latest_first: Vec<String> = changes[0]["entries"]
+        .as_array()
+        .expect("the entries of the write")
         .iter()
+        .rev()
         .map(|change| {
             let names: Vec<&str> = change["object"]["names"]
                 .as_array()
@@ -297,6 +304,7 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
             .all(|change| change["actor"]["nameShown"] == "Ce poste"),
         "{page}"
     );
+    // The person made one write, its sixteen entries (CPT-16.16).
     let actors = json_of(
         list_actors_inner(&station.journal.ports().await.expect("the ports"))
             .await
@@ -311,9 +319,9 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
                 "station": EXPORTED_STATION,
                 "nameShown": "Ce poste",
             },
-            "countShown": "16",
+            "countShown": "1",
             "hue": "slate",
-        }], "countShown": "16" })
+        }], "countShown": "1" })
     );
     assert_eq!(
         station.database.kept_station().await.expect("the station"),

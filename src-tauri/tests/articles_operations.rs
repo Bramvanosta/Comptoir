@@ -1666,8 +1666,9 @@ async fn cpt_25_13_ac3_an_article_created_without_an_offer_is_created_as_before_
 
 /// CPT-15.11 AC3: "Beurre doux", with Laiterie exemple's motte and a recipe that holds both
 /// articles, merged into "Beurre doux 82 %": the preview names the recipe among those that will
-/// hold "Beurre doux 82 %" twice, the merge answers it too, and each entry of the unit is said on
-/// Activité, the deletion of "Beurre doux" among them.
+/// hold "Beurre doux 82 %" twice, the merge answers it too, and the unit is said on Activité as one
+/// change since CPT-16.16, the deletion of "Beurre doux", which counts the offer and the component
+/// it moved.
 #[tokio::test]
 async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_each_entry_of_the_merge_is_said_on_activite()
  {
@@ -1715,7 +1716,7 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
     assert_eq!(entries_previewed, entries_before);
     assert_eq!(json_of(merged.expect("the merge")), expected);
     let said = set.said().await;
-    let said: Vec<Value> = said[..4].iter().map(moves_support::said_of).collect();
+    let said: Vec<Value> = said[..2].iter().map(moves_support::said_of).collect();
     let names = |article: &str, supplier: &str, recipe: &str, name: &str| {
         json!({
             "article": article, "channel": "sans nom", "charge": "sans nom",
@@ -1723,25 +1724,16 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
             "supplier": supplier,
         })
     };
-    // The latest first, in the order of the write: the deletion of the article merged, the last
-    // entry of the unit, named by the name it had; the component pointed; the motte moved.
+    // The latest first: the merge, told by the deletion of the article merged, the last entry of
+    // the unit, named by the name it had, counting the motte moved and the component pointed;
+    // then the last component the tart was made with.
     assert_eq!(
         said,
         [
             json!({
                 "actor": "person", "said": "article", "action": "deleted",
                 "names": names("Beurre doux", "sans nom", "sans nom", "Beurre doux"),
-                "detail": "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Beurre.",
-            }),
-            json!({
-                "actor": "person", "said": "component", "action": "changed",
-                "names": names("Beurre doux 82 %", "sans nom", "Tarte exemple", "sans nom"),
-                "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %.",
-            }),
-            json!({
-                "actor": "person", "said": "offer", "action": "changed",
-                "names": names("Beurre doux 82 %", "Laiterie exemple", "sans nom", "sans nom"),
-                "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %, Retenue\u{202F}: oui devient non.",
+                "detail": "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Beurre. 1 offre, 1 composant.",
             }),
             json!({
                 "actor": "person", "said": "component", "action": "created",

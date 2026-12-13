@@ -27,8 +27,9 @@ pub struct JournalQuery {
     pub after: Option<String>,
 }
 
-/// A page of the journal: fifty changes at most, the latest first, today and yesterday at the
-/// station, which the changes are grouped under, and the mark of the next page, `null` on the last.
+/// A page of the journal: fifty changes at most, one per write, the latest first, today and
+/// yesterday at the station, which the changes are grouped under, and the mark of the next page,
+/// `null` on the last.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct JournalPage {
     pub today: String,
@@ -37,14 +38,17 @@ pub struct JournalPage {
     pub next: Option<String>,
 }
 
-/// One entry of the journal: when, by whom, what was done to which object, named as it was then,
-/// its fields with their values, and where its write started, `null` for a write from nowhere
-/// else. `day` and `time` (`14:12`) are those of the station when the
-/// change was made; `happenedAt` the instant, in UTC.
+/// One write of the journal, told by one of its entries (the deletion it recorded last, otherwise
+/// its first): when, by whom, what was done to which object, named as it was then, its fields with
+/// their values, and where its write started, `null` for a write from nowhere else; the identifier
+/// of the write (`write`) and every entry of it, the one it is told by included, in the order of
+/// their recording (`entries`). `day` and `time` (`14:12`) are those of the station when the change
+/// was made; `happenedAt` the instant, in UTC.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct JournalChange {
     pub id: String,
+    pub write: String,
     pub happened_at: String,
     pub day: String,
     pub time: String,
@@ -53,6 +57,17 @@ pub struct JournalChange {
     pub object: JournalObject,
     pub fields: Vec<JournalField>,
     pub source: Option<JournalSource>,
+    pub entries: Vec<JournalEntry>,
+}
+
+/// One entry of a write: what was done to which object, named as it was then, and its fields with
+/// their values.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct JournalEntry {
+    pub id: String,
+    pub action: JournalAction,
+    pub object: JournalObject,
+    pub fields: Vec<JournalField>,
 }
 
 /// Where the write of an entry started: `photo` for a recipe created from a draft read from a
@@ -141,8 +156,8 @@ pub struct JournalField {
     pub after: Option<Value>,
 }
 
-/// A page of the journal as the Activité page shows it: its changes grouped by their day at the
-/// station, the latest first, the mark of the next page, `null` on the last, and, on a page asked
+/// A page of the journal as the Activité page shows it: its changes, one per write, grouped by
+/// their day at the station, the latest first, the mark of the next page, `null` on the last, and, on a page asked
 /// after a mark that holds changes, how many it adds, written: `3 modifications de plus.`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -163,15 +178,18 @@ pub struct ShownJournalDay {
     pub changes: Vec<ShownJournalChange>,
 }
 
-/// One change as the page says it: who, the sentence of the catalog chosen by `said` and the
-/// action, the names it says, each written (`sans nom` for one no entry named), what changed,
-/// written whole (`Crème citron : 550 g devient 600 g.`), opened by where its write started
-/// (`Depuis une photo.`), `null` when nothing is said of it, and
-/// its time at the station (`14:12`); `happenedAt` the instant, in UTC.
+/// One change, a write, as the page says it, told by one of its entries (`id`, the deletion it
+/// recorded last, otherwise its first) and named by `write`: who, the sentence of the catalog
+/// chosen by `said` and the action, the names it says, each written (`sans nom` for one no entry
+/// named), what changed, written whole (`Crème citron : 550 g devient 600 g.`), opened by where
+/// its write started (`Depuis une photo.`) and closed by the other objects of the write counted
+/// by kind (`8 composants, 5 étapes.`), `null` when nothing is said of it, and its time at the
+/// station (`14:12`); `happenedAt` the instant, in UTC.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownJournalChange {
     pub id: String,
+    pub write: String,
     pub happened_at: String,
     pub time: String,
     pub actor: JournalActor,
@@ -226,7 +244,7 @@ pub struct JournalNamesShown {
 }
 
 /// Every actor of the journal once, the one whose latest entry was recorded last first, each with
-/// its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+/// its count and its hue; and the number of every write, written (`9`), the count of the chip that
 /// keeps every actor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -235,7 +253,7 @@ pub struct JournalActors {
     pub count_shown: String,
 }
 
-/// An actor of the journal with the number of its changes written (`5`) and the hue of its badge.
+/// An actor of the journal with the number of its writes written (`5`) and the hue of its badge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CountedActor {

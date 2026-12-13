@@ -156,7 +156,8 @@ async fn ac2_on_sqlite_the_refusals_of_the_sales_cross_and_write_nothing() {
 
 /// AC3: on SQLite, the lemonade sold on Commande at "3,50 €" with the channel's rate and one cup a
 /// piece is kept with its two entries in one unit, each naming the person at the station, and
-/// Activité says the sale with the product, the channel and the price, then the cup it takes.
+/// Activité says the unit as one change (CPT-16.16), the sale with the product, the channel and the
+/// price, then the packaging counted.
 #[tokio::test]
 async fn ac3_on_sqlite_the_lemonade_sold_on_commande_is_kept_in_one_unit_and_said_on_activite() {
     let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
@@ -199,31 +200,22 @@ async fn ac3_on_sqlite_the_lemonade_sold_on_commande_is_kept_in_one_unit_and_sai
         )
     };
     let narrow = "\u{202F}";
+    // The sale and its packaging, one unit, are one change (CPT-16.16), told by the sale, which
+    // counts the packaging.
     assert_eq!(
-        [said(&changes[0]), said(&changes[1])],
-        [
-            (
-                json!("salePackaging"),
-                json!("created"),
-                json!("person"),
-                json!("Commande"),
-                json!("Limonade exemple"),
-                json!("Gobelet exemple"),
-                json!(format!("Quantit\u{E9} par pi\u{E8}ce{narrow}: 1.")),
-            ),
-            (
-                json!("sale"),
-                json!("created"),
-                json!("person"),
-                json!("Commande"),
-                json!("Limonade exemple"),
-                json!("Limonade exemple"),
-                json!(format!("Prix{narrow}: 3,50\u{A0}\u{20AC}.")),
-            ),
-        ]
+        said(&changes[0]),
+        (
+            json!("sale"),
+            json!("created"),
+            json!("person"),
+            json!("Commande"),
+            json!("Limonade exemple"),
+            json!("Limonade exemple"),
+            json!(format!("Prix{narrow}: 3,50\u{A0}\u{20AC}. 1 emballage.")),
+        )
     );
     assert_eq!(
-        (said(&changes[2]).0, &changes[2]["namesShown"]["name"]),
+        (said(&changes[1]).0, &changes[1]["namesShown"]["name"]),
         (json!("channel"), &json!("Commande"))
     );
 }
