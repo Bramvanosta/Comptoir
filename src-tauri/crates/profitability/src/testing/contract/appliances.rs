@@ -13,10 +13,10 @@ use super::{AppliancesHarness, recorder};
 use crate::testing::{an_appliance, an_appliance_id};
 use crate::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, APPLIANCE_OBJECT_KIND, Appliance, ApplianceAddition,
-    ApplianceField, ApplianceOutcome, AppliancePorts, ApplianceReading, ApplianceRemoval,
-    ApplianceRenaming, ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, POWER_NOT_ABOVE_ZERO_MESSAGE, RenameApplianceRequest,
-    UTILISATION_MESSAGE, change_appliance, create_appliance, read_appliances, rename_appliance,
+    ApplianceField, ApplianceOutcome, AppliancePorts, ApplianceReading, ApplianceRenaming,
+    ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest, CreateApplianceRequest,
+    POWER_NOT_ABOVE_ZERO_MESSAGE, RenameApplianceRequest, UTILISATION_MESSAGE, change_appliance,
+    create_appliance, read_appliances, rename_appliance,
 };
 
 type Written<T> = Result<T, Refusal<ApplianceOutcome>>;
@@ -208,8 +208,8 @@ pub async fn keeps_appliances_as_they_were_added<H: AppliancesHarness>() {
 }
 
 /// An appliance removed is no longer kept, the others staying as they were; an appliance none has
-/// says so (CPT-16.8). One a step uses is kept: Recipes keeps the steps, so the case is proved on
-/// a database, beside them.
+/// says so (CPT-16.8). One a step uses fails as an error where the steps are kept beside it, proved
+/// on a database.
 pub async fn removes_an_appliance_and_says_when_none_has_its_identifier<H: AppliancesHarness>() {
     let harness = harness::<H>().await;
     let oven = an_appliance().named("Four ventilé exemple").build();
@@ -229,8 +229,7 @@ pub async fn removes_an_appliance_and_says_when_none_has_its_identifier<H: Appli
     })
     .await;
 
-    let unknown = ApplianceRemoval::UnknownAppliance;
-    assert_eq!(answers, (ApplianceRemoval::Removed, unknown, unknown));
+    assert_eq!(answers, (true, false, false));
     assert_eq!(appliances(&harness).await, [hob]);
 }
 

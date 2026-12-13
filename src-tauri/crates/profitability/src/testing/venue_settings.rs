@@ -16,16 +16,15 @@ use super::kwh_prices::InMemoryKwhPrices;
 use super::venue::InMemoryVenue;
 use super::work_settings::{InMemoryWorkSettings, history_of};
 use crate::{
-    Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRemoval,
-    ApplianceRenaming, ApplianceRepository, ArticleId, Channel, ChannelAddition, ChannelId,
-    ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository, Dated,
-    DatedValueAddition, FixedCharge, FixedChargeAddition, FixedChargeAmount,
-    FixedChargeAmountAddition, FixedChargeAmountId, FixedChargeId, FixedChargeReading,
-    FixedChargeRenaming, FixedChargeRepository, History, KwhPrice, KwhPriceId, KwhPriceReading,
-    KwhPriceRepository, Packaging, PackagingAddition, PackagingId, Product, ProductionHours,
-    ProductionHoursId, Sale, SaleAddition, SaleId, SaleReading, SaleRepository, TargetHourlyRate,
-    TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository, WorkSettingReading,
-    WorkSettingRepository,
+    Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRenaming,
+    ApplianceRepository, ArticleId, Channel, ChannelAddition, ChannelId, ChannelReading,
+    ChannelRemoval, ChannelReplacement, ChannelRepository, Dated, DatedValueAddition, FixedCharge,
+    FixedChargeAddition, FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId,
+    FixedChargeId, FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History,
+    KwhPrice, KwhPriceId, KwhPriceReading, KwhPriceRepository, Packaging, PackagingAddition,
+    PackagingId, Product, ProductionHours, ProductionHoursId, Sale, SaleAddition, SaleId,
+    SaleReading, SaleRepository, TargetHourlyRate, TargetHourlyRateId, Venue, VenueAddition,
+    VenueReading, VenueRepository, WorkSettingReading, WorkSettingRepository,
 };
 
 /// The venue, its fixed charges, the settings of its work, its appliances, the price of its kWh and
@@ -243,10 +242,7 @@ impl ApplianceRepository for InMemoryVenueSettings {
         self.appliances.replace_appliance(appliance).await
     }
 
-    async fn remove_appliance(
-        &mut self,
-        id: ApplianceId,
-    ) -> Result<ApplianceRemoval, InMemoryFailure> {
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<bool, InMemoryFailure> {
         self.appliances.remove_appliance(id).await
     }
 }

@@ -6,7 +6,7 @@ use comptoir_journal::{
 use comptoir_kernel::{Amount, Refusal};
 use uuid::Uuid;
 
-use super::appliance_ports::{ApplianceRemoval, ApplianceRepository};
+use super::appliance_ports::ApplianceRepository;
 use super::appliances::{self, APPLIANCE_OBJECT_KIND, rename_appliance_in_a_unit};
 use super::channel_ports::{ChannelRemoval, ChannelRepository};
 use super::channels::{self, CHANNEL_OBJECT_KIND};
@@ -64,8 +64,6 @@ pub enum UndoProfitabilityWriteOutcome {
     SaleNotWritten(SaleOutcome),
     /// The channel the write created sells a product: it is kept.
     ChannelSells,
-    /// A step of a recipe uses the appliance the write created: it is kept.
-    ApplianceInUse,
 }
 
 /// What undoing a write of Profitability goes through: the write unit, and the products a sale
@@ -409,14 +407,13 @@ where
                 UndoProfitabilityWriteOutcome::FixedChargeNotWritten,
             ))
         }
+        // A step that uses the appliance since is a later change of the write (`applianceId`),
+        // refused before.
         APPLIANCE_OBJECT_KIND => Ok(
-            match appliances::remove_with_its_entry(stores, entries, id.into()).await? {
-                ApplianceRemoval::Removed => Outcome::Commit(Ok(())),
-                ApplianceRemoval::UsedByAStep => refused_as(
-                    UndoProfitabilityWriteOutcome::ApplianceInUse,
-                    "a step of a recipe uses the appliance".to_string(),
-                ),
-                ApplianceRemoval::UnknownAppliance => gone("the appliance"),
+            if appliances::remove_with_its_entry(stores, entries, id.into()).await? {
+                Outcome::Commit(Ok(()))
+            } else {
+                gone("the appliance")
             },
         ),
         CHANNEL_OBJECT_KIND => Ok(

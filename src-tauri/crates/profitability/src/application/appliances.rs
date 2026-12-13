@@ -10,7 +10,7 @@ use comptoir_kernel::{IdGenerator, Ratio, Refusal};
 use serde_json::{Value, json};
 
 use super::appliance_ports::{
-    ApplianceAddition, ApplianceReading, ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
+    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
 };
 use crate::domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceDescription, ApplianceField,
@@ -280,20 +280,20 @@ where
 
 /// Removes an appliance and records its deletion with the value every field had, through the
 /// stores of a unit: the undo of its creation (CPT-16.8), no person deleting an appliance yet
-/// (Q-1105, CPT-16.20). Gives what the stores answered, the entry recorded only once removed.
+/// (Q-1105, CPT-16.20). Says whether it removed it, the entry recorded only once removed.
 pub(super) async fn remove_with_its_entry<S: ApplianceRepository>(
     stores: &mut S,
     entries: &mut Entries,
     id: ApplianceId,
-) -> Result<ApplianceRemoval, S::Error> {
+) -> Result<bool, S::Error> {
     let Some(before) = stores.find_appliance_for_change(id).await? else {
-        return Ok(ApplianceRemoval::UnknownAppliance);
+        return Ok(false);
     };
-    let removal = stores.remove_appliance(id).await?;
-    if removal == ApplianceRemoval::Removed {
+    let removed = stores.remove_appliance(id).await?;
+    if removed {
         entries.record(JOURNALED_APPLIANCE.deleted(id.to_string(), &APPLIANCE_FIELDS, &before));
     }
-    Ok(removal)
+    Ok(removed)
 }
 
 /// Every appliance of the venue, in the order of their names in French.

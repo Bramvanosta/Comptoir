@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::{
     Appliance, ApplianceAddition, ApplianceDescription, ApplianceId, ApplianceReading,
-    ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
+    ApplianceRenaming, ApplianceRepository,
 };
 
 /// The identifier of an example appliance: `0x…0f00` plus `number`.
@@ -161,15 +161,12 @@ impl ApplianceRepository for InMemoryAppliances {
 
     /// The steps that use an appliance are those of Recipes, which this store does not keep: no
     /// step uses one here.
-    async fn remove_appliance(
-        &mut self,
-        id: ApplianceId,
-    ) -> Result<ApplianceRemoval, InMemoryFailure> {
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<bool, InMemoryFailure> {
         let Some(position) = self.position_of(id) else {
-            return Ok(ApplianceRemoval::UnknownAppliance);
+            return Ok(false);
         };
         self.appliances.remove(position);
-        Ok(ApplianceRemoval::Removed)
+        Ok(true)
     }
 }
 

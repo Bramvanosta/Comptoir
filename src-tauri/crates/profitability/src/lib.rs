@@ -78,7 +78,7 @@ mod domain;
 pub mod testing;
 
 pub use application::appliance_ports::{
-    ApplianceAddition, ApplianceReading, ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
+    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
 };
 pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,

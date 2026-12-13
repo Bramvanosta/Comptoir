@@ -1,7 +1,7 @@
 //! The appliance of a step on SQLite (CPT-11.5): the contract suite of the appliance of a step
 //! (`comptoir_recipes::testing::contract`), each case on a database of its own, gives the answers,
 //! refusals and entries it gives in memory (AC5); then what holds on SQLite alone: what the table
-//! refuses of the appliance of a step, an appliance a step uses kept when removed (CPT-16.8), and a
+//! refuses of the appliance of a step, an appliance a step uses failing to be removed (CPT-16.8), and a
 //! database of M1 whose steps name their appliances,
 //! migrated, every step keeping its name without an appliance. The appliances, recipes and times
 //! are examples of a fictional tea room.
@@ -26,7 +26,7 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder};
 use comptoir_journal::{
     Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteUnit,
 };
-use comptoir_profitability::{ApplianceId, ApplianceRemoval, ApplianceRepository};
+use comptoir_profitability::{ApplianceId, ApplianceRepository};
 use comptoir_recipes::{ApplianceOfAStep, RecipeId, RecipeReading};
 use comptoir_sqlite::{MIGRATIONS, SqliteStores, SqliteWriteUnit};
 use serde_json::json;
@@ -128,10 +128,10 @@ async fn the_table_refuses_an_appliance_with_a_name_without_its_time_or_that_no_
     assert_eq!(count, 2);
 }
 
-/// CPT-16.8: an appliance a step uses is not removed, said as a value, and is kept; once the step
-/// no longer uses it, it is removed.
+/// CPT-16.8: an appliance a step uses fails to be removed on the foreign key of the steps, as an
+/// error, and is kept; once the step no longer uses it, it is removed.
 #[tokio::test]
-async fn an_appliance_a_step_uses_is_kept_and_said_so_and_removed_once_none_does() {
+async fn an_appliance_a_step_uses_fails_to_be_removed_and_is_removed_once_none_does() {
     let harness = with_a_tart_and_an_oven().await;
     let pool = harness.database.pool();
     insert_step(pool, (1, None, Some(OVEN), Some(25)))
@@ -140,7 +140,7 @@ async fn an_appliance_a_step_uses_is_kept_and_said_so_and_removed_once_none_does
     let oven = ApplianceId::from(Uuid::parse_str(OVEN).expect("an identifier"));
     let remove = async || {
         let work = async |stores: &mut SqliteStores, entries: &mut Entries| {
-            let removal = stores.remove_appliance(oven).await?;
+            let removed = stores.remove_appliance(oven).await?;
             // A unit keeps no write without an entry.
             entries.record(ObjectChange {
                 object_kind: "appliance".to_string(),
@@ -148,16 +148,12 @@ async fn an_appliance_a_step_uses_is_kept_and_said_so_and_removed_once_none_does
                 action: ChangeAction::Changed,
                 fields: vec![FieldChange::changed("example", json!(0), json!(1))],
             });
-            Ok(Outcome::Commit(removal))
+            Ok(Outcome::Commit(removed))
         };
-        harness
-            .unit
-            .run(&Actor::Person, work)
-            .await
-            .expect("the unit")
+        harness.unit.run(&Actor::Person, work).await
     };
 
-    assert_eq!(remove().await, ApplianceRemoval::UsedByAStep);
+    assert!(remove().await.is_err(), "the foreign key of the steps");
     let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM appliance")
         .fetch_one(pool)
         .await
@@ -170,7 +166,7 @@ async fn an_appliance_a_step_uses_is_kept_and_said_so_and_removed_once_none_does
     .execute(pool)
     .await
     .expect("the step without the oven");
-    assert_eq!(remove().await, ApplianceRemoval::Removed);
+    assert!(remove().await.expect("the unit"));
 }
 
 /// CPT-11.5 AC5: a database at the migrations of M1 and of the appliances (up to 0024), whose steps
