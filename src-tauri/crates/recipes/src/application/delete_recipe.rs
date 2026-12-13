@@ -101,7 +101,7 @@ where
         entries.record(step_deleted(id, step));
     }
     stores.remove_recipe(id).await?;
-    entries.record(recipe_deleted(&recipe));
+    entries.record_lead(recipe_deleted(&recipe));
     Ok(Outcome::Commit(Ok(())))
 }
 

@@ -5,10 +5,11 @@ use std::fmt;
 
 use uuid::Uuid;
 
-use super::change_entry::{ChangeAction, RecordedEntry};
+use super::change_entry::RecordedEntry;
 
-/// The identifier of a write: the identifier of its first entry, which the write unit gives every
-/// entry it records. An entry written before writes were kept holds none; its write is still
+/// The identifier of a write: the identifier of its lead entry, the change the write is about,
+/// which the use case names (CPT-16.16), otherwise of its first entry; the write unit gives it to
+/// every entry it records. An entry written before writes were kept holds none; its write is still
 /// named by its first entry, as `JournalWrite` reads it, so that every write of the journal, an
 /// older one included, has one identifier and an undo can name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -117,15 +118,14 @@ impl JournalWrite {
             .collect()
     }
 
-    /// The entry the write is told by: the deletion it recorded last when it holds one, as what an
-    /// operation deletes is recorded after what goes with it (the components and the steps of a
-    /// recipe, the offers and the components a merge of two articles moved), otherwise its first
-    /// entry.
+    /// The entry the write is told by: its lead, the entry whose identifier names the write, which
+    /// the use case named (a recipe created from a draft after the articles it creates, an
+    /// article deleted after the offers and the components a merge moved), otherwise its first
+    /// entry, as for a write recorded before writes were kept.
     pub fn subject(&self) -> &RecordedEntry {
         self.entries
             .iter()
-            .rev()
-            .find(|recorded| recorded.entry.action() == ChangeAction::Deleted)
+            .find(|recorded| WriteId::new(recorded.entry.id()) == self.id)
             .unwrap_or(&self.entries[0])
     }
 

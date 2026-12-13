@@ -175,8 +175,10 @@ where
 /// Writes what was decided of the offers of an article, each write with its entry in the change
 /// journal: the replacements in the order given, with the fields that changed and their value
 /// before and after; the additions, with the value of every field; the removals, with the value
-/// every field had. Fails with the error the stores make of an `OfferFault` when the store answers
-/// that it replaced or removed nothing: the offers were read in the unit, so the unit keeps nothing.
+/// every field had, each the lead of the write (CPT-16.16): the deletion of an offer is told by
+/// it, not by the offers it changed. Fails with the error the stores make of an `OfferFault` when
+/// the store answers that it replaced or removed nothing: the offers were read in the unit, so the
+/// unit keeps nothing.
 pub async fn write_with_their_entries<S, E>(
     stores: &mut S,
     entries: &mut Entries,
@@ -207,7 +209,7 @@ where
             return Err(stores.offer_fault(OfferFault::NotRemoved(removed.id())));
         }
         let id = removed.id().to_string();
-        entries.record(JOURNALED_OFFER.deleted(id, &OfferField::all_of(removed), removed));
+        entries.record_lead(JOURNALED_OFFER.deleted(id, &OfferField::all_of(removed), removed));
     }
     Ok(())
 }

@@ -411,7 +411,7 @@ where
             entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
         }
         let id = sale.id().to_string();
-        entries.record(JOURNALED_SALE.deleted(id, &SaleField::ALL, &sale));
+        entries.record_lead(JOURNALED_SALE.deleted(id, &SaleField::ALL, &sale));
         Ok(Outcome::Commit(Ok(sale)))
     };
     ports.writes.run(&actor, work).await

@@ -142,7 +142,7 @@ where
         let message = format!("a recipe is already named {}", recipe.name().value());
         return Ok(refused(DraftOutcome::NameAlreadyUsed, message));
     }
-    entries.record(recipe_created(&recipe));
+    entries.record_lead(recipe_created(&recipe));
     let id = recipe.id();
     for (index, line) in draft.lines.iter().enumerate() {
         let current = read_for_a_change(stores, id).await?;

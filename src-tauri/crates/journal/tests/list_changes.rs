@@ -227,7 +227,18 @@ impl Opened {
     /// Records the entries of one write, each under a new identifier, by whom it names, the write
     /// named by the first.
     fn record_write(&mut self, who: Who, entries: Vec<ChangeEntryBuilder>) -> Vec<ChangeEntry> {
-        let write = WriteId::new(Uuid::from_u128(0xe000 + self.recorded as u128 + 1));
+        self.record_write_led_by(who, entries, 0)
+    }
+
+    /// Records the entries of one write, as `record_write`, the write named by its lead, the entry
+    /// at the place `lead`, as a use case names it (`Entries::record_lead`).
+    fn record_write_led_by(
+        &mut self,
+        who: Who,
+        entries: Vec<ChangeEntryBuilder>,
+        lead: usize,
+    ) -> Vec<ChangeEntry> {
+        let write = WriteId::new(Uuid::from_u128(0xe000 + (self.recorded + lead) as u128 + 1));
         let entries: Vec<ChangeEntry> = entries
             .into_iter()
             .map(|entry| {
@@ -1170,31 +1181,40 @@ fn ac1_lists_a_recipe_written_with_its_components_and_its_steps_as_one_change_it
     );
 }
 
-/// CPT-16.16 (lead decision of CPT-15.11): a write that holds a deletion is told by the deletion it
-/// recorded last, the recipe deleted after its components and its steps, the article a merge
-/// deletes after the offers it moved; any other write by its first entry.
+/// CPT-16.16: a write is told by its lead, the entry whose identifier names it, wherever it was
+/// recorded: the recipe deleted after its components and its steps, the article a merge deletes
+/// after the offer it moved; a write that names none by its first entry, a deletion among them.
 #[test]
-fn tells_a_write_by_the_deletion_it_recorded_last_otherwise_by_its_first_entry() {
+fn tells_a_write_by_its_lead_wherever_it_was_recorded_otherwise_by_its_first_entry() {
     let mut journal = opened();
     let recipe = object("recipe", &id_of(0x17, 1));
     let component = object("recipe-component", &id_of(0x17, 2));
     let step = object("recipe-step", &id_of(0x17, 3));
-    let deletion = journal.record_write(
+    let deletion = journal.record_write_led_by(
         Who::Person,
         vec![
             of(&component).deleting([FieldChange::deleted("recipeId", json!(recipe.1))]),
             of(&step).deleting([FieldChange::deleted("recipeId", json!(recipe.1))]),
             of(&recipe).deleting([FieldChange::deleted("name", json!("Tarte exemple"))]),
         ],
+        2,
     );
     let kept = object("article", &id_of(0x17, 4));
     let merged = object("article", &id_of(0x17, 5));
     let offer = object("offer", &id_of(0x17, 6));
-    let merge = journal.record_write(
+    let merge = journal.record_write_led_by(
         Who::Person,
         vec![
             of(&offer).changing([changed("articleId", json!(merged.1), json!(kept.1))]),
             of(&merged).deleting([FieldChange::deleted("name", json!("Beurre exemple"))]),
+        ],
+        1,
+    );
+    let unnamed = journal.record_write(
+        Who::Person,
+        vec![
+            of(&offer).deleting([FieldChange::deleted("articleId", json!(kept.1))]),
+            of(&kept).changing([changed("name", json!("Beurre"), json!("Beurre doux"))]),
         ],
     );
 
@@ -1208,6 +1228,7 @@ fn tells_a_write_by_the_deletion_it_recorded_last_otherwise_by_its_first_entry()
     assert_eq!(
         told,
         [
+            (unnamed[0].clone(), vec![("article".to_string(), 1)]),
             (merge[1].clone(), vec![("offer".to_string(), 1)]),
             (
                 deletion[2].clone(),

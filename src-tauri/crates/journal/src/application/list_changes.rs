@@ -41,7 +41,7 @@ pub struct ListedEntry {
 pub struct ListedChange {
     /// The identifier of the write.
     pub write: WriteId,
-    /// The entry the write is told by: the deletion it recorded last, otherwise its first entry.
+    /// The entry the write is told by: its lead, which names the write, otherwise its first entry.
     pub entry: ChangeEntry,
     /// Its actor, with the key that lists its writes alone.
     pub actor: ActorKey,
