@@ -668,6 +668,32 @@ impl RecipeRepository for SqliteStores {
         })
     }
 
+    async fn recipe_of_component_for_change(
+        &mut self,
+        id: ComponentId,
+    ) -> Result<Option<RecipeId>, sqlx::Error> {
+        let row: Option<(String,)> =
+            sqlx::query_as("SELECT recipe_id FROM recipe_component WHERE id = ?")
+                .bind(id.to_string())
+                .fetch_optional(self.connection())
+                .await?;
+        row.map(|(recipe_id,)| id_of("recipe", &recipe_id).map(Into::into))
+            .transpose()
+    }
+
+    async fn recipe_of_step_for_change(
+        &mut self,
+        id: StepId,
+    ) -> Result<Option<RecipeId>, sqlx::Error> {
+        let row: Option<(String,)> =
+            sqlx::query_as("SELECT recipe_id FROM recipe_step WHERE id = ?")
+                .bind(id.to_string())
+                .fetch_optional(self.connection())
+                .await?;
+        row.map(|(recipe_id,)| id_of("recipe", &recipe_id).map(Into::into))
+            .transpose()
+    }
+
     /// The foreign keys of the components and of the steps, which have no cascade, refuse the
     /// deletion of a recipe that still has a component or a step, or that another recipe holds.
     async fn remove_recipe(&mut self, id: RecipeId) -> Result<(), sqlx::Error> {

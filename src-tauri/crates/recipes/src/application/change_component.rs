@@ -99,7 +99,7 @@ pub struct NudgeComponentQuantityRequest {
     pub actor: Actor,
 }
 
-type Changing = Result<ChangedComponent, Refusal<ChangeComponentOutcome>>;
+pub(crate) type Changing = Result<ChangedComponent, Refusal<ChangeComponentOutcome>>;
 
 /// Changes the quantity, the note, the loss, the offer pinned and the variant asked for of a
 /// component of a recipe, and records in the
@@ -179,7 +179,7 @@ where
 }
 
 /// The work of the unit: reads the recipe for a change, then changes its component.
-async fn change_with_its_entry<S, I>(
+pub(crate) async fn change_with_its_entry<S, I>(
     stores: &mut S,
     entries: &mut Entries,
     ingredients: &I,

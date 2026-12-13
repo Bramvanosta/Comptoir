@@ -48,7 +48,7 @@ pub struct UndoRecipesDeletionRequest {
     pub actor: Actor,
 }
 
-type Undoing = Result<(), Refusal<UndoOutcome>>;
+pub(crate) type Undoing = Result<(), Refusal<UndoOutcome>>;
 
 /// Undoes the deletion of a recipe, a component or a step from the change journal (decisions.md,
 /// "A deletion written at once, undone from the journal"): what the unit that deleted it removed
@@ -78,7 +78,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-async fn undo_with_its_entries<S, I, E>(
+pub(crate) async fn undo_with_its_entries<S, I, E>(
     stores: &mut S,
     entries: &mut Entries,
     ingredients: &I,
@@ -113,11 +113,11 @@ where
 }
 
 /// The refusal of what an entry holds that the domain no longer accepts as it.
-fn unreadable<O>(refusal: Refusal<O>) -> Refusal<UndoOutcome> {
+pub(crate) fn unreadable<O>(refusal: Refusal<O>) -> Refusal<UndoOutcome> {
     undo_refused(UndoOutcome::Unreadable, refusal.message)
 }
 
-fn gone(what: &str) -> Refusal<UndoOutcome> {
+pub(crate) fn gone(what: &str) -> Refusal<UndoOutcome> {
     undo_refused(UndoOutcome::Gone, format!("{what} is gone since"))
 }
 
@@ -287,7 +287,7 @@ where
             "another recipe has its name since",
         )));
     }
-    entries.record(recipe_created(&recipe));
+    entries.record_lead(recipe_created(&recipe));
     for component in &components {
         stores.add_component(recipe.id(), component).await?;
         entries.record(component_created(recipe.id(), component));

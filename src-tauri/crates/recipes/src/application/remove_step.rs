@@ -29,7 +29,7 @@ pub struct RemoveStepRequest {
     pub actor: Actor,
 }
 
-type Removal = Result<Vec<Step>, Refusal<RemoveStepOutcome>>;
+pub(crate) type Removal = Result<Vec<Step>, Refusal<RemoveStepOutcome>>;
 
 /// Removes a step of a recipe and records its deletion in the change journal with the value every
 /// field had, its position among them, both as one unit, the recipe read for a change first. The
@@ -57,7 +57,7 @@ where
 
 /// The work of the unit: reads the recipe for a change, removes the step it has, brings the steps
 /// after it closer to the first, and records the value every field of the step had.
-async fn remove_with_its_entry<S: RecipeRepository>(
+pub(crate) async fn remove_with_its_entry<S: RecipeRepository>(
     stores: &mut S,
     entries: &mut Entries,
     recipe_id: RecipeId,

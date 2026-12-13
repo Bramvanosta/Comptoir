@@ -66,7 +66,7 @@ pub struct ChangeCategoryRequest {
 
 /// What the unit gives back: the category as it is now, a refusal, or the name another category
 /// has already, to name that category once the unit has ended.
-enum Changing {
+pub(crate) enum Changing {
     Changed(CategoryChanging),
     Refused(Refusal<ChangeCategoryOutcome>),
     NameTaken(Name),
@@ -105,7 +105,7 @@ where
 
 /// The work of the unit: reads the category for a change, changes it unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S: CategoryRepository>(
+pub(crate) async fn change_with_its_entry<S: CategoryRepository>(
     stores: &mut S,
     entries: &mut Entries,
     id: CategoryId,

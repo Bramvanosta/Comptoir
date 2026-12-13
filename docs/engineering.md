@@ -101,8 +101,15 @@ its writes with `undo_purchasing_write`: a deletion as `undo_deletion` does, oth
 the latest first, what it created deleted and what it changed changed back through the rules of
 each use case, then the offers of each article checked against its variants; a move, a merge and
 a write of another context are refused `across_contexts` until the undo across contexts
-(CPT-16.18). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on` records into
-and that `InMemoryPurchasing::reading` reads inside the unit. The
+(CPT-16.18). Recipes undoes its writes with `undo_recipes_write` (CPT-16.7): a deletion as
+`undo_recipes_deletion` does, a category back at its place, otherwise each entry the latest first,
+what it created deleted through `delete_recipe`, `remove_component`, `remove_step` or the deletion
+of a category no recipe is in, what it changed changed back through the change of its kind, the
+order of the steps and of the categories put back; a component or a step added since to a recipe
+it created, a recipe put since in a category it created, is a later change (`OwnedBy` on
+`recipeId` and `categoryId`). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on`
+records into and that `InMemoryPurchasing::reading` and `InMemoryRecipes::reading` read inside the
+unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
 emptying and a replacement, which stops a bug and a careless hand, not whoever holds the file. Who
 may erase an entry, and how long entries are kept, is an open question

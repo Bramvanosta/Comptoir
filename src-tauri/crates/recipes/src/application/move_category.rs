@@ -42,7 +42,7 @@ pub struct MoveCategoryRequest {
     pub actor: Actor,
 }
 
-type Moving = Result<Vec<Category>, Refusal<MoveCategoryOutcome>>;
+pub(crate) type Moving = Result<Vec<Category>, Refusal<MoveCategoryOutcome>>;
 
 /// Moves a category to a place of the order: the categories between where it was and where it
 /// goes shift by one place, and every category whose place changes, the one moved included, gets
@@ -72,7 +72,7 @@ where
 
 /// The work of the unit: reads the order, moves the category unless it is refused, keeps the
 /// places that change, and records each of them.
-async fn move_with_their_entries<S: CategoryRepository>(
+pub(crate) async fn move_with_their_entries<S: CategoryRepository>(
     stores: &mut S,
     entries: &mut Entries,
     id: CategoryId,

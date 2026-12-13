@@ -859,6 +859,24 @@ impl Recipe {
         Ok(StepMoving { steps, moved })
     }
 
+    /// The steps in the order of the identifiers given, as the undo of a move puts them back: those
+    /// given that the recipe has, in that order, then those it has that are not given, a step
+    /// added since, in their order, each at the position of its turn. Gives every step in that
+    /// order and those whose position changes, none when the order is the one they have.
+    pub fn steps_in_the_order(&self, order: &[StepId]) -> StepMoving {
+        let mut in_turn: Vec<&Step> = Vec::with_capacity(self.steps.len());
+        for step in order.iter().filter_map(|id| self.find_step(*id)) {
+            if !in_turn.iter().any(|met| met.id() == step.id()) {
+                in_turn.push(step);
+            }
+        }
+        let others = self.steps.iter().filter(|step| !order.contains(&step.id()));
+        in_turn.extend(others);
+        let steps = renumbered(in_turn);
+        let moved = moved_among(&self.steps, &steps);
+        StepMoving { steps, moved }
+    }
+
     /// The step a deletion removed, back at the position it had, or after the last step when the
     /// recipe has fewer steps since: the steps from that position on each move one position
     /// further from the first, as its removal had brought them closer.

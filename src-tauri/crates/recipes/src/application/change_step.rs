@@ -76,7 +76,7 @@ pub struct ChangeStepRequest {
     pub actor: Actor,
 }
 
-type Changing = Result<StepChanging, Refusal<ChangeStepOutcome>>;
+pub(crate) type Changing = Result<StepChanging, Refusal<ChangeStepOutcome>>;
 
 /// Changes the text and the times of a step of a recipe, where it is, and records in the change
 /// journal the fields whose value differs, each with its value before and after, both as one unit.
@@ -106,7 +106,7 @@ where
 
 /// The work of the unit: reads the recipe for a change, changes the step unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S, A>(
+pub(crate) async fn change_with_its_entry<S, A>(
     stores: &mut S,
     entries: &mut Entries,
     appliances: &A,

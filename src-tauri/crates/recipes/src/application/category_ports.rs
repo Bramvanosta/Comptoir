@@ -3,6 +3,7 @@ use std::future::Future;
 use comptoir_kernel::Name;
 
 use crate::domain::category::{Category, CategoryId};
+use crate::domain::nesting::NamedRecipe;
 
 /// What adding a category gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -97,6 +98,19 @@ pub trait CategoryRepository {
         &mut self,
         category: &Category,
     ) -> impl Future<Output = Result<CategoryReplacement, Self::Error>>;
+
+    /// The recipes in the category, each once, in the order of their names whatever the case of
+    /// their letters: none when no recipe is in it. Asked by the unit that deletes the category,
+    /// after reading the order for a change.
+    fn recipes_in_category_for_change(
+        &mut self,
+        id: CategoryId,
+    ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
+
+    /// Removes the category, which no recipe is in, read for a change before by the unit; it
+    /// moves no other. It fails when no category has the identifier, and when a recipe is in it,
+    /// as the foreign key of the recipes refuses it.
+    fn remove_category(&mut self, id: CategoryId) -> impl Future<Output = Result<(), Self::Error>>;
 
     /// Keeps the place of each category given, and nothing else of it, all at once, so that two
     /// categories never hold one place once it is done. It fails when one of them is not kept: the

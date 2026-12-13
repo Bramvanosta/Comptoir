@@ -37,7 +37,7 @@ pub struct DeleteRecipeRequest {
     pub actor: Actor,
 }
 
-type Deletion = Result<(), Refusal<DeleteRecipeOutcome>>;
+pub(crate) type Deletion = Result<(), Refusal<DeleteRecipeOutcome>>;
 
 /// Deletes a recipe no other recipe holds as a component, with its components and its steps, and
 /// records the deletion of each in the change journal with the value every field had: each
@@ -67,7 +67,7 @@ where
 /// The work of the unit: reads the recipe for a change, asks what holds it and where it is sold,
 /// then removes its components, its steps from the last, then the recipe, each with the entry of
 /// its deletion.
-async fn delete_with_its_entries<S, C>(
+pub(crate) async fn delete_with_its_entries<S, C>(
     stores: &mut S,
     entries: &mut Entries,
     sales: &C,

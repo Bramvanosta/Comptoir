@@ -140,4 +140,89 @@ impl CategoryOrder {
             .collect();
         Ok(CategoryMoving { categories, moved })
     }
+
+    /// Takes a category out of the order, as the undo of its creation deletes it: each category
+    /// after it moves one place closer to the first, so that the places still follow each other
+    /// from 1. A category that is not one of the order is refused.
+    pub fn remove(
+        &self,
+        category_id: CategoryId,
+    ) -> Result<CategoryRemoving, Refusal<CategoryMovingOutcome>> {
+        let Some(removed) = self
+            .categories
+            .iter()
+            .find(|category| category.id() == category_id)
+        else {
+            return Err(Refusal {
+                outcome: CategoryMovingOutcome::NotInTheOrder,
+                message: "the category is not one of the order".to_string(),
+            });
+        };
+        let kept: Vec<&Category> = self
+            .categories
+            .iter()
+            .filter(|category| category.id() != category_id)
+            .collect();
+        let (categories, moved) = placed_in_turn(&kept);
+        Ok(CategoryRemoving {
+            removed: removed.clone(),
+            categories,
+            moved,
+        })
+    }
+
+    /// A category back at the place it had, or last when the order has fewer categories since, as
+    /// the undo of its deletion brings it back: the categories from that place on each move one
+    /// place further from the first, as its deletion had brought them closer.
+    pub fn restore(&self, category: &Category) -> CategoryRestoring {
+        let index = category
+            .position()
+            .checked_sub(FIRST_POSITION)
+            .and_then(|index| usize::try_from(index).ok())
+            .map_or(0, |index| index.min(self.categories.len()));
+        let mut reordered: Vec<&Category> = self.categories.iter().collect();
+        reordered.insert(index, category);
+        let (categories, moved) = placed_in_turn(&reordered);
+        let restored = categories[index].clone();
+        let moved = moved
+            .into_iter()
+            .filter(|moved| moved.after.id() != category.id())
+            .collect();
+        CategoryRestoring { restored, moved }
+    }
+}
+
+/// The categories given, each at the place of its turn, and those whose place changes.
+fn placed_in_turn(in_turn: &[&Category]) -> (Vec<Category>, Vec<CategoryMoved>) {
+    let categories: Vec<Category> = in_turn
+        .iter()
+        .enumerate()
+        .map(|(index, category)| category.at(place_at(index)))
+        .collect();
+    let moved = in_turn
+        .iter()
+        .zip(&categories)
+        .filter(|(before, after)| before.position() != after.position())
+        .map(|(before, after)| CategoryMoved {
+            before: (*before).clone(),
+            after: after.clone(),
+        })
+        .collect();
+    (categories, moved)
+}
+
+/// What taking a category out of the order decides: the category taken out, every other in the
+/// order that follows, and those whose place changes, in that order too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryRemoving {
+    pub removed: Category,
+    pub categories: Vec<Category>,
+    pub moved: Vec<CategoryMoved>,
+}
+
+/// A category back in the order at its place, and the categories whose place changes for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryRestoring {
+    pub restored: Category,
+    pub moved: Vec<CategoryMoved>,
 }

@@ -314,6 +314,22 @@ pub trait RecipeRepository {
         &mut self,
     ) -> impl Future<Output = Result<Vec<StepOfARecipe>, Self::Error>>;
 
+    /// The recipe the component is a line of, by its identifier, read inside the unit that undoes
+    /// a change of the component, whose entry does not name its recipe, before it reads that
+    /// recipe for a change. None when no recipe has a component with the identifier.
+    fn recipe_of_component_for_change(
+        &mut self,
+        id: ComponentId,
+    ) -> impl Future<Output = Result<Option<RecipeId>, Self::Error>>;
+
+    /// The recipe the step is a step of, by its identifier, read inside the unit that undoes a
+    /// change of the step, whose entry does not name its recipe, before it reads that recipe for a
+    /// change. None when no recipe has a step with the identifier.
+    fn recipe_of_step_for_change(
+        &mut self,
+        id: StepId,
+    ) -> impl Future<Output = Result<Option<RecipeId>, Self::Error>>;
+
     /// Keeps the recipe, which has no component yet, unless one has its name already, whatever
     /// the case of its letters. The repository itself holds that a name belongs to one recipe. It
     /// fails when the recipe is in a category that is not kept, as the foreign key of the table.

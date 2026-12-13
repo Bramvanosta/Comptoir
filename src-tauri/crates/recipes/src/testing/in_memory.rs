@@ -1,5 +1,8 @@
-use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
-use comptoir_journal::{ChangeAction, Entries, FieldChange, ObjectChange};
+use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
+use comptoir_journal::{
+    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion,
+    WriteId, WriteToUndo, WriteToUndoReading,
+};
 use comptoir_kernel::{IdGenerator, Name};
 use serde_json::json;
 
@@ -30,6 +33,8 @@ pub struct InMemoryRecipes {
     components: Vec<(RecipeId, ComponentDescription)>,
     steps: Vec<(RecipeId, StepDescription)>,
     categories: Vec<CategoryDescription>,
+    /// The journal of the unit, read inside a unit by the undo of a deletion and of a write.
+    journal: InMemoryJournal,
 }
 
 fn description_of_recipe(recipe: &Recipe) -> RecipeDescription {
@@ -334,6 +339,26 @@ impl InMemoryRecipes {
 }
 
 impl InMemoryRecipes {
+    /// These stores, reading the journal of the unit composed on it (`InMemoryWriteUnit::on`),
+    /// as the undo of a deletion and of a write read it inside a unit.
+    pub fn reading(mut self, journal: InMemoryJournal) -> Self {
+        self.journal = journal;
+        self
+    }
+
+    /// The recipes in the category, each once, in the order of their names whatever the case of
+    /// their letters.
+    fn named_in_category(&self, id: CategoryId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        let mut in_it: Vec<Recipe> = self.all()?;
+        in_it.retain(|recipe| recipe.category_id() == Some(id));
+        in_it.sort_by(|first, second| Ordering::from(first.name().compare(second.name())));
+        let named = in_it.iter().map(|recipe| NamedRecipe {
+            id: recipe.id(),
+            name: recipe.name().value().to_string(),
+        });
+        Ok(named.collect())
+    }
+
     /// These stores with the category kept, as if it had been written.
     pub fn holding_category(mut self, category: &Category) -> Self {
         self.categories.push(description_of_category(category));
@@ -554,6 +579,25 @@ impl RecipeRepository for InMemoryRecipes {
         Ok(RecipeReplacement::Replaced)
     }
 
+    async fn recipe_of_component_for_change(
+        &mut self,
+        id: ComponentId,
+    ) -> Result<Option<RecipeId>, InMemoryFailure> {
+        let found = self
+            .components
+            .iter()
+            .find(|(_, component)| component.id == id);
+        Ok(found.map(|(recipe_id, _)| *recipe_id))
+    }
+
+    async fn recipe_of_step_for_change(
+        &mut self,
+        id: StepId,
+    ) -> Result<Option<RecipeId>, InMemoryFailure> {
+        let found = self.steps.iter().find(|(_, step)| step.id == id);
+        Ok(found.map(|(recipe_id, _)| *recipe_id))
+    }
+
     /// As the table, whose foreign keys have no cascade: a recipe still referred to is a fault.
     async fn remove_recipe(&mut self, id: RecipeId) -> Result<(), InMemoryFailure> {
         let Some(at) = self.recipes.iter().position(|kept| kept.id == id) else {
@@ -772,6 +816,26 @@ impl CategoryRepository for InMemoryRecipes {
         Ok(CategoryReplacement::Replaced)
     }
 
+    async fn recipes_in_category_for_change(
+        &mut self,
+        id: CategoryId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.named_in_category(id)
+    }
+
+    /// As the table, whose foreign key of the recipes has no cascade: a category a recipe is in,
+    /// or none kept, is a fault.
+    async fn remove_category(&mut self, id: CategoryId) -> Result<(), InMemoryFailure> {
+        let at = self.category_at(id)?;
+        if !self.named_in_category(id)?.is_empty() {
+            return Err(failure(format!(
+                "the category {id} is removed in memory while a recipe is in it"
+            )));
+        }
+        self.categories.remove(at);
+        Ok(())
+    }
+
     /// Writes the places alone, all of them before the constraint is checked, as one statement of
     /// the table does.
     async fn reposition_categories(
@@ -783,6 +847,34 @@ impl CategoryRepository for InMemoryRecipes {
             self.categories[at].position = category.position();
         }
         self.each_category_at_its_own_place()
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl DeletionReading for InMemoryRecipes {
+    type Error = InMemoryFailure;
+
+    async fn unit_of_the_deletion_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<UnitOfADeletion>, InMemoryFailure> {
+        self.journal
+            .unit_of_the_deletion_of(object_kind, object_id)
+            .await
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl WriteToUndoReading for InMemoryRecipes {
+    type Error = InMemoryFailure;
+
+    async fn write_to_undo(
+        &mut self,
+        write: WriteId,
+        owned: &[OwnedBy],
+    ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
+        self.journal.write_to_undo(write, owned).await
     }
 }
 

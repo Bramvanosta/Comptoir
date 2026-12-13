@@ -29,7 +29,7 @@ pub struct RemoveComponentRequest {
     pub actor: Actor,
 }
 
-type Removal = Result<(), Refusal<RemoveComponentOutcome>>;
+pub(crate) type Removal = Result<(), Refusal<RemoveComponentOutcome>>;
 
 /// Removes a component of a recipe, and records its deletion in the change journal with the value
 /// every field had, both as one unit, the recipe read for a change first. The other components
@@ -56,7 +56,7 @@ where
 
 /// The work of the unit: reads the recipe for a change, removes the component it has, and
 /// records the value every field had.
-async fn remove_with_its_entry<S: RecipeRepository>(
+pub(crate) async fn remove_with_its_entry<S: RecipeRepository>(
     stores: &mut S,
     entries: &mut Entries,
     recipe_id: RecipeId,

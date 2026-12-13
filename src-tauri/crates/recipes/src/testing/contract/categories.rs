@@ -446,6 +446,66 @@ pub async fn applies_two_creations_one_after_the_other_each_last_at_a_place_of_i
     assert_eq!(places_of(&harness).await, [1, 2]);
 }
 
+/// CPT-16.7: tells the recipes in a category, in the order of their names, removes a category no
+/// recipe is in, and fails the unit, which keeps nothing, for a category a recipe is in or no one
+/// has.
+pub async fn tells_the_recipes_in_a_category_and_removes_one_no_recipe_is_in<H: RecipesHarness>() {
+    let harness = harness::<H>().await;
+    categories_of(&harness, 12, 3).await;
+    let in_the_second = [
+        a_recipe()
+            .with_id(recipe_id(12, 1))
+            .named("Tarte exemple 12"),
+        a_recipe()
+            .with_id(recipe_id(12, 2))
+            .named("Crème exemple 12"),
+    ];
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        for one in &in_the_second {
+            let built = one.clone().in_category(category_id(12, 2)).build();
+            stores.add_recipe(&built).await?;
+        }
+        Ok(())
+    })
+    .await;
+
+    let told = read_in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let first = stores
+            .recipes_in_category_for_change(category_id(12, 1))
+            .await?;
+        let second = stores
+            .recipes_in_category_for_change(category_id(12, 2))
+            .await?;
+        Ok((first, second))
+    })
+    .await;
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_category(category_id(12, 1)).await?;
+        let closer = [category(12, 2).at(1).build(), category(12, 3).at(2).build()];
+        stores.reposition_categories(&closer).await
+    })
+    .await;
+    let in_use = tried_in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_category(category_id(12, 2)).await
+    })
+    .await;
+    let unknown = tried_in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_category(category_id(12, 9)).await
+    })
+    .await;
+
+    let names: Vec<String> = told.1.iter().map(|named| named.name.clone()).collect();
+    assert_eq!(told.0, Vec::new());
+    assert_eq!(names, ["Crème exemple 12", "Tarte exemple 12"]);
+    failed(in_use, "a category a recipe is in");
+    failed(unknown, "a category no one has");
+    assert_eq!(
+        order_of(&harness).await,
+        [category_id(12, 2), category_id(12, 3)]
+    );
+    assert_eq!(places_of(&harness).await, [1, 2]);
+}
+
 /// The tests of every case of this suite for a harness: `categories_contract!(Harness, #[test]
 /// with at_once)` or `categories_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -462,6 +522,7 @@ macro_rules! categories_contract {
             refuses_to_keep_a_recipe_in_a_category_no_one_has_and_keeps_nothing_of_the_unit,
             applies_two_moves_of_the_order_one_after_the_other_without_a_hole,
             applies_two_creations_one_after_the_other_each_last_at_a_place_of_its_own,
+            tells_the_recipes_in_a_category_and_removes_one_no_recipe_is_in,
         );
     };
 }
