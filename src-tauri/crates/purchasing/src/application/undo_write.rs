@@ -167,10 +167,8 @@ fn across_contexts(message: &str) -> Outcome<Undoing> {
     undone_with(undo_refused(UndoOutcome::AcrossContexts, message))
 }
 
-/// The kinds of the objects of Purchasing, the deletion of the first a write deleted of them is
-/// the one the undo of a deletion brings back with what it deleted with it: an article with its
-/// variants, an offer with its prices. A write that holds an object of another kind is a write
-/// across contexts.
+/// The kinds of the objects of Purchasing. A write that holds an object of another kind is a
+/// write across contexts.
 pub const PURCHASING_KINDS: [&str; 5] = [
     ARTICLE_OBJECT_KIND,
     OFFER_OBJECT_KIND,
@@ -461,8 +459,13 @@ fn kept<T, O>(
     }
 }
 
-/// A write that deleted objects of Purchasing is undone as the undo of its deletion brings back
-/// the first it deleted of `PURCHASING_KINDS`, with what was deleted with it.
+/// A write that deleted objects of Purchasing is undone as the undo of a deletion brings each
+/// back, with what was deleted with it, so that every object it deleted comes back: the undo of a
+/// draft that created two articles deletes both in one write (CPT-16.18). Suppliers come back
+/// first, then articles with their variants, then offers with their prices, as an offer needs its
+/// article and its supplier; then a variant not deleted with its article and a price not deleted
+/// with its offer. Of one kind, the latest deleted comes back first: the order they were created
+/// in.
 async fn undo_the_deletion<S, E>(
     stores: &mut S,
     entries: &mut Entries,
@@ -483,22 +486,52 @@ where
             "the write deletes an object and changes others: it is undone through the rules of a merge",
         ));
     }
-    let Some(root) = PURCHASING_KINDS
-        .iter()
-        .find_map(|kind| written.iter().find(|entry| entry.object_kind() == *kind))
-    else {
-        return Ok(Outcome::Commit(Ok(())));
+    let of_kind = |kind: &'static str| {
+        written
+            .iter()
+            .rev()
+            .filter(move |entry| entry.object_kind() == kind)
+            .map(ValuesBefore::of_the_entry)
     };
-    let id = read_or_refuse!(ValuesBefore::of_the_entry(root).id());
-    let object = match root.object_kind() {
-        ARTICLE_OBJECT_KIND => DeletedPurchasingObject::Article(id.into()),
-        OFFER_OBJECT_KIND => DeletedPurchasingObject::Offer(id.into()),
-        VARIANT_OBJECT_KIND => DeletedPurchasingObject::Variant(id.into()),
-        SUPPLIER_OBJECT_KIND => DeletedPurchasingObject::Supplier(id.into()),
-        _ => DeletedPurchasingObject::PurchasePrice(id.into()),
-    };
-    let undone = undo_with_its_entries(stores, entries, object).await?;
-    Ok(kept(undone, UndoPurchasingWriteOutcome::Undo))
+    let mut objects = Vec::new();
+    for before in of_kind(SUPPLIER_OBJECT_KIND) {
+        objects.push(DeletedPurchasingObject::Supplier(
+            read_or_refuse!(before.id()).into(),
+        ));
+    }
+    let mut articles = Vec::new();
+    for before in of_kind(ARTICLE_OBJECT_KIND) {
+        let id = read_or_refuse!(before.id());
+        articles.push(id);
+        objects.push(DeletedPurchasingObject::Article(id.into()));
+    }
+    let mut offers = Vec::new();
+    for before in of_kind(OFFER_OBJECT_KIND) {
+        let id = read_or_refuse!(before.id());
+        offers.push(id);
+        objects.push(DeletedPurchasingObject::Offer(id.into()));
+    }
+    for before in of_kind(VARIANT_OBJECT_KIND) {
+        if !articles.contains(&read_or_refuse!(before.uuid("articleId"))) {
+            objects.push(DeletedPurchasingObject::Variant(
+                read_or_refuse!(before.id()).into(),
+            ));
+        }
+    }
+    for before in of_kind(PURCHASE_PRICE_OBJECT_KIND) {
+        if !offers.contains(&read_or_refuse!(before.uuid("offerId"))) {
+            objects.push(DeletedPurchasingObject::PurchasePrice(
+                read_or_refuse!(before.id()).into(),
+            ));
+        }
+    }
+    for object in objects {
+        let undone = undo_with_its_entries(stores, entries, object).await?;
+        if !matches!(undone, Outcome::Commit(Ok(()))) {
+            return Ok(kept(undone, UndoPurchasingWriteOutcome::Undo));
+        }
+    }
+    Ok(Outcome::Commit(Ok(())))
 }
 
 /// What an entry created is deleted, by the rules of its deletion.

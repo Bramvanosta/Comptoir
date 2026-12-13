@@ -623,3 +623,43 @@ async fn cpt_16_18_a_draft_undone_twice_has_nothing_left_to_undo() {
     );
     assert_eq!(station.count("change_entry").await, entries_before);
 }
+
+/// CPT-16.18: the undo of a draft that created two articles deletes both in one write; the undo of
+/// that undo brings every article it deleted back with its identifier, not the first alone, then
+/// the recipe whose components name them.
+#[tokio::test]
+async fn cpt_16_18_a_draft_with_two_new_articles_undone_then_its_undo_undone_brings_both_back() {
+    let (station, articles, _) = the_shop().await;
+    let mut draft = the_tart(&articles);
+    draft["lines"].as_array_mut().expect("the lines").push(line(
+        new_ingredient("Citron jaune", "piece"),
+        "2",
+        "piece",
+    ));
+    let created = station.create(draft).await.expect("the recipe");
+    let recipe = created["id"].as_str().expect("its id").to_string();
+    let new_articles: Vec<String> = created["articlesCreated"]
+        .as_array()
+        .expect("the new articles")
+        .iter()
+        .map(|article| article["id"].as_str().expect("its id").to_string())
+        .collect();
+    assert_eq!(new_articles.len(), 2);
+    let components = station.read(&recipe).await["components"].clone();
+    let write = station.latest_write().await;
+
+    assert_eq!(station.undo(write).await, Ok(()));
+    for article in &new_articles {
+        assert!(!station.holds("article", article).await);
+    }
+    assert!(!station.holds("recipe", &recipe).await);
+
+    let undo = station.latest_write().await;
+    assert_eq!(station.undo(undo).await, Ok(()));
+    for article in &new_articles {
+        assert!(station.holds("article", article).await);
+    }
+    assert!(station.holds("recipe", &recipe).await);
+    assert_eq!(station.read(&recipe).await["components"], components);
+    assert_eq!(station.count("article").await, 7);
+}
