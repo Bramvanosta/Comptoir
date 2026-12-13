@@ -192,16 +192,29 @@ fn changed_since(to_undo: WriteToUndo) -> WriteId {
 /// CPT-16.1: an identifier of no write reads nothing; a write recorded before writes were kept is
 /// named by its first entry.
 pub async fn the_write_to_undo_of_an_identifier<H: JournalWritesHarness>() {
-    let harness = H::holding(vec![about_price(0x11, 0xd1).build(), about_price(0x12, 0xd2).build()]).await;
+    let harness = H::holding(vec![
+        about_price(0x11, 0xd1).build(),
+        about_price(0x12, 0xd2).build(),
+    ])
+    .await;
 
     let older = harness
         .write_to_undo(WriteId::new(entry_id(0x11)), &OWNED)
         .await
         .expect("the older write");
-    let unknown = harness.write_to_undo(WriteId::new(entry_id(0x12)), &OWNED).await;
-    let none = harness.write_to_undo(WriteId::new(entry_id(0xff)), &OWNED).await;
+    let unknown = harness
+        .write_to_undo(WriteId::new(entry_id(0x12)), &OWNED)
+        .await;
+    let none = harness
+        .write_to_undo(WriteId::new(entry_id(0xff)), &OWNED)
+        .await;
 
-    let ids: Vec<_> = older.write().entries().iter().map(|r| r.entry.id()).collect();
+    let ids: Vec<_> = older
+        .write()
+        .entries()
+        .iter()
+        .map(|r| r.entry.id())
+        .collect();
     assert_eq!(ids, [entry_id(0x11), entry_id(0x12)]);
     assert_eq!(unknown, None, "an entry that does not name its write");
     assert_eq!(none, None);
@@ -217,8 +230,12 @@ pub async fn the_write_to_undo_holds_the_later_writes_of_its_objects<H: JournalW
         about_price(0x21, 0xd1).in_write(written).build(),
         about_price(0x2a, 0xd2).in_write(written).build(),
         about_price(0x22, 0xd9).in_write(other).build(),
-        about_price(0x23, 0xd8).at(time("2026-03-02T10:00:00Z")).build(),
-        about_price(0x24, 0xd2).at(time("2026-03-02T10:00:00Z")).build(),
+        about_price(0x23, 0xd8)
+            .at(time("2026-03-02T10:00:00Z"))
+            .build(),
+        about_price(0x24, 0xd2)
+            .at(time("2026-03-02T10:00:00Z"))
+            .build(),
     ])
     .await;
 
@@ -226,7 +243,10 @@ pub async fn the_write_to_undo_holds_the_later_writes_of_its_objects<H: JournalW
         .write_to_undo(written, &OWNED)
         .await
         .expect("the write");
-    let unchanged = harness.write_to_undo(other, &OWNED).await.expect("the other");
+    let unchanged = harness
+        .write_to_undo(other, &OWNED)
+        .await
+        .expect("the other");
 
     assert_eq!(changed_since(to_undo), WriteId::new(entry_id(0x23)));
     assert_eq!(unchanged.undoable().map(|write| write.id()), Ok(other));
@@ -252,7 +272,10 @@ pub async fn a_later_entry_naming_an_object_created_as_its_owner_is_about_it<
     ])
     .await;
 
-    let to_undo = harness.write_to_undo(added, &OWNED).await.expect("the write");
+    let to_undo = harness
+        .write_to_undo(added, &OWNED)
+        .await
+        .expect("the write");
     let unowned = harness.write_to_undo(added, &[]).await.expect("the write");
 
     assert_eq!(changed_since(to_undo), WriteId::new(entry_id(0x32)));

@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
 use comptoir_journal::{
-    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion, WriteId,
-    WriteToUndo, WriteToUndoReading,
+    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion,
+    WriteId, WriteToUndo, WriteToUndoReading,
 };
 use comptoir_kernel::{CalendarDay, Name, Quantity, Ratio, Unit};
 use serde_json::json;

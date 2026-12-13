@@ -67,7 +67,10 @@ impl WriteToUndoReading for SqliteStores {
         let mut created: Vec<String> = Vec::new();
         for recorded in found.entries() {
             let entry = &recorded.entry;
-            let object = (entry.object_kind().to_string(), entry.object_id().to_string());
+            let object = (
+                entry.object_kind().to_string(),
+                entry.object_id().to_string(),
+            );
             if !objects.contains(&object) {
                 objects.push(object);
             }

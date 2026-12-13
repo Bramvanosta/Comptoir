@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use comptoir_journal::{
-    ChangeEntry, ChangeRecorder, OwnedBy, WriteId, WriteToUndo, WriteToUndoReading,
-};
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::writes_contract::JournalWritesHarness;
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_once};
+use comptoir_journal::{
+    ChangeEntry, ChangeRecorder, OwnedBy, WriteId, WriteToUndo, WriteToUndoReading,
+};
 
 /// The write unit in memory, with no store, its journal holding the entries of a case.
 struct InMemory(InMemoryWriteUnit<()>);

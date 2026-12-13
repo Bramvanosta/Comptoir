@@ -176,4 +176,3 @@ async fn a_write_that_is_no_identifier_fails_the_read() {
         "{failure}"
     );
 }
-

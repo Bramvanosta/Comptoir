@@ -178,11 +178,7 @@ fn a_later_write_undone_no_longer_stops_the_undo_until_its_undo_is_undone() {
         .undoing(write(0xb1))
         .at(time("2026-11-30T15:10:00Z"))
         .of_object("purchase-price", PRICE)
-        .changing([FieldChange::changed(
-            "amount",
-            json!("9.80"),
-            json!("9.70"),
-        )])
+        .changing([FieldChange::changed("amount", json!("9.80"), json!("9.70"))])
         .build();
     let b_back = a_change_entry()
         .with_id(entry_id(0xba))
@@ -190,11 +186,7 @@ fn a_later_write_undone_no_longer_stops_the_undo_until_its_undo_is_undone() {
         .undoing(write(0xb9))
         .at(time("2026-11-30T15:20:00Z"))
         .of_object("purchase-price", PRICE)
-        .changing([FieldChange::changed(
-            "amount",
-            json!("9.70"),
-            json!("9.80"),
-        )])
+        .changing([FieldChange::changed("amount", json!("9.70"), json!("9.80"))])
         .build();
     let netted = journal(vec![
         price_added(),
