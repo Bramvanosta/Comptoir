@@ -269,7 +269,7 @@ fn id_of(entry: &ChangeEntry) -> Result<Uuid, Refusal<UndoOutcome>> {
 
 /// The work of the unit: reads the write and whether it undoes, then undoes it, its entries
 /// recorded as the undo of it.
-async fn undo_with_their_entries<S, P, E>(
+pub(super) async fn undo_with_their_entries<S, P, E>(
     stores: &mut S,
     entries: &mut Entries,
     products: &P,

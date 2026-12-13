@@ -5,7 +5,7 @@
 
 use std::fmt::Display;
 
-use comptoir_journal::{DeletionReading, UndoOutcome, WriteFailure};
+use comptoir_journal::{DeletionReading, UndoOutcome, WriteFailure, WriteToUndoReading};
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
     DeletedProfitabilityObject, ProductsToSell, UndoProfitabilityDeletionPorts,
@@ -108,7 +108,7 @@ pub async fn undo_profitability_deletion_inner<U, L, E>(
 ) -> Result<(), ErrorDto>
 where
     U: VenueSettingsUnit<E>,
-    U::Stores: DeletionReading<Error = E>,
+    U::Stores: DeletionReading<Error = E> + WriteToUndoReading<Error = E>,
     L: ProductsToSell<U::Stores, Error = E>,
     E: Display,
 {

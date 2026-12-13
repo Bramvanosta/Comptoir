@@ -915,6 +915,48 @@ fn a_packaging_chosen_undoes_the_article_chosen_and_brings_the_others_back() {
     assert_eq!(given.the_sale(commande(), tart()), sale);
 }
 
+/// A packaging chosen over two, which removed both: the undo of one removal from its banner undoes
+/// the whole write, both back and the one chosen removed, journaled as the undo of that write, so
+/// that it never reads undone in part; the undo of that undo chooses it again.
+#[test]
+fn the_undo_of_one_removal_of_a_packaging_chosen_undoes_the_whole_write() {
+    let given = Given::new();
+    let sachet = ArticleId::from(article_id::SACHET_KRAFT);
+    let gobelet = ArticleId::from(article_id::GOBELET);
+    given.pack(commande(), tart(), sachet);
+    let packed_in_two = given.the_sale(commande(), tart());
+    assert_eq!(packed_in_two.packaging().len(), 2);
+    let the_box = packed_in_two.packaging()[0].id;
+    given.at(LATER);
+    let chosen = given.choose(commande(), tart(), Some(gobelet));
+    let chosen_alone = given.the_sale(commande(), tart());
+
+    given
+        .undo_the_deletion(DeletedProfitabilityObject::Packaging(the_box))
+        .expect("the write undone");
+
+    assert_eq!(given.the_sale(commande(), tart()), packed_in_two);
+    let undo = given.latest_write();
+    assert!(
+        given
+            .entries_of(undo)
+            .iter()
+            .all(|recorded| recorded.entry.undoes() == Some(chosen))
+    );
+    assert_eq!(given.entries_of(undo).len(), 3);
+    assert_eq!(
+        given.refused(chosen),
+        UndoProfitabilityWriteOutcome::Undo(UndoOutcome::NothingToUndo)
+    );
+
+    given.at(LATEST);
+    given.undone(undo);
+    let again = given.the_sale(commande(), tart());
+    assert_eq!(again.packaging().len(), 1);
+    assert_eq!(again.packaging()[0].article_id, gobelet);
+    assert_eq!(again, chosen_alone);
+}
+
 /// An appliance created undoes; a step of a recipe that uses it since, written by Recipes, refuses
 /// the undo, naming that write.
 #[test]
