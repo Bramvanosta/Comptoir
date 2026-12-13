@@ -64,6 +64,11 @@ pub struct JournalChange {
     pub fields: Vec<JournalField>,
     pub source: Option<JournalSource>,
     pub entries: Vec<JournalEntry>,
+    /// The write this one undoes, when it is an undo, `null` otherwise.
+    pub undoes: Option<String>,
+    /// The write that undid this one, while that undo is in effect, `null` for a write that
+    /// stands.
+    pub undone_by: Option<String>,
 }
 
 /// One entry of a write: what was done to which object, named as it was then, and its fields with
@@ -203,6 +208,12 @@ pub struct ShownJournalChange {
     pub said: JournalSaid,
     pub names_shown: JournalNamesShown,
     pub detail_shown: Option<String>,
+    /// The write this one undoes, when it is an undo: the page says it "a annulé un changement
+    /// de" its object; `null` otherwise.
+    pub undoes: Option<String>,
+    /// The write that undid this one, while that undo is in effect: the page tags it "Annulé" and
+    /// offers to bring it back; `null` for a write that stands.
+    pub undone_by: Option<String>,
 }
 
 /// Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the

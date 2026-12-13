@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::RecordedEntry;
-use crate::domain::write::JournalWrite;
+use crate::domain::write::{JournalWrite, WriteId};
 
 /// An actor of the journal with the number of the writes it made (Bram, 2026-12-07).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,6 +36,13 @@ pub struct WritesAsked<'a> {
     /// Only the writes that hold the entry of one of these recording numbers, in their order,
     /// when given: those a search found.
     pub holding: Option<&'a [i64]>,
+}
+
+/// A write that undoes another (CPT-16.6): the undo, and the write it undoes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct UndoOfAWrite {
+    pub undo: WriteId,
+    pub undone: WriteId,
 }
 
 /// A field whose values name the objects of a kind (`ObjectNaming::fields`).
@@ -105,6 +112,14 @@ pub trait ChangeJournalReading {
         &self,
         fields: &[NamingField],
     ) -> impl Future<Output = Result<Vec<EntryNamingValues>, Self::Error>>;
+
+    /// Every write that undoes one of these writes, and every write that undoes one of those, at
+    /// any depth, each once with the write it undoes, in no order that is promised: what tells
+    /// whether a write is undone, and by which write (CPT-16.9).
+    fn undos_of(
+        &self,
+        writes: &[WriteId],
+    ) -> impl Future<Output = Result<Vec<UndoOfAWrite>, Self::Error>>;
 
     /// Every actor of the journal once, with the number of its writes, the one whose latest entry
     /// was recorded last first: what the journal can be filtered by.

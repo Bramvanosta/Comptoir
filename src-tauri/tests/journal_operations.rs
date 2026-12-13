@@ -215,6 +215,8 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                     "object": dairy,
                     "fields": dairy_deleted,
                     "source": null,
+                    "undoes": null,
+                    "undoneBy": null,
                     "entries": alone(0xe3, "deleted", &dairy, &dairy_deleted),
                 },
                 {
@@ -228,6 +230,8 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                     "object": butter,
                     "fields": butter_changed,
                     "source": null,
+                    "undoes": null,
+                    "undoneBy": null,
                     "entries": alone(0xe2, "changed", &butter, &butter_changed),
                 },
                 {
@@ -241,6 +245,8 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                     "object": butter,
                     "fields": butter_created,
                     "source": null,
+                    "undoes": null,
+                    "undoneBy": null,
                     "entries": alone(0xe1, "created", &butter, &butter_created),
                 },
             ],

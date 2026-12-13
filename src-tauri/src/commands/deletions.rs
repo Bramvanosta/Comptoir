@@ -11,20 +11,21 @@ use comptoir_profitability::{
     DeletedProfitabilityObject, ProductsToSell, UndoProfitabilityDeletionPorts,
     UndoProfitabilityDeletionRequest, undo_profitability_deletion,
 };
-use comptoir_purchasing::{
-    DeletedPurchasingObject, UndoPurchasingDeletionPorts, UndoPurchasingDeletionRequest,
-    undo_purchasing_deletion,
-};
+use comptoir_purchasing::DeletedPurchasingObject;
 use comptoir_recipes::{
     DeletedRecipesObject, Ingredients, UndoRecipesDeletionPorts, UndoRecipesDeletionRequest,
     undo_recipes_deletion,
 };
 
+use comptoir_sqlite::SqliteWriteUnit;
+
+use super::undo::{reason_of_a_write, reason_of_the_undo};
 use crate::contract::{
     DeletedKind, DeletionNotUndone, DeletionToUndo, ErrorDto, UndoReason, sentence_of,
 };
-use crate::purchasing::{PurchasingPorts, PurchasingUnit};
+use crate::purchasing::PurchasingPorts;
 use crate::recipes::{RecipesPorts, RecipesUnit};
+use crate::undo::undo_purchasing_deletion;
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
 /// A deletion to undo, given to the context that keeps what it removed.
@@ -55,26 +56,36 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
             DeletionOf::Profitability(DeletedProfitabilityObject::FixedCharge(id.into()))
         }
         DeletedKind::Sale => DeletionOf::Profitability(DeletedProfitabilityObject::Sale(id.into())),
+        DeletedKind::FixedChargeAmount => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::FixedChargeAmount(id.into()))
+        }
+        DeletedKind::TargetHourlyRate => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::TargetHourlyRate(id.into()))
+        }
+        DeletedKind::ProductionHours => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::ProductionHours(id.into()))
+        }
+        DeletedKind::KwhPrice => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::KwhPrice(id.into()))
+        }
+        DeletedKind::Packaging => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::Packaging(id.into()))
+        }
     }
 }
 
 /// Undoes the deletion of an article, a variant, an offer, a purchase price or a supplier, the
-/// undo journaled with the actor of the ports.
-pub async fn undo_purchasing_deletion_inner<U, A, R, C, E>(
-    ports: &PurchasingPorts<'_, U, A, R, C>,
+/// undo journaled with the actor of the ports: the whole write that deleted it when that write did
+/// more than delete it with what it carries, a merge, a variant deleted beside a change of the
+/// others (CPT-16.9).
+pub async fn undo_purchasing_deletion_inner<A, R, C>(
+    ports: &PurchasingPorts<'_, SqliteWriteUnit, A, R, C>,
     object: DeletedPurchasingObject,
-) -> Result<(), ErrorDto>
-where
-    U: PurchasingUnit<E>,
-    U::Stores: DeletionReading<Error = E>,
-    E: Display,
-{
-    let request = UndoPurchasingDeletionRequest {
-        object,
-        actor: ports.actor.clone(),
-    };
-    let undo_ports = UndoPurchasingDeletionPorts { writes: ports.unit };
-    answered(undo_purchasing_deletion(undo_ports, request).await)
+) -> Result<(), ErrorDto> {
+    let undone = undo_purchasing_deletion(ports.unit, object, ports.actor.clone())
+        .await
+        .map_err(ErrorDto::database)?;
+    undone.map_err(|refusal| not_undone(&refusal.message, reason_of_a_write(&refusal.outcome)))
 }
 
 /// Undoes the deletion of a recipe, a component or a step, the undo journaled with the actor of
@@ -123,30 +134,20 @@ where
     answered(undo_profitability_deletion(undo_ports, request).await)
 }
 
-/// What an undo answers: nothing once done, or why it was not.
+/// What an undo answers: nothing once done, or why it was not, by the reason the undo of a write
+/// answers too (CPT-16.9).
 fn answered<E: Display>(
     undone: Result<Result<(), Refusal<UndoOutcome>>, WriteFailure<E>>,
 ) -> Result<(), ErrorDto> {
     let undone = undone.map_err(ErrorDto::database)?;
-    undone.map_err(|refusal| ErrorDto::DeletionNotUndone {
-        message: sentence_of(&refusal.message),
-        data: DeletionNotUndone {
-            reason: match refusal.outcome {
-                UndoOutcome::NothingToUndo => UndoReason::NothingToUndo,
-                UndoOutcome::NameTaken => UndoReason::NameTaken,
-                UndoOutcome::Gone => UndoReason::Gone,
-                UndoOutcome::PlaceTaken => UndoReason::PlaceTaken,
-                UndoOutcome::Unreadable => UndoReason::Unreadable,
-                // The undo of a deletion reads the latest entry of its object, never the rule of
-                // a later write, the actor of the write nor its contexts (CPT-16.1): none of these
-                // refusals reaches the banner, and the reasons of the undo of a write come with
-                // its command (CPT-16.9).
-                UndoOutcome::ChangedSince(_)
-                | UndoOutcome::NotUndoable
-                | UndoOutcome::AcrossContexts => UndoReason::NothingToUndo,
-            },
-        },
-    })
+    undone.map_err(|refusal| not_undone(&refusal.message, reason_of_the_undo(&refusal.outcome)))
+}
+
+fn not_undone(message: &str, reason: UndoReason) -> ErrorDto {
+    ErrorDto::DeletionNotUndone {
+        message: sentence_of(message),
+        data: DeletionNotUndone { reason },
+    }
 }
 
 /// The Tauri command of the undo of a deletion, on the contexts of the application, the actor of

@@ -18,7 +18,7 @@ use comptoir_journal::{
     ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked,
     EntryNamingValues, FieldChange, JournalWrite, KindNaming, ListChangesPorts, ListChangesRequest,
     NamingField, ObjectName, ObjectNaming, ObjectNamings, RecordedEntry, Reference, StationId,
-    ValueAsked, WriteId, WritesAsked, list_actors, list_changes,
+    UndoOfAWrite, ValueAsked, WriteId, WritesAsked, list_actors, list_changes,
 };
 use comptoir_kernel::CalendarDay;
 use comptoir_kernel::testing::FixedStationTime;
@@ -204,6 +204,10 @@ impl ChangeJournalReading for Opened {
     ) -> Result<Vec<EntryNamingValues>, InMemoryFailure> {
         self.reads.borrow_mut().names += 1;
         self.unit.naming_values(fields).await
+    }
+
+    async fn undos_of(&self, writes: &[WriteId]) -> Result<Vec<UndoOfAWrite>, InMemoryFailure> {
+        self.unit.undos_of(writes).await
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {

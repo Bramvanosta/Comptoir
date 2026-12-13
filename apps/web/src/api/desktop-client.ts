@@ -105,6 +105,7 @@ import {
   type ShownTimeZone,
   type ShownVenue,
   type ShownWorkSettings,
+  type ShownWriteToUndo,
   type Sidebar,
   type SoldProduct,
   type StationPreferences,
@@ -236,6 +237,7 @@ const KINDS_OF_THE_CORE = {
   article_already_packing: "article_already_packing",
   article_not_packing: "article_not_packing",
   deletion_not_undone: "deletion_not_undone",
+  write_not_undone: "write_not_undone",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -445,6 +447,14 @@ export const desktopApi = {
   /** Brings back what a deletion removed, from the change journal: what "Annuler" asks. */
   undoDeletion: (deletion: DeletionToUndo): Promise<null> =>
     answered(() => commands.undoDeletion(deletion)),
+  /**
+   * A write of the journal as the inspector shows it before it is undone: whether it undoes and
+   * else why, what its undo brings back and the recipes it changes. Nothing is kept.
+   */
+  readWriteToUndo: (write: string): Promise<ShownWriteToUndo> =>
+    answered(() => commands.readWriteToUndo(write)),
+  /** Undoes a write of the journal, journaled as its undo: what "Annuler le changement" asks. */
+  undoWrite: (write: string): Promise<null> => answered(() => commands.undoWrite(write)),
   /**
    * The offers of an article as its page shows them, the preferred one first, each with its pack,
    * its price, its unit price and its difference to the preferred one written.

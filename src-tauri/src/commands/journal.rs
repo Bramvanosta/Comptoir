@@ -10,7 +10,7 @@ use chrono::SecondsFormat;
 use comptoir_journal::{
     ActorKey, ChangeAction, ChangeJournalReading, ChangesPage, FieldChange, ListChangesPorts,
     ListChangesRequest, ListedChange, ListedEntry, MAXIMUM_ACTOR_NAME_LENGTH, ObjectName, Source,
-    StationId, list_actors, list_changes,
+    StationId, UndoneWrites, list_actors, list_changes, read_undone_writes,
 };
 use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
@@ -89,16 +89,32 @@ where
     J::Error: Display,
 {
     let page = page_of(ports, request_of(query)?).await?;
+    let undone = undone_of(ports, &page).await?;
     Ok(JournalPage {
         today: page.today.to_string(),
         yesterday: page.yesterday.to_string(),
         changes: page
             .changes
             .into_iter()
-            .map(|listed| change_of(listed, ports.station, &ports.assistant_names))
+            .map(|listed| change_of(listed, ports.station, &ports.assistant_names, &undone))
             .collect(),
         next: page.next.map(|next| next.to_string()),
     })
+}
+
+/// Which writes of the page are undone, and by which write, read in one read after the page.
+async fn undone_of<J>(
+    ports: &JournalPorts<'_, J>,
+    page: &ChangesPage,
+) -> Result<UndoneWrites, ErrorDto>
+where
+    J: ChangeJournalReading,
+    J::Error: Display,
+{
+    let writes: Vec<_> = page.changes.iter().map(|listed| listed.write).collect();
+    read_undone_writes(ports.journal, &writes)
+        .await
+        .map_err(ErrorDto::database)
 }
 
 async fn page_of<J>(
@@ -137,6 +153,7 @@ where
     let request = request_of(query)?;
     let is_a_next_page = request.after.is_some();
     let page = page_of(ports, request).await?;
+    let undone = undone_of(ports, &page).await?;
     let count = page.changes.len();
     let added_shown = (is_a_next_page && count > 0).then(|| {
         let count = u64::try_from(count).expect("a page holds fifty changes at most");
@@ -148,7 +165,7 @@ where
     let mut days: Vec<(CalendarDay, ShownJournalDay)> = Vec::new();
     for listed in page.changes {
         let day = listed.at_the_station.day;
-        let change = shown_change_of(listed, ports.station, &ports.assistant_names);
+        let change = shown_change_of(listed, ports.station, &ports.assistant_names, &undone);
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -270,7 +287,7 @@ fn field_of(field: &FieldChange) -> JournalField {
     }
 }
 
-fn action_of(action: ChangeAction) -> JournalAction {
+pub(super) fn action_of(action: ChangeAction) -> JournalAction {
     match action {
         ChangeAction::Created => JournalAction::Created,
         ChangeAction::Changed => JournalAction::Changed,
@@ -282,6 +299,7 @@ fn shown_change_of(
     listed: ListedChange,
     this_station: StationId,
     given: &AssistantNames,
+    undone: &UndoneWrites,
 ) -> ShownJournalChange {
     let ListedChange {
         write,
@@ -311,6 +329,8 @@ fn shown_change_of(
             with_its_source(entry.source(), with_the_others(detail, &others)),
         ),
         names_shown: names,
+        undoes: entry.undoes().map(|undone| undone.to_string()),
+        undone_by: undone.undone_by(write).map(|undo| undo.to_string()),
     }
 }
 
@@ -318,6 +338,7 @@ fn change_of(
     listed: ListedChange,
     this_station: StationId,
     names: &AssistantNames,
+    undone: &UndoneWrites,
 ) -> JournalChange {
     let ListedChange {
         write,
@@ -342,6 +363,8 @@ fn change_of(
         fields: entry.fields().iter().map(field_of).collect(),
         source: entry.source().map(Into::into),
         entries: entries.into_iter().map(entry_of).collect(),
+        undoes: entry.undoes().map(|undone| undone.to_string()),
+        undone_by: undone.undone_by(write).map(|undo| undo.to_string()),
     }
 }
 
