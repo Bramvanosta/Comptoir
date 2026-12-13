@@ -106,8 +106,9 @@ a write of another context are refused `across_contexts` until the undo across c
 what it created deleted through `delete_recipe`, `remove_component`, `remove_step` or the deletion
 of a category no recipe is in, what it changed changed back through the change of its kind, the
 order of the steps and of the categories put back; a component or a step added since to a recipe
-it created, a recipe put since in a category it created, is a later change (`OwnedBy` on
-`recipeId` and `categoryId`). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on`
+it created, a recipe put since in a category it created, a step added to or removed from a recipe
+whose order of the steps it changed, is a later change (`OwnedBy` on `recipeId` and `categoryId`,
+with `or_changing` on `stepOrder`). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on`
 records into and that `InMemoryPurchasing::reading` and `InMemoryRecipes::reading` read inside the
 unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an

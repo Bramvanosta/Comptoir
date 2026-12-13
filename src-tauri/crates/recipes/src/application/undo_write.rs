@@ -95,14 +95,17 @@ const OWNED: [OwnedBy; 3] = [
     OwnedBy {
         object_kind: COMPONENT_OBJECT_KIND,
         field: "recipeId",
+        or_changing: None,
     },
     OwnedBy {
         object_kind: STEP_OBJECT_KIND,
         field: "recipeId",
+        or_changing: Some("stepOrder"),
     },
     OwnedBy {
         object_kind: RECIPE_OBJECT_KIND,
         field: "categoryId",
+        or_changing: None,
     },
 ];
 

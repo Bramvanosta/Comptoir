@@ -32,10 +32,11 @@ use comptoir_recipes::{
     DeleteRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest, MoveCategoryPorts,
     MoveCategoryRequest, MoveStepPorts, MoveStepRequest, NamedChannel, NamedRecipe, Recipe,
     RecipeChange, RecipeId, RecipeReading, RemoveComponentPorts, RemoveComponentRequest,
-    StepChange, StepContent, StepId, UndoRecipesWriteOutcome, UndoRecipesWritePorts,
-    UndoRecipesWriteRequest, YieldDescription, add_component, add_nested_recipe, add_step,
-    change_category, change_component, change_recipe, change_step, create_category, create_recipe,
-    duplicate_recipe, move_category, move_step, remove_component, undo_recipes_write,
+    RemoveStepPorts, RemoveStepRequest, StepChange, StepContent, StepId, UndoRecipesWriteOutcome,
+    UndoRecipesWritePorts, UndoRecipesWriteRequest, YieldDescription, add_component,
+    add_nested_recipe, add_step, change_category, change_component, change_recipe, change_step,
+    create_category, create_recipe, duplicate_recipe, move_category, move_step, remove_component,
+    remove_step, undo_recipes_write,
 };
 
 /// The example data's today, at 10:00 at the venue.
@@ -738,21 +739,65 @@ fn a_yield_changed_back_keeps_the_rule_of_a_recipe_held() {
     assert_eq!(kept.r#yield().quantity(), &Quantity::of(10, Unit::Piece));
 }
 
-/// A step moved, then a step added: the move undone puts the steps back in their order, the step
-/// added after them.
+/// A step moved, then a step added to its recipe: the step added names the move, which is refused
+/// as `changed_since`, naming the step, and the steps stay as they are.
 #[test]
-fn a_move_undone_after_a_step_added_keeps_every_step_in_turn() {
+fn a_move_undone_after_a_step_added_is_refused_naming_the_step() {
     let given = Given::new();
     let move_write = given.move_step(tart(), step_id(TARTELETTE, 2).into(), 1);
+    given.at(LATER);
     let added = given.add_step(tart(), "Dresser sur plat exemple.");
+    let addition = given.latest_write();
+    let before = given.steps_of(tart());
 
-    given.undone(move_write);
+    let refusal = given.refused(move_write);
 
-    let mut expected: Vec<(StepId, i64)> = (1..=6)
-        .map(|place| (step_id(TARTELETTE, place).into(), place as i64))
-        .collect();
-    expected.push((added, 7));
-    assert_eq!(given.steps_of(tart()), expected);
+    assert_eq!(
+        refusal.outcome,
+        UndoRecipesWriteOutcome::Undo(UndoOutcome::ChangedSince(LaterChange {
+            write: addition,
+            object_kind: "recipe-step".to_string(),
+            object_id: added.to_string(),
+            happened_at: time(LATER),
+        }))
+    );
+    assert_eq!(given.steps_of(tart()), before);
+}
+
+/// A step moved first, then removed: the move undone is refused as `changed_since`, naming the
+/// removal, rather than writing nothing.
+#[test]
+fn a_move_undone_after_the_step_removed_is_refused_naming_the_removal() {
+    let given = Given::new();
+    let moved: StepId = step_id(TARTELETTE, 3).into();
+    let move_write = given.move_step(tart(), moved, 1);
+    given.at(LATER);
+    let ports = RemoveStepPorts {
+        writes: &given.unit,
+    };
+    let request = RemoveStepRequest {
+        recipe_id: tart(),
+        step_id: moved,
+        actor: assistant(),
+    };
+    at_once(remove_step(ports, request))
+        .expect("no failure")
+        .expect("the removal");
+    let removal = given.latest_write();
+    let entries = given.unit.recorded().len();
+
+    let refusal = given.refused(move_write);
+
+    assert_eq!(
+        refusal.outcome,
+        UndoRecipesWriteOutcome::Undo(UndoOutcome::ChangedSince(LaterChange {
+            write: removal,
+            object_kind: "recipe-step".to_string(),
+            object_id: moved.to_string(),
+            happened_at: time(LATER),
+        }))
+    );
+    assert_eq!(given.unit.recorded().len(), entries);
 }
 
 /// A component removed, then its recipe nested in the recipe it was: its removal undone would make

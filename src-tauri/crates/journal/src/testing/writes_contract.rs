@@ -176,6 +176,7 @@ fn about_price(last: u128, price: u128) -> ChangeEntryBuilder {
 const OWNED: [OwnedBy; 1] = [OwnedBy {
     object_kind: PRICE,
     field: "offerId",
+    or_changing: None,
 }];
 
 /// The latest later write a write to undo is refused for, or a panic.
@@ -282,6 +283,51 @@ pub async fn a_later_entry_naming_an_object_created_as_its_owner_is_about_it<
     assert_eq!(unowned.undoable().map(|write| write.id()), Ok(added));
 }
 
+/// CPT-16.7: a later entry that names, as its owner, an object whose order of its parts the write
+/// changed is about it, once the owner says that field counts: a price added since to an offer
+/// whose order of prices (an example field, `priceOrder`) the write changed.
+pub async fn a_later_entry_naming_an_object_whose_order_was_changed_is_about_it<
+    H: JournalWritesHarness,
+>() {
+    let reordered = WriteId::new(entry_id(0x41));
+    let offer = entry_id(0xb2).to_string();
+    let harness = H::holding(vec![
+        entry(0x41)
+            .in_write(reordered)
+            .of_object("offer", &offer)
+            .changing([FieldChange::changed(
+                "priceOrder",
+                "d1,d2".into(),
+                "d2,d1".into(),
+            )])
+            .build(),
+        about_price(0x42, 0xd3)
+            .in_write(WriteId::new(entry_id(0x42)))
+            .creating([FieldChange::created("offerId", offer.clone().into())])
+            .build(),
+    ])
+    .await;
+    let by_its_order = [OwnedBy {
+        or_changing: Some("priceOrder"),
+        ..OWNED[0]
+    }];
+
+    let to_undo = harness
+        .write_to_undo(reordered, &by_its_order)
+        .await
+        .expect("the write");
+    let not_by_its_order = harness
+        .write_to_undo(reordered, &OWNED)
+        .await
+        .expect("the write");
+
+    assert_eq!(changed_since(to_undo), WriteId::new(entry_id(0x42)));
+    assert_eq!(
+        not_by_its_order.undoable().map(|write| write.id()),
+        Ok(reordered)
+    );
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -320,6 +366,7 @@ macro_rules! journal_writes_contract {
             the_write_to_undo_of_an_identifier,
             the_write_to_undo_holds_the_later_writes_of_its_objects,
             a_later_entry_naming_an_object_created_as_its_owner_is_about_it,
+            a_later_entry_naming_an_object_whose_order_was_changed_is_about_it,
         );
     };
 }

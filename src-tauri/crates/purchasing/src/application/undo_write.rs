@@ -91,10 +91,12 @@ const OWNED: [OwnedBy; 2] = [
     OwnedBy {
         object_kind: PURCHASE_PRICE_OBJECT_KIND,
         field: "offerId",
+        or_changing: None,
     },
     OwnedBy {
         object_kind: VARIANT_OBJECT_KIND,
         field: "articleId",
+        or_changing: None,
     },
 ];
 
