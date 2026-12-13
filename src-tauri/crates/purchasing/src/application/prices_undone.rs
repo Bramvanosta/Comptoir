@@ -102,13 +102,26 @@ where
     P: PurchasePriceReading<Error = A::Error>,
 {
     let mut offers: Vec<OfferId> = Vec::new();
+    // The offer of each entry: its field `offerId`, which a creation and a deletion journal, or,
+    // for a correction, which journals its amount alone, the offer of the price as it is now.
+    let mut of_each: Vec<OfferId> = Vec::with_capacity(entries.len());
     for entry in entries {
         if entry.object_kind() != PURCHASE_PRICE_OBJECT_KIND {
             return Ok(None);
         }
-        let Some(offer) = offer_of_the_entry(entry) else {
-            return Ok(None);
+        let offer = match offer_of_the_entry(entry) {
+            Some(offer) => offer,
+            None => {
+                let Ok(id) = uuid::Uuid::parse_str(entry.object_id()) else {
+                    return Ok(None);
+                };
+                match ports.prices.find_purchase_price(id.into()).await? {
+                    Some(price) => price.offer_id(),
+                    None => return Ok(None),
+                }
+            }
         };
+        of_each.push(offer);
         if !offers.contains(&offer) {
             offers.push(offer);
         }
@@ -128,8 +141,8 @@ where
         let priced_as = as_the_variant_of(&article, &offer, &variants);
         let now = ports.prices.purchase_prices_of_offer(offer_id).await?;
         let mut after = now.clone();
-        for entry in entries.iter().rev() {
-            if offer_of_the_entry(entry) != Some(offer_id) {
+        for (entry, of_the_entry) in entries.iter().zip(&of_each).rev() {
+            if *of_the_entry != offer_id {
                 continue;
             }
             let id = entry.object_id();

@@ -216,3 +216,59 @@ async fn an_unknown_write_is_refused() {
         "{refused:?}"
     );
 }
+
+/// CPT-16.9: a price corrected, which journals its amount alone, read to undo: its amount comes
+/// back, and the six recipes are costed.
+#[tokio::test]
+async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipes_costed() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butters_price_corrected_to("9,60").await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix du 12 nov. revient \u{E0} {}. 6 recettes changent de co\u{FB}t.",
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(read.recipes.len(), 6);
+    assert!(
+        read.recipes
+            .iter()
+            .all(|recipe| recipe.now.is_some() && recipe.after.is_some())
+    );
+    assert_eq!(
+        read.objects[0].values,
+        vec![ShownValueOfAWrite {
+            label: "Prix".to_string(),
+            before: Some(euros("9,40")),
+            after: Some(euros("9,60")),
+        }]
+    );
+}
+
+/// CPT-16.9: a price removed read to undo comes back as the current price, the six recipes costed.
+#[tokio::test]
+async fn a_price_removed_read_to_undo_comes_back_as_the_current_price() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butters_price_removed().await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix de {} du 12 nov. revient : il redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    assert!(read.recipes.iter().all(|recipe| recipe.now.is_some()));
+}

@@ -333,7 +333,14 @@ fn price_said(
     let article = offer.article.name().value().to_string();
     let current_changes = now.map(|price| price.id()) != after.map(|price| price.id())
         || now.map(|price| price.amount()) != after.map(|price| price.amount());
+    let id = entry.object_id();
+    // The price that comes back is itself the current price again: said by `il`.
+    let itself = after.is_some_and(|price| price.id().to_string() == id);
     let becomes = match after {
+        Some(_) if current_changes && itself && entry.action() == ChangeAction::Deleted => {
+            format!(" : il redevient le prix actuel de {article}")
+        }
+        Some(_) if itself => String::new(),
         Some(price) if current_changes => format!(
             " : {} redevient le prix actuel de {article}",
             shown_amount(price.amount())
@@ -341,7 +348,6 @@ fn price_said(
         None if current_changes => format!(" : {article} n'a plus de prix actuel"),
         _ => String::new(),
     };
-    let id = entry.object_id();
     let find = |prices: &[comptoir_purchasing::PurchasePrice]| {
         prices
             .iter()

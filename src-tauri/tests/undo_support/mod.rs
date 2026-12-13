@@ -11,8 +11,9 @@ use comptoir_journal::Actor;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    UndoReadPorts, add_purchase_price_inner, change_component_inner, list_shown_changes_inner,
-    read_last_price_change_of_article_inner, read_write_to_undo_inner, undo_write_inner,
+    UndoReadPorts, add_purchase_price_inner, change_component_inner, correct_purchase_price_inner,
+    list_shown_changes_inner, read_last_price_change_of_article_inner, read_write_to_undo_inner,
+    remove_purchase_price_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
     ErrorDto, Labour, ShownJournalChange, ShownPriceChange, ShownWriteToUndo,
@@ -136,6 +137,37 @@ impl UndoOnSqlite {
         )
         .await
         .expect("the price added");
+        self.latest_write().await
+    }
+
+    /// The identifier of the butter's price of 12 November 2026 at Laiterie exemple, 9,40 €.
+    pub async fn butters_price_of_the_12th(&self) -> Uuid {
+        let id: String = sqlx::query_scalar(
+            "SELECT id FROM purchase_price WHERE offer_id = ? AND date = '2026-11-12'",
+        )
+        .bind(offer_id::BEURRE_LAITERIE.to_string())
+        .fetch_one(self.database.pool())
+        .await
+        .expect("the price of 12 November");
+        Uuid::parse_str(&id).expect("an identifier")
+    }
+
+    /// The person at the station corrects the butter's price of 12 November: the write.
+    pub async fn butters_price_corrected_to(&self, euros: &str) -> Uuid {
+        let id = self.butters_price_of_the_12th().await;
+        let correction = arguments(json!({ "amount": euros }));
+        correct_purchase_price_inner(&self.purchasing.ports().await, id, correction)
+            .await
+            .expect("the price corrected");
+        self.latest_write().await
+    }
+
+    /// The person at the station removes the butter's price of 12 November: the write.
+    pub async fn butters_price_removed(&self) -> Uuid {
+        let id = self.butters_price_of_the_12th().await;
+        remove_purchase_price_inner(&self.purchasing.ports().await, id)
+            .await
+            .expect("the price removed");
         self.latest_write().await
     }
 

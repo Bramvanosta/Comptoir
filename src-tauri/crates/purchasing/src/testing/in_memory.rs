@@ -711,6 +711,18 @@ impl PurchasePriceReading for InMemoryWriteUnit<InMemoryPurchasing> {
     ) -> Result<Vec<PurchasePrice>, InMemoryFailure> {
         Ok(self.stores().prices_of(offer_id).cloned().collect())
     }
+
+    async fn find_purchase_price(
+        &self,
+        id: PurchasePriceId,
+    ) -> Result<Option<PurchasePrice>, InMemoryFailure> {
+        let stores = self.stores();
+        Ok(stores
+            .purchase_prices
+            .iter()
+            .find(|p| p.id() == id)
+            .cloned())
+    }
 }
 
 /// Every purchase price as the units committed them, read outside any unit in one read.
