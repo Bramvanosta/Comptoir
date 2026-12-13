@@ -844,3 +844,99 @@ fn moves_the_preferred_offer_of_a_variant_alone_in_it_to_an_article_without_vari
         }])
     );
 }
+
+// The offers of a move or a merge taken back, the write undone (CPT-16.18).
+
+/// A merge of "Beurre doux" into the article of the example offers undone, the second offer
+/// chosen as the preferred one: it goes back to "Beurre doux" first, its preferred offer again,
+/// then the first offer is the preferred offer of the article kept again, so that each article has
+/// one preferred offer at most after each write.
+#[test]
+fn takes_a_merge_back_the_offer_moved_first_then_the_preferred_offer_of_the_article_kept() {
+    let kept_now = ArticleOffers::of(vec![first().build(), second().preferred().build()]);
+    let merged_now = ArticleOffers::of(Vec::new());
+    let back = [
+        second().of_article(other_article_id()).preferred().build(),
+        first().preferred().build(),
+    ];
+
+    let taken = ArticleOffers::taken_back(
+        &[
+            (an_article().build(), kept_now),
+            (the_other_article(), merged_now),
+        ],
+        &back,
+    );
+
+    assert_eq!(
+        taken.map(|to_write| to_write.to_replace),
+        Ok(vec![
+            OfferReplacement {
+                before: second().preferred().build(),
+                after: second().of_article(other_article_id()).preferred().build(),
+                changed_fields: vec![OfferField::ArticleId],
+            },
+            OfferReplacement {
+                before: first().build(),
+                after: first().preferred().build(),
+                changed_fields: vec![OfferField::IsPreferred],
+            },
+        ])
+    );
+}
+
+/// An offer added since to the article an offer was moved to leaves it, once the offer goes back,
+/// with an offer and no preferred one: refused, as a move refuses the preferred offer of an
+/// article that has others; an offer whose pack no longer converts is refused as a move is; an
+/// offer none of the articles has is not one of theirs.
+#[test]
+fn refuses_to_take_back_an_offer_that_leaves_an_article_without_a_preferred_offer_or_does_not_convert()
+ {
+    let there_now = || {
+        ArticleOffers::of(vec![
+            second().of_article(other_article_id()).preferred().build(),
+            third().of_article(other_article_id()).build(),
+        ])
+    };
+    let here_now = || ArticleOffers::of(vec![first().preferred().build()]);
+    let articles = || {
+        [
+            (an_article().build(), here_now()),
+            (the_other_article(), there_now()),
+        ]
+    };
+    let outcome = |back: &[Offer]| {
+        ArticleOffers::taken_back(&articles(), back).map_err(|refusal| refusal.outcome)
+    };
+
+    assert_eq!(
+        outcome(&[second().build()]),
+        Err(OfferMoveOutcome::PreferredOfferWithOthers)
+    );
+    let in_pieces = third().packed_by(Quantity::of(6, Unit::Piece)).build();
+    let only_third = [
+        (an_article().build(), here_now()),
+        (
+            the_other_article(),
+            ArticleOffers::of(vec![
+                third()
+                    .packed_by(Quantity::of(6, Unit::Piece))
+                    .of_article(other_article_id())
+                    .preferred()
+                    .build(),
+            ]),
+        ),
+    ];
+    assert_eq!(
+        ArticleOffers::taken_back(&only_third, &[in_pieces]).map_err(|refusal| refusal.outcome),
+        Err(OfferMoveOutcome::PackDoesNotConvert {
+            from: Dimension::Piece,
+            to: Dimension::Mass,
+        })
+    );
+    let unknown = an_offer().with_id(id_of(0xb9)).build();
+    assert_eq!(
+        outcome(&[unknown]),
+        Err(OfferMoveOutcome::NotAnOfferOfTheArticle)
+    );
+}
