@@ -1020,7 +1020,14 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-16.16-2
 - Ticket: CPT-16.16
-- Gap: Activité keeps its toolbar of M1: the chips of the actors with their counts in place of the segmented control "Qui" without counts, no field "Chercher", no section "À valider", no pill on Activité and no card of the connected assistant in the sidebar.
-- Followed: Out of the ticket: the segmented control and the requests are CPT-16.4's, the search CPT-16.19's. The chips count writes since this ticket.
+- Gap: Activité keeps its toolbar of M1: the subtitle "Ce qui a changé, du plus récent au plus ancien" in place of "3 demandes à valider", the chips of the actors with their counts in place of the segmented control "Qui" without counts, no field "Chercher", no section "À valider", no pill on Activité and no card of the connected assistant in the sidebar.
+- Followed: Out of the ticket: the subtitle that counts the requests, the segmented control and the requests are CPT-16.4's, the search CPT-16.19's. The chips count writes since this ticket.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
+
+### G-16.16-3
+- Ticket: CPT-16.16
+- Gap: The line of a price added says "Laiterie exemple : 9,40 €, à partir du ...", its supplier, its amount and its day, where `Activite-demandes` draws "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €".
+- Followed: AC2, word for word: a write of one entry is said as that entry has been said since CPT-23.10. The price's line is CPT-16.13's to compare.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
