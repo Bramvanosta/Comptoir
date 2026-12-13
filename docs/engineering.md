@@ -54,7 +54,7 @@ of the Node server, which was the specification of the port, is gone.
 The Rust core is a Cargo workspace at `src-tauri/` (see "Toolchain", since CPT-19.1). Its crates
 under `src-tauri/crates/`: the kernel `comptoir-kernel` (the values, their French writing, the
 ports `Clock`, `IdGenerator` and `StationTime`), the journal `comptoir-journal` (the actors, the
-entries, the ports `WriteUnit` and `ChangeJournalReading`), the contexts `comptoir-purchasing`,
+entries, the ports `WriteUnit`, `ChangeJournalReading`, `DeletionReading` and `WriteReading`), the contexts `comptoir-purchasing`,
 `comptoir-recipes` and `comptoir-profitability`, the adapter `comptoir-sqlite` (the database, its
 migrations, the stores of the contexts, the write and read units, the export and the import), and
 the test crate `comptoir-example-data`. The app crate `comptoir` composes them
