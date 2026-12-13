@@ -311,6 +311,82 @@ async fn cpt_16_6_ac3_the_restore_of_a_price_names_the_deletion_s_write_as_the_w
     );
 }
 
+/// The deletion's entries as a station keeps those it wrote before writes were kept (migration
+/// 0030): their write is taken away, the journal's triggers dropped for that alone and made again
+/// as the migrations made them.
+async fn as_written_before_writes_were_kept(set: &LoadedSet, first: i64) {
+    let pool = set.database.pool();
+    let triggers: Vec<(String, String)> = sqlx::query_as(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'change_entry'",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the triggers");
+    let mut connection = pool.acquire().await.expect("a connection");
+    for (name, _) in &triggers {
+        sqlx::query(AssertSqlSafe(format!("DROP TRIGGER {name}")))
+            .execute(&mut *connection)
+            .await
+            .expect("a trigger dropped");
+    }
+    sqlx::query("UPDATE change_entry SET write_id = NULL WHERE recording_number >= ?")
+        .bind(first)
+        .execute(&mut *connection)
+        .await
+        .expect("the writes taken away");
+    for (_, sql) in &triggers {
+        sqlx::query(AssertSqlSafe(sql.clone()))
+            .execute(&mut *connection)
+            .await
+            .expect("a trigger made again");
+    }
+}
+
+/// CPT-16.6: an offer deleted before writes were kept, its entries holding no write, is undone as
+/// any other: its restore names the older write by its first entry, the write read as the entries of its time, its station and its actor that follow each other.
+#[tokio::test]
+async fn cpt_16_6_the_restore_of_an_older_deletion_names_its_write_by_its_first_entry() {
+    let set = LoadedSet::new().await;
+    let id = set
+        .id_of(
+            "SELECT offer.id FROM offer WHERE is_preferred = 0 \
+             AND id NOT IN (SELECT offer_id FROM recipe_component WHERE offer_id IS NOT NULL) \
+             AND (SELECT count(*) FROM purchase_price WHERE offer_id = offer.id) > 1 \
+             ORDER BY id LIMIT 1",
+        )
+        .await;
+    let before = set.recorded().await.len();
+    delete_offer_inner(&set.purchasing.ports().await, id)
+        .await
+        .expect("deleted");
+    let entries = set.recorded().await;
+    let deleted = entries.len();
+    as_written_before_writes_were_kept(&set, entries[before].recording_number).await;
+    let older = set.recorded().await;
+    assert!(deleted - before > 1, "the offer and its prices");
+    assert!(older[before..].iter().all(|r| r.entry.write().is_none()));
+
+    set.undo(DeletedKind::Offer, id)
+        .await
+        .expect("the deletion undone");
+
+    let entries = set.recorded().await;
+    let first = WriteId::new(entries[before].entry.id());
+    assert!(
+        entries[before..deleted]
+            .iter()
+            .any(|r| r.entry.object_id() == id.to_string())
+    );
+    let restore = &entries[deleted..];
+    assert!(restore.len() > 1, "the offer and its prices back");
+    assert!(
+        restore
+            .iter()
+            .all(|r| r.entry.undoes() == Some(first) && r.entry.write().is_some()),
+        "each entry of the restore names the older write by its first entry"
+    );
+}
+
 #[tokio::test]
 async fn a_purchase_price_removed_comes_back_on_its_day() {
     let set = LoadedSet::new().await;
