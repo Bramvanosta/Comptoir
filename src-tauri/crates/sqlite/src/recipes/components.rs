@@ -226,6 +226,23 @@ pub(super) async fn point_at_article(
     Ok(ids.into_iter().map(ComponentId::from).collect())
 }
 
+/// Points the component at the article `to`, its other columns kept: false when no component has
+/// the identifier or the component nests a recipe, which has no article to point.
+pub(super) async fn point_one_at_article(
+    connection: &mut SqliteConnection,
+    id: ComponentId,
+    to: ArticleId,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query(
+        "UPDATE recipe_component SET article_id = ? WHERE id = ? AND article_id IS NOT NULL",
+    )
+    .bind(to.to_string())
+    .bind(id.to_string())
+    .execute(connection)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
 /// Removes the component alone: no other moves.
 pub(super) async fn remove(
     connection: &mut SqliteConnection,

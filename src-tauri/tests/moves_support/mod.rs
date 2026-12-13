@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use comptoir_example_data::{example_data, supplier_id};
+use comptoir_journal::{Actor, WriteId};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
@@ -22,6 +23,7 @@ use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_lib::undo::{UndoWriteOutcome, UndoWriteRequest, undo_write};
 use comptoir_lib::venue::{
     MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
 };
@@ -259,6 +261,37 @@ impl MovesOnSqlite {
             .iter()
             .flat_map(|day| day["changes"].as_array().expect("the changes").clone())
             .collect()
+    }
+
+    /// The identifier of the latest write of the journal (CPT-16.18).
+    pub async fn latest_write(&self) -> WriteId {
+        let recorded = self.database.recorded().await;
+        let latest = recorded.last().expect("an entry");
+        latest.entry.write().expect("a write")
+    }
+
+    /// The write undone across the contexts by the person at the station (CPT-16.18).
+    pub async fn undone(&self, write: WriteId) -> Result<(), UndoWriteOutcome> {
+        let request = UndoWriteRequest {
+            write,
+            actor: Actor::Person,
+        };
+        undo_write(self.recipes.ports().unit, request)
+            .await
+            .expect("the unit")
+            .map_err(|refusal| refusal.outcome)
+    }
+
+    /// A number read by a statement of one column, such as a count.
+    pub async fn number(&self, statement: &'static str, bound: &[String]) -> i64 {
+        let mut query = sqlx::query_scalar(statement);
+        for value in bound {
+            query = query.bind(value);
+        }
+        query
+            .fetch_one(self.database.pool())
+            .await
+            .expect("a number")
     }
 }
 

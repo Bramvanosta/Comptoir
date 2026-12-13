@@ -120,7 +120,16 @@ work of each use case), then what it deleted restored in its order, a channel at
 (`restore_channel`). The undo of a deletion whose write did more than delete the object with what
 it carries undoes the whole write; an amount added since to a charge it created, a packaging to
 a sale, a sale to a channel and a step to an appliance are later changes (`OwnedBy` on `chargeId`,
-`saleId`, `channelId` and `applianceId`). In tests, `InMemoryJournal` is the journal an
+`saleId`, `channelId` and `applianceId`). The app crate undoes a write whatever the contexts its
+entries belong to with `undo_write` (`src-tauri/src/undo.rs`, CPT-16.18): it reads the write with
+the `OwnedBy` of the three contexts (`PURCHASING_OWNED`, `RECIPES_OWNED`, `PROFITABILITY_OWNED`) and
+a component pinned on an offer the write moved, cuts its entries into runs of one context in their
+order and has each context undo its runs the latest first (`undo_purchasing_entries`,
+`undo_recipes_entries`, `undo_profitability_entries`, each the work of its context's undo without
+the reading of the write). A move or a merge takes its
+offers back as they were through `ArticleOffers::taken_back`, a merge's article restored first and
+its components pointed back by their identifiers (`RecipeRepository::point_component_at_article`).
+In tests, `InMemoryJournal` is the journal an
 `InMemoryWriteUnit::on` records into and that `InMemoryPurchasing::reading`,
 `InMemoryRecipes::reading` and `InMemoryVenueSettings::reading` read inside the unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an

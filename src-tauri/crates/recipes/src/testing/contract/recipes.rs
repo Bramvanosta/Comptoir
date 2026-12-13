@@ -1183,7 +1183,7 @@ pub async fn points_the_components_of_an_article_at_another_every_other_field_ke
     );
     assert_eq!(
         every_field_but_the_article(tart_after),
-        every_field_but_the_article(before.0)
+        every_field_but_the_article(before.0.clone())
     );
     assert_eq!(
         every_field_but_the_article(shortbread_after),
@@ -1227,6 +1227,44 @@ pub async fn points_the_components_of_an_article_at_another_every_other_field_ke
     })
     .await;
     assert_eq!(none, []);
+
+    // CPT-16.18: one component pointed back by its identifier, the others as they are, every
+    // other field of it kept; an identifier no component has points none, nor a component that
+    // nests a recipe.
+    let pointed_back = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let one = stores
+            .point_component_at_article(component_id(90, 1), flour)
+            .await?;
+        let unknown = stores
+            .point_component_at_article(component_id(90, 9), flour)
+            .await?;
+        let nesting = stores
+            .point_component_at_article(component_id(90, 5), flour)
+            .await?;
+        Ok((one, unknown, nesting))
+    })
+    .await;
+    assert_eq!(pointed_back, (true, false, false));
+    assert_eq!(
+        article_of(find(&harness, shortbread.id()).await),
+        [
+            (component_id(90, 4), Some(kept.id)),
+            (component_id(90, 5), None)
+        ]
+    );
+    let tart_back = find(&harness, tart.id()).await;
+    assert_eq!(
+        article_of(tart_back.clone()),
+        [
+            (component_id(90, 1), Some(flour)),
+            (component_id(90, 2), Some(articles.egg.id)),
+            (component_id(90, 3), Some(kept.id)),
+        ]
+    );
+    assert_eq!(
+        every_field_but_the_article(tart_back),
+        every_field_but_the_article(before.0)
+    );
 }
 
 /// Finds no recipe by an identifier or a name no recipe has, outside a unit and through it.

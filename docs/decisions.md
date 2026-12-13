@@ -837,6 +837,16 @@ Claude's calls, 2026-12-13, for CPT-16.8; Bram can reverse each.
 - The undo of a deletion from its banner undoes the whole write when that write did more than delete the object with what it carries (a charge's amounts, a sale's packaging): a packaging chosen in the pop-up of a row, which removed the others, goes back whole through `undo_profitability_write`, the one chosen removed and every one removed back. So the journal never tells a write undone that is undone in part, and its other removals stay undoable. Taken by the lead on the review of the pull request.
 - `undo_profitability_deletion` gains the removals of an amount, of a dated value and of a packaging, so the banner of each removal can undo it once the commands carry them (CPT-16.9).
 
+### The undo of a write across contexts
+
+Claude's calls, 2026-12-13, for CPT-16.18; Bram can reverse each.
+
+- The app crate undoes every write, of one context or of several, in one unit (`undo_write`): its entries are cut into runs of one context in the order of their recording, and the runs are undone the latest first, each by its context through its own rules. So what was created last is deleted first and what holds another comes back after it: the recipe of a draft before the articles it created, the sales of a copy before the copy, and their undo brings the articles back before the recipe that holds them. The undo of each context alone (`undo_purchasing_write`, `undo_recipes_write`, `undo_profitability_write`) still answers `across_contexts`; CPT-16.9 wires `undo_write` to the commands.
+- A move and a merge are undone by taking each offer they changed back as it was, its article, its preferences and its variant, under the rules of a move (`ArticleOffers::taken_back`): an article, or a variant, left with offers and no preferred one, or with two, is refused `preferred_offer_with_others`, and an offer whose pack no longer converts `pack_does_not_convert`. An offer added since to the article a carton was moved to is not a later change of the move, which is about the carton alone, but it would be left the only offer of that article without being its preferred one: the undo is refused rather than giving that article a preferred offer the person did not choose, or the article the carton goes back to two.
+- A merge's article comes back first under its identifier, though its deletion is the merge's last entry, then every component the merge pointed names it again by its identifier, its quantity, its note and its pin kept, then its offers go back to it, its preferred offer and the kept article's as they were. The undo of that undo merges them again: the offers back on the kept article, the components pointed at it, the article deleted.
+- A component pinned since on an offer that a move or a merge moved is a later change of that write (`changed_since`, `OwnedBy` on `offerId` with `or_changing` on `articleId`): undoing it would leave the pin on an offer of another article.
+- A later write that gave an article a draft created an offer leaves it in use: the undo of the draft is refused as the deletion of an article in use is, and the recipe it deleted first in the unit is kept with the rest.
+
 ### A day typed in French
 
 Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.

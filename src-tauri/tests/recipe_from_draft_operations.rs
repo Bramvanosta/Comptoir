@@ -9,16 +9,19 @@ use std::sync::Arc;
 
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
-use comptoir_journal::{Actor, Source};
+use comptoir_journal::{Actor, Source, UndoOutcome, WriteId};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    DraftCreationPorts, create_article_inner, create_recipe_from_draft_inner, create_recipe_inner,
-    list_categories_inner, list_shown_changes_inner, read_recipe_inner,
+    DraftCreationPorts, add_offer_inner, create_article_inner, create_recipe_from_draft_inner,
+    create_recipe_inner, create_supplier_inner, list_categories_inner, list_shown_changes_inner,
+    read_recipe_inner,
 };
 use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::{IngredientsOfPurchasing, Recipes};
+use comptoir_lib::undo::{UndoWriteOutcome, UndoWriteRequest, undo_write};
+use comptoir_purchasing::{DeleteArticleOutcome, UndoPurchasingWriteOutcome};
 use comptoir_sqlite::Database;
 use serde_json::{Value, json};
 use support::{NOW, arguments, id_of, json_of};
@@ -141,6 +144,44 @@ impl Station {
             .iter()
             .flat_map(|day| day["changes"].as_array().expect("the changes").clone())
             .collect()
+    }
+
+    /// The identifier of the latest write of the journal.
+    async fn latest_write(&self) -> WriteId {
+        let id: String = sqlx::query_scalar(
+            "SELECT write_id FROM change_entry ORDER BY recording_number DESC LIMIT 1",
+        )
+        .fetch_one(self.database.pool())
+        .await
+        .expect("a write");
+        WriteId::new(id_of(&id))
+    }
+
+    /// The write undone across the contexts by the person at the station (CPT-16.18).
+    async fn undo(&self, write: WriteId) -> Result<(), UndoWriteOutcome> {
+        let request = UndoWriteRequest {
+            write,
+            actor: Actor::Person,
+        };
+        undo_write(self.recipes.ports().unit, request)
+            .await
+            .expect("the unit")
+            .map_err(|refusal| refusal.outcome)
+    }
+
+    /// Whether a row of the table has the identifier.
+    async fn holds(&self, table: &str, id: &str) -> bool {
+        let statement = match table {
+            "article" => "SELECT count(*) FROM article WHERE id = ?",
+            "recipe_component" => "SELECT count(*) FROM recipe_component WHERE id = ?",
+            _ => "SELECT count(*) FROM recipe WHERE id = ?",
+        };
+        let count: i64 = sqlx::query_scalar(statement)
+            .bind(id)
+            .fetch_one(self.database.pool())
+            .await
+            .expect("a count");
+        count == 1
     }
 
     /// The actor kind and the source of every entry, in their order.
@@ -461,4 +502,164 @@ async fn recette_rc5_entry_19_a_time_of_rest_kept_in_the_draft_is_the_rest_of_it
     assert_eq!(step["restingTime"], json!(75));
     assert_eq!(step["appliance"], Value::Null);
     assert_eq!(step["workingTime"], Value::Null);
+}
+
+/// The draft of a tart for the undo across the contexts: one article of the shop, one new
+/// ingredient and one step.
+fn the_tart(articles: &[String]) -> Value {
+    json!({
+        "name": "Tarte exemple au pavot",
+        "yield": { "value": "1", "unit": "kilogram" },
+        "lines": [
+            line(article(&articles[0]), "250", "gram"),
+            line(new_ingredient("Graines de pavot", "gram"), "20", "gram"),
+        ],
+        "steps": [{ "text": "Cuire à 165 °C.", "appliance": "Four exemple", "applianceTime": "30" }],
+    })
+}
+
+/// CPT-16.18 AC1: a recipe created from a draft with one new article, undone, deletes the recipe
+/// and the article in one unit; the undo of that undo brings both back with their identifiers,
+/// the component of the new article among them.
+#[tokio::test]
+async fn cpt_16_18_ac1_a_recipe_from_a_draft_undone_goes_with_its_new_article_and_comes_back() {
+    let (station, articles, _) = the_shop().await;
+    let created = station
+        .create(the_tart(&articles))
+        .await
+        .expect("the recipe");
+    let recipe = created["id"].as_str().expect("its id").to_string();
+    let article = created["articlesCreated"][0]["id"]
+        .as_str()
+        .expect("the new article")
+        .to_string();
+    let components = station.read(&recipe).await["components"].clone();
+    let write = station.latest_write().await;
+
+    assert_eq!(station.undo(write).await, Ok(()));
+    assert!(!station.holds("recipe", &recipe).await);
+    assert!(!station.holds("article", &article).await);
+    assert_eq!(station.count("article").await, 5);
+    assert_eq!(station.count("recipe").await, 1);
+
+    let undo = station.latest_write().await;
+    assert_eq!(station.undo(undo).await, Ok(()));
+    assert!(station.holds("recipe", &recipe).await);
+    assert!(station.holds("article", &article).await);
+    let back = station.read(&recipe).await;
+    assert_eq!(back["name"], "Tarte exemple au pavot");
+    assert_eq!(back["components"], components);
+    assert_eq!(
+        back["components"][1]["ingredient"]["name"],
+        "Graines de pavot"
+    );
+}
+
+/// CPT-16.18: a later write that gave the new article of the draft an offer leaves the article in
+/// use, so the undo is refused by Purchasing as the deletion of an article in use is, the recipe
+/// it deleted first in the unit kept with every entry: the undo never deletes a later addition,
+/// nor undoes a part of the write.
+#[tokio::test]
+async fn cpt_16_18_a_draft_whose_new_article_has_an_offer_since_is_refused_and_nothing_is_written()
+{
+    let (station, articles, _) = the_shop().await;
+    let created = station
+        .create(the_tart(&articles))
+        .await
+        .expect("the recipe");
+    let recipe = created["id"].as_str().expect("its id").to_string();
+    let article = created["articlesCreated"][0]["id"]
+        .as_str()
+        .expect("the new article")
+        .to_string();
+    let write = station.latest_write().await;
+    let ports = station.purchasing.ports().await;
+    let supplier = create_supplier_inner(&ports, arguments(json!({ "name": "Épicerie exemple" })))
+        .await
+        .expect("the supplier");
+    let addition = json!({
+        "supplierId": supplier.id,
+        "packSize": { "value": "500", "unit": "gram" },
+    });
+    add_offer_inner(&ports, id_of(&article), arguments(addition))
+        .await
+        .expect("the offer");
+    let entries_before = station.count("change_entry").await;
+
+    let refused = station.undo(write).await.expect_err("a refusal");
+
+    assert!(
+        matches!(
+            refused,
+            UndoWriteOutcome::Purchasing(UndoPurchasingWriteOutcome::ArticleNotDeleted(
+                DeleteArticleOutcome::ArticleInUse { .. }
+            ))
+        ),
+        "{refused:?}"
+    );
+    assert!(station.holds("recipe", &recipe).await);
+    assert!(station.holds("article", &article).await);
+    assert_eq!(station.count("change_entry").await, entries_before);
+}
+
+/// CPT-16.18: a write undone already has nothing left to undo, and an undo that would write
+/// nothing never says it undid.
+#[tokio::test]
+async fn cpt_16_18_a_draft_undone_twice_has_nothing_left_to_undo() {
+    let (station, articles, _) = the_shop().await;
+    station
+        .create(the_tart(&articles))
+        .await
+        .expect("the recipe");
+    let write = station.latest_write().await;
+    station.undo(write).await.expect("the undo");
+    let entries_before = station.count("change_entry").await;
+
+    let again = station.undo(write).await;
+
+    assert_eq!(
+        again,
+        Err(UndoWriteOutcome::Undo(UndoOutcome::NothingToUndo))
+    );
+    assert_eq!(station.count("change_entry").await, entries_before);
+}
+
+/// CPT-16.18: the undo of a draft that created two articles deletes both in one write; the undo of
+/// that undo brings every article it deleted back with its identifier, not the first alone, then
+/// the recipe whose components name them.
+#[tokio::test]
+async fn cpt_16_18_a_draft_with_two_new_articles_undone_then_its_undo_undone_brings_both_back() {
+    let (station, articles, _) = the_shop().await;
+    let mut draft = the_tart(&articles);
+    draft["lines"].as_array_mut().expect("the lines").push(line(
+        new_ingredient("Citron jaune", "piece"),
+        "2",
+        "piece",
+    ));
+    let created = station.create(draft).await.expect("the recipe");
+    let recipe = created["id"].as_str().expect("its id").to_string();
+    let new_articles: Vec<String> = created["articlesCreated"]
+        .as_array()
+        .expect("the new articles")
+        .iter()
+        .map(|article| article["id"].as_str().expect("its id").to_string())
+        .collect();
+    assert_eq!(new_articles.len(), 2);
+    let components = station.read(&recipe).await["components"].clone();
+    let write = station.latest_write().await;
+
+    assert_eq!(station.undo(write).await, Ok(()));
+    for article in &new_articles {
+        assert!(!station.holds("article", article).await);
+    }
+    assert!(!station.holds("recipe", &recipe).await);
+
+    let undo = station.latest_write().await;
+    assert_eq!(station.undo(undo).await, Ok(()));
+    for article in &new_articles {
+        assert!(station.holds("article", article).await);
+    }
+    assert!(station.holds("recipe", &recipe).await);
+    assert_eq!(station.read(&recipe).await["components"], components);
+    assert_eq!(station.count("article").await, 7);
 }

@@ -147,7 +147,8 @@ pub use application::undo_deletion::{
     undo_profitability_deletion,
 };
 pub use application::undo_write::{
-    UndoProfitabilityWriteOutcome, UndoProfitabilityWritePorts, UndoProfitabilityWriteRequest,
+    PROFITABILITY_KINDS, PROFITABILITY_OWNED, UndoProfitabilityWriteOutcome,
+    UndoProfitabilityWritePorts, UndoProfitabilityWriteRequest, undo_profitability_entries,
     undo_profitability_write,
 };
 pub use application::vat_rates::{

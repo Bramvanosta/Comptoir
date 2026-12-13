@@ -93,7 +93,7 @@ const STEP_OBJECT_KIND: &str = "recipe-step";
 /// that object (`WriteToUndo::concerns`): an amount added since to a charge the write created, a
 /// packaging added since to a sale it made, a product sold since on a channel it created, a step
 /// that uses since an appliance it created.
-const OWNED: [OwnedBy; 4] = [
+pub const PROFITABILITY_OWNED: [OwnedBy; 4] = [
     OwnedBy {
         object_kind: FIXED_CHARGE_AMOUNT_OBJECT_KIND,
         field: "chargeId",
@@ -118,7 +118,7 @@ const OWNED: [OwnedBy; 4] = [
 
 /// The kinds of the objects of Profitability. A write that holds an object of another kind is a
 /// write across contexts.
-const OF_PROFITABILITY: [&str; 10] = [
+pub const PROFITABILITY_KINDS: [&str; 10] = [
     VENUE_OBJECT_KIND,
     TARGET_HOURLY_RATE_OBJECT_KIND,
     PRODUCTION_HOURS_OBJECT_KIND,
@@ -286,7 +286,7 @@ where
         + WriteToUndoReading<Error = E>,
     P: ProductsToSell<S, Error = E>,
 {
-    let Some(to_undo) = stores.write_to_undo(write, &OWNED).await? else {
+    let Some(to_undo) = stores.write_to_undo(write, &PROFITABILITY_OWNED).await? else {
         let message = format!("no write has the identifier {write}");
         return Ok(undone_with(undo_refused(
             UndoOutcome::NothingToUndo,
@@ -307,7 +307,7 @@ where
     let unit = UnitOfADeletion::of(undone);
     if written
         .iter()
-        .any(|entry| !OF_PROFITABILITY.contains(&entry.object_kind()))
+        .any(|entry| !PROFITABILITY_KINDS.contains(&entry.object_kind()))
     {
         return Ok(undone_with(undo_refused(
             UndoOutcome::AcrossContexts,
@@ -315,8 +315,34 @@ where
         )));
     }
     entries.undoing(write);
-    let charges_created = ids_of(&written, FIXED_CHARGE_OBJECT_KIND, ChangeAction::Created);
-    let sales_created = ids_of(&written, SALE_OBJECT_KIND, ChangeAction::Created);
+    undo_profitability_entries(stores, entries, products, &unit, &written).await
+}
+
+/// Undoes entries of Profitability of a write, in the unit that undoes it, whose entries are
+/// recorded as the undo of it already (`Entries::undoing`): those of a write of Profitability, or
+/// those of Profitability in a write across contexts, which the app crate undoes context by
+/// context (CPT-16.18). `unit` is the whole write, as the undo of a deletion reads it, from which
+/// what a deletion removed with what it deletes is read back. Each is undone as
+/// `undo_profitability_write` says. Whether the write undoes is not read here: the caller read it.
+pub async fn undo_profitability_entries<S, P, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    products: &P,
+    unit: &UnitOfADeletion,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undone>, E>
+where
+    S: VenueRepository<Error = E>
+        + WorkSettingRepository<Error = E>
+        + KwhPriceRepository<Error = E>
+        + FixedChargeRepository<Error = E>
+        + ApplianceRepository<Error = E>
+        + ChannelRepository<Error = E>
+        + SaleRepository<Error = E>,
+    P: ProductsToSell<S, Error = E>,
+{
+    let charges_created = ids_of(written, FIXED_CHARGE_OBJECT_KIND, ChangeAction::Created);
+    let sales_created = ids_of(written, SALE_OBJECT_KIND, ChangeAction::Created);
     for entry in written.iter().rev() {
         let undone = match entry.action() {
             ChangeAction::Created => {
@@ -341,8 +367,8 @@ where
             return Ok(Outcome::Undo(refusal));
         }
     }
-    let charges_deleted = ids_of(&written, FIXED_CHARGE_OBJECT_KIND, ChangeAction::Deleted);
-    let sales_deleted = ids_of(&written, SALE_OBJECT_KIND, ChangeAction::Deleted);
+    let charges_deleted = ids_of(written, FIXED_CHARGE_OBJECT_KIND, ChangeAction::Deleted);
+    let sales_deleted = ids_of(written, SALE_OBJECT_KIND, ChangeAction::Deleted);
     for entry in written
         .iter()
         .filter(|entry| entry.action() == ChangeAction::Deleted)
@@ -360,7 +386,7 @@ where
         if with_its_owner {
             continue;
         }
-        let undone = restore_what_it_deleted(stores, entries, products, &unit, entry).await?;
+        let undone = restore_what_it_deleted(stores, entries, products, unit, entry).await?;
         if let Outcome::Undo(refusal) = undone {
             return Ok(Outcome::Undo(refusal));
         }

@@ -15,8 +15,12 @@ use super::delete_article::{self, DeleteArticleOutcome};
 use super::delete_offer::{self, DeleteOfferOutcome};
 use super::delete_supplier::{self, DeleteSupplierOutcome};
 use super::delete_variant::{self, DeleteVariantOutcome};
+use super::move_offer::MoveOfferOutcome;
 use super::offer_ports::{OfferFault, OfferRepository};
-use super::offer_writes::{JOURNALED_OFFER, OFFER_OBJECT_KIND, offers_and_variants_for_change_of};
+use super::offer_writes::{
+    JOURNALED_OFFER, OFFER_OBJECT_KIND, article_for_change_with_its_offers,
+    offers_and_variants_for_change_of, write_with_their_entries,
+};
 use super::purchase_price_ports::PurchasePriceRepository;
 use super::purchase_price_writes::{
     JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, PURCHASE_PRICE_OBJECT_KIND,
@@ -32,8 +36,10 @@ use super::undo_deletion::{
 use super::variant_writes::{
     JOURNALED_VARIANT, VARIANT_OBJECT_KIND, write_variants_with_their_entries,
 };
-use crate::domain::article::{ArticleChange, ArticleField, ArticleId};
-use crate::domain::offer::{OfferField, OfferVariantOutcome, VariantsOutcome};
+use crate::domain::article::{Article, ArticleChange, ArticleField, ArticleId};
+use crate::domain::offer::{
+    ArticleOffers, Offer, OfferField, OfferMoveOutcome, OfferVariantOutcome, VariantsOutcome,
+};
 use crate::domain::supplier::{SupplierChange, SupplierField};
 use crate::domain::variant::{VariantChanging, VariantField};
 
@@ -64,6 +70,10 @@ pub enum UndoPurchasingWriteOutcome {
     /// Once undone, the offers of an article would not follow its variants, as an offer added
     /// would be refused: an article given variants since, whose offers the write had put in them.
     OffersOfTheArticle(OfferVariantOutcome),
+    /// The offers a move or a merge moved are refused their way back to the article they were
+    /// on, by the rules of a move (CPT-16.18): an article left with offers and no preferred one,
+    /// or with two, a pack that no longer converts.
+    OfferNotMoved(MoveOfferOutcome),
 }
 
 /// What undoing a write of Purchasing goes through: the write unit, what tells what uses an
@@ -87,7 +97,7 @@ type Undoing = Result<(), Refusal<UndoPurchasingWriteOutcome>>;
 /// What the deletion of an object of Purchasing deletes with it: the prices of an offer, the
 /// variants of an article. A later entry of one of them naming an object the write created is about
 /// that object (`WriteToUndo::concerns`).
-const OWNED: [OwnedBy; 2] = [
+pub const PURCHASING_OWNED: [OwnedBy; 2] = [
     OwnedBy {
         object_kind: PURCHASE_PRICE_OBJECT_KIND,
         field: "offerId",
@@ -157,10 +167,9 @@ fn across_contexts(message: &str) -> Outcome<Undoing> {
     undone_with(undo_refused(UndoOutcome::AcrossContexts, message))
 }
 
-/// The kinds of the objects of Purchasing, the deletion of the first a write deleted of them is
-/// the one the undo of a deletion brings back with what it deleted with it: an article with its
-/// variants, an offer with its prices.
-const DELETED_FIRST: [&str; 5] = [
+/// The kinds of the objects of Purchasing. A write that holds an object of another kind is a
+/// write across contexts.
+pub const PURCHASING_KINDS: [&str; 5] = [
     ARTICLE_OBJECT_KIND,
     OFFER_OBJECT_KIND,
     VARIANT_OBJECT_KIND,
@@ -187,7 +196,7 @@ where
     A: ArticleUses<S, Error = E>,
     C: ArticleSales<S, Error = E>,
 {
-    let Some(to_undo) = stores.write_to_undo(write, &OWNED).await? else {
+    let Some(to_undo) = stores.write_to_undo(write, &PURCHASING_OWNED).await? else {
         let message = format!("no write has the identifier {write}");
         return Ok(undone_with(undo_refused(
             UndoOutcome::NothingToUndo,
@@ -205,7 +214,7 @@ where
         .collect();
     if written
         .iter()
-        .any(|entry| !DELETED_FIRST.contains(&entry.object_kind()))
+        .any(|entry| !PURCHASING_KINDS.contains(&entry.object_kind()))
     {
         return Ok(across_contexts(
             "the write holds an object of another context: it is undone across the contexts",
@@ -217,12 +226,65 @@ where
         ));
     }
     entries.undoing(write);
-    if written
+    undo_purchasing_entries(stores, entries, ports, &written).await
+}
+
+/// Undoes entries of Purchasing of a write, in the unit that undoes it, whose entries are
+/// recorded as the undo of it already (`Entries::undoing`): those of a write of Purchasing, or
+/// those of Purchasing in a write across contexts, which the app crate undoes context by context
+/// (CPT-16.18). Entries that deleted objects are undone as `undo_purchasing_deletion` brings them
+/// back, first: the article a merge deleted comes back before its offers go back to it. Entries
+/// that moved offers between articles, a move or a merge, take the offers back as they were
+/// (`ArticleOffers::taken_back`), with every other change of an offer among them, before what the
+/// write created is deleted: an article a merge undone brought back is deleted once the offers
+/// moved again. Every other entry is undone, the latest first, as `undo_purchasing_write` says.
+/// Whether the write undoes is not read here: the caller read it.
+pub async fn undo_purchasing_entries<S, A, C, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    ports: (&A, &C),
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>
+        + SupplierRepository<Error = E>
+        + SupplierUses<Error = E>
+        + DeletionReading<Error = E>,
+    A: ArticleUses<S, Error = E>,
+    C: ArticleSales<S, Error = E>,
+{
+    let moves = written.iter().any(moves_an_offer);
+    let changes_an_offer = |entry: &ChangeEntry| {
+        entry.object_kind() == OFFER_OBJECT_KIND && entry.action() == ChangeAction::Changed
+    };
+    let (deleted, others): (Vec<ChangeEntry>, Vec<ChangeEntry>) = written
         .iter()
-        .any(|entry| entry.action() == ChangeAction::Deleted)
-    {
-        return undo_the_deletion(stores, entries, &written).await;
+        .cloned()
+        .partition(|entry| entry.action() == ChangeAction::Deleted);
+    if !deleted.is_empty() {
+        if !others.is_empty() && !(moves && others.iter().all(changes_an_offer)) {
+            return Ok(across_contexts(
+                "the write deletes an object and changes others: it is undone through the rules of a merge",
+            ));
+        }
+        let restored = undo_the_deletion(stores, entries, &deleted).await?;
+        if others.is_empty() || matches!(restored, Outcome::Undo(_)) {
+            return Ok(restored);
+        }
     }
+    let written = if moves {
+        let (offers, others): (Vec<ChangeEntry>, Vec<ChangeEntry>) =
+            others.into_iter().partition(changes_an_offer);
+        let taken = take_the_offers_back(stores, entries, &offers).await?;
+        if matches!(taken, Outcome::Undo(_)) {
+            return Ok(taken);
+        }
+        others
+    } else {
+        others
+    };
     for entry in written.iter().rev() {
         let undone = match entry.action() {
             ChangeAction::Created => delete_what_it_created(stores, entries, ports, entry).await?,
@@ -282,11 +344,6 @@ fn moves_an_offer(entry: &ChangeEntry) -> bool {
             .any(|field| field.name() == "articleId")
 }
 
-/// The identifier of the object of an entry, or the refusal of an entry that holds none.
-fn id_of(entry: &ChangeEntry) -> Result<Uuid, Refusal<UndoPurchasingWriteOutcome>> {
-    ValuesBefore::of_the_entry(entry).id().map_err(refused)
-}
-
 /// What an entry holds, read back, or the refusal that ends the undo.
 macro_rules! read_or_refuse {
     ($read:expr) => {
@@ -295,6 +352,94 @@ macro_rules! read_or_refuse {
             Err(refusal) => return Ok(undone_with(refusal)),
         }
     };
+}
+
+/// Entries that moved offers between articles, a move or a merge, are undone by taking every offer
+/// they changed back as it was, its article, its preferences and its variant, by the rules of a
+/// move (`ArticleOffers::taken_back`): each article an offer leaves or goes back to is read for a
+/// change with its offers and its variants, and none is left with offers and no preferred one.
+/// The prices of an offer name it, and follow it. Such entries are changes of offers alone.
+async fn take_the_offers_back<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let fields: Vec<OfferField> = OfferField::ALL
+        .into_iter()
+        .chain(OfferField::OF_A_VARIANT)
+        .collect();
+    // Each offer as it was before the earliest entry of it, the latest entry taken back first.
+    let mut back: Vec<Offer> = Vec::new();
+    for entry in written.iter().rev() {
+        let (kind, object_id) = (entry.object_kind(), entry.object_id());
+        if kind != OFFER_OBJECT_KIND || entry.action() != ChangeAction::Changed {
+            return Ok(undone_with(undo_refused(
+                UndoOutcome::Unreadable,
+                "the write moves offers and writes other objects of Purchasing: no write of Purchasing does",
+            )));
+        }
+        let id = read_or_refuse!(ValuesBefore::of_the_entry(entry).id());
+        let taken = back.iter().position(|offer| Uuid::from(offer.id()) == id);
+        let now = match taken {
+            Some(position) => back.remove(position),
+            None => match stores.find_offer_for_change(id.into()).await? {
+                Some(now) => now,
+                None => return Ok(undone_with(gone("the offer"))),
+            },
+        };
+        let (values, _) = as_it_was(&JOURNALED_OFFER, &now, &fields, entry);
+        back.push(read_or_refuse!(offer_of(&ValuesBefore::of(
+            kind, object_id, &values
+        ))));
+    }
+    let mut ids: Vec<ArticleId> = Vec::new();
+    for offer in &back {
+        let now = stores.find_offer_for_change(offer.id()).await?;
+        for id in now
+            .map(|now| now.article_id())
+            .into_iter()
+            .chain([offer.article_id()])
+        {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids.sort_by_key(|id| Uuid::from(*id));
+    let mut articles: Vec<(Article, ArticleOffers)> = Vec::new();
+    for id in ids {
+        let Some((article, offers, variants)) =
+            article_for_change_with_its_offers(stores, id).await?
+        else {
+            return Ok(undone_with(gone("the article the offer was on")));
+        };
+        articles.push((article, ArticleOffers::with_variants(offers, variants)));
+    }
+    let to_write = match ArticleOffers::taken_back(&articles, &back) {
+        Ok(to_write) => to_write,
+        Err(refusal) => {
+            let outcome = match refusal.outcome {
+                OfferMoveOutcome::NotAnOfferOfTheArticle => {
+                    return Ok(undone_with(gone("the offer")));
+                }
+                outcome => MoveOfferOutcome::from(outcome),
+            };
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: UndoPurchasingWriteOutcome::OfferNotMoved(outcome),
+                message: refusal.message,
+            })));
+        }
+    };
+    write_with_their_entries(stores, entries, &to_write).await?;
+    Ok(Outcome::Commit(Ok(())))
+}
+
+/// The identifier of the object of an entry, or the refusal of an entry that holds none.
+fn id_of(entry: &ChangeEntry) -> Result<Uuid, Refusal<UndoPurchasingWriteOutcome>> {
+    ValuesBefore::of_the_entry(entry).id().map_err(refused)
 }
 
 /// A refusal of a use case of Purchasing, as a refusal of the undo, or its going on.
@@ -314,8 +459,13 @@ fn kept<T, O>(
     }
 }
 
-/// A write that deleted objects of Purchasing is undone as the undo of its deletion brings back
-/// the first it deleted of `DELETED_FIRST`, with what was deleted with it.
+/// A write that deleted objects of Purchasing is undone as the undo of a deletion brings each
+/// back, with what was deleted with it, so that every object it deleted comes back: the undo of a
+/// draft that created two articles deletes both in one write (CPT-16.18). Suppliers come back
+/// first, then articles with their variants, then offers with their prices, as an offer needs its
+/// article and its supplier; then a variant not deleted with its article and a price not deleted
+/// with its offer. Of one kind, the latest deleted comes back first: the order they were created
+/// in.
 async fn undo_the_deletion<S, E>(
     stores: &mut S,
     entries: &mut Entries,
@@ -336,22 +486,52 @@ where
             "the write deletes an object and changes others: it is undone through the rules of a merge",
         ));
     }
-    let Some(root) = DELETED_FIRST
-        .iter()
-        .find_map(|kind| written.iter().find(|entry| entry.object_kind() == *kind))
-    else {
-        return Ok(Outcome::Commit(Ok(())));
+    let of_kind = |kind: &'static str| {
+        written
+            .iter()
+            .rev()
+            .filter(move |entry| entry.object_kind() == kind)
+            .map(ValuesBefore::of_the_entry)
     };
-    let id = read_or_refuse!(ValuesBefore::of_the_entry(root).id());
-    let object = match root.object_kind() {
-        ARTICLE_OBJECT_KIND => DeletedPurchasingObject::Article(id.into()),
-        OFFER_OBJECT_KIND => DeletedPurchasingObject::Offer(id.into()),
-        VARIANT_OBJECT_KIND => DeletedPurchasingObject::Variant(id.into()),
-        SUPPLIER_OBJECT_KIND => DeletedPurchasingObject::Supplier(id.into()),
-        _ => DeletedPurchasingObject::PurchasePrice(id.into()),
-    };
-    let undone = undo_with_its_entries(stores, entries, object).await?;
-    Ok(kept(undone, UndoPurchasingWriteOutcome::Undo))
+    let mut objects = Vec::new();
+    for before in of_kind(SUPPLIER_OBJECT_KIND) {
+        objects.push(DeletedPurchasingObject::Supplier(
+            read_or_refuse!(before.id()).into(),
+        ));
+    }
+    let mut articles = Vec::new();
+    for before in of_kind(ARTICLE_OBJECT_KIND) {
+        let id = read_or_refuse!(before.id());
+        articles.push(id);
+        objects.push(DeletedPurchasingObject::Article(id.into()));
+    }
+    let mut offers = Vec::new();
+    for before in of_kind(OFFER_OBJECT_KIND) {
+        let id = read_or_refuse!(before.id());
+        offers.push(id);
+        objects.push(DeletedPurchasingObject::Offer(id.into()));
+    }
+    for before in of_kind(VARIANT_OBJECT_KIND) {
+        if !articles.contains(&read_or_refuse!(before.uuid("articleId"))) {
+            objects.push(DeletedPurchasingObject::Variant(
+                read_or_refuse!(before.id()).into(),
+            ));
+        }
+    }
+    for before in of_kind(PURCHASE_PRICE_OBJECT_KIND) {
+        if !offers.contains(&read_or_refuse!(before.uuid("offerId"))) {
+            objects.push(DeletedPurchasingObject::PurchasePrice(
+                read_or_refuse!(before.id()).into(),
+            ));
+        }
+    }
+    for object in objects {
+        let undone = undo_with_its_entries(stores, entries, object).await?;
+        if !matches!(undone, Outcome::Commit(Ok(()))) {
+            return Ok(kept(undone, UndoPurchasingWriteOutcome::Undo));
+        }
+    }
+    Ok(Outcome::Commit(Ok(())))
 }
 
 /// What an entry created is deleted, by the rules of its deletion.

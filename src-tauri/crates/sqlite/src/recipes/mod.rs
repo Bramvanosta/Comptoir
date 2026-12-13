@@ -595,6 +595,16 @@ impl RecipeRepository for SqliteStores {
         components::point_at_article(self.connection(), from, to).await
     }
 
+    /// One statement, which writes the article of the component alone; the foreign key of the
+    /// column refuses an article `to` that is not kept.
+    async fn point_component_at_article(
+        &mut self,
+        id: ComponentId,
+        to: ArticleId,
+    ) -> Result<bool, sqlx::Error> {
+        components::point_one_at_article(self.connection(), id, to).await
+    }
+
     async fn steps_with_an_appliance_for_change(
         &mut self,
     ) -> Result<Vec<StepOfARecipe>, sqlx::Error> {
