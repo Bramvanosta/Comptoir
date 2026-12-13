@@ -158,7 +158,26 @@ impl ChannelRepository for InMemoryChannels {
             return Ok(ChannelRemoval::SellsAProduct);
         }
         self.channels.remove(position);
-        Ok(ChannelRemoval::Removed)
+        Ok(ChannelRemoval::Removed { place: position })
+    }
+
+    async fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        place: usize,
+    ) -> Result<ChannelAddition, InMemoryFailure> {
+        if self.position_of(channel.id()).is_some() {
+            return Err(InMemoryFailure(format!(
+                "a channel has the identifier {} already",
+                channel.id()
+            )));
+        }
+        if self.name_used_by_another(channel) {
+            return Ok(ChannelAddition::NameAlreadyUsed);
+        }
+        let place = place.min(self.channels.len());
+        self.channels.insert(place, channel.clone());
+        Ok(ChannelAddition::Added)
     }
 }
 

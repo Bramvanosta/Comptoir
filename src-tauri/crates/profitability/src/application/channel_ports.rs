@@ -25,7 +25,8 @@ pub enum ChannelReplacement {
 /// What removing a channel gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChannelRemoval {
-    Removed,
+    /// Removed from its place: `place` channels were before it.
+    Removed { place: usize },
     /// A product has a price on the channel: the channel is kept.
     SellsAProduct,
     /// No channel has the identifier.
@@ -89,9 +90,20 @@ pub trait ChannelRepository {
     ) -> impl Future<Output = Result<ChannelReplacement, Self::Error>>;
 
     /// Removes the channel, unless a product has a price on it, and says so when none has the
-    /// identifier; the channels after it keep their place.
+    /// identifier; the channels after it keep their order. Gives the place it had: the number of
+    /// channels before it.
     fn remove_channel(
         &mut self,
         id: ChannelId,
     ) -> impl Future<Output = Result<ChannelRemoval, Self::Error>>;
+
+    /// Keeps a channel removed back at its place, `place` channels before it, after every one when
+    /// fewer are kept, the channels after it moving one place on, unless one has its name already,
+    /// whatever its accents and the case of its letters, answered as a value. An identifier
+    /// another channel has already is a fault, an error of the stores.
+    fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        place: usize,
+    ) -> impl Future<Output = Result<ChannelAddition, Self::Error>>;
 }

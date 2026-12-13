@@ -418,7 +418,7 @@ where
         ),
         CHANNEL_OBJECT_KIND => Ok(
             match channels::remove_with_its_entry(stores, entries, id.into()).await? {
-                ChannelRemoval::Removed => Outcome::Commit(Ok(())),
+                ChannelRemoval::Removed { .. } => Outcome::Commit(Ok(())),
                 ChannelRemoval::SellsAProduct => refused_as(
                     UndoProfitabilityWriteOutcome::ChannelSells,
                     "a product is sold on the channel".to_string(),
@@ -764,6 +764,7 @@ where
     S: WorkSettingRepository<Error = E>
         + KwhPriceRepository<Error = E>
         + FixedChargeRepository<Error = E>
+        + ApplianceRepository<Error = E>
         + ChannelRepository<Error = E>
         + SaleRepository<Error = E>,
     P: ProductsToSell<S, Error = E>,
@@ -781,6 +782,10 @@ where
         FIXED_CHARGE_AMOUNT_OBJECT_KIND => restore_amount(stores, entries, before).await?,
         SALE_OBJECT_KIND => restore_sale(stores, entries, products, unit, before).await?,
         SALE_PACKAGING_OBJECT_KIND => restore_packaging(stores, entries, products, before).await?,
+        CHANNEL_OBJECT_KIND => channels::restore_with_its_entry(stores, entries, before).await?,
+        APPLIANCE_OBJECT_KIND => {
+            appliances::restore_with_its_entry(stores, entries, before).await?
+        }
         _ => Err(undo_refused(
             UndoOutcome::Unreadable,
             "no write of Profitability deletes an object of that kind",

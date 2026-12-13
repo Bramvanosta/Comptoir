@@ -1,11 +1,14 @@
 //! The use cases of the channels: create a channel by its name, change its name or any of its
 //! settings, and read the channels in the order they were created. No person deletes a channel
-//! yet (Q-1105, CPT-16.20): the undo of its creation removes it. Each write is journaled as `channel` with its fields `name`, `defaultVatRate`, in
-//! percent, `flatAmountPerPiece`, in euros excluding tax, and `targetMarginRate`, in percent, the
-//! three numbers in the exact wire form of a ratio, `null` when the setting is not typed.
+//! yet (Q-1105, CPT-16.20): the undo of its creation removes it, its deletion keeping its `place`,
+//! and the undo of that undo brings it back there. Each write is journaled as `channel` with its
+//! fields `name`, `defaultVatRate`, in percent, `flatAmountPerPiece`, in euros excluding tax, and
+//! `targetMarginRate`, in percent, the three numbers in the exact wire form of a ratio, `null`
+//! when the setting is not typed.
 
 use comptoir_journal::{
-    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+    Actor, Entries, FieldChange, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure,
+    WriteUnit, journaled_ratio, undo_refused,
 };
 use comptoir_kernel::{Amount, IdGenerator, Refusal};
 use serde_json::{Value, json};
@@ -14,8 +17,8 @@ use super::channel_ports::{
     ChannelAddition, ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository,
 };
 use crate::domain::channel::{
-    CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelField, ChannelId,
-    ChannelOutcome, unknown_channel_message,
+    CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelDescription, ChannelField,
+    ChannelId, ChannelOutcome, unknown_channel_message,
 };
 
 /// The kind of object a channel is in the change journal.
@@ -194,10 +197,63 @@ pub(super) async fn remove_with_its_entry<S: ChannelRepository>(
         return Ok(ChannelRemoval::UnknownChannel);
     };
     let removal = stores.remove_channel(id).await?;
-    if removal == ChannelRemoval::Removed {
-        entries.record(JOURNALED_CHANNEL.deleted(id.to_string(), &ChannelField::ALL, &before));
+    if let ChannelRemoval::Removed { place } = removal {
+        let mut deleted = JOURNALED_CHANNEL.deleted(id.to_string(), &ChannelField::ALL, &before);
+        deleted
+            .fields
+            .push(FieldChange::deleted(PLACE_FIELD, json!(place)));
+        entries.record(deleted);
     }
     Ok(removal)
+}
+
+/// The field of the deletion of a channel that keeps its place: the number of channels before
+/// it, so that its undo brings it back there.
+const PLACE_FIELD: &str = "place";
+
+/// Brings back a channel removed, under its identifier, with the value every field had and at its
+/// place, and records its creation, through the stores of a unit: the undo of the undo of its
+/// creation (CPT-16.8). Refused as `name_taken` when another channel has its name since; a
+/// deletion that does not hold what a channel is, as `unreadable`.
+pub(super) async fn restore_with_its_entry<S: ChannelRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error> {
+    let read = || -> Result<(Channel, usize), Refusal<UndoOutcome>> {
+        let description = ChannelDescription {
+            id: before.id()?.into(),
+            name: before.text("name")?.to_string(),
+            default_vat_rate: before.optional_ratio("defaultVatRate")?,
+            flat_amount_per_piece: before
+                .optional_ratio("flatAmountPerPiece")?
+                .map(Amount::of_euros),
+            target_margin_rate: before.optional_ratio("targetMarginRate")?,
+        };
+        let channel = Channel::define(description)
+            .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))?;
+        let place = if before.holds(PLACE_FIELD) {
+            usize::try_from(before.integer(PLACE_FIELD)?).unwrap_or(usize::MAX)
+        } else {
+            usize::MAX
+        };
+        Ok((channel, place))
+    };
+    let (channel, place) = match read() {
+        Ok(read) => read,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    Ok(match stores.restore_channel(&channel, place).await? {
+        ChannelAddition::Added => {
+            let id = channel.id().to_string();
+            entries.record(JOURNALED_CHANNEL.created(id, &ChannelField::ALL, &channel));
+            Ok(())
+        }
+        ChannelAddition::NameAlreadyUsed => Err(undo_refused(
+            UndoOutcome::NameTaken,
+            "another channel has its name since",
+        )),
+    })
 }
 
 /// Every channel, in the order they were created, whatever their names.

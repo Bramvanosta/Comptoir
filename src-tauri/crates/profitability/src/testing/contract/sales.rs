@@ -17,11 +17,11 @@ use super::{SalesHarness, recorder};
 use crate::testing::{a_channel, a_channel_id, a_packaging_id, a_sale, a_sale_id};
 use crate::{
     AddPackagingPorts, AddPackagingRequest, ArticleId, ArticleToSell, ArticleTypeToSell,
-    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelId, ChannelReading,
-    ChannelRemoval, ChannelRepository, Packaging, PackagingAddition, Product, ProductToSell,
-    ProductsToSell, RecipeId, RecipeToSell, RemovePackagingRequest, SALE_OBJECT_KIND,
-    SALE_PACKAGING_OBJECT_KIND, Sale, SaleAddition, SaleOutcome, SalePorts, SaleReading,
-    SaleRepository, SellProductPorts, SellProductRequest, SetProductVatRateRequest,
+    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelAddition, ChannelId,
+    ChannelReading, ChannelRemoval, ChannelRepository, Packaging, PackagingAddition, Product,
+    ProductToSell, ProductsToSell, RecipeId, RecipeToSell, RemovePackagingRequest,
+    SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, Sale, SaleAddition, SaleOutcome, SalePorts,
+    SaleReading, SaleRepository, SellProductPorts, SellProductRequest, SetProductVatRateRequest,
     StopSellingRequest, add_packaging, change_packaging_quantity, change_selling_price,
     remove_packaging, sell_product, set_product_vat_rate, stop_selling,
 };
@@ -661,7 +661,7 @@ pub async fn removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none
     assert_eq!(
         answers,
         (
-            ChannelRemoval::Removed,
+            ChannelRemoval::Removed { place: 2 },
             ChannelRemoval::SellsAProduct,
             ChannelRemoval::UnknownChannel
         )
@@ -671,6 +671,54 @@ pub async fn removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none
     let kept: Vec<ChannelId> = listed.iter().map(Channel::id).collect();
     assert_eq!(kept, [tea_room(), market()]);
     assert_eq!(on(&harness, market()).await.len(), 2);
+}
+
+/// A channel removed comes back at its place, the channels from there moving one place on, or
+/// after every one when fewer are kept; a name another has, whatever its accents and case, is
+/// refused as a value (CPT-16.8).
+pub async fn restores_a_channel_at_its_place_unless_another_has_its_name<H: SalesHarness>() {
+    let harness = harness::<H>().await;
+    let event = a_channel()
+        .with_id(a_channel_id(3))
+        .named("Événement")
+        .build();
+    let market_again = a_channel().with_id(market()).named("Marché").build();
+    let same_name = a_channel()
+        .with_id(a_channel_id(4))
+        .named("EVENEMENT")
+        .build();
+    let delivery = a_channel()
+        .with_id(a_channel_id(5))
+        .named("Livraison")
+        .build();
+
+    let answers = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_channel(&event).await?;
+        Ok((
+            stores.remove_channel(market()).await?,
+            stores.restore_channel(&market_again, 1).await?,
+            stores.restore_channel(&same_name, 0).await?,
+            stores.restore_channel(&delivery, 9).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(
+        answers,
+        (
+            ChannelRemoval::Removed { place: 1 },
+            ChannelAddition::Added,
+            ChannelAddition::NameAlreadyUsed,
+            ChannelAddition::Added
+        )
+    );
+    let listed = harness.unit().list_channels().await;
+    let listed = listed.unwrap_or_else(|e| panic!("the channels: {e}"));
+    let kept: Vec<ChannelId> = listed.iter().map(Channel::id).collect();
+    assert_eq!(
+        kept,
+        [tea_room(), market(), a_channel_id(3), a_channel_id(5)]
+    );
 }
 
 /// A packaging is kept after those of its sale, even after one was removed, unless its article
@@ -1099,6 +1147,7 @@ macro_rules! sales_contract {
             removes_a_sale_with_its_packaging_and_says_when_none_has_its_identifier,
             reads_a_sale_and_the_sale_of_a_packaging_by_their_identifiers_inside_a_unit,
             removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none_has_its_identifier,
+            restores_a_channel_at_its_place_unless_another_has_its_name,
             adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier,
             replaces_the_quantity_of_a_packaging_in_its_place_and_removes_one_keeping_the_others_in_their_order,
             keeps_neither_a_sale_nor_its_packaging_nor_an_entry_when_the_work_fails_after_them,

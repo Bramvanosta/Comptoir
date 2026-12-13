@@ -259,6 +259,13 @@ impl ChannelRepository for SqliteStores {
     /// the sales stays the last word, as an error. The others keep their positions.
     async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, sqlx::Error> {
         let id = id.to_string();
+        let (place,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM channel WHERE position < \
+             (SELECT position FROM channel WHERE id = ?)",
+        )
+        .bind(&id)
+        .fetch_one(self.connection())
+        .await?;
         let done = sqlx::query(
             "DELETE FROM channel WHERE id = ? AND NOT EXISTS \
              (SELECT 1 FROM sale WHERE sale.channel_id = channel.id)",
@@ -267,7 +274,9 @@ impl ChannelRepository for SqliteStores {
         .execute(self.connection())
         .await?;
         if done.rows_affected() == 1 {
-            return Ok(ChannelRemoval::Removed);
+            // A count is never below zero.
+            let place = usize::try_from(place).unwrap_or_default();
+            return Ok(ChannelRemoval::Removed { place });
         }
         let (exists,): (bool,) =
             sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE id = ?)")
@@ -279,5 +288,62 @@ impl ChannelRepository for SqliteStores {
         } else {
             ChannelRemoval::UnknownChannel
         })
+    }
+
+    /// The name is checked free first, which the write lock of the unit holds free until it
+    /// ends. The channels from the place on move one position on in two steps, each beyond every
+    /// position kept, so that no two share one meanwhile; the channel takes the position freed,
+    /// or the one after every channel when fewer are kept.
+    async fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        place: usize,
+    ) -> Result<ChannelAddition, sqlx::Error> {
+        let (taken,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE folded_name = ?)")
+                .bind(channel.folded_name())
+                .fetch_one(self.connection())
+                .await?;
+        if taken {
+            return Ok(ChannelAddition::NameAlreadyUsed);
+        }
+        let place = i64::try_from(place).unwrap_or(i64::MAX);
+        let at: Option<(i64,)> =
+            sqlx::query_as("SELECT position FROM channel ORDER BY position LIMIT 1 OFFSET ?")
+                .bind(place)
+                .fetch_optional(self.connection())
+                .await?;
+        if let Some((at,)) = at {
+            let (last,): (i64,) = sqlx::query_as("SELECT max(position) FROM channel")
+                .fetch_one(self.connection())
+                .await?;
+            sqlx::query("UPDATE channel SET position = position + ? + 1 WHERE position >= ?")
+                .bind(last)
+                .bind(at)
+                .execute(self.connection())
+                .await?;
+            sqlx::query("UPDATE channel SET position = position - ? WHERE position > ?")
+                .bind(last)
+                .bind(last)
+                .execute(self.connection())
+                .await?;
+        }
+        let mut query = sqlx::query(
+            "INSERT INTO channel (id, position, name, folded_name, default_vat_rate_numerator, \
+             default_vat_rate_denominator, flat_amount_per_piece_numerator, \
+             flat_amount_per_piece_denominator, target_margin_rate_numerator, \
+             target_margin_rate_denominator) \
+             VALUES (?, coalesce(?, (SELECT coalesce(max(position), 0) + 1 FROM channel)), \
+             ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(channel.id().to_string())
+        .bind(at.map(|(at,)| at))
+        .bind(channel.name().value())
+        .bind(channel.folded_name());
+        for column in settings_of(channel) {
+            query = query.bind(column);
+        }
+        query.execute(self.connection()).await?;
+        Ok(ChannelAddition::Added)
     }
 }

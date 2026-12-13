@@ -299,6 +299,14 @@ impl ChannelRepository for InMemoryVenueSettings {
     async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, InMemoryFailure> {
         self.channels.remove_channel(id).await
     }
+
+    async fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        place: usize,
+    ) -> Result<ChannelAddition, InMemoryFailure> {
+        self.channels.restore_channel(channel, place).await
+    }
 }
 
 impl SaleRepository for InMemoryVenueSettings {

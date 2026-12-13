@@ -797,7 +797,9 @@ fn an_amount_removed_comes_back_with_its_identifier_on_its_date() {
 }
 
 /// A channel created undoes while nothing is sold on it; a product sold on it since refuses the
-/// undo, naming that write, and keeps the channel and its sale.
+/// undo, naming that write, and keeps the channel and its sale. The undo of that undo brings it
+/// back under its identifier at its place, a channel created after it staying after it, unless
+/// another channel has its name since (`name_taken`).
 #[test]
 fn a_channel_created_undoes_unless_a_product_was_sold_on_it_since() {
     let given = Given::new();
@@ -812,8 +814,30 @@ fn a_channel_created_undoes_unless_a_product_was_sold_on_it_since() {
 
     given.at(LATEST);
     given.undone(sold);
-    given.undone(created);
-    assert_eq!(given.channel_names(), names);
+    given.create_channel("Livraison");
+    let undo = given.undone(created);
+    let without: Vec<String> = names
+        .iter()
+        .cloned()
+        .chain(["Livraison".to_string()])
+        .collect();
+    assert_eq!(given.channel_names(), without);
+
+    let (_, same_name) = given.create_channel("TRAITEUR");
+    assert_eq!(
+        given.refused(undo),
+        UndoProfitabilityWriteOutcome::Undo(UndoOutcome::NameTaken)
+    );
+    given.undone(same_name);
+    given.undone(undo);
+    let with: Vec<String> = names
+        .iter()
+        .cloned()
+        .chain(["Traiteur".to_string(), "Livraison".to_string()])
+        .collect();
+    assert_eq!(given.channel_names(), with);
+    let channels = at_once(given.unit.list_channels()).expect("the channels");
+    assert!(channels.iter().any(|kept| kept.id() == channel));
 }
 
 /// A channel changed takes its settings back as they were, a setting not typed before emptied,
@@ -913,7 +937,7 @@ fn an_appliance_created_undoes_unless_a_step_uses_it_since() {
     assert_eq!(later.write, linked);
 
     let (other, created_too) = given.create_appliance("Sorbetière");
-    given.undone(created_too);
+    let undo = given.undone(created_too);
     let appliances = at_once(given.unit.list_appliances()).expect("the appliances");
     assert!(appliances.iter().all(|kept| kept.id() != other));
     assert!(appliances.iter().any(|kept| kept.id() == appliance));
@@ -922,6 +946,22 @@ fn an_appliance_created_undoes_unless_a_step_uses_it_since() {
             .iter()
             .any(|kept| kept.id() == ApplianceId::from(appliance_id::FOUR_VENTILE))
     );
+
+    // The undo of that undo brings it back under its identifier, unless its name is taken since.
+    let (_, same_name) = given.create_appliance("SORBETIERE");
+    assert_eq!(
+        given.refused(undo),
+        UndoProfitabilityWriteOutcome::Undo(UndoOutcome::NameTaken)
+    );
+    given.undone(same_name);
+    given.undone(undo);
+    let appliances = at_once(given.unit.list_appliances()).expect("the appliances");
+    let back = appliances
+        .iter()
+        .find(|kept| kept.id() == other)
+        .expect("the appliance back");
+    assert_eq!(back.name().value(), "Sorbetière");
+    assert_eq!(back.power(), &Ratio::from(2));
 }
 
 /// An undo whose write is gone or as it was already writes nothing and says so, never that it
