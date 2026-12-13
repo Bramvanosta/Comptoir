@@ -7,7 +7,8 @@
 
 use comptoir_journal::testing::{IdsInOrder, TheseIds};
 use comptoir_journal::{
-    ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
+    ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteId,
+    WriteUnit,
 };
 use comptoir_kernel::{Dimension, Quantity, Ratio, Refusal, Unit};
 use futures_util::future::join_all;
@@ -678,6 +679,8 @@ fn entry(
         change,
     )
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    // Each entry the first of its write, unless a case says otherwise.
+    .in_write(Some(WriteId::new(entry_id(n))))
 }
 
 fn grams_as_journaled(grams: u32) -> Value {

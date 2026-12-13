@@ -11,7 +11,7 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeRecorder, EntryOutcome, FieldChange, ObjectChange,
-    WriteFailure,
+    WriteFailure, WriteId,
 };
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::{
@@ -242,6 +242,7 @@ fn entry_by(
     };
     ChangeEntry::of(entry_id(n), actor, example_station(), time(NOW), change)
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        .in_write(Some(WriteId::new(entry_id(n))))
 }
 
 /// The entry of a change of an article by the example actor.
