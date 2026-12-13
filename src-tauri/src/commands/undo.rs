@@ -12,7 +12,7 @@ use std::fmt::Display;
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeJournalReading, FieldChange, LaterChange,
     ListChangesPorts, ListedChange, ListedEntry, UndoOutcome, WriteId, WriteReading,
-    read_listed_write,
+    read_listed_write, read_undone_writes,
 };
 use comptoir_kernel::{Refusal, UnitPrice, said_day_beside, shown_amount, shown_count};
 use comptoir_profitability::{
@@ -104,6 +104,38 @@ fn reason_said(reason: UndoReason) -> &'static str {
         }
     }
 }
+
+/// The sentence of a refusal of the undo of a write: a later change named, a write with nothing
+/// left to undo told apart by whether an undo undid it or what it did is no longer there (taken
+/// away, or put back as it was by hand), every other reason by `reason_said`.
+async fn refusal_said<J>(
+    ports: &JournalPorts<'_, J>,
+    write: WriteId,
+    refusal: &Refusal<UndoWriteOutcome>,
+) -> Result<String, ErrorDto>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    match &refusal.outcome {
+        UndoWriteOutcome::Undo(UndoOutcome::ChangedSince(later)) => {
+            changed_since_said(ports, later).await
+        }
+        UndoWriteOutcome::Undo(UndoOutcome::NothingToUndo) => {
+            let undone = read_undone_writes(ports.journal, &[write])
+                .await
+                .map_err(ErrorDto::database)?;
+            Ok(match undone.undone_by(write) {
+                Some(_) => reason_said(UndoReason::NothingToUndo).to_string(),
+                None => NOTHING_LEFT.to_string(),
+            })
+        }
+        outcome => Ok(reason_said(reason_of_a_write(outcome)).to_string()),
+    }
+}
+
+/// What a write that no undo undid says when nothing it did is left to undo.
+const NOTHING_LEFT: &str = "Ce qu'il a fait n'est plus l\u{E0}.";
 
 /// The ports a write is read to undo through: the journal, the costs at another price, and the
 /// unit of the database where it is undone without keeping anything, with the actor of the undo.
@@ -472,12 +504,7 @@ where
         Ok(()) => None,
         Err(refusal) => {
             let reason = reason_of_a_write(&refusal.outcome);
-            let said = match &refusal.outcome {
-                UndoWriteOutcome::Undo(UndoOutcome::ChangedSince(later)) => {
-                    changed_since_said(&ports.journal, later).await?
-                }
-                _ => reason_said(reason).to_string(),
-            };
+            let said = refusal_said(&ports.journal, write, refusal).await?;
             Some(WriteNotUndoneShown { reason, said })
         }
     };

@@ -297,3 +297,52 @@ async fn the_only_price_of_an_offer_read_to_undo_names_the_recipes_without_a_fig
         read.recipes
     );
 }
+
+/// CPT-16.9: a write an undo undid says it is undone already.
+#[tokio::test]
+async fn a_write_undone_already_says_so() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+    set.undone(write).await.expect("undone");
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::NothingToUndo);
+    assert_eq!(
+        not_undone.said,
+        "Ce changement est d\u{E9}j\u{E0} annul\u{E9}."
+    );
+}
+
+/// CPT-16.9: a write no undo undid, what it did put back as it was outside the journal (an
+/// example made by the test, a row written back), has nothing left to undo and says so.
+#[tokio::test]
+async fn a_write_whose_doing_is_no_longer_there_says_so() {
+    let set = UndoOnSqlite::new().await;
+    let pool = set.database.pool();
+    let component = comptoir_example_data::component_id(5, 1).to_string();
+    let (numerator, denominator): (String, String) = sqlx::query_as(
+        "SELECT quantity_numerator, quantity_denominator FROM recipe_component WHERE id = ?",
+    )
+    .bind(&component)
+    .fetch_one(pool)
+    .await
+    .expect("the quantity");
+    let write = set.creme_citron_of_the_tart_at("650").await;
+    sqlx::query(
+        "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ? WHERE id = ?",
+    )
+    .bind(&numerator)
+    .bind(&denominator)
+    .bind(&component)
+    .execute(pool)
+    .await
+    .expect("the quantity put back");
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::NothingToUndo);
+    assert_eq!(not_undone.said, "Ce qu'il a fait n'est plus l\u{E0}.");
+}
