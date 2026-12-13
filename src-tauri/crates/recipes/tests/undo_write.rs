@@ -11,11 +11,12 @@ use comptoir_example_data::{
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{
-    FixedClock, IdsInOrder, InMemoryFailure, InMemoryJournal, InMemoryWriteUnit, at_once,
+    FixedClock, IdsInOrder, InMemoryFailure, InMemoryJournal, InMemoryWriteUnit, a_change_entry,
+    at_once,
 };
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeRecorder, LaterChange, RecordedEntry, UndoOutcome, WriteFailure,
-    WriteId,
+    Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, LaterChange, Outcome, RecordedEntry,
+    UndoOutcome, WriteFailure, WriteId, WriteUnit,
 };
 use comptoir_kernel::{Name, Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
@@ -29,16 +30,18 @@ use comptoir_recipes::{
     ChangeCategoryPorts, ChangeCategoryRequest, ChangeComponentPorts, ChangeComponentRequest,
     ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangeStepPorts,
     ChangeStepRequest, ComponentChange, ComponentId, CreateCategoryPorts, CreateCategoryRequest,
-    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DuplicateRecipePorts,
-    DuplicateRecipeRequest, LinkStepsPorts, LinkStepsRequest, MoveCategoryPorts,
-    MoveCategoryRequest, MoveStepPorts, MoveStepRequest, NamedChannel, NamedRecipe, Recipe,
-    RecipeChange, RecipeId, RecipeReading, RemoveComponentPorts, RemoveComponentRequest,
-    RemoveStepPorts, RemoveStepRequest, StepChange, StepContent, StepId, UndoRecipesWriteOutcome,
-    UndoRecipesWritePorts, UndoRecipesWriteRequest, YieldDescription, add_component,
-    add_nested_recipe, add_step, change_category, change_component, change_recipe, change_step,
-    create_category, create_recipe, duplicate_recipe, link_steps_to_appliance, move_category,
-    move_step, remove_component, remove_step, undo_recipes_write,
+    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DraftToCreate,
+    DuplicateRecipePorts, DuplicateRecipeRequest, LinkStepsPorts, LinkStepsRequest,
+    MoveCategoryPorts, MoveCategoryRequest, MoveStepPorts, MoveStepRequest, NamedChannel,
+    NamedRecipe, Recipe, RecipeChange, RecipeDescription, RecipeId, RecipeReading,
+    RemoveComponentPorts, RemoveComponentRequest, RemoveStepPorts, RemoveStepRequest, StepChange,
+    StepContent, StepId, UndoRecipesWriteOutcome, UndoRecipesWritePorts, UndoRecipesWriteRequest,
+    YieldDescription, add_component, add_nested_recipe, add_step, change_category,
+    change_component, change_recipe, change_step, create_category, create_from_draft_in_a_unit,
+    create_recipe, duplicate_recipe, link_steps_to_appliance, move_category, move_step,
+    remove_component, remove_step, undo_recipes_write,
 };
+use serde_json::Value;
 use uuid::Uuid;
 
 /// The example data's today, at 10:00 at the venue.
@@ -881,6 +884,155 @@ fn a_category_created_is_deleted_by_its_undo_and_comes_back_by_the_undo_of_that(
 
     given.undone(undo);
 
+    let mut with_it = before.clone();
+    with_it.push(category);
+    assert_eq!(given.categories(), with_it);
+}
+
+/// The categories by their identifiers and their places, in their order.
+fn places_of(categories: &[Category]) -> Vec<(CategoryId, i64)> {
+    categories
+        .iter()
+        .map(|category| (category.id(), category.position()))
+        .collect()
+}
+
+/// A category created, then another after it; the first undone: it is deleted and the second
+/// moves one place closer, with the entry of its place; the undo of that undo brings the first back
+/// at its place and the second one place further.
+#[test]
+fn a_category_created_before_another_undone_brings_the_other_closer_and_back() {
+    let given = Given::new();
+    let before = given.categories();
+    let last = i64::try_from(before.len()).expect("a few categories");
+    let first = given.create_category("Glaces exemple");
+    let creation = given.latest_write();
+    let second = given.create_category("Sorbets exemple");
+
+    given.undone(creation);
+
+    let mut without_the_first = places_of(&before);
+    without_the_first.push((second.id(), last + 1));
+    assert_eq!(places_of(&given.categories()), without_the_first);
+    let undo = given.latest_write();
+    let place_of_the_second: Vec<(Option<Value>, Option<Value>)> = given
+        .entries_of(undo)
+        .iter()
+        .filter(|recorded| recorded.entry.object_id() == second.id().to_string())
+        .flat_map(|recorded| recorded.entry.fields().to_vec())
+        .filter(|field| field.name() == "position")
+        .map(|field| (field.before().cloned(), field.after().cloned()))
+        .collect();
+    assert_eq!(
+        place_of_the_second,
+        vec![(Some(Value::from(last + 2)), Some(Value::from(last + 1)))]
+    );
+
+    given.undone(undo);
+
+    let mut with_both = places_of(&before);
+    with_both.extend([(first.id(), last + 1), (second.id(), last + 2)]);
+    assert_eq!(places_of(&given.categories()), with_both);
+}
+
+/// A write that points a component at another article, as a merge of two articles does, is
+/// refused `across_contexts`: its undo goes through the rules of a merge (CPT-16.18).
+#[test]
+fn a_merge_is_refused_across_contexts() {
+    let given = Given::new();
+    let merge = WriteId::new(Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f03));
+    let component = creme_citron_in_the_tart().to_string();
+    let _ = given.unit.clone().holding_entries([a_change_entry()
+        .with_id(merge.uuid())
+        .in_write(merge)
+        .of_object("recipe-component", &component)
+        .changing([FieldChange::changed(
+            "articleId",
+            Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a01)
+                .to_string()
+                .into(),
+            Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a02)
+                .to_string()
+                .into(),
+        )])
+        .build()]);
+
+    let refusal = given.refused(merge);
+
+    assert_eq!(
+        refusal.outcome,
+        UndoRecipesWriteOutcome::Undo(UndoOutcome::AcrossContexts)
+    );
+}
+
+/// A draft created with a new category in the same write, undone: the recipe and the category are
+/// deleted, and the undo of that undo brings both back.
+#[test]
+fn a_draft_created_with_its_category_is_undone_whole() {
+    let given = Given::new();
+    let before = given.categories();
+    let place = i64::try_from(before.len()).expect("a few categories") + 1;
+    let category = Category::define(&CategoryDescription {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c01).into(),
+        name: "Glaces exemple".to_string(),
+        colour: "gold".to_string(),
+        icon: "citrus".to_string(),
+        position: place,
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let sorbet: RecipeId = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0e01).into();
+    let draft = DraftToCreate {
+        recipe: RecipeDescription {
+            id: sorbet,
+            name: "Sorbet exemple".to_string(),
+            r#yield: YieldDescription {
+                quantity: Quantity::of(10, Unit::Piece),
+                noun: Some("boules".to_string()),
+            },
+            category_id: None,
+            icon: None,
+            category_icon: None,
+        },
+        new_category: Some(category.clone()),
+        lines: vec![],
+        steps: vec![StepContent {
+            text: "Turbiner exemple.".to_string(),
+            working_time: Some(20),
+            appliance: None,
+            appliance_id: None,
+            appliance_time: None,
+            resting_time: None,
+        }],
+    };
+    let (ingredients, appliances, ids) =
+        (&given.ingredients, &given.appliances, given.ids.as_ref());
+    at_once(given.unit.run(
+        &assistant(),
+        async |stores: &mut InMemoryRecipes, entries: &mut Entries| {
+            let created =
+                create_from_draft_in_a_unit(stores, entries, ingredients, appliances, ids, &draft)
+                    .await?;
+            Ok(match created {
+                Ok(recipe) => Outcome::Commit(Ok(recipe)),
+                Err(refusal) => Outcome::Undo(Err(refusal)),
+            })
+        },
+    ))
+    .expect("no failure")
+    .unwrap_or_else(|refusal| panic!("the draft: {}", refusal.message));
+    let creation = given.latest_write();
+    assert_eq!(given.lead_of(creation, "recipe"), creation);
+    let created = given.the_recipe(sorbet);
+
+    given.undone(creation);
+
+    assert_eq!(given.recipe(sorbet), None);
+    assert_eq!(given.categories(), before);
+    let undo = given.latest_write();
+
+    given.undone(undo);
+
+    assert_eq!(given.the_recipe(sorbet), created);
     let mut with_it = before.clone();
     with_it.push(category);
     assert_eq!(given.categories(), with_it);
