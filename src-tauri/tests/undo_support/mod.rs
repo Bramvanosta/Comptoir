@@ -171,6 +171,31 @@ impl UndoOnSqlite {
         self.latest_write().await
     }
 
+    /// The person at the station removes the price of the offer dated on the day: the write.
+    pub async fn price_removed(&self, offer: Uuid, date: &str) -> Uuid {
+        let id: String =
+            sqlx::query_scalar("SELECT id FROM purchase_price WHERE offer_id = ? AND date = ?")
+                .bind(offer.to_string())
+                .bind(date)
+                .fetch_one(self.database.pool())
+                .await
+                .expect("the price");
+        let id = Uuid::parse_str(&id).expect("an identifier");
+        remove_purchase_price_inner(&self.purchasing.ports().await, id)
+            .await
+            .expect("the price removed");
+        self.latest_write().await
+    }
+
+    /// The person at the station adds a price to the offer: the write.
+    pub async fn price_added(&self, offer: Uuid, date: &str, euros: &str) -> Uuid {
+        let addition = arguments(json!({ "date": date, "amount": euros }));
+        add_purchase_price_inner(&self.purchasing.ports().await, offer, addition)
+            .await
+            .expect("the price added");
+        self.latest_write().await
+    }
+
     /// The person at the station changes the quantity of Crème citron in the tart: the write.
     pub async fn creme_citron_of_the_tart_at(&self, grams: &str) -> Uuid {
         let change = arguments(json!({ "quantity": { "value": grams, "unit": "gram" } }));

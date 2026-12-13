@@ -272,3 +272,28 @@ async fn a_price_removed_read_to_undo_comes_back_as_the_current_price() {
     );
     assert!(read.recipes.iter().all(|recipe| recipe.now.is_some()));
 }
+
+/// CPT-16.9: the only price of an offer read to undo leaves it without a unit price, which no
+/// cost at another price can say: the recipes it reaches are named without a figure, and none is
+/// said to change its cost.
+#[tokio::test]
+async fn the_only_price_of_an_offer_read_to_undo_names_the_recipes_without_a_figure() {
+    let set = UndoOnSqlite::new().await;
+    let farine = comptoir_example_data::offer_id::FARINE;
+    set.price_removed(farine, "2026-11-03").await;
+    let write = set.price_added(farine, "2026-11-30", "24,00").await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let said = read.said.expect("it undoes");
+    assert!(said.contains("n'a plus de prix actuel"), "{said}");
+    assert!(said.ends_with("sont concern\u{E9}es."), "{said}");
+    assert!(!read.recipes.is_empty());
+    assert!(
+        read.recipes
+            .iter()
+            .all(|recipe| recipe.now.is_none() && recipe.after.is_none()),
+        "{:?}",
+        read.recipes
+    );
+}

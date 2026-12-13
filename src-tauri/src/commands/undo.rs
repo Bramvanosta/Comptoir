@@ -519,6 +519,9 @@ where
             of_the_article: true,
         });
     }
+    // Costed only when the prices after the undo can be said: an offer left without a unit price
+    // (its only price taken away) names the recipes it reaches, without a figure.
+    let is_costed = to_change.is_some();
     let recipes = match to_change {
         Some(prices) => {
             recipes_costed(&costs_at_another_price(&ports.costs, prices, ports.labour).await?)
@@ -532,9 +535,6 @@ where
             recipes_reached(&listed.entries, &every)
         }
     };
-    let is_costed = recipes.iter().any(|recipe| recipe.now.is_some())
-        || prices.as_ref().is_some_and(|offers| !offers.is_empty())
-        || preferred_again(&listed.entries).is_some();
     let lead = listed
         .entries
         .iter()
