@@ -17,27 +17,29 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeRecorder, LaterChange, RecordedEntry, UndoOutcome, WriteFailure,
     WriteId,
 };
-use comptoir_kernel::{Quantity, Refusal, Unit};
+use comptoir_kernel::{Name, Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
     InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes, a_component,
     a_recipe, a_step, wheat,
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
-    AddStepPorts, AddStepRequest, Article, ArticleType, Category, CategoryChange,
-    CategoryDescription, CategoryId, CategoryReading, ChangeCategoryPorts, ChangeCategoryRequest,
-    ChangeComponentPorts, ChangeComponentRequest, ChangeRecipeOutcome, ChangeRecipePorts,
-    ChangeRecipeRequest, ChangeStepPorts, ChangeStepRequest, ComponentChange, ComponentId,
-    CreateCategoryPorts, CreateCategoryRequest, CreateRecipePorts, CreateRecipeRequest,
-    DeleteRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest, MoveCategoryPorts,
+    AddStepPorts, AddStepRequest, Appliance, ApplianceId, ApplianceOfAStep, Article, ArticleType,
+    Category, CategoryChange, CategoryDescription, CategoryId, CategoryReading,
+    ChangeCategoryPorts, ChangeCategoryRequest, ChangeComponentPorts, ChangeComponentRequest,
+    ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangeStepPorts,
+    ChangeStepRequest, ComponentChange, ComponentId, CreateCategoryPorts, CreateCategoryRequest,
+    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DuplicateRecipePorts,
+    DuplicateRecipeRequest, LinkStepsPorts, LinkStepsRequest, MoveCategoryPorts,
     MoveCategoryRequest, MoveStepPorts, MoveStepRequest, NamedChannel, NamedRecipe, Recipe,
     RecipeChange, RecipeId, RecipeReading, RemoveComponentPorts, RemoveComponentRequest,
     RemoveStepPorts, RemoveStepRequest, StepChange, StepContent, StepId, UndoRecipesWriteOutcome,
     UndoRecipesWritePorts, UndoRecipesWriteRequest, YieldDescription, add_component,
     add_nested_recipe, add_step, change_category, change_component, change_recipe, change_step,
-    create_category, create_recipe, duplicate_recipe, move_category, move_step, remove_component,
-    remove_step, undo_recipes_write,
+    create_category, create_recipe, duplicate_recipe, link_steps_to_appliance, move_category,
+    move_step, remove_component, remove_step, undo_recipes_write,
 };
+use uuid::Uuid;
 
 /// The example data's today, at 10:00 at the venue.
 const NOW: &str = "2026-11-30T09:00:00Z";
@@ -217,7 +219,6 @@ impl Given {
         let ports = UndoRecipesWritePorts {
             writes: &self.unit,
             ingredients: &self.ingredients,
-            appliances: &self.appliances,
             sales: &self.sales,
         };
         let request = UndoRecipesWriteRequest {
@@ -929,4 +930,53 @@ fn a_category_moved_and_renamed_reads_as_it_was_once_both_are_undone() {
     given.undone(moved);
 
     assert_eq!(given.categories(), before);
+}
+
+/// The steps of a name linked to an appliance of that name, undone: each holds the name without an
+/// appliance again, with an entry that undoes the linking, though an appliance of the venue has
+/// that name.
+#[test]
+fn a_linking_of_steps_undone_gives_them_their_name_back() {
+    let mut given = Given::new();
+    let deck_oven: ApplianceId = Uuid::from_u128(0xd2).into();
+    let name = Name::parse("Four à sole", "an example name")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    given.appliances = InMemoryAppliances::default().holding_appliance(Appliance {
+        id: deck_oven,
+        name: name.clone(),
+    });
+    let entremets: RecipeId = recipe_id::ENTREMETS.into();
+    let baking: StepId = step_id(10, 3).into();
+    let ports = LinkStepsPorts {
+        writes: &given.unit,
+        appliances: &given.appliances,
+    };
+    let request = LinkStepsRequest {
+        name: "Four à sole".to_string(),
+        appliance_id: deck_oven,
+        actor: assistant(),
+    };
+    at_once(link_steps_to_appliance(ports, request))
+        .expect("no failure")
+        .expect("the linking");
+    let linking = given.latest_write();
+    let appliance_of = |given: &Given| {
+        let recipe = given.the_recipe(entremets);
+        let step = recipe.find_step(baking).expect("the step");
+        step.appliance().map(|used| used.appliance.clone())
+    };
+    assert_eq!(
+        appliance_of(&given),
+        Some(ApplianceOfAStep::Appliance(deck_oven))
+    );
+
+    given.undone(linking);
+
+    assert_eq!(
+        appliance_of(&given),
+        Some(ApplianceOfAStep::NameWithoutAnAppliance(name))
+    );
+    let undo = given.latest();
+    assert_eq!(undo.entry.undoes(), Some(linking));
+    assert_eq!(undo.entry.object_id(), baking.to_string());
 }

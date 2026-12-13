@@ -6,7 +6,6 @@ use comptoir_kernel::Refusal;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::appliance_ports::Appliances;
 use super::category_ports::CategoryRepository;
 use super::category_writes::{
     CATEGORY_OBJECT_KIND, category_changed, category_created, category_deleted,
@@ -14,7 +13,7 @@ use super::category_writes::{
 use super::change_category::{self, ChangeCategoryOutcome};
 use super::change_component::{self, ChangeComponentOutcome, ChangeComponentRequest};
 use super::change_recipe::{self, ChangeRecipeOutcome};
-use super::change_step::{self, ChangeStepOutcome, ChangeStepRequest};
+use super::change_step::{self, ChangeStepOutcome};
 use super::delete_recipe::{self, DeleteRecipeOutcome};
 use super::ingredient_ports::Ingredients;
 use super::move_category::{self, MoveCategoryOutcome};
@@ -66,12 +65,11 @@ pub enum UndoRecipesWriteOutcome {
 }
 
 /// What undoing a write of Recipes goes through: the write unit, the articles of Purchasing a
-/// component asks for, the appliances of the venue a step uses, and where a recipe is sold, each
+/// component asks for, and where a recipe is sold, each
 /// asked through the stores of the unit.
-pub struct UndoRecipesWritePorts<'a, U, I, A, C> {
+pub struct UndoRecipesWritePorts<'a, U, I, C> {
     pub writes: &'a U,
     pub ingredients: &'a I,
-    pub appliances: &'a A,
     pub sales: &'a C,
 }
 
@@ -134,15 +132,17 @@ const OF_RECIPES: [&str; 4] = [
 /// the value each field had before through the use case of its change, refused with the refusal of
 /// that change or `name_taken`: the name, the yield, the category and the icon of a recipe, the
 /// quantity, the note, the loss, the offer pinned, the variant and whether it is on demand of a
-/// component, the text, the times and the appliance of a step, the name, the colour and the icon of
-/// a category. The steps of a recipe whose order a move changed take their order back, a step
-/// added since after them; a category a move moved goes back to its place.
+/// component, the text, the times and the appliance of a step, its appliance written back as it
+/// was held (by its identifier or as a name, never looked up anew), the name, the colour and the
+/// icon of a category. The steps of a recipe whose order a move changed take their order back, a
+/// step added or removed since being a later change (`changed_since`); a category a move moved
+/// goes back to its place.
 ///
 /// A write that holds an object of another context, or that points components at another
 /// article (a merge), is not undone here (`across_contexts`): its undo goes across the contexts
 /// (CPT-16.18).
-pub async fn undo_recipes_write<U, I, A, C>(
-    ports: UndoRecipesWritePorts<'_, U, I, A, C>,
+pub async fn undo_recipes_write<U, I, C>(
+    ports: UndoRecipesWritePorts<'_, U, I, C>,
     request: UndoRecipesWriteRequest,
 ) -> Result<Undoing, WriteFailure<U::Error>>
 where
@@ -152,13 +152,11 @@ where
         + DeletionReading<Error = U::Error>
         + WriteToUndoReading<Error = U::Error>,
     I: Ingredients<U::Stores, Error = U::Error>,
-    A: Appliances<U::Stores, Error = U::Error>,
     C: RecipeSales<U::Stores, Error = U::Error>,
 {
     let UndoRecipesWriteRequest { write, actor } = request;
     let through = Through {
         ingredients: ports.ingredients,
-        appliances: ports.appliances,
         sales: ports.sales,
         actor: &actor,
     };
@@ -169,9 +167,8 @@ where
 }
 
 /// The ports the work asks beside the stores, and who undoes, whom a change names.
-struct Through<'a, I, A, C> {
+struct Through<'a, I, C> {
     ingredients: &'a I,
-    appliances: &'a A,
     sales: &'a C,
     actor: &'a Actor,
 }
@@ -249,10 +246,10 @@ fn points_a_component(entry: &ChangeEntry) -> bool {
 
 /// The work of the unit: reads the write and whether it undoes, then undoes it, its entries
 /// recorded as the undo of it.
-async fn undo_with_their_entries<S, I, A, C, E>(
+async fn undo_with_their_entries<S, I, C, E>(
     stores: &mut S,
     entries: &mut Entries,
-    through: &Through<'_, I, A, C>,
+    through: &Through<'_, I, C>,
     write: WriteId,
 ) -> Result<Outcome<Undoing>, E>
 where
@@ -261,7 +258,6 @@ where
         + DeletionReading<Error = E>
         + WriteToUndoReading<Error = E>,
     I: Ingredients<S, Error = E>,
-    A: Appliances<S, Error = E>,
     C: RecipeSales<S, Error = E>,
 {
     let Some(to_undo) = stores.write_to_undo(write, &OWNED).await? else {
@@ -603,16 +599,15 @@ async fn move_the_category_back<S: CategoryRepository>(
 
 /// What an entry changed takes the value each field had before, through the use case of its
 /// change.
-async fn change_back<S, I, A, C, E>(
+async fn change_back<S, I, C, E>(
     stores: &mut S,
     entries: &mut Entries,
-    through: &Through<'_, I, A, C>,
+    through: &Through<'_, I, C>,
     entry: &ChangeEntry,
 ) -> Result<Outcome<Undoing>, E>
 where
     S: RecipeRepository<Error = E> + CategoryRepository<Error = E>,
     I: Ingredients<S, Error = E>,
-    A: Appliances<S, Error = E>,
     C: RecipeSales<S, Error = E>,
 {
     let id = read_or_refuse!(id_of(entry));
@@ -759,15 +754,23 @@ where
                     Ok(Some(now))
                 }
             };
-            let appliance = if holds(entry, "appliance") {
-                read_or_refuse!(before.optional_text("appliance")).map(str::to_string)
+            // The appliance goes back as it was held, by its identifier or as a name without an
+            // appliance, both halves given together; untouched when the write did not change it.
+            let held = holds(entry, "appliance") || holds(entry, "applianceId");
+            let (appliance, appliance_id) = if held {
+                let appliance = if holds(entry, "appliance") {
+                    read_or_refuse!(before.optional_text("appliance")).map(str::to_string)
+                } else {
+                    now.appliance.clone()
+                };
+                let appliance_id = if holds(entry, "applianceId") {
+                    read_or_refuse!(before.optional_uuid("applianceId")).map(Into::into)
+                } else {
+                    now.appliance_id
+                };
+                (Some(appliance), Some(appliance_id))
             } else {
-                now.appliance.clone()
-            };
-            let appliance_id = if holds(entry, "applianceId") {
-                read_or_refuse!(before.optional_uuid("applianceId")).map(Into::into)
-            } else {
-                now.appliance_id
+                (None, None)
             };
             let change = StepChange {
                 text: Some(if holds(entry, "text") {
@@ -776,19 +779,13 @@ where
                     now.text.clone()
                 }),
                 working_time: read_or_refuse!(time("workingTime", now.working_time)),
-                appliance: Some(appliance),
-                appliance_id: Some(appliance_id),
+                appliance,
+                appliance_id,
                 appliance_time: read_or_refuse!(time("applianceTime", now.appliance_time)),
                 resting_time: read_or_refuse!(time("restingTime", now.resting_time)),
             };
-            let request = ChangeStepRequest {
-                recipe_id,
-                step_id,
-                change,
-                actor: through.actor.clone(),
-            };
             let changing =
-                change_step::change_with_its_entry(stores, entries, through.appliances, &request);
+                change_step::change_as_it_was(stores, entries, recipe_id, step_id, &change);
             Ok(kept(
                 changing.await?,
                 UndoRecipesWriteOutcome::StepNotChanged,
@@ -827,8 +824,9 @@ where
     }
 }
 
-/// The steps of the recipe take the order they had before the move, a step added since after
-/// them, by the rules of the order of the steps, with the entry of the order before and after.
+/// The steps of the recipe take the order they had before the move (a step added or removed since
+/// is a later change, refused before), by the rules of the order of the steps, with the entry of
+/// the order before and after.
 async fn order_the_steps_back<S: RecipeRepository>(
     stores: &mut S,
     entries: &mut Entries,
