@@ -22,6 +22,16 @@ pub enum ApplianceRenaming {
     UnknownAppliance,
 }
 
+/// What removing an appliance gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ApplianceRemoval {
+    Removed,
+    /// A step of a recipe uses the appliance: it is kept.
+    UsedByAStep,
+    /// No appliance has the identifier.
+    UnknownAppliance,
+}
+
 /// The appliances of the venue as a use case reads them outside any write unit. It offers no
 /// write, so that a write made without its entry in the change journal does not compile:
 ///
@@ -91,4 +101,12 @@ pub trait ApplianceRepository {
         &mut self,
         appliance: &Appliance,
     ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the appliance, unless a step of a recipe uses it, and says so when none has the
+    /// identifier. No person deletes an appliance yet (Q-1105, CPT-16.20): an appliance is removed
+    /// only by the undo of its creation (CPT-16.8).
+    fn remove_appliance(
+        &mut self,
+        id: ApplianceId,
+    ) -> impl Future<Output = Result<ApplianceRemoval, Self::Error>>;
 }

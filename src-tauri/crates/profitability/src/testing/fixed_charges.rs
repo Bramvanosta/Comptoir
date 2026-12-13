@@ -158,6 +158,14 @@ impl FixedChargeRepository for InMemoryFixedCharges {
             .transpose()
     }
 
+    async fn charge_of_amount_for_change(
+        &mut self,
+        id: FixedChargeAmountId,
+    ) -> Result<Option<FixedChargeId>, InMemoryFailure> {
+        let holding = self.amounts.iter().find(|amount| amount.id() == id);
+        Ok(holding.map(FixedChargeAmount::charge_id))
+    }
+
     async fn add_fixed_charge(
         &mut self,
         charge: &FixedCharge,

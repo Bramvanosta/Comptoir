@@ -16,6 +16,7 @@ pub mod recipe_costs;
 pub mod sale_ports;
 pub mod sales;
 pub mod undo_deletion;
+pub mod undo_write;
 pub mod vat_rates;
 pub mod venue;
 pub mod venue_ports;

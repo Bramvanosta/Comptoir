@@ -7,7 +7,7 @@
 use comptoir_kernel::{Amount, Ratio, RatioWireForm};
 use comptoir_profitability::{
     ArticleId, Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading,
-    ChannelReplacement, ChannelRepository, Product,
+    ChannelRemoval, ChannelReplacement, ChannelRepository, Product,
 };
 use sqlx::{Executor, Sqlite};
 
@@ -251,6 +251,33 @@ impl ChannelRepository for SqliteStores {
             ChannelReplacement::NameAlreadyUsed
         } else {
             ChannelReplacement::UnknownChannel
+        })
+    }
+
+    /// The deletion is guarded by no sale being on the channel, which the write lock of the unit
+    /// holds so until it ends, so a channel that sells is answered as a value; the foreign key of
+    /// the sales stays the last word, as an error. The others keep their positions.
+    async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, sqlx::Error> {
+        let id = id.to_string();
+        let done = sqlx::query(
+            "DELETE FROM channel WHERE id = ? AND NOT EXISTS \
+             (SELECT 1 FROM sale WHERE sale.channel_id = channel.id)",
+        )
+        .bind(&id)
+        .execute(self.connection())
+        .await?;
+        if done.rows_affected() == 1 {
+            return Ok(ChannelRemoval::Removed);
+        }
+        let (exists,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE id = ?)")
+                .bind(&id)
+                .fetch_one(self.connection())
+                .await?;
+        Ok(if exists {
+            ChannelRemoval::SellsAProduct
+        } else {
+            ChannelRemoval::UnknownChannel
         })
     }
 }

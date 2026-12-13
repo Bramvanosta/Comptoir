@@ -6,7 +6,7 @@
 use comptoir_kernel::{Ratio, RatioWireForm};
 use comptoir_profitability::{
     Appliance, ApplianceAddition, ApplianceDescription, ApplianceId, ApplianceReading,
-    ApplianceRenaming, ApplianceRepository,
+    ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
 };
 use sqlx::{Executor, Sqlite};
 
@@ -181,5 +181,32 @@ impl ApplianceRepository for SqliteStores {
         .execute(self.connection())
         .await?;
         Ok(done.rows_affected() == 1)
+    }
+
+    /// The deletion is guarded by no step of a recipe using the appliance, which the write lock of
+    /// the unit holds so until it ends, so an appliance in use is answered as a value; the foreign
+    /// key of the steps stays the last word, as an error.
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<ApplianceRemoval, sqlx::Error> {
+        let id = id.to_string();
+        let done = sqlx::query(
+            "DELETE FROM appliance WHERE id = ? AND NOT EXISTS \
+             (SELECT 1 FROM recipe_step WHERE recipe_step.appliance_id = appliance.id)",
+        )
+        .bind(&id)
+        .execute(self.connection())
+        .await?;
+        if done.rows_affected() == 1 {
+            return Ok(ApplianceRemoval::Removed);
+        }
+        let (exists,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM appliance WHERE id = ?)")
+                .bind(&id)
+                .fetch_one(self.connection())
+                .await?;
+        Ok(if exists {
+            ApplianceRemoval::UsedByAStep
+        } else {
+            ApplianceRemoval::UnknownAppliance
+        })
     }
 }

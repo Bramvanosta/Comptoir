@@ -5,18 +5,38 @@ use comptoir_kernel::Refusal;
 
 use super::channel_ports::ChannelRepository;
 use super::fixed_charge_ports::FixedChargeRepository;
-use super::fixed_charges::{FIXED_CHARGE_OBJECT_KIND, restore_fixed_charge};
+use super::fixed_charges::{
+    FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND, restore_amount, restore_fixed_charge,
+};
+use super::kwh_price::KWH_PRICE_OBJECT_KIND;
+use super::kwh_price_ports::KwhPriceRepository;
+use super::packaging::restore_packaging;
 use super::sale_ports::{ProductsToSell, SaleRepository};
-use super::sales::{SALE_OBJECT_KIND, restore_sale};
-use crate::domain::fixed_charge::FixedChargeId;
-use crate::domain::sale::SaleId;
+use super::sales::{SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, restore_sale};
+use super::work_setting_ports::WorkSettingRepository;
+use super::work_settings::{
+    PRODUCTION_HOURS_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND, restore_dated,
+};
+use crate::domain::fixed_charge::{FixedChargeAmountId, FixedChargeId};
+use crate::domain::kwh_price::{KwhPrice, KwhPriceId};
+use crate::domain::sale::{PackagingId, SaleId};
+use crate::domain::work_settings::{
+    ProductionHours, ProductionHoursId, TargetHourlyRate, TargetHourlyRateId,
+};
 
 /// What of Profitability a person deleted and wants back, by its identifier: a fixed charge, or
-/// the sale of a product on a channel, which stopping selling it removed.
+/// the sale of a product on a channel, which stopping selling it removed; an amount of a fixed
+/// charge, a dated value of the target hourly rate, of the production hours or of the price of the
+/// kWh, and a packaging of a product on a channel, each removed alone (CPT-16.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeletedProfitabilityObject {
     FixedCharge(FixedChargeId),
     Sale(SaleId),
+    FixedChargeAmount(FixedChargeAmountId),
+    TargetHourlyRate(TargetHourlyRateId),
+    ProductionHours(ProductionHoursId),
+    KwhPrice(KwhPriceId),
+    Packaging(PackagingId),
 }
 
 impl DeletedProfitabilityObject {
@@ -25,6 +45,11 @@ impl DeletedProfitabilityObject {
         match self {
             Self::FixedCharge(id) => (FIXED_CHARGE_OBJECT_KIND, id.to_string()),
             Self::Sale(id) => (SALE_OBJECT_KIND, id.to_string()),
+            Self::FixedChargeAmount(id) => (FIXED_CHARGE_AMOUNT_OBJECT_KIND, id.to_string()),
+            Self::TargetHourlyRate(id) => (TARGET_HOURLY_RATE_OBJECT_KIND, id.to_string()),
+            Self::ProductionHours(id) => (PRODUCTION_HOURS_OBJECT_KIND, id.to_string()),
+            Self::KwhPrice(id) => (KWH_PRICE_OBJECT_KIND, id.to_string()),
+            Self::Packaging(id) => (SALE_PACKAGING_OBJECT_KIND, id.to_string()),
         }
     }
 }
@@ -43,14 +68,19 @@ pub struct UndoProfitabilityDeletionRequest {
     pub actor: Actor,
 }
 
-type Undoing = Result<(), Refusal<UndoOutcome>>;
+pub(super) type Undoing = Result<(), Refusal<UndoOutcome>>;
 
 /// Undoes the deletion of a fixed charge or of a sale from the change journal (decisions.md, "A
-/// deletion written at once, undone from the journal"): what the unit that deleted it removed
-/// comes back under its identifiers with the value every field had, a charge with its amounts and
-/// a sale with its packaging, and the creation of each is recorded in the change journal with the
-/// value of every field, all as one unit. The deletion is read inside the unit: it must be the
-/// latest entry of the object, or there is nothing to undo.
+/// deletion written at once, undone from the journal"), and the removal of an amount of a charge,
+/// of a dated value of a setting or of a packaging (CPT-16.8): what the unit that deleted it
+/// removed comes back under its identifiers with the value every field had, a charge with its
+/// amounts and a sale with its packaging, and the creation of each is recorded in the change
+/// journal with the value of every field, all as one unit. The deletion is read inside the unit:
+/// it must be the latest entry of the object, or there is nothing to undo. A dated value or an
+/// amount comes back on its own date, refused as `place_taken` when that date has one since; a
+/// packaging after those its sale has, refused as `place_taken` when its article packs the sale
+/// since, and as `gone` when its sale or its article is gone, or the article is no longer
+/// packaging.
 pub async fn undo_profitability_deletion<U, P>(
     ports: UndoProfitabilityDeletionPorts<'_, U, P>,
     request: UndoProfitabilityDeletionRequest,
@@ -60,33 +90,68 @@ where
     U::Stores: FixedChargeRepository<Error = U::Error>
         + ChannelRepository<Error = U::Error>
         + SaleRepository<Error = U::Error>
+        + WorkSettingRepository<Error = U::Error>
+        + KwhPriceRepository<Error = U::Error>
         + DeletionReading<Error = U::Error>,
     P: ProductsToSell<U::Stores, Error = U::Error>,
 {
     let UndoProfitabilityDeletionRequest { object, actor } = request;
     let products = ports.products;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let (kind, id) = object.journaled();
-        let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
-            return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
-        };
-        let Some(before) = unit.deletion_of(kind, &id) else {
-            return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
-        };
-        // The restore is journaled as the undo of the deletion's write (CPT-16.6).
-        entries.undoing(unit.write());
-        let restored = match object {
-            DeletedProfitabilityObject::FixedCharge(_) => {
-                restore_fixed_charge(stores, entries, &unit, before).await?
-            }
-            DeletedProfitabilityObject::Sale(_) => {
-                restore_sale(stores, entries, products, &unit, before).await?
-            }
-        };
-        Ok(match restored {
-            Ok(()) => Outcome::Commit(Ok(())),
-            Err(refusal) => Outcome::Undo(Err(refusal)),
-        })
+        undo_with_its_entries(stores, entries, products, object).await
     };
     ports.writes.run(&actor, work).await
+}
+
+async fn undo_with_its_entries<S, P, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    products: &P,
+    object: DeletedProfitabilityObject,
+) -> Result<Outcome<Undoing>, E>
+where
+    S: FixedChargeRepository<Error = E>
+        + ChannelRepository<Error = E>
+        + SaleRepository<Error = E>
+        + WorkSettingRepository<Error = E>
+        + KwhPriceRepository<Error = E>
+        + DeletionReading<Error = E>,
+    P: ProductsToSell<S, Error = E>,
+{
+    let (kind, id) = object.journaled();
+    let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
+        return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
+    };
+    let Some(before) = unit.deletion_of(kind, &id) else {
+        return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
+    };
+    // The restore is journaled as the undo of the deletion's write (CPT-16.6).
+    entries.undoing(unit.write());
+    let restored = match object {
+        DeletedProfitabilityObject::FixedCharge(_) => {
+            restore_fixed_charge(stores, entries, &unit, before).await?
+        }
+        DeletedProfitabilityObject::Sale(_) => {
+            restore_sale(stores, entries, products, &unit, before).await?
+        }
+        DeletedProfitabilityObject::FixedChargeAmount(_) => {
+            restore_amount(stores, entries, before).await?
+        }
+        DeletedProfitabilityObject::TargetHourlyRate(_) => {
+            restore_dated::<_, TargetHourlyRate>(stores, entries, before).await?
+        }
+        DeletedProfitabilityObject::ProductionHours(_) => {
+            restore_dated::<_, ProductionHours>(stores, entries, before).await?
+        }
+        DeletedProfitabilityObject::KwhPrice(_) => {
+            restore_dated::<_, KwhPrice>(stores, entries, before).await?
+        }
+        DeletedProfitabilityObject::Packaging(_) => {
+            restore_packaging(stores, entries, products, before).await?
+        }
+    };
+    Ok(match restored {
+        Ok(()) => Outcome::Commit(Ok(())),
+        Err(refusal) => Outcome::Undo(Err(refusal)),
+    })
 }

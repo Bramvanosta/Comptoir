@@ -22,6 +22,16 @@ pub enum ChannelReplacement {
     UnknownChannel,
 }
 
+/// What removing a channel gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChannelRemoval {
+    Removed,
+    /// A product has a price on the channel: the channel is kept.
+    SellsAProduct,
+    /// No channel has the identifier.
+    UnknownChannel,
+}
+
 /// The channels as a use case reads them outside any write unit. It offers no write, so that a
 /// write made without its entry in the change journal does not compile:
 ///
@@ -48,8 +58,8 @@ pub trait ChannelReading {
 
 /// The channels as a use case writes them, a port of the stores of a write unit, where a write is
 /// kept with its entry in the change journal. Its methods name the channel, so that one type of
-/// stores implements the ports of every object. No channel is deleted in M2 (Q-1105), so the port
-/// has no removal.
+/// stores implements the ports of every object. No person deletes a channel yet (Q-1105, CPT-16.20):
+/// a channel is removed only by the undo of its creation (CPT-16.8).
 pub trait ChannelRepository {
     type Error;
 
@@ -77,4 +87,11 @@ pub trait ChannelRepository {
         &mut self,
         channel: &Channel,
     ) -> impl Future<Output = Result<ChannelReplacement, Self::Error>>;
+
+    /// Removes the channel, unless a product has a price on it, and says so when none has the
+    /// identifier; the channels after it keep their place.
+    fn remove_channel(
+        &mut self,
+        id: ChannelId,
+    ) -> impl Future<Output = Result<ChannelRemoval, Self::Error>>;
 }

@@ -4,18 +4,29 @@
 //! as `reference-cases.md` writes them, as the operations write them for a screen. CPT-14.1,
 //! CPT-14.6 and CPT-14.2 prove the same cases on inputs made by the file's own rules; this is the
 //! proof through the contexts and the words of the figures. `full_costs_on_sqlite.rs` reads them
-//! on SQLite.
+//! on SQLite. The undo of a write of the venue (CPT-16.8) brings the tart back to its case.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod full_costs_support;
 
-use comptoir_example_data::{FullCostCase, ProductKind, full_cost_cases};
-use comptoir_journal::testing::at_once;
+use comptoir_example_data::{
+    FullCostCase, ProductKind, example_data, full_cost_cases, kwh_price_id,
+};
+use comptoir_journal::Actor;
+use comptoir_journal::testing::{IdsInOrder, at_once};
 use comptoir_kernel::Amount;
 use comptoir_lib::commands::{read_full_cost_inner, read_margins_of_product_inner};
 use comptoir_lib::contract::{Labour, ShownMissing};
+use comptoir_profitability::testing::InMemoryProductsToSell;
+use comptoir_profitability::{
+    DeletedProfitabilityObject, KwhPriceId, KwhPriceReading, RemoveKwhPriceRequest,
+    SetTargetHourlyRateRequest, UndoProfitabilityDeletionPorts, UndoProfitabilityDeletionRequest,
+    UndoProfitabilityWritePorts, UndoProfitabilityWriteRequest, WorkSettingPorts,
+    WorkSettingWithIdsPorts, remove_kwh_price, set_target_hourly_rate, undo_profitability_deletion,
+    undo_profitability_write,
+};
 use full_costs_support::{
     Answered, StationOfM2, differences_from, product_of_the_case, the_example_of_m2,
 };
@@ -137,4 +148,97 @@ fn cpt_14_12_ac1_tells_an_answer_apart_from_a_case_that_writes_one_figure_otherw
         differences_from(&another_margin, &answered),
         vec!["the margin on Commande".to_string()]
     );
+}
+
+/// The tart's reference case, the figures the operations answer of it set apart from those the
+/// file writes.
+fn tart_differences(station: &StationOfM2) -> Vec<String> {
+    let tart = full_cost_cases()
+        .into_iter()
+        .find(|case| case.product == "Tartelette citron meringuée")
+        .expect("the tart's case");
+    differences_from(&tart, &answered(station, &tart))
+}
+
+/// The assistant that writes, with the name it declared.
+fn assistant() -> Actor {
+    Actor::Assistant {
+        name: "Assistant exemple".to_string(),
+    }
+}
+
+#[test]
+fn cpt_16_8_ac1_a_target_hourly_rate_set_from_today_undone_reads_the_tart_as_its_reference_case() {
+    let station = the_example_of_m2();
+    let ids = IdsInOrder::default();
+    let ports = WorkSettingWithIdsPorts {
+        writes: &station.venue,
+        ids: &ids,
+    };
+    let request = SetTargetHourlyRateRequest {
+        date: example_data().today,
+        amount: Amount::of_cents(2_100),
+        actor: assistant(),
+    };
+    at_once(set_target_hourly_rate(ports, request))
+        .expect("no failure")
+        .expect("the rate set");
+    assert_ne!(tart_differences(&station), Vec::<String>::new());
+    let write = station
+        .venue
+        .recorded()
+        .pop()
+        .and_then(|recorded| recorded.entry.write())
+        .expect("the write");
+
+    let products = InMemoryProductsToSell::default();
+    let ports = UndoProfitabilityWritePorts {
+        writes: &station.venue,
+        products: &products,
+    };
+    let request = UndoProfitabilityWriteRequest {
+        write,
+        actor: Actor::Person,
+    };
+    at_once(undo_profitability_write(ports, request))
+        .expect("no failure")
+        .unwrap_or_else(|refusal| panic!("the undo was refused: {}", refusal.message));
+
+    assert_eq!(tart_differences(&station), Vec::<String>::new());
+}
+
+#[test]
+fn cpt_16_8_ac3_the_price_of_the_kwh_removed_comes_back_by_its_undo_and_the_tart_reads_as_its_reference_case()
+ {
+    let station = the_example_of_m2();
+    let id = KwhPriceId::from(kwh_price_id(1));
+    let request = RemoveKwhPriceRequest {
+        id,
+        actor: assistant(),
+    };
+    let ports = WorkSettingPorts {
+        writes: &station.venue,
+    };
+    at_once(remove_kwh_price(ports, request))
+        .expect("no failure")
+        .expect("the price removed");
+    assert_ne!(tart_differences(&station), Vec::<String>::new());
+
+    let products = InMemoryProductsToSell::default();
+    let ports = UndoProfitabilityDeletionPorts {
+        writes: &station.venue,
+        products: &products,
+    };
+    let request = UndoProfitabilityDeletionRequest {
+        object: DeletedProfitabilityObject::KwhPrice(id),
+        actor: Actor::Person,
+    };
+    at_once(undo_profitability_deletion(ports, request))
+        .expect("no failure")
+        .unwrap_or_else(|refusal| panic!("the undo was refused: {}", refusal.message));
+
+    assert_eq!(tart_differences(&station), Vec::<String>::new());
+    let history = at_once(station.venue.kwh_price_history()).expect("the prices");
+    let kept: Vec<KwhPriceId> = history.values().iter().map(|price| price.id()).collect();
+    assert_eq!(kept, [id]);
 }

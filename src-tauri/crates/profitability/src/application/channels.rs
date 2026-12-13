@@ -1,6 +1,6 @@
 //! The use cases of the channels: create a channel by its name, change its name or any of its
-//! settings, and read the channels in the order they were created. No channel is deleted in M2
-//! (Q-1105). Each write is journaled as `channel` with its fields `name`, `defaultVatRate`, in
+//! settings, and read the channels in the order they were created. No person deletes a channel
+//! yet (Q-1105, CPT-16.20): the undo of its creation removes it. Each write is journaled as `channel` with its fields `name`, `defaultVatRate`, in
 //! percent, `flatAmountPerPiece`, in euros excluding tax, and `targetMarginRate`, in percent, the
 //! three numbers in the exact wire form of a ratio, `null` when the setting is not typed.
 
@@ -11,7 +11,7 @@ use comptoir_kernel::{Amount, IdGenerator, Refusal};
 use serde_json::{Value, json};
 
 use super::channel_ports::{
-    ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
+    ChannelAddition, ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository,
 };
 use crate::domain::channel::{
     CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelField, ChannelId,
@@ -142,30 +142,62 @@ where
 {
     let ChangeChannelRequest { id, change, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_channel_for_change(id).await? else {
-            return Ok(Outcome::Undo(Err(unknown_channel(id))));
-        };
-        let changing = match before.changed_by(change.clone()) {
-            Ok(changing) => changing,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if changing.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(changing.channel)));
-        }
-        match stores.replace_channel(&changing.channel).await? {
-            ChannelReplacement::Replaced => {}
-            ChannelReplacement::NameAlreadyUsed => {
-                return Ok(Outcome::Undo(Err(name_already_used())));
-            }
-            ChannelReplacement::UnknownChannel => {
-                return Ok(Outcome::Undo(Err(unknown_channel(id))));
-            }
-        }
-        let (fields, after) = (&changing.changed_fields, &changing.channel);
-        entries.record(JOURNALED_CHANNEL.changed(id.to_string(), fields, &before, after));
-        Ok(Outcome::Commit(Ok(changing.channel)))
+        change_with_its_entry(stores, entries, id, change.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the name or any setting of a channel and records the fields that differ, as
+/// `change_channel` does, through the stores of a unit.
+pub(super) async fn change_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ChannelId,
+    change: ChannelChange,
+) -> Result<Outcome<Written<Channel>>, S::Error>
+where
+    S: ChannelRepository,
+{
+    let Some(before) = stores.find_channel_for_change(id).await? else {
+        return Ok(Outcome::Undo(Err(unknown_channel(id))));
+    };
+    let changing = match before.changed_by(change) {
+        Ok(changing) => changing,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if changing.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(changing.channel)));
+    }
+    match stores.replace_channel(&changing.channel).await? {
+        ChannelReplacement::Replaced => {}
+        ChannelReplacement::NameAlreadyUsed => {
+            return Ok(Outcome::Undo(Err(name_already_used())));
+        }
+        ChannelReplacement::UnknownChannel => {
+            return Ok(Outcome::Undo(Err(unknown_channel(id))));
+        }
+    }
+    let (fields, after) = (&changing.changed_fields, &changing.channel);
+    entries.record(JOURNALED_CHANNEL.changed(id.to_string(), fields, &before, after));
+    Ok(Outcome::Commit(Ok(changing.channel)))
+}
+
+/// Removes a channel and records its deletion with the value every field had, through the stores
+/// of a unit: the undo of its creation (CPT-16.8), no person deleting a channel yet (Q-1105,
+/// CPT-16.20). Gives what the stores answered, the entry recorded only once removed.
+pub(super) async fn remove_with_its_entry<S: ChannelRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ChannelId,
+) -> Result<ChannelRemoval, S::Error> {
+    let Some(before) = stores.find_channel_for_change(id).await? else {
+        return Ok(ChannelRemoval::UnknownChannel);
+    };
+    let removal = stores.remove_channel(id).await?;
+    if removal == ChannelRemoval::Removed {
+        entries.record(JOURNALED_CHANNEL.deleted(id.to_string(), &ChannelField::ALL, &before));
+    }
+    Ok(removal)
 }
 
 /// Every channel, in the order they were created, whatever their names.

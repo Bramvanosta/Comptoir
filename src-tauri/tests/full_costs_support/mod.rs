@@ -10,7 +10,9 @@ use comptoir_example_data::{
 };
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
-use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
+use comptoir_journal::testing::{
+    FixedClock, IdsInOrder, InMemoryFailure, InMemoryJournal, InMemoryWriteUnit,
+};
 use comptoir_kernel::{
     Amount, Ratio, shown_amount, shown_by_reference_unit, shown_percentage, shown_quantity_value,
 };
@@ -156,6 +158,7 @@ pub fn venue_of_the_set() -> InMemoryVenueSettings {
         appliances: InMemoryAppliances::holding(&appliances),
         kwh_prices: InMemoryKwhPrices::holding(&prices),
         channels: InMemoryChannels::holding(&channels).selling(&sales),
+        ..InMemoryVenueSettings::default()
     }
 }
 
@@ -185,9 +188,11 @@ impl StationOfM2 {
             std::sync::Arc::new(IdsInOrder::default()),
             example_station(),
         );
+        // The stores read the journal of their unit, so a write of the venue can be undone.
+        let journal = InMemoryJournal::default();
         Self {
             contexts,
-            venue: InMemoryWriteUnit::new(venue, recorder),
+            venue: InMemoryWriteUnit::on(journal.clone(), venue.reading(journal), recorder),
         }
     }
 

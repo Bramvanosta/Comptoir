@@ -3,15 +3,18 @@
 //! share the body of the use cases of the settings of the work. Each write is journaled as
 //! `kwh-price` with its fields `date` and `amount`.
 
-use comptoir_journal::{Actor, WriteFailure, WriteUnit, journaled_ratio};
-use comptoir_kernel::{Amount, CalendarDay};
+use comptoir_journal::{
+    Actor, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit, journaled_ratio,
+};
+use comptoir_kernel::{Amount, CalendarDay, Refusal};
 use serde_json::Value;
 
 use super::kwh_price_ports::{KwhPriceReading, KwhPriceRepository};
 use super::work_setting_ports::DatedValueAddition;
 use super::work_settings::{
     JournaledSetting, ReadWorkSettingPorts, SettingStores, WorkSettingOnADay, WorkSettingPorts,
-    WorkSettingWithIdsPorts, Written, correct, on_a_day, remove, set,
+    WorkSettingWithIdsPorts, Written, correct, held_or_now, on_a_day, remove, set,
+    unreadable_value,
 };
 use crate::domain::kwh_price::{KwhPrice, KwhPriceId};
 use crate::domain::work_settings::{Dated, History, WorkSettingField};
@@ -31,6 +34,15 @@ impl JournaledSetting for KwhPrice {
             | WorkSettingField::HoursPerWeek
             | WorkSettingField::WeeksPerYear => Value::Null,
         }
+    }
+
+    fn read_back(
+        before: &ValuesBefore<'_>,
+        now: Option<&Self>,
+    ) -> Result<Self, Refusal<UndoOutcome>> {
+        let now = now.map(|now| now.amount().euros().clone());
+        let euros = held_or_now(before, "amount", |b| b.ratio("amount"), now)?;
+        Self::of(Amount::of_euros(euros)).map_err(unreadable_value)
     }
 }
 

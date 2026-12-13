@@ -354,22 +354,37 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        };
-        let after = match before.priced_at(price.clone()) {
-            Ok(Some(after)) => after,
-            Ok(None) => return Ok(Outcome::Commit(Ok(before))),
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !stores.replace_sale(&after).await? {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        }
-        let (id, fields) = (after.id().to_string(), [SaleField::Price]);
-        entries.record(JOURNALED_SALE.changed(id, &fields, &before, &after));
-        Ok(Outcome::Commit(Ok(after)))
+        price_with_its_entry(stores, entries, channel_id, product, price.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the price of a product on a channel and records it before and after, as
+/// `change_selling_price` does, through the stores of a unit.
+pub(super) async fn price_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    channel_id: ChannelId,
+    product: Product,
+    price: Amount,
+) -> Result<Outcome<Written<Sale>>, S::Error>
+where
+    S: SaleRepository,
+{
+    let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    };
+    let after = match before.priced_at(price) {
+        Ok(Some(after)) => after,
+        Ok(None) => return Ok(Outcome::Commit(Ok(before))),
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !stores.replace_sale(&after).await? {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    }
+    let (id, fields) = (after.id().to_string(), [SaleField::Price]);
+    entries.record(JOURNALED_SALE.changed(id, &fields, &before, &after));
+    Ok(Outcome::Commit(Ok(after)))
 }
 
 /// The product a person stops selling on a channel, and who stops it, as the change journal names
@@ -400,21 +415,35 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(sale) = stores.find_sale_for_change(channel_id, product).await? else {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        };
-        if !stores.remove_sale(sale.id()).await? {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        }
-        for packaging in sale.packaging() {
-            let (id, removed) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
-            entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
-        }
-        let id = sale.id().to_string();
-        entries.record_lead(JOURNALED_SALE.deleted(id, &SaleField::ALL, &sale));
-        Ok(Outcome::Commit(Ok(sale)))
+        stop_with_its_entries(stores, entries, channel_id, product).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Takes a product off a channel with its packaging there and records each removal, the sale as
+/// the lead, as `stop_selling` does, through the stores of a unit.
+pub(super) async fn stop_with_its_entries<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    channel_id: ChannelId,
+    product: Product,
+) -> Result<Outcome<Written<Sale>>, S::Error>
+where
+    S: SaleRepository,
+{
+    let Some(sale) = stores.find_sale_for_change(channel_id, product).await? else {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    };
+    if !stores.remove_sale(sale.id()).await? {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    }
+    for packaging in sale.packaging() {
+        let (id, removed) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
+        entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
+    }
+    let id = sale.id().to_string();
+    entries.record_lead(JOURNALED_SALE.deleted(id, &SaleField::ALL, &sale));
+    Ok(Outcome::Commit(Ok(sale)))
 }
 
 /// A product sold on a channel, as the channel lists it: the product as its context gives it,
@@ -543,7 +572,7 @@ where
         return Ok(Err(undo_refused(outcome, refused.message)));
     }
     let id = sale.id().to_string();
-    entries.record(JOURNALED_SALE.created(id, &SaleField::ALL, &sale));
+    entries.record_lead(JOURNALED_SALE.created(id, &SaleField::ALL, &sale));
     for packaging in sale.packaging() {
         let (id, added) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
         entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));

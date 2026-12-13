@@ -6,8 +6,8 @@ use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
 
 use crate::{
-    Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading, ChannelReplacement,
-    ChannelRepository, Sale,
+    Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading, ChannelRemoval,
+    ChannelReplacement, ChannelRepository, Sale,
 };
 
 /// The identifier of an example channel: `0x…0c00` plus `number`.
@@ -148,6 +148,17 @@ impl ChannelRepository for InMemoryChannels {
         }
         self.channels[position] = channel.clone();
         Ok(ChannelReplacement::Replaced)
+    }
+
+    async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, InMemoryFailure> {
+        let Some(position) = self.position_of(id) else {
+            return Ok(ChannelRemoval::UnknownChannel);
+        };
+        if self.sales.iter().any(|sale| sale.channel_id() == id) {
+            return Ok(ChannelRemoval::SellsAProduct);
+        }
+        self.channels.remove(position);
+        Ok(ChannelRemoval::Removed)
     }
 }
 

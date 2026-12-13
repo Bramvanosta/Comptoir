@@ -77,6 +77,20 @@ pub trait SaleRepository {
         product: Product,
     ) -> impl Future<Output = Result<Option<Sale>, Self::Error>>;
 
+    /// The sale that has the identifier, as `find_sale_for_change` reads it; none when no sale has
+    /// it.
+    fn find_sale_by_id_for_change(
+        &mut self,
+        id: SaleId,
+    ) -> impl Future<Output = Result<Option<Sale>, Self::Error>>;
+
+    /// The sale that has the packaging, kept from any other change until the unit ends; none when
+    /// no packaging has the identifier.
+    fn sale_of_packaging_for_change(
+        &mut self,
+        id: PackagingId,
+    ) -> impl Future<Output = Result<Option<SaleId>, Self::Error>>;
+
     /// The channels the product has a price on, as they are now, kept from any other change until
     /// the unit ends, each once, in no order that is promised: none when it is sold nowhere.
     /// Recipes and Purchasing ask it, through the app crate, before they delete the product or

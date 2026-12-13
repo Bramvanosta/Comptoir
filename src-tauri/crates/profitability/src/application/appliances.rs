@@ -1,5 +1,5 @@
 //! The use cases of the appliances of the venue: create an appliance, rename it, change its power
-//! and its utilisation, and read the appliances. No appliance is deleted in M2 (Q-1105). Each
+//! and its utilisation, and read the appliances. No person deletes an appliance yet (Q-1105, CPT-16.20): the undo of its creation removes it. Each
 //! write is journaled as `appliance` with its fields `name`, `power`, in kW, and `utilisation`,
 //! in percent, the two numbers in the exact wire form of a ratio.
 
@@ -10,7 +10,7 @@ use comptoir_kernel::{IdGenerator, Ratio, Refusal};
 use serde_json::{Value, json};
 
 use super::appliance_ports::{
-    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+    ApplianceAddition, ApplianceReading, ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
 };
 use crate::domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceDescription, ApplianceField,
@@ -241,28 +241,59 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_appliance_for_change(id).await? else {
-            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
-        };
-        let power = power.clone().unwrap_or_else(|| before.power().clone());
-        let utilisation = utilisation
-            .clone()
-            .unwrap_or_else(|| before.utilisation().clone());
-        let change = match before.with_power_and_utilisation(power, utilisation) {
-            Ok(change) => change,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if change.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(change.appliance)));
-        }
-        if !stores.replace_appliance(&change.appliance).await? {
-            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
-        }
-        let (fields, after) = (&change.changed_fields, &change.appliance);
-        entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));
-        Ok(Outcome::Commit(Ok(change.appliance)))
+        change_with_its_entry(stores, entries, id, power.clone(), utilisation.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the power and the utilisation of an appliance and records the fields that differ, as
+/// `change_appliance` does, through the stores of a unit.
+pub(super) async fn change_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ApplianceId,
+    power: Option<Ratio>,
+    utilisation: Option<Ratio>,
+) -> Result<Outcome<Written<Appliance>>, S::Error>
+where
+    S: ApplianceRepository,
+{
+    let Some(before) = stores.find_appliance_for_change(id).await? else {
+        return Ok(Outcome::Undo(Err(unknown_appliance(id))));
+    };
+    let power = power.unwrap_or_else(|| before.power().clone());
+    let utilisation = utilisation.unwrap_or_else(|| before.utilisation().clone());
+    let change = match before.with_power_and_utilisation(power, utilisation) {
+        Ok(change) => change,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if change.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(change.appliance)));
+    }
+    if !stores.replace_appliance(&change.appliance).await? {
+        return Ok(Outcome::Undo(Err(unknown_appliance(id))));
+    }
+    let (fields, after) = (&change.changed_fields, &change.appliance);
+    entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));
+    Ok(Outcome::Commit(Ok(change.appliance)))
+}
+
+/// Removes an appliance and records its deletion with the value every field had, through the
+/// stores of a unit: the undo of its creation (CPT-16.8), no person deleting an appliance yet
+/// (Q-1105, CPT-16.20). Gives what the stores answered, the entry recorded only once removed.
+pub(super) async fn remove_with_its_entry<S: ApplianceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ApplianceId,
+) -> Result<ApplianceRemoval, S::Error> {
+    let Some(before) = stores.find_appliance_for_change(id).await? else {
+        return Ok(ApplianceRemoval::UnknownAppliance);
+    };
+    let removal = stores.remove_appliance(id).await?;
+    if removal == ApplianceRemoval::Removed {
+        entries.record(JOURNALED_APPLIANCE.deleted(id.to_string(), &APPLIANCE_FIELDS, &before));
+    }
+    Ok(removal)
 }
 
 /// Every appliance of the venue, in the order of their names in French.

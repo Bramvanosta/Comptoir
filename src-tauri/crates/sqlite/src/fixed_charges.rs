@@ -191,6 +191,21 @@ impl FixedChargeRepository for SqliteStores {
         find_by_id(self.connection(), id).await
     }
 
+    async fn charge_of_amount_for_change(
+        &mut self,
+        id: FixedChargeAmountId,
+    ) -> Result<Option<FixedChargeId>, sqlx::Error> {
+        let row: Option<(String,)> =
+            sqlx::query_as("SELECT charge_id FROM fixed_charge_amount WHERE id = ?")
+                .bind(id.to_string())
+                .fetch_optional(self.connection())
+                .await?;
+        row.map(|(charge,)| {
+            column_id_of("fixed_charge_amount", "charge_id", &charge).map(FixedChargeId::from)
+        })
+        .transpose()
+    }
+
     /// A name already used, whatever its accents and case, is answered by the unique constraint
     /// on the folded name as a value, the statement doing nothing (`ON CONFLICT (folded_name) DO
     /// NOTHING`), so the unit goes on; the amounts are kept after their charge.

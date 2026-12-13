@@ -138,6 +138,24 @@ impl SaleRepository for InMemoryChannels {
             .cloned())
     }
 
+    async fn find_sale_by_id_for_change(
+        &mut self,
+        id: SaleId,
+    ) -> Result<Option<Sale>, InMemoryFailure> {
+        Ok(self.sales.iter().find(|sale| sale.id() == id).cloned())
+    }
+
+    async fn sale_of_packaging_for_change(
+        &mut self,
+        id: PackagingId,
+    ) -> Result<Option<SaleId>, InMemoryFailure> {
+        let holding = self
+            .sales
+            .iter()
+            .find(|sale| sale.packaging().iter().any(|packaging| packaging.id == id));
+        Ok(holding.map(Sale::id))
+    }
+
     async fn channels_selling_for_change(
         &mut self,
         product: Product,

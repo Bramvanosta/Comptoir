@@ -78,7 +78,7 @@ mod domain;
 pub mod testing;
 
 pub use application::appliance_ports::{
-    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+    ApplianceAddition, ApplianceReading, ApplianceRemoval, ApplianceRenaming, ApplianceRepository,
 };
 pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
@@ -90,7 +90,7 @@ pub use application::channel_full_costs::{
     read_full_costs_on_channel, read_full_costs_to_sell_on,
 };
 pub use application::channel_ports::{
-    ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
+    ChannelAddition, ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository,
 };
 pub use application::channels::{
     CHANNEL_OBJECT_KIND, ChangeChannelRequest, ChannelPorts, ChannelWithIdsPorts,
@@ -145,6 +145,10 @@ pub use application::sales::{
 pub use application::undo_deletion::{
     DeletedProfitabilityObject, UndoProfitabilityDeletionPorts, UndoProfitabilityDeletionRequest,
     undo_profitability_deletion,
+};
+pub use application::undo_write::{
+    UndoProfitabilityWriteOutcome, UndoProfitabilityWritePorts, UndoProfitabilityWriteRequest,
+    undo_profitability_write,
 };
 pub use application::vat_rates::{
     RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,

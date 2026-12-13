@@ -1,7 +1,8 @@
 //! The appliance of a step on SQLite (CPT-11.5): the contract suite of the appliance of a step
 //! (`comptoir_recipes::testing::contract`), each case on a database of its own, gives the answers,
 //! refusals and entries it gives in memory (AC5); then what holds on SQLite alone: what the table
-//! refuses of the appliance of a step, and a database of M1 whose steps name their appliances,
+//! refuses of the appliance of a step, an appliance a step uses kept when removed (CPT-16.8), and a
+//! database of M1 whose steps name their appliances,
 //! migrated, every step keeping its name without an appliance. The appliances, recipes and times
 //! are examples of a fictional tea room.
 
@@ -22,8 +23,13 @@ use std::sync::Arc;
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder};
+use comptoir_journal::{
+    Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteUnit,
+};
+use comptoir_profitability::{ApplianceId, ApplianceRemoval, ApplianceRepository};
 use comptoir_recipes::{ApplianceOfAStep, RecipeId, RecipeReading};
-use comptoir_sqlite::{MIGRATIONS, SqliteWriteUnit};
+use comptoir_sqlite::{MIGRATIONS, SqliteStores, SqliteWriteUnit};
+use serde_json::json;
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use support::{Sqlite, sqlite};
@@ -120,6 +126,51 @@ async fn the_table_refuses_an_appliance_with_a_name_without_its_time_or_that_no_
         .await
         .expect("the count");
     assert_eq!(count, 2);
+}
+
+/// CPT-16.8: an appliance a step uses is not removed, said as a value, and is kept; once the step
+/// no longer uses it, it is removed.
+#[tokio::test]
+async fn an_appliance_a_step_uses_is_kept_and_said_so_and_removed_once_none_does() {
+    let harness = with_a_tart_and_an_oven().await;
+    let pool = harness.database.pool();
+    insert_step(pool, (1, None, Some(OVEN), Some(25)))
+        .await
+        .expect("a step of the oven");
+    let oven = ApplianceId::from(Uuid::parse_str(OVEN).expect("an identifier"));
+    let remove = async || {
+        let work = async |stores: &mut SqliteStores, entries: &mut Entries| {
+            let removal = stores.remove_appliance(oven).await?;
+            // A unit keeps no write without an entry.
+            entries.record(ObjectChange {
+                object_kind: "appliance".to_string(),
+                object_id: OVEN.to_string(),
+                action: ChangeAction::Changed,
+                fields: vec![FieldChange::changed("example", json!(0), json!(1))],
+            });
+            Ok(Outcome::Commit(removal))
+        };
+        harness
+            .unit
+            .run(&Actor::Person, work)
+            .await
+            .expect("the unit")
+    };
+
+    assert_eq!(remove().await, ApplianceRemoval::UsedByAStep);
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM appliance")
+        .fetch_one(pool)
+        .await
+        .expect("the count");
+    assert_eq!(kept, 1);
+
+    sqlx::query(
+        "UPDATE recipe_step SET appliance_id = NULL, appliance = 'Four', appliance_time = 25",
+    )
+    .execute(pool)
+    .await
+    .expect("the step without the oven");
+    assert_eq!(remove().await, ApplianceRemoval::Removed);
 }
 
 /// CPT-11.5 AC5: a database at the migrations of M1 and of the appliances (up to 0024), whose steps

@@ -17,13 +17,13 @@ use super::{SalesHarness, recorder};
 use crate::testing::{a_channel, a_channel_id, a_packaging_id, a_sale, a_sale_id};
 use crate::{
     AddPackagingPorts, AddPackagingRequest, ArticleId, ArticleToSell, ArticleTypeToSell,
-    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelId,
-    ChannelRepository, Packaging, PackagingAddition, Product, ProductToSell, ProductsToSell,
-    RecipeId, RecipeToSell, RemovePackagingRequest, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND,
-    Sale, SaleAddition, SaleOutcome, SalePorts, SaleReading, SaleRepository, SellProductPorts,
-    SellProductRequest, SetProductVatRateRequest, StopSellingRequest, add_packaging,
-    change_packaging_quantity, change_selling_price, remove_packaging, sell_product,
-    set_product_vat_rate, stop_selling,
+    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelId, ChannelReading,
+    ChannelRemoval, ChannelRepository, Packaging, PackagingAddition, Product, ProductToSell,
+    ProductsToSell, RecipeId, RecipeToSell, RemovePackagingRequest, SALE_OBJECT_KIND,
+    SALE_PACKAGING_OBJECT_KIND, Sale, SaleAddition, SaleOutcome, SalePorts, SaleReading,
+    SaleRepository, SellProductPorts, SellProductRequest, SetProductVatRateRequest,
+    StopSellingRequest, add_packaging, change_packaging_quantity, change_selling_price,
+    remove_packaging, sell_product, set_product_vat_rate, stop_selling,
 };
 
 type Written<T> = Result<T, Refusal<SaleOutcome>>;
@@ -600,6 +600,79 @@ pub async fn removes_a_sale_with_its_packaging_and_says_when_none_has_its_identi
     );
 }
 
+/// A sale is read inside a unit by its identifier with its packaging, and the sale of a packaging
+/// by the packaging's identifier; none for an identifier none has (CPT-16.8).
+pub async fn reads_a_sale_and_the_sale_of_a_packaging_by_their_identifiers_inside_a_unit<
+    H: SalesHarness,
+>() {
+    let harness = harness::<H>().await;
+    the_three_sales(&harness).await;
+
+    let read = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.find_sale_by_id_for_change(a_sale_id(2)).await?,
+            stores.find_sale_by_id_for_change(a_sale_id(9)).await?,
+            stores
+                .sale_of_packaging_for_change(a_packaging_id(1))
+                .await?,
+            stores
+                .sale_of_packaging_for_change(a_packaging_id(9))
+                .await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(
+        read,
+        (
+            Some(the_tart_on_the_market()),
+            None,
+            Some(a_sale_id(2)),
+            None
+        )
+    );
+}
+
+/// A channel is removed while no product is sold on it, the others kept in their order; one that
+/// sells is kept and says so, and one none has says so (CPT-16.8).
+pub async fn removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none_has_its_identifier<
+    H: SalesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let event = a_channel()
+        .with_id(a_channel_id(3))
+        .named("Événement")
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_channel(&event).await
+    })
+    .await;
+    the_three_sales(&harness).await;
+
+    let answers = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.remove_channel(a_channel_id(3)).await?,
+            stores.remove_channel(market()).await?,
+            stores.remove_channel(a_channel_id(9)).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(
+        answers,
+        (
+            ChannelRemoval::Removed,
+            ChannelRemoval::SellsAProduct,
+            ChannelRemoval::UnknownChannel
+        )
+    );
+    let listed = harness.unit().list_channels().await;
+    let listed = listed.unwrap_or_else(|e| panic!("the channels: {e}"));
+    let kept: Vec<ChannelId> = listed.iter().map(Channel::id).collect();
+    assert_eq!(kept, [tea_room(), market()]);
+    assert_eq!(on(&harness, market()).await.len(), 2);
+}
+
 /// A packaging is kept after those of its sale, even after one was removed, unless its article
 /// packs the sale already, answered as a value; a sale none has says so.
 pub async fn adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier<
@@ -1024,6 +1097,8 @@ macro_rules! sales_contract {
             refuses_a_second_sale_of_a_product_on_a_channel_and_keeps_the_first,
             replaces_the_price_and_the_rate_of_a_sale_never_its_packaging_and_says_when_none_has_its_identifier,
             removes_a_sale_with_its_packaging_and_says_when_none_has_its_identifier,
+            reads_a_sale_and_the_sale_of_a_packaging_by_their_identifiers_inside_a_unit,
+            removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none_has_its_identifier,
             adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier,
             replaces_the_quantity_of_a_packaging_in_its_place_and_removes_one_keeping_the_others_in_their_order,
             keeps_neither_a_sale_nor_its_packaging_nor_an_entry_when_the_work_fails_after_them,

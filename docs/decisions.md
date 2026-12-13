@@ -823,6 +823,18 @@ Claude's calls, 2026-12-13, for CPT-16.7; Bram can reverse each.
 - A write that points components at another article (a merge) or holds an object of another context, the sales of a copy among them, is refused `across_contexts` until CPT-16.18.
 - An undo that would record no entry is refused `nothing_to_undo`, in every context (`unless_it_wrote_nothing`, Purchasing included): what the write did is gone or as it was already, so there is nothing left to undo, which is what that reason says of a deletion already undone; a new reason would tell the person nothing more. A later write that the rule of `changed_since` does not name stays possible, and an undo that writes nothing never says it undid.
 
+### The undo of a write in Profitability
+
+Claude's calls, 2026-12-13, for CPT-16.8; Bram can reverse each.
+
+- A later write that adds an amount to a charge the write created, a packaging to a sale it made, a product sold on a channel it created, or a step that uses an appliance it created, is a later change of that write (`changed_since`): their entries name the charge, the sale, the channel or the appliance as their owner (`chargeId`, `saleId`, `channelId`, `applianceId`). Undoing the creation would otherwise delete them with it, or fail on them.
+- A channel or an appliance created is undone by its removal, which no screen and no operation offers otherwise until CPT-16.20 (Q-1105): the stores remove it only while no product is sold on it, or no step uses it, refused otherwise (`ChannelSells`, `ApplianceInUse`). The undo of that undo brings it back under its identifier.
+- A charge created with its first amount is undone by the deletion of the charge, one write led by the charge; a sale made by stopping it, led by the sale; a dated value set by its removal; an amount or a packaging added by its removal, refused as those removals are (a charge left without an amount).
+- What a write changed goes back through the use case of its change, refused as that change is: a name taken (`name_taken`), a charge left without an amount, a value out of bounds. A dated value goes back on its own date under its identifier, never moved to another date nor merged with one; a dated value or an amount removed comes back on its date, refused as `place_taken` when that date has one since, and a packaging removed after those its sale has, refused as `place_taken` when its article packs the sale since and as `gone` when the sale is gone.
+- The first name of the venue does not undo: a venue keeps a name once it is given, as the change of the venue asks. Its later names undo.
+- What a write deleted comes back last, in the order the write recorded it, after what it created was deleted and what it changed changed back; an amount or a packaging deleted with its charge or its sale comes back with it, led by the charge or the sale, as the undo of a deletion brings them back.
+- `undo_profitability_deletion` gains the removals of an amount, of a dated value and of a packaging, so the banner of each removal can undo it once the commands carry them (CPT-16.9).
+
 ### A day typed in French
 
 Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.
