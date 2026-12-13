@@ -1,0 +1,218 @@
+//! The operations of the undo of a write (CPT-16.9), `read_write_to_undo_inner` and
+//! `undo_write_inner`, on the example data set on SQLite, composed as the application composes
+//! them: a write read to undo, with what its undo brings back, said, and the recipes whose cost it
+//! changes, then undone. The words are those of the mockups `Activite-annuler`, `Activite-annule`
+//! and `Activite-plus-annulable`. Examples of a fictional pastry shop.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod undo_support;
+
+use comptoir_lib::contract::{
+    ErrorDto, JournalAction, JournalSaid, ShownValueOfAWrite, UndoReason, WriteNotUndone,
+};
+use undo_support::UndoOnSqlite;
+
+/// A figure as the core writes it, its euro after a no-break space.
+fn euros(figure: &str) -> String {
+    format!("{figure}\u{A0}\u{20AC}")
+}
+
+/// CPT-16.9 AC1: the assistant's price of the butter read to undo, the sentence of the sheet, the
+/// price before and after it, and the six recipes that hold the butter with their cost per unit
+/// now and after, as the reads of the full cost answer them.
+#[tokio::test]
+async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_changes() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+    let entries_before = set.database.recorded().await.len();
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(read.write, write.to_string());
+    assert_eq!(read.not_undone, None);
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix de {} du 30 nov. est retir\u{E9} : {} redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                euros("9,70"),
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    let [price] = read.objects.as_slice() else {
+        panic!("one object: {:?}", read.objects);
+    };
+    assert_eq!(
+        (price.said, price.action, price.names_shown.article.as_str()),
+        (
+            JournalSaid::PurchasePrice,
+            JournalAction::Created,
+            "Beurre doux 82 %"
+        )
+    );
+    assert_eq!(price.names_shown.supplier, "Laiterie exemple");
+    assert_eq!(
+        price.values,
+        vec![ShownValueOfAWrite {
+            label: "Prix".to_string(),
+            before: Some(euros("9,40")),
+            after: Some(euros("9,70")),
+        }]
+    );
+    assert_eq!(read.recipes_shown, "6 recettes");
+    let mut names: Vec<&str> = read
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        vec![
+            "Cookie chocolat noisette",
+            "Cr\u{E8}me citron",
+            "Financier noisette",
+            "Paris-brest individuel",
+            "P\u{E2}te sucr\u{E9}e",
+            "Tartelette citron meringu\u{E9}e",
+        ]
+    );
+    let tart = read
+        .recipes
+        .iter()
+        .find(|recipe| recipe.name == "Tartelette citron meringu\u{E9}e")
+        .expect("the tart");
+    assert_eq!(tart.after.as_deref(), Some(euros("3,74").as_str()));
+    assert_eq!(tart.detail.as_deref(), Some("par pi\u{E8}ce"));
+    // As the reads of the full cost answer them: the last change of the butter's price is the
+    // assistant's, its costs before it those after the undo, its costs now those now.
+    let last = set.the_butters_last_change().await.expect("a last change");
+    for recipe in &read.recipes {
+        let changed = last
+            .recipes
+            .iter()
+            .find(|changed| changed.recipe_id == recipe.recipe_id)
+            .unwrap_or_else(|| panic!("{} changed by the price", recipe.name));
+        assert_eq!(
+            (recipe.now.as_deref(), recipe.after.as_deref()),
+            (Some(changed.after.as_str()), Some(changed.before.as_str())),
+            "{}",
+            recipe.name
+        );
+    }
+    // Nothing is kept.
+    assert_eq!(set.database.recorded().await.len(), entries_before);
+}
+
+/// CPT-16.9 AC2: the write undone, the latest change of the journal is the undo, by this
+/// station, of a change of Beurre doux 82 %, and the assistant's change is marked undone by it.
+#[tokio::test]
+async fn cpt_16_9_ac2_the_write_undone_and_what_the_journal_says_of_it() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+
+    set.undone(write).await.expect("the write undone");
+
+    let changes = set.changes().await;
+    let (undo, undone) = (&changes[0], &changes[1]);
+    assert_eq!(
+        serde_json::to_value(&undo.actor).expect("the actor")["nameShown"],
+        "Ce poste"
+    );
+    assert_eq!(undo.undoes.as_deref(), Some(write.to_string().as_str()));
+    assert_eq!(undo.names_shown.article, "Beurre doux 82 %");
+    assert_eq!(undo.undone_by, None);
+    assert_eq!(undone.write, write.to_string());
+    assert_eq!(undone.undone_by.as_deref(), Some(undo.write.as_str()));
+    assert_eq!(
+        serde_json::to_value(&undone.actor).expect("the actor")["nameShown"],
+        "Assistant exemple"
+    );
+    // The butter's current price is 9,40 € again: the tart costs 3,74 € a piece.
+    let again = set.read_to_undo(write).await.expect("the write read again");
+    assert_eq!(
+        again.not_undone.map(|not| not.reason),
+        Some(UndoReason::NothingToUndo)
+    );
+    assert_eq!(again.said, None);
+}
+
+/// CPT-16.9 AC3: the tart's Crème citron changed twice, the first change does not undo and says
+/// at what time the second changed it.
+#[tokio::test]
+async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
+    let set = UndoOnSqlite::new().await;
+    let first = set.creme_citron_of_the_tart_at("650").await;
+    set.creme_citron_of_the_tart_at("700").await;
+    let second_time = set.changes().await[0].time.clone();
+
+    let read = set.read_to_undo(first).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::ChangedSince);
+    assert_eq!(
+        not_undone.said,
+        format!(
+            "Cr\u{E8}me citron a chang\u{E9} depuis, \u{E0} {second_time}. Annule d'abord ce changement-l\u{E0}."
+        )
+    );
+    assert_eq!(read.said, None);
+    let [component] = read.objects.as_slice() else {
+        panic!("one object: {:?}", read.objects);
+    };
+    assert_eq!(component.names_shown.component, "Cr\u{E8}me citron");
+    assert_eq!(component.values.len(), 1, "{:?}", component.values);
+    assert_eq!(
+        (
+            component.values[0].before.as_deref(),
+            component.values[0].after.as_deref()
+        ),
+        (Some("600 g"), Some("650 g"))
+    );
+    // Its recipes, reached without a figure: the tart, which no recipe holds.
+    assert_eq!(read.recipes_shown, "1 recette");
+    assert_eq!(read.recipes[0].name, "Tartelette citron meringu\u{E9}e");
+    assert_eq!(read.recipes[0].now, None);
+    // Undone, it is refused with the same reason.
+    let refused = set.undone(first).await.expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            ErrorDto::WriteNotUndone {
+                data: WriteNotUndone {
+                    reason: UndoReason::ChangedSince
+                },
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
+/// A write no journal holds is refused, `nothing_to_undo`.
+#[tokio::test]
+async fn an_unknown_write_is_refused() {
+    let set = UndoOnSqlite::new().await;
+
+    let refused = set
+        .read_to_undo(uuid::Uuid::nil())
+        .await
+        .expect_err("refused");
+
+    assert!(
+        matches!(
+            refused,
+            ErrorDto::WriteNotUndone {
+                data: WriteNotUndone {
+                    reason: UndoReason::NothingToUndo
+                },
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}

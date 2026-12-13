@@ -9,8 +9,9 @@
 //! context reads the store of another: they meet here, through the ports the app crate gives them.
 
 use comptoir_journal::{
-    Actor, ChangeEntry, Entries, Outcome, OwnedBy, UndoOutcome, UnitOfADeletion, WriteFailure,
-    WriteId, WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
+    Actor, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome, UnitOfADeletion,
+    WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo, undo_refused,
+    unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
@@ -18,7 +19,8 @@ use comptoir_profitability::{
     undo_profitability_entries,
 };
 use comptoir_purchasing::{
-    PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome, undo_purchasing_entries,
+    DeletedPurchasingObject, PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome,
+    undo_purchasing_deletion_entries, undo_purchasing_entries,
 };
 use comptoir_recipes::{
     COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome,
@@ -119,6 +121,54 @@ pub async fn undo_write(
     let work = async |stores: &mut SqliteStores, entries: &mut Entries| {
         let done = undone_across(stores, entries, &actor, write).await?;
         Ok(unless_it_wrote_nothing(entries, done, refused))
+    };
+    unit.run(&actor, work).await
+}
+
+/// Whether a write undoes, and else why, read by undoing it in a unit that keeps nothing
+/// (CPT-16.9): what `undo_write` would answer, the refusal of each context by its own rules
+/// included, the journal and the stores left as they were.
+pub async fn whether_it_undoes(
+    unit: &SqliteWriteUnit,
+    request: UndoWriteRequest,
+) -> Result<Undone, WriteFailure<<SqliteWriteUnit as WriteUnit>::Error>> {
+    let UndoWriteRequest { write, actor } = request;
+    let work = async |stores: &mut SqliteStores, entries: &mut Entries| {
+        let done = undone_across(stores, entries, &actor, write).await?;
+        let (Outcome::Commit(done) | Outcome::Undo(done)) =
+            unless_it_wrote_nothing(entries, done, refused);
+        Ok(Outcome::Undo(done))
+    };
+    unit.run(&actor, work).await
+}
+
+/// Undoes the deletion of an object of Purchasing from its banner, in one unit: what its deletion
+/// removed comes back (`undo_purchasing_deletion`), unless the write that deleted it did more than
+/// delete it with what it carries, a merge, a variant deleted beside a change of the others, an
+/// offer removed beside a change of another; that whole write is then undone, as `undo_write`
+/// undoes it, across the contexts it holds, so that the journal never tells a write undone that
+/// is undone in part (CPT-16.9).
+pub async fn undo_purchasing_deletion(
+    unit: &SqliteWriteUnit,
+    object: DeletedPurchasingObject,
+    actor: Actor,
+) -> Result<Undone, WriteFailure<<SqliteWriteUnit as WriteUnit>::Error>> {
+    let work = async |stores: &mut SqliteStores, entries: &mut Entries| {
+        let (kind, id) = object.journaled();
+        let Some(deletion) = stores.unit_of_the_deletion_of(kind, &id).await? else {
+            return Ok(undone_with(nothing_to_undo(kind, &id)));
+        };
+        let holds_more = !deletion.entries().iter().all(|entry| object.holds(entry));
+        if deletion.deletion_of(kind, &id).is_some() && holds_more {
+            let done = undone_across(stores, entries, &actor, deletion.write()).await?;
+            return Ok(unless_it_wrote_nothing(entries, done, refused));
+        }
+        Ok(
+            match undo_purchasing_deletion_entries(stores, entries, object).await? {
+                Outcome::Commit(done) => Outcome::Commit(done.map_err(refused)),
+                Outcome::Undo(done) => Outcome::Undo(done.map_err(refused)),
+            },
+        )
     };
     unit.run(&actor, work).await
 }

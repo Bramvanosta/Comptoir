@@ -105,6 +105,7 @@ pub use application::offer_ports::{
     in_the_order_shown,
 };
 pub use application::offer_writes::OFFER_OBJECT_KIND;
+pub use application::prices_undone::{OfferPricesUndone, read_prices_undone};
 pub use application::purchase_price_ports::{
     EveryPurchasePrice, PurchasePriceAddition, PurchasePriceFault, PurchasePriceReading,
     PurchasePriceRepository,
@@ -149,7 +150,7 @@ pub use application::supplier_ports::{
 pub use application::supplier_writes::SUPPLIER_OBJECT_KIND;
 pub use application::undo_deletion::{
     DeletedPurchasingObject, UndoPurchasingDeletionPorts, UndoPurchasingDeletionRequest,
-    undo_purchasing_deletion,
+    undo_purchasing_deletion, undo_with_its_entries as undo_purchasing_deletion_entries,
 };
 pub use application::undo_write::{
     PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome, UndoPurchasingWritePorts,

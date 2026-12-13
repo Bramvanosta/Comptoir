@@ -40,6 +40,7 @@ mod station_preferences;
 mod steps;
 mod supplier_report;
 mod suppliers;
+mod undo;
 mod updates;
 mod variants;
 mod venue;
@@ -80,7 +81,7 @@ pub use costs::{
     PricedIngredientLine, PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts,
     ShareOfALine,
 };
-pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason};
+pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason, WriteNotUndone};
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exact::{
     ExactAppliance, ExactAppliances, ExactChannel, ExactChannelOfAProduct, ExactDatedAmount,
@@ -168,6 +169,9 @@ pub use supplier_report::{
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
+};
+pub use undo::{
+    RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WriteNotUndoneShown,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
 pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};

@@ -1,0 +1,71 @@
+//! The wire types of the undo of a write (CPT-16.9): a write of the journal as the inspector of
+//! Activité shows it before it is undone, what its undo would bring back, and why it would not.
+
+use serde::Serialize;
+use specta::Type;
+
+use super::deletions::UndoReason;
+use super::journal::{JournalAction, JournalNamesShown, JournalSaid};
+
+/// A write of the journal read to undo, as the inspector and the sheet "Annuler ce changement ?"
+/// show it: its objects, each with its values before and after the write, whether it undoes and
+/// else why (`notUndone`), what its undo brings back, said whole (`said`: `Le prix de 9,70 € du
+/// 30 nov. est retiré : 9,40 € redevient le prix actuel de Beurre doux 82 %. 6 recettes changent
+/// de coût.`, `null` when it does not undo), and the recipes it changes, counted (`6 recettes`):
+/// for a write of purchase prices or of a preferred offer, those whose cost per unit changes, each
+/// with it now and after the undo; for any other, those its objects reach, named without a figure.
+/// Nothing is kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownWriteToUndo {
+    pub write: String,
+    pub objects: Vec<ShownObjectOfAWrite>,
+    pub not_undone: Option<WriteNotUndoneShown>,
+    pub said: Option<String>,
+    pub recipes_shown: String,
+    pub recipes: Vec<RecipeOfAnUndo>,
+}
+
+/// An object of a write, as the inspector shows it: which sentences of the catalog name its kind
+/// and what was done to it, the names they say, as the journal says them, and each value the write
+/// changed, before and after it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownObjectOfAWrite {
+    pub said: JournalSaid,
+    pub action: JournalAction,
+    pub names_shown: JournalNamesShown,
+    pub values: Vec<ShownValueOfAWrite>,
+}
+
+/// A value of an object, written, before and after the write: `prix`, `9,40 €`, `9,70 €`; `null`
+/// on the side where it has none (an object created has nothing before).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownValueOfAWrite {
+    pub label: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+/// Why a write does not undo, and the sentence that says it, written by the core:
+/// `Crème citron a changé depuis, à 15:02. Annule d'abord ce changement-là.`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteNotUndoneShown {
+    pub reason: UndoReason,
+    pub said: String,
+}
+
+/// A recipe an undo changes: its name, and, for a write of prices, the unit its cost is per
+/// (`par pièce`, `au moins, par pièce` when its cost misses something) with its cost per unit now
+/// (`3,75 €`) and after the undo (`3,74 €`); `null` for a recipe named without a figure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeOfAnUndo {
+    pub recipe_id: String,
+    pub name: String,
+    pub detail: Option<String>,
+    pub now: Option<String>,
+    pub after: Option<String>,
+}

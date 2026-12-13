@@ -1,0 +1,204 @@
+//! The undo of a write on SQLite (CPT-16.9), composed as the application composes it: the example
+//! data set loaded through the use cases of the three contexts, the venue made by the core, read
+//! on the set's today, Purchasing, Recipes, the venue settings and the journal of the person at
+//! the station, and Purchasing of an assistant, `Assistant exemple`, labour included. Examples of
+//! a fictional pastry shop.
+
+use std::sync::Arc;
+
+use comptoir_example_data::{component_id, example_data, offer_id, recipe_id};
+use comptoir_journal::Actor;
+use comptoir_kernel::TimeZone;
+use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
+use comptoir_lib::commands::{
+    UndoReadPorts, add_purchase_price_inner, change_component_inner, list_shown_changes_inner,
+    read_last_price_change_of_article_inner, read_write_to_undo_inner, undo_write_inner,
+};
+use comptoir_lib::contract::{
+    ErrorDto, Labour, ShownJournalChange, ShownPriceChange, ShownWriteToUndo,
+};
+use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::journal::Journal;
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
+};
+use comptoir_sqlite::test_database::TestDatabase;
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::support::{arguments, json_of};
+
+/// The name the assistant of the examples declares.
+pub const ASSISTANT: &str = "Assistant exemple";
+
+/// The example data set on a database of the test helper, with the contexts and the journal
+/// composed on it, and Purchasing of an assistant.
+pub struct UndoOnSqlite {
+    pub database: TestDatabase,
+    pub purchasing: Purchasing,
+    pub assistant: Purchasing,
+    pub recipes: Recipes,
+    pub venue: VenueSettings,
+    pub journal: Journal,
+}
+
+impl UndoOnSqlite {
+    pub async fn new() -> Self {
+        let database = TestDatabase::new().await;
+        let station = database
+            .database()
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        let set = example_data();
+        load_example_data(database.database(), station, &set)
+            .await
+            .expect("the set loaded");
+        let paris = TimeZone::parse("Europe/Paris").expect("an example zone");
+        venue_made_when_none(
+            database.database(),
+            station,
+            MADE_AT_THE_OPENING,
+            VenueMakingPorts {
+                clock: Arc::new(SystemClock),
+                ids: Arc::new(UuidV7Generator),
+                time_zone: &paris,
+            },
+        )
+        .await
+        .expect("the venue made");
+        let ShellTime {
+            clock,
+            station_time,
+        } = ShellTime::starting(Some(set.today), SystemClock, database.database())
+            .await
+            .expect("a noon");
+        let ids = || Arc::new(UuidV7Generator);
+        let purchasing = Purchasing::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            ids(),
+            Arc::clone(&station_time),
+        );
+        let assistant = Purchasing::on(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            ids(),
+            Arc::clone(&station_time),
+            Actor::Assistant {
+                name: ASSISTANT.to_string(),
+            },
+        );
+        let recipes = Recipes::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            ids(),
+        );
+        let venue = VenueSettings::of_the_person_at_the_station(
+            database.database(),
+            station,
+            clock,
+            ids(),
+            Arc::clone(&station_time),
+        );
+        let journal = Journal::on(database.database(), station, station_time);
+        Self {
+            database,
+            purchasing,
+            assistant,
+            recipes,
+            venue,
+            journal,
+        }
+    }
+
+    /// The identifier of the latest write of the journal.
+    pub async fn latest_write(&self) -> Uuid {
+        let recorded = self.database.recorded().await;
+        let latest = recorded.last().expect("an entry");
+        latest.entry.write().expect("a write").uuid()
+    }
+
+    /// The assistant adds a price of 9,70 € from 30 November 2026 to Beurre doux 82 % at Laiterie
+    /// exemple: the write.
+    pub async fn butter_at_9_70_by_the_assistant(&self) -> Uuid {
+        let addition = arguments(json!({ "date": "2026-11-30", "amount": "9,70" }));
+        add_purchase_price_inner(
+            &self.assistant.ports().await,
+            offer_id::BEURRE_LAITERIE,
+            addition,
+        )
+        .await
+        .expect("the price added");
+        self.latest_write().await
+    }
+
+    /// The person at the station changes the quantity of Crème citron in the tart: the write.
+    pub async fn creme_citron_of_the_tart_at(&self, grams: &str) -> Uuid {
+        let change = arguments(json!({ "quantity": { "value": grams, "unit": "gram" } }));
+        change_component_inner(
+            &self.recipes.ports(),
+            recipe_id::TARTELETTE,
+            component_id(5, 1),
+            change,
+        )
+        .await
+        .expect("the component changed");
+        self.latest_write().await
+    }
+
+    /// The write read to undo, as the command answers it.
+    pub async fn read_to_undo(&self, write: Uuid) -> Result<ShownWriteToUndo, ErrorDto> {
+        let journal = self.journal.ports().await?;
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = UndoReadPorts {
+            journal,
+            costs: FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue),
+            unit: purchasing.unit,
+            actor: purchasing.actor,
+            labour: Labour::Included,
+        };
+        read_write_to_undo_inner(&ports, write).await
+    }
+
+    /// The write undone by the person at the station, as the command undoes it.
+    pub async fn undone(&self, write: Uuid) -> Result<(), ErrorDto> {
+        let purchasing = self.purchasing.ports().await;
+        undo_write_inner(purchasing.unit, purchasing.actor, write).await
+    }
+
+    /// The last change of the butter's price, as Article-hausse reads it (CPT-15.9).
+    pub async fn the_butters_last_change(&self) -> Option<ShownPriceChange> {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        read_last_price_change_of_article_inner(
+            &ports,
+            comptoir_example_data::article_id::BEURRE,
+            Labour::Included,
+        )
+        .await
+        .expect("the last change")
+    }
+
+    /// The changes Activité shows, the latest first.
+    pub async fn changes(&self) -> Vec<ShownJournalChange> {
+        let ports = self.journal.ports().await.expect("the ports");
+        let page = list_shown_changes_inner(&ports, arguments(json!({})))
+            .await
+            .expect("the page");
+        page.days.into_iter().flat_map(|day| day.changes).collect()
+    }
+
+    /// The changes as JSON, for an assertion on their wire.
+    pub async fn changes_as_json(&self) -> Vec<serde_json::Value> {
+        self.changes().await.into_iter().map(json_of).collect()
+    }
+}

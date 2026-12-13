@@ -17,6 +17,16 @@ pub enum DeletedKind {
     FixedCharge,
     /// The sale of a product on a channel, which stopping selling it removed.
     Sale,
+    /// An amount of a fixed charge, removed alone.
+    FixedChargeAmount,
+    /// A dated value of the target hourly rate, removed alone.
+    TargetHourlyRate,
+    /// A dated value of the production hours, removed alone.
+    ProductionHours,
+    /// A dated value of the price of the kWh, removed alone.
+    KwhPrice,
+    /// A packaging of a product on a channel, removed alone.
+    Packaging,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.
@@ -27,9 +37,12 @@ pub struct DeletionToUndo {
     pub id: Uuid,
 }
 
-/// Why the undo of a deletion is refused: nothing to undo (it is back already), its name taken
-/// since, what it belongs to or names gone since, its place taken since, or an entry of the
-/// journal that does not hold what it needs.
+/// Why the undo of a deletion or of a write is refused: nothing to undo (it is back already, or
+/// undone already), its name taken since, what it belongs to or names gone since, its place taken
+/// since, an entry of the journal that does not hold what it needs, a later write that changed one
+/// of its objects (`changed_since`, undone first), a write of the system (`not_undoable`), or the
+/// rules of what it would write back, which what changed since no longer meets
+/// (`refused_since`): an article used since, a recipe sold since.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum UndoReason {
@@ -38,11 +51,21 @@ pub enum UndoReason {
     Gone,
     PlaceTaken,
     Unreadable,
+    ChangedSince,
+    NotUndoable,
+    RefusedSince,
 }
 
 /// The reason of a refused undo, which the screen says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletionNotUndone {
+    pub reason: UndoReason,
+}
+
+/// The reason of a refused undo of a write, which the screen says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteNotUndone {
     pub reason: UndoReason,
 }
