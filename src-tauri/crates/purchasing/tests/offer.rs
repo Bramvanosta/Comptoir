@@ -910,8 +910,26 @@ fn refuses_to_take_back_an_offer_that_leaves_an_article_without_a_preferred_offe
     };
 
     assert_eq!(
-        outcome(&[second().build()]),
-        Err(OfferMoveOutcome::PreferredOfferWithOthers)
+        ArticleOffers::taken_back(&articles(), &[second().build()]),
+        Err(Refusal {
+            outcome: OfferMoveOutcome::PreferredOfferWithOthers,
+            message: "the article would hold offers and no preferred one: its offers changed since, choose its preferred offer first".to_string(),
+        })
+    );
+    let two_preferred = [
+        (an_article().build(), here_now()),
+        (
+            the_other_article(),
+            ArticleOffers::of(vec![
+                second().of_article(other_article_id()).build(),
+                third().of_article(other_article_id()).preferred().build(),
+            ]),
+        ),
+    ];
+    assert_eq!(
+        ArticleOffers::taken_back(&two_preferred, &[second().preferred().build()])
+            .map_err(|refusal| refusal.message),
+        Err("the article would hold 2 preferred offers: its offers changed since, choose its preferred offer first".to_string())
     );
     let in_pieces = third().packed_by(Quantity::of(6, Unit::Piece)).build();
     let only_third = [

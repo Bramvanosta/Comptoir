@@ -1156,11 +1156,17 @@ impl ArticleOffers {
     /// preferred offer, each variant with offers exactly one of its own, and the preferred offer of
     /// the article is the preferred offer of its variant.
     fn refusal_of_their_preferences(&self) -> Result<(), Refusal<OfferMoveOutcome>> {
-        let preferences_changed = || {
-            refused(
-                OfferMoveOutcome::PreferredOfferWithOthers,
-                "the offers would not keep one preferred offer: the preferred offers of the article changed since",
-            )
+        let preferences = |of: &str, preferred: usize| {
+            let message = if preferred == 0 {
+                format!(
+                    "the {of} would hold offers and no preferred one: its offers changed since, choose its preferred offer first"
+                )
+            } else {
+                format!(
+                    "the {of} would hold {preferred} preferred offers: its offers changed since, choose its preferred offer first"
+                )
+            };
+            refused(OfferMoveOutcome::PreferredOfferWithOthers, message)
         };
         let preferred = self
             .offers
@@ -1168,7 +1174,7 @@ impl ArticleOffers {
             .filter(|offer| offer.is_preferred)
             .count();
         if !self.offers.is_empty() && preferred != 1 {
-            return Err(preferences_changed());
+            return Err(preferences("article", preferred));
         }
         for variant in &self.variants {
             let of_the_variant: Vec<&Offer> = self.offers_of_variant(variant.id()).collect();
@@ -1177,14 +1183,17 @@ impl ArticleOffers {
                 .filter(|offer| offer.is_preferred_in_variant())
                 .count();
             if !of_the_variant.is_empty() && preferred != 1 {
-                return Err(preferences_changed());
+                return Err(preferences("variant", preferred));
             }
         }
         let of_the_article = self.offers.iter().find(|offer| offer.is_preferred);
         if of_the_article
             .is_some_and(|offer| offer.variant_id().is_some() && !offer.is_preferred_in_variant())
         {
-            return Err(preferences_changed());
+            return Err(refused(
+                OfferMoveOutcome::PreferredOfferWithOthers,
+                "the preferred offer of the article would not be the preferred offer of its variant: its offers changed since, choose its preferred offer first",
+            ));
         }
         Ok(())
     }
