@@ -409,6 +409,55 @@ async fn cpt_13_7_ac4_the_file_holds_the_channels_the_sales_and_their_packaging(
     file.close().await.expect("the file closes");
 }
 
+/// CPT-16.6 AC5: the entries of the change journal travel in the export with their write and the
+/// write they undo, those written before writes were kept holding none, each row of the journal
+/// in the file as it is in the database.
+#[tokio::test]
+async fn cpt_16_6_ac5_the_file_holds_each_entry_with_its_write_and_what_it_undoes() {
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    let writes = support::entries_before_and_after_writes_were_kept(&database).await;
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-13.comptoir");
+    let dialogs = DialogsStandIn::answering(Some(destination.clone()));
+
+    chosen_in_the_menu(&database, &dialogs).await;
+
+    assert_eq!(
+        dialogs.said(),
+        [ExportSaid::Done {
+            destination: destination.clone()
+        }]
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&destination)
+        .read_only(true);
+    let mut file = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the file opens");
+    let statement = "SELECT * FROM change_entry ORDER BY recording_number";
+    let in_the_file = rows_of(&mut file, statement).await;
+    let mut in_the_database = database.pool().acquire().await.expect("a connection");
+    let in_the_database = rows_of(&mut in_the_database, statement).await;
+    assert_eq!(in_the_file, in_the_database);
+    let in_the_file = rows_of(
+        &mut file,
+        "SELECT id, write_id, undoes_write_id FROM change_entry ORDER BY recording_number",
+    )
+    .await;
+    let kept: Vec<Vec<Option<String>>> = writes
+        .into_iter()
+        .map(|(id, write, undoes)| vec![Some(id), write, undoes])
+        .collect();
+    assert_eq!(in_the_file, kept);
+    assert!(kept[0][1].is_none() && kept[2][1].is_some() && kept[3][2].is_some());
+    file.close().await.expect("the file closes");
+}
+
 /// Every row a statement reads, each column read as its text.
 async fn rows_of(connection: &mut SqliteConnection, statement: &str) -> Vec<Vec<Option<String>>> {
     use sqlx::Row;
