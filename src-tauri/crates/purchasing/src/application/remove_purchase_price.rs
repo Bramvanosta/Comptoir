@@ -52,7 +52,7 @@ where
 }
 
 /// The work of the unit: reads the price for a change, and removes it with its entry.
-async fn remove_with_its_entry<S, E>(
+pub(super) async fn remove_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     id: PurchasePriceId,

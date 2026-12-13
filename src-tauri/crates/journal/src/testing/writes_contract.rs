@@ -12,8 +12,10 @@ use super::change_entry_builder::{ChangeEntryBuilder, a_change_entry};
 use super::contract::time;
 use crate::application::write_reading::WriteReading;
 use crate::domain::actor::Actor;
-use crate::domain::change_entry::ChangeEntry;
+use crate::domain::change_entry::{ChangeEntry, FieldChange};
+use crate::domain::undo::UndoOutcome;
 use crate::domain::write::{JournalWrite, WriteId};
+use crate::domain::write_to_undo::{OwnedBy, WriteToUndo};
 
 /// What the contract needs of an adapter of the reading of a write.
 // Test support only, awaited where it is called: no bound on its futures is needed.
@@ -25,6 +27,10 @@ pub trait JournalWritesHarness: Sized {
     /// number above those before it.
     async fn holding(entries: Vec<ChangeEntry>) -> Self;
     fn reading(&self) -> &Self::Reading;
+
+    /// The write to undo of this identifier, read inside a write unit of the journal
+    /// (`WriteToUndoReading`), or a panic.
+    async fn write_to_undo(&self, write: WriteId, owned: &[OwnedBy]) -> Option<WriteToUndo>;
 }
 
 /// The identifier of an example entry: `00000000-0000-4000-8000-0000000000c3` is `entry_id(0xc3)`.
@@ -157,6 +163,125 @@ pub async fn an_entry_the_journal_does_not_hold_has_no_write<H: JournalWritesHar
     assert_eq!(write_of(&harness, 0x92).await, None);
 }
 
+/// The kind of the example objects of the cases of the write to undo.
+const PRICE: &str = "purchase-price";
+
+/// An example entry of this identifier about an example price, `0xd1` naming
+/// `00000000-0000-4000-8000-0000000000d1`.
+fn about_price(last: u128, price: u128) -> ChangeEntryBuilder {
+    entry(last).of_object(PRICE, &entry_id(price).to_string())
+}
+
+/// The prices name their offer by `offerId`.
+const OWNED: [OwnedBy; 1] = [OwnedBy {
+    object_kind: PRICE,
+    field: "offerId",
+}];
+
+/// The latest later write a write to undo is refused for, or a panic.
+fn changed_since(to_undo: WriteToUndo) -> WriteId {
+    match to_undo.undoable() {
+        Err(refusal) => match refusal.outcome {
+            UndoOutcome::ChangedSince(later) => later.write,
+            other => panic!("changed since: {other:?}"),
+        },
+        Ok(write) => panic!("changed since, not undoable: {}", write.id()),
+    }
+}
+
+/// CPT-16.1: an identifier of no write reads nothing; a write recorded before writes were kept is
+/// named by its first entry.
+pub async fn the_write_to_undo_of_an_identifier<H: JournalWritesHarness>() {
+    let harness = H::holding(vec![
+        about_price(0x11, 0xd1).build(),
+        about_price(0x12, 0xd2).build(),
+    ])
+    .await;
+
+    let older = harness
+        .write_to_undo(WriteId::new(entry_id(0x11)), &OWNED)
+        .await
+        .expect("the older write");
+    let unknown = harness
+        .write_to_undo(WriteId::new(entry_id(0x12)), &OWNED)
+        .await;
+    let none = harness
+        .write_to_undo(WriteId::new(entry_id(0xff)), &OWNED)
+        .await;
+
+    let ids: Vec<_> = older
+        .write()
+        .entries()
+        .iter()
+        .map(|r| r.entry.id())
+        .collect();
+    assert_eq!(ids, [entry_id(0x11), entry_id(0x12)]);
+    assert_eq!(unknown, None, "an entry that does not name its write");
+    assert_eq!(none, None);
+}
+
+/// CPT-16.1: a write of two objects is changed since by a later write about either, and not by one
+/// about another object; a later write recorded before writes were kept is named as its write is,
+/// by its first entry, though that entry is about another object.
+pub async fn the_write_to_undo_holds_the_later_writes_of_its_objects<H: JournalWritesHarness>() {
+    let written = WriteId::new(entry_id(0x21));
+    let other = WriteId::new(entry_id(0x22));
+    let harness = H::holding(vec![
+        about_price(0x21, 0xd1).in_write(written).build(),
+        about_price(0x2a, 0xd2).in_write(written).build(),
+        about_price(0x22, 0xd9).in_write(other).build(),
+        about_price(0x23, 0xd8)
+            .at(time("2026-03-02T10:00:00Z"))
+            .build(),
+        about_price(0x24, 0xd2)
+            .at(time("2026-03-02T10:00:00Z"))
+            .build(),
+    ])
+    .await;
+
+    let to_undo = harness
+        .write_to_undo(written, &OWNED)
+        .await
+        .expect("the write");
+    let unchanged = harness
+        .write_to_undo(other, &OWNED)
+        .await
+        .expect("the other");
+
+    assert_eq!(changed_since(to_undo), WriteId::new(entry_id(0x23)));
+    assert_eq!(unchanged.undoable().map(|write| write.id()), Ok(other));
+}
+
+/// CPT-16.1: a later entry that names, as its owner, an object the write created is about it: a
+/// price added to the offer the write added.
+pub async fn a_later_entry_naming_an_object_created_as_its_owner_is_about_it<
+    H: JournalWritesHarness,
+>() {
+    let added = WriteId::new(entry_id(0x31));
+    let offer = entry_id(0xb1).to_string();
+    let harness = H::holding(vec![
+        entry(0x31)
+            .in_write(added)
+            .of_object("offer", &offer)
+            .creating([FieldChange::created("packName", "plaque".into())])
+            .build(),
+        about_price(0x32, 0xd1)
+            .in_write(WriteId::new(entry_id(0x32)))
+            .creating([FieldChange::created("offerId", offer.clone().into())])
+            .build(),
+    ])
+    .await;
+
+    let to_undo = harness
+        .write_to_undo(added, &OWNED)
+        .await
+        .expect("the write");
+    let unowned = harness.write_to_undo(added, &[]).await.expect("the write");
+
+    assert_eq!(changed_since(to_undo), WriteId::new(entry_id(0x32)));
+    assert_eq!(unowned.undoable().map(|write| write.id()), Ok(added));
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -192,6 +317,9 @@ macro_rules! journal_writes_contract {
             ac2_an_entry_of_another_unit_given_the_same_time_is_not_in_the_write_once_both_hold_their_identifier,
             the_entries_of_an_undo_name_the_write_they_undo,
             an_entry_the_journal_does_not_hold_has_no_write,
+            the_write_to_undo_of_an_identifier,
+            the_write_to_undo_holds_the_later_writes_of_its_objects,
+            a_later_entry_naming_an_object_created_as_its_owner_is_about_it,
         );
     };
 }

@@ -54,7 +54,7 @@ of the Node server, which was the specification of the port, is gone.
 The Rust core is a Cargo workspace at `src-tauri/` (see "Toolchain", since CPT-19.1). Its crates
 under `src-tauri/crates/`: the kernel `comptoir-kernel` (the values, their French writing, the
 ports `Clock`, `IdGenerator` and `StationTime`), the journal `comptoir-journal` (the actors, the
-entries, the ports `WriteUnit`, `ChangeJournalReading`, `DeletionReading` and `WriteReading`), the contexts `comptoir-purchasing`,
+entries, the ports `WriteUnit`, `ChangeJournalReading`, `DeletionReading`, `WriteReading` and `WriteToUndoReading`), the contexts `comptoir-purchasing`,
 `comptoir-recipes` and `comptoir-profitability`, the adapter `comptoir-sqlite` (the database, its
 migrations, the stores of the contexts, the write and read units, the export and the import), and
 the test crate `comptoir-example-data`. The app crate `comptoir` composes them
@@ -90,7 +90,19 @@ reads the write of the last deletion of an object (`UnitOfADeletion`), and each 
 back what its values before hold, with the same identifiers, in a unit of its own that journals
 each row as created and names the deletion's write as the write it undoes (`Entries::undoing`);
 what holds since is refused with an `UndoOutcome` (`nothing_to_undo`, `name_taken`, `gone`,
-`place_taken`, `unreadable`). The
+`place_taken`, `unreadable`). Any write of the journal is undone the same way (CPT-16.1,
+decisions.md, "The undo of a write"): the port `WriteToUndoReading` reads, inside the unit, the
+write of an identifier and the later writes about its objects, each whole, an entry also being
+about an object the write created when it names it as its owner by a field of `OwnedBy` (a price
+by `offerId`, a variant by `articleId`); `WriteToUndo::undoable` nets out each later write with
+its undo, and refuses `changed_since` naming the latest later write still in effect (`LaterChange`),
+`not_undoable` for a write of the system, `nothing_to_undo` for a write undone. Purchasing undoes
+its writes with `undo_purchasing_write`: a deletion as `undo_deletion` does, otherwise each entry
+the latest first, what it created deleted and what it changed changed back through the rules of
+each use case, then the offers of each article checked against its variants; a move, a merge and
+a write of another context are refused `across_contexts` until the undo across contexts
+(CPT-16.18). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on` records into
+and that `InMemoryPurchasing::reading` reads inside the unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
 emptying and a replacement, which stops a bug and a careless hand, not whoever holds the file. Who
 may erase an entry, and how long entries are kept, is an open question

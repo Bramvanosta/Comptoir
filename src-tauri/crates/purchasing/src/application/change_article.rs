@@ -90,7 +90,7 @@ pub struct ChangeArticleRequest {
 
 /// What the unit gives back: the article as it is now, a refusal, or the name another article has
 /// already, to name that article once the unit has ended.
-enum Changing {
+pub(super) enum Changing {
     Changed(ArticleChanging),
     Refused(Refusal<ChangeArticleOutcome>),
     NameTaken(Name),
@@ -133,7 +133,7 @@ where
 
 /// The work of the unit: reads the article for a change, changes it unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S, A, C>(
+pub(super) async fn change_with_its_entry<S, A, C>(
     stores: &mut S,
     entries: &mut Entries,
     (uses, sales): (&A, &C),

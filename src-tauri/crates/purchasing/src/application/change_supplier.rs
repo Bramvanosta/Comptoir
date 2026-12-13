@@ -63,7 +63,7 @@ pub struct ChangeSupplierRequest {
 
 /// What the unit gives back: the supplier as it is now, a refusal, or the name another supplier
 /// has already, to name that supplier once the unit has ended.
-enum Changing {
+pub(super) enum Changing {
     Changed(SupplierChanging),
     Refused(Refusal<ChangeSupplierOutcome>),
     NameTaken(Name),
@@ -99,7 +99,7 @@ where
 
 /// The work of the unit: reads the supplier for a change, changes it unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S: SupplierRepository>(
+pub(super) async fn change_with_its_entry<S: SupplierRepository>(
     stores: &mut S,
     entries: &mut Entries,
     id: SupplierId,

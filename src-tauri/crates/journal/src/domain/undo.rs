@@ -1,16 +1,32 @@
 //! The undo of a deletion (decisions.md, "A deletion written at once, undone from the journal"):
 //! the entries of the unit that deleted an object, which hold the value every field of what it
-//! deleted had, read back field by field, and why an undo is refused.
+//! deleted had, read back field by field, and why an undo is refused, the undo of any write
+//! (CPT-16.1) included.
 
+use chrono::{DateTime, Utc};
 use comptoir_kernel::{CalendarDay, Quantity, QuantityWireForm, Ratio, RatioWireForm, Refusal};
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::change_entry::{ChangeAction, ChangeEntry};
+use super::change_entry::{ChangeAction, ChangeEntry, FieldChange};
 use super::write::{JournalWrite, WriteId};
 
-/// Why the undo of a deletion is refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// The later write that changed one of the objects of a write to undo: its first entry about one
+/// of them names the object, and its time is when it changed.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LaterChange {
+    /// The later write.
+    pub write: WriteId,
+    /// The kind of the object it changed, as the journal names it.
+    pub object_kind: String,
+    /// The identifier of the object it changed.
+    pub object_id: String,
+    /// The time of the later write.
+    pub happened_at: DateTime<Utc>,
+}
+
+/// Why an undo is refused.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum UndoOutcome {
     /// `nothing_to_undo`: the latest entry of the object is not its deletion: it came back since,
     /// or it was never deleted.
@@ -25,6 +41,15 @@ pub enum UndoOutcome {
     /// `unreadable`: an entry of its deletion does not hold what it needs, which only an entry
     /// written by a fault meets.
     Unreadable,
+    /// `changed_since`: a later write, other than its own undo, changed one of its objects; it
+    /// names that write, the object and its time: that write is undone first.
+    ChangedSince(LaterChange),
+    /// `not_undoable`: a write of the system (the example data, an import) does not undo.
+    NotUndoable,
+    /// `across_contexts`: the write moves an offer between articles, merges two, or holds objects
+    /// of more than one context: the undo of one context does not undo it, the undo of a write
+    /// across contexts does, back through the rules of the move and of the merge (CPT-16.18).
+    AcrossContexts,
 }
 
 /// The refusal of an undo, with its message.
@@ -80,7 +105,7 @@ impl UnitOfADeletion {
             .filter(move |entry| {
                 entry.object_kind() == object_kind && entry.action() == ChangeAction::Deleted
             })
-            .map(|entry| ValuesBefore { entry })
+            .map(ValuesBefore::of_the_entry)
     }
 
     /// The deletion of the object the unit recorded, if any.
@@ -94,22 +119,40 @@ impl UnitOfADeletion {
     }
 }
 
-/// The values the fields of a deleted object had, as its entry keeps them, read back as the
-/// context journaled them. A field missing or of another shape is refused as `unreadable`, naming
-/// the field and never its value.
+/// The values the fields of an object had before an entry, as the entry keeps them, read back as
+/// the context journaled them: every field of a deleted object, the fields a change changed. A
+/// field missing or of another shape is refused as `unreadable`, naming the field and never its
+/// value.
 #[derive(Clone, Copy, Debug)]
 pub struct ValuesBefore<'a> {
-    entry: &'a ChangeEntry,
+    object_kind: &'a str,
+    object_id: &'a str,
+    fields: &'a [FieldChange],
 }
 
 impl<'a> ValuesBefore<'a> {
+    /// The values before of the fields the entry holds.
+    pub fn of_the_entry(entry: &'a ChangeEntry) -> Self {
+        Self::of(entry.object_kind(), entry.object_id(), entry.fields())
+    }
+
+    /// The values before of these fields of the object: those of an entry, or those a context
+    /// gathers of an object to write it back as it was.
+    pub fn of(object_kind: &'a str, object_id: &'a str, fields: &'a [FieldChange]) -> Self {
+        Self {
+            object_kind,
+            object_id,
+            fields,
+        }
+    }
+
     pub fn object_id(&self) -> &'a str {
-        self.entry.object_id()
+        self.object_id
     }
 
     /// The identifier of the object.
     pub fn id(&self) -> Result<Uuid, Refusal<UndoOutcome>> {
-        Uuid::parse_str(self.entry.object_id()).map_err(|_| self.unreadable("its identifier"))
+        Uuid::parse_str(self.object_id).map_err(|_| self.unreadable("its identifier"))
     }
 
     /// Whether the entry holds the field: a field a context journals only when it is set (the
@@ -119,8 +162,7 @@ impl<'a> ValuesBefore<'a> {
     }
 
     fn value(&self, field: &str) -> Option<&'a Value> {
-        self.entry
-            .fields()
+        self.fields
             .iter()
             .find(|told| told.name() == field)
             .and_then(|told| told.before())
@@ -130,9 +172,8 @@ impl<'a> ValuesBefore<'a> {
         undo_refused(
             UndoOutcome::Unreadable,
             format!(
-                "the deletion of the {} {} does not hold {what} as it is journaled",
-                self.entry.object_kind(),
-                self.entry.object_id()
+                "the entry of the {} {} does not hold {what} as it is journaled",
+                self.object_kind, self.object_id
             ),
         )
     }

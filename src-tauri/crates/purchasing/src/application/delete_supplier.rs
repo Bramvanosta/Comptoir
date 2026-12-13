@@ -50,7 +50,7 @@ where
 
 /// The work of the unit: reads the supplier for a change, deletes it unless it has offers, and
 /// records the value every field had.
-async fn delete_with_its_entry<S, E>(
+pub(super) async fn delete_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     id: SupplierId,

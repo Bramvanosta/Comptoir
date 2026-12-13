@@ -69,7 +69,7 @@ where
 
 /// The work of the unit: reads the article for a change, deletes it unless something uses it, and
 /// records the value every field had.
-async fn delete_with_its_entry<S, A, C>(
+pub(super) async fn delete_with_its_entry<S, A, C>(
     stores: &mut S,
     entries: &mut Entries,
     (uses, sales): (&A, &C),

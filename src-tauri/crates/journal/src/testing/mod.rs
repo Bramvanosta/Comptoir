@@ -12,4 +12,4 @@ pub mod writes_contract;
 
 pub use change_entry_builder::{ChangeEntryBuilder, a_change_entry};
 pub use doubles::{AdvancingClock, FixedClock, IdsInOrder, SameIdEveryTime, TheseIds};
-pub use in_memory::{InMemoryFailure, InMemoryWriteUnit, at_once};
+pub use in_memory::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit, at_once};

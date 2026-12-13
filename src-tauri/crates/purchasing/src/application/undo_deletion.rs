@@ -93,7 +93,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-async fn undo_with_its_entries<S, E>(
+pub(super) async fn undo_with_its_entries<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     object: DeletedPurchasingObject,
@@ -138,11 +138,11 @@ fn said_unreadable(message: impl Into<String>) -> Refusal<UndoOutcome> {
     undo_refused(UndoOutcome::Unreadable, message)
 }
 
-fn gone(what: &str) -> Refusal<UndoOutcome> {
+pub(super) fn gone(what: &str) -> Refusal<UndoOutcome> {
     undo_refused(UndoOutcome::Gone, format!("{what} is gone since"))
 }
 
-fn name_taken(what: &str) -> Refusal<UndoOutcome> {
+pub(super) fn name_taken(what: &str) -> Refusal<UndoOutcome> {
     undo_refused(
         UndoOutcome::NameTaken,
         format!("another {what} has its name since"),
@@ -157,7 +157,7 @@ fn unit_of(before: &ValuesBefore<'_>, field: &str) -> Result<Unit, Refusal<UndoO
         .ok_or_else(|| said_unreadable(format!("the unit of {field} is none")))
 }
 
-fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<UndoOutcome>> {
+pub(super) fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<UndoOutcome>> {
     let word = before.text("type")?;
     let article_type = ArticleType::ALL
         .into_iter()
@@ -175,7 +175,7 @@ fn article_of(before: &ValuesBefore<'_>) -> Result<Article, Refusal<UndoOutcome>
     .map_err(unreadable)
 }
 
-fn variant_of(before: &ValuesBefore<'_>) -> Result<Variant, Refusal<UndoOutcome>> {
+pub(super) fn variant_of(before: &ValuesBefore<'_>) -> Result<Variant, Refusal<UndoOutcome>> {
     Variant::define(VariantDescription {
         id: before.id()?.into(),
         article_id: before.uuid("articleId")?.into(),
@@ -186,7 +186,7 @@ fn variant_of(before: &ValuesBefore<'_>) -> Result<Variant, Refusal<UndoOutcome>
     .map_err(unreadable)
 }
 
-fn offer_of(before: &ValuesBefore<'_>) -> Result<Offer, Refusal<UndoOutcome>> {
+pub(super) fn offer_of(before: &ValuesBefore<'_>) -> Result<Offer, Refusal<UndoOutcome>> {
     let text = |field| {
         before
             .optional_text(field)
@@ -220,7 +220,7 @@ fn offer_of(before: &ValuesBefore<'_>) -> Result<Offer, Refusal<UndoOutcome>> {
     .map_err(unreadable)
 }
 
-fn price_of(before: &ValuesBefore<'_>) -> Result<PurchasePrice, Refusal<UndoOutcome>> {
+pub(super) fn price_of(before: &ValuesBefore<'_>) -> Result<PurchasePrice, Refusal<UndoOutcome>> {
     PurchasePrice::define(PurchasePriceDescription {
         id: before.id()?.into(),
         offer_id: before.uuid("offerId")?.into(),
@@ -230,7 +230,7 @@ fn price_of(before: &ValuesBefore<'_>) -> Result<PurchasePrice, Refusal<UndoOutc
     .map_err(unreadable)
 }
 
-fn supplier_of(before: &ValuesBefore<'_>) -> Result<Supplier, Refusal<UndoOutcome>> {
+pub(super) fn supplier_of(before: &ValuesBefore<'_>) -> Result<Supplier, Refusal<UndoOutcome>> {
     Supplier::define(SupplierDescription {
         id: before.id()?.into(),
         name: before.text("name")?.to_string(),

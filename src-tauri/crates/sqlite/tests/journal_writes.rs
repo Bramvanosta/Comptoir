@@ -1,13 +1,20 @@
 //! The write of an entry on SQLite (CPT-16.6): the contract of the reading of a write
 //! (`comptoir_journal::testing::writes_contract`, AC2), each case on a database of its own, then
 //! what holds on SQLite alone: the table refuses that an entry holding its write is changed or
-//! removed (AC4), and that an entry undoes its own write or undoes one without a write of its own.
+//! removed (AC4), and that an entry undoes its own write or undoes one without a write of its own;
+//! the contract runs the write to undo read inside a unit (CPT-16.1).
 
-use comptoir_journal::testing::a_change_entry;
+use std::sync::Arc;
+
+use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::writes_contract::{JournalWritesHarness, entry_id};
-use comptoir_journal::{ChangeEntry, RecordedEntry, WriteId};
-use comptoir_sqlite::SqliteReadUnit;
+use comptoir_journal::testing::{FixedClock, IdsInOrder, a_change_entry};
+use comptoir_journal::{
+    Actor, ChangeEntry, ChangeRecorder, Entries, Outcome, OwnedBy, RecordedEntry, WriteId,
+    WriteToUndo, WriteToUndoReading, WriteUnit,
+};
 use comptoir_sqlite::test_database::TestDatabase;
+use comptoir_sqlite::{SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 
 /// The message of the journal's refusal.
 const NEVER_CHANGED_OR_REMOVED: &str =
@@ -32,6 +39,24 @@ impl JournalWritesHarness for Sqlite {
 
     fn reading(&self) -> &SqliteReadUnit {
         &self.reading
+    }
+
+    /// Read inside a write unit on the database of the harness.
+    async fn write_to_undo(&self, write: WriteId, owned: &[OwnedBy]) -> Option<WriteToUndo> {
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time("2026-03-02T09:00:00Z"))),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        let unit = SqliteWriteUnit::new(self.database.pool().clone(), recorder);
+        unit.run(
+            &Actor::Person,
+            async |stores: &mut SqliteStores, _: &mut Entries| {
+                Ok(Outcome::Undo(stores.write_to_undo(write, owned).await?))
+            },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the write to undo: {e}"))
     }
 }
 
