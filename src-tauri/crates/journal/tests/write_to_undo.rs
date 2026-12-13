@@ -2,13 +2,17 @@
 //! undo, changed one of its objects; a write of the system does not undo. Examples of a fictional
 //! pastry shop: a price of the example butter added, then corrected.
 
-use comptoir_journal::testing::a_change_entry;
-use comptoir_journal::testing::contract::time;
+use std::sync::Arc;
+
+use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::writes_contract::entry_id;
+use comptoir_journal::testing::{FixedClock, IdsInOrder, a_change_entry};
 use comptoir_journal::{
-    Actor, ChangeEntry, FieldChange, JournalWrite, LaterChange, RecordedEntry, UndoOutcome,
-    WriteId, WriteToUndo,
+    Actor, ChangeAction, ChangeEntry, ChangeRecorder, Entries, EntryOutcome, FieldChange,
+    JournalWrite, LaterChange, ObjectChange, Outcome, RecordedEntry, UndoOutcome, WriteId,
+    WriteToUndo, unless_it_wrote_nothing,
 };
+use comptoir_kernel::Refusal;
 use serde_json::json;
 
 const PRICE: &str = "00000000-0000-4000-8000-0000000000d1";
@@ -230,4 +234,39 @@ fn a_write_whose_undo_is_undone_is_changed_since_by_that_undo() {
         panic!("changed since: {refusal:?}");
     };
     assert_eq!(later.write, write(0xc2));
+}
+
+/// The end of an undo that recorded nothing is refused `nothing_to_undo`; one whose first entry
+/// could not be made is left as it is, so that the unit gives the refusal of that entry.
+#[test]
+fn an_undo_that_recorded_nothing_is_refused_unless_an_entry_was_refused() {
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(time("2026-03-02T09:00:00Z"))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    );
+    let ended = |entries: &Entries| {
+        unless_it_wrote_nothing(
+            entries,
+            Outcome::Commit(Ok::<(), Refusal<UndoOutcome>>(())),
+            |r| r,
+        )
+    };
+    let nothing = recorder.entries_for(&Actor::Person);
+    let mut refused_entry = recorder.entries_for(&Actor::Person);
+    refused_entry.record(ObjectChange {
+        object_kind: "price".to_string(),
+        object_id: PRICE.to_string(),
+        action: ChangeAction::Changed,
+        fields: vec![],
+    });
+
+    let Outcome::Undo(Err(refusal)) = ended(&nothing) else {
+        panic!("an undo that recorded nothing is refused");
+    };
+    assert_eq!(refusal.outcome, UndoOutcome::NothingToUndo);
+    assert!(!refused_entry.is_empty());
+    assert_eq!(ended(&refused_entry), Outcome::Commit(Ok(())));
+    let kept = refused_entry.into_entries().expect_err("the entry refused");
+    assert_eq!(kept.outcome, EntryOutcome::NothingChanged);
 }

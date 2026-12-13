@@ -210,9 +210,10 @@ impl Entries {
         self.undoes = Some(undone);
     }
 
-    /// Whether the work has recorded no entry yet.
+    /// Whether the work has recorded no entry yet, none refused: an entry that could not be made
+    /// keeps its own refusal, which the unit gives when the work ends.
     pub fn is_empty(&self) -> bool {
-        self.made.is_empty()
+        self.made.is_empty() && self.refusal.is_none()
     }
 
     /// The entries recorded, in order, each in the write of the lead, or of the first when the work
