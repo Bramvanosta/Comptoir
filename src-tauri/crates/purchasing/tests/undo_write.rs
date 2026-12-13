@@ -373,6 +373,7 @@ fn a_write_undone_has_nothing_left_to_undo() {
 /// write created or that breaks the rules of the variants, the change back of each kind of object,
 /// a write of several entries, a deletion, and the writes undone across the contexts.
 mod the_other_writes {
+    use comptoir_journal::FieldChange;
     use comptoir_journal::testing::a_change_entry;
     use comptoir_purchasing::{
         Article, ArticleChange, ArticleReading, ChangeArticleOutcome, ChangeArticlePorts,
@@ -882,5 +883,38 @@ mod the_other_writes {
                 UndoPurchasingWriteOutcome::Undo(UndoOutcome::AcrossContexts)
             );
         }
+    }
+
+    /// A write whose undo would write nothing, its supplier holding the note before already, is
+    /// refused `nothing_to_undo` and records no entry, rather than saying it undid.
+    #[test]
+    fn an_undo_that_would_write_nothing_is_refused() {
+        let given = Given::new();
+        let written = WriteId::new(Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f02));
+        let primeur = supplier_id::PRIMEUR.to_string();
+        let _ = given.unit.clone().holding_entries([a_change_entry()
+            .with_id(written.uuid())
+            .in_write(written)
+            .of_object("supplier", &primeur)
+            .changing([FieldChange::changed(
+                "note",
+                "Au marché, le jeudi".into(),
+                "Au marché, le lundi".into(),
+            )])
+            .build()]);
+        let entries = given.unit.recorded().len();
+
+        let refusal = refusal_of(given.undo(written));
+
+        assert_eq!(
+            refusal.outcome,
+            UndoPurchasingWriteOutcome::Undo(UndoOutcome::NothingToUndo)
+        );
+        assert!(
+            refusal.message.contains("writes nothing"),
+            "{}",
+            refusal.message
+        );
+        assert_eq!(given.unit.recorded().len(), entries);
     }
 }

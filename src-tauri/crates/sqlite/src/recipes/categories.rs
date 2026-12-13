@@ -6,12 +6,12 @@
 use comptoir_kernel::Name;
 use comptoir_recipes::{
     Category, CategoryAddition, CategoryDescription, CategoryId, CategoryReading,
-    CategoryReplacement, CategoryRepository,
+    CategoryReplacement, CategoryRepository, NamedRecipe,
 };
 use serde_json::{Value, json};
 use sqlx::{Executor, Sqlite};
 
-use super::missing;
+use super::{RecipeRow, missing, named_in_order};
 use crate::rows::{corrupted, id_of};
 use crate::{SqliteStores, SqliteWriteUnit};
 
@@ -161,6 +161,34 @@ impl CategoryRepository for SqliteStores {
         } else {
             CategoryReplacement::UnknownCategory
         })
+    }
+
+    async fn recipes_in_category_for_change(
+        &mut self,
+        id: CategoryId,
+    ) -> Result<Vec<NamedRecipe>, sqlx::Error> {
+        let rows: Vec<RecipeRow> = sqlx::query_as(concat!(
+            "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
+            "r.yield_noun, r.category_id, r.icon FROM recipe AS r WHERE r.category_id = ?"
+        ))
+        .bind(id.to_string())
+        .fetch_all(self.connection())
+        .await?;
+        named_in_order(rows)
+    }
+
+    /// The foreign key of the recipes, which has no cascade, refuses the deletion of a category a
+    /// recipe is in.
+    async fn remove_category(&mut self, id: CategoryId) -> Result<(), sqlx::Error> {
+        let done = sqlx::query("DELETE FROM category WHERE id = ?")
+            .bind(id.to_string())
+            .execute(self.connection())
+            .await?;
+        if done.rows_affected() == 1 {
+            Ok(())
+        } else {
+            Err(missing(format!("the category {id} is not kept")))
+        }
     }
 
     /// Two statements, so that no two categories hold one place at any moment: SQLite checks the

@@ -92,7 +92,7 @@ pub struct ChangeRecipeRequest {
 /// What the unit gives back: the recipe as it is now, a refusal, or the name another recipe has
 /// already, to name that recipe once the unit has ended. The recipe is boxed, as it is far larger
 /// than the other answers.
-enum Changing {
+pub(crate) enum Changing {
     Changed(Box<RecipeChanging>),
     Refused(Refusal<ChangeRecipeOutcome>),
     NameTaken(Name),
@@ -138,7 +138,7 @@ where
 
 /// The work of the unit: reads the recipe for a change, then the category it is put in, changes
 /// it unless it is refused, and records the fields that differ.
-async fn change_with_its_entry<S, C>(
+pub(crate) async fn change_with_its_entry<S, C>(
     stores: &mut S,
     entries: &mut Entries,
     sales: &C,

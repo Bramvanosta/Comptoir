@@ -34,5 +34,7 @@ test-support = ["comptoir-journal/test-support", "dep:futures-util"]
 [dev-dependencies]
 # The crate itself with its test support, for its own tests.
 comptoir-recipes = { path = ".", features = ["test-support"] }
+# The example data, the undo of a write starts from (tests/undo_write.rs).
+comptoir-example-data = { path = "../example-data" }
 # The properties of the nesting (tests/nesting_properties.rs).
 proptest = { workspace = true }

@@ -1,11 +1,10 @@
 //! What the undo of a write reads of the change journal on SQLite, inside its write unit
 //! (CPT-16.1): the write of an identifier, and the writes recorded after it about its objects,
 //! found by the entries of each of its objects, on the index of the entries by object, and by the
-//! entries that name an object it created as their owner, each read whole.
+//! entries that name as their owner an object it created or whose order it changed
+//! (`WriteToUndo::owners_of`), each read whole.
 
-use comptoir_journal::{
-    ChangeAction, JournalWrite, OwnedBy, WriteId, WriteToUndo, WriteToUndoReading,
-};
+use comptoir_journal::{JournalWrite, OwnedBy, WriteId, WriteToUndo, WriteToUndoReading};
 
 use crate::journal_reading::EntryRow;
 use crate::write_reading::write_of_the_row;
@@ -64,7 +63,6 @@ impl WriteToUndoReading for SqliteStores {
             .max()
             .unwrap_or(i64::MAX);
         let mut objects: Vec<(String, String)> = Vec::new();
-        let mut created: Vec<String> = Vec::new();
         for recorded in found.entries() {
             let entry = &recorded.entry;
             let object = (
@@ -73,9 +71,6 @@ impl WriteToUndoReading for SqliteStores {
             );
             if !objects.contains(&object) {
                 objects.push(object);
-            }
-            if entry.action() == ChangeAction::Created {
-                created.push(entry.object_id().to_string());
             }
         }
         let mut rows: Vec<EntryRow> = Vec::new();
@@ -89,7 +84,7 @@ impl WriteToUndoReading for SqliteStores {
             rows.extend(of_the_object);
         }
         for owner in owned {
-            for id in &created {
+            for id in WriteToUndo::owners_of(&found, owner) {
                 let naming: Vec<EntryRow> = sqlx::query_as(NAMING_THE_OWNER_AFTER)
                     .bind(owner.object_kind)
                     .bind(last)

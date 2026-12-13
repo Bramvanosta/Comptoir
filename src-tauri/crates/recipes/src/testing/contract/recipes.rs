@@ -1238,6 +1238,47 @@ pub async fn finds_no_recipe_by_an_identifier_or_a_name_no_recipe_has<H: Recipes
     assert_eq!(for_change(&harness, recipe_id(14, 1)).await, None);
 }
 
+/// CPT-16.7: tells the recipe of a component and of a step by their identifiers, and none for an
+/// identifier no component or no step has.
+pub async fn tells_the_recipe_of_a_component_and_of_a_step<H: RecipesHarness>() {
+    let harness = harness::<H>().await;
+    let articles = articles_of(&harness, 91).await;
+    let tart = recipe(91, 1)
+        .with([component(91, 1, articles.flour.id)])
+        .with_steps([step(91, 1)])
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_recipe(&recipe(91, 1).build()).await?;
+        for one in tart.components() {
+            stores.add_component(tart.id(), one).await?;
+        }
+        for one in tart.steps() {
+            stores.add_step(tart.id(), one).await?;
+        }
+        Ok(())
+    })
+    .await;
+
+    let told = read_in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores
+                .recipe_of_component_for_change(component_id(91, 1))
+                .await?,
+            stores.recipe_of_step_for_change(step_id(91, 1)).await?,
+            stores
+                .recipe_of_component_for_change(component_id(91, 9))
+                .await?,
+            stores.recipe_of_step_for_change(step_id(91, 9)).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(
+        told,
+        (Some(recipe_id(91, 1)), Some(recipe_id(91, 1)), None, None)
+    );
+}
+
 /// The tests of every case of this suite for a harness: `recipes_contract!(Harness, #[test] with
 /// at_once)` or `recipes_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1261,6 +1302,7 @@ macro_rules! recipes_contract {
             tells_the_recipes_that_use_an_article_each_once_in_the_order_of_their_names,
             points_the_components_of_an_article_at_another_every_other_field_kept_each_with_its_entry,
             finds_no_recipe_by_an_identifier_or_a_name_no_recipe_has,
+            tells_the_recipe_of_a_component_and_of_a_step,
         );
     };
 }

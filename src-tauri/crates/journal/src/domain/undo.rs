@@ -29,7 +29,8 @@ pub struct LaterChange {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum UndoOutcome {
     /// `nothing_to_undo`: the latest entry of the object is not its deletion: it came back since,
-    /// or it was never deleted.
+    /// or it was never deleted; no write has the identifier, or it was undone; or its undo would
+    /// write nothing (`unless_it_wrote_nothing`).
     NothingToUndo,
     /// `name_taken`: another object has its name since, whatever the case of its letters.
     NameTaken,

@@ -48,6 +48,11 @@ pub fn category_created(category: &Category) -> ObjectChange {
     JOURNALED_CATEGORY.created(category.id().to_string(), &CATEGORY_FIELDS, category)
 }
 
+/// The entry of the deletion of a category: the value every field had, its place among them.
+pub fn category_deleted(category: &Category) -> ObjectChange {
+    JOURNALED_CATEGORY.deleted(category.id().to_string(), &CATEGORY_FIELDS, category)
+}
+
 /// The entry of the change of a category: the fields that differ, each with its value before and
 /// after.
 pub fn category_changed(

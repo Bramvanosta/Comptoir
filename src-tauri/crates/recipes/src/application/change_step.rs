@@ -9,7 +9,7 @@ use super::recipe_writes::{
 use super::step_appliances::with_its_appliance_found;
 use crate::domain::recipe::{RecipeId, StepChanged, StepChangedOutcome};
 use crate::domain::step::{
-    ApplianceField, StepChange, StepChanging, StepField, StepId, StepOutcome, TimeField,
+    ApplianceField, Step, StepChange, StepChanging, StepField, StepId, StepOutcome, TimeField,
 };
 
 /// Why changing a step of a recipe is refused.
@@ -76,7 +76,7 @@ pub struct ChangeStepRequest {
     pub actor: Actor,
 }
 
-type Changing = Result<StepChanging, Refusal<ChangeStepOutcome>>;
+pub(crate) type Changing = Result<StepChanging, Refusal<ChangeStepOutcome>>;
 
 /// Changes the text and the times of a step of a recipe, where it is, and records in the change
 /// journal the fields whose value differs, each with its value before and after, both as one unit.
@@ -106,7 +106,7 @@ where
 
 /// The work of the unit: reads the recipe for a change, changes the step unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S, A>(
+pub(crate) async fn change_with_its_entry<S, A>(
     stores: &mut S,
     entries: &mut Entries,
     appliances: &A,
@@ -145,6 +145,44 @@ where
         };
         changed_fields = before.fields_that_differ_in(&after);
     }
+    written(stores, entries, recipe_id, before, after, changed_fields).await
+}
+
+/// The work of the undo of a change of a step (CPT-16.7): the step written back as the change
+/// gives it, its appliance held as it was, by its identifier or as a name without an appliance,
+/// without looking an appliance up by its name, which would link it anew; refused as a change of
+/// a step is otherwise.
+pub(crate) async fn change_as_it_was<S: RecipeRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    recipe_id: RecipeId,
+    step_id: StepId,
+    change: &StepChange,
+) -> Result<Outcome<Changing>, S::Error> {
+    let Some(recipe) = stores.find_recipe_for_change(recipe_id).await? else {
+        let message = unknown_recipe_message(recipe_id);
+        return Ok(refused(ChangeStepOutcome::UnknownRecipe, message));
+    };
+    let StepChanged {
+        before,
+        after,
+        changed_fields,
+    } = match recipe.change_step(step_id, change) {
+        Ok(changed) => changed,
+        Err(refusal) => return Ok(refusal_of(refusal, step_id)),
+    };
+    written(stores, entries, recipe_id, before, after, changed_fields).await
+}
+
+/// The step written, with its entry, when a field differs.
+async fn written<S: RecipeRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    recipe_id: RecipeId,
+    before: Step,
+    after: Step,
+    changed_fields: Vec<StepField>,
+) -> Result<Outcome<Changing>, S::Error> {
     if !changed_fields.is_empty() {
         stores.replace_step(recipe_id, &after).await?;
         entries.record(step_changed(recipe_id, &before, &after, &changed_fields));

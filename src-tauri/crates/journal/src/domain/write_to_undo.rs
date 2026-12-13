@@ -12,11 +12,14 @@ use comptoir_kernel::Refusal;
 /// A field by which an entry of a kind names the object it belongs to, which the deletion of that
 /// object deletes with it: a price names its offer by `offerId`, a variant its article by
 /// `articleId`. A later entry that names an object the write to undo created is about that object:
-/// undoing its creation would delete it too.
+/// undoing its creation would delete it too. With `or_changing`, a later entry that names an
+/// object whose field of that name the write changed is about it too: a step added to or removed
+/// from a recipe whose order of the steps (`stepOrder`) the write changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnedBy {
     pub object_kind: &'static str,
     pub field: &'static str,
+    pub or_changing: Option<&'static str>,
 }
 
 /// A write to undo, read inside the unit that undoes it: its entries, in the order of their
@@ -30,16 +33,29 @@ pub struct WriteToUndo {
 
 impl WriteToUndo {
     /// Whether `entry`, recorded after the write, is about one of its objects: it is an entry of
-    /// one of them, or it names, by a field of `owned`, an object the write created.
+    /// one of them, or it names, by a field of `owned`, an object the write created, or one whose
+    /// field `or_changing` it changed.
     pub fn concerns(write: &JournalWrite, entry: &ChangeEntry, owned: &[OwnedBy]) -> bool {
         write.entries().iter().any(|recorded| {
             let of_the_write = &recorded.entry;
             let same_object = of_the_write.object_kind() == entry.object_kind()
                 && of_the_write.object_id() == entry.object_id();
-            same_object
-                || (of_the_write.action() == ChangeAction::Created
-                    && names_as_its_owner(entry, of_the_write.object_id(), owned))
+            same_object || names_as_its_owner(entry, of_the_write, owned)
         })
+    }
+
+    /// The identifiers of the objects of the write that a later entry of the kind of `owned` is
+    /// about when it names one by its field: those the write created, and those whose field
+    /// `or_changing` it changed. What an adapter looks the later entries up by.
+    pub fn owners_of<'a>(write: &'a JournalWrite, owned: &OwnedBy) -> Vec<&'a str> {
+        let mut owners: Vec<&str> = Vec::new();
+        for recorded in write.entries() {
+            let id = recorded.entry.object_id();
+            if is_an_owner(&recorded.entry, owned) && !owners.contains(&id) {
+                owners.push(id);
+            }
+        }
+        owners
     }
 
     /// The write, and the writes `later` read after it, each whole: those of them recorded after
@@ -152,11 +168,29 @@ fn last_number_of(write: &JournalWrite) -> i64 {
     numbers.max().unwrap_or(i64::MAX)
 }
 
-/// Whether the entry, of a kind of `owned`, names the object by its field, before or after.
-fn names_as_its_owner(entry: &ChangeEntry, object_id: &str, owned: &[OwnedBy]) -> bool {
+/// Whether an entry of the write makes its object an owner for `owned`: it created the object, or
+/// changed its field `or_changing`.
+fn is_an_owner(of_the_write: &ChangeEntry, owned: &OwnedBy) -> bool {
+    match of_the_write.action() {
+        ChangeAction::Created => true,
+        ChangeAction::Changed => owned.or_changing.is_some_and(|changing| {
+            of_the_write
+                .fields()
+                .iter()
+                .any(|field| field.name() == changing)
+        }),
+        ChangeAction::Deleted => false,
+    }
+}
+
+/// Whether the entry, of a kind of `owned`, names the object of the entry of the write by its
+/// field, before or after, that entry making its object an owner.
+fn names_as_its_owner(entry: &ChangeEntry, of_the_write: &ChangeEntry, owned: &[OwnedBy]) -> bool {
+    let object_id = of_the_write.object_id();
     owned
         .iter()
         .filter(|owned| owned.object_kind == entry.object_kind())
+        .filter(|owned| is_an_owner(of_the_write, owned))
         .any(|owned| {
             entry.fields().iter().any(|field| {
                 field.name() == owned.field

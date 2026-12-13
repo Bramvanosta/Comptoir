@@ -96,13 +96,22 @@ write of an identifier and the later writes about its objects, each whole, an en
 about an object the write created when it names it as its owner by a field of `OwnedBy` (a price
 by `offerId`, a variant by `articleId`); `WriteToUndo::undoable` nets out each later write with
 its undo, and refuses `changed_since` naming the latest later write still in effect (`LaterChange`),
-`not_undoable` for a write of the system, `nothing_to_undo` for a write undone. Purchasing undoes
+`not_undoable` for a write of the system, `nothing_to_undo` for a write undone; an undo that would
+record no entry is refused `nothing_to_undo` too (`unless_it_wrote_nothing`, on `Entries::is_empty`). Purchasing undoes
 its writes with `undo_purchasing_write`: a deletion as `undo_deletion` does, otherwise each entry
 the latest first, what it created deleted and what it changed changed back through the rules of
 each use case, then the offers of each article checked against its variants; a move, a merge and
 a write of another context are refused `across_contexts` until the undo across contexts
-(CPT-16.18). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on` records into
-and that `InMemoryPurchasing::reading` reads inside the unit. The
+(CPT-16.18). Recipes undoes its writes with `undo_recipes_write` (CPT-16.7): a deletion as
+`undo_recipes_deletion` does, a category back at its place, otherwise each entry the latest first,
+what it created deleted through `delete_recipe`, `remove_component`, `remove_step` or the deletion
+of a category no recipe is in, what it changed changed back through the change of its kind, the
+order of the steps and of the categories put back; a component or a step added since to a recipe
+it created, a recipe put since in a category it created, a step added to or removed from a recipe
+whose order of the steps it changed, is a later change (`OwnedBy` on `recipeId` and `categoryId`,
+with `or_changing` on `stepOrder`). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on`
+records into and that `InMemoryPurchasing::reading` and `InMemoryRecipes::reading` read inside the
+unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
 emptying and a replacement, which stops a bug and a careless hand, not whoever holds the file. Who
 may erase an entry, and how long entries are kept, is an open question

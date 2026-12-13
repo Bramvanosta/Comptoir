@@ -1,7 +1,7 @@
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, FieldChange, Journaled, Outcome,
     OwnedBy, UndoOutcome, ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit,
-    undo_refused,
+    undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use uuid::Uuid;
@@ -91,10 +91,12 @@ const OWNED: [OwnedBy; 2] = [
     OwnedBy {
         object_kind: PURCHASE_PRICE_OBJECT_KIND,
         field: "offerId",
+        or_changing: None,
     },
     OwnedBy {
         object_kind: VARIANT_OBJECT_KIND,
         field: "articleId",
+        or_changing: None,
     },
 ];
 
@@ -133,7 +135,8 @@ where
     let UndoPurchasingWriteRequest { write, actor } = request;
     let (uses, sales) = (ports.uses, ports.sales);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        undo_with_their_entries(stores, entries, (uses, sales), write).await
+        let done = undo_with_their_entries(stores, entries, (uses, sales), write).await?;
+        Ok(unless_it_wrote_nothing(entries, done, refused))
     };
     ports.writes.run(&actor, work).await
 }
