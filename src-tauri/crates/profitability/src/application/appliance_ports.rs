@@ -91,4 +91,14 @@ pub trait ApplianceRepository {
         &mut self,
         appliance: &Appliance,
     ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the appliance, and says whether it did: `false` when none has the identifier. The
+    /// steps that use an appliance are Recipes', which this port does not read: a store that keeps
+    /// them beside the appliances fails on one a step uses, as an error. No person deletes an
+    /// appliance yet (Q-1105, CPT-16.20): an appliance is removed only by the undo of its
+    /// creation (CPT-16.8), which the journal refuses first for an appliance a step uses since.
+    fn remove_appliance(
+        &mut self,
+        id: ApplianceId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }

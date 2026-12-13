@@ -1,10 +1,12 @@
 //! The use cases of the appliances of the venue: create an appliance, rename it, change its power
-//! and its utilisation, and read the appliances. No appliance is deleted in M2 (Q-1105). Each
-//! write is journaled as `appliance` with its fields `name`, `power`, in kW, and `utilisation`,
-//! in percent, the two numbers in the exact wire form of a ratio.
+//! and its utilisation, and read the appliances. No person deletes an appliance yet (Q-1105,
+//! CPT-16.20): the undo of its creation removes it, and the undo of that undo brings it back.
+//! Each write is journaled as `appliance` with its fields `name`, `power`, in kW, and
+//! `utilisation`, in percent, the two numbers in the exact wire form of a ratio.
 
 use comptoir_journal::{
-    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+    Actor, Entries, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit,
+    journaled_ratio, undo_refused,
 };
 use comptoir_kernel::{IdGenerator, Ratio, Refusal};
 use serde_json::{Value, json};
@@ -241,28 +243,93 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_appliance_for_change(id).await? else {
-            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
-        };
-        let power = power.clone().unwrap_or_else(|| before.power().clone());
-        let utilisation = utilisation
-            .clone()
-            .unwrap_or_else(|| before.utilisation().clone());
-        let change = match before.with_power_and_utilisation(power, utilisation) {
-            Ok(change) => change,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if change.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(change.appliance)));
-        }
-        if !stores.replace_appliance(&change.appliance).await? {
-            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
-        }
-        let (fields, after) = (&change.changed_fields, &change.appliance);
-        entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));
-        Ok(Outcome::Commit(Ok(change.appliance)))
+        change_with_its_entry(stores, entries, id, power.clone(), utilisation.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the power and the utilisation of an appliance and records the fields that differ, as
+/// `change_appliance` does, through the stores of a unit.
+pub(super) async fn change_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ApplianceId,
+    power: Option<Ratio>,
+    utilisation: Option<Ratio>,
+) -> Result<Outcome<Written<Appliance>>, S::Error>
+where
+    S: ApplianceRepository,
+{
+    let Some(before) = stores.find_appliance_for_change(id).await? else {
+        return Ok(Outcome::Undo(Err(unknown_appliance(id))));
+    };
+    let power = power.unwrap_or_else(|| before.power().clone());
+    let utilisation = utilisation.unwrap_or_else(|| before.utilisation().clone());
+    let change = match before.with_power_and_utilisation(power, utilisation) {
+        Ok(change) => change,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if change.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(change.appliance)));
+    }
+    if !stores.replace_appliance(&change.appliance).await? {
+        return Ok(Outcome::Undo(Err(unknown_appliance(id))));
+    }
+    let (fields, after) = (&change.changed_fields, &change.appliance);
+    entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));
+    Ok(Outcome::Commit(Ok(change.appliance)))
+}
+
+/// Removes an appliance and records its deletion with the value every field had, through the
+/// stores of a unit: the undo of its creation (CPT-16.8), no person deleting an appliance yet
+/// (Q-1105, CPT-16.20). Says whether it removed it, the entry recorded only once removed.
+pub(super) async fn remove_with_its_entry<S: ApplianceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ApplianceId,
+) -> Result<bool, S::Error> {
+    let Some(before) = stores.find_appliance_for_change(id).await? else {
+        return Ok(false);
+    };
+    let removed = stores.remove_appliance(id).await?;
+    if removed {
+        entries.record(JOURNALED_APPLIANCE.deleted(id.to_string(), &APPLIANCE_FIELDS, &before));
+    }
+    Ok(removed)
+}
+
+/// Brings back an appliance removed, under its identifier, with the value every field had, and
+/// records its creation, through the stores of a unit: the undo of the undo of its creation
+/// (CPT-16.8). Refused as `name_taken` when another appliance has its name since; a deletion that
+/// does not hold what an appliance is, as `unreadable`.
+pub(super) async fn restore_with_its_entry<S: ApplianceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error> {
+    let read = || -> Result<Appliance, Refusal<UndoOutcome>> {
+        let description = ApplianceDescription {
+            id: before.id()?.into(),
+            name: before.text("name")?.to_string(),
+            power: before.ratio("power")?,
+            utilisation: Some(before.ratio("utilisation")?),
+        };
+        Appliance::define(description)
+            .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))
+    };
+    let appliance = match read() {
+        Ok(appliance) => appliance,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    Ok(
+        match create_appliance_in_a_unit(stores, entries, &appliance).await? {
+            ApplianceAddition::Added => Ok(()),
+            ApplianceAddition::NameAlreadyUsed => Err(undo_refused(
+                UndoOutcome::NameTaken,
+                "another appliance has its name since",
+            )),
+        },
+    )
 }
 
 /// Every appliance of the venue, in the order of their names in French.

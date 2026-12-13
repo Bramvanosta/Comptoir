@@ -5,7 +5,9 @@
 //! is journaled as `sale-packaging` with its fields `saleId`, `articleId` and `quantityPerPiece`,
 //! the quantity in the unit the article is dosed in, in the exact wire form of a ratio.
 
-use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
+use comptoir_journal::{
+    Actor, Entries, Outcome, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit, undo_refused,
+};
 use comptoir_kernel::{IdGenerator, Ratio, Refusal};
 
 use super::channel_ports::ChannelReading;
@@ -20,8 +22,8 @@ use crate::domain::ArticleId;
 use crate::domain::channel::{ChannelId, unknown_channel_message};
 use crate::domain::channel_costs::{ChannelCosts, channel_costs_of};
 use crate::domain::sale::{
-    ALREADY_PACKING_MESSAGE, ArticleToSell, Packaging, Product, ProductToSell, Sale, SaleOutcome,
-    unknown_product_message,
+    ALREADY_PACKING_MESSAGE, ArticleToSell, Packaging, Product, ProductToSell, Sale, SaleId,
+    SaleOutcome, unknown_product_message,
 };
 
 /// What adding a packaging goes through: the write unit, the articles read through its stores,
@@ -127,6 +129,58 @@ where
     })
 }
 
+/// A packaging a removal took off its sale, back under its identifier with the article and the
+/// quantity per piece it had, after the packaging the sale has, with the entry of its creation, as
+/// `add_packaging` records it. Its sale gone since, or its article gone or no longer packaging,
+/// refuses it (`gone`); its article packing the sale again since (`place_taken`).
+pub(super) async fn restore_packaging<S, P>(
+    stores: &mut S,
+    entries: &mut Entries,
+    articles: &P,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error>
+where
+    S: SaleRepository,
+    P: ProductsToSell<S, Error = S::Error>,
+{
+    let read = (|| {
+        let sale_id = before.uuid("saleId")?;
+        let packaging = Packaging::of(
+            before.id()?.into(),
+            before.uuid("articleId")?.into(),
+            before.ratio("quantityPerPiece")?,
+        )
+        .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))?;
+        Ok::<_, Refusal<UndoOutcome>>((SaleId::from(sale_id), packaging))
+    })();
+    let (sale_id, packaging) = match read {
+        Ok(read) => read,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let Some(sale) = stores.find_sale_by_id_for_change(sale_id).await? else {
+        return Ok(Err(undo_refused(
+            UndoOutcome::Gone,
+            "its sale is gone since",
+        )));
+    };
+    let (channel_id, product) = (sale.channel_id(), sale.product());
+    match pack_in_a_unit(stores, articles, channel_id, product, &packaging).await? {
+        Ok(_) => {
+            let id = packaging.id.to_string();
+            let added = (sale_id, packaging);
+            entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
+            Ok(Ok(()))
+        }
+        Err(refusal) => {
+            let outcome = match refusal.outcome {
+                SaleOutcome::AlreadyPacking => UndoOutcome::PlaceTaken,
+                _ => UndoOutcome::Gone,
+            };
+            Ok(Err(undo_refused(outcome, refusal.message)))
+        }
+    }
+}
+
 fn unknown_article(article_id: ArticleId) -> Refusal<SaleOutcome> {
     Refusal {
         outcome: SaleOutcome::UnknownArticle,
@@ -166,24 +220,48 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        };
-        let quantity = quantity_per_piece.clone();
-        let (after, was, changed) = match before.with_packaging_quantity(article_id, quantity) {
-            Ok(Some(changed)) => changed,
-            Ok(None) => return Ok(Outcome::Commit(Ok(before))),
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !stores.replace_packaging(before.id(), &changed).await? {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        }
-        let (id, fields) = (changed.id.to_string(), [PackagingField::QuantityPerPiece]);
-        let (was, changed) = ((before.id(), was), (after.id(), changed));
-        entries.record(JOURNALED_PACKAGING.changed(id, &fields, &was, &changed));
-        Ok(Outcome::Commit(Ok(after)))
+        quantity_with_its_entry(
+            stores,
+            entries,
+            channel_id,
+            product,
+            article_id,
+            quantity_per_piece.clone(),
+        )
+        .await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the quantity per piece of a packaging and records it before and after, as
+/// `change_packaging_quantity` does, through the stores of a unit.
+pub(super) async fn quantity_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    channel_id: ChannelId,
+    product: Product,
+    article_id: ArticleId,
+    quantity_per_piece: Ratio,
+) -> Result<Outcome<Written<Sale>>, S::Error>
+where
+    S: SaleRepository,
+{
+    let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    };
+    let quantity = quantity_per_piece.clone();
+    let (after, was, changed) = match before.with_packaging_quantity(article_id, quantity) {
+        Ok(Some(changed)) => changed,
+        Ok(None) => return Ok(Outcome::Commit(Ok(before))),
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !stores.replace_packaging(before.id(), &changed).await? {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    }
+    let (id, fields) = (changed.id.to_string(), [PackagingField::QuantityPerPiece]);
+    let (was, changed) = ((before.id(), was), (after.id(), changed));
+    entries.record(JOURNALED_PACKAGING.changed(id, &fields, &was, &changed));
+    Ok(Outcome::Commit(Ok(after)))
 }
 
 /// The article whose packaging of a product on a channel a person removes, and who removes it, as
@@ -215,21 +293,36 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        };
-        let (after, removed) = match before.without_packaging(article_id) {
-            Ok(removal) => removal,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !stores.remove_packaging(before.id(), removed.id).await? {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        }
-        let (id, removed) = (removed.id.to_string(), (before.id(), removed));
-        entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
-        Ok(Outcome::Commit(Ok(after)))
+        remove_with_its_entry(stores, entries, channel_id, product, article_id).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Removes the packaging of an article of a product on a channel and records its deletion, as
+/// `remove_packaging` does, through the stores of a unit.
+pub(super) async fn remove_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    channel_id: ChannelId,
+    product: Product,
+    article_id: ArticleId,
+) -> Result<Outcome<Written<Sale>>, S::Error>
+where
+    S: SaleRepository,
+{
+    let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    };
+    let (after, removed) = match before.without_packaging(article_id) {
+        Ok(removal) => removal,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !stores.remove_packaging(before.id(), removed.id).await? {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    }
+    let (id, removed) = (removed.id.to_string(), (before.id(), removed));
+    entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
+    Ok(Outcome::Commit(Ok(after)))
 }
 
 /// The packaging a person chooses for a product on a channel in the pop-up of its row: an article,

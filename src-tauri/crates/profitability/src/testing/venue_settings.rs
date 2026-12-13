@@ -3,7 +3,10 @@
 //! and the channels with the sales on them, each store as its own tests keep it,
 //! so that an operation that reads or writes more than one of them runs on one unit.
 
-use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
+use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
+use comptoir_journal::{
+    DeletionReading, OwnedBy, UnitOfADeletion, WriteId, WriteToUndo, WriteToUndoReading,
+};
 use comptoir_kernel::Ratio;
 
 use super::appliances::InMemoryAppliances;
@@ -15,7 +18,7 @@ use super::work_settings::{InMemoryWorkSettings, history_of};
 use crate::{
     Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRenaming,
     ApplianceRepository, ArticleId, Channel, ChannelAddition, ChannelId, ChannelReading,
-    ChannelReplacement, ChannelRepository, Dated, DatedValueAddition, FixedCharge,
+    ChannelRemoval, ChannelReplacement, ChannelRepository, Dated, DatedValueAddition, FixedCharge,
     FixedChargeAddition, FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId,
     FixedChargeId, FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History,
     KwhPrice, KwhPriceId, KwhPriceReading, KwhPriceRepository, Packaging, PackagingAddition,
@@ -34,6 +37,46 @@ pub struct InMemoryVenueSettings {
     pub appliances: InMemoryAppliances,
     pub kwh_prices: InMemoryKwhPrices,
     pub channels: InMemoryChannels,
+    /// The journal of the unit, read inside a unit by the undo of a deletion and of a write: none
+    /// of the content, empty unless the stores read the journal of their unit (`reading`).
+    pub journal: InMemoryJournal,
+}
+
+impl InMemoryVenueSettings {
+    /// These stores, reading the journal of the unit composed on it (`InMemoryWriteUnit::on`),
+    /// as the undo of a deletion and of a write read it inside a unit.
+    pub fn reading(mut self, journal: InMemoryJournal) -> Self {
+        self.journal = journal;
+        self
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl DeletionReading for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn unit_of_the_deletion_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<UnitOfADeletion>, InMemoryFailure> {
+        self.journal
+            .unit_of_the_deletion_of(object_kind, object_id)
+            .await
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl WriteToUndoReading for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn write_to_undo(
+        &mut self,
+        write: WriteId,
+        owned: &[OwnedBy],
+    ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
+        self.journal.write_to_undo(write, owned).await
+    }
 }
 
 impl VenueRepository for InMemoryVenueSettings {
@@ -60,6 +103,13 @@ impl FixedChargeRepository for InMemoryVenueSettings {
         id: FixedChargeId,
     ) -> Result<Option<FixedCharge>, InMemoryFailure> {
         self.charges.find_fixed_charge_for_change(id).await
+    }
+
+    async fn charge_of_amount_for_change(
+        &mut self,
+        id: FixedChargeAmountId,
+    ) -> Result<Option<FixedChargeId>, InMemoryFailure> {
+        self.charges.charge_of_amount_for_change(id).await
     }
 
     async fn add_fixed_charge(
@@ -191,6 +241,10 @@ impl ApplianceRepository for InMemoryVenueSettings {
     async fn replace_appliance(&mut self, appliance: &Appliance) -> Result<bool, InMemoryFailure> {
         self.appliances.replace_appliance(appliance).await
     }
+
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<bool, InMemoryFailure> {
+        self.appliances.remove_appliance(id).await
+    }
 }
 
 impl KwhPriceRepository for InMemoryVenueSettings {
@@ -241,6 +295,18 @@ impl ChannelRepository for InMemoryVenueSettings {
     ) -> Result<ChannelReplacement, InMemoryFailure> {
         self.channels.replace_channel(channel).await
     }
+
+    async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, InMemoryFailure> {
+        self.channels.remove_channel(id).await
+    }
+
+    async fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        position: Option<i64>,
+    ) -> Result<ChannelAddition, InMemoryFailure> {
+        self.channels.restore_channel(channel, position).await
+    }
 }
 
 impl SaleRepository for InMemoryVenueSettings {
@@ -254,6 +320,20 @@ impl SaleRepository for InMemoryVenueSettings {
         self.channels
             .find_sale_for_change(channel_id, product)
             .await
+    }
+
+    async fn find_sale_by_id_for_change(
+        &mut self,
+        id: SaleId,
+    ) -> Result<Option<Sale>, InMemoryFailure> {
+        self.channels.find_sale_by_id_for_change(id).await
+    }
+
+    async fn sale_of_packaging_for_change(
+        &mut self,
+        id: PackagingId,
+    ) -> Result<Option<SaleId>, InMemoryFailure> {
+        self.channels.sale_of_packaging_for_change(id).await
     }
 
     async fn channels_selling_for_change(

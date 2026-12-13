@@ -109,9 +109,20 @@ of a category no recipe is in, what it changed changed back through the change o
 order of the steps and of the categories put back; a component or a step added since to a recipe
 it created, a recipe put since in a category it created, a step added to or removed from a recipe
 whose order of the steps it changed, is a later change (`OwnedBy` on `recipeId` and `categoryId`,
-with `or_changing` on `stepOrder`). In tests, `InMemoryJournal` is the journal an `InMemoryWriteUnit::on`
-records into and that `InMemoryPurchasing::reading` and `InMemoryRecipes::reading` read inside the
-unit. The
+with `or_changing` on `stepOrder`). Profitability undoes its writes with
+`undo_profitability_write` (CPT-16.8): a deletion as `undo_profitability_deletion` does, which also
+restores an amount, a dated value and a packaging removed on its date or after its sale's packaging;
+otherwise each entry the latest first, what it created deleted through the use case that deletes
+it (a dated value removed, a charge deleted, a sale stopped, a packaging removed) or, for a channel
+and an appliance, removed by the stores (`remove_channel`, `remove_appliance`, which reads no table
+of Recipes), what it changed changed back through the change of its kind (the `..._with_its_entry`
+work of each use case), then what it deleted restored in its order, a channel at its position
+(`restore_channel`). The undo of a deletion whose write did more than delete the object with what
+it carries undoes the whole write; an amount added since to a charge it created, a packaging to
+a sale, a sale to a channel and a step to an appliance are later changes (`OwnedBy` on `chargeId`,
+`saleId`, `channelId` and `applianceId`). In tests, `InMemoryJournal` is the journal an
+`InMemoryWriteUnit::on` records into and that `InMemoryPurchasing::reading`,
+`InMemoryRecipes::reading` and `InMemoryVenueSettings::reading` read inside the unit. The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
 emptying and a replacement, which stops a bug and a careless hand, not whoever holds the file. Who
 may erase an entry, and how long entries are kept, is an open question

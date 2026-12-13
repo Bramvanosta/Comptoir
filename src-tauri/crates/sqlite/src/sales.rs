@@ -264,6 +264,30 @@ impl SaleRepository for SqliteStores {
         Ok(sales_of(rows)?.pop())
     }
 
+    async fn find_sale_by_id_for_change(
+        &mut self,
+        id: SaleId,
+    ) -> Result<Option<Sale>, sqlx::Error> {
+        let rows: Vec<SaleRow> = sqlx::query_as(select_sales!("WHERE sale.id = ?"))
+            .bind(id.to_string())
+            .fetch_all(self.connection())
+            .await?;
+        Ok(sales_of(rows)?.pop())
+    }
+
+    async fn sale_of_packaging_for_change(
+        &mut self,
+        id: PackagingId,
+    ) -> Result<Option<SaleId>, sqlx::Error> {
+        let row: Option<(String,)> =
+            sqlx::query_as("SELECT sale_id FROM sale_packaging WHERE id = ?")
+                .bind(id.to_string())
+                .fetch_optional(self.connection())
+                .await?;
+        row.map(|(sale,)| column_id_of("sale_packaging", "sale_id", &sale).map(SaleId::from))
+            .transpose()
+    }
+
     async fn channels_selling_for_change(
         &mut self,
         product: Product,

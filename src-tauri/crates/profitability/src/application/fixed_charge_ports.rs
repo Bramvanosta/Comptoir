@@ -76,6 +76,13 @@ pub trait FixedChargeRepository {
         id: FixedChargeId,
     ) -> impl Future<Output = Result<Option<FixedCharge>, Self::Error>>;
 
+    /// The charge that has the amount, kept from any other change until the unit ends; none when
+    /// no amount has the identifier.
+    fn charge_of_amount_for_change(
+        &mut self,
+        id: FixedChargeAmountId,
+    ) -> impl Future<Output = Result<Option<FixedChargeId>, Self::Error>>;
+
     /// Keeps the charge with its amounts, unless a charge has its name already, whatever its
     /// accents and the case of its letters (`FixedCharge::folded_name`): the stores hold that a
     /// name belongs to one charge, and answer it as a value. An identifier another charge or amount

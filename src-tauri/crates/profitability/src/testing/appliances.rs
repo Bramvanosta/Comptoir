@@ -158,6 +158,16 @@ impl ApplianceRepository for InMemoryAppliances {
         self.appliances[position] = changed;
         Ok(true)
     }
+
+    /// The steps that use an appliance are those of Recipes, which this store does not keep: no
+    /// step uses one here.
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<bool, InMemoryFailure> {
+        let Some(position) = self.position_of(id) else {
+            return Ok(false);
+        };
+        self.appliances.remove(position);
+        Ok(true)
+    }
 }
 
 /// The appliances as the units committed them, read outside any unit.

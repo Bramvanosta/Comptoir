@@ -194,26 +194,40 @@ where
 {
     let RenameFixedChargeRequest { id, name, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_fixed_charge_for_change(id).await? else {
-            return Ok(unknown_charge(id));
-        };
-        let (after, differs) = match before.renamed(&name) {
-            Ok(renaming) => renaming,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !differs {
-            return Ok(Outcome::Commit(Ok(before)));
-        }
-        match stores.rename_fixed_charge(&after).await? {
-            FixedChargeRenaming::Renamed => {}
-            FixedChargeRenaming::NameAlreadyUsed => return Ok(name_already_used()),
-            FixedChargeRenaming::UnknownFixedCharge => return Ok(unknown_charge(id)),
-        }
-        let journaled_id = id.to_string();
-        entries.record(JOURNALED_CHARGE.changed(journaled_id, &CHARGE_FIELDS, &before, &after));
-        Ok(Outcome::Commit(Ok(after)))
+        rename_with_its_entry(stores, entries, id, &name).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Renames a charge and records its name before and after, as `rename_fixed_charge` does,
+/// through the stores of a unit.
+pub(super) async fn rename_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: FixedChargeId,
+    name: &str,
+) -> Result<Outcome<Written<FixedCharge>>, S::Error>
+where
+    S: FixedChargeRepository,
+{
+    let Some(before) = stores.find_fixed_charge_for_change(id).await? else {
+        return Ok(unknown_charge(id));
+    };
+    let (after, differs) = match before.renamed(name) {
+        Ok(renaming) => renaming,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !differs {
+        return Ok(Outcome::Commit(Ok(before)));
+    }
+    match stores.rename_fixed_charge(&after).await? {
+        FixedChargeRenaming::Renamed => {}
+        FixedChargeRenaming::NameAlreadyUsed => return Ok(name_already_used()),
+        FixedChargeRenaming::UnknownFixedCharge => return Ok(unknown_charge(id)),
+    }
+    let journaled_id = id.to_string();
+    entries.record(JOURNALED_CHARGE.changed(journaled_id, &CHARGE_FIELDS, &before, &after));
+    Ok(Outcome::Commit(Ok(after)))
 }
 
 /// The charge a person deletes, and who deletes it, as the change journal names it.
@@ -237,20 +251,33 @@ where
 {
     let DeleteFixedChargeRequest { id, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_fixed_charge_for_change(id).await? else {
-            return Ok(unknown_charge(id));
-        };
-        if !stores.remove_fixed_charge(id).await? {
-            return Ok(unknown_charge(id));
-        }
-        for amount in before.amounts() {
-            let amount_id = amount.id().to_string();
-            entries.record(JOURNALED_AMOUNT.deleted(amount_id, &AMOUNT_FIELDS, amount));
-        }
-        entries.record_lead(JOURNALED_CHARGE.deleted(id.to_string(), &CHARGE_FIELDS, &before));
-        Ok(Outcome::Commit(Ok(())))
+        delete_with_its_entries(stores, entries, id).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Deletes a charge with every amount it has and records each deletion, the charge as the lead,
+/// as `delete_fixed_charge` does, through the stores of a unit.
+pub(super) async fn delete_with_its_entries<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: FixedChargeId,
+) -> Result<Outcome<Written<()>>, S::Error>
+where
+    S: FixedChargeRepository,
+{
+    let Some(before) = stores.find_fixed_charge_for_change(id).await? else {
+        return Ok(unknown_charge(id));
+    };
+    if !stores.remove_fixed_charge(id).await? {
+        return Ok(unknown_charge(id));
+    }
+    for amount in before.amounts() {
+        let amount_id = amount.id().to_string();
+        entries.record(JOURNALED_AMOUNT.deleted(amount_id, &AMOUNT_FIELDS, amount));
+    }
+    entries.record_lead(JOURNALED_CHARGE.deleted(id.to_string(), &CHARGE_FIELDS, &before));
+    Ok(Outcome::Commit(Ok(())))
 }
 
 /// The amount a person adds to a charge, and who adds it, as the change journal names it.
@@ -280,28 +307,43 @@ where
     } = request;
     let description = described(ports.ids, amount);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
-            return Ok(unknown_charge(charge_id));
-        };
-        let added = match charge.with_amount(description) {
-            Ok((_, added)) => added,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        match stores.add_fixed_charge_amount(&added).await? {
-            FixedChargeAmountAddition::Added => {}
-            FixedChargeAmountAddition::DateAlreadyHasAnAmount => {
-                let date = *added.date();
-                return Ok(undone(
-                    FixedChargeOutcome::DateAlreadyHasAnAmount { date },
-                    date_already_has_an_amount_message(&date),
-                ));
-            }
-        }
-        let id = added.id().to_string();
-        entries.record(JOURNALED_AMOUNT.created(id, &AMOUNT_FIELDS, &added));
-        Ok(Outcome::Commit(Ok(added)))
+        add_amount_with_its_entry(stores, entries, charge_id, description.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Adds a dated amount under its identifier to a charge and records its creation, as
+/// `add_fixed_charge_amount` does, through the stores of a unit: an amount added, or one removed
+/// brought back as it was.
+pub(super) async fn add_amount_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    charge_id: FixedChargeId,
+    description: FixedChargeAmountDescription,
+) -> Result<Outcome<Written<FixedChargeAmount>>, S::Error>
+where
+    S: FixedChargeRepository,
+{
+    let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
+        return Ok(unknown_charge(charge_id));
+    };
+    let added = match charge.with_amount(description) {
+        Ok((_, added)) => added,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    match stores.add_fixed_charge_amount(&added).await? {
+        FixedChargeAmountAddition::Added => {}
+        FixedChargeAmountAddition::DateAlreadyHasAnAmount => {
+            let date = *added.date();
+            return Ok(undone(
+                FixedChargeOutcome::DateAlreadyHasAnAmount { date },
+                date_already_has_an_amount_message(&date),
+            ));
+        }
+    }
+    let id = added.id().to_string();
+    entries.record(JOURNALED_AMOUNT.created(id, &AMOUNT_FIELDS, &added));
+    Ok(Outcome::Commit(Ok(added)))
 }
 
 /// The amount of a charge a person corrects, its new amount and period, its date kept, and who
@@ -335,37 +377,61 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
-            return Ok(unknown_charge(charge_id));
-        };
-        let correction = match charge.with_amount_corrected(amount_id, amount, period) {
-            Ok(correction) => correction,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if correction.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(correction.after)));
-        }
-        if !stores
-            .replace_fixed_charge_amount(&correction.after)
-            .await?
-        {
-            return Ok(unknown_amount(amount_id));
-        }
-        let fields: Vec<JournaledAmountField> = correction
-            .changed_fields
-            .iter()
-            .filter_map(|field| match field {
-                FixedChargeField::Amount => Some(JournaledAmountField::Amount),
-                FixedChargeField::Period => Some(JournaledAmountField::Period),
-                FixedChargeField::Name | FixedChargeField::Date => None,
-            })
-            .collect();
-        let id = amount_id.to_string();
-        let (before, after) = (&correction.before, &correction.after);
-        entries.record(JOURNALED_AMOUNT.changed(id, &fields, before, after));
-        Ok(Outcome::Commit(Ok(correction.after)))
+        correct_amount_with_its_entry(
+            stores,
+            entries,
+            charge_id,
+            amount_id,
+            amount.clone(),
+            period,
+        )
+        .await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Corrects an amount of a charge, its date kept, and records the fields that differ, as
+/// `correct_fixed_charge_amount` does, through the stores of a unit.
+pub(super) async fn correct_amount_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    charge_id: FixedChargeId,
+    amount_id: FixedChargeAmountId,
+    amount: Amount,
+    period: ChargePeriod,
+) -> Result<Outcome<Written<FixedChargeAmount>>, S::Error>
+where
+    S: FixedChargeRepository,
+{
+    let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
+        return Ok(unknown_charge(charge_id));
+    };
+    let correction = match charge.with_amount_corrected(amount_id, amount, period) {
+        Ok(correction) => correction,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if correction.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(correction.after)));
+    }
+    if !stores
+        .replace_fixed_charge_amount(&correction.after)
+        .await?
+    {
+        return Ok(unknown_amount(amount_id));
+    }
+    let fields: Vec<JournaledAmountField> = correction
+        .changed_fields
+        .iter()
+        .filter_map(|field| match field {
+            FixedChargeField::Amount => Some(JournaledAmountField::Amount),
+            FixedChargeField::Period => Some(JournaledAmountField::Period),
+            FixedChargeField::Name | FixedChargeField::Date => None,
+        })
+        .collect();
+    let id = amount_id.to_string();
+    let (before, after) = (&correction.before, &correction.after);
+    entries.record(JOURNALED_AMOUNT.changed(id, &fields, before, after));
+    Ok(Outcome::Commit(Ok(correction.after)))
 }
 
 /// The amount of a charge a person removes, and who removes it, as the change journal names it.
@@ -393,21 +459,35 @@ where
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
-            return Ok(unknown_charge(charge_id));
-        };
-        let removal = match charge.without_amount(amount_id) {
-            Ok(removal) => removal,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !stores.remove_fixed_charge_amount(amount_id).await? {
-            return Ok(unknown_amount(amount_id));
-        }
-        let id = amount_id.to_string();
-        entries.record(JOURNALED_AMOUNT.deleted(id, &AMOUNT_FIELDS, &removal.removed));
-        Ok(Outcome::Commit(Ok(())))
+        remove_amount_with_its_entry(stores, entries, charge_id, amount_id).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Removes an amount of a charge, which keeps one at least, and records its deletion, as
+/// `remove_fixed_charge_amount` does, through the stores of a unit.
+pub(super) async fn remove_amount_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    charge_id: FixedChargeId,
+    amount_id: FixedChargeAmountId,
+) -> Result<Outcome<Written<()>>, S::Error>
+where
+    S: FixedChargeRepository,
+{
+    let Some(charge) = stores.find_fixed_charge_for_change(charge_id).await? else {
+        return Ok(unknown_charge(charge_id));
+    };
+    let removal = match charge.without_amount(amount_id) {
+        Ok(removal) => removal,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !stores.remove_fixed_charge_amount(amount_id).await? {
+        return Ok(unknown_amount(amount_id));
+    }
+    let id = amount_id.to_string();
+    entries.record(JOURNALED_AMOUNT.deleted(id, &AMOUNT_FIELDS, &removal.removed));
+    Ok(Outcome::Commit(Ok(())))
 }
 
 /// What reading the fixed charges goes through: the charges, and the time at the venue, which
@@ -488,12 +568,62 @@ pub(super) async fn restore_fixed_charge<S: FixedChargeRepository>(
         )));
     }
     let id = charge.id().to_string();
-    entries.record(JOURNALED_CHARGE.created(id, &CHARGE_FIELDS, &charge));
+    entries.record_lead(JOURNALED_CHARGE.created(id, &CHARGE_FIELDS, &charge));
     for amount in charge.amounts() {
         let amount_id = amount.id().to_string();
         entries.record(JOURNALED_AMOUNT.created(amount_id, &AMOUNT_FIELDS, amount));
     }
     Ok(Ok(()))
+}
+
+/// An amount a removal took off its charge, back under its identifier on its date with the
+/// amount and the period it had, with the entry of its creation, as `add_fixed_charge_amount`
+/// records it. Its charge gone since refuses it (`gone`), an amount of its charge on its date since
+/// (`place_taken`).
+pub(super) async fn restore_amount<S: FixedChargeRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error> {
+    let (charge_id, description) = match amount_of(&before) {
+        Ok(read) => read,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let added = add_amount_with_its_entry(stores, entries, charge_id.into(), description).await?;
+    Ok(match added {
+        Outcome::Commit(Ok(_)) | Outcome::Undo(Ok(_)) => Ok(()),
+        Outcome::Commit(Err(refusal)) | Outcome::Undo(Err(refusal)) => {
+            let outcome = match refusal.outcome {
+                FixedChargeOutcome::UnknownFixedCharge => UndoOutcome::Gone,
+                FixedChargeOutcome::DateAlreadyHasAnAmount { .. } => UndoOutcome::PlaceTaken,
+                _ => UndoOutcome::Unreadable,
+            };
+            Err(undo_refused(outcome, refusal.message))
+        }
+    })
+}
+
+/// The period an entry holds, by its word.
+pub(super) fn period_of(word: &str) -> Result<ChargePeriod, Refusal<UndoOutcome>> {
+    [ChargePeriod::Month, ChargePeriod::Year]
+        .into_iter()
+        .find(|period| period.name() == word)
+        .ok_or_else(|| undo_refused(UndoOutcome::Unreadable, "the period of an amount is none"))
+}
+
+/// An amount as its entry of a creation or a deletion holds it: its charge, and what it is.
+fn amount_of(
+    amount: &ValuesBefore<'_>,
+) -> Result<(uuid::Uuid, FixedChargeAmountDescription), Refusal<UndoOutcome>> {
+    Ok((
+        amount.uuid("chargeId")?,
+        FixedChargeAmountDescription {
+            id: amount.id()?.into(),
+            date: amount.day("date")?,
+            amount: Amount::of_euros(amount.ratio("amount")?),
+            period: period_of(amount.text("period")?)?,
+        },
+    ))
 }
 
 /// The charge its deletion journaled, with the amounts its unit removed.
@@ -504,22 +634,11 @@ fn charge_of(
     let id = before.id()?;
     let mut amounts = Vec::new();
     for amount in unit.deletions_of(FIXED_CHARGE_AMOUNT_OBJECT_KIND) {
-        if amount.uuid("chargeId")? != id {
+        let (charge_id, description) = amount_of(&amount)?;
+        if charge_id != id {
             continue;
         }
-        let word = amount.text("period")?;
-        let period = [ChargePeriod::Month, ChargePeriod::Year]
-            .into_iter()
-            .find(|period| period.name() == word)
-            .ok_or_else(|| {
-                undo_refused(UndoOutcome::Unreadable, "the period of an amount is none")
-            })?;
-        amounts.push(FixedChargeAmountDescription {
-            id: amount.id()?.into(),
-            date: amount.day("date")?,
-            amount: Amount::of_euros(amount.ratio("amount")?),
-            period,
-        });
+        amounts.push(description);
     }
     FixedCharge::define(FixedChargeDescription {
         id: id.into(),

@@ -96,6 +96,12 @@ impl UnitOfADeletion {
         self.write
     }
 
+    /// Every entry of the write, in the order of their recording: what tells whether the write
+    /// deleted the object alone, with what it carries, or did more.
+    pub fn entries(&self) -> &[ChangeEntry] {
+        &self.entries
+    }
+
     /// The deletions of objects of a kind the unit recorded, in the order of their recording.
     pub fn deletions_of<'a>(
         &'a self,

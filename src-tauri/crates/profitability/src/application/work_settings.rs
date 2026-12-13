@@ -5,7 +5,8 @@
 //! `date`, `hoursPerWeek` and `weeksPerYear`.
 
 use comptoir_journal::{
-    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+    Actor, Entries, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit,
+    journaled_ratio, undo_refused,
 };
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Ratio, Refusal, StationTime};
 use serde_json::{Value, json};
@@ -32,6 +33,32 @@ pub(super) trait JournaledSetting: WorkSettingValue {
     const FIELDS: &'static [WorkSettingField];
 
     fn value_of(&self, field: WorkSettingField) -> Value;
+
+    /// The value as an entry holds it before, each field it does not hold taken from `now`: every
+    /// field of a value created or deleted, the fields a correction changed. A field held neither
+    /// way, or a value the setting refuses, is `unreadable`.
+    fn read_back(
+        before: &ValuesBefore<'_>,
+        now: Option<&Self>,
+    ) -> Result<Self, Refusal<UndoOutcome>>;
+}
+
+/// The value of a field the entry holds before, else the one it has now, else `unreadable`.
+pub(super) fn held_or_now<T>(
+    before: &ValuesBefore<'_>,
+    field: &str,
+    read: impl FnOnce(&ValuesBefore<'_>) -> Result<T, Refusal<UndoOutcome>>,
+    now: Option<T>,
+) -> Result<T, Refusal<UndoOutcome>> {
+    if before.holds(field) {
+        return read(before);
+    }
+    now.map_or_else(|| read(before), Ok)
+}
+
+/// A value the setting refuses, read back from an entry: only an entry written by a fault holds it.
+pub(super) fn unreadable_value<O>(refusal: Refusal<O>) -> Refusal<UndoOutcome> {
+    undo_refused(UndoOutcome::Unreadable, refusal.message)
 }
 
 impl JournaledSetting for TargetHourlyRate {
@@ -46,6 +73,15 @@ impl JournaledSetting for TargetHourlyRate {
             | WorkSettingField::HoursPerWeek
             | WorkSettingField::WeeksPerYear => Value::Null,
         }
+    }
+
+    fn read_back(
+        before: &ValuesBefore<'_>,
+        now: Option<&Self>,
+    ) -> Result<Self, Refusal<UndoOutcome>> {
+        let now = now.map(|now| now.amount().euros().clone());
+        let euros = held_or_now(before, "amount", |b| b.ratio("amount"), now)?;
+        Self::of(Amount::of_euros(euros)).map_err(unreadable_value)
     }
 }
 
@@ -64,6 +100,23 @@ impl JournaledSetting for ProductionHours {
             WorkSettingField::WeeksPerYear => json!(self.weeks_per_year()),
             WorkSettingField::Date | WorkSettingField::Amount => Value::Null,
         }
+    }
+
+    fn read_back(
+        before: &ValuesBefore<'_>,
+        now: Option<&Self>,
+    ) -> Result<Self, Refusal<UndoOutcome>> {
+        let hours = now.map(|now| now.hours_per_week().clone());
+        let hours = held_or_now(before, "hoursPerWeek", |b| b.ratio("hoursPerWeek"), hours)?;
+        let weeks = now.map(|now| i64::from(now.weeks_per_year()));
+        let weeks = held_or_now(before, "weeksPerYear", |b| b.integer("weeksPerYear"), weeks)?;
+        let weeks = u32::try_from(weeks).map_err(|_| {
+            undo_refused(
+                UndoOutcome::Unreadable,
+                "the weeks per year of an entry are no number of weeks",
+            )
+        })?;
+        Self::of(hours, weeks).map_err(unreadable_value)
     }
 }
 
@@ -336,23 +389,37 @@ where
     };
     let dated = Dated::new(ports.ids.new_id().into(), date, value);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let history = SettingStores::<V>::history_for_change(stores).await?;
-        if let Err(refusal) = history.with(dated.clone()) {
-            return Ok(Outcome::Undo(Err(refusal)));
-        }
-        if SettingStores::<V>::add(stores, &dated).await?
-            == DatedValueAddition::DateAlreadyHasAValue
-        {
-            return Ok(Outcome::Undo(Err(Refusal {
-                outcome: WorkSettingOutcome::DateAlreadyHasAValue { date },
-                message: date_already_has_a_value_message(V::SETTING, &date),
-            })));
-        }
-        let id = dated.id().to_string();
-        entries.record(journaled::<V>().created(id, V::FIELDS, &dated));
-        Ok(Outcome::Commit(Ok(dated.clone())))
+        set_with_its_entry(stores, entries, &dated).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Keeps a dated value under its identifier, from its date, and records its creation with every
+/// field, through the stores of a unit: a value set, or a value removed brought back as it was.
+/// A date that has a value already is refused, naming it, and nothing is kept.
+pub(super) async fn set_with_its_entry<S, V>(
+    stores: &mut S,
+    entries: &mut Entries,
+    dated: &Dated<V>,
+) -> Result<Outcome<Written<Dated<V>>>, S::Error>
+where
+    S: SettingStores<V>,
+    V: JournaledSetting,
+{
+    let history = SettingStores::<V>::history_for_change(stores).await?;
+    if let Err(refusal) = history.with(dated.clone()) {
+        return Ok(Outcome::Undo(Err(refusal)));
+    }
+    if SettingStores::<V>::add(stores, dated).await? == DatedValueAddition::DateAlreadyHasAValue {
+        let date = *dated.date();
+        return Ok(Outcome::Undo(Err(Refusal {
+            outcome: WorkSettingOutcome::DateAlreadyHasAValue { date },
+            message: date_already_has_a_value_message(V::SETTING, &date),
+        })));
+    }
+    let id = dated.id().to_string();
+    entries.record(journaled::<V>().created(id, V::FIELDS, dated));
+    Ok(Outcome::Commit(Ok(dated.clone())))
 }
 
 pub(super) async fn correct<U, V>(
@@ -371,23 +438,38 @@ where
         Err(refusal) => return Ok(Err(refusal)),
     };
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let history = SettingStores::<V>::history_for_change(stores).await?;
-        let correction = match history.with_corrected(id, value.clone()) {
-            Ok(correction) => correction,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if correction.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(correction.after)));
-        }
-        if !SettingStores::<V>::replace(stores, &correction.after).await? {
-            return Ok(unknown::<V, _>(id));
-        }
-        let (before, after) = (&correction.before, &correction.after);
-        let fields = &correction.changed_fields;
-        entries.record(journaled::<V>().changed(id.to_string(), fields, before, after));
-        Ok(Outcome::Commit(Ok(correction.after)))
+        correct_with_its_entry(stores, entries, id, value.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Corrects a dated value to another, its date kept, and records the fields that differ before
+/// and after, through the stores of a unit. The value it has keeps and records nothing.
+pub(super) async fn correct_with_its_entry<S, V>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: V::Id,
+    value: V,
+) -> Result<Outcome<Written<Dated<V>>>, S::Error>
+where
+    S: SettingStores<V>,
+    V: JournaledSetting,
+{
+    let history = SettingStores::<V>::history_for_change(stores).await?;
+    let correction = match history.with_corrected(id, value) {
+        Ok(correction) => correction,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if correction.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(correction.after)));
+    }
+    if !SettingStores::<V>::replace(stores, &correction.after).await? {
+        return Ok(unknown::<V, _>(id));
+    }
+    let (before, after) = (&correction.before, &correction.after);
+    let fields = &correction.changed_fields;
+    entries.record(journaled::<V>().changed(id.to_string(), fields, before, after));
+    Ok(Outcome::Commit(Ok(correction.after)))
 }
 
 pub(super) async fn remove<U, V>(
@@ -401,18 +483,64 @@ where
     V: JournaledSetting,
 {
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let history = SettingStores::<V>::history_for_change(stores).await?;
-        let removed = match history.without(id) {
-            Ok((_, removed)) => removed,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !SettingStores::<V>::remove(stores, id).await? {
-            return Ok(unknown::<V, _>(id));
-        }
-        entries.record(journaled::<V>().deleted(id.to_string(), V::FIELDS, &removed));
-        Ok(Outcome::Commit(Ok(())))
+        remove_with_its_entry::<_, V>(stores, entries, id).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Removes a dated value from the history and records its deletion with every field, through the
+/// stores of a unit.
+pub(super) async fn remove_with_its_entry<S, V>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: V::Id,
+) -> Result<Outcome<Written<()>>, S::Error>
+where
+    S: SettingStores<V>,
+    V: JournaledSetting,
+{
+    let history = SettingStores::<V>::history_for_change(stores).await?;
+    let removed = match history.without(id) {
+        Ok((_, removed)) => removed,
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !SettingStores::<V>::remove(stores, id).await? {
+        return Ok(unknown::<V, _>(id));
+    }
+    entries.record(journaled::<V>().deleted(id.to_string(), V::FIELDS, &removed));
+    Ok(Outcome::Commit(Ok(())))
+}
+
+/// A dated value a removal took off the history, back under its identifier on its date with the
+/// value it had, with the entry of its creation, as setting it records it; a value of the setting
+/// from that date since refuses it (`place_taken`), its date never moved.
+pub(super) async fn restore_dated<S, V>(
+    stores: &mut S,
+    entries: &mut Entries,
+    before: ValuesBefore<'_>,
+) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error>
+where
+    S: SettingStores<V>,
+    V: JournaledSetting,
+{
+    let read = (|| {
+        let value = V::read_back(&before, None)?;
+        Ok::<_, Refusal<UndoOutcome>>(Dated::new(before.id()?.into(), before.day("date")?, value))
+    })();
+    let dated = match read {
+        Ok(dated) => dated,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    Ok(match set_with_its_entry(stores, entries, &dated).await? {
+        Outcome::Commit(Ok(_)) | Outcome::Undo(Ok(_)) => Ok(()),
+        Outcome::Commit(Err(refusal)) | Outcome::Undo(Err(refusal)) => {
+            let outcome = match refusal.outcome {
+                WorkSettingOutcome::DateAlreadyHasAValue { .. } => UndoOutcome::PlaceTaken,
+                _ => UndoOutcome::Unreadable,
+            };
+            Err(undo_refused(outcome, refusal.message))
+        }
+    })
 }
 
 fn unknown<V: WorkSettingValue, T>(id: V::Id) -> Outcome<Written<T>> {

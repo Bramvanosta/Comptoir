@@ -468,6 +468,35 @@ pub async fn replaces_and_removes_an_amount_and_says_when_none_has_its_identifie
     assert_eq!(read(&harness).await, [expected]);
 }
 
+/// The charge of an amount is read inside a unit by the amount's identifier, none for an amount
+/// none has or removed (CPT-16.8).
+pub async fn reads_the_charge_of_an_amount_inside_a_unit_none_once_it_is_removed<
+    H: FixedChargesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let charge = a_fixed_charge()
+        .with_id(charge_id(1))
+        .with_amount(1, "2026-09-01", 9000, ChargePeriod::Month)
+        .with_amount(2, "2026-11-01", 10000, ChargePeriod::Month)
+        .build();
+
+    let answers = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_fixed_charge(&charge).await?;
+        let read = (
+            stores.charge_of_amount_for_change(an_amount_id(2)).await?,
+            stores.charge_of_amount_for_change(an_amount_id(9)).await?,
+        );
+        stores.remove_fixed_charge_amount(an_amount_id(2)).await?;
+        Ok((
+            read,
+            stores.charge_of_amount_for_change(an_amount_id(2)).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(answers, ((Some(charge_id(1)), None), None));
+}
+
 /// A charge renamed keeps its amounts; a name another charge has, whatever its accents and case,
 /// is refused as a value; its own name in another case is not another's; a charge none has says
 /// so.
@@ -938,6 +967,7 @@ macro_rules! fixed_charges_contract {
             refuses_a_charge_whose_name_another_has_whatever_its_accents_and_case,
             refuses_a_second_amount_of_a_charge_on_a_day_that_has_one_and_keeps_the_first,
             replaces_and_removes_an_amount_and_says_when_none_has_its_identifier,
+            reads_the_charge_of_an_amount_inside_a_unit_none_once_it_is_removed,
             renames_a_charge_unless_another_has_the_name_and_says_when_none_has_its_identifier,
             removes_a_charge_with_its_amounts_and_says_when_none_has_its_identifier,
             keeps_neither_a_charge_nor_an_entry_when_the_work_fails_after_both,

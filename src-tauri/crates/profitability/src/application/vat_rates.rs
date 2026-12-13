@@ -92,22 +92,37 @@ where
     U::Stores: SaleRepository<Error = U::Error>,
 {
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        };
-        let after = match before.with_vat_rate(vat_rate.clone()) {
-            Ok(Some(after)) => after,
-            Ok(None) => return Ok(Outcome::Commit(Ok(before))),
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !stores.replace_sale(&after).await? {
-            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
-        }
-        let (id, fields) = (after.id().to_string(), [SaleField::VatRate]);
-        entries.record(JOURNALED_SALE.changed(id, &fields, &before, &after));
-        Ok(Outcome::Commit(Ok(after)))
+        vat_rate_with_its_entry(stores, entries, channel_id, product, vat_rate.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Gives a product on a channel a rate of its own, or none, and records it before and after,
+/// through the stores of a unit.
+pub(super) async fn vat_rate_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    channel_id: ChannelId,
+    product: Product,
+    vat_rate: Option<Ratio>,
+) -> Result<Outcome<Written<Sale>>, S::Error>
+where
+    S: SaleRepository,
+{
+    let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    };
+    let after = match before.with_vat_rate(vat_rate) {
+        Ok(Some(after)) => after,
+        Ok(None) => return Ok(Outcome::Commit(Ok(before))),
+        Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+    };
+    if !stores.replace_sale(&after).await? {
+        return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+    }
+    let (id, fields) = (after.id().to_string(), [SaleField::VatRate]);
+    entries.record(JOURNALED_SALE.changed(id, &fields, &before, &after));
+    Ok(Outcome::Commit(Ok(after)))
 }
 
 /// The VAT rate of a product on a channel, as it is read: its sale there, the channel, and the

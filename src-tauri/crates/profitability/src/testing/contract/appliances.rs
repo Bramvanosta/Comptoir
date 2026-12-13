@@ -207,6 +207,32 @@ pub async fn keeps_appliances_as_they_were_added<H: AppliancesHarness>() {
     assert_eq!(every_one, [oven, hob]);
 }
 
+/// An appliance removed is no longer kept, the others staying as they were; an appliance none has
+/// says so (CPT-16.8). One a step uses fails as an error where the steps are kept beside it, proved
+/// on a database.
+pub async fn removes_an_appliance_and_says_when_none_has_its_identifier<H: AppliancesHarness>() {
+    let harness = harness::<H>().await;
+    let oven = an_appliance().named("Four ventilé exemple").build();
+    let hob = an_appliance()
+        .with_id(an_appliance_id(2))
+        .named("Plaque à induction exemple")
+        .build();
+
+    let answers = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_appliance(&oven).await?;
+        stores.add_appliance(&hob).await?;
+        Ok((
+            stores.remove_appliance(an_appliance_id(1)).await?,
+            stores.remove_appliance(an_appliance_id(1)).await?,
+            stores.remove_appliance(an_appliance_id(9)).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(answers, (true, false, false));
+    assert_eq!(appliances(&harness).await, [hob]);
+}
+
 /// A name belongs to one appliance whatever its accents and the case of its letters: a second
 /// appliance that has it is refused as a value, the first kept.
 pub async fn refuses_an_appliance_whose_name_another_has_whatever_its_accents_and_case<
@@ -499,6 +525,7 @@ macro_rules! appliances_contract {
         $crate::__profitability_contract_tests!(appliances; [$($form)*];
             reads_no_appliance_before_one_is_added,
             keeps_appliances_as_they_were_added,
+            removes_an_appliance_and_says_when_none_has_its_identifier,
             refuses_an_appliance_whose_name_another_has_whatever_its_accents_and_case,
             renames_an_appliance_unless_another_has_the_name_and_says_when_none_has_its_identifier,
             replaces_the_power_and_the_utilisation_of_an_appliance_and_says_when_none_has_its_identifier,

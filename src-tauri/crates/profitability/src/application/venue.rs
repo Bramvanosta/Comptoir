@@ -158,30 +158,43 @@ where
 {
     let ChangeVenueRequest { change, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_venue_for_change().await? else {
-            return Ok(Outcome::Undo(Err(no_venue())));
-        };
-        let changing = match before.changed_by(change) {
-            Ok(changing) => changing,
-            Err(refusal) => {
-                return Ok(Outcome::Undo(Err(Refusal {
-                    outcome: refusal.outcome.into(),
-                    message: refusal.message,
-                })));
-            }
-        };
-        if changing.changed_fields.is_empty() {
-            return Ok(Outcome::Commit(Ok(changing)));
-        }
-        if !stores.replace_venue(&changing.venue).await? {
-            return Ok(Outcome::Undo(Err(no_venue())));
-        }
-        let id = before.id().to_string();
-        let fields = &changing.changed_fields;
-        entries.record(JOURNALED_VENUE.changed(id, fields, &before, &changing.venue));
-        Ok(Outcome::Commit(Ok(changing)))
+        change_with_its_entry(stores, entries, change.clone()).await
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Changes the fields of the venue a change gives and records those that differ, as
+/// `change_the_venue` does, through the stores of a unit.
+pub(super) async fn change_with_its_entry<S>(
+    stores: &mut S,
+    entries: &mut Entries,
+    change: VenueChange,
+) -> Result<Outcome<Result<VenueChanging, Refusal<ChangeVenueOutcome>>>, S::Error>
+where
+    S: VenueRepository,
+{
+    let Some(before) = stores.find_venue_for_change().await? else {
+        return Ok(Outcome::Undo(Err(no_venue())));
+    };
+    let changing = match before.changed_by(change) {
+        Ok(changing) => changing,
+        Err(refusal) => {
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: refusal.outcome.into(),
+                message: refusal.message,
+            })));
+        }
+    };
+    if changing.changed_fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(changing)));
+    }
+    if !stores.replace_venue(&changing.venue).await? {
+        return Ok(Outcome::Undo(Err(no_venue())));
+    }
+    let id = before.id().to_string();
+    let fields = &changing.changed_fields;
+    entries.record(JOURNALED_VENUE.changed(id, fields, &before, &changing.venue));
+    Ok(Outcome::Commit(Ok(changing)))
 }
 
 fn no_venue() -> Refusal<ChangeVenueOutcome> {

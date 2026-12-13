@@ -7,7 +7,7 @@
 use comptoir_kernel::{Amount, Ratio, RatioWireForm};
 use comptoir_profitability::{
     ArticleId, Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading,
-    ChannelReplacement, ChannelRepository, Product,
+    ChannelRemoval, ChannelReplacement, ChannelRepository, Product,
 };
 use sqlx::{Executor, Sqlite};
 
@@ -252,5 +252,91 @@ impl ChannelRepository for SqliteStores {
         } else {
             ChannelReplacement::UnknownChannel
         })
+    }
+
+    /// The deletion is guarded by no sale being on the channel, which the write lock of the unit
+    /// holds so until it ends, so a channel that sells is answered as a value; the foreign key of
+    /// the sales stays the last word, as an error. The others keep their positions.
+    async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, sqlx::Error> {
+        let id = id.to_string();
+        let position: Option<(i64,)> = sqlx::query_as("SELECT position FROM channel WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(self.connection())
+            .await?;
+        let done = sqlx::query(
+            "DELETE FROM channel WHERE id = ? AND NOT EXISTS \
+             (SELECT 1 FROM sale WHERE sale.channel_id = channel.id)",
+        )
+        .bind(&id)
+        .execute(self.connection())
+        .await?;
+        if let (1, Some((position,))) = (done.rows_affected(), position) {
+            return Ok(ChannelRemoval::Removed { position });
+        }
+        let (exists,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE id = ?)")
+                .bind(&id)
+                .fetch_one(self.connection())
+                .await?;
+        Ok(if exists {
+            ChannelRemoval::SellsAProduct
+        } else {
+            ChannelRemoval::UnknownChannel
+        })
+    }
+
+    /// The name is checked free first, which the write lock of the unit holds free until it
+    /// ends. When a channel has the position since, it and those after it move one position on
+    /// in two steps, each beyond every position kept, so that no two share one meanwhile.
+    async fn restore_channel(
+        &mut self,
+        channel: &Channel,
+        position: Option<i64>,
+    ) -> Result<ChannelAddition, sqlx::Error> {
+        let (taken,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE folded_name = ?)")
+                .bind(channel.folded_name())
+                .fetch_one(self.connection())
+                .await?;
+        if taken {
+            return Ok(ChannelAddition::NameAlreadyUsed);
+        }
+        let (taken_since,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE position = ?)")
+                .bind(position)
+                .fetch_one(self.connection())
+                .await?;
+        if let (true, Some(at)) = (taken_since, position) {
+            let (last,): (i64,) = sqlx::query_as("SELECT max(position) FROM channel")
+                .fetch_one(self.connection())
+                .await?;
+            sqlx::query("UPDATE channel SET position = position + ? + 1 WHERE position >= ?")
+                .bind(last)
+                .bind(at)
+                .execute(self.connection())
+                .await?;
+            sqlx::query("UPDATE channel SET position = position - ? WHERE position > ?")
+                .bind(last)
+                .bind(last)
+                .execute(self.connection())
+                .await?;
+        }
+        let mut query = sqlx::query(
+            "INSERT INTO channel (id, position, name, folded_name, default_vat_rate_numerator, \
+             default_vat_rate_denominator, flat_amount_per_piece_numerator, \
+             flat_amount_per_piece_denominator, target_margin_rate_numerator, \
+             target_margin_rate_denominator) \
+             VALUES (?, coalesce(?, (SELECT coalesce(max(position), 0) + 1 FROM channel)), \
+             ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(channel.id().to_string())
+        .bind(position)
+        .bind(channel.name().value())
+        .bind(channel.folded_name());
+        for column in settings_of(channel) {
+            query = query.bind(column);
+        }
+        query.execute(self.connection()).await?;
+        Ok(ChannelAddition::Added)
     }
 }

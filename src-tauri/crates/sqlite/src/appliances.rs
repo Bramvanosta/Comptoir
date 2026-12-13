@@ -182,4 +182,14 @@ impl ApplianceRepository for SqliteStores {
         .await?;
         Ok(done.rows_affected() == 1)
     }
+
+    /// An appliance a step of a recipe uses fails on the foreign key of the steps, as an error:
+    /// the steps are Recipes', which this store does not read.
+    async fn remove_appliance(&mut self, id: ApplianceId) -> Result<bool, sqlx::Error> {
+        let done = sqlx::query("DELETE FROM appliance WHERE id = ?")
+            .bind(id.to_string())
+            .execute(self.connection())
+            .await?;
+        Ok(done.rows_affected() == 1)
+    }
 }
