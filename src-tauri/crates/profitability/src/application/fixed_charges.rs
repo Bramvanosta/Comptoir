@@ -247,7 +247,7 @@ where
             let amount_id = amount.id().to_string();
             entries.record(JOURNALED_AMOUNT.deleted(amount_id, &AMOUNT_FIELDS, amount));
         }
-        entries.record(JOURNALED_CHARGE.deleted(id.to_string(), &CHARGE_FIELDS, &before));
+        entries.record_lead(JOURNALED_CHARGE.deleted(id.to_string(), &CHARGE_FIELDS, &before));
         Ok(Outcome::Commit(Ok(())))
     };
     ports.writes.run(&actor, work).await

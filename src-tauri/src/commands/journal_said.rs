@@ -8,8 +8,8 @@
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
     Amount, BEFORE_A_COLON, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day,
-    shown_amount, shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity,
-    shown_quantity_value, shown_with_its_noun,
+    shown_amount, shown_amount_of_a_bill, shown_count, shown_minutes, shown_percentage,
+    shown_quantity, shown_quantity_value, shown_with_its_noun,
 };
 use comptoir_profitability::{
     APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
@@ -346,6 +346,53 @@ fn kind_of(kind: &str) -> Option<&'static Kind> {
 /// Which sentences of the catalog say a change of an object of this kind.
 pub fn said_of(kind: &str) -> JournalSaid {
     kind_of(kind).map_or(JournalSaid::Other, |told| told.said)
+}
+
+/// The noun an object of a kind is counted by, in the singular and the plural: `composant`,
+/// `composants`.
+fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
+    match said {
+        JournalSaid::Article => ("article", "articles"),
+        JournalSaid::Supplier => ("fournisseur", "fournisseurs"),
+        JournalSaid::Offer => ("offre", "offres"),
+        JournalSaid::Variant => ("variante", "variantes"),
+        JournalSaid::PurchasePrice => ("prix", "prix"),
+        JournalSaid::Recipe => ("recette", "recettes"),
+        JournalSaid::Component => ("composant", "composants"),
+        JournalSaid::Step => ("\u{E9}tape", "\u{E9}tapes"),
+        JournalSaid::Category => ("cat\u{E9}gorie", "cat\u{E9}gories"),
+        JournalSaid::Venue => ("\u{E9}tablissement", "\u{E9}tablissements"),
+        JournalSaid::FixedCharge => ("charge fixe", "charges fixes"),
+        JournalSaid::FixedChargeAmount => ("montant", "montants"),
+        JournalSaid::TargetHourlyRate => ("taux horaire cible", "taux horaires cibles"),
+        // The glossary's term kept, the noun counted is the entry typed, as "non saisi" says it.
+        JournalSaid::ProductionHours => (
+            "saisie des heures de production",
+            "saisies des heures de production",
+        ),
+        JournalSaid::Appliance => ("appareil", "appareils"),
+        JournalSaid::KwhPrice => ("prix du kWh", "prix du kWh"),
+        JournalSaid::Channel => ("canal", "canaux"),
+        JournalSaid::Sale => ("vente", "ventes"),
+        JournalSaid::SalePackaging => ("emballage", "emballages"),
+        JournalSaid::Other => ("objet", "objets"),
+    }
+}
+
+/// The other objects of a write, counted by their kind in the order given, written: `8
+/// composants, 5 étapes.`; nothing for a write of one object.
+pub fn others_shown(others: &[(String, u64)]) -> Option<String> {
+    if others.is_empty() {
+        return None;
+    }
+    let counted: Vec<String> = others
+        .iter()
+        .map(|(kind, count)| {
+            let (singular, plural) = counted_as(said_of(kind));
+            shown_count(*count, singular, plural)
+        })
+        .collect();
+    Some(format!("{}.", counted.join(BETWEEN_FIELDS)))
 }
 
 fn said_name(named: Option<&ObjectName>) -> String {
@@ -760,4 +807,23 @@ pub fn detail_shown(
     } else {
         format!("{detail}.")
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::others_shown;
+
+    /// Production hours are counted by the entry typed, the glossary's term kept: one, then two.
+    #[test]
+    fn counts_production_hours_by_the_entry_typed() {
+        let counted = |count: u64| others_shown(&[("production-hours".to_string(), count)]);
+
+        assert_eq!(
+            (counted(1), counted(2)),
+            (
+                Some("1 saisie des heures de production.".to_string()),
+                Some("2 saisies des heures de production.".to_string()),
+            )
+        );
+    }
 }

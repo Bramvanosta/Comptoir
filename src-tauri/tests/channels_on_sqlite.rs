@@ -30,7 +30,7 @@ use comptoir_kernel::TimeZone;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    change_product_vat_rate_inner, change_venue_inner, list_channels_inner,
+    change_product_vat_rate_inner, change_venue_inner, choose_packaging_inner, list_channels_inner,
     list_packaging_choices_inner, list_products_to_sell_inner, list_shown_changes_inner,
     list_vat_rate_choices_inner, read_products_sold_on_channel_inner, sell_product_inner,
     stop_selling_inner,
@@ -156,7 +156,8 @@ async fn ac2_on_sqlite_the_refusals_of_the_sales_cross_and_write_nothing() {
 
 /// AC3: on SQLite, the lemonade sold on Commande at "3,50 €" with the channel's rate and one cup a
 /// piece is kept with its two entries in one unit, each naming the person at the station, and
-/// Activité says the sale with the product, the channel and the price, then the cup it takes.
+/// Activité says the unit as one change (CPT-16.16), the sale with the product, the channel and the
+/// price, then the packaging counted.
 #[tokio::test]
 async fn ac3_on_sqlite_the_lemonade_sold_on_commande_is_kept_in_one_unit_and_said_on_activite() {
     let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
@@ -199,33 +200,64 @@ async fn ac3_on_sqlite_the_lemonade_sold_on_commande_is_kept_in_one_unit_and_sai
         )
     };
     let narrow = "\u{202F}";
+    // The sale and its packaging, one unit, are one change (CPT-16.16), told by the sale, which
+    // counts the packaging.
     assert_eq!(
-        [said(&changes[0]), said(&changes[1])],
-        [
-            (
-                json!("salePackaging"),
-                json!("created"),
-                json!("person"),
-                json!("Commande"),
-                json!("Limonade exemple"),
-                json!("Gobelet exemple"),
-                json!(format!("Quantit\u{E9} par pi\u{E8}ce{narrow}: 1.")),
-            ),
-            (
-                json!("sale"),
-                json!("created"),
-                json!("person"),
-                json!("Commande"),
-                json!("Limonade exemple"),
-                json!("Limonade exemple"),
-                json!(format!("Prix{narrow}: 3,50\u{A0}\u{20AC}.")),
-            ),
-        ]
+        said(&changes[0]),
+        (
+            json!("sale"),
+            json!("created"),
+            json!("person"),
+            json!("Commande"),
+            json!("Limonade exemple"),
+            json!("Limonade exemple"),
+            json!(format!("Prix{narrow}: 3,50\u{A0}\u{20AC}. 1 emballage.")),
+        )
     );
     assert_eq!(
-        (said(&changes[2]).0, &changes[2]["namesShown"]["name"]),
+        (said(&changes[1]).0, &changes[1]["namesShown"]["name"]),
         (json!("channel"), &json!("Commande"))
     );
+}
+
+/// CPT-16.16: on SQLite, the straw chosen for the lemonade sold in a cup is one change told by the
+/// packaging chosen, recorded after the cup it replaces, which it counts.
+#[tokio::test]
+async fn cpt_16_16_on_sqlite_a_packaging_chosen_is_told_by_the_packaging_chosen_not_the_one_it_replaces()
+ {
+    let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let products = the_products_on(&station).await;
+    let ports = station.ports().await;
+    let channel = commande(&ports).await;
+    the_lemonade_sold(&ports, channel, &products)
+        .await
+        .expect("the lemonade sold");
+    let before = station.entries().await;
+
+    let chosen = arguments(json!({ "articleId": products.straw }));
+    as_json(
+        choose_packaging_inner(&ports, channel, arguments(products.the_lemonade()), chosen).await,
+    )
+    .expect("the straw chosen");
+
+    assert_eq!(station.entries().await, before + 2);
+    let changes = the_changes_shown(&station).await;
+    let told = (
+        changes[0]["said"].clone(),
+        changes[0]["action"].clone(),
+        changes[0]["namesShown"]["article"].clone(),
+        changes[0]["detailShown"].clone(),
+    );
+    assert_eq!(
+        told,
+        (
+            json!("salePackaging"),
+            json!("created"),
+            json!("Paille exemple"),
+            json!("Quantit\u{E9} par pi\u{E8}ce\u{202F}: 1. 1 emballage."),
+        )
+    );
+    assert_eq!(changes[1]["said"], json!("sale"));
 }
 
 /// On SQLite, the flow of the sales answers what it answers in memory.

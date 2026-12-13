@@ -3,8 +3,8 @@
 //! changes of one kind of object (`Journaled`); the write unit, the port through which a use case
 //! writes a change with its entries, all or nothing, each entry with its write and the write it
 //! undoes; the write of an entry; what the undo of a deletion reads of it; and
-//! its reading, the changes listed latest first with the names their objects had then, and the
-//! actors.
+//! its reading, the changes listed latest first, one per write, with the names their objects had
+//! then, and the actors with the number of their writes.
 
 mod application;
 mod domain;
@@ -13,11 +13,11 @@ pub mod testing;
 
 pub use application::deletion_reading::DeletionReading;
 pub use application::journal_reading::{
-    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
 };
 pub use application::list_changes::{
-    CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, list_actors,
-    list_changes,
+    CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, ListedEntry,
+    list_actors, list_changes,
 };
 pub use application::write_reading::WriteReading;
 pub use application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};

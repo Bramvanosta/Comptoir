@@ -97,8 +97,9 @@ pub use full_costs::{
 pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
-    JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,
-    JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
+    JournalEntry, JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage,
+    JournalQuery, JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay,
+    ShownJournalPage,
 };
 pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
 pub use moves::{

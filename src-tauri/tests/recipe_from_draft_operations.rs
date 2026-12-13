@@ -14,8 +14,9 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     DraftCreationPorts, create_article_inner, create_recipe_from_draft_inner, create_recipe_inner,
-    list_categories_inner, read_recipe_inner,
+    list_categories_inner, list_shown_changes_inner, read_recipe_inner,
 };
+use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::{IngredientsOfPurchasing, Recipes};
 use comptoir_sqlite::Database;
@@ -115,6 +116,31 @@ impl Station {
             .fetch_one(self.database.pool())
             .await
             .expect("a count")
+    }
+
+    /// The changes Activité shows, the latest first, as JSON.
+    async fn changes_shown(&self) -> Vec<Value> {
+        let kept = self
+            .database
+            .kept_station()
+            .await
+            .expect("the station")
+            .expect("a station made");
+        let journal = Journal::on(
+            &self.database,
+            kept,
+            Arc::new(FixedStationTime::at(time(NOW), 1)),
+        );
+        let ports = journal.ports().await.expect("the ports");
+        let page = list_shown_changes_inner(&ports, arguments(json!({})))
+            .await
+            .expect("the page");
+        json_of(page)["days"]
+            .as_array()
+            .expect("the days")
+            .iter()
+            .flat_map(|day| day["changes"].as_array().expect("the changes").clone())
+            .collect()
     }
 
     /// The actor kind and the source of every entry, in their order.
@@ -306,6 +332,38 @@ async fn ac3_every_entry_of_the_unit_is_the_persons_from_a_photo() {
         "{of_the_unit:?}"
     );
     assert_eq!(station.recipes.actor(), &Actor::Person);
+}
+
+/// CPT-16.16: the cake created from its photo with two new ingredients is one change told by the
+/// recipe, recorded after the articles it creates, which it counts with its components and steps.
+#[tokio::test]
+async fn cpt_16_16_a_recipe_created_from_a_draft_with_new_articles_is_told_by_the_recipe() {
+    let (station, articles, curd) = the_shop().await;
+
+    station
+        .create(the_cake(&articles, &curd))
+        .await
+        .expect("the recipe");
+
+    let changes = station.changes_shown().await;
+    let told = (
+        changes[0]["said"].clone(),
+        changes[0]["action"].clone(),
+        changes[0]["namesShown"]["name"].clone(),
+    );
+    assert_eq!(
+        told,
+        (
+            json!("recipe"),
+            json!("created"),
+            json!("Cake citron pavot")
+        )
+    );
+    let detail = changes[0]["detailShown"].as_str().expect("a detail");
+    assert!(
+        detail.ends_with("2 articles, 8 composants, 3 \u{E9}tapes."),
+        "{detail}"
+    );
 }
 
 #[tokio::test]

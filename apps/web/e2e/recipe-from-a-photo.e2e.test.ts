@@ -64,9 +64,14 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-from-a-photo" });
 
   await page.getByRole("navigation").getByRole("link", { name: "Activité" }).first().click();
-  await expect(
-    page.getByText(/Ce poste a créé la recette Cake citron pavot/u).first(),
-  ).toBeVisible();
-  await expect(page.getByText(/Ce poste a créé l.article Levure chimique/u).first()).toBeVisible();
-  await expect(page.getByText(/Depuis une photo\./u).first()).toBeVisible();
+  // The creation is one write (CPT-16.16): one line told by the recipe, from a photo, which counts
+  // the new articles, the components and the steps written with it.
+  const created = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ hasText: "Ce poste a créé la recette Cake citron pavot" });
+  await expect(created).toHaveCount(1);
+  await expect(created).toContainText(
+    /Depuis une photo\. Rendement\s:\s2 cakes\. 2 articles, 7 composants, 4 étapes\./u,
+  );
 });

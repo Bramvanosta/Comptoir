@@ -60,4 +60,5 @@ contract_cases!(
     a_unit_composed_with_a_source_records_it_on_each_entry,
     ac1_the_entries_of_one_unit_hold_one_write_and_the_next_unit_another,
     a_unit_that_undoes_a_write_names_it_on_each_entry,
+    a_unit_is_named_by_the_lead_its_work_names,
 );

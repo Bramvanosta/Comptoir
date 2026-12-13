@@ -325,7 +325,8 @@ where
             }
             let id = packaging.id.to_string();
             let added = (before.id(), packaging.clone());
-            entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
+            // The packaging chosen is what the write is about, after those it replaces.
+            entries.record_lead(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
             after = packed;
         }
         Ok(Outcome::Commit(Ok(after)))

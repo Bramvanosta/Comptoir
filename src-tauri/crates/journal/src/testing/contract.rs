@@ -602,3 +602,43 @@ pub async fn a_unit_that_undoes_a_write_names_it_on_each_entry<H: WriteUnitHarne
     let undo = Some(WriteId::new(recorded[1].entry.id()));
     assert_eq!(told, [(undo, Some(undone)), (undo, Some(undone))]);
 }
+
+/// CPT-16.16: a unit whose work names a lead, the change the write is about, is named by the lead
+/// on each of its entries, recorded before or after it, in the order recorded; the last lead named
+/// is the lead.
+pub async fn a_unit_is_named_by_the_lead_its_work_names<H: WriteUnitHarness>() {
+    let harness = H::new(ChangeRecorder::new(
+        Arc::new(FixedClock::at(time("2026-01-15T09:30:00Z"))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    ))
+    .await;
+    let notes = [
+        example_note("note-1"),
+        example_note("note-2"),
+        example_note("note-3"),
+    ];
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write(&notes[0]).await?;
+                entries.record(note_created(&notes[0]));
+                stores.write(&notes[1]).await?;
+                entries.record_lead(note_created(&notes[1]));
+                stores.write(&notes[2]).await?;
+                entries.record(note_created(&notes[2]));
+                Ok(Outcome::Commit(()))
+            },
+        )
+        .await;
+    expect_written(given, "the unit");
+
+    let recorded = harness.recorded().await;
+    let objects: Vec<&str> = recorded.iter().map(|r| r.entry.object_id()).collect();
+    let writes: Vec<Option<WriteId>> = recorded.iter().map(|r| r.entry.write()).collect();
+    let lead = Some(WriteId::new(recorded[1].entry.id()));
+    assert_eq!(objects, ["note-1", "note-2", "note-3"]);
+    assert_eq!(writes, [lead, lead, lead]);
+}

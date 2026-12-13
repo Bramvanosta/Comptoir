@@ -9,18 +9,18 @@ use std::fmt::Display;
 use chrono::SecondsFormat;
 use comptoir_journal::{
     ActorKey, ChangeAction, ChangeJournalReading, ChangesPage, FieldChange, ListChangesPorts,
-    ListChangesRequest, ListedChange, MAXIMUM_ACTOR_NAME_LENGTH, Source, StationId, list_actors,
-    list_changes,
+    ListChangesRequest, ListedChange, ListedEntry, MAXIMUM_ACTOR_NAME_LENGTH, ObjectName, Source,
+    StationId, list_actors, list_changes,
 };
 use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
 use super::input::bounded;
-use super::journal_said::{detail_shown, names_shown, said_of};
+use super::journal_said::{detail_shown, names_shown, others_shown, said_of};
 use crate::assistant_names::AssistantNames;
 use crate::contract::{
     ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
-    JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery, ShownJournalChange,
-    ShownJournalDay, ShownJournalPage,
+    JournalEntry, JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery,
+    ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -69,9 +69,9 @@ fn request_of(query: JournalQuery) -> Result<ListChangesRequest, ErrorDto> {
     Ok(ListChangesRequest { actor, after })
 }
 
-/// A page of the journal, the latest change first, fifty at most, of one actor when the query
-/// gives its key, after the page whose mark it gives; each change told by its day and its time at
-/// the station, and the page by today and yesterday there.
+/// A page of the journal, one change per write, the latest first, fifty at most, of one actor when
+/// the query gives its key, after the page whose mark it gives; each change told by its day and its
+/// time at the station, with every entry of its write, and the page by today and yesterday there.
 pub async fn list_changes_inner<J>(
     ports: &JournalPorts<'_, J>,
     query: JournalQuery,
@@ -179,7 +179,7 @@ const TODAY: &str = "Aujourd'hui";
 const YESTERDAY: &str = "Hier";
 
 /// Every actor of the journal once, the latest to act first, each with the key that lists its
-/// changes alone, and the number of every entry.
+/// changes alone, and the number of its writes and of every write.
 pub async fn list_actors_inner<J>(ports: &JournalPorts<'_, J>) -> Result<JournalActors, ErrorDto>
 where
     J: ChangeJournalReading,
@@ -189,12 +189,12 @@ where
         .await
         .map_err(ErrorDto::database)?;
     Ok(JournalActors {
-        count_shown: shown_number(actors.iter().map(|counted| counted.entry_count).sum()),
+        count_shown: shown_number(actors.iter().map(|counted| counted.write_count).sum()),
         actors: actors
             .iter()
             .map(|counted| CountedActor {
                 actor: actor_of(&counted.actor, ports.station, &ports.assistant_names),
-                count_shown: shown_number(counted.entry_count),
+                count_shown: shown_number(counted.write_count),
                 hue: hue_of(&counted.actor),
             })
             .collect(),
@@ -276,15 +276,20 @@ fn shown_change_of(
     given: &AssistantNames,
 ) -> ShownJournalChange {
     let ListedChange {
+        write,
         entry,
         actor,
         object_names,
         at_the_station,
+        others,
+        entries: _,
     } = listed;
     let kind = entry.object_kind();
     let names = names_shown(kind, &object_names);
+    let detail = detail_shown(kind, entry.action(), entry.fields(), &names, &object_names);
     ShownJournalChange {
         id: entry.id().hyphenated().to_string(),
+        write: write.to_string(),
         happened_at: entry
             .happened_at()
             .to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -295,10 +300,7 @@ fn shown_change_of(
         detail_shown: with_its_declared_name(
             &actor,
             given,
-            with_its_source(
-                entry.source(),
-                detail_shown(kind, entry.action(), entry.fields(), &names, &object_names),
-            ),
+            with_its_source(entry.source(), with_the_others(detail, &others)),
         ),
         names_shown: names,
     }
@@ -310,13 +312,17 @@ fn change_of(
     names: &AssistantNames,
 ) -> JournalChange {
     let ListedChange {
+        write,
         entry,
         actor,
         object_names,
         at_the_station,
+        others: _,
+        entries,
     } = listed;
     JournalChange {
         id: entry.id().hyphenated().to_string(),
+        write: write.to_string(),
         happened_at: entry
             .happened_at()
             .to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -324,20 +330,48 @@ fn change_of(
         time: at_the_station.time.format("%H:%M").to_string(),
         actor: actor_of(&actor, this_station, names),
         action: action_of(entry.action()),
-        object: JournalObject {
-            kind: entry.object_kind().to_string(),
-            id: entry.object_id().to_string(),
-            names: object_names
-                .into_iter()
-                .map(|named| JournalObjectName {
-                    kind: named.kind,
-                    id: named.id,
-                    name: named.name,
-                })
-                .collect(),
-        },
+        object: object_of(entry.object_kind(), entry.object_id(), object_names),
         fields: entry.fields().iter().map(field_of).collect(),
         source: entry.source().map(Into::into),
+        entries: entries.into_iter().map(entry_of).collect(),
+    }
+}
+
+fn object_of(kind: &str, id: &str, names: Vec<ObjectName>) -> JournalObject {
+    JournalObject {
+        kind: kind.to_string(),
+        id: id.to_string(),
+        names: names
+            .into_iter()
+            .map(|named| JournalObjectName {
+                kind: named.kind,
+                id: named.id,
+                name: named.name,
+            })
+            .collect(),
+    }
+}
+
+fn entry_of(listed: ListedEntry) -> JournalEntry {
+    let ListedEntry {
+        entry,
+        object_names,
+        ..
+    } = listed;
+    JournalEntry {
+        id: entry.id().hyphenated().to_string(),
+        action: action_of(entry.action()),
+        object: object_of(entry.object_kind(), entry.object_id(), object_names),
+        fields: entry.fields().iter().map(field_of).collect(),
+    }
+}
+
+/// The detail of a change closed by the other objects of its write counted by kind: `8
+/// composants, 5 étapes.`, alone when nothing else is said.
+fn with_the_others(detail: Option<String>, others: &[(String, u64)]) -> Option<String> {
+    match (detail, others_shown(others)) {
+        (Some(detail), Some(others)) => Some(format!("{detail} {others}")),
+        (detail, others) => detail.or(others),
     }
 }
 

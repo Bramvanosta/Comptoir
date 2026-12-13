@@ -112,7 +112,7 @@ where
         return Ok(Outcome::Undo(Err(unknown_article(id))));
     }
     let fields = &ArticleField::ALL;
-    entries.record(JOURNALED_ARTICLE.deleted(id.to_string(), fields, &before));
+    entries.record_lead(JOURNALED_ARTICLE.deleted(id.to_string(), fields, &before));
     Ok(Outcome::Commit(Ok(())))
 }
 

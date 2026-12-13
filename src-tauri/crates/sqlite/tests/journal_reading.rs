@@ -4,10 +4,19 @@
 //! number of statements that does not depend on its entries (AC2) is counted in
 //! `journal_reading_queries.rs`, alone in its binary.
 
+use comptoir_journal::testing::a_change_entry;
+use comptoir_journal::testing::contract::time;
 use comptoir_journal::testing::reading_contract::JournalReadingHarness;
-use comptoir_journal::{ChangeEntry, ChangeJournalReading, EntriesAsked};
+use comptoir_journal::{
+    CHANGES_PER_PAGE, ChangeEntry, ChangeJournalReading, ChangesPage, EntriesAsked, FieldChange,
+    KindNaming, ListChangesPorts, ListChangesRequest, ObjectNaming, ObjectNamings, WriteId,
+    list_changes,
+};
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_recipes::{COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND};
 use comptoir_sqlite::SqliteReadUnit;
 use comptoir_sqlite::test_database::TestDatabase;
+use serde_json::json;
 use uuid::Uuid;
 
 /// A database of its own, holding the entries of a case, read through the read unit on its pool.
@@ -36,6 +45,83 @@ mod contract {
     use super::Sqlite;
 
     comptoir_journal::journal_reading_contract!(Sqlite, #[tokio::test] async);
+}
+
+/// CPT-16.16 AC3: on SQLite, the page after the mark of a first page whose last write holds two
+/// entries starts with the write before it, whole: sixty writes of a recipe created with its
+/// component give fifty, then the ten before them, each with its two entries, and no mark.
+#[tokio::test]
+async fn the_page_after_a_mark_whose_write_holds_two_entries_starts_with_the_write_before_it() {
+    let mut journal = Vec::new();
+    for write in 1..=60u128 {
+        let (first, second) = (
+            Uuid::from_u128(0x6000 + 2 * write),
+            Uuid::from_u128(0x6001 + 2 * write),
+        );
+        let recipe = Uuid::from_u128(0x7000 + write).to_string();
+        journal.push(
+            a_change_entry()
+                .with_id(first)
+                .in_write(WriteId::new(first))
+                .of_object(RECIPE_OBJECT_KIND, &recipe)
+                .creating([FieldChange::created(
+                    "name",
+                    json!(format!("Caramel exemple {write}")),
+                )])
+                .build(),
+        );
+        journal.push(
+            a_change_entry()
+                .with_id(second)
+                .in_write(WriteId::new(first))
+                .of_object(
+                    COMPONENT_OBJECT_KIND,
+                    &Uuid::from_u128(0x8000 + write).to_string(),
+                )
+                .creating([FieldChange::created("recipeId", json!(recipe))])
+                .build(),
+        );
+    }
+    let harness = Sqlite::holding(journal).await;
+    let station_time = FixedStationTime::at(time("2026-03-02T08:30:00Z"), 1);
+    let namings = ObjectNamings(&[KindNaming {
+        kind: RECIPE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    }]);
+    let page = async |after: Option<i64>| -> ChangesPage {
+        list_changes(
+            ListChangesPorts {
+                journal: harness.reading(),
+                namings,
+                station_time: &station_time,
+            },
+            ListChangesRequest { actor: None, after },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the page: {e}"))
+    };
+    let told = |page: &ChangesPage| -> Vec<(String, usize)> {
+        page.changes
+            .iter()
+            .map(|change| (change.entry.object_id().to_string(), change.entries.len()))
+            .collect()
+    };
+    let recipes = |writes: std::ops::RangeInclusive<u128>| -> Vec<(String, usize)> {
+        writes
+            .rev()
+            .map(|write| (Uuid::from_u128(0x7000 + write).to_string(), 2))
+            .collect()
+    };
+
+    let first = page(None).await;
+    let next = page(first.next).await;
+
+    assert_eq!(
+        (told(&first).len(), first.next.is_some()),
+        (CHANGES_PER_PAGE, true)
+    );
+    assert_eq!(told(&first), recipes(11..=60));
+    assert_eq!((told(&next), next.next), (recipes(1..=10), None));
 }
 
 /// A row the domain refuses (here an object of no kind of the glossary, written by hand) fails

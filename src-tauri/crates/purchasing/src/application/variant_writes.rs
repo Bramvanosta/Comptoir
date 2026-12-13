@@ -44,7 +44,8 @@ pub fn unknown_variant_message(id: VariantId) -> String {
 /// Writes what was decided of the variants of an article and of its offers, each write with its
 /// entry in the change journal: the variants added, with the value of every field; the variants
 /// replaced, with the fields that changed and their value before and after; the offers, as
-/// `write_with_their_entries` writes them; the variants removed, with the value every field had.
+/// `write_with_their_entries` writes them; the variants removed, with the value every field had,
+/// each the lead of the write (CPT-16.16).
 /// Fails with the error the stores make of an `OfferFault` when the store answers that it replaced
 /// or removed nothing: the variants were read in the unit, so the unit keeps nothing.
 pub async fn write_variants_with_their_entries<S, E>(
@@ -78,7 +79,7 @@ where
             return Err(stores.offer_fault(OfferFault::VariantNotRemoved(removed.id())));
         }
         let id = removed.id().to_string();
-        entries.record(JOURNALED_VARIANT.deleted(id, &VariantField::ALL, removed));
+        entries.record_lead(JOURNALED_VARIANT.deleted(id, &VariantField::ALL, removed));
     }
     Ok(())
 }

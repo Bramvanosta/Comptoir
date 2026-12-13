@@ -268,7 +268,7 @@ where
         }
         let merged = &merging.answer.merged;
         let id = merged_article_id.to_string();
-        entries.record(JOURNALED_ARTICLE.deleted(id, &ArticleField::ALL, merged));
+        entries.record_lead(JOURNALED_ARTICLE.deleted(id, &ArticleField::ALL, merged));
         Ok(Outcome::Commit(Ok(merging.answer)))
     };
     ports.writes.run(&actor, work).await

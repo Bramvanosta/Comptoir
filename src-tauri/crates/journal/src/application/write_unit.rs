@@ -135,7 +135,7 @@ impl ChangeRecorder {
             station,
             actor: actor.clone(),
             happened_at: None,
-            write: None,
+            lead: None,
             undoes: None,
             made: Vec::new(),
             refusal: None,
@@ -145,14 +145,15 @@ impl ChangeRecorder {
 
 /// The entries a piece of work records, one per change of one object. They take one time per
 /// unit, read from the clock when the first is recorded, inside the unit, each a new identifier,
-/// and one identifier of their write, that of the first (CPT-16.6), and the write the unit
+/// and one identifier of their write (CPT-16.6): that of the entry the work names its lead, the
+/// change the write is about (CPT-16.16), otherwise that of the first; and the write the unit
 /// undoes when the work says it undoes one.
 pub struct Entries {
     recorder: ChangeRecorder,
     station: StationId,
     actor: Actor,
     happened_at: Option<DateTime<Utc>>,
-    write: Option<WriteId>,
+    lead: Option<WriteId>,
     undoes: Option<WriteId>,
     made: Vec<ChangeEntry>,
     refusal: Option<Refusal<EntryOutcome>>,
@@ -162,8 +163,24 @@ impl Entries {
     /// Records the change of one object. An entry that cannot be made of it undoes the unit when
     /// the work ends, which then fails with its refusal: the work need not check.
     pub fn record(&mut self, change: ObjectChange) {
+        self.recorded(change);
+    }
+
+    /// Records the change of one object as the lead of the write: the change the write is about,
+    /// which Activité tells it by and whose identifier names the write, wherever it is recorded
+    /// among the others (a recipe created from a draft after the articles it creates, an article
+    /// deleted by a merge after the offers it moves). The last lead named is the lead: a use case
+    /// that composes others, which may name their own, names its own after theirs.
+    pub fn record_lead(&mut self, change: ObjectChange) {
+        if let Some(lead) = self.recorded(change) {
+            self.lead = Some(lead);
+        }
+    }
+
+    /// Records the change, and gives the identifier of its entry when it could be made.
+    fn recorded(&mut self, change: ObjectChange) -> Option<WriteId> {
         if self.refusal.is_some() {
-            return;
+            return None;
         }
         let happened_at = *self
             .happened_at
@@ -176,13 +193,14 @@ impl Entries {
             change,
         ) {
             Ok(entry) => {
-                let write = *self.write.get_or_insert(WriteId::new(entry.id()));
-                let entry = entry
-                    .from_source(self.recorder.source)
-                    .in_write(Some(write));
-                self.made.push(entry);
+                let id = WriteId::new(entry.id());
+                self.made.push(entry.from_source(self.recorder.source));
+                Some(id)
             }
-            Err(refusal) => self.refusal = Some(refusal),
+            Err(refusal) => {
+                self.refusal = Some(refusal);
+                None
+            }
         }
     }
 
@@ -192,15 +210,19 @@ impl Entries {
         self.undoes = Some(undone);
     }
 
-    /// The entries recorded, in order, or the refusal of the first that could not be made.
+    /// The entries recorded, in order, each in the write of the lead, or of the first when the work
+    /// named none, or the refusal of the first that could not be made.
     pub fn into_entries(self) -> Result<Vec<ChangeEntry>, Refusal<EntryOutcome>> {
-        match self.refusal {
-            Some(refusal) => Err(refusal),
-            None => Ok(self
-                .made
-                .into_iter()
-                .map(|entry| entry.undoing(self.undoes))
-                .collect()),
+        if let Some(refusal) = self.refusal {
+            return Err(refusal);
         }
+        let write = self
+            .lead
+            .or_else(|| self.made.first().map(|first| WriteId::new(first.id())));
+        Ok(self
+            .made
+            .into_iter()
+            .map(|entry| entry.in_write(write).undoing(self.undoes))
+            .collect())
     }
 }

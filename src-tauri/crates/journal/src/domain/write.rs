@@ -7,8 +7,9 @@ use uuid::Uuid;
 
 use super::change_entry::RecordedEntry;
 
-/// The identifier of a write: the identifier of its first entry, which the write unit gives every
-/// entry it records. An entry written before writes were kept holds none; its write is still
+/// The identifier of a write: the identifier of its lead entry, the change the write is about,
+/// which the use case names (CPT-16.16), otherwise of its first entry; the write unit gives it to
+/// every entry it records. An entry written before writes were kept holds none; its write is still
 /// named by its first entry, as `JournalWrite` reads it, so that every write of the journal, an
 /// older one included, has one identifier and an undo can name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -86,6 +87,71 @@ impl JournalWrite {
         Some(Self { id, entries })
     }
 
+    /// The writes of entries read latest first, as the journal is listed, the latest write first,
+    /// each with its entries back in the order of their recording. An entry is of the write of the
+    /// entry read just before it, the one recorded after it, when both hold one identifier of a
+    /// write, or when both hold none and share a time, a station and an actor with recording
+    /// numbers that follow each other, as `of_the_entry` reads a write: a write unit records its
+    /// entries one after the other.
+    pub fn of_the_latest(latest_first: impl IntoIterator<Item = RecordedEntry>) -> Vec<Self> {
+        let mut writes: Vec<Vec<RecordedEntry>> = Vec::new();
+        for recorded in latest_first {
+            match writes.last_mut() {
+                Some(write)
+                    if write
+                        .last()
+                        .is_some_and(|newer| continues(&recorded, newer)) =>
+                {
+                    write.push(recorded);
+                }
+                _ => writes.push(vec![recorded]),
+            }
+        }
+        writes
+            .into_iter()
+            .map(|mut entries| {
+                entries.reverse();
+                let first = &entries[0].entry;
+                let id = first.write().unwrap_or_else(|| WriteId::new(first.id()));
+                Self { id, entries }
+            })
+            .collect()
+    }
+
+    /// The entry the write is told by: its lead, the entry whose identifier names the write, which
+    /// the use case named (a recipe created from a draft after the articles it creates, an
+    /// article deleted after the offers and the components a merge moved), otherwise its first
+    /// entry, as for a write recorded before writes were kept.
+    pub fn subject(&self) -> &RecordedEntry {
+        self.entries
+            .iter()
+            .find(|recorded| WriteId::new(recorded.entry.id()) == self.id)
+            .unwrap_or(&self.entries[0])
+    }
+
+    /// The objects of the write other than the one it is told by, each once, counted by their
+    /// kind, the kinds in the order of their first entry: a recipe created with its components and
+    /// its steps holds `recipe-component` 4 times and `recipe-step` twice.
+    pub fn others_by_kind(&self) -> Vec<(String, u64)> {
+        let subject = &self.subject().entry;
+        let mut objects: Vec<(&str, &str)> = Vec::new();
+        for recorded in &self.entries {
+            let object = (recorded.entry.object_kind(), recorded.entry.object_id());
+            let is_the_subject = object == (subject.object_kind(), subject.object_id());
+            if !is_the_subject && !objects.contains(&object) {
+                objects.push(object);
+            }
+        }
+        let mut counted: Vec<(String, u64)> = Vec::new();
+        for (kind, _) in objects {
+            match counted.iter_mut().find(|(told, _)| told == kind) {
+                Some((_, count)) => *count += 1,
+                None => counted.push((kind.to_string(), 1)),
+            }
+        }
+        counted
+    }
+
     pub fn id(&self) -> WriteId {
         self.id
     }
@@ -96,5 +162,20 @@ impl JournalWrite {
 
     pub fn into_entries(self) -> Vec<RecordedEntry> {
         self.entries
+    }
+}
+
+/// Whether `older` is of the write of `newer`, the entry recorded just after it among those read.
+fn continues(older: &RecordedEntry, newer: &RecordedEntry) -> bool {
+    let (before, after) = (&older.entry, &newer.entry);
+    match (before.write(), after.write()) {
+        (Some(write), Some(next)) => write == next,
+        (None, None) => {
+            before.happened_at() == after.happened_at()
+                && before.station() == after.station()
+                && before.actor() == after.actor()
+                && older.recording_number.checked_add(1) == Some(newer.recording_number)
+        }
+        _ => false,
     }
 }

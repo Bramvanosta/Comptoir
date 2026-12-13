@@ -310,6 +310,44 @@ test("Recette rc.5, entry 34: an assistant a client of Claude declared is said C
   await expect(page.getByRole("main")).not.toContainText("local-agent-mode");
 });
 
+test("CPT-16.16 AC4: a recipe written with its components and its steps shows as one line, its creation, with the other objects of its write counted as the core writes them", async ({
+  page,
+}) => {
+  // One write of seven entries, the recipe, four components and two steps, answered by the core
+  // as one change told by the recipe's creation (`journal_operations.rs`, CPT-16.16 AC1).
+  const recipeWritten = change(40)
+    .by(ASSISTANT)
+    .at("14:10")
+    .saying("recipe", "created", { name: "Financier noisette" })
+    .withDetail(`Rendement${NARROW}: 24 financiers. 4 composants, 2 étapes.`)
+    .build();
+  await openTheActivity(page, "by-write", {
+    actors: counted([ASSISTANT, THIS_PERSON], ["2", "1"], "3"),
+    journal: pageOf([dayOf("Aujourd'hui", [PRICE_ADDED, recipeWritten, COMPONENT_CHANGED])]),
+  });
+
+  await expect(lines(page)).toHaveCount(3);
+  expect(await linesSaid(page)).toEqual([
+    [
+      "Assistant exemple a ajouté un prix à Beurre doux 82 %",
+      "Laiterie exemple : 9,40 €, à partir du 2 déc. 2026.",
+      "14:12",
+    ],
+    [
+      "Assistant exemple a créé la recette Financier noisette",
+      "Rendement : 24 financiers. 4 composants, 2 étapes.",
+      "14:10",
+    ],
+    [
+      "Ce poste a modifié Tartelette citron meringuée",
+      "Crème citron : 550 g devient 600 g.",
+      "11:32",
+    ],
+  ]);
+  await expect(lineSaying(page, "a créé la recette")).toHaveCount(1);
+  await keepScreen(page);
+});
+
 test("CPT-09.3 AC1: a day before yesterday shows as its date", async ({ page }) => {
   await openTheActivity(page, "older", {
     actors: [THIS_PERSON],
