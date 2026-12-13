@@ -1606,3 +1606,51 @@ fn cpt_16_19_a_search_gives_fifty_writes_a_page_and_the_next_after_the_mark() {
     assert_eq!(second.next, None);
     assert_eq!(second.day_followed, Some(day("2026-03-02")));
 }
+
+/// CPT-16.19: the last write of a searched page found only by an entry recorded after its first,
+/// a recipe written with a component of the butter: the page's mark is the recipe's entry, which
+/// names no butter, and the next page still starts right after that write, with the day it
+/// follows told and no mark of its own.
+#[test]
+fn cpt_16_19_the_page_after_a_write_found_by_an_entry_after_its_first_follows_it() {
+    let mut journal = opened();
+    let example = Purchases::new();
+    let before = example.recorded(&mut journal);
+    let tart = object("recipe", &id_of(0xa, 3));
+    let recipe = journal.record_write(
+        Who::Person,
+        vec![
+            of(&tart).creating([created("name", json!("Tarte exemple"))]),
+            of(&object("recipe-component", &id_of(0xa, 4))).creating([
+                created("recipeId", json!(tart.1)),
+                created("articleId", json!(example.butter.1)),
+            ]),
+        ],
+    );
+    let mut prices: Vec<Uuid> = (0..CHANGES_PER_PAGE as u128 - 1)
+        .map(|number| {
+            example.priced(
+                &mut journal,
+                Who::Person,
+                &example.butter_offer,
+                20 + number,
+            )
+        })
+        .collect();
+    prices.reverse();
+    let mark_entry = recipe[0].id();
+    let first_page_ids = [prices, vec![mark_entry]].concat();
+
+    let first = journal.list(searched("beurre", None));
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+        search: Some("beurre".to_string()),
+    });
+
+    assert_eq!(ids_of(&first), first_page_ids);
+    assert!(first.next.is_some());
+    assert_eq!(ids_of(&second), before);
+    assert_eq!(second.next, None);
+    assert_eq!(second.day_followed, Some(day("2026-03-02")));
+}
