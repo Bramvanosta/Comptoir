@@ -137,6 +137,12 @@ fn answered<E: Display>(
                 UndoOutcome::Gone => UndoReason::Gone,
                 UndoOutcome::PlaceTaken => UndoReason::PlaceTaken,
                 UndoOutcome::Unreadable => UndoReason::Unreadable,
+                // The undo of a deletion reads the latest entry of its object, never the rule of
+                // a later write nor the actor of the write (CPT-16.1): neither refusal reaches the
+                // banner, and the reasons of the undo of a write come with its command (CPT-16.9).
+                UndoOutcome::ChangedSince(_) | UndoOutcome::NotUndoable => {
+                    UndoReason::NothingToUndo
+                }
             },
         },
     })

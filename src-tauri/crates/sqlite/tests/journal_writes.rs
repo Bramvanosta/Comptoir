@@ -1,13 +1,20 @@
 //! The write of an entry on SQLite (CPT-16.6): the contract of the reading of a write
 //! (`comptoir_journal::testing::writes_contract`, AC2), each case on a database of its own, then
 //! what holds on SQLite alone: the table refuses that an entry holding its write is changed or
-//! removed (AC4), and that an entry undoes its own write or undoes one without a write of its own.
+//! removed (AC4), and that an entry undoes its own write or undoes one without a write of its own;
+//! the write to undo, read inside a unit (CPT-16.1).
 
-use comptoir_journal::testing::a_change_entry;
+use std::sync::Arc;
+
+use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::writes_contract::{JournalWritesHarness, entry_id};
-use comptoir_journal::{ChangeEntry, RecordedEntry, WriteId};
-use comptoir_sqlite::SqliteReadUnit;
+use comptoir_journal::testing::{FixedClock, IdsInOrder, a_change_entry};
+use comptoir_journal::{
+    Actor, ChangeEntry, ChangeRecorder, Entries, Outcome, RecordedEntry, UndoOutcome, WriteId,
+    WriteToUndo, WriteToUndoReading, WriteUnit,
+};
 use comptoir_sqlite::test_database::TestDatabase;
+use comptoir_sqlite::{SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 
 /// The message of the journal's refusal.
 const NEVER_CHANGED_OR_REMOVED: &str =
@@ -150,4 +157,69 @@ async fn a_write_that_is_no_identifier_fails_the_read() {
         failure.contains("write_id") && !failure.contains("Secret exemple"),
         "{failure}"
     );
+}
+
+/// The write to undo of an identifier, read inside a write unit on the database of the harness.
+async fn write_to_undo(harness: &Sqlite, write: WriteId) -> Option<WriteToUndo> {
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(time("2026-03-02T09:00:00Z"))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    );
+    let unit = SqliteWriteUnit::new(harness.database.pool().clone(), recorder);
+    unit.run(
+        &Actor::Person,
+        async |stores: &mut SqliteStores, _: &mut Entries| {
+            Ok(Outcome::Undo(stores.write_to_undo(write).await?))
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the write to undo: {e}"))
+}
+
+/// CPT-16.1: the write to undo is the write of its identifier with the entries recorded after it
+/// about its objects alone, so that a later change of its price stops its undo, the latest named;
+/// a write recorded before writes were kept is named by its first entry; an identifier of no
+/// write reads nothing.
+#[tokio::test]
+async fn the_write_to_undo_holds_the_later_entries_of_its_objects() {
+    let added = WriteId::new(entry_id(0xa1));
+    let price = |entry| {
+        a_change_entry()
+            .with_id(entry_id(entry))
+            .of_object("purchase-price", "00000000-0000-4000-8000-0000000000d1")
+    };
+    let other = WriteId::new(entry_id(0xa2));
+    let harness = Sqlite::holding(vec![
+        price(0xa1).in_write(added).build(),
+        a_change_entry()
+            .with_id(entry_id(0xa2))
+            .in_write(other)
+            .build(),
+        price(0xa3)
+            .in_write(WriteId::new(entry_id(0xa3)))
+            .at(time("2026-03-02T09:15:00Z"))
+            .build(),
+        price(0xa4).at(time("2026-03-02T10:00:00Z")).build(),
+    ])
+    .await;
+
+    let to_undo = write_to_undo(&harness, added).await.expect("the write");
+    let older = write_to_undo(&harness, WriteId::new(entry_id(0xa4)))
+        .await
+        .expect("the older write");
+    let unknown = write_to_undo(&harness, WriteId::new(entry_id(0xff))).await;
+
+    assert_eq!(to_undo.id(), added);
+    let refusal = to_undo.undoable().expect_err("changed since");
+    let UndoOutcome::ChangedSince(later) = refusal.outcome else {
+        panic!("changed since: {refusal:?}");
+    };
+    assert_eq!(later.write, WriteId::new(entry_id(0xa4)));
+    assert_eq!(later.happened_at, time("2026-03-02T10:00:00Z"));
+    assert_eq!(
+        older.undoable().map(|write| write.id()),
+        Ok(WriteId::new(entry_id(0xa4)))
+    );
+    assert_eq!(unknown, None);
 }

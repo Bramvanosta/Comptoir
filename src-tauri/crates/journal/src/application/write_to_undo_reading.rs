@@ -1,0 +1,19 @@
+use std::future::Future;
+
+use crate::domain::write::WriteId;
+use crate::domain::write_to_undo::WriteToUndo;
+
+/// What the undo of a write reads of the change journal, inside its write unit, so that no write
+/// changes one of its objects until the unit ends: implemented by the stores of a unit.
+pub trait WriteToUndoReading {
+    type Error;
+
+    /// The write of this identifier, its entries read as `JournalWrite::of_the_entry` reads them,
+    /// with the entries recorded after it about one of its objects; nothing when the journal holds
+    /// no write of this identifier. A write recorded before writes were kept is named by its first
+    /// entry.
+    fn write_to_undo(
+        &mut self,
+        write: WriteId,
+    ) -> impl Future<Output = Result<Option<WriteToUndo>, Self::Error>>;
+}

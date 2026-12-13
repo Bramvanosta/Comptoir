@@ -5,16 +5,20 @@ use std::task::{Context, Poll, Waker};
 
 use serde_json::Value;
 
+use crate::application::deletion_reading::DeletionReading;
 use crate::application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
     ValueAsked, WritesAsked,
 };
 use crate::application::write_reading::WriteReading;
+use crate::application::write_to_undo_reading::WriteToUndoReading;
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
-use crate::domain::change_entry::{ChangeEntry, RecordedEntry};
-use crate::domain::write::JournalWrite;
+use crate::domain::change_entry::{ChangeAction, ChangeEntry, RecordedEntry};
+use crate::domain::undo::UnitOfADeletion;
+use crate::domain::write::{JournalWrite, WriteId};
+use crate::domain::write_to_undo::WriteToUndo;
 
 /// Why a store in memory, or the in-memory write unit, failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -37,9 +41,80 @@ pub fn at_once<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
+/// The journal of an in-memory write unit: the entries its units recorded, in the order of their
+/// recording, shared by its clones. Stores in memory that read the journal inside a unit, as the
+/// undo of a deletion and of a write do, hold a clone of the unit's (`InMemoryWriteUnit::on`): it
+/// is no content of theirs, so any two are equal, and a unit compares its stores without it.
+#[derive(Clone, Default)]
+pub struct InMemoryJournal(Arc<Mutex<Vec<RecordedEntry>>>);
+
+impl fmt::Debug for InMemoryJournal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("InMemoryJournal")
+    }
+}
+
+impl PartialEq for InMemoryJournal {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for InMemoryJournal {}
+
+impl InMemoryJournal {
+    fn lock(&self) -> MutexGuard<'_, Vec<RecordedEntry>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The entries recorded, in the order of their recording.
+    pub fn recorded(&self) -> Vec<RecordedEntry> {
+        self.lock().clone()
+    }
+}
+
+// Read inside a unit, which holds the lock of the stores: no unit records an entry meanwhile.
+impl DeletionReading for InMemoryJournal {
+    type Error = InMemoryFailure;
+
+    async fn unit_of_the_deletion_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<UnitOfADeletion>, InMemoryFailure> {
+        let recorded = self.lock();
+        let latest = recorded.iter().rev().find(|recorded| {
+            recorded.entry.object_kind() == object_kind && recorded.entry.object_id() == object_id
+        });
+        Ok(latest
+            .filter(|latest| latest.entry.action() == ChangeAction::Deleted)
+            .and_then(|latest| JournalWrite::of_the_entry(latest.recording_number, &recorded))
+            .map(UnitOfADeletion::of))
+    }
+}
+
+// Read inside a unit, as the SQLite adapter reads it.
+impl WriteToUndoReading for InMemoryJournal {
+    type Error = InMemoryFailure;
+
+    async fn write_to_undo(
+        &mut self,
+        write: WriteId,
+    ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
+        let recorded = self.lock();
+        let named = recorded.iter().find(|recorded| {
+            recorded.entry.write() == Some(write)
+                || (recorded.entry.write().is_none() && recorded.entry.id() == write.uuid())
+        });
+        let found = named
+            .and_then(|named| JournalWrite::of_the_entry(named.recording_number, &recorded))
+            .filter(|found| found.id() == write);
+        Ok(found.map(|found| WriteToUndo::of(found, recorded.iter().cloned())))
+    }
+}
+
 struct Kept<S> {
     stores: S,
-    recorded: Vec<RecordedEntry>,
 }
 
 /// The write unit in memory: the stores `S` of a context and the journal behind one lock, held
@@ -51,6 +126,7 @@ struct Kept<S> {
 pub struct InMemoryWriteUnit<S> {
     recorder: ChangeRecorder,
     kept: Arc<Mutex<Kept<S>>>,
+    journal: InMemoryJournal,
 }
 
 impl<S> Clone for InMemoryWriteUnit<S> {
@@ -58,18 +134,23 @@ impl<S> Clone for InMemoryWriteUnit<S> {
         Self {
             recorder: self.recorder.clone(),
             kept: Arc::clone(&self.kept),
+            journal: self.journal.clone(),
         }
     }
 }
 
 impl<S: Clone> InMemoryWriteUnit<S> {
     pub fn new(stores: S, recorder: ChangeRecorder) -> Self {
+        Self::on(InMemoryJournal::default(), stores, recorder)
+    }
+
+    /// The unit that records into `journal`, which the stores may hold a clone of to read it
+    /// inside a unit.
+    pub fn on(journal: InMemoryJournal, stores: S, recorder: ChangeRecorder) -> Self {
         Self {
             recorder,
-            kept: Arc::new(Mutex::new(Kept {
-                stores,
-                recorded: Vec::new(),
-            })),
+            kept: Arc::new(Mutex::new(Kept { stores })),
+            journal,
         }
     }
 
@@ -80,20 +161,17 @@ impl<S: Clone> InMemoryWriteUnit<S> {
 
     /// The entries of the journal, in the order of their recording.
     pub fn recorded(&self) -> Vec<RecordedEntry> {
-        self.lock().recorded.clone()
+        self.journal.recorded()
     }
 
     /// This unit with the entries recorded after those it holds, in their order, as if units had
     /// recorded them: entries of any actor, station and time, or those of other units merged.
     pub fn holding_entries(self, entries: impl IntoIterator<Item = ChangeEntry>) -> Self {
         {
-            let mut kept = self.lock();
+            let mut recorded = self.journal.lock();
             for entry in entries {
-                let recording_number = kept
-                    .recorded
-                    .last()
-                    .map_or(1, |last| last.recording_number + 1);
-                kept.recorded.push(RecordedEntry {
+                let recording_number = recorded.last().map_or(1, |last| last.recording_number + 1);
+                recorded.push(RecordedEntry {
                     recording_number,
                     entry,
                 });
@@ -141,7 +219,8 @@ impl<S: Clone + PartialEq + Send> WriteUnit for InMemoryWriteUnit<S> {
                 Err(WriteFailure::Unrecorded)
             };
         }
-        let mut recorded = kept.recorded.clone();
+        let mut journal = self.journal.lock();
+        let mut recorded = journal.clone();
         for entry in entries {
             if recorded.iter().any(|r| r.entry.id() == entry.id()) {
                 return Err(WriteFailure::Failed(InMemoryFailure(format!(
@@ -156,7 +235,7 @@ impl<S: Clone + PartialEq + Send> WriteUnit for InMemoryWriteUnit<S> {
             });
         }
         kept.stores = stores;
-        kept.recorded = recorded;
+        *journal = recorded;
         Ok(value)
     }
 }
@@ -177,8 +256,8 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
         asked: EntriesAsked<'_>,
     ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
         Ok(self
+            .journal
             .lock()
-            .recorded
             .iter()
             .rev()
             .filter(|recorded| {
@@ -197,8 +276,8 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
         asked: WritesAsked<'_>,
     ) -> Result<Vec<JournalWrite>, InMemoryFailure> {
         let read: Vec<RecordedEntry> = self
+            .journal
             .lock()
-            .recorded
             .iter()
             .rev()
             .filter(|recorded| {
@@ -229,8 +308,8 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
         fields: &[NamingField],
     ) -> Result<Vec<EntryNamingValues>, InMemoryFailure> {
         Ok(self
+            .journal
             .lock()
-            .recorded
             .iter()
             .filter(|recorded| {
                 fields
@@ -266,11 +345,11 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
         &self,
         asked: &[ValueAsked],
     ) -> Result<Vec<Option<Value>>, InMemoryFailure> {
-        let kept = self.lock();
+        let recorded = self.journal.lock();
         Ok(asked
             .iter()
             .map(|one| {
-                kept.recorded
+                recorded
                     .iter()
                     .rev()
                     .filter(|recorded| recorded.recording_number <= one.at_or_before)
@@ -284,7 +363,7 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
-        let latest_first: Vec<RecordedEntry> = self.lock().recorded.iter().rev().cloned().collect();
+        let latest_first: Vec<RecordedEntry> = self.journal.lock().iter().rev().cloned().collect();
         let mut actors: Vec<ActorWithItsWrites> = Vec::new();
         for write in JournalWrite::of_the_latest(latest_first) {
             let actor = ActorKey::of_entry(&write.entries()[0].entry);
@@ -308,13 +387,10 @@ impl<S: Clone> WriteReading for InMemoryWriteUnit<S> {
         &self,
         entry: uuid::Uuid,
     ) -> Result<Option<JournalWrite>, InMemoryFailure> {
-        let kept = self.lock();
-        Ok(kept
-            .recorded
+        let journal = self.journal.lock();
+        Ok(journal
             .iter()
             .find(|recorded| recorded.entry.id() == entry)
-            .and_then(|recorded| {
-                JournalWrite::of_the_entry(recorded.recording_number, &kept.recorded)
-            }))
+            .and_then(|recorded| JournalWrite::of_the_entry(recorded.recording_number, &journal)))
     }
 }
