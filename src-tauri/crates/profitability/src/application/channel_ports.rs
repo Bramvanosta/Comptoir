@@ -59,8 +59,8 @@ pub trait ChannelReading {
 
 /// The channels as a use case writes them, a port of the stores of a write unit, where a write is
 /// kept with its entry in the change journal. Its methods name the channel, so that one type of
-/// stores implements the ports of every object. No person deletes a channel yet (Q-1105, CPT-16.20):
-/// a channel is removed only by the undo of its creation (CPT-16.8).
+/// stores implements the ports of every object. No person deletes a channel yet (Q-1105,
+/// CPT-16.20): a channel is removed only by the undo of its creation (CPT-16.8).
 pub trait ChannelRepository {
     type Error;
 
