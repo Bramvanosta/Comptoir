@@ -36,6 +36,11 @@ describe("the command of the journal", () => {
     >();
   });
 
+  it("CPT-16.19 AC1: asks a page searched by a text beside the actor and the mark", () => {
+    type Query = Parameters<typeof commands.listChanges>[0];
+    expectTypeOf<Query>().toEqualTypeOf<{ actor?: string; after?: string; search?: string }>();
+  });
+
   it("CPT-16.16: counts the writes of each actor, written by the core", () => {
     type Actors = Answer<typeof commands.listActors>;
     expectTypeOf<Actors["countShown"]>().toEqualTypeOf<string>();

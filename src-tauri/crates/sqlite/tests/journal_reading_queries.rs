@@ -4,10 +4,11 @@
 //! binary: both cases are one test, run one after the other.
 
 use comptoir_journal::testing::a_change_entry;
-use comptoir_journal::testing::contract::time;
+use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::{
-    CHANGES_PER_PAGE, ChangeEntry, ChangesPage, FieldChange, KindNaming, ListChangesPorts,
-    ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings, Reference, WriteId, list_changes,
+    Actor, ActorKey, CHANGES_PER_PAGE, ChangeEntry, ChangesPage, FieldChange, KindNaming,
+    ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings, Reference,
+    WriteId, list_changes,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_purchasing::{
@@ -221,9 +222,12 @@ fn journal_of_writes_of_two_entries(writes: u128) -> Vec<ChangeEntry> {
     journal
 }
 
-/// The first page of the journal, read once to open the pool, then read again with the
+/// The first page of the journal asked, read once to open the pool, then read again with the
 /// statements it asked counted.
-async fn first_page_counted(journal: Vec<ChangeEntry>) -> (ChangesPage, usize) {
+async fn first_page_counted(
+    journal: Vec<ChangeEntry>,
+    request: ListChangesRequest,
+) -> (ChangesPage, usize) {
     let database = TestDatabase::new().await.holding_entries(journal).await;
     let reading = SqliteReadUnit::new(database.pool().clone());
     let station_time = FixedStationTime::at(time("2026-03-02T08:30:00Z"), 1);
@@ -234,7 +238,7 @@ async fn first_page_counted(journal: Vec<ChangeEntry>) -> (ChangesPage, usize) {
                 namings: NAMINGS_OF_M1,
                 station_time: &station_time,
             },
-            ListChangesRequest::default(),
+            request.clone(),
         )
         .await
         .unwrap_or_else(|e| panic!("the page: {e}"))
@@ -246,15 +250,18 @@ async fn first_page_counted(journal: Vec<ChangeEntry>) -> (ChangesPage, usize) {
 /// The number of changes of the first page of the journal, the statements it asked, and the names
 /// of its first change.
 async fn first_page_of(journal: Vec<ChangeEntry>) -> (usize, usize, Vec<ObjectName>) {
-    let (page, asked) = first_page_counted(journal).await;
+    let (page, asked) = first_page_counted(journal, ListChangesRequest::default()).await;
     let names = page.changes[0].object_names.clone();
     (page.changes.len(), asked, names)
 }
 
-/// The number of changes of the first page of a journal of writes of two entries, the number of
-/// entries of each, whether it gives a mark, and the statements it asked.
-async fn first_page_of_writes(writes: u128) -> (usize, Vec<usize>, bool, usize) {
-    let (page, asked) = first_page_counted(journal_of_writes_of_two_entries(writes)).await;
+/// The number of changes of the first page asked of a journal of writes of two entries, the number
+/// of entries of each, whether it gives a mark, and the statements it asked.
+async fn first_page_of_writes(
+    writes: u128,
+    request: ListChangesRequest,
+) -> (usize, Vec<usize>, bool, usize) {
+    let (page, asked) = first_page_counted(journal_of_writes_of_two_entries(writes), request).await;
     let entries = page
         .changes
         .iter()
@@ -267,18 +274,35 @@ async fn first_page_of_writes(writes: u128) -> (usize, Vec<usize>, bool, usize) 
 /// the page and three levels of names, as a page of ten does. The latest change, a correction of a
 /// price, is named by the names its article and its supplier had then. CPT-16.16 AC3: a page of
 /// fifty writes of two entries each, out of sixty, gives the mark of the next page in as many
-/// statements as a page of three writes, the page and two levels of names.
+/// statements as a page of three writes, the page and two levels of names. CPT-16.19 AC3: the
+/// same pages searched for "caramel" with the person at the station give the writes of the
+/// recipes alone, in two statements whatever the journal holds, the names of the journal and the
+/// page: no more than the page without a search.
 #[tokio::test]
 async fn ac2_reads_a_page_of_fifty_entries_of_every_kind_of_m1_in_four_statements_and_ac3_a_page_of_fifty_writes_of_sixty_whatever_the_number_of_entries()
  {
-    let three = first_page_of_writes(3).await;
-    let sixty = first_page_of_writes(60).await;
+    let three = first_page_of_writes(3, ListChangesRequest::default()).await;
+    let sixty = first_page_of_writes(60, ListChangesRequest::default()).await;
+    let searched = || ListChangesRequest {
+        actor: Some(ActorKey::of(&Actor::Person, example_station())),
+        after: None,
+        search: Some("caramel".to_string()),
+    };
+    let three_searched = first_page_of_writes(3, searched()).await;
+    let sixty_searched = first_page_of_writes(60, searched()).await;
 
     assert_eq!(
         (three, sixty),
         (
             (4, vec![2, 2, 2, 1], false, 3),
             (CHANGES_PER_PAGE, vec![2; CHANGES_PER_PAGE], true, 3),
+        )
+    );
+    assert_eq!(
+        (three_searched, sixty_searched),
+        (
+            (3, vec![2, 2, 2], false, 2),
+            (CHANGES_PER_PAGE, vec![2; CHANGES_PER_PAGE], true, 2),
         )
     );
 

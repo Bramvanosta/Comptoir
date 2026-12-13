@@ -6,7 +6,8 @@ use std::task::{Context, Poll, Waker};
 use serde_json::Value;
 
 use crate::application::journal_reading::{
-    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
+    ValueAsked, WritesAsked,
 };
 use crate::application::write_reading::WriteReading;
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
@@ -208,9 +209,57 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             .filter(|recorded| asked.actor.is_none_or(|actor| actor.made(&recorded.entry)))
             .cloned()
             .collect();
-        let mut writes = JournalWrite::of_the_latest(read);
+        let mut writes: Vec<JournalWrite> = JournalWrite::of_the_latest(read)
+            .into_iter()
+            .filter(|write| {
+                asked.holding.is_none_or(|holding| {
+                    write
+                        .entries()
+                        .iter()
+                        .any(|recorded| holding.binary_search(&recorded.recording_number).is_ok())
+                })
+            })
+            .collect();
         writes.truncate(asked.count);
         Ok(writes)
+    }
+
+    async fn naming_values(
+        &self,
+        fields: &[NamingField],
+    ) -> Result<Vec<EntryNamingValues>, InMemoryFailure> {
+        Ok(self
+            .lock()
+            .recorded
+            .iter()
+            .filter(|recorded| {
+                fields
+                    .iter()
+                    .any(|naming| naming.object_kind == recorded.entry.object_kind())
+            })
+            .map(|recorded| EntryNamingValues {
+                recording_number: recorded.recording_number,
+                object_kind: recorded.entry.object_kind().to_string(),
+                object_id: recorded.entry.object_id().to_string(),
+                values: recorded
+                    .entry
+                    .fields()
+                    .iter()
+                    .filter(|held| {
+                        fields.iter().any(|naming| {
+                            naming.object_kind == recorded.entry.object_kind()
+                                && naming.field == held.name()
+                        })
+                    })
+                    .map(|held| {
+                        (
+                            held.name().to_string(),
+                            held.after().or(held.before()).cloned(),
+                        )
+                    })
+                    .collect(),
+            })
+            .collect())
     }
 
     async fn entry_values_at(

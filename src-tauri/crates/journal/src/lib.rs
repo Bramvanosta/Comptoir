@@ -13,7 +13,8 @@ pub mod testing;
 
 pub use application::deletion_reading::DeletionReading;
 pub use application::journal_reading::{
-    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
+    ValueAsked, WritesAsked,
 };
 pub use application::list_changes::{
     CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, ListedEntry,

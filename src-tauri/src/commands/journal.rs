@@ -14,7 +14,7 @@ use comptoir_journal::{
 };
 use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
-use super::input::bounded;
+use super::input::{LONGEST_NAME_READ, bounded};
 use super::journal_said::{detail_shown, names_shown, others_shown, said_of};
 use crate::assistant_names::AssistantNames;
 use crate::contract::{
@@ -66,11 +66,19 @@ fn request_of(query: JournalQuery) -> Result<ListChangesRequest, ErrorDto> {
         })?),
         None => None,
     };
-    Ok(ListChangesRequest { actor, after })
+    if let Some(search) = &query.search {
+        bounded("search", search, LONGEST_NAME_READ)?;
+    }
+    Ok(ListChangesRequest {
+        actor,
+        after,
+        search: query.search,
+    })
 }
 
 /// A page of the journal, one change per write, the latest first, fifty at most, of one actor when
-/// the query gives its key, after the page whose mark it gives; each change told by its day and its
+/// the query gives its key, of the writes that name an object by a name holding its search when it
+/// gives one, after the page whose mark it gives; each change told by its day and its
 /// time at the station, with every entry of its write, and the page by today and yesterday there.
 pub async fn list_changes_inner<J>(
     ports: &JournalPorts<'_, J>,

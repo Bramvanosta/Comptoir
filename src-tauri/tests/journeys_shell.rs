@@ -30,8 +30,9 @@ use comptoir_lib::commands::{
     read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
+use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
 use comptoir_lib::commands::{list_channels_inner, read_channel_inner};
-use comptoir_lib::contract::Labour;
+use comptoir_lib::contract::{JournalChange, Labour};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::startup::{self, OpenedData};
@@ -2549,5 +2550,142 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
             same_merge_previewed_read,
             same_merged_read
         ]
+    );
+}
+
+/// The shell on the database of `folder` holding the example data, today the set's day.
+async fn shell_of_the_example_data_on(folder: &Path) -> (Arc<Shell>, SocketAddr) {
+    let database = Database::open(folder).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let set = comptoir_example_data::example_data();
+    comptoir_lib::example_data::load_example_data(&database, station, &set)
+        .await
+        .expect("the set loaded");
+    let shell = Arc::new(
+        Shell::new(database, station, Some(set.today))
+            .await
+            .expect("the shell"),
+    );
+    let web = folder.join("web");
+    std::fs::create_dir_all(&web).expect("the web folder");
+    std::fs::write(web.join("index.html"), PAGE).expect("the page");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port of the loopback");
+    let address = listener.local_addr().expect("its address");
+    let router = journeys::router(Arc::clone(&shell), &web, address);
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (shell, address)
+}
+
+/// Every write of the journal the query asks, page after page, as the raw command answers them.
+async fn every_write_asked(shell: &Shell, query: Value) -> Vec<JournalChange> {
+    let ports = shell.journal.ports().await.expect("the journal");
+    let mut every = Vec::new();
+    let mut after: Option<String> = None;
+    loop {
+        let mut asked = query.clone();
+        if let Some(mark) = &after {
+            asked["after"] = json!(mark);
+        }
+        let page = list_changes_inner(&ports, serde_json::from_value(asked).expect("a query"))
+            .await
+            .expect("a page");
+        every.extend(page.changes);
+        match page.next {
+            Some(next) => after = Some(next),
+            None => return every,
+        }
+    }
+}
+
+/// Whether one of the entries of the write names an object by this name.
+fn names(change: &JournalChange, name: &str) -> bool {
+    change.entries.iter().any(|entry| {
+        entry
+            .object
+            .names
+            .iter()
+            .any(|named| named.name.as_deref() == Some(name))
+    })
+}
+
+/// CPT-16.19 AC1: on the example data, a price added to Beurre doux 82 %, the journal searched
+/// for "beurre" over the loopback answers as its operation does: the price added first, then the
+/// other writes one of whose entries names Beurre doux 82 % (its creation, its offers, its prices,
+/// the components of the recipes made of it), latest first, and none other. A search longer than
+/// a name is refused.
+#[tokio::test]
+async fn cpt_16_19_ac1_the_journal_searched_over_the_loopback_answers_as_its_operation_does() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on(folder.path()).await;
+    let offer = comptoir_example_data::offer_id::BEURRE_LAITERIE.to_string();
+    let added = invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": offer, "addition": { "date": "2026-11-30", "amount": "9,60" } }),
+    )
+    .await;
+    assert_eq!(added.status, 200, "{}", added.body);
+
+    let answer = invoke(
+        address,
+        "list_changes",
+        &json!({ "query": { "search": "beurre" } }),
+    )
+    .await;
+    let too_long = invoke(
+        address,
+        "list_changes",
+        &json!({ "query": { "search": "b".repeat(1000) } }),
+    )
+    .await;
+
+    let ports = shell.journal.ports().await.expect("the journal");
+    let shown = list_shown_changes_inner(
+        &ports,
+        serde_json::from_value(json!({ "search": "beurre" })).expect("a query"),
+    )
+    .await;
+    assert_eq!(answer.status, 200);
+    assert_eq!(answer.json(), as_json(shown));
+    assert_eq!(too_long.status, 422);
+    assert_eq!(too_long.json()["kind"], "invalid_input");
+    assert_eq!(too_long.json()["data"]["field"], "search");
+    let found = every_write_asked(&shell, json!({ "search": "beurre" })).await;
+    let naming: Vec<String> = every_write_asked(&shell, json!({}))
+        .await
+        .into_iter()
+        .filter(|change| names(change, "Beurre doux 82 %"))
+        .map(|change| change.write)
+        .collect();
+    let first = &found[0];
+    assert_eq!(
+        (
+            first.object.kind.as_str(),
+            first
+                .fields
+                .iter()
+                .any(|field| field.after == Some(json!("2026-11-30")))
+        ),
+        ("purchase-price", true)
+    );
+    assert_eq!(
+        found
+            .iter()
+            .map(|change| change.write.clone())
+            .collect::<Vec<_>>(),
+        naming
+    );
+    let kinds: std::collections::BTreeSet<&str> = found
+        .iter()
+        .map(|change| change.object.kind.as_str())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["article", "offer", "purchase-price", "recipe-component"].into()
     );
 }

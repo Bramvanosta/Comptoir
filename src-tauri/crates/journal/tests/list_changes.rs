@@ -15,10 +15,10 @@ use comptoir_journal::testing::{
 };
 use comptoir_journal::{
     Actor, ActorKey, ActorKeyOutcome, ActorWithItsWrites, CHANGES_PER_PAGE, ChangeAction,
-    ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked, FieldChange,
-    JournalWrite, KindNaming, ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming,
-    ObjectNamings, RecordedEntry, Reference, StationId, ValueAsked, WriteId, WritesAsked,
-    list_actors, list_changes,
+    ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked,
+    EntryNamingValues, FieldChange, JournalWrite, KindNaming, ListChangesPorts, ListChangesRequest,
+    NamingField, ObjectName, ObjectNaming, ObjectNamings, RecordedEntry, Reference, StationId,
+    ValueAsked, WriteId, WritesAsked, list_actors, list_changes,
 };
 use comptoir_kernel::CalendarDay;
 use comptoir_kernel::testing::FixedStationTime;
@@ -159,6 +159,7 @@ struct Reads {
     pages: usize,
     values: usize,
     actors: usize,
+    names: usize,
 }
 
 /// A journal in memory, its reads counted, and the station's time, the example venue one hour
@@ -195,6 +196,14 @@ impl ChangeJournalReading for Opened {
     ) -> Result<Vec<Option<Value>>, InMemoryFailure> {
         self.reads.borrow_mut().values += 1;
         self.unit.entry_values_at(asked).await
+    }
+
+    async fn naming_values(
+        &self,
+        fields: &[NamingField],
+    ) -> Result<Vec<EntryNamingValues>, InMemoryFailure> {
+        self.reads.borrow_mut().names += 1;
+        self.unit.naming_values(fields).await
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
@@ -345,6 +354,7 @@ fn ac1_lists_the_entries_of_the_person_an_assistant_and_the_system_latest_first_
     let second_before = journal.list(ListChangesRequest {
         actor: None,
         after: Some(next),
+        search: None,
     });
 
     // Two entries recorded between the two pages come on no page after the first.
@@ -353,6 +363,7 @@ fn ac1_lists_the_entries_of_the_person_an_assistant_and_the_system_latest_first_
     let second = journal.list(ListChangesRequest {
         actor: None,
         after: Some(next),
+        search: None,
     });
 
     assert_eq!(ids_of(&second), latest_first[CHANGES_PER_PAGE..]);
@@ -387,11 +398,13 @@ fn tells_the_day_of_the_entry_a_page_follows_in_the_read_of_the_page() {
     let second = journal.list(ListChangesRequest {
         actor: None,
         after: first.next,
+        search: None,
     });
     let reads = journal.reads().pages;
     let of_the_person = journal.list(ListChangesRequest {
         actor: Some(Who::Person.key()),
         after: Some(3),
+        search: None,
     });
 
     assert_eq!(first.day_followed, None);
@@ -499,6 +512,7 @@ fn ac1_lists_each_change_with_its_actor_its_action_its_object_named_then_and_its
     let second = journal.list(ListChangesRequest {
         actor: None,
         after: first.next,
+        search: None,
     });
     assert_eq!(
         ids_of(&second),
@@ -542,6 +556,7 @@ fn ac2_lists_only_the_entries_of_the_actor_whose_key_is_given() {
         let page = journal.list(ListChangesRequest {
             actor: Some(actor.key()),
             after: None,
+            search: None,
         });
 
         let expected: Vec<Uuid> = recorded_by
@@ -592,7 +607,8 @@ fn ac2_lists_each_actor_once_the_latest_to_act_first_in_one_read_whatever_the_nu
         Reads {
             pages: 0,
             values: 0,
-            actors: 1
+            actors: 1,
+            names: 0
         }
     );
 }
@@ -635,6 +651,7 @@ fn ac2_lists_each_actor_with_the_key_that_filters_by_it() {
         let page = journal.list(ListChangesRequest {
             actor: Some(actor),
             after: None,
+            search: None,
         });
         assert_eq!(ids_of(&page), [*id], "the entries listed by {key}");
     }
@@ -834,6 +851,7 @@ fn ac3_names_an_offer_a_price_and_a_component_by_the_objects_they_refer_to_with_
     let page = journal.list(ListChangesRequest {
         actor: Some(Who::Assistant.key()),
         after: None,
+        search: None,
     });
 
     let butter_then = named(&butter, "Beurre exemple");
@@ -899,7 +917,8 @@ fn reads_the_page_and_the_names_in_a_bounded_number_of_reads_whatever_the_number
         Reads {
             pages: 1,
             values: 1,
-            actors: 0
+            actors: 0,
+            names: 0
         }
     );
 }
@@ -957,7 +976,8 @@ fn reads_a_page_of_fifty_entries_in_four_reads_whatever_objects_they_name_the_pa
             Reads {
                 pages: 1,
                 values: 3,
-                actors: 0
+                actors: 0,
+                names: 0
             }
         )
     );
@@ -1176,7 +1196,8 @@ fn ac1_lists_a_recipe_written_with_its_components_and_its_steps_as_one_change_it
         Reads {
             pages: 1,
             values: 2,
-            actors: 0
+            actors: 0,
+            names: 0
         }
     );
 }
@@ -1279,6 +1300,7 @@ fn lists_fifty_writes_a_page_whatever_their_entries_and_the_next_page_after_the_
     let second = journal.list(ListChangesRequest {
         actor: None,
         after: first.next,
+        search: None,
     });
 
     assert_eq!(first.changes.len(), CHANGES_PER_PAGE);
@@ -1314,4 +1336,321 @@ fn counts_the_writes_of_each_actor() {
             },
         ]
     );
+}
+
+/// The objects of an example of purchases and of a recipe, as the journal names them.
+struct Purchases {
+    butter: (String, String),
+    flour: (String, String),
+    dairy: (String, String),
+    butter_offer: (String, String),
+    flour_offer: (String, String),
+    shortbread: (String, String),
+}
+
+impl Purchases {
+    fn new() -> Self {
+        Self {
+            butter: object("article", &id_of(0xb, 1)),
+            flour: object("article", &id_of(0xb, 2)),
+            dairy: object("supplier", &id_of(0xc, 1)),
+            butter_offer: object("offer", &id_of(0xd, 1)),
+            flour_offer: object("offer", &id_of(0xd, 2)),
+            shortbread: object("recipe", &id_of(0xa, 1)),
+        }
+    }
+
+    /// A price of the offer, by whom it names: the identifier of the entry recorded.
+    fn priced(
+        &self,
+        journal: &mut Opened,
+        who: Who,
+        offer: &(String, String),
+        number: u128,
+    ) -> Uuid {
+        journal
+            .record(
+                who,
+                of(&object("purchase-price", &id_of(0xf, number))).creating([
+                    created("offerId", json!(offer.1)),
+                    created("amount", json!("9")),
+                ]),
+            )
+            .id()
+    }
+
+    /// Two articles, Beurre doux exemple and Farine exemple, each with an offer of Laiterie exemple
+    /// and a price, and a recipe made of the flour, written by the person; the identifiers of the
+    /// entries of the butter, its offer and its price, the latest first.
+    fn recorded(&self, journal: &mut Opened) -> Vec<Uuid> {
+        let butter = journal
+            .record(
+                Who::Person,
+                of(&self.butter).creating([created("name", json!("Beurre doux exemple"))]),
+            )
+            .id();
+        journal.record(
+            Who::Person,
+            of(&self.flour).creating([created("name", json!("Farine exemple"))]),
+        );
+        journal.record(
+            Who::Person,
+            of(&self.dairy).creating([created("name", json!("Laiterie exemple"))]),
+        );
+        let offer = journal
+            .record(
+                Who::Person,
+                of(&self.butter_offer).creating([
+                    created("articleId", json!(self.butter.1)),
+                    created("supplierId", json!(self.dairy.1)),
+                ]),
+            )
+            .id();
+        journal.record(
+            Who::Person,
+            of(&self.flour_offer).creating([
+                created("articleId", json!(self.flour.1)),
+                created("supplierId", json!(self.dairy.1)),
+            ]),
+        );
+        let price = self.priced(journal, Who::Person, &self.butter_offer, 1);
+        self.priced(journal, Who::Person, &self.flour_offer, 2);
+        journal.record_write(
+            Who::Person,
+            vec![
+                of(&self.shortbread).creating([created("name", json!("Sablé exemple"))]),
+                of(&object("recipe-component", &id_of(0xa, 2))).creating([
+                    created("recipeId", json!(self.shortbread.1)),
+                    created("articleId", json!(self.flour.1)),
+                ]),
+            ],
+        );
+        vec![price, offer, butter]
+    }
+}
+
+fn searched(search: &str, actor: Option<ActorKey>) -> ListChangesRequest {
+    ListChangesRequest {
+        actor,
+        after: None,
+        search: Some(search.to_string()),
+    }
+}
+
+/// CPT-16.19 AC1: searched for "BÉURRE", whatever its accents and its case, the journal gives the
+/// writes about Beurre doux exemple, its offer and its prices, the price added last first, each
+/// named as the plain page names it, and none about the flour, the supplier or the recipe; the
+/// names of the whole journal read once, and none read level by level.
+#[test]
+fn cpt_16_19_ac1_searched_for_a_name_gives_the_writes_about_the_article_its_offers_and_its_prices_latest_first_and_none_other()
+ {
+    let mut journal = opened();
+    let example = Purchases::new();
+    let mut found = example.recorded(&mut journal);
+    let added = example.priced(&mut journal, Who::Assistant, &example.butter_offer, 3);
+    found.insert(0, added);
+    let plain = journal.list(first_page());
+    let before = journal.reads();
+
+    let page = journal.list(searched(" BÉURRE ", None));
+
+    assert_eq!(ids_of(&page), found);
+    let named_alike: Vec<Vec<ObjectName>> = plain
+        .changes
+        .iter()
+        .filter(|change| found.contains(&change.entry.id()))
+        .map(|change| change.object_names.clone())
+        .collect();
+    assert_eq!(names_of(&page), named_alike);
+    assert_eq!(page.next, None);
+    let after = journal.reads();
+    assert_eq!(
+        (
+            after.pages - before.pages,
+            after.names - before.names,
+            after.values - before.values
+        ),
+        (1, 1, 0)
+    );
+}
+
+/// CPT-16.19: a write is found by any of its entries, and given whole; a search of spaces alone
+/// searches nothing, and a name that holds none of it finds nothing.
+#[test]
+fn cpt_16_19_finds_a_write_by_any_of_its_entries_whole_and_a_search_of_spaces_searches_nothing() {
+    let mut journal = opened();
+    let example = Purchases::new();
+    example.recorded(&mut journal);
+
+    let flour = journal.list(searched("farine", None));
+    let spaces = journal.list(searched("   ", None));
+    let nothing = journal.list(searched("Chocolat", None));
+
+    let told: Vec<(String, usize)> = flour
+        .changes
+        .iter()
+        .map(|change| (change.entry.object_kind().to_string(), change.entries.len()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("recipe".to_string(), 2),
+            ("purchase-price".to_string(), 1),
+            ("offer".to_string(), 1),
+            ("article".to_string(), 1),
+        ]
+    );
+    assert_eq!(ids_of(&spaces), ids_of(&journal.list(first_page())));
+    assert_eq!(ids_of(&nothing), Vec::<Uuid>::new());
+}
+
+/// CPT-16.19 AC2: an article renamed since is found by its old name in the writes made under it,
+/// its creation, its offer and its price, and not in its renaming or the price added after, which
+/// its new name finds; each named as it was at its entry.
+#[test]
+fn cpt_16_19_ac2_an_article_renamed_since_is_found_by_its_old_name_in_the_writes_made_under_it() {
+    let mut journal = opened();
+    let example = Purchases::new();
+    let under_the_old_name = example.recorded(&mut journal);
+    let renamed = journal
+        .record(
+            Who::Person,
+            of(&example.butter).changing([changed(
+                "name",
+                json!("Beurre doux exemple"),
+                json!("Beurre AOP exemple"),
+            )]),
+        )
+        .id();
+    let added = example.priced(&mut journal, Who::Person, &example.butter_offer, 3);
+
+    let old = journal.list(searched("beurre doux", None));
+    let new = journal.list(searched("AOP", None));
+
+    assert_eq!(ids_of(&old), under_the_old_name);
+    assert!(
+        old.changes.iter().all(|change| change
+            .object_names
+            .contains(&named(&example.butter, "Beurre doux exemple"))),
+        "{:#?}",
+        names_of(&old)
+    );
+    assert_eq!(ids_of(&new), [added, renamed]);
+}
+
+/// CPT-16.19 AC3: a search and an actor together give only the writes of that actor the search
+/// finds, in two reads, the names of the journal and the page, whatever the journal holds: no more
+/// than the page of that actor without a search, the page and its levels of names.
+#[test]
+fn cpt_16_19_ac3_a_search_and_an_actor_give_the_writes_of_that_actor_the_search_finds_in_two_reads()
+{
+    let mut journal = opened();
+    let example = Purchases::new();
+    example.recorded(&mut journal);
+    let of_the_assistant = example.priced(&mut journal, Who::Assistant, &example.butter_offer, 3);
+    example.priced(&mut journal, Who::Assistant, &example.flour_offer, 4);
+    example.priced(&mut journal, Who::Person, &example.butter_offer, 5);
+
+    let start = journal.reads();
+    let page = journal.list(searched("beurre", Some(Who::Assistant.key())));
+    let searching = journal.reads();
+    journal.list(ListChangesRequest {
+        actor: Some(Who::Assistant.key()),
+        after: None,
+        search: None,
+    });
+    let plain = journal.reads();
+
+    assert_eq!(ids_of(&page), [of_the_assistant]);
+    let reads_searching = (searching.pages - start.pages)
+        + (searching.names - start.names)
+        + (searching.values - start.values);
+    let reads_plain = (plain.pages - searching.pages) + (plain.values - searching.values);
+    assert_eq!((reads_searching, reads_plain), (2, 4));
+}
+
+/// CPT-16.19: the writes a search finds come fifty a page, the next page after the mark of the
+/// last, the day the page follows told.
+#[test]
+fn cpt_16_19_a_search_gives_fifty_writes_a_page_and_the_next_after_the_mark() {
+    let mut journal = opened();
+    let example = Purchases::new();
+    let mut found = example.recorded(&mut journal);
+    let mut prices = Vec::new();
+    for number in 0..60u128 {
+        prices.push(example.priced(
+            &mut journal,
+            Who::Person,
+            &example.butter_offer,
+            10 + 2 * number,
+        ));
+        example.priced(
+            &mut journal,
+            Who::Person,
+            &example.flour_offer,
+            11 + 2 * number,
+        );
+    }
+    prices.reverse();
+    prices.append(&mut found);
+
+    let first = journal.list(searched("Beurre", None));
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+        search: Some("Beurre".to_string()),
+    });
+
+    assert_eq!(ids_of(&first), prices[..CHANGES_PER_PAGE]);
+    assert_eq!(ids_of(&second), prices[CHANGES_PER_PAGE..]);
+    assert_eq!(second.next, None);
+    assert_eq!(second.day_followed, Some(day("2026-03-02")));
+}
+
+/// CPT-16.19: the last write of a searched page found only by an entry recorded after its first,
+/// a recipe written with a component of the butter: the page's mark is the recipe's entry, which
+/// names no butter, and the next page still starts right after that write, with the day it
+/// follows told and no mark of its own.
+#[test]
+fn cpt_16_19_the_page_after_a_write_found_by_an_entry_after_its_first_follows_it() {
+    let mut journal = opened();
+    let example = Purchases::new();
+    let before = example.recorded(&mut journal);
+    let tart = object("recipe", &id_of(0xa, 3));
+    let recipe = journal.record_write(
+        Who::Person,
+        vec![
+            of(&tart).creating([created("name", json!("Tarte exemple"))]),
+            of(&object("recipe-component", &id_of(0xa, 4))).creating([
+                created("recipeId", json!(tart.1)),
+                created("articleId", json!(example.butter.1)),
+            ]),
+        ],
+    );
+    let mut prices: Vec<Uuid> = (0..CHANGES_PER_PAGE as u128 - 1)
+        .map(|number| {
+            example.priced(
+                &mut journal,
+                Who::Person,
+                &example.butter_offer,
+                20 + number,
+            )
+        })
+        .collect();
+    prices.reverse();
+    let mark_entry = recipe[0].id();
+    let first_page_ids = [prices, vec![mark_entry]].concat();
+
+    let first = journal.list(searched("beurre", None));
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+        search: Some("beurre".to_string()),
+    });
+
+    assert_eq!(ids_of(&first), first_page_ids);
+    assert!(first.next.is_some());
+    assert_eq!(ids_of(&second), before);
+    assert_eq!(second.next, None);
+    assert_eq!(second.day_followed, Some(day("2026-03-02")));
 }

@@ -8,8 +8,8 @@
 use chrono::DateTime;
 use comptoir_journal::{
     Actor, ActorKey, ActorWithItsWrites, ChangeAction, ChangeEntry, ChangeJournalReading,
-    EntriesAsked, FieldChange, JournalWrite, ObjectChange, RecordedEntry, Source, StationId,
-    ValueAsked, WriteId, WritesAsked,
+    EntriesAsked, EntryNamingValues, FieldChange, JournalWrite, NamingField, ObjectChange,
+    RecordedEntry, Source, StationId, ValueAsked, WriteId, WritesAsked,
 };
 use serde_json::{Value, json};
 
@@ -89,33 +89,82 @@ macro_rules! of_the_actor {
     };
 }
 
+/// Whether the entry `entry` is one of those a search found, a JSON list of recording numbers in
+/// `?6`, every entry when `?6` is null: one or zero. The list is read once into an index of its
+/// own, not once per entry.
+macro_rules! found {
+    ($entry:literal) => {
+        concat!(
+            "CASE WHEN ?6 IS NULL OR ",
+            $entry,
+            ".recording_number IN (SELECT found.value FROM json_each(?6) AS found) ",
+            "THEN 1 ELSE 0 END"
+        )
+    };
+}
+
 /// The entries of the latest writes (`?5`), below a recording number (`?1`), of an actor when its
-/// kind is given (`?2` to `?4`, as `LATEST_ENTRIES`), the latest first. The journal is walked back
-/// one entry at a time on the rowid, from the latest, each entry counting the writes up to it, and
-/// stops past the last write asked: the entries read are those of the page, whatever the journal
-/// holds before them. The domain groups them again (`JournalWrite::of_the_latest`).
+/// kind is given (`?2` to `?4`, as `LATEST_ENTRIES`), that hold an entry a search found when its
+/// list is given (`?6`), the latest first. The journal is walked back one entry at a time on the
+/// rowid, from the latest, each entry counting the writes up to it (`writes`), whether its write
+/// holds an entry found up to it (`holds`), and the writes holding one before its own (`kept`),
+/// and stops past the last write asked: without a search, the entries read are those of the page,
+/// whatever the journal holds before them; with one, those up to the last write found. The domain
+/// groups them again (`JournalWrite::of_the_latest`).
 const LATEST_WRITES: &str = concat!(
     "WITH RECURSIVE walk(recording_number, write_id, happened_at, station_id, actor_kind, ",
-    "actor_name, writes) AS (",
+    "actor_name, writes, holds, kept) AS (",
     "SELECT * FROM (SELECT recording_number, write_id, happened_at, station_id, actor_kind, ",
-    "actor_name, 1 FROM change_entry AS entry WHERE recording_number < ?1 AND ",
+    "actor_name, 1, ",
+    found!("entry"),
+    ", 0 FROM change_entry AS entry WHERE recording_number < ?1 AND ",
     of_the_actor!("entry"),
     " ORDER BY recording_number DESC LIMIT 1) ",
     "UNION ALL ",
     "SELECT older.recording_number, older.write_id, older.happened_at, older.station_id, ",
     "older.actor_kind, older.actor_name, walk.writes + ",
     starts_a_write!("older", "walk"),
-    " FROM walk JOIN change_entry AS older ON older.recording_number = (",
+    ", CASE WHEN ",
+    starts_a_write!("older", "walk"),
+    " = 1 THEN ",
+    found!("older"),
+    " ELSE max(walk.holds, ",
+    found!("older"),
+    ") END, walk.kept + walk.holds * ",
+    starts_a_write!("older", "walk"),
+    " ",
+    "FROM walk JOIN change_entry AS older ON older.recording_number = (",
     "SELECT entry.recording_number FROM change_entry AS entry ",
     "WHERE entry.recording_number < walk.recording_number AND ",
     of_the_actor!("entry"),
     " ORDER BY entry.recording_number DESC LIMIT 1) ",
-    "WHERE walk.writes <= ?5) ",
+    "WHERE walk.kept < ?5) ",
     "SELECT entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
     "entry.actor_kind, entry.actor_name, entry.object_kind, entry.object_id, entry.action, ",
     "entry.fields, entry.source, entry.write_id, entry.undoes_write_id ",
-    "FROM walk CROSS JOIN change_entry AS entry ON entry.recording_number = walk.recording_number ",
-    "WHERE walk.writes <= ?5 ORDER BY entry.recording_number DESC"
+    "FROM (SELECT recording_number, kept, max(holds) OVER (PARTITION BY writes) AS kept_write ",
+    "FROM walk) AS walked ",
+    "CROSS JOIN change_entry AS entry ON entry.recording_number = walked.recording_number ",
+    "WHERE walked.kept < ?5 AND walked.kept_write = 1 ORDER BY entry.recording_number DESC"
+);
+
+/// Every entry of the journal of the kinds a JSON list of `{kind, field}` names (`?1`), in the
+/// order of its recording, once with each field of the list of its kind it holds, its value after
+/// or its value before (a deletion), and once with no field when it holds none. The list is read
+/// once (`named`, materialized) and each entry's fields are looked up in it through an index of its
+/// own, never by reading the list again: the statement costs one scan of the journal and of the
+/// fields of its entries, which grows with the journal (0.3 s for 200,000 entries of four fields
+/// on a Mac with Apple Silicon, where the list read again for each field took 5 s), and a search
+/// asks it once a page.
+const NAMING_VALUES: &str = concat!(
+    "WITH named AS MATERIALIZED (SELECT value ->> '$.kind' AS kind, value ->> '$.field' AS field ",
+    "FROM json_each(?1)) ",
+    "SELECT entry.recording_number, entry.object_kind, entry.object_id, ",
+    "told.value ->> '$.name', coalesce(told.value -> '$.after', told.value -> '$.before') ",
+    "FROM change_entry AS entry LEFT JOIN json_each(entry.fields) AS told ",
+    "ON (entry.object_kind, told.value ->> '$.name') IN (SELECT kind, field FROM named) ",
+    "WHERE entry.object_kind IN (SELECT kind FROM named) ",
+    "ORDER BY entry.recording_number, told.key"
 );
 
 /// For each value asked, in a JSON list of `{kind, id, field, at}`, in its order: the value of the
@@ -171,6 +220,10 @@ pub(crate) type EntryRow = (
     Option<String>,
     Option<String>,
 );
+
+/// A row of `NAMING_VALUES`: the recording number, the kind and the identifier of the object of an
+/// entry, and a field that names it with its value, none when the entry holds none.
+type NamingValueRow = (i64, String, String, Option<String>, Option<String>);
 
 /// The columns that filter by an actor: its kind, its station, its name.
 type ActorColumns = (Option<&'static str>, Option<String>, Option<String>);
@@ -334,12 +387,16 @@ impl ChangeJournalReading for SqliteReadUnit {
     ) -> Result<Vec<JournalWrite>, sqlx::Error> {
         let (kind, station, name) = columns_of(asked.actor);
         let count = i64::try_from(asked.count).unwrap_or(i64::MAX);
+        let holding = asked
+            .holding
+            .map(|found| Value::from(found.to_vec()).to_string());
         let rows: Vec<EntryRow> = sqlx::query_as(LATEST_WRITES)
             .bind(asked.before.unwrap_or(i64::MAX))
             .bind(kind)
             .bind(station)
             .bind(name)
             .bind(count)
+            .bind(holding)
             .fetch_all(self.pool())
             .await?;
         let read = rows
@@ -386,6 +443,45 @@ impl ChangeJournalReading for SqliteReadUnit {
             .collect()
     }
 
+    async fn naming_values(
+        &self,
+        fields: &[NamingField],
+    ) -> Result<Vec<EntryNamingValues>, sqlx::Error> {
+        let list: Vec<Value> = fields
+            .iter()
+            .map(|naming| json!({ "kind": naming.object_kind, "field": naming.field }))
+            .collect();
+        let rows: Vec<NamingValueRow> = sqlx::query_as(NAMING_VALUES)
+            .bind(Value::Array(list).to_string())
+            .fetch_all(self.pool())
+            .await?;
+        let mut entries: Vec<EntryNamingValues> = Vec::new();
+        for (recording_number, object_kind, object_id, field, value) in rows {
+            let value = value
+                .map(|value| serde_json::from_str(&value))
+                .transpose()
+                .map_err(|_| {
+                    sqlx::Error::Decode("a value of the change journal is not JSON".into())
+                })?;
+            let entry = match entries.last_mut() {
+                Some(last) if last.recording_number == recording_number => last,
+                _ => {
+                    entries.push(EntryNamingValues {
+                        recording_number,
+                        object_kind,
+                        object_id,
+                        values: Vec::new(),
+                    });
+                    entries.last_mut().expect("the entry just pushed")
+                }
+            };
+            if let Some(field) = field {
+                entry.values.push((field, value));
+            }
+        }
+        Ok(entries)
+    }
+
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, sqlx::Error> {
         let rows: Vec<(String, Option<String>, Option<String>, i64)> =
             sqlx::query_as(ENTRY_ACTORS).fetch_all(self.pool()).await?;
@@ -404,7 +500,7 @@ impl ChangeJournalReading for SqliteReadUnit {
 
 #[cfg(test)]
 mod tests {
-    use super::{LATEST_WRITES, VALUES_AT};
+    use super::{LATEST_WRITES, NAMING_VALUES, VALUES_AT};
     use crate::Database;
 
     /// The latest writes are read by walking the journal back on its rowid, one entry at a time,
@@ -426,6 +522,73 @@ mod tests {
             details.iter().all(
                 |detail| !detail.starts_with("SCAN entry") && !detail.starts_with("SCAN older")
             ),
+            "{details:#?}"
+        );
+    }
+
+    /// With a search, the writes are read on the rowid as well, and the list of the entries it
+    /// found is read once into an index, never once per entry walked (CPT-16.19).
+    #[tokio::test]
+    async fn the_writes_a_search_found_are_read_on_the_rowid_the_list_of_its_entries_read_once() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {LATEST_WRITES}"
+        )))
+        .bind(i64::MAX)
+        .bind(None::<String>)
+        .bind(None::<String>)
+        .bind(None::<String>)
+        .bind(50)
+        .bind("[1,2]")
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+
+        let details: Vec<String> = plan.into_iter().map(|(_, _, _, detail)| detail).collect();
+        assert!(
+            details
+                .iter()
+                .all(|detail| !detail.starts_with("SCAN entry")
+                    && !detail.starts_with("SCAN older")
+                    && !detail.starts_with("CORRELATED LIST SUBQUERY")),
+            "{details:#?}"
+        );
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.starts_with("LIST SUBQUERY")),
+            "{details:#?}"
+        );
+    }
+
+    /// The list of the fields that name is read once, materialized, and looked up through an
+    /// index of its own: never once per field of an entry (CPT-16.19).
+    #[tokio::test]
+    async fn the_fields_that_name_are_read_once_never_once_per_field_of_an_entry() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {NAMING_VALUES}"
+        )))
+        .bind(r#"[{"kind":"article","field":"name"}]"#)
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+
+        let details: Vec<String> = plan.into_iter().map(|(_, _, _, detail)| detail).collect();
+        assert!(
+            details
+                .iter()
+                .all(|detail| !detail.starts_with("CORRELATED")),
+            "{details:#?}"
+        );
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.starts_with("MATERIALIZE named")),
             "{details:#?}"
         );
     }
