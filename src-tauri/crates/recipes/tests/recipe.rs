@@ -14,7 +14,7 @@ use comptoir_recipes::{
     Article, ArticleType, Component, ComponentAddingOutcome, ComponentAddition, ComponentChange,
     ComponentChanged, ComponentChangedOutcome, ComponentField, ComponentId, ComponentOutcome,
     ComponentRemovingOutcome, Recipe, RecipeChange, RecipeDescription, RecipeField, RecipeOutcome,
-    RecipeWithComponentsOutcome, StepDescription, StepOutcome, YieldDescription,
+    RecipeWithComponentsOutcome, Step, StepDescription, StepId, StepOutcome, YieldDescription,
 };
 use uuid::Uuid;
 
@@ -818,4 +818,71 @@ fn a_recipe_differs_by_its_steps_alone_and_keeps_them_when_its_name_changes() {
 
     assert_ne!(with_steps, without);
     assert_eq!(changing.recipe.steps(), with_steps.steps());
+}
+
+// The steps put back in an order (CPT-16.7, the undo of a move).
+
+fn step_of(last: u128) -> StepId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last).into()
+}
+
+/// The example recipe with its three steps 0xb1, 0xb2, 0xb3, in that order.
+fn with_three_steps() -> Recipe {
+    Recipe::of(
+        &tart("Tarte exemple", eight_parts()),
+        &[],
+        &three_steps_at([1, 2, 3]),
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn in_turn(steps: &[Step]) -> Vec<(StepId, i64)> {
+    steps
+        .iter()
+        .map(|step| (step.id(), step.position()))
+        .collect()
+}
+
+#[test]
+fn the_steps_put_in_an_order_take_it_and_say_which_moved() {
+    let moving =
+        with_three_steps().steps_in_the_order(&[step_of(0xb3), step_of(0xb1), step_of(0xb2)]);
+
+    assert_eq!(
+        in_turn(&moving.steps),
+        vec![(step_of(0xb3), 1), (step_of(0xb1), 2), (step_of(0xb2), 3)]
+    );
+    assert_eq!(
+        in_turn(&moving.moved),
+        vec![(step_of(0xb3), 1), (step_of(0xb1), 2), (step_of(0xb2), 3)]
+    );
+}
+
+#[test]
+fn the_steps_put_in_their_own_order_move_none() {
+    let recipe = with_three_steps();
+
+    let moving = recipe.steps_in_the_order(&[step_of(0xb1), step_of(0xb2), step_of(0xb3)]);
+
+    assert_eq!(moving.steps, recipe.steps());
+    assert_eq!(moving.moved, vec![]);
+}
+
+#[test]
+fn an_identifier_given_twice_or_of_no_step_is_skipped_and_a_step_not_given_comes_last() {
+    let moving = with_three_steps().steps_in_the_order(&[
+        step_of(0xb2),
+        step_of(0xc9),
+        step_of(0xb2),
+        step_of(0xb1),
+    ]);
+
+    assert_eq!(
+        in_turn(&moving.steps),
+        vec![(step_of(0xb2), 1), (step_of(0xb1), 2), (step_of(0xb3), 3)]
+    );
+    assert_eq!(
+        in_turn(&moving.moved),
+        vec![(step_of(0xb2), 1), (step_of(0xb1), 2)]
+    );
 }

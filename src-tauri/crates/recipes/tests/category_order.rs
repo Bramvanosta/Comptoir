@@ -464,3 +464,105 @@ fn an_order_whose_places_leave_a_hole_is_a_fault() {
         the_bases().at(3).build(),
     ]);
 }
+
+// Taking a category out of the order and bringing it back (CPT-16.7, the undo of its creation and
+// of that undo).
+
+fn positions_of(categories: &[Category]) -> Vec<i64> {
+    categories.iter().map(Category::position).collect()
+}
+
+#[test]
+fn a_category_taken_out_brings_those_after_it_one_place_closer() {
+    let removing = CategoryOrder::of(three_categories())
+        .remove(tarts_id())
+        .expect("a removal");
+
+    assert_eq!(removing.removed.id(), tarts_id());
+    assert_eq!(
+        ids_of(&removing.categories),
+        vec![bases_id(), biscuits_id()]
+    );
+    assert_eq!(positions_of(&removing.categories), vec![1, 2]);
+    assert_eq!(
+        places_moved(&removing.moved),
+        vec![(bases_id(), 2, 1), (biscuits_id(), 3, 2)]
+    );
+}
+
+#[test]
+fn the_last_category_taken_out_moves_none() {
+    let removing = CategoryOrder::of(three_categories())
+        .remove(biscuits_id())
+        .expect("a removal");
+
+    assert_eq!(ids_of(&removing.categories), vec![tarts_id(), bases_id()]);
+    assert_eq!(removing.moved, vec![]);
+}
+
+#[test]
+fn a_category_that_is_not_one_of_the_order_is_refused_its_removal() {
+    assert_eq!(
+        CategoryOrder::of(three_categories()).remove(unknown_id()),
+        Err(refused(
+            CategoryMovingOutcome::NotInTheOrder,
+            "the category is not one of the order"
+        ))
+    );
+}
+
+#[test]
+fn a_category_brought_back_takes_its_place_and_moves_those_from_it_one_place_further() {
+    let order = CategoryOrder::of(vec![
+        a_category().with_id(tarts_id()).at(1).build(),
+        a_category()
+            .with_id(biscuits_id())
+            .named("Biscuits exemple")
+            .at(2)
+            .build(),
+    ]);
+
+    let restoring = order.restore(&the_bases().build());
+
+    assert_eq!(restoring.restored, the_bases().build());
+    assert_eq!(places_moved(&restoring.moved), vec![(biscuits_id(), 2, 3)]);
+}
+
+#[test]
+fn a_category_brought_back_after_the_last_place_comes_last() {
+    let order = CategoryOrder::of(vec![a_category().with_id(tarts_id()).at(1).build()]);
+
+    let restoring = order.restore(&the_bases().at(5).build());
+
+    assert_eq!(restoring.restored, the_bases().at(2).build());
+    assert_eq!(restoring.moved, vec![]);
+}
+
+#[test]
+fn every_category_taken_out_and_brought_back_keeps_the_places_dense_from_1() {
+    let four = [three_categories(), vec![of_choux().at(4).build()]].concat();
+    let order = CategoryOrder::of(four.clone());
+    for taken in &four {
+        let what = taken.name().value().to_string();
+
+        let removing = order.remove(taken.id()).expect("a removal");
+
+        assert_eq!(positions_of(&removing.categories), vec![1, 2, 3], "{what}");
+        let closer: Vec<(CategoryId, i64, i64)> = four
+            .iter()
+            .filter(|one| one.position() > taken.position())
+            .map(|one| (one.id(), one.position(), one.position() - 1))
+            .collect();
+        assert_eq!(places_moved(&removing.moved), closer, "{what}");
+
+        let without = CategoryOrder::of(removing.categories);
+        let restoring = without.restore(&removing.removed);
+
+        assert_eq!(restoring.restored, *taken, "{what}");
+        let further: Vec<(CategoryId, i64, i64)> = closer
+            .iter()
+            .map(|(id, before, after)| (*id, *after, *before))
+            .collect();
+        assert_eq!(places_moved(&restoring.moved), further, "{what}");
+    }
+}
