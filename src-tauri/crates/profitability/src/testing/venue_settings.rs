@@ -303,9 +303,9 @@ impl ChannelRepository for InMemoryVenueSettings {
     async fn restore_channel(
         &mut self,
         channel: &Channel,
-        place: usize,
+        position: Option<i64>,
     ) -> Result<ChannelAddition, InMemoryFailure> {
-        self.channels.restore_channel(channel, place).await
+        self.channels.restore_channel(channel, position).await
     }
 }
 

@@ -69,13 +69,16 @@ impl ChannelBuilder {
     }
 }
 
-/// The channels kept in memory, as the units committed them, in the order they were created; a
-/// name belongs to one channel, whatever its accents and the case of its letters. Beside them, the
+/// The channels kept in memory, as the units committed them, in the order of their positions, each
+/// the one after every channel kept when it is added, as on a database; a name belongs to one
+/// channel, whatever its accents and the case of its letters. Beside them, the
 /// sales of the products on the channels, each with its VAT rate and its packaging, in the order
 /// they were made.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryChannels {
     channels: Vec<Channel>,
+    /// The position of each channel, in the order of `channels`, increasing.
+    positions: Vec<i64>,
     pub(super) sales: Vec<Sale>,
 }
 
@@ -84,6 +87,7 @@ impl InMemoryChannels {
     pub fn holding(channels: &[Channel]) -> Self {
         Self {
             channels: channels.to_vec(),
+            positions: (1..).take(channels.len()).collect(),
             sales: Vec::new(),
         }
     }
@@ -132,7 +136,9 @@ impl ChannelRepository for InMemoryChannels {
         if self.name_used_by_another(channel) {
             return Ok(ChannelAddition::NameAlreadyUsed);
         }
+        let position = self.positions.last().map_or(1, |last| last + 1);
         self.channels.push(channel.clone());
+        self.positions.push(position);
         Ok(ChannelAddition::Added)
     }
 
@@ -158,13 +164,14 @@ impl ChannelRepository for InMemoryChannels {
             return Ok(ChannelRemoval::SellsAProduct);
         }
         self.channels.remove(position);
-        Ok(ChannelRemoval::Removed { place: position })
+        let position = self.positions.remove(position);
+        Ok(ChannelRemoval::Removed { position })
     }
 
     async fn restore_channel(
         &mut self,
         channel: &Channel,
-        place: usize,
+        position: Option<i64>,
     ) -> Result<ChannelAddition, InMemoryFailure> {
         if self.position_of(channel.id()).is_some() {
             return Err(InMemoryFailure(format!(
@@ -175,8 +182,16 @@ impl ChannelRepository for InMemoryChannels {
         if self.name_used_by_another(channel) {
             return Ok(ChannelAddition::NameAlreadyUsed);
         }
-        let place = place.min(self.channels.len());
+        let after_every_one = self.positions.last().map_or(1, |last| last + 1);
+        let position = position.unwrap_or(after_every_one);
+        let place = self.positions.partition_point(|kept| *kept < position);
+        if self.positions.get(place) == Some(&position) {
+            for kept in &mut self.positions[place..] {
+                *kept += 1;
+            }
+        }
         self.channels.insert(place, channel.clone());
+        self.positions.insert(place, position);
         Ok(ChannelAddition::Added)
     }
 }

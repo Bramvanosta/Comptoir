@@ -1,6 +1,6 @@
 //! The use cases of the channels: create a channel by its name, change its name or any of its
 //! settings, and read the channels in the order they were created. No person deletes a channel
-//! yet (Q-1105, CPT-16.20): the undo of its creation removes it, its deletion keeping its `place`,
+//! yet (Q-1105, CPT-16.20): the undo of its creation removes it, its deletion keeping its `position`,
 //! and the undo of that undo brings it back there. Each write is journaled as `channel` with its
 //! fields `name`, `defaultVatRate`, in percent, `flatAmountPerPiece`, in euros excluding tax, and
 //! `targetMarginRate`, in percent, the three numbers in the exact wire form of a ratio, `null`
@@ -197,19 +197,19 @@ pub(super) async fn remove_with_its_entry<S: ChannelRepository>(
         return Ok(ChannelRemoval::UnknownChannel);
     };
     let removal = stores.remove_channel(id).await?;
-    if let ChannelRemoval::Removed { place } = removal {
+    if let ChannelRemoval::Removed { position } = removal {
         let mut deleted = JOURNALED_CHANNEL.deleted(id.to_string(), &ChannelField::ALL, &before);
         deleted
             .fields
-            .push(FieldChange::deleted(PLACE_FIELD, json!(place)));
+            .push(FieldChange::deleted(POSITION_FIELD, json!(position)));
         entries.record(deleted);
     }
     Ok(removal)
 }
 
-/// The field of the deletion of a channel that keeps its place: the number of channels before
-/// it, so that its undo brings it back there.
-const PLACE_FIELD: &str = "place";
+/// The field of the deletion of a channel that keeps its position, the number that orders the
+/// channels, so that its undo brings it back before every channel whose position is greater.
+const POSITION_FIELD: &str = "position";
 
 /// Brings back a channel removed, under its identifier, with the value every field had and at its
 /// place, and records its creation, through the stores of a unit: the undo of the undo of its
@@ -220,7 +220,7 @@ pub(super) async fn restore_with_its_entry<S: ChannelRepository>(
     entries: &mut Entries,
     before: ValuesBefore<'_>,
 ) -> Result<Result<(), Refusal<UndoOutcome>>, S::Error> {
-    let read = || -> Result<(Channel, usize), Refusal<UndoOutcome>> {
+    let read = || -> Result<(Channel, Option<i64>), Refusal<UndoOutcome>> {
         let description = ChannelDescription {
             id: before.id()?.into(),
             name: before.text("name")?.to_string(),
@@ -232,18 +232,19 @@ pub(super) async fn restore_with_its_entry<S: ChannelRepository>(
         };
         let channel = Channel::define(description)
             .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))?;
-        let place = if before.holds(PLACE_FIELD) {
-            usize::try_from(before.integer(PLACE_FIELD)?).unwrap_or(usize::MAX)
+        // A deletion journaled without it comes back after every channel.
+        let position = if before.holds(POSITION_FIELD) {
+            Some(before.integer(POSITION_FIELD)?)
         } else {
-            usize::MAX
+            None
         };
-        Ok((channel, place))
+        Ok((channel, position))
     };
-    let (channel, place) = match read() {
+    let (channel, position) = match read() {
         Ok(read) => read,
         Err(refusal) => return Ok(Err(refusal)),
     };
-    Ok(match stores.restore_channel(&channel, place).await? {
+    Ok(match stores.restore_channel(&channel, position).await? {
         ChannelAddition::Added => {
             let id = channel.id().to_string();
             entries.record(JOURNALED_CHANNEL.created(id, &ChannelField::ALL, &channel));

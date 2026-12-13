@@ -259,13 +259,10 @@ impl ChannelRepository for SqliteStores {
     /// the sales stays the last word, as an error. The others keep their positions.
     async fn remove_channel(&mut self, id: ChannelId) -> Result<ChannelRemoval, sqlx::Error> {
         let id = id.to_string();
-        let (place,): (i64,) = sqlx::query_as(
-            "SELECT count(*) FROM channel WHERE position < \
-             (SELECT position FROM channel WHERE id = ?)",
-        )
-        .bind(&id)
-        .fetch_one(self.connection())
-        .await?;
+        let position: Option<(i64,)> = sqlx::query_as("SELECT position FROM channel WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(self.connection())
+            .await?;
         let done = sqlx::query(
             "DELETE FROM channel WHERE id = ? AND NOT EXISTS \
              (SELECT 1 FROM sale WHERE sale.channel_id = channel.id)",
@@ -273,10 +270,8 @@ impl ChannelRepository for SqliteStores {
         .bind(&id)
         .execute(self.connection())
         .await?;
-        if done.rows_affected() == 1 {
-            // A count is never below zero.
-            let place = usize::try_from(place).unwrap_or_default();
-            return Ok(ChannelRemoval::Removed { place });
+        if let (1, Some((position,))) = (done.rows_affected(), position) {
+            return Ok(ChannelRemoval::Removed { position });
         }
         let (exists,): (bool,) =
             sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE id = ?)")
@@ -291,13 +286,12 @@ impl ChannelRepository for SqliteStores {
     }
 
     /// The name is checked free first, which the write lock of the unit holds free until it
-    /// ends. The channels from the place on move one position on in two steps, each beyond every
-    /// position kept, so that no two share one meanwhile; the channel takes the position freed,
-    /// or the one after every channel when fewer are kept.
+    /// ends. When a channel has the position since, it and those after it move one position on
+    /// in two steps, each beyond every position kept, so that no two share one meanwhile.
     async fn restore_channel(
         &mut self,
         channel: &Channel,
-        place: usize,
+        position: Option<i64>,
     ) -> Result<ChannelAddition, sqlx::Error> {
         let (taken,): (bool,) =
             sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE folded_name = ?)")
@@ -307,13 +301,12 @@ impl ChannelRepository for SqliteStores {
         if taken {
             return Ok(ChannelAddition::NameAlreadyUsed);
         }
-        let place = i64::try_from(place).unwrap_or(i64::MAX);
-        let at: Option<(i64,)> =
-            sqlx::query_as("SELECT position FROM channel ORDER BY position LIMIT 1 OFFSET ?")
-                .bind(place)
-                .fetch_optional(self.connection())
+        let (taken_since,): (bool,) =
+            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM channel WHERE position = ?)")
+                .bind(position)
+                .fetch_one(self.connection())
                 .await?;
-        if let Some((at,)) = at {
+        if let (true, Some(at)) = (taken_since, position) {
             let (last,): (i64,) = sqlx::query_as("SELECT max(position) FROM channel")
                 .fetch_one(self.connection())
                 .await?;
@@ -337,7 +330,7 @@ impl ChannelRepository for SqliteStores {
              ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(channel.id().to_string())
-        .bind(at.map(|(at,)| at))
+        .bind(position)
         .bind(channel.name().value())
         .bind(channel.folded_name());
         for column in settings_of(channel) {
