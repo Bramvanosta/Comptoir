@@ -59,22 +59,26 @@ impl NamingValues for ValuesRead {
     }
 }
 
-/// A field of an object: its kind, its identifier and the name of the field.
-type FieldOfAnObject = (String, String, String);
-
 /// The values a field held, each with the recording number of the entry that holds it.
 type ValuesHeld = Vec<(i64, Option<Value>)>;
 
-/// The values of the fields that name objects as every entry of the journal holds them, by object
-/// and field, in the order of their recording: read at once for a search.
+/// The values of the fields of the objects of one kind, by the identifier of the object, then by
+/// the name of the field.
+type ValuesOfAKind = HashMap<String, HashMap<String, ValuesHeld>>;
+
+/// The values of the fields that name objects as every entry of the journal holds them, by the
+/// kind of the object, its identifier and the field, in the order of their recording: read at
+/// once for a search, and looked up by borrowed names, without a key built for each lookup.
 #[derive(Default)]
-struct ValuesOfTheJournal(HashMap<FieldOfAnObject, ValuesHeld>);
+struct ValuesOfTheJournal(HashMap<String, ValuesOfAKind>);
 
 impl NamingValues for ValuesOfTheJournal {
     fn value_at(&self, object: &ObjectAt, field: &str, at: i64) -> Option<&Value> {
         let held = self
             .0
-            .get(&(object.kind.clone(), object.id.clone(), field.to_string()))?;
+            .get(object.kind.as_str())?
+            .get(object.id.as_str())?
+            .get(field)?;
         let up_to = held.partition_point(|(number, _)| *number <= at);
         up_to
             .checked_sub(1)
@@ -326,12 +330,19 @@ impl NamesOfTheJournal {
             values: held,
         } in read
         {
-            for (field, value) in held {
-                values
+            if !held.is_empty() {
+                let of_the_object = values
                     .0
-                    .entry((object_kind.clone(), object_id.clone(), field))
+                    .entry(object_kind.clone())
                     .or_default()
-                    .push((recording_number, value));
+                    .entry(object_id.clone())
+                    .or_default();
+                for (field, value) in held {
+                    of_the_object
+                        .entry(field)
+                        .or_default()
+                        .push((recording_number, value));
+                }
             }
             entries.push(ObjectAt {
                 kind: object_kind,
