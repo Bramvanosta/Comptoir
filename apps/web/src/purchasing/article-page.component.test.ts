@@ -1057,7 +1057,7 @@ test("rc5 entry 30: an undo the core refuses leaves the offer deleted and says w
   failCommand(page, {
     command: "undoDeletion",
     arguments: [{ kind: "offer", id: WHOLESALER.id }],
-    refusal: { kind: "deletion_not_undone", message: MESSAGE, data: { reason: "gone" } },
+    refusal: { kind: "deletion_not_undone", message: MESSAGE, data: { reason: "gone", said: "Ce dont il dépend a été supprimé depuis." } },
   });
 
   await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");

@@ -56,16 +56,21 @@ pub enum UndoReason {
     RefusedSince,
 }
 
-/// The reason of a refused undo, which the screen says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+/// The reason of a refused undo, and its sentence as the core writes it, which the screen says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletionNotUndone {
     pub reason: UndoReason,
+    /// `Son nom a été pris depuis.`
+    pub said: String,
 }
 
-/// The reason of a refused undo of a write, which the screen says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+/// The reason of a refused undo of a write, and its sentence as the core writes it, which the
+/// screen says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteNotUndone {
     pub reason: UndoReason,
+    /// `Ce qu'il touche a été utilisé depuis : il ne s'annule plus.`
+    pub said: String,
 }

@@ -466,7 +466,7 @@ async fn a_supplier_deleted_comes_back_under_its_name_unless_another_took_it() {
         .expect_err("refused");
     assert!(matches!(
         refused,
-        ErrorDto::DeletionNotUndone { data, .. } if data.reason == UndoReason::NameTaken
+        ErrorDto::DeletionNotUndone { data, .. } if data.reason == UndoReason::NameTaken && data.said == "Son nom a \u{E9}t\u{E9} pris depuis."
     ));
 }
 

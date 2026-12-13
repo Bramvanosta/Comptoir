@@ -19,7 +19,7 @@ use comptoir_recipes::{
 
 use comptoir_sqlite::SqliteWriteUnit;
 
-use super::undo::{reason_of_a_write, reason_of_the_undo};
+use super::undo::{deletion_reason_said, reason_of_a_write, reason_of_the_undo};
 use crate::contract::{
     DeletedKind, DeletionNotUndone, DeletionToUndo, ErrorDto, UndoReason, sentence_of,
 };
@@ -146,7 +146,10 @@ fn answered<E: Display>(
 fn not_undone(message: &str, reason: UndoReason) -> ErrorDto {
     ErrorDto::DeletionNotUndone {
         message: sentence_of(message),
-        data: DeletionNotUndone { reason },
+        data: DeletionNotUndone {
+            reason,
+            said: deletion_reason_said(reason).to_string(),
+        },
     }
 }
 

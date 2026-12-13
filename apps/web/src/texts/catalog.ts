@@ -54,21 +54,11 @@ export const catalog = {
   },
   // The banner of a removal, written at once, whose "Annuler" brings the thing back from the
   // change journal (CPT-07.12, decisions.md, "A deletion written at once, undone from the
-  // journal"), and what is said when it could not come back.
+  // journal"), and what is said when it could not come back: the reason is the core's sentence.
   removal: {
     undo: "Annuler",
     close: "Fermer",
     notBack: "La suppression n'a pas été annulée. {{why}}",
-    whyNotBack: {
-      nothing_to_undo: "C'est déjà revenu.",
-      name_taken: "Son nom a été pris depuis.",
-      gone: "Ce dont il dépend a été supprimé depuis.",
-      place_taken: "Sa place a été prise depuis.",
-      unreadable: "Le journal des modifications ne permet pas de le rétablir.",
-      changed_since: "Il a changé depuis. Annule d'abord ce changement-là.",
-      not_undoable: "Ce changement ne s'annule pas.",
-      refused_since: "Ce qu'il touche a été utilisé depuis.",
-    },
     unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
     failed: "Ce n'est pas de ton fait.",
   },

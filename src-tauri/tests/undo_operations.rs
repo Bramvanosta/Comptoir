@@ -184,7 +184,8 @@ async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
             refused,
             ErrorDto::WriteNotUndone {
                 data: WriteNotUndone {
-                    reason: UndoReason::ChangedSince
+                    reason: UndoReason::ChangedSince,
+                    ..
                 },
                 ..
             }
@@ -208,7 +209,8 @@ async fn an_unknown_write_is_refused() {
             refused,
             ErrorDto::WriteNotUndone {
                 data: WriteNotUndone {
-                    reason: UndoReason::NothingToUndo
+                    reason: UndoReason::NothingToUndo,
+                    ..
                 },
                 ..
             }

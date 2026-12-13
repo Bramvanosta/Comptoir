@@ -1001,9 +1001,11 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  A packaging of a product on a channel, removed alone. */
 "packaging";
 
-/**  The reason of a refused undo, which the screen says. */
+/**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
 	reason: UndoReason,
+	/**  `Son nom a été pris depuis.` */
+	said: string,
 };
 
 /**  The deletion "Annuler" undoes: the kind of what it removed and its identifier. */
@@ -4194,9 +4196,14 @@ export type VenueChange = {
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */
 export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
 
-/**  The reason of a refused undo of a write, which the screen says. */
+/**
+ *  The reason of a refused undo of a write, and its sentence as the core writes it, which the
+ *  screen says.
+ */
 export type WriteNotUndone = {
 	reason: UndoReason,
+	/**  `Ce qu'il touche a été utilisé depuis : il ne s'annule plus.` */
+	said: string,
 };
 
 /**

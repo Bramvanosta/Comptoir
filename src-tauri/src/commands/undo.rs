@@ -77,12 +77,22 @@ fn write_not_undone(refusal: &Refusal<UndoWriteOutcome>) -> ErrorDto {
         message: sentence_of(&refusal.message),
         data: WriteNotUndone {
             reason: reason_of_a_write(&refusal.outcome),
+            said: reason_said(reason_of_a_write(&refusal.outcome)).to_string(),
         },
     }
 }
 
+/// The sentence of a reason a deletion does not come back: a deletion undone already is back.
+pub(crate) fn deletion_reason_said(reason: UndoReason) -> &'static str {
+    match reason {
+        UndoReason::NothingToUndo => "C'est d\u{E9}j\u{E0} revenu.",
+        reason => reason_said(reason),
+    }
+}
+
 /// The sentence of a reason a write does not undo, other than a later change, which names it.
-fn reason_said(reason: UndoReason) -> &'static str {
+/// The core writes every reason; the screens show the sentence it gives.
+pub(crate) fn reason_said(reason: UndoReason) -> &'static str {
     match reason {
         UndoReason::NothingToUndo => "Ce changement est d\u{E9}j\u{E0} annul\u{E9}.",
         UndoReason::NameTaken => "Son nom a \u{E9}t\u{E9} pris depuis.",

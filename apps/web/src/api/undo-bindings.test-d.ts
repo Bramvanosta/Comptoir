@@ -59,11 +59,11 @@ describe("the commands of the undo of a write", () => {
     expectTypeOf<RecipeOfAnUndo["after"]>().toEqualTypeOf<string | null>();
   });
 
-  it("CPT-16.9 AC4: a write is undone by its identifier, a refusal with its reason", () => {
+  it("CPT-16.9 AC4: a write is undone by its identifier, a refusal with its reason and its sentence", () => {
     expectTypeOf<Parameters<typeof commands.undoWrite>[0]>().toEqualTypeOf<string>();
     expectTypeOf<Answer<typeof commands.undoWrite>>().toEqualTypeOf<null>();
     expectTypeOf<Failure<typeof commands.undoWrite>>().toEqualTypeOf<ErrorDto>();
-    expectTypeOf<DataOf<"write_not_undone">>().toEqualTypeOf<{ reason: UndoReason }>();
+    expectTypeOf<DataOf<"write_not_undone">>().toEqualTypeOf<{ reason: UndoReason; said: string }>();
     expectTypeOf<WriteNotUndoneShown["reason"]>().toEqualTypeOf<UndoReason>();
   });
 
@@ -78,6 +78,6 @@ describe("the commands of the undo of a write", () => {
       | "not_undoable"
       | "refused_since"
     >();
-    expectTypeOf<DataOf<"deletion_not_undone">>().toEqualTypeOf<{ reason: UndoReason }>();
+    expectTypeOf<DataOf<"deletion_not_undone">>().toEqualTypeOf<{ reason: UndoReason; said: string }>();
   });
 });

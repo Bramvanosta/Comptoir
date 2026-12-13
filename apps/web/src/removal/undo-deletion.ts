@@ -6,7 +6,7 @@ import { sent } from "../api/sent.ts";
 /**
  * Asks the core to bring back what a deletion removed, from the change journal (decisions.md, "A
  * deletion written at once, undone from the journal"): nothing once it is back, or what is said
- * when it could not come back, its reason as the core gives it.
+ * when it could not come back, its sentence as the core writes it.
  */
 export async function undoneOrSaid(
   t: TFunction,
@@ -20,7 +20,7 @@ export async function undoneOrSaid(
     "isUnreachable" in undone
       ? t("removal.unreachable")
       : undone.failure.kind === "deletion_not_undone"
-        ? t(`removal.whyNotBack.${undone.failure.data.reason}`)
+        ? undone.failure.data.said
         : t("removal.failed");
   return t("removal.notBack", { why });
 }

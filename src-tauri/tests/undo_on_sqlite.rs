@@ -67,7 +67,8 @@ async fn cpt_16_9_ac3_a_write_undoes_once_the_later_one_is_undone() {
             refused,
             ErrorDto::WriteNotUndone {
                 data: WriteNotUndone {
-                    reason: UndoReason::ChangedSince
+                    reason: UndoReason::ChangedSince,
+                    ..
                 },
                 ..
             }
@@ -126,7 +127,8 @@ async fn the_banner_of_a_merged_article_undoes_the_whole_merge() {
                 _ => String::new(),
             },
             data: DeletionNotUndone {
-                reason: UndoReason::NothingToUndo
+                reason: UndoReason::NothingToUndo,
+                said: "C'est d\u{E9}j\u{E0} revenu.".to_string(),
             },
         }
     );
