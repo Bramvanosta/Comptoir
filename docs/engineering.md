@@ -78,12 +78,16 @@ by the owning context), its identifier, the action (`created`, `changed`, `delet
 fields changed with their JSON values before and after; the domain refuses a change that names no
 field, values that do not fit the action, a text empty, too long or holding a control or format
 character, and a value nested deeper than 32 levels, with a message that never repeats a value.
-The order of two entries is their `recording_number`, which SQLite numbers at the insertion. A
-deletion is undone from the journal (`undo_deletion`, decisions.md, "A deletion written at once,
-undone from the journal"): the port `DeletionReading` of the journal reads the unit of the last
-deletion of an object, the entries that share its time, its station and its actor with
-consecutive recording numbers (`UnitOfADeletion`), and each context writes back what its values
-before hold, with the same identifiers, in a unit of its own that journals each row as created;
+The order of two entries is their `recording_number`, which SQLite numbers at the insertion. Since
+CPT-16.6 each entry keeps its write, `write_id`, the identifier of the first entry its write unit
+recorded, and the write an undo undoes, `undoes_write_id`, null for every other write (migration
+0030); an entry written before holds neither, and its write is read as the entries that share its
+time, its station and its actor with consecutive recording numbers (`JournalWrite::of_the_entry`,
+the port `WriteReading`). A deletion is undone from the journal (`undo_deletion`, decisions.md,
+"A deletion written at once, undone from the journal"): the port `DeletionReading` of the journal
+reads the write of the last deletion of an object (`UnitOfADeletion`), and each context writes
+back what its values before hold, with the same identifiers, in a unit of its own that journals
+each row as created and names the deletion's write as the write it undoes (`Entries::undoing`);
 what holds since is refused with an `UndoOutcome` (`nothing_to_undo`, `name_taken`, `gone`,
 `place_taken`, `unreadable`). The
 product only adds entries: the triggers of `change_entry` refuse an update, a deletion, an
