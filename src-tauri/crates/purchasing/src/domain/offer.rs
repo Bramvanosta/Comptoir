@@ -625,6 +625,32 @@ impl ArticleOffers {
             .find(|variant| variant.id() == variant_id)
     }
 
+    /// The refusal of offers that no longer follow the variants of their article, as an offer
+    /// added would be refused (`add`): one of an article with variants that belongs to none of
+    /// them, or one that belongs to a variant the article does not have. What a write undone
+    /// leaves is read so (CPT-16.1).
+    pub fn refusal_of_their_variants(&self) -> Option<Refusal<OfferVariantOutcome>> {
+        self.offers.iter().find_map(|offer| {
+            match (offer.variant_id(), self.variants.is_empty()) {
+                (None, false) => Some(refused(
+                    OfferVariantOutcome::VariantRequired,
+                    format!(
+                        "the article has variants: the offer {} would belong to none of them",
+                        offer.id
+                    ),
+                )),
+                (Some(id), _) if self.find_variant(id).is_none() => Some(refused(
+                    OfferVariantOutcome::UnknownVariant,
+                    format!(
+                        "the offer {} would belong to the variant {id}, which the article does not have",
+                        offer.id
+                    ),
+                )),
+                _ => None,
+            }
+        })
+    }
+
     /// The variant for the article: the one its preferred offer belongs to, none without variants
     /// or without offers.
     pub fn variant_for_article(&self) -> Option<VariantId> {

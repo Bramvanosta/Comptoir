@@ -46,6 +46,10 @@ pub enum UndoOutcome {
     ChangedSince(LaterChange),
     /// `not_undoable`: a write of the system (the example data, an import) does not undo.
     NotUndoable,
+    /// `across_contexts`: the write moves an offer between articles, merges two, or holds objects
+    /// of more than one context: the undo of one context does not undo it, the undo of a write
+    /// across contexts does, back through the rules of the move and of the merge (CPT-16.18).
+    AcrossContexts,
 }
 
 /// The refusal of an undo, with its message.

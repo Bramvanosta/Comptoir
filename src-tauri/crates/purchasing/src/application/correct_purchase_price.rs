@@ -80,7 +80,7 @@ where
 
 /// The work of the unit: reads the price for a change, corrects it unless it is refused, and
 /// records the field that differs.
-async fn correct_with_its_entry<S, E>(
+pub(super) async fn correct_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     id: PurchasePriceId,

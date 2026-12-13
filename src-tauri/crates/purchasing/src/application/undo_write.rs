@@ -1,35 +1,40 @@
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, FieldChange, Journaled, Outcome,
-    UndoOutcome, ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, undo_refused,
+    OwnedBy, UndoOutcome, ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit,
+    undo_refused,
 };
 use comptoir_kernel::Refusal;
 use uuid::Uuid;
 
 use super::article_ports::{ArticleRepository, ArticleUses};
 use super::article_writes::{ARTICLE_OBJECT_KIND, JOURNALED_ARTICLE};
-use super::change_article::{self, ChangeArticleOutcome, Changing};
+use super::change_article::{self, ChangeArticleOutcome};
+use super::change_supplier::{self, ChangeSupplierOutcome};
+use super::correct_purchase_price::{self, CorrectPurchasePriceOutcome};
 use super::delete_article::{self, DeleteArticleOutcome};
 use super::delete_offer::{self, DeleteOfferOutcome};
 use super::delete_supplier::{self, DeleteSupplierOutcome};
 use super::delete_variant::{self, DeleteVariantOutcome};
 use super::offer_ports::{OfferFault, OfferRepository};
 use super::offer_writes::{JOURNALED_OFFER, OFFER_OBJECT_KIND, offers_and_variants_for_change_of};
-use super::purchase_price_ports::{PurchasePriceFault, PurchasePriceRepository};
+use super::purchase_price_ports::PurchasePriceRepository;
 use super::purchase_price_writes::{
     JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, PURCHASE_PRICE_OBJECT_KIND,
 };
 use super::remove_purchase_price;
 use super::sale_ports::ArticleSales;
-use super::supplier_ports::{SupplierReplacement, SupplierRepository, SupplierUses};
+use super::supplier_ports::{SupplierRepository, SupplierUses};
 use super::supplier_writes::{JOURNALED_SUPPLIER, SUPPLIER_OBJECT_KIND};
 use super::undo_deletion::{
     DeletedPurchasingObject, article_of, gone, name_taken, offer_of, price_of, supplier_of,
     undo_with_its_entries, variant_of,
 };
-use super::variant_writes::{JOURNALED_VARIANT, VARIANT_OBJECT_KIND};
-use crate::domain::article::{ArticleChange, ArticleField};
-use crate::domain::offer::{OfferField, VariantsOutcome};
-use crate::domain::supplier::SupplierField;
+use super::variant_writes::{
+    JOURNALED_VARIANT, VARIANT_OBJECT_KIND, write_variants_with_their_entries,
+};
+use crate::domain::article::{ArticleChange, ArticleField, ArticleId};
+use crate::domain::offer::{OfferField, OfferVariantOutcome, VariantsOutcome};
+use crate::domain::supplier::{SupplierChange, SupplierField};
 use crate::domain::variant::{VariantChanging, VariantField};
 
 /// Why the undo of a write of Purchasing is refused: a refusal of the undo, or the refusal of the
@@ -37,8 +42,8 @@ use crate::domain::variant::{VariantChanging, VariantField};
 /// Purchasing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UndoPurchasingWriteOutcome {
-    /// The undo is refused: `changed_since`, `not_undoable`, `nothing_to_undo`, and the refusals of
-    /// the undo of a deletion.
+    /// The undo is refused: `changed_since`, `not_undoable`, `nothing_to_undo`, `across_contexts`
+    /// and the refusals of the undo of a deletion.
     Undo(UndoOutcome),
     /// The article the write created is refused its deletion: something uses it.
     ArticleNotDeleted(DeleteArticleOutcome),
@@ -50,6 +55,15 @@ pub enum UndoPurchasingWriteOutcome {
     SupplierNotDeleted(DeleteSupplierOutcome),
     /// The article the write changed is refused its change back.
     ArticleNotChanged(ChangeArticleOutcome),
+    /// The supplier the write changed is refused its change back.
+    SupplierNotChanged(ChangeSupplierOutcome),
+    /// The price the write corrected is refused its amount before.
+    PriceNotCorrected(CorrectPurchasePriceOutcome),
+    /// The variant the write changed is refused its change back.
+    VariantNotChanged(VariantsOutcome),
+    /// Once undone, the offers of an article would not follow its variants, as an offer added
+    /// would be refused: an article given variants since, whose offers the write had put in them.
+    OffersOfTheArticle(OfferVariantOutcome),
 }
 
 /// What undoing a write of Purchasing goes through: the write unit, what tells what uses an
@@ -70,19 +84,36 @@ pub struct UndoPurchasingWriteRequest {
 
 type Undoing = Result<(), Refusal<UndoPurchasingWriteOutcome>>;
 
+/// What the deletion of an object of Purchasing deletes with it: the prices of an offer, the
+/// variants of an article. A later entry of one of them naming an object the write created is about
+/// that object (`WriteToUndo::concerns`).
+const OWNED: [OwnedBy; 2] = [
+    OwnedBy {
+        object_kind: PURCHASE_PRICE_OBJECT_KIND,
+        field: "offerId",
+    },
+    OwnedBy {
+        object_kind: VARIANT_OBJECT_KIND,
+        field: "articleId",
+    },
+];
+
 /// Undoes a write of Purchasing from the change journal (CPT-16.1), in one unit journaled as the
 /// undo of that write, so that undoing the undo brings it back. The write is read inside the unit:
-/// it undoes until a later write, other than its own undo, changed one of its objects
-/// (`changed_since`), and a write of the system does not undo (`not_undoable`). A write that
-/// deleted an article, a variant, an offer, a purchase price or a supplier is undone as the undo
-/// of that deletion (`undo_purchasing_deletion`) brings it back. Otherwise each of its entries is
-/// undone, the latest first: what it created is deleted by the rules of Purchasing, refused with
-/// the refusal of that deletion (an article an offer or a recipe uses); what it changed takes the
-/// value each field had before, an article by the rules of its change, an article, a supplier or
-/// a variant refused when another has its name since (`name_taken`).
+/// it undoes until a later write still in effect, other than its own undo, changed one of its
+/// objects or added a price or a variant to one it created (`changed_since`), and a write of the
+/// system does not undo (`not_undoable`). A write that deleted an article, a variant, an offer, a
+/// purchase price or a supplier is undone as the undo of that deletion (`undo_purchasing_deletion`)
+/// brings it back. Otherwise each of its entries is undone, the latest first: what it created is
+/// deleted by the rules of its deletion, refused with the refusal of that deletion (an article an
+/// offer or a recipe uses); what it changed takes the value each field had before, an article, a
+/// supplier, a price and a variant by the rules of their change, refused with the refusal of that
+/// change or `name_taken`. The offers of each article the write was about must then follow its
+/// variants, as an offer added must.
 ///
 /// A write of another context, or one that moved offers between articles (a move, a merge), is
-/// not undone here (`not_undoable`): its undo goes back through the rules of the move (CPT-16.18).
+/// not undone here (`across_contexts`): its undo goes back through the rules of the move and
+/// across the contexts (CPT-16.18).
 pub async fn undo_purchasing_write<U, A, C>(
     ports: UndoPurchasingWritePorts<'_, U, A, C>,
     request: UndoPurchasingWriteRequest,
@@ -115,11 +146,12 @@ fn refused(refusal: Refusal<UndoOutcome>) -> Refusal<UndoPurchasingWriteOutcome>
     }
 }
 
-fn not_undoable(message: String) -> Outcome<Undoing> {
-    Outcome::Undo(Err(refused(undo_refused(
-        UndoOutcome::NotUndoable,
-        message,
-    ))))
+fn undone_with(refusal: Refusal<UndoOutcome>) -> Outcome<Undoing> {
+    Outcome::Undo(Err(refused(refusal)))
+}
+
+fn across_contexts(message: &str) -> Outcome<Undoing> {
+    undone_with(undo_refused(UndoOutcome::AcrossContexts, message))
 }
 
 /// The kinds of the objects of Purchasing, the deletion of the first a write deleted of them is
@@ -152,36 +184,33 @@ where
     A: ArticleUses<S, Error = E>,
     C: ArticleSales<S, Error = E>,
 {
-    let Some(to_undo) = stores.write_to_undo(write, &[]).await? else {
+    let Some(to_undo) = stores.write_to_undo(write, &OWNED).await? else {
         let message = format!("no write has the identifier {write}");
-        return Ok(Outcome::Undo(Err(refused(undo_refused(
+        return Ok(undone_with(undo_refused(
             UndoOutcome::NothingToUndo,
             message,
-        )))));
+        )));
     };
     let undone = match to_undo.undoable() {
         Ok(undone) => undone,
-        Err(refusal) => return Ok(Outcome::Undo(Err(refused(refusal)))),
+        Err(refusal) => return Ok(undone_with(refusal)),
     };
     let written: Vec<ChangeEntry> = undone
         .into_entries()
         .into_iter()
         .map(|recorded| recorded.entry)
         .collect();
-    if let Some(other) = written
+    if written
         .iter()
-        .find(|entry| !DELETED_FIRST.contains(&entry.object_kind()))
+        .any(|entry| !DELETED_FIRST.contains(&entry.object_kind()))
     {
-        return Ok(not_undoable(format!(
-            "the write holds a change of the {} {}, which Purchasing does not keep",
-            other.object_kind(),
-            other.object_id()
-        )));
+        return Ok(across_contexts(
+            "the write holds an object of another context: it is undone across the contexts",
+        ));
     }
     if written.iter().any(moves_an_offer) {
-        return Ok(not_undoable(
-            "the write moves an offer to another article, which is undone through the rules of the move"
-                .to_string(),
+        return Ok(across_contexts(
+            "the write moves an offer to another article: it is undone through the rules of the move",
         ));
     }
     entries.undoing(write);
@@ -201,7 +230,43 @@ where
             return Ok(Outcome::Undo(refusal));
         }
     }
+    for article in articles_of(&written) {
+        let Some(of_the_article) = offers_and_variants_for_change_of(stores, article).await? else {
+            continue;
+        };
+        if let Some(refusal) = of_the_article.refusal_of_their_variants() {
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: UndoPurchasingWriteOutcome::OffersOfTheArticle(refusal.outcome),
+                message: refusal.message,
+            })));
+        }
+    }
     Ok(Outcome::Commit(Ok(())))
+}
+
+/// The articles the entries are about: an article, the article of an offer or of a variant, before
+/// and after.
+fn articles_of(written: &[ChangeEntry]) -> Vec<ArticleId> {
+    let mut articles: Vec<ArticleId> = Vec::new();
+    for entry in written {
+        let named = entry
+            .fields()
+            .iter()
+            .filter(|field| field.name() == "articleId")
+            .flat_map(|field| [field.before(), field.after()])
+            .flatten()
+            .filter_map(|value| value.as_str());
+        let own = (entry.object_kind() == ARTICLE_OBJECT_KIND).then(|| entry.object_id());
+        for id in named.chain(own) {
+            if let Ok(id) = Uuid::parse_str(id) {
+                let id = ArticleId::from(id);
+                if !articles.contains(&id) {
+                    articles.push(id);
+                }
+            }
+        }
+    }
+    articles
 }
 
 /// Whether the entry moves an offer to another article.
@@ -224,7 +289,7 @@ macro_rules! read_or_refuse {
     ($read:expr) => {
         match $read {
             Ok(value) => value,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refused(refusal)))),
+            Err(refusal) => return Ok(undone_with(refusal)),
         }
     };
 }
@@ -264,9 +329,8 @@ where
         .iter()
         .any(|entry| entry.action() != ChangeAction::Deleted)
     {
-        return Ok(not_undoable(
-            "the write deletes an object and changes others, which is undone through the rules of a merge"
-                .to_string(),
+        return Ok(across_contexts(
+            "the write deletes an object and changes others: it is undone through the rules of a merge",
         ));
     }
     let Some(root) = DELETED_FIRST
@@ -356,7 +420,7 @@ fn as_it_was<O, F: Copy>(
     (values, changed)
 }
 
-/// What an entry changed takes the value each field had before.
+/// What an entry changed takes the value each field had before, by the rules of its change.
 async fn change_back<S, A, C, E>(
     stores: &mut S,
     entries: &mut Entries,
@@ -379,7 +443,7 @@ where
     match kind {
         ARTICLE_OBJECT_KIND => {
             let Some(now) = stores.find_article_for_change(id.into()).await? else {
-                return Ok(Outcome::Undo(Err(refused(gone("the article")))));
+                return Ok(undone_with(gone("the article")));
             };
             let (values, _) = as_it_was(&JOURNALED_ARTICLE, &now, &ArticleField::ALL, entry);
             let was = read_or_refuse!(article_of(&ValuesBefore::of(kind, object_id, &values)));
@@ -391,51 +455,47 @@ where
                 litre_weight: Some(was.litre_weight().cloned()),
                 icon: Some(was.icon().as_str().to_string()),
             };
-            let changing = change_article::change_with_its_entry(
-                stores,
-                entries,
-                (uses, sales),
-                id.into(),
-                change,
-            )
-            .await?;
+            let ports = (uses, sales);
+            let changing =
+                change_article::change_with_its_entry(stores, entries, ports, id.into(), change)
+                    .await?;
+            let (Outcome::Commit(changing) | Outcome::Undo(changing)) = changing;
             Ok(match changing {
-                Outcome::Commit(Changing::Changed(_)) | Outcome::Undo(Changing::Changed(_)) => {
-                    Outcome::Commit(Ok(()))
-                }
-                Outcome::Commit(Changing::Refused(refusal))
-                | Outcome::Undo(Changing::Refused(refusal)) => Outcome::Undo(Err(Refusal {
+                change_article::Changing::Changed(_) => Outcome::Commit(Ok(())),
+                change_article::Changing::Refused(refusal) => Outcome::Undo(Err(Refusal {
                     outcome: UndoPurchasingWriteOutcome::ArticleNotChanged(refusal.outcome),
                     message: refusal.message,
                 })),
-                Outcome::Commit(Changing::NameTaken(_)) | Outcome::Undo(Changing::NameTaken(_)) => {
-                    Outcome::Undo(Err(refused(name_taken("article"))))
-                }
+                change_article::Changing::NameTaken(_) => undone_with(name_taken("article")),
             })
         }
         SUPPLIER_OBJECT_KIND => {
             let Some(now) = stores.find_supplier_for_change(id.into()).await? else {
-                return Ok(Outcome::Undo(Err(refused(gone("the supplier")))));
+                return Ok(undone_with(gone("the supplier")));
             };
-            let (values, changed) =
-                as_it_was(&JOURNALED_SUPPLIER, &now, &SupplierField::ALL, entry);
+            let (values, _) = as_it_was(&JOURNALED_SUPPLIER, &now, &SupplierField::ALL, entry);
             let was = read_or_refuse!(supplier_of(&ValuesBefore::of(kind, object_id, &values)));
-            match stores.replace_supplier(&was).await? {
-                SupplierReplacement::Replaced => {}
-                SupplierReplacement::NameAlreadyUsed => {
-                    return Ok(Outcome::Undo(Err(refused(name_taken("supplier")))));
-                }
-                SupplierReplacement::UnknownSupplier => {
-                    return Ok(Outcome::Undo(Err(refused(gone("the supplier")))));
-                }
-            }
-            let id = id.to_string();
-            entries.record(JOURNALED_SUPPLIER.changed(id, &changed, &now, &was));
-            Ok(Outcome::Commit(Ok(())))
+            let change = SupplierChange {
+                name: Some(was.name().value().to_string()),
+                note: Some(was.note().map(str::to_string)),
+            };
+            let changing =
+                change_supplier::change_with_its_entry(stores, entries, id.into(), change).await?;
+            let (Outcome::Commit(changing) | Outcome::Undo(changing)) = changing;
+            Ok(match changing {
+                change_supplier::Changing::Changed(_) => Outcome::Commit(Ok(())),
+                change_supplier::Changing::Refused(refusal) => Outcome::Undo(Err(Refusal {
+                    outcome: UndoPurchasingWriteOutcome::SupplierNotChanged(refusal.outcome),
+                    message: refusal.message,
+                })),
+                change_supplier::Changing::NameTaken(_) => undone_with(name_taken("supplier")),
+            })
         }
         OFFER_OBJECT_KIND => {
+            // No change of an offer changes every field it may have changed (its details, its
+            // pack, its preferences, its variant): it is written back as it was.
             let Some(now) = stores.find_offer_for_change(id.into()).await? else {
-                return Ok(Outcome::Undo(Err(refused(gone("the offer")))));
+                return Ok(undone_with(gone("the offer")));
             };
             let fields: Vec<OfferField> = OfferField::ALL
                 .into_iter()
@@ -452,57 +512,60 @@ where
         }
         VARIANT_OBJECT_KIND => {
             let Some(now) = stores.find_variant_for_change(id.into()).await? else {
-                return Ok(Outcome::Undo(Err(refused(gone("the variant")))));
+                return Ok(undone_with(gone("the variant")));
             };
             let (values, changed) = as_it_was(&JOURNALED_VARIANT, &now, &VariantField::ALL, entry);
             let was = read_or_refuse!(variant_of(&ValuesBefore::of(kind, object_id, &values)));
             let Some(of_the_article) =
                 offers_and_variants_for_change_of(stores, now.article_id()).await?
             else {
-                return Ok(Outcome::Undo(Err(refused(gone("its article")))));
+                return Ok(undone_with(gone("its article")));
             };
             let changing = VariantChanging {
-                variant: was.clone(),
-                changed_fields: changed.clone(),
+                variant: was,
+                changed_fields: changed,
             };
-            match of_the_article.change_variant(&now, changing) {
-                Ok(_) => {}
-                Err(refusal) if refusal.outcome == VariantsOutcome::NameAlreadyUsed => {
-                    return Ok(Outcome::Undo(Err(refused(name_taken(
-                        "variant of the article",
-                    )))));
-                }
+            let to_write = match of_the_article.change_variant(&now, changing) {
+                Ok(to_write) => to_write,
                 Err(refusal) => {
-                    return Ok(Outcome::Undo(Err(refused(undo_refused(
-                        UndoOutcome::Unreadable,
-                        refusal.message,
-                    )))));
+                    return Ok(match refusal.outcome {
+                        VariantsOutcome::NameAlreadyUsed => {
+                            undone_with(name_taken("variant of the article"))
+                        }
+                        VariantsOutcome::ArticleHasVariants
+                        | VariantsOutcome::ArticleWithoutVariants
+                        | VariantsOutcome::UnknownVariant
+                        | VariantsOutcome::VariantWithoutOffer
+                        | VariantsOutcome::VariantHasOffers => Outcome::Undo(Err(Refusal {
+                            outcome: UndoPurchasingWriteOutcome::VariantNotChanged(refusal.outcome),
+                            message: refusal.message,
+                        })),
+                    });
                 }
-            }
-            if !stores.replace_variant(&was).await? {
-                return Err(stores.offer_fault(OfferFault::VariantNotReplaced(was.id())));
-            }
-            let id = id.to_string();
-            entries.record(JOURNALED_VARIANT.changed(id, &changed, &now, &was));
+            };
+            write_variants_with_their_entries(stores, entries, &to_write).await?;
             Ok(Outcome::Commit(Ok(())))
         }
         _ => {
+            // A correction changes the amount of a price alone: its amount before comes back.
             let Some(now) = stores.find_purchase_price_for_change(id.into()).await? else {
-                return Ok(Outcome::Undo(Err(refused(gone("the price")))));
+                return Ok(undone_with(gone("the price")));
             };
-            let (values, changed) = as_it_was(
+            let (values, _) = as_it_was(
                 &JOURNALED_PURCHASE_PRICE,
                 &now,
                 &PURCHASE_PRICE_FIELDS,
                 entry,
             );
             let was = read_or_refuse!(price_of(&ValuesBefore::of(kind, object_id, &values)));
-            if !stores.replace_purchase_price(&was).await? {
-                return Err(stores.purchase_price_fault(PurchasePriceFault::NotReplaced(was.id())));
-            }
-            let id = id.to_string();
-            entries.record(JOURNALED_PURCHASE_PRICE.changed(id, &changed, &now, &was));
-            Ok(Outcome::Commit(Ok(())))
+            let amount = was.amount().clone();
+            let correcting =
+                correct_purchase_price::correct_with_its_entry(stores, entries, id.into(), amount)
+                    .await?;
+            Ok(kept(
+                correcting,
+                UndoPurchasingWriteOutcome::PriceNotCorrected,
+            ))
         }
     }
 }
