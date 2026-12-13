@@ -58,4 +58,6 @@ contract_cases!(
     the_entries_of_one_unit_share_one_time,
     every_actor_action_and_value_is_kept_as_recorded,
     a_unit_composed_with_a_source_records_it_on_each_entry,
+    ac1_the_entries_of_one_unit_hold_one_write_and_the_next_unit_another,
+    a_unit_that_undoes_a_write_names_it_on_each_entry,
 );

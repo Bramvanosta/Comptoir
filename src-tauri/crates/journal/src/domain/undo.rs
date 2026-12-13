@@ -7,6 +7,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::change_entry::{ChangeAction, ChangeEntry};
+use super::write::{JournalWrite, WriteId};
 
 /// Why the undo of a deletion is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,15 +45,29 @@ pub fn nothing_to_undo(object_kind: &str, object_id: &str) -> Refusal<UndoOutcom
 
 /// The entries one write unit recorded, the deletion of an object among them, in the order of
 /// their recording: what the undo of that deletion reads, the objects deleted with it included
-/// (the prices of an offer, the components and the steps of a recipe).
+/// (the prices of an offer, the components and the steps of a recipe), and the identifier of the
+/// write, which the undo names as the write it undoes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnitOfADeletion {
+    write: WriteId,
     entries: Vec<ChangeEntry>,
 }
 
 impl UnitOfADeletion {
-    pub fn of(entries: Vec<ChangeEntry>) -> Self {
-        Self { entries }
+    pub fn of(write: JournalWrite) -> Self {
+        Self {
+            write: write.id(),
+            entries: write
+                .into_entries()
+                .into_iter()
+                .map(|recorded| recorded.entry)
+                .collect(),
+        }
+    }
+
+    /// The identifier of the write that deleted the object.
+    pub fn write(&self) -> WriteId {
+        self.write
     }
 
     /// The deletions of objects of a kind the unit recorded, in the order of their recording.
@@ -241,7 +256,7 @@ mod tests {
 
     use super::*;
     use crate::domain::actor::Actor;
-    use crate::domain::change_entry::{FieldChange, ObjectChange};
+    use crate::domain::change_entry::{FieldChange, ObjectChange, RecordedEntry};
     use crate::domain::journaled::{journaled_quantity, journaled_ratio};
     use crate::domain::station::StationId;
     use comptoir_kernel::Unit;
@@ -265,10 +280,22 @@ mod tests {
 
     const ID: &str = "00000000-0000-4000-8000-000000000001";
 
+    /// The unit of these entries, recorded one after the other as one write.
+    fn unit_of(entries: Vec<ChangeEntry>) -> UnitOfADeletion {
+        let recorded: Vec<RecordedEntry> = (1..)
+            .zip(entries)
+            .map(|(recording_number, entry)| RecordedEntry {
+                recording_number,
+                entry,
+            })
+            .collect();
+        UnitOfADeletion::of(JournalWrite::of_the_entry(1, &recorded).expect("its write"))
+    }
+
     #[test]
     fn reads_back_every_value_a_context_journals() {
         let quantity = Quantity::of(Ratio::of(103, 100), Unit::Kilogram);
-        let unit = UnitOfADeletion::of(vec![entry(
+        let unit = unit_of(vec![entry(
             "example",
             ID,
             ChangeAction::Deleted,
@@ -307,7 +334,7 @@ mod tests {
 
     #[test]
     fn refuses_a_value_of_another_shape_naming_its_field_and_not_its_value() {
-        let unit = UnitOfADeletion::of(vec![entry(
+        let unit = unit_of(vec![entry(
             "example",
             ID,
             ChangeAction::Deleted,
@@ -328,7 +355,7 @@ mod tests {
     fn lists_the_deletions_of_a_kind_alone() {
         let other = "00000000-0000-4000-8000-000000000002";
         let field = || vec![FieldChange::deleted("name", json!("Exemple"))];
-        let unit = UnitOfADeletion::of(vec![
+        let unit = unit_of(vec![
             entry("price", ID, ChangeAction::Deleted, field()),
             entry(
                 "offer",

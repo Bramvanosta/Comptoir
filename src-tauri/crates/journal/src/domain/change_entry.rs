@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use super::actor::Actor;
 use super::station::StationId;
+use super::write::WriteId;
 
 /// What happened to an object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,6 +199,8 @@ pub struct ChangeEntry {
     action: ChangeAction,
     fields: Vec<FieldChange>,
     source: Option<Source>,
+    write: Option<WriteId>,
+    undoes: Option<WriteId>,
 }
 
 /// An entry with its recording number, given by the journal when it is recorded: the order of
@@ -337,6 +340,8 @@ impl ChangeEntry {
             action,
             fields: kept,
             source: None,
+            write: None,
+            undoes: None,
         })
     }
 
@@ -350,6 +355,32 @@ impl ChangeEntry {
     /// Where the write started, none for an entry written before sources were kept.
     pub fn source(&self) -> Option<Source> {
         self.source
+    }
+
+    /// The entry in the write `write`, none for an entry written before writes were kept.
+    #[must_use]
+    pub fn in_write(mut self, write: Option<WriteId>) -> Self {
+        self.write = write;
+        self
+    }
+
+    /// The write the entry belongs to, none for an entry written before writes were kept, whose
+    /// write `JournalWrite` reads by its time, its station and its actor.
+    pub fn write(&self) -> Option<WriteId> {
+        self.write
+    }
+
+    /// The entry of a write that undoes the write `undone`, none for any other write.
+    #[must_use]
+    pub fn undoing(mut self, undone: Option<WriteId>) -> Self {
+        self.undoes = undone;
+        self
+    }
+
+    /// The write the entry's write undoes, none for a write that undoes none and for every entry
+    /// written before writes were kept: a restore made by the banner then reads as creations.
+    pub fn undoes(&self) -> Option<WriteId> {
+        self.undoes
     }
 
     pub fn id(&self) -> Uuid {

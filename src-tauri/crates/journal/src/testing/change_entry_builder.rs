@@ -8,6 +8,7 @@ use super::contract::example_station;
 use crate::domain::actor::Actor;
 use crate::domain::change_entry::{ChangeAction, ChangeEntry, FieldChange, ObjectChange};
 use crate::domain::station::StationId;
+use crate::domain::write::WriteId;
 
 /// An example entry, valid as it is: the person at the example station changed the name of an
 /// example recipe. `a_change_entry().with_id(id).by(actor).on(station).at(time)
@@ -20,6 +21,8 @@ pub fn a_change_entry() -> ChangeEntryBuilder {
         happened_at: DateTime::parse_from_rfc3339("2026-03-02T08:30:00Z")
             .expect("an example time")
             .to_utc(),
+        write: None,
+        undoes: None,
         change: ObjectChange {
             object_kind: "recipe".to_string(),
             object_id: "00000000-0000-4000-8000-0000000000b1".to_string(),
@@ -38,6 +41,8 @@ pub struct ChangeEntryBuilder {
     actor: Actor,
     station: StationId,
     happened_at: DateTime<Utc>,
+    write: Option<WriteId>,
+    undoes: Option<WriteId>,
     change: ObjectChange,
 }
 
@@ -60,6 +65,19 @@ impl ChangeEntryBuilder {
 
     pub fn at(mut self, happened_at: DateTime<Utc>) -> Self {
         self.happened_at = happened_at;
+        self
+    }
+
+    /// In the write `write`; an entry holds none unless given one, as an entry written before
+    /// writes were kept.
+    pub fn in_write(mut self, write: WriteId) -> Self {
+        self.write = Some(write);
+        self
+    }
+
+    /// Of a write that undoes the write `undone`.
+    pub fn undoing(mut self, undone: WriteId) -> Self {
+        self.undoes = Some(undone);
         self
     }
 
@@ -104,5 +122,7 @@ impl ChangeEntryBuilder {
             self.change,
         )
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        .in_write(self.write)
+        .undoing(self.undoes)
     }
 }
