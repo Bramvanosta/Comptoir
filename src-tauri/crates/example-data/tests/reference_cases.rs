@@ -51,8 +51,9 @@ fn with_line_added(text: &'static str) -> String {
     lines.join("\n")
 }
 
+/// What the parser of the file says of a text: its refusal, or that it refuses nothing.
 fn refusal_of(text: &str) -> String {
-    match parse_reference_cases(text) {
+    match parse_reference_file(text) {
         Ok(_) => "no refusal".to_string(),
         Err(malformed) => malformed.to_string(),
     }
@@ -1039,13 +1040,6 @@ fn full_cost_with_line(number: usize, text: Option<&'static str>) -> String {
     lines.join("\n")
 }
 
-fn full_cost_refusal_of(text: &str) -> String {
-    match parse_reference_file(text) {
-        Ok(_) => "no refusal".to_string(),
-        Err(malformed) => malformed.to_string(),
-    }
-}
-
 #[test]
 fn reads_a_case_of_the_full_cost_its_part_and_its_channel_after_the_heading_of_its_part() {
     let read = parse_reference_file(&a_full_cost_case().join("\n")).expect("the case is read");
@@ -1135,7 +1129,7 @@ fn refuses_each_malformed_line_of_the_full_cost_naming_its_line() {
         ),
     ];
     for (what, text, line, message) in refused {
-        let refusal = full_cost_refusal_of(&text);
+        let refusal = refusal_of(&text);
 
         assert!(
             refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
@@ -1148,15 +1142,841 @@ fn refuses_each_malformed_line_of_the_full_cost_naming_its_line() {
 #[test]
 fn refuses_a_case_of_the_full_cost_or_of_a_channel_that_misses_a_figure_naming_its_heading() {
     assert_eq!(
-        full_cost_refusal_of(&full_cost_with_line(TARGET_LINE, None)),
+        refusal_of(&full_cost_with_line(TARGET_LINE, None)),
         format!(
             "reference-cases.md, line {CHANNEL_HEADING}: the case on Marché exemple needs its prices, its VAT rate, its full cost, its margin, its rate, its target and its minimum price"
         )
     );
     assert_eq!(
-        full_cost_refusal_of(&full_cost_with_line(7, None)),
+        refusal_of(&full_cost_with_line(7, None)),
         format!(
             "reference-cases.md, line {FULL_COST_HEADING}: the case of Limonade exemple needs its kind, its yield, a table of its parts, its batch and its cost per unit with and without labour, and a channel"
         )
     );
+}
+
+// CPT-15.5 AC3 and AC4: the part of a price that changes, read by the same parser: each case gives
+// the butter's price before and after, the recipes that hold it at any depth with their full cost
+// before and after, and the margins of their products, each line written out from the set.
+
+use comptoir_example_data::{
+    MarginChangeLine, PRICE_CHANGE_PART, PriceChangeCase, RecipeChangeLine, SidePrice,
+    price_change_cases,
+};
+
+const GROSSISTE_CARTON: &str = "The butter at the unit price of Grossiste exemple's carton";
+const LAST_CHANGE: &str = "The butter's last change at Laiterie exemple";
+const THE_TART: &str = "Tartelette citron meringuée";
+const THE_PARIS_BREST: &str = "Paris-brest individuel";
+const THE_SIX_RECIPES: [&str; 6] = [
+    "Pâte sucrée",
+    "Crème citron",
+    THE_TART,
+    "Cookie chocolat noisette",
+    "Financier noisette",
+    THE_PARIS_BREST,
+];
+
+fn price_change_case(name: &str) -> PriceChangeCase {
+    price_change_cases()
+        .into_iter()
+        .find(|case| case.name == name)
+        .unwrap_or_else(|| panic!("no case of a price that changes named {name}"))
+}
+
+fn recipe_line<'case>(case: &'case PriceChangeCase, recipe: &str) -> &'case RecipeChangeLine {
+    case.recipes
+        .iter()
+        .find(|line| line.recipe == recipe)
+        .unwrap_or_else(|| panic!("{}: no line of {recipe}", case.name))
+}
+
+fn margin_line<'case>(
+    case: &'case PriceChangeCase,
+    product: &str,
+    channel: &str,
+) -> &'case MarginChangeLine {
+    case.margins
+        .iter()
+        .find(|line| line.product == product && line.channel == channel)
+        .unwrap_or_else(|| panic!("{}: no margin of {product} on {channel}", case.name))
+}
+
+fn recipes_of(case: &PriceChangeCase) -> Vec<&str> {
+    case.recipes
+        .iter()
+        .map(|line| line.recipe.as_str())
+        .collect()
+}
+
+fn per_piece(cents: i64) -> PerUnit {
+    PerUnit {
+        amount: Amount::of_cents(cents),
+        unit: Unit::Piece,
+    }
+}
+
+/// A rate in percent, from its tenths: `percent(403)` is 40,3 %.
+fn percent(tenths: i64) -> Ratio {
+    Ratio::of(tenths, TENTHS)
+}
+
+/// The margins under their target after the change that it lowered: the product, the channel, the
+/// rate before and after.
+fn lowered_under_the_target(case: &PriceChangeCase) -> Vec<(&str, &str, Ratio, Ratio)> {
+    case.margins
+        .iter()
+        .filter(|line| {
+            line.state_after == TargetState::Under
+                && line.rate_after.compare(&line.rate_before) == Sign::Negative
+        })
+        .map(|line| {
+            (
+                line.product.as_str(),
+                line.channel.as_str(),
+                line.rate_before.clone(),
+                line.rate_after.clone(),
+            )
+        })
+        .collect()
+}
+
+/// The margins that reached their target before the change and are under it after.
+fn fell_below_the_target(case: &PriceChangeCase) -> Vec<&MarginChangeLine> {
+    case.margins
+        .iter()
+        .filter(|line| {
+            line.state_before == TargetState::Reached && line.state_after == TargetState::Under
+        })
+        .collect()
+}
+
+#[test]
+fn cpt_15_5_ac3_the_case_of_grossiste_exemples_carton_holds_six_recipes_each_cheaper_the_tart_at_44_75935_euros_3_73_a_piece_after_44_92885_and_3_74_and_40_5_percent_on_salon_de_the_after_40_3()
+ {
+    let case = price_change_case(GROSSISTE_CARTON);
+    let tart = recipe_line(&case, THE_TART);
+    let salon = margin_line(&case, THE_TART, "Salon de thé");
+
+    assert_eq!(case.article, "Beurre doux 82 %");
+    assert_eq!(
+        (case.before.supplier.as_str(), case.after.supplier.as_str()),
+        ("Laiterie exemple", "Grossiste exemple")
+    );
+    assert_eq!(
+        case.after.unit_price,
+        UnitPrice::of(&Amount::of_cents(890), &Quantity::of(1, Unit::Kilogram))
+            .expect("a unit price")
+    );
+    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    for line in &case.recipes {
+        assert_eq!(
+            line.batch_after.compare(&line.batch_before),
+            Sign::Negative,
+            "{} is not cheaper",
+            line.recipe
+        );
+    }
+    assert_eq!(
+        (&tart.batch_before, &tart.batch_after),
+        (&euros("44,92885"), &euros("44,75935"))
+    );
+    assert_eq!(
+        (&tart.per_unit_before, &tart.per_unit_after),
+        (&per_piece(374), &per_piece(373))
+    );
+    assert_eq!(
+        (&salon.rate_before, &salon.rate_after),
+        (&percent(403), &percent(405))
+    );
+    assert_eq!(
+        fell_below_the_target(&case),
+        Vec::<&MarginChangeLine>::new()
+    );
+    assert_eq!(lowered_under_the_target(&case), []);
+}
+
+#[test]
+fn cpt_15_5_ac4_the_butters_last_change_takes_no_margin_below_its_target_and_lowers_the_four_already_under_it_the_tart_at_3_74_a_piece_before_and_after()
+ {
+    let case = price_change_case(LAST_CHANGE);
+    let per_unit = |recipe: &str| {
+        let line = recipe_line(&case, recipe);
+        (line.per_unit_before.clone(), line.per_unit_after.clone())
+    };
+    let salon = margin_line(&case, THE_TART, "Salon de thé");
+
+    assert_eq!(case.article, "Beurre doux 82 %");
+    assert_eq!(
+        [&case.before, &case.after].map(|price| (
+            price.supplier.as_str(),
+            price.from.to_string(),
+            price.amount.clone()
+        )),
+        [
+            ("Laiterie exemple", "2026-10-02", 910),
+            ("Laiterie exemple", "2026-11-12", 940),
+        ]
+        .map(|(supplier, from, cents)| (
+            supplier,
+            from.to_string(),
+            Amount::of_cents(cents)
+        ))
+    );
+    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    assert_eq!(per_unit(THE_TART), (per_piece(374), per_piece(374)));
+    assert_eq!(per_unit(THE_PARIS_BREST), (per_piece(286), per_piece(288)));
+    assert_eq!(
+        per_unit("Financier noisette"),
+        (per_piece(70), per_piece(71))
+    );
+    assert_eq!(
+        fell_below_the_target(&case),
+        Vec::<&MarginChangeLine>::new()
+    );
+    assert_eq!(
+        lowered_under_the_target(&case),
+        [
+            (THE_TART, "Commande", 230, 228),
+            (THE_TART, "Marché", 121, 119),
+            (THE_PARIS_BREST, "Salon de thé", 315, 312),
+            (THE_PARIS_BREST, "Commande", 309, 306),
+        ]
+        .map(|(product, channel, before, after)| (
+            product,
+            channel,
+            percent(before),
+            percent(after)
+        ))
+    );
+    assert_eq!(
+        (&salon.rate_before, &salon.rate_after, salon.state_after),
+        (&percent(404), &percent(403), TargetState::Reached)
+    );
+}
+
+/// What a batch of a recipe of the set buys of an article, in the unit given: its own lines, their
+/// loss added, and what each recipe it contains buys of it, for the share of that recipe's batch
+/// it takes.
+fn takes_of(
+    data: &ExampleData,
+    recipe: &ExampleRecipe,
+    article_id: uuid::Uuid,
+    unit: Unit,
+) -> Ratio {
+    recipe
+        .components
+        .iter()
+        .fold(Ratio::zero(), |sum, component| match component {
+            ExampleComponent::Ingredient(ingredient) if ingredient.article_id == article_id => {
+                let kept = ingredient.loss.as_ref().map_or_else(Ratio::one, |loss| {
+                    Ratio::one().minus(&loss.times(&Ratio::of(1, HUNDRED)))
+                });
+                sum.plus(
+                    &quantity_in(&ingredient.quantity, unit)
+                        .divided_by(&kept)
+                        .expect("a loss below 100 %"),
+                )
+            }
+            ExampleComponent::Ingredient(_) => sum,
+            ExampleComponent::Recipe(nested) => {
+                let inside = recipe_of(data, nested.nested_recipe_id);
+                let share = share(Some(&nested.quantity), Some(&inside.r#yield.quantity));
+                sum.plus(&takes_of(data, inside, article_id, unit).times(&share))
+            }
+        })
+}
+
+/// Each recipe a recipe contains at any depth with the share of its batch taken, the recipe itself
+/// first, at the share given.
+fn shares_of<'set>(
+    data: &'set ExampleData,
+    recipe: &'set ExampleRecipe,
+    share_of_it: &Ratio,
+) -> Vec<(&'set ExampleRecipe, Ratio)> {
+    let mut shares = vec![(recipe, share_of_it.clone())];
+    for component in &recipe.components {
+        if let ExampleComponent::Recipe(nested) = component {
+            let inside = recipe_of(data, nested.nested_recipe_id);
+            let share = share(Some(&nested.quantity), Some(&inside.r#yield.quantity));
+            shares.extend(shares_of(data, inside, &share.times(share_of_it)));
+        }
+    }
+    shares
+}
+
+/// The energy the steps of a recipe draw from the appliances of the set, in kWh.
+fn own_kwh(data: &ExampleData, recipe: &ExampleRecipe) -> Ratio {
+    recipe.steps.iter().fold(Ratio::zero(), |sum, step| {
+        let appliance = step.appliance.and_then(|name| {
+            data.appliances
+                .iter()
+                .find(|appliance| appliance.name == name)
+        });
+        match (appliance, step.appliance_time) {
+            (Some(appliance), Some(minutes)) => sum.plus(
+                &appliance
+                    .power
+                    .times(&Ratio::of(minutes, MINUTES_IN_AN_HOUR))
+                    .times(&appliance.utilisation)
+                    .times(&Ratio::of(1, HUNDRED)),
+            ),
+            _ => sum,
+        }
+    })
+}
+
+/// The full cost of a batch of a recipe of the set on its today, labour included, from the set
+/// alone: the material its case of the first part gives, and the working time and the energy of
+/// its steps and of those of each recipe it contains, for the share it takes, at the rates of the
+/// venue.
+fn full_batch_of(data: &ExampleData, recipe: &ExampleRecipe) -> Amount {
+    let material = reference_cases()
+        .into_iter()
+        .find(|case| case.recipe == recipe.name)
+        .unwrap_or_else(|| panic!("no material cost of {}", recipe.name))
+        .total;
+    let rate = on_today(
+        data,
+        data.target_hourly_rates
+            .iter()
+            .map(|rate| (&rate.date, &rate.amount)),
+    );
+    let kwh_price = on_today(
+        data,
+        data.kwh_prices
+            .iter()
+            .map(|price| (&price.date, &price.amount)),
+    );
+    let (minutes, kwh) = shares_of(data, recipe, &Ratio::one()).into_iter().fold(
+        (Ratio::zero(), Ratio::zero()),
+        |(minutes, kwh), (inside, share)| {
+            (
+                minutes.plus(&own_minutes(inside).times(&share)),
+                kwh.plus(&own_kwh(data, inside).times(&share)),
+            )
+        },
+    );
+    material
+        .plus(
+            &rate
+                .plus(&workshop_hourly_cost(data))
+                .times(&minutes)
+                .divided_by(&Ratio::from(MINUTES_IN_AN_HOUR))
+                .expect("an hour"),
+        )
+        .plus(&kwh_price.times(&kwh))
+}
+
+/// A price as a side of a case names it: its supplier, its pack, its day and its amount.
+type PriceNamed = (String, String, Quantity, CalendarDay, Amount);
+
+/// The current price of the preferred offer of an article, named as a side of a case names it.
+fn current_side_of(data: &ExampleData, article_id: uuid::Uuid) -> PriceNamed {
+    let offer = data
+        .offers
+        .iter()
+        .find(|offer| offer.article_id == article_id && offer.is_preferred)
+        .expect("a preferred offer");
+    let price = on_today(
+        data,
+        data.purchase_prices
+            .iter()
+            .filter(|price| price.offer_id == offer.id)
+            .map(|price| (&price.date, price)),
+    );
+    let supplier = data
+        .suppliers
+        .iter()
+        .find(|supplier| supplier.id == offer.supplier_id)
+        .expect("its supplier");
+    (
+        supplier.name.to_string(),
+        offer.pack_name.to_string(),
+        offer.pack_size.clone(),
+        price.date,
+        price.amount.clone(),
+    )
+}
+
+fn named_side(price: &SidePrice) -> PriceNamed {
+    (
+        price.supplier.clone(),
+        price.pack_name.clone(),
+        price.pack_size.clone(),
+        price.from,
+        price.amount.clone(),
+    )
+}
+
+/// The product, the channel, the price including tax, the VAT rate, the costs of the channel for
+/// one piece and the target of a margin of a case.
+type MarginNamed = (String, String, Amount, Ratio, Amount, Ratio);
+
+/// Each sale of a recipe of the set, in the order of the set, named as a case names its margin.
+fn margins_of_the_set(data: &ExampleData, recipe: &ExampleRecipe) -> Vec<MarginNamed> {
+    data.sales
+        .iter()
+        .filter(|sale| sale.product == ExampleProduct::Recipe(recipe.id))
+        .map(|sale| {
+            let channel = data
+                .channels
+                .iter()
+                .find(|channel| channel.id == sale.channel_id)
+                .expect("its channel");
+            let packaging = sale
+                .packaging
+                .iter()
+                .fold(Amount::zero(), |sum, packaging| {
+                    sum.plus(
+                        &unit_price_of(data, packaging.article_id)
+                            .expect("a price")
+                            .amount_for(
+                                &Quantity::of(packaging.quantity_per_piece.clone(), Unit::Piece),
+                                None,
+                            )
+                            .expect("an amount"),
+                    )
+                });
+            let costs = channel
+                .flat_amount_per_piece
+                .as_ref()
+                .map_or_else(|| packaging.clone(), |flat| packaging.plus(flat));
+            (
+                recipe.name.to_string(),
+                channel.name.to_string(),
+                sale.price.clone(),
+                sale.vat_rate
+                    .clone()
+                    .or_else(|| channel.default_vat_rate.clone())
+                    .expect("a VAT rate"),
+                costs,
+                channel.target_margin_rate.clone().expect("a target"),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn cpt_15_5_ac3_ac4_each_case_of_a_price_that_changes_names_its_prices_its_recipes_and_their_channels_from_the_set()
+ {
+    let data = example_data();
+    let cases = price_change_cases();
+
+    assert_eq!(
+        cases
+            .iter()
+            .map(|case| case.name.as_str())
+            .collect::<Vec<_>>(),
+        [GROSSISTE_CARTON, LAST_CHANGE]
+    );
+    for case in &cases {
+        let name = &case.name;
+        let article = data
+            .articles
+            .iter()
+            .find(|article| article.name == case.article)
+            .unwrap_or_else(|| panic!("{name}: the example data has no article {}", case.article));
+        for price in [&case.before, &case.after] {
+            let supplier = data
+                .suppliers
+                .iter()
+                .find(|supplier| supplier.name == price.supplier)
+                .unwrap_or_else(|| panic!("{name}: no supplier {}", price.supplier));
+            let offer = data
+                .offers
+                .iter()
+                .find(|offer| {
+                    offer.article_id == article.id
+                        && offer.supplier_id == supplier.id
+                        && offer.pack_name == price.pack_name
+                        && offer.pack_size == price.pack_size
+                })
+                .unwrap_or_else(|| {
+                    panic!("{name}: no offer {} of {}", price.pack_name, price.supplier)
+                });
+            assert!(
+                data.purchase_prices
+                    .iter()
+                    .any(|held| held.offer_id == offer.id
+                        && held.date == price.from
+                        && held.amount == price.amount),
+                "{name}: no price of {} on {}",
+                price.supplier,
+                price.from
+            );
+            assert_ne!(
+                price.from.compare(&data.today),
+                Sign::Positive,
+                "{name}: a price that waits"
+            );
+            assert_eq!(
+                price.unit_price,
+                UnitPrice::of(&price.amount, &price.pack_size).expect("a unit price"),
+                "{name}: {}",
+                price.supplier
+            );
+        }
+        let today = current_side_of(&data, article.id);
+        assert_eq!(
+            [&case.before, &case.after]
+                .into_iter()
+                .filter(|price| named_side(price) == today)
+                .count(),
+            1,
+            "{name}: one side is the price of the set's today"
+        );
+        let holding: Vec<&ExampleRecipe> = data
+            .recipes
+            .iter()
+            .filter(|recipe| !takes_of(&data, recipe, article.id, article.unit).is_zero())
+            .collect();
+        assert_eq!(
+            recipes_of(case),
+            holding.iter().map(|recipe| recipe.name).collect::<Vec<_>>(),
+            "{name}: the recipes that hold {}",
+            case.article
+        );
+        for recipe in &holding {
+            let line = recipe_line(case, recipe.name);
+            assert_eq!(
+                line.r#yield, recipe.r#yield.quantity,
+                "{name}: {}",
+                recipe.name
+            );
+            assert_eq!(
+                quantity_in(&line.takes, article.unit),
+                takes_of(&data, recipe, article.id, article.unit),
+                "{name}: what {} takes",
+                recipe.name
+            );
+        }
+        let written: Vec<MarginNamed> = case
+            .margins
+            .iter()
+            .map(|line| {
+                (
+                    line.product.clone(),
+                    line.channel.clone(),
+                    line.price_including_tax.clone(),
+                    line.vat_rate.clone(),
+                    line.channel_costs.clone(),
+                    line.target.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            written,
+            holding
+                .iter()
+                .flat_map(|recipe| margins_of_the_set(&data, recipe))
+                .collect::<Vec<_>>(),
+            "{name}: the channels of its products"
+        );
+    }
+}
+
+#[test]
+fn cpt_15_5_ac3_ac4_each_case_adds_its_change_into_each_batch_and_rounds_each_figure_from_exact_values()
+ {
+    let data = example_data();
+    let tart_of_the_second_part = full_case(&full_cost_cases(), THE_TART).batch.value.clone();
+    for case in price_change_cases() {
+        let name = &case.name;
+        let article = data
+            .articles
+            .iter()
+            .find(|article| article.name == case.article)
+            .expect("its article");
+        let before_is_today = named_side(&case.before) == current_side_of(&data, article.id);
+        let difference = case
+            .after
+            .unit_price
+            .amount()
+            .minus(case.before.unit_price.amount());
+        let mut per_unit_of: Vec<(&str, [Amount; 2])> = Vec::new();
+        for line in &case.recipes {
+            let recipe = recipe_named(&data, &line.recipe);
+            let on_today = full_batch_of(&data, recipe);
+            if recipe.name == THE_TART {
+                assert_eq!(on_today, tart_of_the_second_part, "{name}: the tart");
+            }
+            assert_eq!(
+                line.change,
+                difference.times(&quantity_in(&line.takes, case.after.unit_price.unit())),
+                "{name}: {}",
+                line.recipe
+            );
+            let (before, after) = if before_is_today {
+                (on_today.clone(), on_today.plus(&line.change))
+            } else {
+                (on_today.minus(&line.change), on_today)
+            };
+            assert_eq!(
+                (&line.batch_before, &line.batch_after),
+                (&before, &after),
+                "{name}: {}",
+                line.recipe
+            );
+            let exact = [&before, &after].map(|batch| {
+                batch
+                    .divided_by(line.r#yield.value())
+                    .expect("a yield above zero")
+            });
+            assert_eq!(
+                [&line.per_unit_before, &line.per_unit_after].map(Clone::clone),
+                exact.clone().map(|amount| PerUnit {
+                    amount: to_the_cent(&amount),
+                    unit: line.r#yield.unit()
+                }),
+                "{name}: {}",
+                line.recipe
+            );
+            per_unit_of.push((line.recipe.as_str(), exact));
+        }
+        for line in &case.margins {
+            let (product, channel) = (&line.product, &line.channel);
+            let (_, exact) = per_unit_of
+                .iter()
+                .find(|(recipe, _)| recipe == product)
+                .unwrap_or_else(|| panic!("{name}: {product} is no recipe of the case"));
+            let with_tax = Ratio::one().plus(&line.vat_rate.times(&Ratio::of(1, HUNDRED)));
+            let excluding_tax = line
+                .price_including_tax
+                .divided_by(&with_tax)
+                .expect("a rate");
+            let [before, after] = exact.clone().map(|per_unit| {
+                let full_cost = per_unit.plus(&line.channel_costs);
+                let rate = excluding_tax
+                    .minus(&full_cost)
+                    .euros()
+                    .divided_by(excluding_tax.euros())
+                    .expect("a price above zero")
+                    .times(&Ratio::from(HUNDRED));
+                let state = if rate.compare(&line.target) == Sign::Negative {
+                    TargetState::Under
+                } else {
+                    TargetState::Reached
+                };
+                (to_the_cent(&full_cost), rounded(&rate, TENTHS), state)
+            });
+            assert_eq!(
+                [
+                    (
+                        line.full_cost_before.clone(),
+                        line.rate_before.clone(),
+                        line.state_before
+                    ),
+                    (
+                        line.full_cost_after.clone(),
+                        line.rate_after.clone(),
+                        line.state_after
+                    ),
+                ],
+                [before, after],
+                "{name}: {product} on {channel}"
+            );
+        }
+    }
+}
+
+// The part of a price that changes refuses what it cannot read, naming the line.
+
+/// A case of a price that changes, valid, as the lines of a file: the tests change one line and
+/// read it.
+fn a_price_change_case() -> Vec<&'static str> {
+    vec![
+        PRICE_CHANGE_PART,
+        "",
+        "## Le beurre exemple",
+        "",
+        "Article: Beurre exemple",
+        "",
+        "| Price | Supplier | Pack | From | Amount | Unit price |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| Before | Laiterie exemple | plaque of 1 kg | 2026-11-12 | 9,40 € | 9,40 € / kg |",
+        "| After | Grossiste exemple | carton of 10 kg | 2026-10-20 | 89,00 € | 8,90 € / kg |",
+        "",
+        "| Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € per piece | 0,66 € per piece |",
+        "",
+        "| Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Sablé exemple | Marché exemple | 1,10 € | 10 % | 0,15 € | 35 % | 0,82 € | 0,81 € | 18,2 % | 18,6 % | under it | under it |",
+    ]
+}
+
+const PRICE_CHANGE_HEADING: usize = 3;
+const ARTICLE_LINE: usize = 5;
+const BEFORE_ROW: usize = 9;
+const RECIPE_ROW: usize = 14;
+const MARGIN_ROW: usize = 18;
+
+fn price_change_with_line(number: usize, text: Option<&'static str>) -> String {
+    let mut lines = a_price_change_case();
+    match text {
+        Some(text) => lines[number - 1] = text,
+        None => {
+            lines.remove(number - 1);
+        }
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn reads_a_case_of_a_price_that_changes_its_prices_its_recipes_and_its_margins_after_the_heading_of_its_part()
+ {
+    let read = parse_reference_file(&a_price_change_case().join("\n")).expect("the case is read");
+
+    let [case] = read.price_changes.as_slice() else {
+        panic!("one case: {read:?}");
+    };
+    assert!(read.material_costs.is_empty() && read.full_costs.is_empty());
+    assert_eq!(case.name, "Le beurre exemple");
+    assert_eq!(case.article, "Beurre exemple");
+    assert_eq!(
+        (
+            case.before.pack_name.as_str(),
+            &case.before.pack_size,
+            case.before.from.to_string()
+        ),
+        (
+            "plaque",
+            &Quantity::of(1, Unit::Kilogram),
+            "2026-11-12".to_string()
+        )
+    );
+    assert_eq!(case.after.amount, Amount::of_cents(8900));
+    let [recipe] = case.recipes.as_slice() else {
+        panic!("one recipe: {case:?}");
+    };
+    assert_eq!(recipe.change, Amount::of_cents(-5));
+    assert_eq!(recipe.batch_before, Amount::of_euros(Ratio::of(20, 3)));
+    assert_eq!(recipe.per_unit_after, per_piece(66));
+    let [margin] = case.margins.as_slice() else {
+        panic!("one margin: {case:?}");
+    };
+    assert_eq!(margin.channel_costs, Amount::of_cents(15));
+    assert_eq!(
+        (&margin.rate_before, &margin.rate_after, margin.state_after),
+        (&percent(182), &percent(186), TargetState::Under)
+    );
+}
+
+#[test]
+fn refuses_each_malformed_line_of_a_price_that_changes_naming_its_line() {
+    let refused = [
+        (
+            "a side it does not know",
+            price_change_with_line(
+                BEFORE_ROW,
+                Some(
+                    "| Then | Laiterie exemple | plaque of 1 kg | 2026-11-12 | 9,40 € | 9,40 € / kg |",
+                ),
+            ),
+            BEFORE_ROW,
+            "\"Then\" is no side of the change",
+        ),
+        (
+            "a second price before",
+            price_change_with_line(
+                BEFORE_ROW + 1,
+                Some(
+                    "| Before | Grossiste exemple | carton of 10 kg | 2026-10-20 | 89,00 € | 8,90 € / kg |",
+                ),
+            ),
+            BEFORE_ROW + 1,
+            "the case has one price before",
+        ),
+        (
+            "a pack without its size",
+            price_change_with_line(
+                BEFORE_ROW,
+                Some("| Before | Laiterie exemple | plaque | 2026-11-12 | 9,40 € | 9,40 € / kg |"),
+            ),
+            BEFORE_ROW,
+            "does not have the shape of a pack",
+        ),
+        (
+            "a day that is none",
+            price_change_with_line(
+                BEFORE_ROW,
+                Some(
+                    "| Before | Laiterie exemple | plaque of 1 kg | 12 November | 9,40 € | 9,40 € / kg |",
+                ),
+            ),
+            BEFORE_ROW,
+            "a date is a day of the calendar",
+        ),
+        (
+            "a line of seven cells in a table of eight",
+            price_change_with_line(
+                RECIPE_ROW,
+                Some(
+                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € per piece |",
+                ),
+            ),
+            RECIPE_ROW,
+            "a line of this table has 8 cells",
+        ),
+        (
+            "a cost per unit without its unit",
+            price_change_with_line(
+                RECIPE_ROW,
+                Some(
+                    "| Sablé exemple | 10 pieces | 100 g | -0,05 € | 20/3 € | 6,6166 € | 0,67 € | 0,66 € per piece |",
+                ),
+            ),
+            RECIPE_ROW,
+            "does not have the shape of a cost per unit",
+        ),
+        (
+            "a state it does not know",
+            price_change_with_line(
+                MARGIN_ROW,
+                Some(
+                    "| Sablé exemple | Marché exemple | 1,10 € | 10 % | 0,15 € | 35 % | 0,82 € | 0,81 € | 18,2 % | 18,6 % | under it | lower |",
+                ),
+            ),
+            MARGIN_ROW,
+            "\"lower\" is no state",
+        ),
+        (
+            "a second article",
+            price_change_with_line(ARTICLE_LINE + 1, Some("Article: Farine exemple")),
+            ARTICLE_LINE + 1,
+            "the case has one article",
+        ),
+        (
+            "a line of a table before its header",
+            price_change_with_line(RECIPE_ROW - 2, Some("")),
+            RECIPE_ROW,
+            "a line of a table comes under its header",
+        ),
+    ];
+    for (what, text, line, message) in refused {
+        let refusal = refusal_of(&text);
+
+        assert!(
+            refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
+            "{what}: {refusal}"
+        );
+        assert!(refusal.contains(message), "{what}: {refusal}");
+    }
+}
+
+#[test]
+fn refuses_a_case_of_a_price_that_changes_without_its_article_a_price_or_a_recipe_naming_its_heading()
+ {
+    let refusal = format!(
+        "reference-cases.md, line {PRICE_CHANGE_HEADING}: the case Le beurre exemple needs its article, its price before and after, and a table of its recipes"
+    );
+    for missing in [ARTICLE_LINE, BEFORE_ROW + 1, RECIPE_ROW] {
+        assert_eq!(
+            refusal_of(&price_change_with_line(missing, None)),
+            refusal,
+            "without its line {missing}"
+        );
+    }
 }

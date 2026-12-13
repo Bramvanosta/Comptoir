@@ -152,9 +152,35 @@ where
 /// The channel the list is shown on: the one asked when the core lists it, else the first created,
 /// none at a station without a channel.
 fn channel_shown(channels: &[ChannelListed], asked: Option<Uuid>) -> Option<&ChannelListed> {
+    shown_among(channels, |channel| channel.id, asked)
+}
+
+/// The channel shown among channels in the order they were created, each known by its identifier:
+/// the one asked when it is among them, else the first created, none without a channel. The
+/// comparison of offers shows its rates on it (CPT-15.9).
+pub(super) fn shown_among<T>(
+    channels: &[T],
+    id_of: impl Fn(&T) -> Uuid,
+    asked: Option<Uuid>,
+) -> Option<&T> {
     asked
-        .and_then(|asked| channels.iter().find(|channel| channel.id == asked))
+        .and_then(|asked| channels.iter().find(|channel| id_of(channel) == asked))
         .or_else(|| channels.first())
+}
+
+/// The identifier of the channel the list of recipes is shown on: the one asked when the core
+/// lists it, else the first created, none at a station without a channel. The supplier report
+/// counts the recipes under their target on it (CPT-15.8).
+pub(super) async fn channel_shown_id<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    asked: Option<Uuid>,
+) -> Result<Option<Uuid>, ErrorDto>
+where
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let channels = channels_of_the_list(ports).await?;
+    Ok(channel_shown(&channels, asked).map(|channel| channel.id))
 }
 
 /// The list of recipes on a channel (CPT-14.4): the lines of the list as `list_shown_recipes_inner`

@@ -55,6 +55,7 @@ pub mod appliance;
 pub mod channel;
 pub mod channel_costs;
 pub mod channel_full_cost;
+pub mod costs_at_another_price;
 pub mod energy_cost;
 pub mod fixed_charge;
 pub mod full_cost;

@@ -271,6 +271,7 @@ function offersFollowing(page: Page, amount: string, since: string) {
     answer: {
       offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
       variants: [],
+      canBeCompared: false,
     },
   });
 }
@@ -615,7 +616,7 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
   const calls = () =>
     commandsCalledBy(page)
       .slice(openedWith)
-      .filter((command) => command.includes("price"));
+      .filter((command) => command.includes("purchase_price"));
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
   const added = answerCommandOnceReleased(page, {
     command: "addPurchasePrice",

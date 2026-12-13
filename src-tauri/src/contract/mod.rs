@@ -20,6 +20,8 @@ mod full_costs;
 mod icons;
 mod journal;
 mod menus;
+mod moves;
+mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
@@ -36,6 +38,7 @@ mod sheet;
 mod sidebar;
 mod station_preferences;
 mod steps;
+mod supplier_report;
 mod suppliers;
 mod updates;
 mod variants;
@@ -98,6 +101,14 @@ pub use journal::{
     JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
 pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
+pub use moves::{
+    ChannelsOfAField, OfferMovedShown, PackNotConverting, ShownArticleMerge, ShownChange,
+    ShownOfferMove,
+};
+pub use offer_comparison::{
+    CalloutTone, FigureShown, IfChosen, RecipeChanged, RecipeIfChosen, ShownComparedOffer,
+    ShownOfferComparison, ShownPriceChange,
+};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
     OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,
@@ -147,6 +158,11 @@ pub use steps::{
     ApplianceOfAStep, LinkedStep, NameLinking, ShownCostOfAStep, ShownTimeOfTheSteps,
     StepCostOnItsPage, StepCostsOnItsPage, StepOnItsPage, StepsLinked, StepsOnItsPage, TimeOfAStep,
     TypedStepAddition, TypedStepChange, UnknownApplianceOfAStep,
+};
+pub use supplier_report::{
+    ChangedPriceShown, CheaperElsewhereShown, OfferBoughtShown, PriceCurve, ReportDayChoice,
+    ShownPurchasesOfSupplier, ShownSupplierReport, SupplierInTheReport, Tone, Toned,
+    UnchangedPrices,
 };
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,

@@ -132,7 +132,7 @@ pub(crate) fn recipe_to_cost_of_its_material(recipe: &RecipeAmongExpanded) -> Re
 }
 
 /// A unit price as Purchasing reads it, in the words of Profitability.
-fn price_to_cost(read: &ArticleUnitPrice) -> ArticlePrice {
+pub(crate) fn price_to_cost(read: &ArticleUnitPrice) -> ArticlePrice {
     match read {
         Ok(priced) => Ok(
             UnitPrice::of(&priced.amount, &priced.per).unwrap_or_else(|refusal| {
@@ -154,7 +154,7 @@ fn price_to_cost(read: &ArticleUnitPrice) -> ArticlePrice {
 }
 
 /// The day of the purchase price a unit price is of, none without one.
-fn priced_on(read: &ArticleUnitPrice) -> Option<CalendarDay> {
+pub(crate) fn priced_on(read: &ArticleUnitPrice) -> Option<CalendarDay> {
     read.as_ref().ok().map(|priced| *priced.price.date())
 }
 
@@ -217,6 +217,11 @@ fn article_to_cost(
                 price: price_to_cost(&offer.unit_price),
                 priced_on: priced_on(&offer.unit_price),
                 variant_id: offer.variant.map(|variant| Uuid::from(variant.id).into()),
+                is_preferred: read
+                    .preferred_offer
+                    .as_ref()
+                    .is_some_and(|preferred| preferred.offer.id() == offer.offer_id),
+                is_preferred_in_variant: offer.variant.is_some_and(|variant| variant.is_preferred),
             })
             .collect(),
         conversions: of_the_preferred.map_or_else(

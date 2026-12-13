@@ -147,8 +147,9 @@ pub trait OfferRepository {
 
     /// Keeps the offer in the place of the one that has its identifier, and says whether it did:
     /// `false` when none has it, which a unit that read the offer takes for a fault
-    /// (`OfferFault::NotReplaced`, made an error by `offer_fault`). Of two offers of one article,
-    /// the one that stops being preferred is replaced first.
+    /// (`OfferFault::NotReplaced`, made an error by `offer_fault`). Every field but its supplier
+    /// is written, its article and its variant included, which a move to another article changes.
+    /// Of two offers of one article, the one that stops being preferred is replaced first.
     fn replace_offer(&mut self, offer: &Offer) -> impl Future<Output = Result<bool, Self::Error>>;
 
     /// Removes the offer, and says whether it did: `false` when none has the identifier.

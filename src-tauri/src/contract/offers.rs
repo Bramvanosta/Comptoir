@@ -134,9 +134,13 @@ pub struct OffersAndVariantsOfArticle {
 /// first, then by the name of the supplier whatever the case of its letters, then by the pack. And
 /// the variants of the article, as the page of the article shows them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct ShownOffers {
     pub offers: Vec<ShownOffer>,
     pub variants: Vec<ShownVariant>,
+    /// Whether the offers can be compared, as the comparison of the offers rules it: it opens on
+    /// two offers or more, of one variant or of an article without variants (CPT-15.1).
+    pub can_be_compared: bool,
 }
 
 /// What adds an offer to an article: its supplier, which does not change afterwards, the quantity

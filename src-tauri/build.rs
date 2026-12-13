@@ -153,6 +153,14 @@ const COMMANDS: &[&str] = &[
     "read_products_sold_on_channel",
     "read_channels_of_recipe",
     "read_margin_of_a_sale",
+    "read_supplier_report",
+    "read_purchases_of_supplier",
+    "compare_offers_of_article",
+    "read_last_price_change_of_article",
+    "move_offer",
+    "preview_offer_move",
+    "preview_article_merge",
+    "merge_articles",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

@@ -31,8 +31,15 @@ export function iconsOfTheGroup(group: string): readonly IconChoice[] {
   }));
 }
 
+/**
+ * Each icon of the catalogue by its key. An icon in two places is one icon, as the core reads the
+ * catalogue: six also stand for an allergen, under another name and in its hue, and keep the name
+ * and the hue of their first place (the milk blue, not the amber of the allergens).
+ */
 const CHOICE_OF_A_KEY: ReadonlyMap<string, IconChoice> = new Map(
-  CATALOGUE.map(({ key, name, hue }) => [key, { key, name, hue }]),
+  CATALOGUE.filter(
+    (entry, place) => CATALOGUE.findIndex(({ key }) => key === entry.key) === place,
+  ).map(({ key, name, hue }) => [key, { key, name, hue }]),
 );
 
 /**
@@ -44,7 +51,7 @@ export function iconChoiceOf(key: string): IconChoice | undefined {
 }
 
 const HUE_OF_A_KEY: ReadonlyMap<string, BadgeColour> = new Map(
-  CATALOGUE.map(({ key, hue }) => [key, hue]),
+  [...CHOICE_OF_A_KEY].map(([key, { hue }]) => [key, hue]),
 );
 
 /**

@@ -24,8 +24,8 @@ use crate::testing::{
 use crate::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleId,
     ArticleRepository, CorrectPurchasePriceOutcome, CorrectPurchasePricePorts,
-    CorrectPurchasePriceRequest, DeleteOfferPorts, DeleteOfferRequest, OfferId, OfferReading,
-    OfferRepository, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection,
+    CorrectPurchasePriceRequest, DeleteOfferPorts, DeleteOfferRequest, EveryPurchasePrice, OfferId,
+    OfferReading, OfferRepository, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection,
     PurchasePriceField, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository,
     RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
     SupplierRepository, add_purchase_price, correct_purchase_price, current_price_among,
@@ -1085,6 +1085,64 @@ pub async fn applies_two_corrections_of_one_price_made_at_the_same_time_one_afte
     );
 }
 
+/// CPT-15.6 AC1: reads every price of every offer in one read, whatever its offer and its date: a
+/// price dated after today among them, which the supplier report leaves waiting, and nothing of a
+/// price removed.
+pub async fn reads_every_price_of_every_offer_in_one_read_those_dated_after_today_included<H>()
+where
+    H: PurchasingHarness,
+    H::Unit: EveryPurchasePrice<Error = H::Error>,
+{
+    let harness = harness::<H>().await;
+    let kept = offers_of_the_case(&harness, 0xe).await;
+    let other = offers_of_the_case(&harness, 0xf).await;
+    let of_the_offer = kept.price(1).dated("2026-03-01").build();
+    let dated_after_today = kept.price(2).dated("2026-03-03").build();
+    let of_the_other_offer = kept
+        .price(3)
+        .of_offer(kept.other_offer)
+        .dated("2025-11-12")
+        .of(eighty_four_fifty())
+        .build();
+    let of_another_article = other.price(1).dated("2026-03-02").build();
+    let removed = other.price(2).dated("2026-02-02").build();
+    add_all(
+        &harness,
+        &[
+            dated_after_today.clone(),
+            of_another_article.clone(),
+            removed.clone(),
+            of_the_offer.clone(),
+            of_the_other_offer.clone(),
+        ],
+    )
+    .await;
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_purchase_price(removed.id()).await?;
+        Ok(())
+    })
+    .await;
+
+    let every = read(harness.unit().every_purchase_price().await, "every price");
+
+    let by_id = |prices: Vec<PurchasePrice>| -> HashMap<PurchasePriceId, PurchasePrice> {
+        prices
+            .into_iter()
+            .map(|price| (price.id(), price))
+            .collect()
+    };
+    assert_eq!(every.len(), 4, "{every:?}");
+    assert_eq!(
+        by_id(every),
+        by_id(vec![
+            of_the_offer,
+            dated_after_today,
+            of_the_other_offer,
+            of_another_article
+        ])
+    );
+}
+
 /// The tests of every case of this suite for a harness: `purchase_prices_contract!(Harness,
 /// #[test] with at_once)` or `purchase_prices_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1108,6 +1166,18 @@ macro_rules! purchase_prices_contract {
             refuses_an_unknown_offer_as_a_value_and_journals_nothing,
             keeps_exactly_one_of_the_prices_added_to_an_offer_for_one_date_at_the_same_time,
             applies_two_corrections_of_one_price_made_at_the_same_time_one_after_the_other,
+        );
+    };
+}
+
+/// The test of the read of every price for a harness whose unit reads it
+/// (`EveryPurchasePrice`): `every_purchase_price_contract!(Harness, #[test] with at_once)`. A suite
+/// of its own, as the port is; CPT-15.8 runs it on the stores of the database.
+#[macro_export]
+macro_rules! every_purchase_price_contract {
+    ($($form:tt)*) => {
+        $crate::__purchasing_contract_tests!(purchase_prices; [$($form)*];
+            reads_every_price_of_every_offer_in_one_read_those_dated_after_today_included,
         );
     };
 }

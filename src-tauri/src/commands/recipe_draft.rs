@@ -8,7 +8,7 @@ use std::fmt::Display;
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
 use comptoir_kernel::{
-    Duration, IdGenerator, Refusal, in_french_order, shown_count, shown_duration,
+    BEFORE_A_COLON, Duration, IdGenerator, Refusal, in_french_order, shown_count, shown_duration,
 };
 use comptoir_profitability::{ApplianceReading, ApplianceRepository};
 use comptoir_purchasing::{
@@ -504,18 +504,15 @@ fn created_said(created: &[ArticleCreatedFromDraft]) -> String {
     match names.len() {
         0 => "Recette créée depuis la photo.".to_string(),
         1 => format!(
-            "Recette créée depuis la photo, avec 1 nouvel article sans prix{NARROW}: {}.",
+            "Recette créée depuis la photo, avec 1 nouvel article sans prix{BEFORE_A_COLON} {}.",
             names[0]
         ),
         count => format!(
-            "Recette créée depuis la photo, avec {count} nouveaux articles sans prix{NARROW}: {}.",
+            "Recette créée depuis la photo, avec {count} nouveaux articles sans prix{BEFORE_A_COLON} {}.",
             names.join(", ")
         ),
     }
 }
-
-/// The space French puts before a colon, narrow and never broken.
-const NARROW: &str = "\u{202F}";
 
 /// The lines of the draft read, each new ingredient defined once by its folded name, or the
 /// existing article of that folded name taken instead; or the refusal of the first field refused.

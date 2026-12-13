@@ -2,8 +2,8 @@
 
 use comptoir_kernel::{Amount, CalendarDay, RatioWireForm};
 use comptoir_purchasing::{
-    OfferId, PurchasePrice, PurchasePriceAddition, PurchasePriceDescription, PurchasePriceFault,
-    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository,
+    EveryPurchasePrice, OfferId, PurchasePrice, PurchasePriceAddition, PurchasePriceDescription,
+    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository,
 };
 use sqlx::{Executor, Sqlite};
 
@@ -72,6 +72,18 @@ impl PurchasePriceReading for SqliteWriteUnit {
         offer_id: OfferId,
     ) -> Result<Vec<PurchasePrice>, sqlx::Error> {
         of_offer(self.pool(), offer_id).await
+    }
+}
+
+/// One statement whatever the number of offers and of their prices.
+impl EveryPurchasePrice for SqliteWriteUnit {
+    type Error = sqlx::Error;
+
+    async fn every_purchase_price(&self) -> Result<Vec<PurchasePrice>, sqlx::Error> {
+        let rows = sqlx::query_as(select_prices!(""))
+            .fetch_all(self.pool())
+            .await?;
+        prices_of(rows)
     }
 }
 

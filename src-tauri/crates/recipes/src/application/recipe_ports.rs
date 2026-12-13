@@ -293,6 +293,20 @@ pub trait RecipeRepository {
         id: VariantId,
     ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
 
+    /// Points every component that names the article `from` at the article `to`, and nothing
+    /// else: every other field of each is kept, its recipe, its quantity, its note, its loss, the
+    /// offer it is pinned on, the variant it asks for, whether it is on demand and its position.
+    /// Gives the components it pointed, in the order of their identifiers: none when no component
+    /// names `from`. Purchasing asks it, through the app crate, in the unit that merges two
+    /// articles, under the lock that unit holds on both (CPT-15.10). On a database it fails when
+    /// it points a component at an article that is not kept, as the foreign key of the table
+    /// refuses it; with no component naming `from`, it points none and fails for none.
+    fn point_components_at_article(
+        &mut self,
+        from: ArticleId,
+        to: ArticleId,
+    ) -> impl Future<Output = Result<Vec<ComponentId>, Self::Error>>;
+
     /// Every step that has an appliance, with its recipe, in no order that is promised, kept from
     /// any other change until the unit ends: what the unit that links the steps of a name to an
     /// appliance reads before it changes them.

@@ -20,9 +20,11 @@ use comptoir_recipes::{
 /// of its own is named by it (the venue by its name, once it has one, a fixed charge and an
 /// appliance and a channel by their names), a dated value of a setting of the work or of the price
 /// of the kWh by its day; the others by the objects they belong to or are made of: an amount of a
-/// fixed charge by its charge, an offer by its article and its supplier, a variant by its article,
+/// fixed charge by its charge, an offer by its article and its supplier, then by the article it
+/// left when the entry moved it (CPT-15.11), a variant by its article,
 /// its own name said by its detail, a purchase price by the offer it is a price of (so by the same
-/// two), a component by its recipe and its article or nested recipe, a step by its recipe, then by the
+/// two), a component by its recipe and its article or nested recipe, then by the article it named
+/// before when the entry pointed it at another (CPT-15.11), a step by its recipe, then by the
 /// appliance of the venue it uses after the entry and the one it used before (CPT-11.10), a sale
 /// by its channel and its product, a recipe or an article as its `productKind` tells, and a
 /// packaging by its sale (so by the same two) and its article. The
@@ -41,7 +43,7 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: OFFER_OBJECT_KIND,
-        naming: ObjectNaming::TheObjectsItRefersTo(&[
+        naming: ObjectNaming::TheObjectsItRefersToThenThoseItLeft(&[
             Reference {
                 field: "articleId",
                 kind: ARTICLE_OBJECT_KIND,
@@ -72,7 +74,7 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: COMPONENT_OBJECT_KIND,
-        naming: ObjectNaming::TheObjectsItRefersTo(&[
+        naming: ObjectNaming::TheObjectsItRefersToThenThoseItLeft(&[
             Reference {
                 field: "recipeId",
                 kind: RECIPE_OBJECT_KIND,

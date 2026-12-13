@@ -1696,6 +1696,10 @@ Decided by Bram on 2026-12-07, at the acceptance of 0.2.0-rc.1, after the MCP se
 - The undo is the deletion's: categories, channels and appliances, which no screen deletes in M2, have none. The connector has no deletion tool (Q-209): it now reads what a screen deleted as deleted from the moment it is asked, and gains no undo tool, the undo of an assistant's writes staying with the Activité page of M3 (CPT-16.1).
 - A list that shows what was deleted reads itself again once the core answered the deletion or its undo, as it did once a deletion was sent; what came back takes the focus once it is drawn again, when the banner had it.
 
+### The screens of M3 drawn for its tickets
+
+Validated by Bram on 2026-12-07 ("Je valide"), drawn by Claude after "The choices of the tickets of M3" in `docs/design/prune-a/build/screens-m3.mjs`: "Comparer les offres" beside "Ajouter une offre" in the inspector of an article with two offers or more (`Article-comparer-bouton`, CPT-15.1); "Déplacer vers un autre article…" in the menu "…" of an offer, and its sheet, which says what the move changes before writing (`Article-offre-menu`, `Article-deplacer-offre`), which brings a preview of a move to the core (`preview_offer_move`, CPT-15.11); "Fusionner avec un autre article…" in the menu of an article, and its sheet with the article kept and what the merge changes (`Article-menu-fusion`, `Article-fusionner`, CPT-15.13); the request of a merge on Activité, on the inspector of the request of a deletion (`Activite-demande-fusion`, CPT-16.21); a channel deleted from the menu "…" of the toolbar of Canaux, behind its banner, or refused in a sheet that names its products, and an appliance from its own menu "…" (`Canal-menu-supprimer`, `Canal-supprime`, `Canal-suppression-refusee`, `Appareil-menu-supprimer`, CPT-16.22). The mockup draws the menu of an article on its row; the application keeps it in the inspector, where "Supprimer l'article…" already is (CPT-25.20).
+
 ### The total weight of the ingredients of a recipe
 
 Decided by Bram on 2026-12-10, in the acceptance of 0.2.0-rc.1: the page of a recipe said how many components it holds, not what they weigh together.

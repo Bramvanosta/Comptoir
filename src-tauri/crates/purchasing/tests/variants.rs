@@ -702,3 +702,35 @@ fn an_offer_of_a_variant_converts_with_the_weights_of_its_variant() {
     assert!(converts(offer_id(1)));
     assert!(!converts(offer_id(3)));
 }
+
+/// CPT-15.1: the offers of an article can be compared when the comparison opens on two offers or
+/// more: two offers of an article without variants, or two of one variant, the article's or
+/// another; not one offer per variant, nor no offer.
+#[test]
+fn the_offers_can_be_compared_when_one_variant_or_the_article_has_two() {
+    let without_offers = Given::with(the_articles());
+    let two_offers = Given::with(with_two_offers());
+    let two_in_seventy = Given::with(with_variants());
+    let one_per_variant = Given::with(with_variants());
+    one_per_variant
+        .delete_offer(offer_id(2))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let two_in_sixty_four = Given::with(with_variants());
+    two_in_sixty_four
+        .delete_offer(offer_id(2))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    two_in_sixty_four
+        .add_offer(chocolate_id(), Some(variant_id(2)))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(
+        [
+            without_offers.listed().can_be_compared,
+            two_offers.listed().can_be_compared,
+            two_in_seventy.listed().can_be_compared,
+            one_per_variant.listed().can_be_compared,
+            two_in_sixty_four.listed().can_be_compared,
+        ],
+        [false, true, true, false, true]
+    );
+}

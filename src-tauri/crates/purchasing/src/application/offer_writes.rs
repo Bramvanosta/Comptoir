@@ -4,11 +4,12 @@ use serde_json::{Value, json};
 
 use super::article_ports::ArticleRepository;
 use super::offer_ports::{OfferFault, OfferRepository};
-use crate::domain::article::ArticleId;
+use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::{
     ArticleOffers, Offer, OfferDefinitionOutcome, OfferField, OfferId, OfferReplacement,
     OffersToWrite,
 };
+use crate::domain::variant::Variant;
 
 /// The kind of object an offer is in the change journal.
 pub const OFFER_OBJECT_KIND: &str = "offer";
@@ -118,12 +119,26 @@ pub async fn offers_and_variants_for_change_of<S, E>(
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
 {
-    if stores.find_article_for_change(article_id).await?.is_none() {
+    let found = article_for_change_with_its_offers(stores, article_id).await?;
+    Ok(found.map(|(_, offers, variants)| ArticleOffers::with_variants(offers, variants)))
+}
+
+/// An article read for a change first, then its offers and its variants: what a change of its
+/// offers or of its variants reads, and what a move and a merge read of each article they are
+/// about. Nothing when no article has the identifier.
+pub async fn article_for_change_with_its_offers<S, E>(
+    stores: &mut S,
+    article_id: ArticleId,
+) -> Result<Option<(Article, Vec<Offer>, Vec<Variant>)>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let Some(article) = stores.find_article_for_change(article_id).await? else {
         return Ok(None);
-    }
+    };
     let offers = stores.list_offers_of_article(article_id).await?;
     let variants = stores.list_variants_of_article(article_id).await?;
-    Ok(Some(ArticleOffers::with_variants(offers, variants)))
+    Ok(Some((article, offers, variants)))
 }
 
 /// The offers of the article an offer belongs to, read as `offers_for_change_of` reads them: the

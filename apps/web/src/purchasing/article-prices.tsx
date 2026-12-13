@@ -1,6 +1,6 @@
 import { Callout, ClockIcon, Figure, Popover, Segmented, SegmentedSize } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useId, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
@@ -109,7 +109,8 @@ function CurrentPrice({
 /**
  * How the current price moved: unchanged since its day when it is the first, otherwise its change
  * from the price before it, a rise in the tone that warns and a fall in the good one, with that
- * price, which opens it (recette rc.5, entry 32).
+ * price, which opens it (recette rc.5, entry 32); a text where nothing opens a price, as in the
+ * comparison of the offers of an article (CPT-15.1).
  */
 function Movement({
   read,
@@ -118,7 +119,7 @@ function Movement({
 }: {
   readonly read: OfferPrices;
   readonly current: PurchasePrice;
-  readonly onOpen: Opener;
+  readonly onOpen?: Opener;
 }): ReactElement {
   const { t } = useTranslation();
   const place = read.prices.indexOf(current);
@@ -147,14 +148,18 @@ function Movement({
       </span>
       <span>
         {t("purchasing.article.prices.changedOn", { day: current.dayBeside })}
-        <button
-          type="button"
-          className="article-prices-before"
-          aria-haspopup="dialog"
-          onClick={(event) => onOpen(before, event.currentTarget)}
-        >
-          {t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })}
-        </button>
+        {onOpen === undefined ? (
+          t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })
+        ) : (
+          <button
+            type="button"
+            className="article-prices-before"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpen(before, event.currentTarget)}
+          >
+            {t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })}
+          </button>
+        )}
       </span>
     </p>
   );
@@ -227,6 +232,57 @@ function LastPrices({
   );
 }
 
+/**
+ * What the prices of an offer say, read only unless `onOpen` is given, as the inspector of an
+ * article shows those of its preferred offer and the comparison of the offers those of the offer
+ * selected (decided by Bram on 2026-12-05): none yet; no current one; or how the current one moved
+ * from the price before, unchanged since its day, with what the inspector says around it; then the
+ * price that waits, if one does.
+ */
+export function PriceSummary({
+  read,
+  onOpen,
+  beforeTheMovement,
+  afterTheMovement,
+}: {
+  readonly read: OfferPrices;
+  /** Opens a price from its link in how the price moved: the prices are read only without it. */
+  readonly onOpen?: Opener;
+  /** What shows above how the current price moved: its figure, in the inspector of an article. */
+  readonly beforeTheMovement?: (current: PurchasePrice) => ReactNode;
+  /** What shows under how the current price moved: how old it is, in the inspector of an article. */
+  readonly afterTheMovement?: (current: PurchasePrice) => ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (read.prices.length === 0) {
+    return <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>;
+  }
+  const current = currentOf(read);
+  // A price is dated tomorrow at the latest: one at most waits.
+  const waiting = read.prices.find(({ standing }) => standing === PriceStanding.Waiting);
+  return (
+    <>
+      {current === undefined ? (
+        <p className="article-prices-none">{t("purchasing.article.prices.noCurrent")}</p>
+      ) : (
+        <>
+          {beforeTheMovement?.(current)}
+          <Movement read={read} current={current} {...(onOpen === undefined ? {} : { onOpen })} />
+          {afterTheMovement?.(current)}
+        </>
+      )}
+      {waiting === undefined ? null : (
+        <p className="article-prices-since">
+          {t("purchasing.article.prices.waiting", {
+            amount: waiting.amount,
+            day: waiting.day,
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** The prices once read: the current one, how it moved, the chart and the last prices. */
 function PricesShown({
   offer,
@@ -250,12 +306,8 @@ function PricesShown({
   // A price removed is hidden from its banner on, until the core kept it.
   const shown = { ...read, prices: read.prices.filter(({ id }) => !isHidden(id)) };
   if (shown.prices.length === 0) {
-    return <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>;
+    return <PriceSummary read={shown} />;
   }
-  const current = currentOf(shown);
-  // A price is dated tomorrow at the latest: one at most waits.
-  const waiting = shown.prices.find(({ standing }) => standing === PriceStanding.Waiting);
-  const daysOld = current === undefined ? 0 : shown.drawnToday - current.drawnDay;
   const isLong = hasPeriods(shown);
   const openFromTheSection: Opener = (price, from) => {
     openedFrom.current = from;
@@ -265,18 +317,20 @@ function PricesShown({
     opened?.from === "section" ? shown.prices.find(({ id }) => id === opened.id) : undefined;
   return (
     <>
-      {current === undefined ? (
-        <p className="article-prices-none">{t("purchasing.article.prices.noCurrent")}</p>
-      ) : (
-        <>
+      <PriceSummary
+        read={shown}
+        onOpen={openFromTheSection}
+        beforeTheMovement={(current) => (
           <CurrentPrice
             offer={offer}
             ofAVariant={ofAVariant}
             current={current}
             onOpen={openFromTheSection}
           />
-          <Movement read={shown} current={current} onOpen={openFromTheSection} />
-          {isOld(daysOld, oldAfter) ? (
+        )}
+        afterTheMovement={(current) => {
+          const daysOld = shown.drawnToday - current.drawnDay;
+          return isOld(daysOld, oldAfter) ? (
             <div className="article-prices-old">
               <Callout
                 isCompact
@@ -286,17 +340,9 @@ function PricesShown({
                 <p>{t("purchasing.article.prices.old.text", { count: daysOld })}</p>
               </Callout>
             </div>
-          ) : null}
-        </>
-      )}
-      {waiting === undefined ? null : (
-        <p className="article-prices-since">
-          {t("purchasing.article.prices.waiting", {
-            amount: waiting.amount,
-            day: waiting.day,
-          })}
-        </p>
-      )}
+          ) : null;
+        }}
+      />
       {shown.prices.length < PRICES_DRAWN ? null : (
         <>
           <div className="article-prices-evolution">

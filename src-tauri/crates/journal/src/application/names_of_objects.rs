@@ -91,6 +91,18 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
             }));
             objects
         }
+        ObjectNaming::TheObjectsItRefersToThenThoseItLeft(references) => {
+            let mut objects = referred(references);
+            objects.extend(references.iter().filter_map(|reference| {
+                let before = values.value_before(object, reference.field)?;
+                let after = values.value_of(object, reference.field);
+                if after == Some(before) {
+                    return None;
+                }
+                at_the_entry(reference.kind, Some(before))
+            }));
+            objects
+        }
     }
 }
 
@@ -110,7 +122,8 @@ fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> V
         }],
         ObjectNaming::TheObjectsItRefersTo(_)
         | ObjectNaming::TheObjectsItRefersToThenOfAToldKind(..)
-        | ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter(..) => {
+        | ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter(..)
+        | ObjectNaming::TheObjectsItRefersToThenThoseItLeft(_) => {
             referred_by(object, naming, values)
                 .iter()
                 .flat_map(|referred| names_of(referred, namings, values))

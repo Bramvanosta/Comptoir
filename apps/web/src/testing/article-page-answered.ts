@@ -7,6 +7,7 @@ import type {
   PurchasingInTheSidebar,
   ShownArticle,
   ShownOffer,
+  ShownPriceChange,
   ShownPurchasePrices,
 } from "../api/bindings.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
@@ -75,6 +76,11 @@ export type ArticleHeld = {
   readonly recipesUsing?: readonly RecipeOnItsPage[];
   /** The categories of the recipes, as "Sert dans" reads them: none unless said. */
   readonly categories?: readonly Category[];
+  /**
+   * What the last change of the price of its preferred offer did, if it has one, as the inspector
+   * reads it: `null`, no change, unless said.
+   */
+  readonly priceChange?: ShownPriceChange | null;
 };
 
 /**
@@ -107,8 +113,8 @@ export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
 
 /**
  * Answers the inspector of one article, from now on: the article, what uses it, its offers, and
- * the prices of its preferred offer, if it has one; returns the arguments of each read of the
- * offers, which a change asks again.
+ * the prices of its preferred offer and what their last change did, if it has one; returns the
+ * arguments of each read of the offers, which a change asks again.
  */
 export function answerTheInspector(
   page: Page,
@@ -119,6 +125,7 @@ export function answerTheInspector(
     uses = NO_USE,
     recipesUsing = [],
     categories = [],
+    priceChange = null,
   }: ArticleHeld,
 ): readonly ArgumentsOf<"listOffersOfArticle">[] {
   answerCommand(page, { command: "readArticle", arguments: [article.id], answer: article });
@@ -144,12 +151,33 @@ export function answerTheInspector(
       arguments: [preferred.id],
       answer: prices,
     });
+    answerCommand(page, {
+      command: "readLastPriceChangeOfArticle",
+      arguments: [article.id],
+      answer: priceChange,
+    });
   }
   return answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [article.id],
-    answer: { offers: [...offers], variants: [...article.variants] },
+    answer: {
+      offers: [...offers],
+      variants: [...article.variants],
+      canBeCompared: canBeCompared(offers),
+    },
   });
+}
+
+/**
+ * Whether offers can be compared, as the core answers it (`can_be_compared`): two offers or more of
+ * one variant, or of an article without variants.
+ */
+function canBeCompared(offers: readonly ShownOffer[]): boolean {
+  const byVariant = new Map<string | null, number>();
+  for (const { variantId } of offers) {
+    byVariant.set(variantId, (byVariant.get(variantId) ?? 0) + 1);
+  }
+  return [...byVariant.values()].some((count) => count >= 2);
 }
 
 /**

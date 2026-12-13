@@ -10,10 +10,10 @@ import {
   TriggerLook,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type SubmitEvent, useState } from "react";
+import { type ReactElement, type ReactNode, type SubmitEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfferPrices, PurchasePrice } from "./offer-prices.ts";
-import { CHART_HEIGHT, CHART_WIDTH, chartOf, type Period } from "./price-curve.ts";
+import { CHART_HEIGHT, CHART_WIDTH, chartOf, Period } from "./price-curve.ts";
 
 /** A price as a point of the curve and its text alternative name it: `9,40 € le 12 nov. 2026`. */
 export function pointName(t: TFunction, price: PurchasePrice): string {
@@ -194,6 +194,70 @@ export function PriceCurve({
         {t("purchasing.article.prices.listed")}
         <ul>
           {read.prices.map((price) => (
+            <li key={price.id}>{pointName(t, price)}</li>
+          ))}
+        </ul>
+      </figcaption>
+    </figure>
+  );
+}
+
+/**
+ * The prices of an offer drawn alone, Prune A's `PriceChart` as the inspector of an article draws
+ * it (decided by Bram on 2026-12-05) without a point that opens its price: only the current price,
+ * the lowest and the highest carry an amount, the axis marks four days at most. Its title before
+ * the chart (`children`); the text alternative lists every price, from the earliest. The page of a
+ * supplier in the report draws it (CPT-15.12), and the comparison of the offers of an article
+ * (CPT-15.1). Nothing for an offer without a price.
+ */
+export function PricesDrawn({
+  prices,
+  label,
+  width,
+  height,
+  className,
+  children,
+}: {
+  readonly prices: OfferPrices;
+  /** What the chart shows, its accessible name. */
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+  readonly className: string;
+  readonly children?: ReactNode;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const chart = chartOf(prices, Period.All, width);
+  if (chart === undefined) {
+    return null;
+  }
+  const [first, ...others] = chart.points.map((point) => ({
+    day: point.day,
+    value: point.value,
+    text: point.price.shown,
+    isCarried: point.isCarried,
+  }));
+  if (first === undefined) {
+    return null;
+  }
+  return (
+    <figure className={className}>
+      {children}
+      <PriceChart
+        label={label}
+        lowestWord={t("purchasing.article.prices.lowest")}
+        highestWord={t("purchasing.article.prices.highest")}
+        points={[first, ...others]}
+        current={chart.current}
+        days={chart.days}
+        today={chart.today}
+        ticks={chart.ticks}
+        width={width}
+        height={height}
+      />
+      <figcaption className="visually-hidden">
+        <ul>
+          {prices.prices.map((price) => (
             <li key={price.id}>{pointName(t, price)}</li>
           ))}
         </ul>

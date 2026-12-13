@@ -1,0 +1,5 @@
+/* The callout under the lines of what a price's last change did, 16 points below them, as
+   `Article-hausse` places it. */
+.article-price-change-callout {
+  margin-top: var(--space-16);
+}

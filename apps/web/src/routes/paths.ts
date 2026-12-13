@@ -15,8 +15,23 @@ export const Path = {
   Purchasing: "/achats",
   /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */
   Suppliers: "/achats/fournisseurs",
+  /** Rapport (CPT-15.3), the supplier report, the third sub-entry of Achats. */
+  SupplierReport: "/achats/rapport",
+  /**
+   * The page of one supplier in the report (CPT-15.12), which its row opens, "Rapport" staying
+   * current; the day of "Depuis" kept as `?depuis=`.
+   */
+  SupplierReportOfASupplier: "/achats/rapport/fournisseurs/:id",
+  /** Fournisseurs with one supplier selected in its inspector (CPT-15.12), which "Modifier" opens. */
+  Supplier: "/achats/fournisseurs/:id",
   /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
+  /**
+   * The offers of one article compared (CPT-15.1), which "Comparer les offres" opens from the
+   * report and from the inspector of the article, "Articles" staying current; the offer selected
+   * kept as `?offre=`.
+   */
+  OfferComparison: "/achats/articles/:id/comparer",
   /**
    * Canaux (CPT-12.6, its screen CPT-13.5), the first entry of Rentabilité: the entry Rentabilité
    * and its item of Présentation (⌘3) lead there.
@@ -48,3 +63,26 @@ export type Path = (typeof Path)[keyof typeof Path];
  */
 export const HomeParameter = { ToLookAt: "a-regarder", Category: "categorie" } as const;
 export type HomeParameter = (typeof HomeParameter)[keyof typeof HomeParameter];
+
+/**
+ * The parameters of the supplier report and of the page of one of its suppliers (CPT-15.12):
+ * `?depuis=<day>` the day "Depuis" chose, as the wire writes it, which back finds again;
+ * `?fournisseur=<id>` the supplier whose page the report opened last, its row selected.
+ */
+export const ReportParameter = { Since: "depuis", Supplier: "fournisseur" } as const;
+export type ReportParameter = (typeof ReportParameter)[keyof typeof ReportParameter];
+
+/**
+ * The parameter of the comparison of the offers of an article (CPT-15.1): `?offre=<id>` the offer
+ * selected, the cheapest that is not the preferred one when none is given.
+ */
+export const ComparisonParameter = { Offer: "offre" } as const;
+export type ComparisonParameter = (typeof ComparisonParameter)[keyof typeof ComparisonParameter];
+
+/**
+ * The parameter of the address of an article that opens the form of a new offer in its inspector,
+ * as "Ajouter une offre" of the comparison of its offers does (CPT-15.1): `?nouvelle-offre`, its
+ * value the variant the offer goes into, empty for an article without variants.
+ */
+export const ArticleParameter = { NewOffer: "nouvelle-offre" } as const;
+export type ArticleParameter = (typeof ArticleParameter)[keyof typeof ArticleParameter];

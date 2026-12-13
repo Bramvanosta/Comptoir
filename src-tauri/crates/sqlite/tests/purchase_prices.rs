@@ -33,6 +33,7 @@ mod contract {
     use super::support::Sqlite;
 
     comptoir_purchasing::purchase_prices_contract!(Sqlite, #[tokio::test] async);
+    comptoir_purchasing::every_purchase_price_contract!(Sqlite, #[tokio::test] async);
 }
 
 const ARTICLE: &str = "00000000-0000-4000-8000-0000000008a1";

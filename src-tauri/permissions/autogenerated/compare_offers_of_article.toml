@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-compare-offers-of-article"
+description = "Enables the compare_offers_of_article command without any pre-configured scope."
+commands.allow = ["compare_offers_of_article"]
+
+[[permission]]
+identifier = "deny-compare-offers-of-article"
+description = "Denies the compare_offers_of_article command without any pre-configured scope."
+commands.deny = ["compare_offers_of_article"]

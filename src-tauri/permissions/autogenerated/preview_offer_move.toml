@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-offer-move"
+description = "Enables the preview_offer_move command without any pre-configured scope."
+commands.allow = ["preview_offer_move"]
+
+[[permission]]
+identifier = "deny-preview-offer-move"
+description = "Denies the preview_offer_move command without any pre-configured scope."
+commands.deny = ["preview_offer_move"]

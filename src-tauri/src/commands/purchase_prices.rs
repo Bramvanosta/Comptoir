@@ -86,14 +86,55 @@ where
         })
         .collect();
     listed.reverse();
-    let today = &of_the_offer.today;
-    let mut before: Option<Amount> = None;
-    let prices: Vec<ShownPurchasePrice> = listed
+    let to_show = listed
         .into_iter()
-        .map(|(price, standing)| {
-            let figure = in_the_unit
+        .map(|(price, standing)| PriceToShow {
+            figure: in_the_unit
                 .as_ref()
-                .map_or_else(|| price.amount().clone(), |unit| unit.of(price));
+                .map_or_else(|| price.amount().clone(), |unit| unit.of(price)),
+            price,
+            standing,
+        })
+        .collect();
+    Ok(shown_purchase_prices(
+        to_show,
+        in_the_unit.map(|unit| unit.word),
+        &of_the_offer.today,
+    ))
+}
+
+/// A price of an offer to show: the price, where it stands today at the venue, and its amount in
+/// the unit of the figure, the unit price it gives the article, or the amount of the pack when the
+/// pack does not convert.
+pub(super) struct PriceToShow<'a> {
+    pub price: &'a purchasing::PurchasePrice,
+    pub standing: PriceStanding,
+    pub figure: Amount,
+}
+
+/// Prices of one offer as the price history of an article sends them, from the earliest to the
+/// latest: each with its values written, its change from the one before it in the unit of the
+/// figure and what its point is drawn with; how many they are, the word of the unit of the figure
+/// (`kg`), `null` when the amounts are the pack's, today, and the days the axis may mark from the
+/// first price to today. The curves of the supplier report are drawn with it (CPT-15.8).
+pub(super) fn shown_purchase_prices(
+    from_the_earliest: Vec<PriceToShow<'_>>,
+    per: Option<&str>,
+    today: &CalendarDay,
+) -> ShownPurchasePrices {
+    let marks = from_the_earliest
+        .first()
+        .map(|first| marks_between(first.price.date(), today))
+        .unwrap_or_default();
+    let mut before: Option<Amount> = None;
+    let prices: Vec<ShownPurchasePrice> = from_the_earliest
+        .into_iter()
+        .map(|to_show| {
+            let PriceToShow {
+                price,
+                standing,
+                figure,
+            } = to_show;
             let change = before
                 .as_ref()
                 .and_then(|before| change_from(before, &figure));
@@ -102,20 +143,15 @@ where
             shown
         })
         .collect();
-    let marks = of_the_offer
-        .prices
-        .last()
-        .map(|first| marks_between(first.date(), today))
-        .unwrap_or_default();
-    Ok(ShownPurchasePrices {
+    ShownPurchasePrices {
         count_shown: shown_number(u64::try_from(prices.len()).unwrap_or(u64::MAX)),
         prices,
-        per: in_the_unit.map(|unit| unit.word.to_string()),
+        per: per.map(str::to_string),
         today: today.to_string(),
         today_shown: shown_day(today),
         drawn_today: today.days_since_1970(),
         marks,
-    })
+    }
 }
 
 /// What brings the price of a pack to the unit of the figure of the section: the article and the

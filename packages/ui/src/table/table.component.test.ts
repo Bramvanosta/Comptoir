@@ -34,3 +34,65 @@ test("CPT-25.4 AC2: the arrows move the selection of a table from row to row and
   await rows.nth(2).click();
   await expect(asked).toHaveText("eggs flour butter eggs");
 });
+
+test("CPT-15.12 AC1: the rows of a table that open their page open on a click and on Enter, and the arrows only move the focus", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "opened" });
+  const table = shown.getByRole("table", { name: "Offres" });
+  const rows = table.locator("tbody tr");
+  const opened = shown.getByRole("status");
+
+  await page.keyboard.press("Tab");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(2)).toBeFocused();
+  // Moving opens nothing, and the row opened last stays selected.
+  await expect(opened).toHaveText("");
+  await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
+
+  await page.keyboard.press("Enter");
+  await expect(opened).toHaveText("eggs");
+  await expect(rows.nth(2)).toHaveAttribute("aria-current", "true");
+
+  await rows.first().click();
+  await expect(opened).toHaveText("eggs butter");
+});
+
+/** The lines a text takes, as the browser lays it out. */
+const linesOf = (element: HTMLElement): number => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+};
+
+test("CPT-15.15: in a table narrower than what it holds, the day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name gives up its width, its subtitle cut with an ellipsis, so that no cell overflows the table", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "prices" });
+  const frame = shown.locator(".ui-table");
+  // As narrow as the column of a screen whose other cells take its width, the comparison of the
+  // offers of an article on the fonts of macOS (G-15.1-1).
+  await frame.evaluate((element) => {
+    element.style.width = "300px";
+  });
+
+  for (const day of await frame.locator(".ui-cell-price > small").all()) {
+    expect(await day.evaluate(linesOf), (await day.textContent()) ?? "").toBe(1);
+  }
+  const widths = await frame.evaluate((element) => ({
+    frame: element.getBoundingClientRect().width,
+    table: element.querySelector("table")?.getBoundingClientRect().width,
+    cells: [...element.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect().right),
+    right: element.getBoundingClientRect().right,
+  }));
+  expect(widths.table).toBeLessThanOrEqual(widths.frame);
+  for (const right of widths.cells) {
+    expect(right).toBeLessThanOrEqual(widths.right);
+  }
+  const subtitle = frame.locator(".ui-cell-name .ui-row-text > small").last();
+  expect(
+    await subtitle.evaluate((element) => element.scrollWidth > element.clientWidth),
+    "the name's subtitle is cut",
+  ).toBe(true);
+});

@@ -15,6 +15,10 @@ use chrono::{DateTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
+    ShownOn, compare_offers_of_article_inner, read_last_price_change_of_article_inner,
+    read_purchases_of_supplier_inner, read_supplier_report_inner,
+};
+use comptoir_lib::commands::{
     about_inner, add_purchase_price_inner, add_step_inner, change_offer_inner,
     check_fixed_charge_amount_inner, correct_purchase_price_inner, create_article_inner,
     create_recipe_inner, list_appliances_inner, list_component_proposals_inner,
@@ -2107,5 +2111,443 @@ async fn cpt_13_8_ac5_each_command_of_the_channels_and_the_sales_asked_over_the_
             "The name is already used by another channel, whatever its accents and the case of \
              its letters."
         )
+    );
+}
+
+/// CPT-15.8 AC5: the report and the purchases of a supplier asked over the loopback answer as
+/// their operations do, the report on the channel and the labour the station keeps; an unknown
+/// supplier and a day after today with their kinds.
+#[tokio::test]
+async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let supplier = invoke(
+        address,
+        "create_supplier",
+        &json!({ "creation": { "name": "Laiterie exemple" } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let article = create_article_inner(
+        &shell.purchasing.ports().await,
+        serde_json::from_value(json!({
+            "name": "Beurre exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": supplier,
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        }))
+        .expect("a creation"),
+    )
+    .await
+    .expect("the article");
+    let offers = invoke(
+        address,
+        "list_offers_of_article",
+        &json!({ "articleId": article.id }),
+    )
+    .await
+    .json();
+    let offer = offers["offers"][0]["id"].clone();
+    invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": offer, "addition": { "date": "2026-10-02", "amount": "8,95" } }),
+    )
+    .await;
+
+    let report = invoke(
+        address,
+        "read_supplier_report",
+        &json!({ "since": null, "search": "" }),
+    )
+    .await;
+    let purchases = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": supplier, "since": "2026-10-01" }),
+    )
+    .await;
+    let unknown = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": "00000000-0000-4000-8000-0000000000e8", "since": null }),
+    )
+    .await;
+    let after_today = invoke(
+        address,
+        "read_supplier_report",
+        &json!({ "since": "2026-12-02", "search": "" }),
+    )
+    .await;
+    let no_day = invoke(
+        address,
+        "read_purchases_of_supplier",
+        &json!({ "supplierId": supplier, "since": "Exemple" }),
+    )
+    .await;
+
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let shown_on = ShownOn::kept_in(folder.path());
+    let report_read = read_supplier_report_inner(&ports, None, String::new(), shown_on).await;
+    let supplier_id =
+        uuid::Uuid::parse_str(supplier.as_str().expect("an identifier")).expect("an identifier");
+    let purchases_read = read_purchases_of_supplier_inner(
+        &CostsPorts::of(&purchasing, &recipes),
+        supplier_id,
+        Some("2026-10-01".to_string()),
+    )
+    .await;
+    assert_eq!((report.status, purchases.status), (200, 200));
+    assert_eq!(report.json(), as_json(report_read));
+    assert_eq!(purchases.json(), as_json(purchases_read));
+    assert_eq!(
+        report.json()["changedPrices"][0]["change"]["shown"],
+        "+5,0\u{A0}%"
+    );
+    assert_eq!(purchases.json()["curves"][0]["prices"]["countShown"], "2");
+    let refusals = [&unknown, &after_today, &no_day].map(|answer| (answer.status, answer.json()));
+    assert_eq!(
+        refusals,
+        [
+            (
+                422,
+                json!({
+                    "kind": "unknown_supplier",
+                    "message": "No supplier has the identifier 00000000-0000-4000-8000-0000000000e8.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "report_day_after_today",
+                    "message": "The report is read since 2026-12-01 at the latest, today at the \
+                                venue: no price after it counts yet.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "invalid_input",
+                    "message": "A day is written as French writes it, such as 30 nov. 2026, 30 \
+                                novembre 2026, 30/11/2026 or 30/11, or as the year, the month and \
+                                the day, such as 2026-11-30.",
+                    "data": { "field": "since", "reason": "not_a_day" },
+                })
+            ),
+        ]
+    );
+}
+
+/// CPT-15.9 AC5: the comparison of offers and the last change of a price asked over the loopback
+/// answer as their operations do, the comparison on the channel the station keeps, Marché exemple
+/// and not the first created; an unknown article and an offer of another article with their kinds.
+#[tokio::test]
+async fn cpt_15_9_ac5_the_commands_of_the_comparison_of_offers_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let mut suppliers = Vec::new();
+    for name in ["Laiterie exemple", "Grossiste exemple"] {
+        let created = invoke(
+            address,
+            "create_supplier",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        suppliers.push(created.json()["id"].clone());
+    }
+    let butter = create_article_inner(
+        &shell.purchasing.ports().await,
+        serde_json::from_value(json!({
+            "name": "Beurre exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": suppliers[0],
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        }))
+        .expect("a creation"),
+    )
+    .await
+    .expect("the article");
+    let plaque = invoke(
+        address,
+        "list_offers_of_article",
+        &json!({ "articleId": butter.id }),
+    )
+    .await
+    .json()["offers"][0]["id"]
+        .clone();
+    let carton = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": butter.id, "addition": {
+            "supplierId": suppliers[1],
+            "packSize": { "value": "10", "unit": "kilogram" },
+            "packName": "carton",
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    for (offer, date, amount) in [
+        (&plaque, "2026-10-02", "9,10"),
+        (&carton, "2026-10-20", "89,00"),
+    ] {
+        invoke(
+            address,
+            "add_purchase_price",
+            &json!({ "offerId": offer, "addition": { "date": date, "amount": amount } }),
+        )
+        .await;
+    }
+    let mut channels = Vec::new();
+    for name in ["Salon exemple", "March\u{E9} exemple"] {
+        let created = invoke(
+            address,
+            "create_channel",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        channels.push(created.json()["id"].clone());
+    }
+    invoke(
+        address,
+        "choose_channel",
+        &json!({ "channelId": channels[1] }),
+    )
+    .await;
+
+    let compared = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": butter.id, "offerId": carton }),
+    )
+    .await;
+    let last_change = invoke(
+        address,
+        "read_last_price_change_of_article",
+        &json!({ "articleId": butter.id }),
+    )
+    .await;
+    let unknown = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": "00000000-0000-4000-8000-0000000000e8", "offerId": carton }),
+    )
+    .await;
+    let of_another = invoke(
+        address,
+        "compare_offers_of_article",
+        &json!({ "articleId": butter.id, "offerId": "00000000-0000-4000-8000-0000000000e9" }),
+    )
+    .await;
+
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let shown_on = ShownOn::kept_in(folder.path());
+    let as_uuid = |value: &Value| {
+        uuid::Uuid::parse_str(value.as_str().expect("an identifier")).expect("an identifier")
+    };
+    let butter_id = uuid::Uuid::parse_str(&butter.id).expect("an identifier");
+    let compared_read =
+        compare_offers_of_article_inner(&ports, butter_id, Some(as_uuid(&carton)), shown_on).await;
+    let last_change_read =
+        read_last_price_change_of_article_inner(&ports, butter_id, shown_on.labour).await;
+    assert_eq!((compared.status, last_change.status), (200, 200));
+    assert_eq!(compared.json(), as_json(compared_read));
+    assert_eq!(last_change.json(), as_json(last_change_read));
+    assert_eq!(
+        compared.json()["offers"][1]["difference"]["shown"],
+        "-5,3\u{A0}%"
+    );
+    assert_eq!(
+        compared.json()["ifChosen"]["channelName"],
+        "March\u{E9} exemple"
+    );
+    assert_eq!(
+        last_change.json()["title"],
+        "Ce que la hausse a chang\u{E9}"
+    );
+    let refusals = [&unknown, &of_another].map(|answer| (answer.status, answer.json()));
+    assert_eq!(
+        refusals,
+        [
+            (
+                422,
+                json!({
+                    "kind": "unknown_article",
+                    "message": "No article has the identifier 00000000-0000-4000-8000-0000000000e8.",
+                })
+            ),
+            (
+                422,
+                json!({
+                    "kind": "unknown_offer",
+                    "message": "The article has no offer with the identifier \
+                                00000000-0000-4000-8000-0000000000e9.",
+                })
+            ),
+        ]
+    );
+}
+
+/// CPT-15.11 AC5: the move of an offer, the merge of two articles and their previews asked over the
+/// loopback answer as their operations do, a refusal with the same kind, message and data.
+#[tokio::test]
+async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_lib::commands::{
+        ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
+        preview_article_merge_inner, preview_offer_move_inner,
+    };
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let mut suppliers = Vec::new();
+    for name in ["Laiterie exemple", "Grossiste exemple"] {
+        let created = invoke(
+            address,
+            "create_supplier",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        suppliers.push(created.json()["id"].clone());
+    }
+    let butter_82 = invoke(
+        address,
+        "create_article",
+        &json!({ "creation": {
+            "name": "Beurre doux 82 % exemple", "type": "ingredient", "unit": "gram",
+            "firstOffer": {
+                "supplierId": suppliers[0],
+                "packSize": { "value": "1", "unit": "kilogram" },
+                "packName": "plaque",
+                "amount": "9,40",
+            },
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let carton = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": butter_82, "addition": {
+            "supplierId": suppliers[1],
+            "packSize": { "value": "10", "unit": "kilogram" },
+            "packName": "carton",
+        } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": carton, "addition": { "date": "2026-10-20", "amount": "89,00" } }),
+    )
+    .await;
+    let butter = invoke(
+        address,
+        "create_article",
+        &json!({ "creation": { "name": "Beurre doux exemple", "type": "ingredient", "unit": "gram" } }),
+    )
+    .await
+    .json()["id"]
+        .clone();
+    let as_uuid = |value: &Value| {
+        uuid::Uuid::parse_str(value.as_str().expect("an identifier")).expect("an identifier")
+    };
+    let move_of = |article: &Value| OfferMoveAsked {
+        offer_id: as_uuid(&carton),
+        article_id: as_uuid(article),
+        variant_id: None,
+    };
+    let move_asked =
+        |article: &Value| json!({ "offerId": carton, "articleId": article, "variantId": null });
+    let merge_of = |merged: &Value| ArticleMergeAsked {
+        kept_article_id: as_uuid(&butter_82),
+        merged_article_id: as_uuid(merged),
+        preferred_offer_id: None,
+    };
+    let merge_asked = |merged: &Value| json!({ "keptArticleId": butter_82, "mergedArticleId": merged, "preferredOfferId": null });
+    let labour = ShownOn::kept_in(folder.path()).labour;
+    let previewed_move = async |article: &Value| {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        as_json(
+            preview_offer_move_inner(&ports, purchasing.uses_reading, move_of(article), labour)
+                .await,
+        )
+    };
+
+    let move_previewed = invoke(address, "preview_offer_move", &move_asked(&butter)).await;
+    let move_previewed_read = previewed_move(&butter).await;
+    let same_previewed = invoke(address, "preview_offer_move", &move_asked(&butter_82)).await;
+    let same_previewed_read = previewed_move(&butter_82).await;
+    let same_moved = invoke(address, "move_offer", &move_asked(&butter_82)).await;
+    let same_moved_read =
+        as_json(move_offer_inner(&shell.purchasing.ports().await, move_of(&butter_82)).await);
+    let moved = invoke(address, "move_offer", &move_asked(&butter)).await;
+    let offers_read = as_json(
+        list_offers_of_article_inner(&shell.purchasing.ports().await, as_uuid(&butter)).await,
+    );
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let merge_previewed = invoke(address, "preview_article_merge", &merge_asked(&butter)).await;
+    let merge_previewed_read =
+        as_json(preview_article_merge_inner(&purchasing, &costs, merge_of(&butter), labour).await);
+    let same_merge_previewed =
+        invoke(address, "preview_article_merge", &merge_asked(&butter_82)).await;
+    let same_merge_previewed_read = as_json(
+        preview_article_merge_inner(&purchasing, &costs, merge_of(&butter_82), labour).await,
+    );
+    let same_merged = invoke(address, "merge_articles", &merge_asked(&butter_82)).await;
+    let same_merged_read =
+        as_json(merge_articles_inner(&purchasing, &costs, merge_of(&butter_82), labour).await);
+    let merged = invoke(address, "merge_articles", &merge_asked(&butter)).await;
+
+    assert_eq!(
+        [&move_previewed, &moved, &merge_previewed, &merged].map(|answer| answer.status),
+        [200; 4]
+    );
+    assert_eq!(move_previewed.json(), move_previewed_read);
+    assert_eq!(move_previewed.json()["becomesPreferred"], json!(true));
+    assert_eq!(moved.json(), offers_read["offers"][0]);
+    assert_eq!(merge_previewed.json(), merge_previewed_read);
+    assert_eq!(merged.json(), merge_previewed_read);
+    let refusals = [
+        &same_previewed,
+        &same_moved,
+        &same_merge_previewed,
+        &same_merged,
+    ]
+    .map(|answer| (answer.status, answer.json()["kind"].clone()));
+    let same_article = (422, json!("same_article"));
+    assert_eq!(refusals, [(); 4].map(|()| same_article.clone()));
+    assert_eq!(
+        [
+            same_previewed.json(),
+            same_moved.json(),
+            same_merge_previewed.json(),
+            same_merged.json()
+        ],
+        [
+            same_previewed_read,
+            same_moved_read,
+            same_merge_previewed_read,
+            same_merged_read
+        ]
     );
 }

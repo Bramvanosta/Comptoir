@@ -6,10 +6,13 @@
 //! that use an article are told to the in-memory uses, standing for Recipes.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
+mod moves_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
 use comptoir_journal::{Actor, ActorKind, ChangeAction};
 use comptoir_kernel::Unit;
+use comptoir_lib::commands::create_variants_inner;
 use comptoir_lib::commands::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     create_supplier_inner, delete_article_inner, list_articles_inner, list_shown_articles_inner,
@@ -26,6 +29,8 @@ use support::{
 const FIRST_ARTICLE: &str = "00000000-0000-4000-8000-000000000001";
 /// The identifier of what is created after the first article: here, a supplier.
 const SECOND_OBJECT: &str = "00000000-0000-4000-8000-000000000002";
+/// An identifier no object has.
+const UNKNOWN: &str = "00000000-0000-4000-8000-0000000000b9";
 
 fn flour() -> Value {
     json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" })
@@ -1654,4 +1659,253 @@ async fn cpt_25_13_ac3_an_article_created_without_an_offer_is_created_as_before_
             ("offer".to_string(), ChangeAction::Created),
         ]
     );
+}
+
+// CPT-15.11: the merge of two articles, and its preview, on SQLite as the application composes
+// them, on the example data with "Beurre doux" made beside "Beurre doux 82 %".
+
+/// CPT-15.11 AC3: "Beurre doux", with Laiterie exemple's motte and a recipe that holds both
+/// articles, merged into "Beurre doux 82 %": the preview names the recipe among those that will
+/// hold "Beurre doux 82 %" twice, the merge answers it too, and each entry of the unit is said on
+/// Activité, the deletion of "Beurre doux" among them.
+#[tokio::test]
+async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_each_entry_of_the_merge_is_said_on_activite()
+ {
+    use comptoir_example_data::{article_id, offer_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let motte = set.motte_of(beurre_doux).await;
+    let recipe = set
+        .recipe_holding("Tarte exemple", &[beurre_doux, article_id::BEURRE])
+        .await;
+    let entries_before = set.entries().await;
+
+    let previewed = set
+        .merge_previewed(article_id::BEURRE, beurre_doux, None)
+        .await;
+    let entries_previewed = set.entries().await;
+    let merged = set.merged(article_id::BEURRE, beurre_doux, None).await;
+
+    let tart = json!([{ "id": recipe, "name": "Tarte exemple" }]);
+    let expected = json!({
+        "keptArticleId": article_id::BEURRE,
+        "mergedArticleId": beurre_doux,
+        "title": "Fusionner Beurre doux",
+        "text": "Beurre doux dispara\u{EE}t\u{202F}: ses recettes et ses offres passent \u{E0} l'article que tu gardes.",
+        "changes": [
+            {
+                "label": "Tarte exemple",
+                "detail": "Beurre doux devient Beurre doux 82 %",
+                "value": "au moins 1,88\u{A0}\u{20AC} / kg",
+            },
+            { "label": "Offres reprises", "detail": null, "value": "Laiterie exemple, motte de 5 kg" },
+            {
+                "label": "Offre retenue",
+                "detail": "celle de Beurre doux 82 %",
+                "value": "Laiterie exemple",
+            },
+        ],
+        "offersMoved": [{ "offerId": motte, "shown": "Laiterie exemple, motte de 5 kg" }],
+        "preferredOfferId": offer_id::BEURRE_LAITERIE,
+        "recipesFollowing": tart,
+        "recipesHoldingBoth": tart,
+        "holdingBothSaid": "La recette \u{AB}\u{202F}Tarte exemple\u{202F}\u{BB} contient les deux articles\u{202F}: elle gardera deux lignes de Beurre doux 82 %.",
+    });
+    assert_eq!(json_of(previewed.expect("the preview")), expected);
+    assert_eq!(entries_previewed, entries_before);
+    assert_eq!(json_of(merged.expect("the merge")), expected);
+    let said = set.said().await;
+    let said: Vec<Value> = said[..4].iter().map(moves_support::said_of).collect();
+    let names = |article: &str, supplier: &str, recipe: &str, name: &str| {
+        json!({
+            "article": article, "channel": "sans nom", "charge": "sans nom",
+            "component": article, "name": name, "product": "sans nom", "recipe": recipe,
+            "supplier": supplier,
+        })
+    };
+    // The latest first, in the order of the write: the deletion of the article merged, the last
+    // entry of the unit, named by the name it had; the component pointed; the motte moved.
+    assert_eq!(
+        said,
+        [
+            json!({
+                "actor": "person", "said": "article", "action": "deleted",
+                "names": names("Beurre doux", "sans nom", "sans nom", "Beurre doux"),
+                "detail": "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Beurre.",
+            }),
+            json!({
+                "actor": "person", "said": "component", "action": "changed",
+                "names": names("Beurre doux 82 %", "sans nom", "Tarte exemple", "sans nom"),
+                "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %.",
+            }),
+            json!({
+                "actor": "person", "said": "offer", "action": "changed",
+                "names": names("Beurre doux 82 %", "Laiterie exemple", "sans nom", "sans nom"),
+                "detail": "Article\u{202F}: Beurre doux devient Beurre doux 82 %, Retenue\u{202F}: oui devient non.",
+            }),
+            json!({
+                "actor": "person", "said": "component", "action": "created",
+                "names": names("Beurre doux 82 %", "sans nom", "Tarte exemple", "sans nom"),
+                "detail": "100 g.",
+            }),
+        ]
+    );
+}
+
+/// CPT-15.11 AC2: each merge the domain refuses, previewed then sent, is refused with its kind, its
+/// whole message in French and the field of the form it is about, the channels that keep the
+/// article merged named, and nothing is kept.
+#[tokio::test]
+async fn cpt_15_11_ac2_a_merge_the_domain_refuses_is_refused_previewed_and_sent_with_its_kind_its_message_in_french_and_its_field_and_nothing_is_kept()
+ {
+    use comptoir_example_data::{article_id, channel_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let motte = set.motte_of(beurre_doux).await;
+    let egg = set
+        .article(json!({ "name": "\u{152}uf exemple", "type": "ingredient", "unit": "piece" }))
+        .await;
+    let lemonade = set
+        .article(json!({ "name": "Limonade exemple", "type": "resold_as_it_is", "unit": "piece" }))
+        .await;
+    let sugar = set
+        .article(json!({ "name": "Sucre exemple", "type": "ingredient", "unit": "gram" }))
+        .await;
+    create_variants_inner(
+        &set.purchasing.ports().await,
+        sugar,
+        arguments(json!({ "firstName": "Blanc", "name": "Roux" })),
+    )
+    .await
+    .expect("the variants");
+    let unknown = id_of(UNKNOWN);
+    let cases = [
+        (
+            (article_id::BEURRE, article_id::BEURRE, None),
+            json!({
+                "kind": "same_article",
+                "message": "C'est le m\u{EA}me article\u{202F}: choisis-en un autre \u{E0} garder.",
+                "data": { "field": "keptArticleId" },
+            }),
+        ),
+        (
+            (lemonade, beurre_doux, None),
+            json!({
+                "kind": "articles_of_different_types",
+                "message": "Les deux articles ne sont pas du m\u{EA}me type\u{202F}: garde un article du m\u{EA}me type.",
+                "data": { "field": "keptArticleId" },
+            }),
+        ),
+        (
+            (sugar, beurre_doux, None),
+            json!({
+                "kind": "article_with_variants",
+                "message": "L'article gard\u{E9} a des variantes\u{202F}: un article qui en a ne se fusionne pas.",
+                "data": { "field": "keptArticleId" },
+            }),
+        ),
+        (
+            (egg, beurre_doux, None),
+            json!({
+                "kind": "pack_does_not_convert",
+                "message": "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}\u{202F}: il lui manque le poids d'une pi\u{E8}ce.",
+                "data": { "field": "keptArticleId", "offerId": motte, "from": "mass", "to": "piece" },
+            }),
+        ),
+        (
+            (lemonade, article_id::LIMONADE, None),
+            json!({
+                "kind": "article_on_a_channel",
+                "message": "L'article fusionn\u{E9} ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu ou emballe un produit sur les canaux \u{AB}\u{202F}Commande\u{202F}\u{BB} et \u{AB}\u{202F}March\u{E9}\u{202F}\u{BB}\u{202F}: retire-le d'abord de ces canaux.",
+                "data": {
+                    "field": "mergedArticleId",
+                    "channels": [
+                        { "id": channel_id::COMMANDE, "name": "Commande" },
+                        { "id": channel_id::MARCHE, "name": "March\u{E9}" },
+                    ],
+                    "channelsShown": "\u{AB}\u{202F}Commande\u{202F}\u{BB} et \u{AB}\u{202F}March\u{E9}\u{202F}\u{BB}",
+                },
+            }),
+        ),
+        (
+            (unknown, beurre_doux, None),
+            json!({
+                "kind": "unknown_article",
+                "message": format!("Aucun article n'a l'identifiant {UNKNOWN}."),
+            }),
+        ),
+        (
+            (article_id::BEURRE, beurre_doux, Some(unknown)),
+            json!({
+                "kind": "unknown_offer",
+                "message": "L'offre choisie n'est une offre d'aucun des deux articles.",
+            }),
+        ),
+    ];
+    let entries_before = set.entries().await;
+
+    for ((kept, merged, preferred), refusal) in cases {
+        let previewed = set.merge_previewed(kept, merged, preferred).await;
+        let sent = set.merged(kept, merged, preferred).await;
+        assert_eq!(
+            (
+                json_of(previewed.expect_err("refused")),
+                json_of(sent.expect_err("refused"))
+            ),
+            (refusal.clone(), refusal),
+        );
+    }
+
+    assert_eq!(set.entries().await, entries_before);
+    let offers = set.offers_of(beurre_doux).await;
+    assert_eq!(offers["offers"][0]["id"], json!(motte));
+}
+
+/// CPT-15.11, for CPT-15.13 AC4: "Beurre doux 82 %" merged into a "Beurre doux" whose motte costs
+/// 40,00 € the 5 kg, its preferred offer kept: each recipe of the example data that holds "Beurre
+/// doux 82 %" follows it, its line saying its cost per unit once merged, the tart cheaper than at
+/// the 9,40 € the kg of Laiterie exemple's plaque.
+#[tokio::test]
+async fn cpt_15_11_the_merge_previewed_says_the_cost_of_each_recipe_that_follows_once_merged() {
+    use comptoir_example_data::{article_id, recipe_id};
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    let motte = set.motte_of(beurre_doux).await;
+    comptoir_lib::commands::add_purchase_price_inner(
+        &set.purchasing.ports().await,
+        motte,
+        arguments(json!({ "date": "2026-10-01", "amount": "40,00" })),
+    )
+    .await
+    .expect("the price");
+
+    let previewed = set
+        .merge_previewed(beurre_doux, article_id::BEURRE, None)
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    let tart_id = recipe_id::TARTELETTE.to_string();
+    let tart = previewed["recipesFollowing"]
+        .as_array()
+        .expect("the recipes")
+        .iter()
+        .position(|recipe| recipe["id"] == json!(tart_id))
+        .expect("the tart follows");
+    assert_eq!(
+        previewed["changes"][tart],
+        json!({
+            "label": "Tartelette citron meringu\u{E9}e",
+            "detail": "Beurre doux 82 % devient Beurre doux",
+            "value": "3,70\u{A0}\u{20AC} / pi\u{E8}ce",
+        })
+    );
+    let following = previewed["recipesFollowing"].as_array().map(Vec::len);
+    let costed = previewed["changes"]
+        .as_array()
+        .expect("the lines")
+        .iter()
+        .filter(|line| line["detail"] == "Beurre doux 82 % devient Beurre doux")
+        .filter(|line| line["value"].is_string())
+        .count();
+    assert_eq!(following, Some(costed));
 }

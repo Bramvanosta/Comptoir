@@ -4,17 +4,21 @@
 //! TypeScript answered `false` for, of an object that is not kept, fails here inside the adapter,
 //! and its unit keeps nothing (CPT-07.18).
 
-use comptoir_journal::WriteFailure;
 use comptoir_journal::testing::IdsInOrder;
+use comptoir_journal::{ChangeAction, Entries, FieldChange, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::{BigInt, Name, Quantity, Ratio, RatioWireForm, Unit};
 use futures_util::future::join_all;
+use serde_json::json;
 
 use super::tried_in_a_unit;
-use super::{RecipesHarness, articles_of, example_id, in_a_unit, read, read_in_a_unit, recorder};
+use super::{
+    RecipesHarness, an_actor, articles_of, example_id, in_a_unit, read, read_in_a_unit, recorder,
+};
 use crate::testing::{ComponentBuilder, RecipeBuilder, StepBuilder, a_component, a_recipe, a_step};
 use crate::{
-    ArticleId, ComponentId, ListedRecipe, NamedRecipe, ReadRecipePorts, Recipe, RecipeAddition,
-    RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, StepId, read_expanded_recipe,
+    ArticleId, COMPONENT_OBJECT_KIND, ComponentId, ListedRecipe, NamedRecipe, ReadRecipePorts,
+    Recipe, RecipeAddition, RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, StepId,
+    point_components_at_article, read_expanded_recipe,
 };
 
 /// How many writes of one name the cases at the same time start.
@@ -1042,6 +1046,189 @@ pub async fn tells_the_recipes_that_use_an_article_each_once_in_the_order_of_the
     assert_eq!(using(example_id('a', 13, 9).into()).await, []);
 }
 
+/// Every field of each component of a recipe kept but its article, in the order of their
+/// positions: what pointing a component at another article keeps.
+fn every_field_but_the_article(recipe: Option<Recipe>) -> Vec<String> {
+    let recipe = recipe.unwrap_or_else(|| panic!("the recipe is kept"));
+    let components = recipe.components().iter();
+    components
+        .map(|c| {
+            format!(
+                "{} {:?} {:?} {:?} {:?} {:?} {:?} {} {}",
+                c.id(),
+                c.nested_recipe_id(),
+                c.quantity(),
+                c.note(),
+                c.loss(),
+                c.offer_id(),
+                c.variant_id(),
+                c.is_on_demand(),
+                c.position()
+            )
+        })
+        .collect()
+}
+
+/// The components of the recipes as a merge points them: those that name the article merged,
+/// pointed at the article kept in a unit that keeps it, or keeps nothing, with their entries.
+async fn pointed<H: RecipesHarness>(harness: &H, (from, to): (ArticleId, ArticleId), keeps: bool) {
+    let work = async |stores: &mut H::Stores, entries: &mut Entries| {
+        point_components_at_article(stores, entries, from, to).await?;
+        Ok(if keeps {
+            Outcome::Commit(())
+        } else {
+            Outcome::Undo(())
+        })
+    };
+    let unit = harness.unit().run(&an_actor(), work).await;
+    unit.unwrap_or_else(|e| panic!("the unit: {e}"));
+}
+
+/// CPT-15.10 AC1: points every component of the article merged at the article kept, the same
+/// article twice in one recipe included, every other field of each kept, its recipe, its
+/// quantity, its note, its loss, whether it is on demand and its position, an entry for each
+/// holding `articleId` alone; a component of another article and a nested recipe stay as they
+/// are; a unit that keeps nothing keeps no component pointed and no entry, and an article no
+/// component names points none.
+pub async fn points_the_components_of_an_article_at_another_every_other_field_kept_each_with_its_entry<
+    H: RecipesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let articles = articles_of(&harness, 90).await;
+    let kept = crate::Article {
+        id: example_id('a', 90, 3).into(),
+        name: "Farine exemple 90 bis".to_string(),
+        ..articles.flour.clone()
+    };
+    harness.keep_article(&kept).await;
+    let flour = articles.flour.id;
+    let tart = recipe(90, 1).build();
+    let shortbread = recipe(90, 2).named("Sablé exemple 90").build();
+    let lines = [
+        (
+            tart.id(),
+            component(90, 1, flour)
+                .measuring(grams(120))
+                .noted("tamisée")
+                .losing(Ratio::of(5, 1))
+                .build(),
+        ),
+        (
+            tart.id(),
+            component(90, 2, articles.egg.id)
+                .measuring(Quantity::of(2, Unit::Piece))
+                .at(2)
+                .build(),
+        ),
+        (tart.id(), component(90, 3, flour).at(3).build()),
+        (shortbread.id(), component(90, 4, flour).on_demand().build()),
+        (
+            shortbread.id(),
+            a_component()
+                .with_id(component_id(90, 5))
+                .nesting(tart.id())
+                .measuring(Quantity::of(1, Unit::Kilogram))
+                .at(2)
+                .build(),
+        ),
+    ];
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_recipe(&tart).await?;
+        stores.add_recipe(&shortbread).await?;
+        for (recipe_id, line) in &lines {
+            stores.add_component(*recipe_id, line).await?;
+        }
+        Ok(())
+    })
+    .await;
+    let before = (
+        find(&harness, tart.id()).await,
+        find(&harness, shortbread.id()).await,
+    );
+    let recorded_before = harness.recorded().await.len();
+
+    pointed(&harness, (flour, kept.id), false).await;
+    let after_nothing = (
+        find(&harness, tart.id()).await,
+        find(&harness, shortbread.id()).await,
+    );
+    assert_eq!(after_nothing, before);
+    assert_eq!(harness.recorded().await.len(), recorded_before);
+
+    pointed(&harness, (flour, kept.id), true).await;
+
+    let article_of = |recipe: Option<Recipe>| -> Vec<(ComponentId, Option<ArticleId>)> {
+        let recipe = recipe.unwrap_or_else(|| panic!("the recipe is kept"));
+        let components = recipe.components().iter();
+        components.map(|c| (c.id(), c.article_id())).collect()
+    };
+    let (tart_after, shortbread_after) = (
+        find(&harness, tart.id()).await,
+        find(&harness, shortbread.id()).await,
+    );
+    assert_eq!(
+        article_of(tart_after.clone()),
+        [
+            (component_id(90, 1), Some(kept.id)),
+            (component_id(90, 2), Some(articles.egg.id)),
+            (component_id(90, 3), Some(kept.id)),
+        ]
+    );
+    assert_eq!(
+        article_of(shortbread_after.clone()),
+        [
+            (component_id(90, 4), Some(kept.id)),
+            (component_id(90, 5), None)
+        ]
+    );
+    assert_eq!(
+        every_field_but_the_article(tart_after),
+        every_field_but_the_article(before.0)
+    );
+    assert_eq!(
+        every_field_but_the_article(shortbread_after),
+        every_field_but_the_article(before.1)
+    );
+
+    let pointed_from = FieldChange::changed(
+        "articleId",
+        json!(flour.to_string()),
+        json!(kept.id.to_string()),
+    );
+    let entries: Vec<(String, String, ChangeAction, Vec<FieldChange>)> = harness
+        .recorded()
+        .await
+        .into_iter()
+        .skip(recorded_before)
+        .map(|recorded| {
+            let entry = recorded.entry;
+            (
+                entry.object_kind().to_string(),
+                entry.object_id().to_string(),
+                entry.action(),
+                entry.fields().to_vec(),
+            )
+        })
+        .collect();
+    let entry = |number| {
+        (
+            COMPONENT_OBJECT_KIND.to_string(),
+            component_id(90, number).to_string(),
+            ChangeAction::Changed,
+            vec![pointed_from.clone()],
+        )
+    };
+    assert_eq!(entries, [entry(1), entry(3), entry(4)]);
+
+    let none = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores
+            .point_components_at_article(example_id('a', 90, 9).into(), kept.id)
+            .await
+    })
+    .await;
+    assert_eq!(none, []);
+}
+
 /// Finds no recipe by an identifier or a name no recipe has, outside a unit and through it.
 pub async fn finds_no_recipe_by_an_identifier_or_a_name_no_recipe_has<H: RecipesHarness>() {
     let harness = harness::<H>().await;
@@ -1072,6 +1259,7 @@ macro_rules! recipes_contract {
             removes_a_recipe_once_its_components_and_its_steps_are_removed_and_fails_for_one_not_kept,
             fails_the_unit_of_each_write_a_valid_input_never_makes_and_keeps_nothing_of_it,
             tells_the_recipes_that_use_an_article_each_once_in_the_order_of_their_names,
+            points_the_components_of_an_article_at_another_every_other_field_kept_each_with_its_entry,
             finds_no_recipe_by_an_identifier_or_a_name_no_recipe_has,
         );
     };

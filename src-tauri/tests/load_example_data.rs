@@ -8,7 +8,9 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use comptoir_example_data::{ExampleComponent, ExampleData, ExampleProduct, example_data};
+use comptoir_example_data::{
+    ExampleComponent, ExampleData, ExampleProduct, example_data, purchase_price_id,
+};
 use comptoir_journal::{Actor, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
@@ -39,6 +41,7 @@ use comptoir_recipes::{ComponentRead, StepContent, list_categories, read_recipe}
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::{Database, MIGRATIONS};
 use tempfile::TempDir;
+use uuid::Uuid;
 
 /// A migrated database and its station, as the application opens it: its row of `station` alone.
 async fn a_fresh_station() -> (TestDatabase, StationId) {
@@ -544,6 +547,92 @@ async fn cpt_14_9_ac2_an_empty_database_takes_the_data_of_m2_each_entry_naming_e
             "the {} {} has no entry naming the system example-data",
             row.table,
             row.id
+        );
+    }
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(database.recorded().await.len(), entries.len());
+    assert_eq!(database.database().held_data().await.expect("after"), held);
+}
+
+#[tokio::test]
+async fn cpt_15_5_ac2_an_empty_database_takes_the_three_earlier_prices_each_entry_naming_example_data_and_a_second_load_adds_nothing()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    let added: Vec<_> = (21..=23).map(purchase_price_id).collect();
+
+    let loaded = load_example_data(database.database(), station, &set).await;
+    let again = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    let (purchasing, _) = the_contexts(database.database(), station).await;
+    let ports = purchasing.ports().await;
+    let mut read = Vec::new();
+    for price in set
+        .purchase_prices
+        .iter()
+        .filter(|price| added.contains(&price.id))
+    {
+        let prices = ListPurchasePricesOfOfferPorts {
+            offers: ports.unit,
+            prices: ports.unit,
+            station_time: ports.station_time,
+        };
+        let held = list_purchase_prices_of_offer(prices, price.offer_id.into())
+            .await
+            .expect("the prices")
+            .expect("an offer kept");
+        read.extend(
+            held.prices
+                .iter()
+                .filter(|held| Uuid::from(held.id()) == price.id)
+                .map(|held| {
+                    format!(
+                        "{} of {} {} {:?}",
+                        held.id(),
+                        held.offer_id(),
+                        held.date(),
+                        held.amount()
+                    )
+                }),
+        );
+    }
+    let system = Actor::System {
+        name: "example-data".to_string(),
+    };
+    let entries = database.recorded().await;
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+
+    assert_eq!(
+        read,
+        set.purchase_prices
+            .iter()
+            .filter(|price| added.contains(&price.id))
+            .map(|price| format!(
+                "{} of {} {} {:?}",
+                price.id, price.offer_id, price.date, price.amount
+            ))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(read.len(), 3);
+    assert_eq!(
+        held.rows
+            .iter()
+            .filter(|row| row.table == "purchase_price")
+            .count(),
+        23
+    );
+    for id in &added {
+        assert!(
+            entries
+                .iter()
+                .any(|recorded| recorded.entry.object_id() == id.to_string()
+                    && recorded.entry.actor() == &system),
+            "the price {id} has no entry naming the system example-data"
         );
     }
     assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");

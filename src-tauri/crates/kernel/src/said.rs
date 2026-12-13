@@ -50,7 +50,33 @@ pub fn said_packaging_on(refused: &str, channels: &[&str]) -> String {
     said_with(refused, "it is packaging on", channels)
 }
 
+/// The message of a refusal that names the channels an article is sold on and those it packs a
+/// product on, after what is refused of it, `the article "Beurre exemple" cannot be merged`: where
+/// it is sold, then where it is packaging, each reason said as `said_sold_on` and
+/// `said_packaging_on` say it, and only when it has channels.
+pub fn said_sold_and_packaging_on(
+    refused: &str,
+    sold_on: &[&str],
+    packaging_on: &[&str],
+) -> String {
+    let reasons = [
+        ("it is sold on", sold_on),
+        ("it is packaging on", packaging_on),
+    ];
+    let said: Vec<String> = reasons
+        .iter()
+        .filter(|(_, channels)| !channels.is_empty())
+        .map(|(why, channels)| reason(why, channels))
+        .collect();
+    format!("{refused}: {}", said.join("; "))
+}
+
 fn said_with(refused: &str, why: &str, named: &[&str]) -> String {
+    format!("{refused}: {}", reason(why, named))
+}
+
+/// Why it is refused and what it names: three of them, then a count of the others.
+fn reason(why: &str, named: &[&str]) -> String {
     let first = named
         .iter()
         .take(MOST_USES_NAMED)
@@ -59,8 +85,8 @@ fn said_with(refused: &str, why: &str, named: &[&str]) -> String {
         .join(BETWEEN_USES);
     let others = named.len().saturating_sub(MOST_USES_NAMED);
     if others > 0 {
-        format!("{refused}: {why} {first} and {others} more")
+        format!("{why} {first} and {others} more")
     } else {
-        format!("{refused}: {why} {first}")
+        format!("{why} {first}")
     }
 }

@@ -7,6 +7,7 @@ pub mod channel_cost_cases;
 pub mod example_set;
 pub mod full_cost_cases;
 pub mod margin_cases;
+pub mod price_change_cases;
 
 use comptoir_kernel::{
     Amount, CalendarDay, Conversion, Duration, Quantity, Ratio, Unit, UnitPrice,
@@ -108,6 +109,8 @@ impl ArticleToCostBuilder {
             price,
             priced_on: None,
             variant_id: None,
+            is_preferred: false,
+            is_preferred_in_variant: false,
         });
         self
     }
@@ -131,6 +134,8 @@ impl ArticleToCostBuilder {
             price,
             priced_on: Some(day),
             variant_id: None,
+            is_preferred: false,
+            is_preferred_in_variant: false,
         });
         self
     }
@@ -167,6 +172,8 @@ impl ArticleToCostBuilder {
             price,
             priced_on: None,
             variant_id: Some(VariantId::from(variant)),
+            is_preferred: false,
+            is_preferred_in_variant: false,
         });
         self
     }

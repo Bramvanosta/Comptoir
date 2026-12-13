@@ -73,6 +73,7 @@ pub use application::move_category::{
 };
 pub use application::move_step::{MoveStepOutcome, MoveStepPorts, MoveStepRequest, move_step};
 pub use application::nestable_recipes::recipes_nestable_in;
+pub use application::point_components::point_components_at_article;
 pub use application::read_categories::{
     CategoryWithRecipes, ListRecipesByCategoryPorts, RecipesByCategory, list_categories,
     list_recipes_by_category,

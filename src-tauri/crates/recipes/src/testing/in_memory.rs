@@ -497,6 +497,25 @@ impl RecipeRepository for InMemoryRecipes {
         self.named_having(|component| component.variant_id() == Some(id))
     }
 
+    /// The stores in memory ask no article of a component: no article `to` is refused here.
+    async fn point_components_at_article(
+        &mut self,
+        from: ArticleId,
+        to: ArticleId,
+    ) -> Result<Vec<ComponentId>, InMemoryFailure> {
+        let mut pointed = Vec::new();
+        for (_, component) in &mut self.components {
+            if let ComponentContent::Ingredient { article_id } = &mut component.content
+                && *article_id == from
+            {
+                *article_id = to;
+                pointed.push(component.id);
+            }
+        }
+        pointed.sort_by_key(|id| uuid::Uuid::from(*id));
+        Ok(pointed)
+    }
+
     /// As the table: a name belongs to one recipe, then an identifier is never met twice.
     async fn steps_with_an_appliance_for_change(
         &mut self,

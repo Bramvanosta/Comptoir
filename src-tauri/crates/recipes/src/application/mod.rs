@@ -18,6 +18,7 @@ pub mod ingredient_ports;
 pub mod move_category;
 pub mod move_step;
 pub mod nestable_recipes;
+pub mod point_components;
 pub mod read_categories;
 pub mod read_recipes;
 pub mod recipe_ports;

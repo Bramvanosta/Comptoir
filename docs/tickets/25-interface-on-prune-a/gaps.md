@@ -851,3 +851,160 @@ The mockup of the popover of an icon is the pane "Après" of the section "Icône
 - Followed: The emoji picker of macOS answers a search in one list without its groups.
 - Mockup: artifact "Comptoir, popovers à la manière de macOS", section "Icône de la recette", pane "Après"
 - Built: evidence/rc6/recipe-editing-icon-groups-light-1280.png
+
+## CPT-15.3, the supplier report
+
+The mockup and the screenshot are those of epic 15, under `../15-supplier-report/`.
+
+### G-15.3-1
+- Ticket: CPT-15.3
+- Gap: The row of the butter under "Moins cher ailleurs" has no "Comparer les offres", which the mockup draws at its end.
+- Followed: The button opens the comparison of the offers, which CPT-15.1 builds and adds to the row; a button that opens nothing is not drawn until then.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-2
+- Ticket: CPT-15.3
+- Gap: The mockup draws the row of Laiterie exemple selected; no row of the suppliers is selected, and a row opens nothing.
+- Followed: A row opens its supplier's page, which CPT-15.12 builds; the row is selected then, as the page it opens. Closed by CPT-15.12: a row opens its supplier's page, and back returns to the report on the same day with that supplier's row selected; a report opened from the sidebar has no row selected, since no supplier was opened from it.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-3
+- Ticket: CPT-15.3
+- Gap: "Chercher un article" is 220 wide where the mockup gives it 200, so "Depuis" starts about 20 points further left.
+- Followed: The width of Prune A's `SearchField` in every toolbar but that of Recettes (232); no third width for one screen.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-4
+- Ticket: CPT-15.3
+- Gap: The figures and the order are the core's on the example data, where the mockup draws its own: "16 offres retenues" for 14, "4 prix changés" for 8, Emballages exemple second with 3 offers retained, Grossiste exemple at 6, 1, 1, Laiterie exemple at 2, aucune, 1 and "le 17 nov.", the sucre semoule with "11, dont 1 sous l'objectif" in the bad tone; no pistache émondée, crème liquide, lait entier nor framboise surgelée changed.
+- Followed: The interface shows what the core computes and words; the ticket compares the frame, the butter's rows and the order.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+### G-15.3-5
+- Ticket: CPT-15.3
+- Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate (epic 16), the spacing of Prune A's tokens.
+- Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
+
+## CPT-15.12, one supplier in the report
+
+### G-15.12-1
+- Ticket: CPT-15.12
+- Gap: The price of a pack reads "retenue, plaque de 1 kg à 9,40 €" where the mockup writes "retenue, 9,40 € la plaque": the gender of a pack is not known (G-25.20-3), as the core writes it (CPT-15.8).
+- Followed: Without the article, as the core writes it and as the prices of an article say it.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-2
+- Ticket: CPT-15.12
+- Gap: The packs of Emballages exemple read "Lot de 100 pièces" and "retenue, lot de 100 pièces à 28,00 €", the wording of the offers the core writes, where the mockup shortens them to "Lot de 100" and "retenue, 28,00 € le lot".
+- Followed: The wording of the offers, which the core writes alike everywhere.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-prices-unchanged-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-prices-unchanged-light-1280.png
+
+### G-15.12-3
+- Ticket: CPT-15.12
+- Gap: The figures are the core's on the example data, where the mockup draws its own: Laiterie exemple has two offers (the butter and the milk, "2 offres retenues"), no crème liquide, the milk "1,00 € / l" "depuis le 17 nov." "inchangé" with 4 recipes, so one curve; Emballages exemple has three ("3 offres retenues"), the sachet kraft beside, the gobelet "Lot de 100 pièces" at 0,12 € "depuis le 3 nov.", each with 0 recipes.
+- Followed: The interface shows what the core computes and words; the evidence compares the frame and the butter.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-4
+- Ticket: CPT-15.12
+- Gap: The butter's curve labels "min 8,95 €" and "9,40 € max", leaves 9,10 € unlabelled and marks "oct. 2026" and "nov." on its axis, where the mockup labels each of its three prices without "min" nor "max" and marks the days of the prices ("4 sept.", "2 oct.", "12 nov.").
+- Followed: The curve of the inspector of an article, as Bram decided it on 2026-12-05 ("The price history in the inspector of an article"): only the current price, the lowest and the highest carry an amount, the axis marks four days at most.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.12-5
+- Ticket: CPT-15.12
+- Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
+- Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
+
+### G-15.1-1
+- Ticket: CPT-15.1
+- Gap: The detail of an offer reads "plaque de 1 kg à 9,40 €" and "carton de 10 kg à 89,00 €" where the mockup writes "9,40 € la plaque" and "89,00 € le carton": the gender of a pack is not known (G-25.20-3), as the core writes it (CPT-15.9).
+- Followed: Without the article, as the core writes it and as G-15.12-1 follows.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-2
+- Ticket: CPT-15.1
+- Gap: The figures are the core's on the example data, where the mockup draws its own: the carton's price dates from 20 October, not 3 November; "Si tu retiens Grossiste exemple" lists the cookie and the financier "Pas vendue ici" (they are not sold on Salon de thé in the set), the Paris-brest at 31,7 % in the bad tone and no flan vanille; the bases cost 12,48 € and 19,86 € per kg; Articles counts 17 articles, 1 without a price.
+- Followed: The interface shows what the core computes and words; the evidence compares the frame, the offers and the figure of the inspector.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-3
+- Ticket: CPT-15.1
+- Gap: "Son prix" draws no curve for the carton and has no meta "depuis septembre": in the example data the carton has one price, from 20 October 2026, and one that waits for 1 December, where the mockup draws two (9,20 € on 4 September, 8,90 € on 3 November).
+- Followed: How a price shows, as Bram decided it on 2026-12-05: one price, "Prix inchangé depuis le …" and the price waiting under it; the compact chart from three prices (the plaque's). The day the prices start is said in each line, so no meta.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+### G-15.1-4
+- Ticket: CPT-15.1
+- Gap: Under the butter's offers, "Ajouter une offre", "Comparer les offres" and "Ajouter une variante" wrap on two lines, where the mockup shows the first two alone on one line; the inspector also keeps the curve and the form of a new price of CPT-06.8 above the offers, and the offers read "Grossiste exemple", "Carton de 10 kg à 89,00 €" and "0,50 € de moins par kg (5,3 %)" as CPT-15.9 words them.
+- Followed: "Ajouter une variante" stays, as the acceptance of 0.1.0-rc.5 added it, so the actions wrap; the screenshot shows the inspector scrolled to its offers.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-compare-button-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-compare-button-light-1280.png
+
+### G-15.1-5
+- Ticket: CPT-15.1
+- Gap: The sidebar shows no status card and no pill "3" on Activité.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
+
+## CPT-15.2, what a price's last change did
+
+### G-15.2-1
+- Ticket: CPT-15.2
+- Gap: The entremets, whose cost is incomplete, reads "au moins, par pièce" in its detail where the mockup and AC4 write "au moins, par entremets": the cost per unit of a recipe yielding pieces with a noun says "pièce", and whether it should say the noun is open in `docs/questions.md`.
+- Followed: The detail the core writes, as every cost per unit says it today; the comma of the mockup is taken.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-2
+- Ticket: CPT-15.2
+- Gap: The figures are the core's on the example data, where the mockup draws its own on the crème liquide 35 %, which the set does not have: the butter changes "6 recettes", four pieces then two bases ("Pâte sucrée" and "Crème citron", "par kg"), the tart and the cookie at the same cost before and after; its callout holds four sentences, on Salon de thé and on the set's other channels, Commande and Marché, where the mockup holds one, "sur le salon de thé" where the core names the channel "Salon de thé".
+- Followed: The interface shows what the core computes and words (the sentences on every channel, decided on 2026-12-07); the evidence compares the section on the butter.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-3
+- Ticket: CPT-15.2
+- Gap: Above the section, the inspector keeps the form of a new price of CPT-06.8 under the curve, where the mockup has the chart alone; Articles counts 17 articles, 1 without a price.
+- Followed: "Prix de l'offre retenue" as Bram decided it on 2026-12-05, which the ticket keeps; the screenshot shows the inspector scrolled to the section.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+### G-15.2-4
+- Ticket: CPT-15.2
+- Gap: The sidebar shows no status card and no pill "3" on Activité.
+- Followed: As G-15.3-5 follows.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
+
+## CPT-15.15, the journeys of the supplier report
+
+### G-15.15-1
+- Ticket: CPT-15.15
+- Gap: On the example data the venue has no name: the sidebar shows no "Pâtisserie exemple" under "Comptoir" on the screens the journeys cross.
+- Followed: As G-14.10-1 follows: the loader of the example data writes the settings of the venue but not the set's name.
+- Mockup: ../15-supplier-report/assets/15.15/mockup-supplier-report-default-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/supplier-report-journey-light-1280.png
+
+### G-15.15-2
+- Ticket: CPT-15.15
+- Gap: In the application at 1280, the comparison of the butter's offers cuts Grossiste exemple's "Livraison le mardi et le vendredi" with an ellipsis, where the mockup writes it whole: the column "Offre" takes the width of "carton de 10 kg à 89,00 €", longer than the mockup's "89,00 € le carton" (G-15.1-1), and the fonts of macOS are wider than those of the container of the component tests.
+- Followed: The day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name of a table is the column that gives up its width, its subtitle cut with the ellipsis Prune A's row text has, rather than the day breaking before its month or the table growing past its column. The shorter detail of a pack waits for its gender (G-25.20-3).
+- Mockup: ../15-supplier-report/assets/15.15/mockup-article-offers-compared-light-1280.png
+- Built: ../15-supplier-report/evidence/15.15/article-offers-compared-journey-light-1280.png

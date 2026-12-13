@@ -95,8 +95,12 @@ import {
   type ShownMargin,
   type ShownOffers,
   type ShownPurchasePrices,
+  type ShownOfferComparison,
+  type ShownPriceChange,
+  type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownSale,
+  type ShownSupplierReport,
   type ShownSuppliers,
   type ShownTimeZone,
   type ShownVenue,
@@ -178,6 +182,13 @@ const KINDS_OF_THE_CORE = {
   unknown_offer: "unknown_offer",
   offer_in_use: "offer_in_use",
   offer_is_preferred: "offer_is_preferred",
+  same_article: "same_article",
+  preferred_offer_with_others: "preferred_offer_with_others",
+  pack_does_not_convert: "pack_does_not_convert",
+  offer_pinned: "offer_pinned",
+  articles_of_different_types: "articles_of_different_types",
+  article_with_variants: "article_with_variants",
+  article_on_a_channel: "article_on_a_channel",
   unknown_variant: "unknown_variant",
   variant_name_already_used: "variant_name_already_used",
   article_has_variants: "article_has_variants",
@@ -206,6 +217,7 @@ const KINDS_OF_THE_CORE = {
   preference_not_kept: "preference_not_kept",
   system_refused: "system_refused",
   no_venue: "no_venue",
+  report_day_after_today: "report_day_after_today",
   fixed_charge_name_already_used: "fixed_charge_name_already_used",
   unknown_fixed_charge: "unknown_fixed_charge",
   unknown_fixed_charge_amount: "unknown_fixed_charge_amount",
@@ -391,6 +403,37 @@ export const desktopApi = {
   deleteArticle: (id: string): Promise<null> => answered(() => commands.deleteArticle(id)),
   /** Every supplier, in the order of French, each with the number of its offers. */
   listSuppliers: (): Promise<ShownSuppliers> => answered(() => commands.listSuppliers()),
+  /**
+   * The supplier report since a day (`null` for the day the core reads it since when none is
+   * asked), its articles kept by the search: every figure, day and sentence written by the core.
+   */
+  readSupplierReport: (since: string | null, search: string): Promise<ShownSupplierReport> =>
+    answered(() => commands.readSupplierReport(since, search)),
+  /**
+   * The purchases of one supplier since a day (`null` for the day the core reads it since when
+   * none is asked): every figure, day, curve and sentence written by the core.
+   */
+  readPurchasesOfSupplier: (
+    supplierId: string,
+    since: string | null,
+  ): Promise<ShownPurchasesOfSupplier> =>
+    answered(() => commands.readPurchasesOfSupplier(supplierId, since)),
+  /**
+   * The offers of an article compared with its preferred one, the offer given selected, or else
+   * the cheapest that is not the preferred one (`null`): every figure, day and sentence written by
+   * the core, with what making the offer selected preferred would change (CPT-15.1).
+   */
+  compareOffersOfArticle: (
+    articleId: string,
+    offerId: string | null,
+  ): Promise<ShownOfferComparison> =>
+    answered(() => commands.compareOffersOfArticle(articleId, offerId)),
+  /**
+   * What the last change of the price of an article's preferred offer did, with the labour the
+   * station keeps, every word and figure written by the core; `null` without a change (CPT-15.2).
+   */
+  readLastPriceChangeOfArticle: (articleId: string): Promise<ShownPriceChange | null> =>
+    answered(() => commands.readLastPriceChangeOfArticle(articleId)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),

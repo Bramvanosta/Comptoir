@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-last-price-change-of-article"
+description = "Enables the read_last_price_change_of_article command without any pre-configured scope."
+commands.allow = ["read_last_price_change_of_article"]
+
+[[permission]]
+identifier = "deny-read-last-price-change-of-article"
+description = "Denies the read_last_price_change_of_article command without any pre-configured scope."
+commands.deny = ["read_last_price_change_of_article"]

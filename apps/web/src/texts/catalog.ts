@@ -885,6 +885,80 @@ export const catalog = {
     tabs: {
       articles: "Articles",
       suppliers: "Fournisseurs",
+      report: "Rapport",
+    },
+    // The supplier report (CPT-15.3): every figure, day and sentence is the core's, but for the
+    // titles of the screen, its sections and its columns.
+    report: {
+      title: "Rapport fournisseur",
+      since: "Depuis",
+      sinceNamed: "Depuis {{day}}",
+      search: "Chercher un article",
+      loadFailed: "Le rapport n'a pas pu être chargé.",
+      bought: {
+        title: "Ce qui s'achète chez chaque fournisseur",
+        supplier: "Fournisseur",
+        preferredOffers: "Offres retenues",
+        otherOffers: "Autres offres",
+        changedPrices: "Prix changés",
+        latestPrice: "Dernier prix",
+      },
+      cheaperElsewhere: "Moins cher ailleurs",
+      // The button of an article cheaper elsewhere, which opens the comparison of its offers.
+      compare: "Comparer les offres",
+      compareNamed: "Comparer les offres de {{name}}",
+      changed: {
+        title: "Prix changés",
+        article: "Article",
+        supplier: "Fournisseur",
+        price: "Prix",
+        change: "Écart",
+        recipes: "Recettes",
+      },
+      // The page of one supplier in the report (CPT-15.12).
+      supplier: {
+        loadFailed: "Les achats de ce fournisseur n'ont pas pu être chargés.",
+        untitled: "Un fournisseur",
+        change: "Modifier",
+        bought: {
+          title: "Ce qui s'achète ici",
+          article: "Article",
+          offer: "Offre",
+          price: "Prix",
+          since: "Depuis {{day}}",
+          recipes: "Recettes",
+        },
+        evolution: {
+          title: "Évolution des prix",
+          meta: "depuis {{day}}",
+        },
+      },
+    },
+    // The comparison of the offers of an article (CPT-15.1).
+    comparison: {
+      untitled: "Un article",
+      loadFailed: "La comparaison des offres n'a pas pu être chargée.",
+      addOffer: "Ajouter une offre",
+      offers: {
+        title: "Offres",
+        supplier: "Fournisseur",
+        offer: "Offre",
+        price: "Prix",
+        difference: "Écart",
+      },
+      // The columns of the recipes it changes: the rate on the channel shown, or on none.
+      recipes: {
+        recipe: "Recette",
+        cost: "Coût",
+        onNoChannel: "Marge",
+      },
+      inspector: "Offre choisie",
+      ifChosen: "En la retenant",
+      choose: "Retenir cette offre",
+      choosing: "Choix en cours…",
+      price: "Son prix",
+      chart: "Les prix de cette offre dans le temps",
+      pricesFailed: "Les prix de l'offre n'ont pas pu être chargés.",
     },
     suppliers: {
       title: "Fournisseurs",
@@ -1092,6 +1166,8 @@ export const catalog = {
       conversionsSaved: "Les conversions de l'article sont enregistrées.",
       cancel: "Annuler",
       addOffer: "Ajouter une offre",
+      // Opens the comparison of the offers of an article with two offers or more (CPT-15.1).
+      compareOffers: "Comparer les offres",
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
       newOffer: "Nouvelle offre",
@@ -1302,6 +1378,11 @@ export const catalog = {
         none: "Aucune recette ne l'utilise.",
         loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
         noCategory: "Sans catégorie",
+      },
+      // What the last change of the price of the preferred offer did (CPT-15.2): the core writes
+      // the rest.
+      priceChange: {
+        loadFailed: "Ce que le dernier changement de prix a fait n'a pas pu être chargé.",
       },
     },
   },

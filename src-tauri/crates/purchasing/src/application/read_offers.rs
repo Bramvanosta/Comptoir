@@ -6,6 +6,7 @@ use super::offer_ports::{OfferOfArticle, OfferReading, in_the_order_shown};
 use super::read_unit_prices::as_the_variant_of;
 use crate::domain::article::ArticleId;
 use crate::domain::offer::Offer;
+use crate::domain::offer_comparison::can_be_compared;
 use crate::domain::offer_price::{ArticleUnitPrice, unit_price_of};
 use crate::domain::purchase_price::PurchasePrice;
 use crate::domain::variant::{Variant, in_the_order_shown as variants_in_the_order_shown};
@@ -59,6 +60,9 @@ pub struct OffersAndVariants {
     /// The variants in the order they are shown: the variant for the article first, then by
     /// name in the order of French; none for an article without variants.
     pub variants: Vec<ListedVariant>,
+    /// Whether its offers can be compared: the comparison of its offers opens on two offers or
+    /// more, of one variant or of an article without variants (`can_be_compared`).
+    pub can_be_compared: bool,
 }
 
 /// The offers of an article, each with the name of its supplier, its current price today at the
@@ -139,5 +143,15 @@ where
             }
         })
         .collect();
-    Ok(Ok(OffersAndVariants { offers, variants }))
+    let can_be_compared = can_be_compared(
+        &offers
+            .iter()
+            .map(|listed| &listed.offer)
+            .collect::<Vec<_>>(),
+    );
+    Ok(Ok(OffersAndVariants {
+        offers,
+        variants,
+        can_be_compared,
+    }))
 }

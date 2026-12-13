@@ -48,6 +48,10 @@ use comptoir_purchasing::{
     SupplierChange, add_offer, add_purchase_price, change_article, change_supplier, create_article,
     create_supplier, create_variants,
 };
+use comptoir_purchasing::{
+    MergeArticlesPorts, MergeArticlesRequest, MoveOfferPorts, MoveOfferRequest, merge_articles,
+    move_offer,
+};
 use comptoir_recipes::testing::{
     InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes,
 };
@@ -847,5 +851,126 @@ fn cpt_13_8_ac3_names_a_channel_by_its_name_a_sale_by_its_channel_and_its_produc
             the_lemonade,
             named("article", cup.id(), "Gobelet exemple"),
         ]]
+    );
+}
+
+/// CPT-15.11 AC1 and AC3: an offer moved is named by the article it goes to, its supplier and the
+/// article it left; merged back, by the article kept, its supplier and the article merged, whose
+/// deletion is named by its name.
+#[test]
+fn cpt_15_11_names_an_offer_moved_by_the_article_it_went_to_and_the_one_it_left_and_the_article_merged_by_its_name()
+ {
+    let c = contexts();
+    let article = |name: &str| {
+        done(at_once(create_article(
+            CreateArticlePorts {
+                articles: &c.purchasing,
+                writes: &c.purchasing,
+                ids: c.ids(),
+            },
+            CreateArticleRequest {
+                name: name.to_string(),
+                article_type: ArticleType::Ingredient,
+                unit: Unit::Gram,
+                piece_weight: None,
+                litre_weight: None,
+                icon: None,
+                actor: person(),
+            },
+        )))
+        .id()
+    };
+    let supplier = |name: &str| {
+        done(at_once(create_supplier(
+            CreateSupplierPorts {
+                suppliers: &c.purchasing,
+                writes: &c.purchasing,
+                ids: c.ids(),
+            },
+            CreateSupplierRequest {
+                name: name.to_string(),
+                note: None,
+                actor: person(),
+            },
+        )))
+        .id()
+    };
+    let offer = |article_id, supplier_id| {
+        done(at_once(add_offer(
+            AddOfferPorts {
+                writes: &c.purchasing,
+                ids: c.ids(),
+            },
+            AddOfferRequest {
+                article_id,
+                supplier_id,
+                pack_size: Quantity::of(10, Unit::Kilogram),
+                pack_name: None,
+                actor: person(),
+                details: OfferDetails::default(),
+                variant_id: None,
+            },
+        )))
+        .offer
+        .id()
+    };
+    let butter_82 = article("Beurre doux 82 % exemple");
+    let butter = article("Beurre doux exemple");
+    let dairy = supplier("Laiterie exemple");
+    let wholesaler = supplier("Grossiste exemple");
+    offer(butter_82, dairy);
+    let carton = offer(butter_82, wholesaler);
+    let uses = InMemoryArticleUses::default();
+    done(at_once(move_offer(
+        MoveOfferPorts {
+            writes: &c.purchasing,
+            pins: &uses,
+        },
+        MoveOfferRequest {
+            offer_id: carton,
+            article_id: butter,
+            variant_id: None,
+            actor: person(),
+        },
+    )));
+    done(at_once(merge_articles(
+        MergeArticlesPorts {
+            writes: &c.purchasing,
+            uses: &uses,
+            sales: &InMemoryArticleSales::default(),
+        },
+        MergeArticlesRequest {
+            kept_article_id: butter_82,
+            merged_article_id: butter,
+            preferred_offer_id: None,
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    let butter_82_named = named("article", butter_82, "Beurre doux 82 % exemple");
+    let butter_named = named("article", butter, "Beurre doux exemple");
+    let wholesaler = named("supplier", wholesaler, "Grossiste exemple");
+    assert_eq!(
+        [names_of(&page, carton), names_of(&page, butter)],
+        [
+            // Merged back, then moved, then added.
+            vec![
+                vec![
+                    butter_82_named.clone(),
+                    wholesaler.clone(),
+                    butter_named.clone(),
+                ],
+                vec![
+                    butter_named.clone(),
+                    wholesaler.clone(),
+                    butter_82_named.clone(),
+                ],
+                vec![butter_82_named, wholesaler],
+            ],
+            // Deleted by the merge, then created.
+            vec![vec![butter_named.clone()], vec![butter_named]],
+        ]
     );
 }

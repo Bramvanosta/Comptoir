@@ -23,6 +23,8 @@ mod journal;
 mod journal_said;
 mod kwh_price;
 mod menus;
+mod moves;
+mod offer_comparison;
 mod offers;
 mod old_prices;
 mod photo_reading;
@@ -41,6 +43,7 @@ mod station_preferences;
 mod step_appliances;
 mod step_costs;
 mod steps;
+mod supplier_report;
 mod suppliers;
 mod unit_prices;
 mod updates;
@@ -106,6 +109,13 @@ pub use kwh_price::{
     remove_kwh_price_inner, set_kwh_price_inner,
 };
 pub use menus::{enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner};
+pub use moves::{
+    ArticleMergeAsked, OfferMoveAsked, merge_articles_inner, move_offer_inner,
+    preview_article_merge_inner, preview_offer_move_inner,
+};
+pub use offer_comparison::{
+    compare_offers_of_article_inner, read_last_price_change_of_article_inner,
+};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
@@ -162,6 +172,7 @@ pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
 };
+pub use supplier_report::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 pub use suppliers::{
     change_supplier_inner, create_supplier_inner, delete_supplier_inner,
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
@@ -339,6 +350,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             products_to_sell::tauri_commands::read_products_sold_on_channel,
             recipe_channels::tauri_commands::read_channels_of_recipe,
             recipe_channels::tauri_commands::read_margin_of_a_sale,
+            supplier_report::tauri_commands::read_supplier_report,
+            supplier_report::tauri_commands::read_purchases_of_supplier,
+            offer_comparison::tauri_commands::compare_offers_of_article,
+            offer_comparison::tauri_commands::read_last_price_change_of_article,
+            moves::tauri_commands::move_offer,
+            moves::tauri_commands::preview_offer_move,
+            moves::tauri_commands::preview_article_merge,
+            moves::tauri_commands::merge_articles,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

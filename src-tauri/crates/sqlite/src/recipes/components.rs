@@ -3,7 +3,8 @@
 
 use comptoir_kernel::{QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
-    Component, ComponentContent, ComponentDescription, ComponentHeldContent, ComponentId, RecipeId,
+    ArticleId, Component, ComponentContent, ComponentDescription, ComponentHeldContent,
+    ComponentId, RecipeId,
 };
 use sqlx::SqliteConnection;
 
@@ -201,6 +202,28 @@ pub(super) async fn replace(
     .execute(connection)
     .await?;
     kept_one(done.rows_affected(), recipe_id, component.id())
+}
+
+/// Writes the article of every component that names `from`, and nothing else of it: the
+/// components written, in the order of their identifiers.
+pub(super) async fn point_at_article(
+    connection: &mut SqliteConnection,
+    from: ArticleId,
+    to: ArticleId,
+) -> Result<Vec<ComponentId>, sqlx::Error> {
+    let written: Vec<String> = sqlx::query_scalar(
+        "UPDATE recipe_component SET article_id = ? WHERE article_id = ? RETURNING id",
+    )
+    .bind(to.to_string())
+    .bind(from.to_string())
+    .fetch_all(connection)
+    .await?;
+    let mut ids = written
+        .iter()
+        .map(|id| id_of("recipe_component", id))
+        .collect::<Result<Vec<_>, _>>()?;
+    ids.sort();
+    Ok(ids.into_iter().map(ComponentId::from).collect())
 }
 
 /// Removes the component alone: no other moves.

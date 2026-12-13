@@ -4,6 +4,9 @@ import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
+import { OfferComparisonScreen } from "../purchasing/offer-comparison-screen.tsx";
+import { SupplierReportOfASupplierScreen } from "../purchasing/supplier-report-of-a-supplier-screen.tsx";
+import { SupplierReportScreen } from "../purchasing/supplier-report-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
@@ -42,7 +45,23 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   // element, so that choosing a row keeps it.
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
+  // The offers of one article compared, its content and the inspector of the offer selected.
+  {
+    path: Path.OfferComparison,
+    area: Area.Purchasing,
+    isSplit: true,
+    element: <OfferComparisonScreen />,
+  },
+  // Fournisseurs, and Fournisseurs with the supplier its address names selected.
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
+  { path: Path.Supplier, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
+  // The supplier report and the page of one of its suppliers, each its content alone.
+  { path: Path.SupplierReport, area: Area.Purchasing, element: <SupplierReportScreen /> },
+  {
+    path: Path.SupplierReportOfASupplier,
+    area: Area.Purchasing,
+    element: <SupplierReportOfASupplierScreen />,
+  },
   // The entries of Rentabilité: Canaux, its content alone; Établissement and Appareils, each its
   // content and its inspector.
   { path: Path.Channels, area: Area.Profitability, element: <ChannelsScreen /> },
