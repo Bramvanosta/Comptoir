@@ -8,17 +8,22 @@
 mod support;
 
 use comptoir_journal::testing::InMemoryFailure;
-use comptoir_journal::{ActorKind, ChangeAction, Entries, FieldChange, RecordedEntry, Source};
+use comptoir_journal::{
+    Actor, ActorKind, ChangeAction, Entries, FieldChange, RecordedEntry, Source, WriteId,
+};
 use comptoir_lib::commands::{
     DraftCreationPorts, create_appliance_inner, create_recipe_from_draft_inner,
     link_name_to_appliance_inner, list_appliances_inner, rename_appliance_inner,
 };
 use comptoir_lib::recipes::IngredientsOfPurchasing;
+use comptoir_lib::undo::{UndoWriteRequest, undo_write};
 use comptoir_lib::venue::StepsNamingAnAppliance;
 use comptoir_profitability::Appliance;
 use comptoir_profitability::testing::InMemoryVenueSettings;
 use serde_json::{Value, json};
-use support::{FIRST_OF_DECEMBER, RecipesAndVenueOnSqlite, VenueInMemory, arguments, json_of};
+use support::{
+    FIRST_OF_DECEMBER, RecipesAndVenueOnSqlite, VenueInMemory, arguments, id_of, json_of,
+};
 use uuid::Uuid;
 
 const FOUR_VENTILE: &str = "Four ventil\u{E9}";
@@ -381,5 +386,88 @@ async fn cpt_11_11_ac3_a_draft_creates_its_steps_on_the_appliance_chosen_or_crea
             (json!(FOUR_A_SOLE), json!(deck.to_string())),
             (json!("Four \u{E0} bois"), Value::Null),
         ]
+    );
+}
+
+/// The latest write of the journal of the station.
+async fn latest_write(station: &RecipesAndVenueOnSqlite) -> WriteId {
+    let id: String = sqlx::query_scalar(
+        "SELECT write_id FROM change_entry ORDER BY recording_number DESC LIMIT 1",
+    )
+    .fetch_one(station.on.database.pool())
+    .await
+    .expect("a write");
+    WriteId::new(id_of(&id))
+}
+
+/// Whether the venue has the appliance.
+async fn holds_the_appliance(station: &RecipesAndVenueOnSqlite, id: Uuid) -> bool {
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM appliance WHERE id = ?")
+        .bind(id.to_string())
+        .fetch_one(station.on.database.pool())
+        .await
+        .expect("a count");
+    count == 1
+}
+
+/// CPT-16.18: an appliance created with the steps of its name is one write across Profitability
+/// and Recipes; undone, the steps hold their name again without an appliance and the appliance is
+/// gone; the undo of that undo brings the appliance back under its identifier, the steps on it.
+#[tokio::test]
+async fn cpt_16_18_an_appliance_created_with_the_steps_of_its_name_undone_then_its_undo_undone() {
+    let station = RecipesAndVenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let tart = station.recipe("Tartelette exemple").await;
+    let choux = station.recipe("Choux exemple").await;
+    station
+        .step(tart, baking("Cuire les fonds.", "four ventil\u{E9}", 25))
+        .await;
+    station
+        .step(tart, baking("Cuire la garniture.", FOUR_A_SOLE, 35))
+        .await;
+    station
+        .step(choux, baking("Cuire les choux.", "FOUR VENTILE", 30))
+        .await;
+    let named = (
+        appliances_read(&station, tart).await,
+        appliances_read(&station, choux).await,
+    );
+    let oven = station.appliance(FOUR_VENTILE, "6 kW", "60 %").await;
+    let linked = (
+        appliances_read(&station, tart).await,
+        appliances_read(&station, choux).await,
+    );
+    assert_ne!(linked, named);
+    let undo = |write| {
+        let request = UndoWriteRequest {
+            write,
+            actor: Actor::Person,
+        };
+        undo_write(station.recipes.ports().unit, request)
+    };
+
+    let created = latest_write(&station).await;
+    let undone = undo(created).await.expect("the unit");
+
+    assert_eq!(undone.map_err(|refusal| refusal.outcome), Ok(()));
+    assert!(!holds_the_appliance(&station, oven).await);
+    assert_eq!(
+        (
+            appliances_read(&station, tart).await,
+            appliances_read(&station, choux).await,
+        ),
+        named
+    );
+
+    let its_undo = latest_write(&station).await;
+    let redone = undo(its_undo).await.expect("the unit");
+
+    assert_eq!(redone.map_err(|refusal| refusal.outcome), Ok(()));
+    assert!(holds_the_appliance(&station, oven).await);
+    assert_eq!(
+        (
+            appliances_read(&station, tart).await,
+            appliances_read(&station, choux).await,
+        ),
+        linked
     );
 }
