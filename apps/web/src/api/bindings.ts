@@ -1662,13 +1662,17 @@ export type JournalNamesShown = {
 
 /**
  *  Which page of the journal is asked: the entries of one actor when `actor` is given, after the
- *  page whose `next` is given as `after`. Both are opaque: given back as a page gave them.
+ *  page whose `next` is given as `after`, both opaque, given back as a page gave them; and only the
+ *  writes one of whose objects is named, at its entry, by a name that holds `search`, whatever its
+ *  accents, its ligatures and its case, when it is given and holds more than spaces.
  */
 export type JournalQuery = {
 	/**  The key of an actor, as a change or the actors give it in `actor.key`. */
 	actor?: string,
 	/**  The mark of the next page, as a page gives it in `next`. */
 	after?: string,
+	/**  The text searched in the names the journal held, as a person types it. */
+	search?: string,
 };
 
 /**

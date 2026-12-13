@@ -1,7 +1,7 @@
-use comptoir_kernel::{CalendarDay, StationTime, TimeAtTheStation};
+use comptoir_kernel::{CalendarDay, StationTime, TimeAtTheStation, folded_for_a_search};
 
 use super::journal_reading::{ActorWithItsWrites, ChangeJournalReading, WritesAsked};
-use super::names_of_objects::names_at_their_entries;
+use super::names_of_objects::{NamesOfTheJournal, names_at_their_entries};
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeEntry, RecordedEntry};
 use crate::domain::object_naming::{ObjectName, ObjectNamings};
@@ -25,6 +25,10 @@ pub struct ListChangesRequest {
     pub actor: Option<ActorKey>,
     /// The writes after this mark, which a page gave as its `next`; the first page without one.
     pub after: Option<i64>,
+    /// Only the writes one of whose objects is named, at its entry, by a name that holds this
+    /// text, whatever its accents, its ligatures and its case, when given; a text of spaces alone
+    /// searches nothing.
+    pub search: Option<String>,
 }
 
 /// An entry of a write, with the names its object had then.
@@ -80,10 +84,33 @@ pub struct ChangesPage {
 /// by kind and its entries. A bounded number of reads whatever the number of entries: one of the
 /// page and one per level of names (see `names_at_their_entries`). After a mark, the read of the
 /// page starts at the entry of the mark, which tells the day the page follows and is not listed.
+///
+/// With a search, only the writes one of whose entries names an object by a name, as the journal
+/// held it at the entry, that holds the text searched: the names of every entry are read first,
+/// in one read (`NamesOfTheJournal`), then the page of the writes that hold an entry found, named
+/// from that read; two reads whatever the journal holds.
 pub async fn list_changes<J: ChangeJournalReading>(
     ports: ListChangesPorts<'_, J>,
     request: ListChangesRequest,
 ) -> Result<ChangesPage, J::Error> {
+    let search = request
+        .search
+        .as_deref()
+        .filter(|search| !folded_for_a_search(search).is_empty());
+    let names = match search {
+        Some(search) => {
+            let names = NamesOfTheJournal::read(ports.journal, ports.namings).await?;
+            let mut found = names.entries_named_with(search);
+            // The entry of the mark is read as the write the page follows, whatever it names.
+            if let Some(mark) = request.after
+                && let Err(at) = found.binary_search(&mark)
+            {
+                found.insert(at, mark);
+            }
+            Some((names, found))
+        }
+        None => None,
+    };
     let today = ports.station_time.today();
     // The entry of the mark is read too, as a write of its own: the entries before the next
     // recording number, the mark being the first entry of its write.
@@ -94,6 +121,7 @@ pub async fn list_changes<J: ChangeJournalReading>(
             count: CHANGES_PER_PAGE + 1 + usize::from(from_the_mark.is_some()),
             before: from_the_mark.or(request.after),
             actor: request.actor.as_ref(),
+            holding: names.as_ref().map(|(_, found)| found.as_slice()),
         })
         .await?;
     let followed = match read.first() {
@@ -116,9 +144,11 @@ pub async fn list_changes<J: ChangeJournalReading>(
         .iter()
         .flat_map(|write| write.entries().iter().cloned())
         .collect();
-    let mut names = names_at_their_entries(ports.journal, ports.namings, &entries)
-        .await?
-        .into_iter();
+    let mut names = match names {
+        Some((names, _)) => names.names_at_their_entries(&entries),
+        None => names_at_their_entries(ports.journal, ports.namings, &entries).await?,
+    }
+    .into_iter();
     let next = more
         .then(|| read.last().map(|last| last.entries()[0].recording_number))
         .flatten();

@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
+use comptoir_kernel::folded_for_a_search;
 use serde_json::Value;
 
-use super::journal_reading::{ChangeJournalReading, ValueAsked};
+use super::journal_reading::{ChangeJournalReading, EntryNamingValues, NamingField, ValueAsked};
 use crate::domain::change_entry::RecordedEntry;
 use crate::domain::object_naming::{ObjectName, ObjectNaming, ObjectNamings, Reference};
 
@@ -19,21 +20,65 @@ struct ObjectAt {
     at: i64,
 }
 
-/// The values the journal held, by the value asked, filled as they are read.
+/// Where the values that name objects are looked up: the value a field of an object had once the
+/// entry of a recording number was recorded, from the latest entry of the object up to it that
+/// holds the field.
+trait NamingValues {
+    fn value_at(&self, object: &ObjectAt, field: &str, at: i64) -> Option<&Value>;
+}
+
+fn value_of<'v>(
+    values: &'v impl NamingValues,
+    object: &ObjectAt,
+    field: &str,
+) -> Option<&'v Value> {
+    values.value_at(object, field, object.at)
+}
+
+/// The value of a field of an object just before its entry: in the entries recorded before it.
+fn value_before<'v>(
+    values: &'v impl NamingValues,
+    object: &ObjectAt,
+    field: &str,
+) -> Option<&'v Value> {
+    values.value_at(object, field, object.at - 1)
+}
+
+/// The values the journal held, by the value asked, filled as they are read level by level.
 #[derive(Default)]
 struct ValuesRead(HashMap<ValueAsked, Option<Value>>);
 
-impl ValuesRead {
-    fn value_of(&self, object: &ObjectAt, field: &str) -> Option<&Value> {
+impl NamingValues for ValuesRead {
+    fn value_at(&self, object: &ObjectAt, field: &str, at: i64) -> Option<&Value> {
         self.0
-            .get(&asked_of(object, field))
+            .get(&ValueAsked {
+                at_or_before: at,
+                ..asked_of(object, field)
+            })
             .and_then(Option::as_ref)
     }
+}
 
-    fn value_before(&self, object: &ObjectAt, field: &str) -> Option<&Value> {
-        self.0
-            .get(&asked_before(object, field))
-            .and_then(Option::as_ref)
+/// A field of an object: its kind, its identifier and the name of the field.
+type FieldOfAnObject = (String, String, String);
+
+/// The values a field held, each with the recording number of the entry that holds it.
+type ValuesHeld = Vec<(i64, Option<Value>)>;
+
+/// The values of the fields that name objects as every entry of the journal holds them, by object
+/// and field, in the order of their recording: read at once for a search.
+#[derive(Default)]
+struct ValuesOfTheJournal(HashMap<FieldOfAnObject, ValuesHeld>);
+
+impl NamingValues for ValuesOfTheJournal {
+    fn value_at(&self, object: &ObjectAt, field: &str, at: i64) -> Option<&Value> {
+        let held = self
+            .0
+            .get(&(object.kind.clone(), object.id.clone(), field.to_string()))?;
+        let up_to = held.partition_point(|(number, _)| *number <= at);
+        up_to
+            .checked_sub(1)
+            .and_then(|latest| held[latest].1.as_ref())
     }
 }
 
@@ -46,7 +91,7 @@ fn asked_of(object: &ObjectAt, field: &str) -> ValueAsked {
     }
 }
 
-/// The value of a field of an object just before its entry: in the entries recorded before it.
+/// The value of a field of an object just before its entry, as it is asked of the journal.
 fn asked_before(object: &ObjectAt, field: &str) -> ValueAsked {
     ValueAsked {
         at_or_before: object.at - 1,
@@ -55,7 +100,11 @@ fn asked_before(object: &ObjectAt, field: &str) -> ValueAsked {
 }
 
 /// The objects an object refers to through the fields of its naming, once their values are read.
-fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> Vec<ObjectAt> {
+fn referred_by(
+    object: &ObjectAt,
+    naming: ObjectNaming,
+    values: &impl NamingValues,
+) -> Vec<ObjectAt> {
     let at_the_entry = |kind: &str, value: Option<&Value>| match value {
         Some(Value::String(id)) => Some(ObjectAt {
             kind: kind.to_string(),
@@ -64,7 +113,7 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
         }),
         _ => None,
     };
-    let of_kind = |kind: &str, field: &str| at_the_entry(kind, values.value_of(object, field));
+    let of_kind = |kind: &str, field: &str| at_the_entry(kind, value_of(values, object, field));
     let referred = |references: &[Reference]| -> Vec<ObjectAt> {
         references
             .iter()
@@ -75,7 +124,7 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
         ObjectNaming::ItsField(_) => Vec::new(),
         ObjectNaming::TheObjectsItRefersTo(references) => referred(references),
         ObjectNaming::TheObjectsItRefersToThenOfAToldKind(references, told) => {
-            let kind = match values.value_of(object, told.kind_field) {
+            let kind = match value_of(values, object, told.kind_field) {
                 Some(Value::String(value)) => told.kind_told(value),
                 _ => None,
             };
@@ -87,15 +136,18 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
             let mut objects = referred(references);
             objects.extend(referred(changing));
             objects.extend(changing.iter().filter_map(|reference| {
-                at_the_entry(reference.kind, values.value_before(object, reference.field))
+                at_the_entry(
+                    reference.kind,
+                    value_before(values, object, reference.field),
+                )
             }));
             objects
         }
         ObjectNaming::TheObjectsItRefersToThenThoseItLeft(references) => {
             let mut objects = referred(references);
             objects.extend(references.iter().filter_map(|reference| {
-                let before = values.value_before(object, reference.field)?;
-                let after = values.value_of(object, reference.field);
+                let before = value_before(values, object, reference.field)?;
+                let after = value_of(values, object, reference.field);
                 if after == Some(before) {
                     return None;
                 }
@@ -107,7 +159,23 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
 }
 
 /// The names of an object, from the values read: its own, or those of the objects it refers to.
-fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> Vec<ObjectName> {
+fn names_of(
+    object: &ObjectAt,
+    namings: ObjectNamings,
+    values: &impl NamingValues,
+) -> Vec<ObjectName> {
+    names_below(object, namings, values, 0)
+}
+
+fn names_below(
+    object: &ObjectAt,
+    namings: ObjectNamings,
+    values: &impl NamingValues,
+    depth: usize,
+) -> Vec<ObjectName> {
+    if depth >= DEEPEST_NAMING {
+        panic!("The namings of the journal refer deeper than {DEEPEST_NAMING} objects.");
+    }
     let Some(naming) = namings.of_kind(&object.kind) else {
         return Vec::new();
     };
@@ -115,7 +183,7 @@ fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> V
         ObjectNaming::ItsField(field) => vec![ObjectName {
             kind: object.kind.clone(),
             id: object.id.clone(),
-            name: match values.value_of(object, field) {
+            name: match value_of(values, object, field) {
                 Some(Value::String(name)) => Some(name.clone()),
                 _ => None,
             },
@@ -126,9 +194,17 @@ fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> V
         | ObjectNaming::TheObjectsItRefersToThenThoseItLeft(_) => {
             referred_by(object, naming, values)
                 .iter()
-                .flat_map(|referred| names_of(referred, namings, values))
+                .flat_map(|referred| names_below(referred, namings, values, depth + 1))
                 .collect()
         }
+    }
+}
+
+fn object_at(recorded: &RecordedEntry) -> ObjectAt {
+    ObjectAt {
+        kind: recorded.entry.object_kind().to_string(),
+        id: recorded.entry.object_id().to_string(),
+        at: recorded.recording_number,
     }
 }
 
@@ -142,14 +218,7 @@ pub(crate) async fn names_at_their_entries<J: ChangeJournalReading>(
     namings: ObjectNamings,
     recorded: &[RecordedEntry],
 ) -> Result<Vec<Vec<ObjectName>>, J::Error> {
-    let objects: Vec<ObjectAt> = recorded
-        .iter()
-        .map(|recorded| ObjectAt {
-            kind: recorded.entry.object_kind().to_string(),
-            id: recorded.entry.object_id().to_string(),
-            at: recorded.recording_number,
-        })
-        .collect();
+    let objects: Vec<ObjectAt> = recorded.iter().map(object_at).collect();
     let mut values = ValuesRead::default();
     read_level_by_level(journal, namings, &mut values, objects.clone()).await?;
     Ok(objects
@@ -217,4 +286,91 @@ async fn read_values_naming<J: ChangeJournalReading>(
         values.0.insert(one, answers.next().flatten());
     }
     Ok(())
+}
+
+/// What names the objects of the whole journal, read in one read: every entry of a kind that is
+/// named, and the values of the fields that name the objects, as each entry holds them. A search
+/// judges the names of every entry on it, and the page it finds is named from it, with no read
+/// more: one read whatever the journal holds, which reads the whole journal, a cost accepted at a
+/// tea room's volume.
+pub(crate) struct NamesOfTheJournal {
+    namings: ObjectNamings,
+    entries: Vec<ObjectAt>,
+    values: ValuesOfTheJournal,
+}
+
+impl NamesOfTheJournal {
+    pub(crate) async fn read<J: ChangeJournalReading>(
+        journal: &J,
+        namings: ObjectNamings,
+    ) -> Result<Self, J::Error> {
+        let mut fields: Vec<NamingField> = Vec::new();
+        for named in namings.0 {
+            for field in named.naming.fields() {
+                let naming = NamingField {
+                    object_kind: named.kind,
+                    field,
+                };
+                if !fields.contains(&naming) {
+                    fields.push(naming);
+                }
+            }
+        }
+        let read = journal.naming_values(&fields).await?;
+        let mut values = ValuesOfTheJournal::default();
+        let mut entries = Vec::with_capacity(read.len());
+        for EntryNamingValues {
+            recording_number,
+            object_kind,
+            object_id,
+            values: held,
+        } in read
+        {
+            for (field, value) in held {
+                values
+                    .0
+                    .entry((object_kind.clone(), object_id.clone(), field))
+                    .or_default()
+                    .push((recording_number, value));
+            }
+            entries.push(ObjectAt {
+                kind: object_kind,
+                id: object_id,
+                at: recording_number,
+            });
+        }
+        Ok(Self {
+            namings,
+            entries,
+            values,
+        })
+    }
+
+    /// The recording numbers of the entries one of whose names at the entry holds the search,
+    /// whatever its accents, its ligatures and its case, in the order of their recording.
+    pub(crate) fn entries_named_with(&self, search: &str) -> Vec<i64> {
+        let searched = folded_for_a_search(search);
+        self.entries
+            .iter()
+            .filter(|object| {
+                names_of(object, self.namings, &self.values)
+                    .iter()
+                    .filter_map(|named| named.name.as_deref())
+                    .any(|name| folded_for_a_search(name).contains(&searched))
+            })
+            .map(|object| object.at)
+            .collect()
+    }
+
+    /// The names each entry gives its object, as they were once it was recorded, as
+    /// `names_at_their_entries` reads them.
+    pub(crate) fn names_at_their_entries(
+        &self,
+        recorded: &[RecordedEntry],
+    ) -> Vec<Vec<ObjectName>> {
+        recorded
+            .iter()
+            .map(|recorded| names_of(&object_at(recorded), self.namings, &self.values))
+            .collect()
+    }
 }

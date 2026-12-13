@@ -13,7 +13,8 @@ use uuid::Uuid;
 use super::change_entry_builder::a_change_entry;
 use super::contract::{changes_of_every_kind, example_station, time};
 use crate::application::journal_reading::{
-    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, ValueAsked, WritesAsked,
+    ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
+    ValueAsked, WritesAsked,
 };
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
@@ -385,6 +386,7 @@ pub async fn gives_the_latest_writes_first_as_many_as_asked_each_whole_with_its_
             count: 3,
             before: None,
             actor: None,
+            holding: None,
         },
     )
     .await;
@@ -416,6 +418,7 @@ pub async fn gives_the_writes_before_a_mark_and_those_of_an_actor_alone<
             count: 10,
             before: None,
             actor: None,
+            holding: None,
         },
     )
     .await;
@@ -428,6 +431,7 @@ pub async fn gives_the_writes_before_a_mark_and_those_of_an_actor_alone<
             count: 10,
             before: Some(mark),
             actor: None,
+            holding: None,
         },
     )
     .await;
@@ -437,6 +441,7 @@ pub async fn gives_the_writes_before_a_mark_and_those_of_an_actor_alone<
             count: 2,
             before: None,
             actor: Some(&person),
+            holding: None,
         },
     )
     .await;
@@ -482,6 +487,7 @@ pub async fn gives_as_one_write_the_older_entries_of_one_time_station_and_actor_
             count: 10,
             before: None,
             actor: None,
+            holding: None,
         },
     )
     .await;
@@ -496,6 +502,168 @@ pub async fn gives_as_one_write_the_older_entries_of_one_time_station_and_actor_
         ]
     );
     assert_eq!(read[3].id(), WriteId::new(entry_id(0x4e1)));
+}
+
+/// CPT-16.19: "gives only the writes that hold an entry a search found, each whole, counting them
+/// alone, before a mark and of an actor as without a search".
+pub async fn gives_only_the_writes_holding_an_entry_found_each_whole_counting_them_alone<
+    H: JournalReadingHarness,
+>() {
+    let harness = H::holding(three_writes_and_one_of_an_assistant()).await;
+    let all = writes(
+        &harness,
+        WritesAsked {
+            count: 10,
+            before: None,
+            actor: None,
+            holding: None,
+        },
+    )
+    .await;
+    let number_of = |write: usize, entry: usize| all[write].entries()[entry].recording_number;
+    // The second entry of the write of three, and the first of the assistant's.
+    let mut found = vec![number_of(2, 1), number_of(0, 0)];
+    found.sort_unstable();
+    let person = ActorKey::of(&Actor::Person, example_station());
+    let searched = |count: usize, before: Option<i64>| WritesAsked {
+        count,
+        before,
+        actor: None,
+        holding: Some(&found),
+    };
+
+    let first = writes(&harness, searched(1, None)).await;
+    let every = writes(&harness, searched(10, None)).await;
+    let of_the_person = writes(
+        &harness,
+        WritesAsked {
+            actor: Some(&person),
+            ..searched(10, None)
+        },
+    )
+    .await;
+    let before_the_assistant = writes(&harness, searched(10, Some(number_of(0, 0)))).await;
+    let none = writes(
+        &harness,
+        WritesAsked {
+            holding: Some(&[]),
+            ..searched(10, None)
+        },
+    )
+    .await;
+
+    let of_the_assistant = vec![entry_id(0x4d1), entry_id(0x4d2)];
+    let of_three = vec![entry_id(0x4b1), entry_id(0x4b2), entry_id(0x4b3)];
+    assert_eq!(
+        ids_by_write(&first),
+        std::slice::from_ref(&of_the_assistant)
+    );
+    assert_eq!(ids_by_write(&every), [of_the_assistant, of_three.clone()]);
+    assert_eq!(
+        ids_by_write(&of_the_person),
+        std::slice::from_ref(&of_three)
+    );
+    assert_eq!(ids_by_write(&before_the_assistant), [of_three]);
+    assert_eq!(ids_by_write(&none), Vec::<Vec<Uuid>>::new());
+}
+
+/// CPT-16.19: "gives every entry of a kind named, in the order of its recording, with the values it
+/// holds of the fields that name its kind, a value before for a deletion, and none of another kind".
+pub async fn gives_every_entry_of_a_kind_named_with_the_values_of_the_fields_that_name_it<
+    H: JournalReadingHarness,
+>() {
+    let article = "00000000-0000-4000-8000-0000000000f1";
+    let offer = "00000000-0000-4000-8000-0000000000f2";
+    let entry = |last: u128, kind: &str, id: &str| {
+        a_change_entry().with_id(entry_id(last)).of_object(kind, id)
+    };
+    let harness = H::holding(vec![
+        entry(0x5a1, "article", article)
+            .creating([
+                FieldChange::created("name", json!("Beurre exemple")),
+                FieldChange::created("type", json!("ingredient")),
+            ])
+            .build(),
+        entry(0x5a2, "note", "00000000-0000-4000-8000-0000000000f3")
+            .creating([FieldChange::created("name", json!("Note exemple"))])
+            .build(),
+        entry(0x5a3, "offer", offer)
+            .creating([
+                FieldChange::created("articleId", json!(article)),
+                FieldChange::created("packName", json!("plaque")),
+            ])
+            .build(),
+        entry(0x5a4, "article", article)
+            .changing([FieldChange::changed(
+                "type",
+                json!("ingredient"),
+                json!("resale"),
+            )])
+            .build(),
+        entry(0x5a5, "offer", offer)
+            .changing([FieldChange::changed(
+                "articleId",
+                json!(article),
+                Value::Null,
+            )])
+            .build(),
+        entry(0x5a6, "article", article)
+            .deleting([FieldChange::deleted("name", json!("Beurre exemple"))])
+            .build(),
+    ])
+    .await;
+    let mut numbers: Vec<i64> = latest(&harness, latest_of(10))
+        .await
+        .iter()
+        .map(|recorded| recorded.recording_number)
+        .collect();
+    numbers.reverse();
+
+    let read = harness
+        .reading()
+        .naming_values(&[
+            NamingField {
+                object_kind: "article",
+                field: "name",
+            },
+            NamingField {
+                object_kind: "offer",
+                field: "articleId",
+            },
+        ])
+        .await
+        .unwrap_or_else(|e| panic!("the values that name: {e}"));
+
+    let held =
+        |at: usize, kind: &str, id: &str, values: Vec<(&str, Option<Value>)>| EntryNamingValues {
+            recording_number: numbers[at],
+            object_kind: kind.to_string(),
+            object_id: id.to_string(),
+            values: values
+                .into_iter()
+                .map(|(field, value)| (field.to_string(), value))
+                .collect(),
+        };
+    assert_eq!(
+        read,
+        [
+            held(
+                0,
+                "article",
+                article,
+                vec![("name", Some(json!("Beurre exemple")))]
+            ),
+            held(2, "offer", offer, vec![("articleId", Some(json!(article)))]),
+            held(3, "article", article, vec![]),
+            held(4, "offer", offer, vec![("articleId", Some(Value::Null))]),
+            held(
+                5,
+                "article",
+                article,
+                vec![("name", Some(json!("Beurre exemple")))]
+            ),
+        ]
+    );
 }
 
 fn asked(kind: &str, id: &str, field: &str, at_or_before: i64) -> ValueAsked {
@@ -732,6 +900,8 @@ macro_rules! journal_reading_contract {
             gives_the_latest_writes_first_as_many_as_asked_each_whole_with_its_entries_in_the_order_of_their_recording,
             gives_the_writes_before_a_mark_and_those_of_an_actor_alone,
             gives_as_one_write_the_older_entries_of_one_time_station_and_actor_recorded_one_after_the_other,
+            gives_only_the_writes_holding_an_entry_found_each_whole_counting_them_alone,
+            gives_every_entry_of_a_kind_named_with_the_values_of_the_fields_that_name_it,
             ac3_gives_the_value_a_field_had_at_an_entry_from_the_latest_entry_of_its_object_up_to_it_that_holds_one_a_value_before_for_a_deletion_in_the_order_asked,
             ac3_gives_the_value_of_the_object_of_its_kind_alone_and_the_value_before_of_an_object_whose_deletion_is_its_only_entry,
             gives_each_entry_as_it_was_recorded_every_actor_action_and_value,

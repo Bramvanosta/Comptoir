@@ -13,7 +13,9 @@ use specta::Type;
 use super::reading::present;
 
 /// Which page of the journal is asked: the entries of one actor when `actor` is given, after the
-/// page whose `next` is given as `after`. Both are opaque: given back as a page gave them.
+/// page whose `next` is given as `after`, both opaque, given back as a page gave them; and only the
+/// writes one of whose objects is named, at its entry, by a name that holds `search`, whatever its
+/// accents, its ligatures and its case, when it is given and holds more than spaces.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct JournalQuery {
@@ -25,6 +27,10 @@ pub struct JournalQuery {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub after: Option<String>,
+    /// The text searched in the names the journal held, as a person types it.
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub search: Option<String>,
 }
 
 /// A page of the journal: fifty changes at most, one per write, the latest first, today and

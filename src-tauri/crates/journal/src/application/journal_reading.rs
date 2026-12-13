@@ -33,6 +33,27 @@ pub struct WritesAsked<'a> {
     pub before: Option<i64>,
     /// Only those of this actor, when given.
     pub actor: Option<&'a ActorKey>,
+    /// Only the writes that hold the entry of one of these recording numbers, in their order,
+    /// when given: those a search found.
+    pub holding: Option<&'a [i64]>,
+}
+
+/// A field whose values name the objects of a kind (`ObjectNaming::fields`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NamingField {
+    pub object_kind: &'static str,
+    pub field: &'static str,
+}
+
+/// An entry of the journal of a kind of object that is named, with the values it holds of the
+/// fields that name the objects of its kind: of each, its value after, or its value before when
+/// it has none after (a deletion), nothing when it holds neither.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryNamingValues {
+    pub recording_number: i64,
+    pub object_kind: String,
+    pub object_id: String,
+    pub values: Vec<(String, Option<Value>)>,
 }
 
 /// The value one field of one object had once the entry of a recording number was recorded.
@@ -60,7 +81,9 @@ pub trait ChangeJournalReading {
     /// The writes asked, the latest first, each with its entries in the order of their recording,
     /// as `JournalWrite::of_the_latest` groups the entries read latest first: whole, but for the
     /// entries a write recorded at or after `before`, the mark of a page being the first entry of
-    /// a write. The entries read do not depend on how many the journal holds beyond them.
+    /// a write. With `holding`, the writes that hold none of its entries are passed over and not
+    /// counted. Without it, the entries read do not depend on how many the journal holds beyond
+    /// them.
     fn latest_writes(
         &self,
         asked: WritesAsked<'_>,
@@ -74,6 +97,14 @@ pub trait ChangeJournalReading {
         &self,
         asked: &[ValueAsked],
     ) -> impl Future<Output = Result<Vec<Option<Value>>, Self::Error>>;
+
+    /// Every entry of the journal of the kinds of the fields asked, in the order of their
+    /// recording, each with the values it holds of the fields asked of its kind: what names every
+    /// object of the journal at each of its entries, read at once for a search.
+    fn naming_values(
+        &self,
+        fields: &[NamingField],
+    ) -> impl Future<Output = Result<Vec<EntryNamingValues>, Self::Error>>;
 
     /// Every actor of the journal once, with the number of its writes, the one whose latest entry
     /// was recorded last first: what the journal can be filtered by.
