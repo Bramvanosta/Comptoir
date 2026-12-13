@@ -20,7 +20,8 @@ use super::ingredient_ports::Ingredients;
 use super::move_category::{self, MoveCategoryOutcome};
 use super::recipe_ports::RecipeRepository;
 use super::recipe_writes::{
-    COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND, steps_reordered,
+    COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND, component_pointed_at,
+    steps_reordered,
 };
 use super::remove_component::{self, RemoveComponentOutcome};
 use super::remove_step::{self, RemoveStepOutcome};
@@ -90,7 +91,7 @@ type Undoing = Result<(), Refusal<UndoRecipesWriteOutcome>>;
 /// component or a step added since to a recipe the write created, a recipe put since in a category
 /// it created. A recipe holding the recipe it created, and its sales, are left to the refusal of
 /// the deletion of a recipe.
-const OWNED: [OwnedBy; 3] = [
+pub const RECIPES_OWNED: [OwnedBy; 3] = [
     OwnedBy {
         object_kind: COMPONENT_OBJECT_KIND,
         field: "recipeId",
@@ -110,7 +111,7 @@ const OWNED: [OwnedBy; 3] = [
 
 /// The kinds of the objects of Recipes. A write that holds an object of another kind is a write
 /// across contexts.
-const OF_RECIPES: [&str; 4] = [
+pub const RECIPES_KINDS: [&str; 4] = [
     RECIPE_OBJECT_KIND,
     COMPONENT_OBJECT_KIND,
     STEP_OBJECT_KIND,
@@ -262,7 +263,7 @@ where
     I: Ingredients<S, Error = E>,
     C: RecipeSales<S, Error = E>,
 {
-    let Some(to_undo) = stores.write_to_undo(write, &OWNED).await? else {
+    let Some(to_undo) = stores.write_to_undo(write, &RECIPES_OWNED).await? else {
         let message = format!("no write has the identifier {write}");
         return Ok(undone_with(undo_refused(
             UndoOutcome::NothingToUndo,
@@ -280,7 +281,7 @@ where
         .collect();
     if written
         .iter()
-        .any(|entry| !OF_RECIPES.contains(&entry.object_kind()))
+        .any(|entry| !RECIPES_KINDS.contains(&entry.object_kind()))
     {
         return Ok(undone_with(undo_refused(
             UndoOutcome::AcrossContexts,
@@ -294,11 +295,52 @@ where
         )));
     }
     entries.undoing(write);
+    entries_undone(stores, entries, through, &written).await
+}
+
+/// Undoes entries of Recipes of a write, in the unit that undoes it, whose entries are recorded
+/// as the undo of it already (`Entries::undoing`): those of a write of Recipes, or those of
+/// Recipes in a write across contexts, which the app crate undoes context by context (CPT-16.18).
+/// Each is undone as `undo_recipes_write` says, a component a merge pointed at another article
+/// pointed at the article it named again, by its identifier, every other field of it kept. Whether
+/// the write undoes is not read here: the caller read it.
+pub async fn undo_recipes_entries<S, I, C, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    (ingredients, sales): (&I, &C),
+    actor: &Actor,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: RecipeRepository<Error = E> + CategoryRepository<Error = E> + DeletionReading<Error = E>,
+    I: Ingredients<S, Error = E>,
+    C: RecipeSales<S, Error = E>,
+{
+    let through = Through {
+        ingredients,
+        sales,
+        actor,
+    };
+    entries_undone(stores, entries, &through, written).await
+}
+
+/// The entries of the write undone, each as `undo_recipes_write` says.
+async fn entries_undone<S, I, C, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    through: &Through<'_, I, C>,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: RecipeRepository<Error = E> + CategoryRepository<Error = E> + DeletionReading<Error = E>,
+    I: Ingredients<S, Error = E>,
+    C: RecipeSales<S, Error = E>,
+{
     if written
         .iter()
         .any(|entry| entry.action() == ChangeAction::Deleted)
     {
-        return undo_the_deletions(stores, entries, through.ingredients, &written).await;
+        return undo_the_deletions(stores, entries, through.ingredients, written).await;
     }
     let created_a_category = written.iter().any(|entry| {
         entry.object_kind() == CATEGORY_OBJECT_KIND && entry.action() == ChangeAction::Created
@@ -329,7 +371,10 @@ where
                     continue;
                 }
                 categories_moved_back = true;
-                move_the_category_back(stores, entries, &written).await?
+                move_the_category_back(stores, entries, written).await?
+            }
+            ChangeAction::Changed if points_a_component(entry) => {
+                point_the_component_back(stores, entries, entry).await?
             }
             ChangeAction::Changed => change_back(stores, entries, through, entry).await?,
             ChangeAction::Deleted => Outcome::Commit(Ok(())),
@@ -513,6 +558,44 @@ where
         }
         _ => delete_the_category(stores, entries, id.into()).await,
     }
+}
+
+/// A component a merge pointed at another article names the article it named before again, by
+/// its identifier, every other field of it kept, its quantity, its note and its pin among them,
+/// as the merge pointed it (`point_components_at_article`), and the entry of its change is
+/// recorded. It must name the article the merge pointed it at, or it is gone as the merge left
+/// it. Nothing is judged of the article: the merge judged it, and the app crate that composes its
+/// undo restores that article first and checks the pins once every context undid its part.
+async fn point_the_component_back<S: RecipeRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    entry: &ChangeEntry,
+) -> Result<Outcome<Undoing>, S::Error> {
+    let id = read_or_refuse!(id_of(entry));
+    let was = read_or_refuse!(ValuesBefore::of_the_entry(entry).uuid("articleId"));
+    let Some(now) = uuid_after(entry, "articleId") else {
+        return Ok(undone_with(unreadable_field(entry, "articleId")));
+    };
+    let component_id: ComponentId = id.into();
+    let Some(recipe_id) = stores.recipe_of_component_for_change(component_id).await? else {
+        return Ok(undone_with(gone("the component")));
+    };
+    let Some(recipe) = stores.find_recipe_for_change(recipe_id).await? else {
+        return Ok(undone_with(gone("its recipe")));
+    };
+    let names_it = recipe.find(component_id).is_some_and(|component| {
+        matches!(component.content(), ComponentHeldContent::Ingredient { article_id, .. }
+            if Uuid::from(*article_id) == now)
+    });
+    if !names_it
+        || !stores
+            .point_component_at_article(component_id, was.into())
+            .await?
+    {
+        return Ok(undone_with(gone("the component as the merge pointed it")));
+    }
+    entries.record(component_pointed_at(component_id, now.into(), was.into()));
+    Ok(Outcome::Commit(Ok(())))
 }
 
 fn unreadable_field(entry: &ChangeEntry, field: &str) -> Refusal<UndoOutcome> {

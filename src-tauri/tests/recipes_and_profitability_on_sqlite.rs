@@ -7,7 +7,16 @@
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod moves_support;
+
 use std::sync::Arc;
+
+use comptoir_example_data::recipe_id;
+use comptoir_journal::UndoOutcome;
+use comptoir_lib::commands::{change_recipe_inner, duplicate_recipe_inner};
+use comptoir_lib::undo::UndoWriteOutcome;
+use moves_support::MovesOnSqlite;
 
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
@@ -258,4 +267,76 @@ async fn ac2_an_appliance_renamed_is_named_so_by_the_recipe_read_its_page_and_it
             "{totals}"
         );
     }
+}
+
+/// How many sales of the recipe the database keeps, and how many components and steps.
+async fn kept_of(station: &MovesOnSqlite, recipe: Uuid) -> [i64; 4] {
+    let id = [recipe.to_string()];
+    [
+        station
+            .number("SELECT count(*) FROM recipe WHERE id = ?", &id)
+            .await,
+        station
+            .number("SELECT count(*) FROM sale WHERE recipe_id = ?", &id)
+            .await,
+        station
+            .number(
+                "SELECT count(*) FROM recipe_component WHERE recipe_id = ?",
+                &id,
+            )
+            .await,
+        station
+            .number("SELECT count(*) FROM recipe_step WHERE recipe_id = ?", &id)
+            .await,
+    ]
+}
+
+/// CPT-16.18 AC2: the flan of the example data duplicated, its copy sold on Commande and Marché
+/// as the flan is, the duplication undone deletes the copy and its two sales in one unit; the undo
+/// of that undo brings them back.
+#[tokio::test]
+async fn cpt_16_18_ac2_the_copy_of_the_flan_undone_goes_with_its_two_sales_and_comes_back() {
+    let station = MovesOnSqlite::new().await;
+    let copy = duplicate_recipe_inner(&station.recipes.ports(), recipe_id::FLAN)
+        .await
+        .expect("the copy");
+    let copy = Uuid::parse_str(&copy.id).expect("its id");
+    let made = kept_of(&station, copy).await;
+    assert_eq!(made[..2], [1, 2]);
+    let write = station.latest_write().await;
+
+    assert_eq!(station.undone(write).await, Ok(()));
+    assert_eq!(kept_of(&station, copy).await, [0, 0, 0, 0]);
+    assert_eq!(kept_of(&station, recipe_id::FLAN).await[..2], [1, 2]);
+
+    let undo = station.latest_write().await;
+    assert_eq!(station.undone(undo).await, Ok(()));
+    assert_eq!(kept_of(&station, copy).await, made);
+}
+
+/// CPT-16.18: the copy of the flan renamed since refuses the undo of the duplication, naming that
+/// change; once the change is undone, it no longer counts and the duplication undoes: a later
+/// write undone never blocks it.
+#[tokio::test]
+async fn cpt_16_18_a_later_write_on_the_copy_undone_lets_the_duplication_undo() {
+    let station = MovesOnSqlite::new().await;
+    let copy = duplicate_recipe_inner(&station.recipes.ports(), recipe_id::FLAN)
+        .await
+        .expect("the copy");
+    let copy = Uuid::parse_str(&copy.id).expect("its id");
+    let write = station.latest_write().await;
+    let renamed = json!({ "name": "Flan exemple renommé" });
+    change_recipe_inner(&station.recipes.ports(), copy, arguments(renamed))
+        .await
+        .expect("the change");
+    let later = station.latest_write().await;
+
+    let refused = station.undone(write).await.expect_err("a refusal");
+    assert!(
+        matches!(refused, UndoWriteOutcome::Undo(UndoOutcome::ChangedSince(ref since)) if since.write == later),
+        "{refused:?}"
+    );
+    assert_eq!(station.undone(later).await, Ok(()));
+    assert_eq!(station.undone(write).await, Ok(()));
+    assert_eq!(kept_of(&station, copy).await, [0, 0, 0, 0]);
 }

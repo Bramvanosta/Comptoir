@@ -541,6 +541,23 @@ impl RecipeRepository for InMemoryRecipes {
         Ok(pointed)
     }
 
+    /// The stores in memory ask no article of a component: no article `to` is refused here.
+    async fn point_component_at_article(
+        &mut self,
+        id: ComponentId,
+        to: ArticleId,
+    ) -> Result<bool, InMemoryFailure> {
+        for (_, component) in &mut self.components {
+            if component.id == id
+                && let ComponentContent::Ingredient { article_id } = &mut component.content
+            {
+                *article_id = to;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// As the table: a name belongs to one recipe, then an identifier is never met twice.
     async fn steps_with_an_appliance_for_change(
         &mut self,

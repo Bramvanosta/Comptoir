@@ -110,7 +110,8 @@ pub use application::undo_deletion::{
     undo_recipes_deletion,
 };
 pub use application::undo_write::{
-    UndoRecipesWriteOutcome, UndoRecipesWritePorts, UndoRecipesWriteRequest, undo_recipes_write,
+    RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome, UndoRecipesWritePorts,
+    UndoRecipesWriteRequest, undo_recipes_entries, undo_recipes_write,
 };
 pub use domain::appliance::{Appliance, ApplianceId};
 pub use domain::category::{

@@ -1046,6 +1046,149 @@ impl ArticleOffers {
         })
     }
 
+    /// The offers of the articles a move or a merge wrote, taken back as they were before it, the
+    /// write undone (CPT-16.18): `articles` holds each article an offer of `back` leaves or goes
+    /// back to, with its offers and its variants as they are now, and `back` each offer as it was
+    /// before the write, its article, its preferences and its variant. Every other offer of those
+    /// articles stays as it is. Refused, in that order: for an offer of `back` that none of the
+    /// articles has now, or that goes back to an article not given (`not_an_offer_of_the_article`);
+    /// for an article, or a variant, that would hold offers without exactly one preferred offer of
+    /// its own (`preferred_offer_with_others`), which a move never leaves; for offers that would
+    /// not follow the variants of their article (`variant_required`, `unknown_variant`); for an
+    /// offer whose pack would not convert to the unit of the article it goes back to
+    /// (`pack_does_not_convert`). What is written is the offers that stop being preferred on their
+    /// article first, then those that change article, then those that become preferred, so that
+    /// each article and each variant has one preferred offer at most after each write; each a
+    /// replacement whose fields are those that differ.
+    pub fn taken_back(
+        articles: &[(Article, ArticleOffers)],
+        back: &[Offer],
+    ) -> Result<OffersToWrite, Refusal<OfferMoveOutcome>> {
+        let mut replacements: Vec<OfferReplacement> = Vec::new();
+        for was in back {
+            let now = articles.iter().find_map(|(_, offers)| offers.find(was.id));
+            let goes_to_one = articles
+                .iter()
+                .any(|(article, _)| article.id() == was.article_id);
+            let (Some(now), true) = (now, goes_to_one) else {
+                return Err(refused(
+                    OfferMoveOutcome::NotAnOfferOfTheArticle,
+                    format!(
+                        "the offer {} is not one of the offers of the articles it was moved between",
+                        was.id
+                    ),
+                ));
+            };
+            let changed_fields: Vec<OfferField> = [
+                (now.article_id != was.article_id).then_some(OfferField::ArticleId),
+                (now.is_preferred != was.is_preferred).then_some(OfferField::IsPreferred),
+                (now.variant_id() != was.variant_id()).then_some(OfferField::VariantId),
+                (now.is_preferred_in_variant() != was.is_preferred_in_variant())
+                    .then_some(OfferField::IsPreferredInVariant),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            if !changed_fields.is_empty() {
+                replacements.push(OfferReplacement {
+                    before: now.clone(),
+                    after: was.clone(),
+                    changed_fields,
+                });
+            }
+        }
+        for (article, offers) in articles {
+            let staying = offers
+                .offers
+                .iter()
+                .filter(|offer| !back.iter().any(|was| was.id == offer.id));
+            let coming = back.iter().filter(|was| was.article_id == article.id());
+            let once_taken = ArticleOffers::with_variants(
+                staying.chain(coming.clone()).cloned().collect(),
+                offers.variants.clone(),
+            );
+            once_taken.refusal_of_their_preferences()?;
+            if let Some(refusal) = once_taken.refusal_of_their_variants() {
+                let outcome = match refusal.outcome {
+                    OfferVariantOutcome::VariantRequired => OfferMoveOutcome::VariantRequired,
+                    OfferVariantOutcome::UnknownVariant => OfferMoveOutcome::UnknownVariant,
+                };
+                return Err(refused(outcome, refusal.message));
+            }
+            for was in coming {
+                let variant = was.variant_id().and_then(|id| once_taken.find_variant(id));
+                let converting = match variant {
+                    Some(variant) => article.as_its_variant(variant),
+                    None => article.clone(),
+                };
+                if let Err(PackDoesNotConvert { from, to }) =
+                    pack_in_the_unit_of(&converting, was.pack.size())
+                {
+                    return Err(refused(
+                        OfferMoveOutcome::PackDoesNotConvert { from, to },
+                        format!(
+                            "the pack of the offer {} does not convert to the unit of the article it goes back to: the conversion from {from} to {to} is missing",
+                            was.id
+                        ),
+                    ));
+                }
+            }
+        }
+        let stops_being_preferred = |replaced: &OfferReplacement| {
+            let (before, after) = (&replaced.before, &replaced.after);
+            before.article_id == after.article_id
+                && ((before.is_preferred && !after.is_preferred)
+                    || (before.is_preferred_in_variant() && !after.is_preferred_in_variant()))
+        };
+        let (stopping, others): (Vec<_>, Vec<_>) =
+            replacements.into_iter().partition(stops_being_preferred);
+        let (mut moving, becoming): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|replaced| replaced.before.article_id != replaced.after.article_id);
+        moving.sort_by_key(|replaced| replaced.after.is_preferred);
+        Ok(OffersToWrite {
+            to_replace: stopping.into_iter().chain(moving).chain(becoming).collect(),
+            ..OffersToWrite::default()
+        })
+    }
+
+    /// The refusal of offers whose preferences do not hold: an article with offers has exactly one
+    /// preferred offer, each variant with offers exactly one of its own, and the preferred offer of
+    /// the article is the preferred offer of its variant.
+    fn refusal_of_their_preferences(&self) -> Result<(), Refusal<OfferMoveOutcome>> {
+        let preferences_changed = || {
+            refused(
+                OfferMoveOutcome::PreferredOfferWithOthers,
+                "the offers would not keep one preferred offer: the preferred offers of the article changed since",
+            )
+        };
+        let preferred = self
+            .offers
+            .iter()
+            .filter(|offer| offer.is_preferred)
+            .count();
+        if !self.offers.is_empty() && preferred != 1 {
+            return Err(preferences_changed());
+        }
+        for variant in &self.variants {
+            let of_the_variant: Vec<&Offer> = self.offers_of_variant(variant.id()).collect();
+            let preferred = of_the_variant
+                .iter()
+                .filter(|offer| offer.is_preferred_in_variant())
+                .count();
+            if !of_the_variant.is_empty() && preferred != 1 {
+                return Err(preferences_changed());
+            }
+        }
+        let of_the_article = self.offers.iter().find(|offer| offer.is_preferred);
+        if of_the_article
+            .is_some_and(|offer| offer.variant_id().is_some() && !offer.is_preferred_in_variant())
+        {
+            return Err(preferences_changed());
+        }
+        Ok(())
+    }
+
     /// The preferred offer of the article, none without offers.
     fn preferred(&self) -> Option<&Offer> {
         self.offers.iter().find(|offer| offer.is_preferred)
