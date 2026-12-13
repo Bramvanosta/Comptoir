@@ -8,6 +8,7 @@ use comptoir_kernel::{Clock, IdGenerator, Refusal};
 use crate::domain::actor::Actor;
 use crate::domain::change_entry::{ChangeEntry, EntryOutcome, ObjectChange, Source};
 use crate::domain::station::StationId;
+use crate::domain::write::WriteId;
 
 /// Why a write unit kept nothing.
 #[derive(Debug)]
@@ -134,6 +135,8 @@ impl ChangeRecorder {
             station,
             actor: actor.clone(),
             happened_at: None,
+            write: None,
+            undoes: None,
             made: Vec::new(),
             refusal: None,
         }
@@ -141,13 +144,16 @@ impl ChangeRecorder {
 }
 
 /// The entries a piece of work records, one per change of one object. They take one time per
-/// unit, read from the clock when the first is recorded, inside the unit, and each a new
-/// identifier.
+/// unit, read from the clock when the first is recorded, inside the unit, each a new identifier,
+/// and one identifier of their write, that of the first (CPT-16.6), and the write the unit
+/// undoes when the work says it undoes one.
 pub struct Entries {
     recorder: ChangeRecorder,
     station: StationId,
     actor: Actor,
     happened_at: Option<DateTime<Utc>>,
+    write: Option<WriteId>,
+    undoes: Option<WriteId>,
     made: Vec<ChangeEntry>,
     refusal: Option<Refusal<EntryOutcome>>,
 }
@@ -169,16 +175,32 @@ impl Entries {
             happened_at,
             change,
         ) {
-            Ok(entry) => self.made.push(entry.from_source(self.recorder.source)),
+            Ok(entry) => {
+                let write = *self.write.get_or_insert(WriteId::new(entry.id()));
+                let entry = entry
+                    .from_source(self.recorder.source)
+                    .in_write(Some(write));
+                self.made.push(entry);
+            }
             Err(refusal) => self.refusal = Some(refusal),
         }
+    }
+
+    /// Says that the unit undoes the write `undone`: each of its entries, recorded before or
+    /// after, names it as the write it undoes.
+    pub fn undoing(&mut self, undone: WriteId) {
+        self.undoes = Some(undone);
     }
 
     /// The entries recorded, in order, or the refusal of the first that could not be made.
     pub fn into_entries(self) -> Result<Vec<ChangeEntry>, Refusal<EntryOutcome>> {
         match self.refusal {
             Some(refusal) => Err(refusal),
-            None => Ok(self.made),
+            None => Ok(self
+                .made
+                .into_iter()
+                .map(|entry| entry.undoing(self.undoes))
+                .collect()),
         }
     }
 }

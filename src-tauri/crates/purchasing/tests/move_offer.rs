@@ -13,7 +13,7 @@ use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange, ObjectChange,
+    Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange, ObjectChange, WriteId,
 };
 use comptoir_kernel::{Dimension, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{
@@ -217,7 +217,8 @@ fn ac1_the_carton_moved_onto_beurre_doux_is_read_there_with_its_two_prices_as_it
             ],
         },
     )
-    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    .in_write(Some(WriteId::new(entry_id(1))));
     assert_eq!(given.entries(), [expected]);
 }
 

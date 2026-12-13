@@ -6,7 +6,8 @@
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{IdsInOrder, TheseIds};
 use comptoir_journal::{
-    ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
+    ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteId,
+    WriteUnit,
 };
 use comptoir_kernel::Refusal;
 use futures_util::future::join_all;
@@ -360,6 +361,8 @@ fn entry(
         change,
     )
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    // Each entry the first of its write, unless a case says otherwise.
+    .in_write(Some(WriteId::new(entry_id(n))))
 }
 
 async fn create<H: PurchasingHarness>(

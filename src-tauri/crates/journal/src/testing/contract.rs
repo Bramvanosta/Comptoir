@@ -19,6 +19,7 @@ use crate::domain::actor::Actor;
 use crate::domain::change_entry::RecordedEntry;
 use crate::domain::change_entry::{ChangeAction, EntryOutcome, FieldChange, ObjectChange, Source};
 use crate::domain::station::StationId;
+use crate::domain::write::WriteId;
 
 /// An example object a unit writes: a note, by its identifier, with its text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -531,4 +532,73 @@ pub async fn a_unit_composed_with_a_source_records_it_on_each_entry<H: WriteUnit
             .collect();
         assert_eq!(told, vec![(Actor::Person, source); 2], "from {source:?}");
     }
+}
+
+/// CPT-16.6 AC1: the entries of one unit hold one identifier of their write, that of the first,
+/// and the entries of the next unit another; a unit that undoes none names none.
+pub async fn ac1_the_entries_of_one_unit_hold_one_write_and_the_next_unit_another<
+    H: WriteUnitHarness,
+>() {
+    let harness = H::new(ChangeRecorder::new(
+        Arc::new(FixedClock::at(time("2026-01-15T09:30:00Z"))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    ))
+    .await;
+    let three = [
+        example_note("note-1"),
+        example_note("note-2"),
+        example_note("note-3"),
+    ];
+    expect_written(
+        write_notes(harness.unit(), &Actor::Person, &three).await,
+        "the first unit",
+    );
+    expect_written(
+        write_notes(harness.unit(), &Actor::Person, &[example_note("note-4")]).await,
+        "the next unit",
+    );
+
+    let recorded = harness.recorded().await;
+    let writes: Vec<Option<WriteId>> = recorded.iter().map(|r| r.entry.write()).collect();
+    let first = Some(WriteId::new(recorded[0].entry.id()));
+    let next = Some(WriteId::new(recorded[3].entry.id()));
+    assert_eq!(writes, [first, first, first, next]);
+    assert_ne!(first, next);
+    assert!(recorded.iter().all(|r| r.entry.undoes().is_none()));
+}
+
+/// CPT-16.6 AC3: a unit that undoes a write names it on each of its entries, recorded before or
+/// after it says so; the write it undoes is left as it was.
+pub async fn a_unit_that_undoes_a_write_names_it_on_each_entry<H: WriteUnitHarness>() {
+    let (harness, _, before) = with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let undone = before[0]
+        .entry
+        .write()
+        .expect("the write of the unit before");
+    let notes = [example_note("note-2"), example_note("note-3")];
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write(&notes[0]).await?;
+                entries.record(note_created(&notes[0]));
+                entries.undoing(undone);
+                stores.write(&notes[1]).await?;
+                entries.record(note_created(&notes[1]));
+                Ok(Outcome::Commit(()))
+            },
+        )
+        .await;
+    expect_written(given, "the undo");
+
+    let recorded = harness.recorded().await;
+    assert_eq!(recorded[0], before[0], "the write undone is as it was");
+    let told: Vec<(Option<WriteId>, Option<WriteId>)> = recorded[1..]
+        .iter()
+        .map(|r| (r.entry.write(), r.entry.undoes()))
+        .collect();
+    let undo = Some(WriteId::new(recorded[1].entry.id()));
+    assert_eq!(told, [(undo, Some(undone)), (undo, Some(undone))]);
 }

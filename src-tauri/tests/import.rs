@@ -14,20 +14,23 @@ use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
 use comptoir_journal::{
     Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, ObjectChange, Outcome, Source,
-    StationId, WriteUnit,
+    StationId, WriteReading, WriteUnit,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::create_article_inner;
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu, reason_of};
 use comptoir_lib::purchasing::Purchasing;
-use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteWriteUnit};
+use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteReadUnit, SqliteWriteUnit};
 use serde_json::json;
 use support::{
-    NOW, OnSqlite, arguments, channels_and_sales_of, settings_of_the_venue,
+    NOW, OLDER_ENTRIES, OnSqlite, arguments, channels_and_sales_of,
+    entries_before_and_after_writes_were_kept, settings_of_the_venue,
     the_channels_and_sales_of_a_venue, the_settings_of_a_venue, the_systems_zone, venue_making,
+    writes_of_the_entries,
 };
 use tempfile::TempDir;
+use uuid::Uuid;
 
 /// The dialogs as a person would answer them: the open dialog gives `answer`.
 struct DialogsStandIn {
@@ -398,6 +401,56 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
             ("venue".to_string(), None)
         ]
     );
+}
+
+/// CPT-16.6 AC5: a station with entries before and after writes were kept, exported and imported
+/// into an empty station, reads every entry back with its write and the write it undoes: the
+/// write of an entry written before is still read by its time, its station and its actor.
+#[tokio::test]
+async fn cpt_16_6_ac5_each_entry_reads_back_with_its_write_and_what_it_undoes() {
+    let elsewhere = TempDir::new().expect("a folder");
+    let exported = OnSqlite::new().await;
+    let writes = entries_before_and_after_writes_were_kept(&exported.database).await;
+    let file = elsewhere.path().join("Comptoir 2026-12-13.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let empty = an_empty_station().await;
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    let imported = writes_of_the_entries(&empty.database).await;
+    assert_eq!(imported[..writes.len()], writes[..]);
+    let reading = SqliteReadUnit::new(empty.database.pool().clone());
+    let older = Uuid::parse_str(OLDER_ENTRIES[1]).expect("an id");
+    let write = reading
+        .write_of_the_entry(older)
+        .await
+        .expect("the write read")
+        .expect("its write");
+    let ids: Vec<String> = write
+        .entries()
+        .iter()
+        .map(|r| r.entry.id().to_string())
+        .collect();
+    assert_eq!(ids, OLDER_ENTRIES);
+    let undo = Uuid::parse_str(&writes[3].0).expect("an id");
+    let undo = reading
+        .write_of_the_entry(undo)
+        .await
+        .expect("the write read")
+        .expect("its write");
+    assert_eq!(undo.entries()[0].entry.undoes(), Some(write.id()));
 }
 
 /// CPT-12.7 AC4: a station with fixed charges, target hourly rates and production hours,

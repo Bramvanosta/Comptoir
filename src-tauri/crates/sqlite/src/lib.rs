@@ -42,6 +42,7 @@ pub mod test_database;
 pub mod testing;
 mod venue;
 mod work_settings;
+mod write_reading;
 mod write_unit;
 
 pub use data_watch::DataWatch;

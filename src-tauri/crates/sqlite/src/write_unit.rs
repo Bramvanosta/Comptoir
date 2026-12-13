@@ -163,7 +163,8 @@ pub(crate) async fn insert(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
-         object_kind, object_id, action, fields, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         object_kind, object_id, action, fields, source, write_id, undoes_write_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(entry.id().hyphenated())
     .bind(
@@ -179,6 +180,8 @@ pub(crate) async fn insert(
     .bind(entry.action().as_str())
     .bind(fields_as_json(entry.fields()))
     .bind(entry.source().map(Source::as_str))
+    .bind(entry.write().map(|write| write.to_string()))
+    .bind(entry.undoes().map(|write| write.to_string()))
     .execute(connection)
     .await
     .map(|_| ())

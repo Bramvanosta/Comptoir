@@ -95,6 +95,8 @@ where
     let Some(before) = unit.deletion_of(kind, &id) else {
         return Ok(Outcome::Undo(Err(nothing_to_undo(kind, &id))));
     };
+    // The restore is journaled as the undo of the deletion's write (CPT-16.6).
+    entries.undoing(unit.write());
     let restored = match object {
         DeletedRecipesObject::Recipe(_) => {
             restore_recipe(stores, entries, ingredients, &unit, before).await?

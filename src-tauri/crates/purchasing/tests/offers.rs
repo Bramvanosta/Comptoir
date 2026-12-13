@@ -11,6 +11,7 @@ use comptoir_journal::testing::{
 };
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeRecorder, FieldChange, ObjectChange, WriteFailure,
+    WriteId,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Dimension, Name, Quantity, Refusal, Unit};
@@ -386,6 +387,8 @@ fn entry(
         },
     )
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    // Each entry the first of its write, unless a case says otherwise.
+    .in_write(Some(WriteId::new(entry_id(n))))
 }
 
 fn preference(before: bool, after: bool) -> FieldChange {
@@ -640,12 +643,14 @@ fn makes_the_second_of_two_offers_the_only_preferred_one_journals_that_the_first
                 ChangeAction::Changed,
                 vec![preference(true, false)]
             ),
+            // Both changes are one write, named by its first entry.
             entry(
                 4,
                 second_offer(),
                 ChangeAction::Changed,
                 vec![preference(false, true)]
-            ),
+            )
+            .in_write(Some(WriteId::new(entry_id(3)))),
         ]
     );
 }

@@ -8,10 +8,12 @@ use serde_json::Value;
 use crate::application::journal_reading::{
     ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
 };
+use crate::application::write_reading::WriteReading;
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeEntry, RecordedEntry};
+use crate::domain::write::JournalWrite;
 
 /// Why a store in memory, or the in-memory write unit, failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -223,5 +225,24 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             }
         }
         Ok(actors)
+    }
+}
+
+// The write of an entry among the entries the unit recorded, as the SQLite adapter reads it.
+impl<S: Clone> WriteReading for InMemoryWriteUnit<S> {
+    type Error = InMemoryFailure;
+
+    async fn write_of_the_entry(
+        &self,
+        entry: uuid::Uuid,
+    ) -> Result<Option<JournalWrite>, InMemoryFailure> {
+        let kept = self.lock();
+        Ok(kept
+            .recorded
+            .iter()
+            .find(|recorded| recorded.entry.id() == entry)
+            .and_then(|recorded| {
+                JournalWrite::of_the_entry(recorded.recording_number, &kept.recorded)
+            }))
     }
 }

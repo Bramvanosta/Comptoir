@@ -12,7 +12,7 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{
     Actor, ActorKind, ChangeAction, ChangeJournalReading, ChangeRecorder, Entries, EntriesAsked,
-    FieldChange, RecordedEntry,
+    FieldChange, ObjectChange, Outcome, RecordedEntry, WriteId, WriteUnit,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
@@ -1177,4 +1177,75 @@ impl RecipesAndVenueOnSqlite {
         latest.reverse();
         latest
     }
+}
+
+/// What each entry of the change journal keeps of its write, in the order of its recording: its
+/// identifier, the identifier of its write and of the write it undoes, as SQLite keeps them.
+pub type WriteOfAnEntry = (String, Option<String>, Option<String>);
+
+/// The writes of the entries of a database, in the order of their recording.
+pub async fn writes_of_the_entries(database: &Database) -> Vec<WriteOfAnEntry> {
+    sqlx::query_as(
+        "SELECT id, write_id, undoes_write_id FROM change_entry ORDER BY recording_number",
+    )
+    .fetch_all(database.pool())
+    .await
+    .expect("the writes of the entries")
+}
+
+/// The entries written before writes were kept that `entries_before_and_after_writes_were_kept`
+/// writes, one unit.
+pub const OLDER_ENTRIES: [&str; 2] = [
+    "00000000-0000-4000-8000-0000000016a1",
+    "00000000-0000-4000-8000-0000000016a2",
+];
+
+/// Entries before and after writes were kept (CPT-16.6), on the station of a database: two entries
+/// of one unit written before, as their rows hold no write, then a write of the person, then a
+/// write that undoes the first unit. Answers the writes of the entries.
+pub async fn entries_before_and_after_writes_were_kept(database: &Database) -> Vec<WriteOfAnEntry> {
+    let station = database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made");
+    for id in OLDER_ENTRIES {
+        sqlx::query(
+            "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
+             object_kind, object_id, action, fields) VALUES (?, '2026-03-01T08:30:00.000000000Z', \
+             ?, 'person', NULL, 'recipe', 'recette-exemple', 'deleted', \
+             '[{\"name\":\"name\",\"before\":\"Cake exemple\"}]')",
+        )
+        .bind(id)
+        .bind(station.uuid().hyphenated().to_string())
+        .execute(database.pool())
+        .await
+        .expect("an entry written before writes were kept");
+    }
+    let unit = SqliteWriteUnit::new(
+        database.pool().clone(),
+        ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(NOW))),
+            Arc::new(UuidV7Generator),
+            station,
+        ),
+    );
+    let older = WriteId::new(Uuid::parse_str(OLDER_ENTRIES[0]).expect("an id"));
+    for undoing in [None, Some(older)] {
+        unit.run(&Actor::Person, async |_, entries: &mut Entries| {
+            if let Some(undone) = undoing {
+                entries.undoing(undone);
+            }
+            entries.record(ObjectChange {
+                object_kind: "recipe".to_string(),
+                object_id: "recette-exemple".to_string(),
+                action: ChangeAction::Created,
+                fields: vec![FieldChange::created("name", json!("Cake exemple"))],
+            });
+            Ok(Outcome::Commit(()))
+        })
+        .await
+        .expect("a write");
+    }
+    writes_of_the_entries(database).await
 }

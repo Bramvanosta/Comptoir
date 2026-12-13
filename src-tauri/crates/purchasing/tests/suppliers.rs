@@ -11,7 +11,7 @@ use comptoir_journal::testing::{
 };
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, ChangeRecorder, EntryOutcome, FieldChange, ObjectChange,
-    WriteFailure,
+    WriteFailure, WriteId,
 };
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{
@@ -227,6 +227,8 @@ fn entry(
         },
     )
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    // Each entry the first of its write, unless a case says otherwise.
+    .in_write(Some(WriteId::new(entry_id(n))))
 }
 
 fn names_listed(given: &Given) -> Vec<String> {
