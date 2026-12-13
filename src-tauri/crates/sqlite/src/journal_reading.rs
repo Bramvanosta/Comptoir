@@ -150,16 +150,20 @@ const LATEST_WRITES: &str = concat!(
 
 /// Every entry of the journal of the kinds a JSON list of `{kind, field}` names (`?1`), in the
 /// order of its recording, once with each field of the list of its kind it holds, its value after
-/// or its value before (a deletion), and once with no field when it holds none: a scan of the
-/// whole journal, a cost accepted at a tea room's volume, which a search asks once.
+/// or its value before (a deletion), and once with no field when it holds none. The list is read
+/// once (`named`, materialized) and each entry's fields are looked up in it through an index of its
+/// own, never by reading the list again: the statement costs one scan of the journal and of the
+/// fields of its entries, which grows with the journal (0.3 s for 200,000 entries of four fields
+/// on a Mac with Apple Silicon, where the list read again for each field took 5 s), and a search
+/// asks it once a page.
 const NAMING_VALUES: &str = concat!(
+    "WITH named AS MATERIALIZED (SELECT value ->> '$.kind' AS kind, value ->> '$.field' AS field ",
+    "FROM json_each(?1)) ",
     "SELECT entry.recording_number, entry.object_kind, entry.object_id, ",
     "told.value ->> '$.name', coalesce(told.value -> '$.after', told.value -> '$.before') ",
     "FROM change_entry AS entry LEFT JOIN json_each(entry.fields) AS told ",
-    "ON EXISTS (SELECT 1 FROM json_each(?1) AS named ",
-    "WHERE named.value ->> '$.kind' = entry.object_kind ",
-    "AND named.value ->> '$.field' = told.value ->> '$.name') ",
-    "WHERE entry.object_kind IN (SELECT named.value ->> '$.kind' FROM json_each(?1) AS named) ",
+    "ON (entry.object_kind, told.value ->> '$.name') IN (SELECT kind, field FROM named) ",
+    "WHERE entry.object_kind IN (SELECT kind FROM named) ",
     "ORDER BY entry.recording_number, told.key"
 );
 
@@ -496,7 +500,7 @@ impl ChangeJournalReading for SqliteReadUnit {
 
 #[cfg(test)]
 mod tests {
-    use super::{LATEST_WRITES, VALUES_AT};
+    use super::{LATEST_WRITES, NAMING_VALUES, VALUES_AT};
     use crate::Database;
 
     /// The latest writes are read by walking the journal back on its rowid, one entry at a time,
@@ -555,6 +559,36 @@ mod tests {
             details
                 .iter()
                 .any(|detail| detail.starts_with("LIST SUBQUERY")),
+            "{details:#?}"
+        );
+    }
+
+    /// The list of the fields that name is read once, materialized, and looked up through an
+    /// index of its own: never once per field of an entry (CPT-16.19).
+    #[tokio::test]
+    async fn the_fields_that_name_are_read_once_never_once_per_field_of_an_entry() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {NAMING_VALUES}"
+        )))
+        .bind(r#"[{"kind":"article","field":"name"}]"#)
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+
+        let details: Vec<String> = plan.into_iter().map(|(_, _, _, detail)| detail).collect();
+        assert!(
+            details
+                .iter()
+                .all(|detail| !detail.starts_with("CORRELATED")),
+            "{details:#?}"
+        );
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.starts_with("MATERIALIZE named")),
             "{details:#?}"
         );
     }

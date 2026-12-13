@@ -291,8 +291,8 @@ async fn read_values_naming<J: ChangeJournalReading>(
 /// What names the objects of the whole journal, read in one read: every entry of a kind that is
 /// named, and the values of the fields that name the objects, as each entry holds them. A search
 /// judges the names of every entry on it, and the page it finds is named from it, with no read
-/// more: one read whatever the journal holds, which reads the whole journal, a cost accepted at a
-/// tea room's volume.
+/// more: one read whatever the journal holds, though that read, and the judging of every entry,
+/// take a time that grows with the journal (on SQLite, 0.3 s to read 200,000 entries).
 pub(crate) struct NamesOfTheJournal {
     namings: ObjectNamings,
     entries: Vec<ObjectAt>,
