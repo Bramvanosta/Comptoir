@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
 use comptoir_journal::{
-    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, UnitOfADeletion, WriteId,
+    ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion, WriteId,
     WriteToUndo, WriteToUndoReading,
 };
 use comptoir_kernel::{CalendarDay, Name, Quantity, Ratio, Unit};
@@ -203,8 +203,9 @@ impl WriteToUndoReading for InMemoryPurchasing {
     async fn write_to_undo(
         &mut self,
         write: WriteId,
+        owned: &[OwnedBy],
     ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
-        self.journal.write_to_undo(write).await
+        self.journal.write_to_undo(write, owned).await
     }
 }
 

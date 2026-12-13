@@ -152,7 +152,7 @@ where
     A: ArticleUses<S, Error = E>,
     C: ArticleSales<S, Error = E>,
 {
-    let Some(to_undo) = stores.write_to_undo(write).await? else {
+    let Some(to_undo) = stores.write_to_undo(write, &[]).await? else {
         let message = format!("no write has the identifier {write}");
         return Ok(Outcome::Undo(Err(refused(undo_refused(
             UndoOutcome::NothingToUndo,

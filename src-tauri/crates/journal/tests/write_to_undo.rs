@@ -61,7 +61,10 @@ fn journal(entries: Vec<ChangeEntry>) -> Vec<RecordedEntry> {
 /// The write of the entry recorded first, to undo, with every entry of the journal after it.
 fn to_undo(journal: &[RecordedEntry], number: i64) -> WriteToUndo {
     let write = JournalWrite::of_the_entry(number, journal).expect("its write");
-    WriteToUndo::of(write, journal.iter().cloned())
+    let later = journal
+        .iter()
+        .filter_map(|recorded| JournalWrite::of_the_entry(recorded.recording_number, journal));
+    WriteToUndo::of(write, later, &[])
 }
 
 /// AC4: a price added, then corrected by a later write: the first write does not undo, the
@@ -163,6 +166,56 @@ fn a_write_undone_has_nothing_to_undo_and_its_undo_undoes() {
 
     assert_eq!(refusal.outcome, UndoOutcome::NothingToUndo);
     assert_eq!(undo.id(), write(0xc1));
+}
+
+/// A note changed by A, then by B, B undone by B': the change of B nets out with its undo, and A
+/// undoes; once B' is undone in turn (B''), B stands again, and A is refused naming B''.
+#[test]
+fn a_later_write_undone_no_longer_stops_the_undo_until_its_undo_is_undone() {
+    let b_undone = a_change_entry()
+        .with_id(entry_id(0xb9))
+        .in_write(write(0xb9))
+        .undoing(write(0xb1))
+        .at(time("2026-11-30T15:10:00Z"))
+        .of_object("purchase-price", PRICE)
+        .changing([FieldChange::changed(
+            "amount",
+            json!("9.80"),
+            json!("9.70"),
+        )])
+        .build();
+    let b_back = a_change_entry()
+        .with_id(entry_id(0xba))
+        .in_write(write(0xba))
+        .undoing(write(0xb9))
+        .at(time("2026-11-30T15:20:00Z"))
+        .of_object("purchase-price", PRICE)
+        .changing([FieldChange::changed(
+            "amount",
+            json!("9.70"),
+            json!("9.80"),
+        )])
+        .build();
+    let netted = journal(vec![
+        price_added(),
+        price_corrected(0xb1, "2026-11-30T15:02:00Z"),
+        b_undone.clone(),
+    ]);
+    let back = journal(vec![
+        price_added(),
+        price_corrected(0xb1, "2026-11-30T15:02:00Z"),
+        b_undone,
+        b_back,
+    ]);
+
+    let undone = to_undo(&netted, 1).undoable().expect("undoable");
+    let refusal = to_undo(&back, 1).undoable().expect_err("refused");
+
+    assert_eq!(undone.id(), write(0xa1));
+    let UndoOutcome::ChangedSince(later) = refusal.outcome else {
+        panic!("changed since: {refusal:?}");
+    };
+    assert_eq!(later.write, write(0xba));
 }
 
 /// Once its undo is undone, the write is changed by that later write: undoing that write again is

@@ -18,7 +18,7 @@ use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeAction, ChangeEntry, RecordedEntry};
 use crate::domain::undo::UnitOfADeletion;
 use crate::domain::write::{JournalWrite, WriteId};
-use crate::domain::write_to_undo::WriteToUndo;
+use crate::domain::write_to_undo::{OwnedBy, WriteToUndo};
 
 /// Why a store in memory, or the in-memory write unit, failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -100,16 +100,32 @@ impl WriteToUndoReading for InMemoryJournal {
     async fn write_to_undo(
         &mut self,
         write: WriteId,
+        owned: &[OwnedBy],
     ) -> Result<Option<WriteToUndo>, InMemoryFailure> {
         let recorded = self.lock();
         let named = recorded.iter().find(|recorded| {
             recorded.entry.write() == Some(write)
                 || (recorded.entry.write().is_none() && recorded.entry.id() == write.uuid())
         });
-        let found = named
+        let Some(found) = named
             .and_then(|named| JournalWrite::of_the_entry(named.recording_number, &recorded))
-            .filter(|found| found.id() == write);
-        Ok(found.map(|found| WriteToUndo::of(found, recorded.iter().cloned())))
+            .filter(|found| found.id() == write)
+        else {
+            return Ok(None);
+        };
+        let last = found
+            .entries()
+            .iter()
+            .map(|recorded| recorded.recording_number)
+            .max()
+            .unwrap_or(i64::MAX);
+        let later: Vec<JournalWrite> = recorded
+            .iter()
+            .filter(|after| after.recording_number > last)
+            .filter(|after| WriteToUndo::concerns(&found, &after.entry, owned))
+            .filter_map(|after| JournalWrite::of_the_entry(after.recording_number, &recorded))
+            .collect();
+        Ok(Some(WriteToUndo::of(found, later, owned)))
     }
 }
 
@@ -162,6 +178,11 @@ impl<S: Clone> InMemoryWriteUnit<S> {
     /// The entries of the journal, in the order of their recording.
     pub fn recorded(&self) -> Vec<RecordedEntry> {
         self.journal.recorded()
+    }
+
+    /// The journal the unit records into, shared.
+    pub fn journal(&self) -> InMemoryJournal {
+        self.journal.clone()
     }
 
     /// This unit with the entries recorded after those it holds, in their order, as if units had

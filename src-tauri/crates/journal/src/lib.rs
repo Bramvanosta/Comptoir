@@ -39,4 +39,4 @@ pub use domain::undo::{
     LaterChange, UndoOutcome, UnitOfADeletion, ValuesBefore, nothing_to_undo, undo_refused,
 };
 pub use domain::write::{JournalWrite, WriteId};
-pub use domain::write_to_undo::WriteToUndo;
+pub use domain::write_to_undo::{OwnedBy, WriteToUndo};
