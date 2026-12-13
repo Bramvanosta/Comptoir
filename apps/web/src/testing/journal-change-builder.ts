@@ -53,9 +53,10 @@ const UNNAMED: NamesShown = {
 };
 
 /**
- * An example entry of the journal as `list_changes` answers it to the Activité page, every text
- * as the core writes it: the person at this station of a fictional pastry shop created the
- * article Citron vert, an ingredient dosed in grams, at 17:45.
+ * An example change of the journal, a write of one entry, as `list_changes` answers it to the
+ * Activité page, every text as the core writes it: the person at this station of a fictional
+ * pastry shop created the article Citron vert, an ingredient dosed in grams, at 17:45. Its write
+ * is named by its entry, the first of the write.
  * `aShownChange().by(assistant).at("14:12").saying("recipe", "created", { name: "Financier noisette" }).withDetail("Rendement : 24 financiers.").build()`.
  */
 export function aShownChange(): ShownChangeBuilder {
@@ -65,6 +66,7 @@ export function aShownChange(): ShownChangeBuilder {
 class ShownChangeBuilder {
   #change: ShownJournalChange = {
     id: "00000000-0000-4000-8000-00000000c001",
+    write: "00000000-0000-4000-8000-00000000c001",
     happenedAt: "2026-12-02T16:45:00.000Z",
     time: "17:45",
     actor: aPersonActor(THIS_STATION, "Ce poste"),
@@ -107,6 +109,6 @@ class ShownChangeBuilder {
   }
 
   build(): ShownJournalChange {
-    return this.#change;
+    return { ...this.#change, write: this.#change.id };
   }
 }

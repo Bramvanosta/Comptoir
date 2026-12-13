@@ -1008,3 +1008,19 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: The day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name of a table is the column that gives up its width, its subtitle cut with the ellipsis Prune A's row text has, rather than the day breaking before its month or the table growing past its column. The shorter detail of a pack waits for its gender (G-25.20-3).
 - Mockup: ../15-supplier-report/assets/15.15/mockup-article-offers-compared-light-1280.png
 - Built: ../15-supplier-report/evidence/15.15/article-offers-compared-journey-light-1280.png
+
+## CPT-16.16, the journal read by write
+
+### G-16.16-1
+- Ticket: CPT-16.16
+- Gap: The line of a recipe created with its components and its steps says "Rendement : 24 financiers. 4 composants, 2 étapes.", where `Activite-demandes` draws "8 composants, 5 étapes." alone.
+- Followed: The ticket: the detail keeps the fields of the object the write is told by, as its entry said them, then counts the other objects of the write (decisions.md, "The journal read by write"). The figures are those of the ticket's case, four components and two steps, not the mockup's.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
+
+### G-16.16-2
+- Ticket: CPT-16.16
+- Gap: Activité keeps its toolbar of M1: the chips of the actors with their counts in place of the segmented control "Qui" without counts, no field "Chercher", no section "À valider", no pill on Activité and no card of the connected assistant in the sidebar.
+- Followed: Out of the ticket: the segmented control and the requests are CPT-16.4's, the search CPT-16.19's. The chips count writes since this ticket.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
