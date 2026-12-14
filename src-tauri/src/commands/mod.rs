@@ -156,12 +156,12 @@ pub use request_reading::read_request_inner;
 pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
 pub use requests::{
     accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
-    request_waiting_said, requests_to_validate_said,
+    request_line_inner, request_waiting_said, requests_to_validate_said,
 };
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
-    change_selling_price_inner, choose_packaging_inner, remove_packaging_inner, sell_product_inner,
-    stop_selling_inner,
+    change_selling_price_inner, choose_packaging_inner, packaging_to_remove_inner,
+    remove_packaging_inner, sale_to_stop_inner, sell_product_inner, stop_selling_inner,
 };
 pub use search::search_everything_inner;
 pub use settings_window::{

@@ -27,6 +27,7 @@ use crate::PRODUCT_NAME;
 use crate::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use crate::commands::{StationSource, about_inner};
 use crate::contract::ErrorDto;
+use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::venue::VenueSettings;
@@ -122,6 +123,7 @@ impl ComptoirMcp {
         router.merge(Self::guide_tools());
         router.merge(Self::purchasing_tools());
         router.merge(Self::moves_tools());
+        router.merge(Self::deletion_tools());
         router.merge(Self::recipes_tools());
         router.merge(Self::profitability_tools());
         router.merge(Self::profitability_writing_tools());
@@ -159,6 +161,16 @@ impl ComptoirMcp {
     /// The venue and its settings, read and written by the assistant, composed as Purchasing is.
     pub(super) fn venue(&self) -> &VenueSettings {
         &self.composed().venue
+    }
+
+    /// The change journal of the database, read as the screens read it: what the line of a
+    /// request asked by a tool is said from.
+    pub(super) fn journal(&self) -> Journal {
+        Journal::on(
+            &self.shared.database,
+            self.shared.station,
+            self.shared.station_time.clone(),
+        )
     }
 
     fn composed(&self) -> &Writes {

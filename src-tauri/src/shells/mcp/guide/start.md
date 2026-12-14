@@ -38,10 +38,9 @@ or channel of the same name.
 
 ## What the tools do not do yet
 
-No tool deletes or removes anything: an article, a recipe, a component, a step, a category, a
-variant, a fixed charge, a dated value, a product taken off a channel or a packaging. A dated value
-is set again from a new day rather than corrected. When the person needs a deletion, say they make
-it in the application.
+No tool deletes a category, duplicates a recipe or moves a step: when the person needs one of
+those, say they make it in the application. A dated value is not corrected: set a new one from a
+day, or ask its removal.
 
-A merge of two articles (`merge_articles`) is not applied by a tool: it waits in Activité for a
-person to validate it, as the deletions will.
+A deletion, a removal or a merge of two articles (`merge_articles`) is not applied by a tool: it
+waits in Activité for a person to validate it (see `conventions`).

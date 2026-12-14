@@ -50,5 +50,16 @@ its history: it never rewrites the past.
   and its packaging), `change_selling_price`, `change_product_vat_rate`, `add_packaging`,
   `change_packaging_quantity`.
 
+## Deleting
+
+- `delete_fixed_charge`, `remove_fixed_charge_amount`, `delete_channel`, `delete_appliance`,
+  `remove_target_hourly_rate`, `remove_production_hours` and `remove_kwh_price`, by the identifier
+  a reading tool gives; `stop_selling` takes a product off a channel and `remove_packaging` a
+  packaging of a product there, by the channel, the product and the article of the packaging.
+- None deletes: each leaves a request to validate in Activité and changes nothing until a person
+  accepts it there. A deletion the rules refuse is refused at once and nothing is asked: a channel
+  that still sells, an appliance a step uses, the only amount of a fixed charge, a product the
+  channel does not sell. Tell the person it waits for them.
+
 To answer "is this price right?": `read_full_cost` of the recipe, compare its margin with the
 target of each channel, and give the minimum price where it is under.

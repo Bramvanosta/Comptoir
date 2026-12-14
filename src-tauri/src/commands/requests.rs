@@ -192,6 +192,63 @@ where
             .map_err(ErrorDto::database)?
             .len()
     };
+    let shown = requests_shown(journal, costs, &listed).await?;
+    Ok(ShownRequests {
+        count_shown: requests_to_validate_said(waiting),
+        requests: shown,
+    })
+}
+
+/// The request of the identifier as its line on top of Activit\u{E9} says it, the words
+/// `list_requests_inner` gives it, read with the same reads: what a tool of the connector answers
+/// beside a request it asked (CPT-16.3). A request none has is refused `unknown_request`.
+pub async fn request_line_inner<R, J, P, RR, I, A, V, E>(
+    requests: &R,
+    journal: &JournalPorts<'_, J>,
+    costs: &FullCostsPorts<'_, P, RR, I, A, V, E>,
+    id: &str,
+) -> Result<ShownRequest, ErrorDto>
+where
+    R: RequestReading,
+    R::Error: Display,
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+    P: comptoir_purchasing::ArticleReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let unknown = || {
+        let refusal = Refusal {
+            outcome: RequestOutcome::UnknownRequest,
+            message: format!("no request has the identifier {id}"),
+        };
+        not_decided(refusal, None)
+    };
+    let request_id = Uuid::parse_str(id).map_err(|_| unknown())?;
+    let found = requests
+        .find_request(RequestId::from(request_id))
+        .await
+        .map_err(ErrorDto::database)?;
+    let request = found.ok_or_else(unknown)?;
+    let mut shown = requests_shown(journal, costs, &[request]).await?;
+    shown.pop().ok_or_else(unknown)
+}
+
+/// The requests as their lines say them, each from the entry of its asking, in their order.
+async fn requests_shown<J, P, RR, I, A, V, E>(
+    journal: &JournalPorts<'_, J>,
+    costs: &FullCostsPorts<'_, P, RR, I, A, V, E>,
+    listed: &[Request],
+) -> Result<Vec<ShownRequest>, ErrorDto>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+    P: comptoir_purchasing::ArticleReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let writes: Vec<WriteId> = listed.iter().map(|request| request.asked_in).collect();
     let ports = ListChangesPorts {
         journal: journal.journal,
@@ -205,7 +262,7 @@ where
         .map(|asking| (asking.write, asking))
         .collect();
     let mut told = Vec::with_capacity(listed.len());
-    for request in &listed {
+    for request in listed {
         let Some(asking) = askings.remove(&request.asked_in) else {
             return Err(ErrorDto::database(
                 "the write of an asking is not in the journal",
@@ -229,7 +286,7 @@ where
         .collect();
     let of_the_lines: Vec<&Request> = listed.iter().collect();
     let figures = figures_of_the_lines(costs, &of_the_lines).await?;
-    let shown = told
+    Ok(told
         .into_iter()
         .map(|(request, asking, of_the_asking)| {
             request_shown(
@@ -241,11 +298,7 @@ where
                 &figures,
             )
         })
-        .collect();
-    Ok(ShownRequests {
-        count_shown: requests_to_validate_said(waiting),
-        requests: shown,
-    })
+        .collect())
 }
 
 fn kind_of(state: RequestStateShown) -> RequestStateKind {

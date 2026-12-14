@@ -12,7 +12,7 @@ use std::path::Path;
 
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
-use mcp_support::{PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS};
+use mcp_support::{DELETION_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS};
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
 
@@ -152,7 +152,8 @@ fn listed_and_committed() -> [serde_json::Value; 2] {
 
 /// CPT-14.11 AC1: each writing tool of M2 has a title, `readOnlyHint` false, `destructiveHint`
 /// true when it changes an existing object and false when it only creates, in the tools listed
-/// and in the committed snapshot; and no tool deletes nor removes.
+/// and in the committed snapshot; and no tool deletes nor removes but those that ask it as a
+/// request (CPT-16.3).
 #[test]
 fn cpt_14_11_ac1_the_writing_tools_of_m2_have_a_title_say_whether_they_change_an_object_and_none_deletes()
  {
@@ -174,6 +175,9 @@ fn cpt_14_11_ac1_the_writing_tools_of_m2_have_a_title_say_whether_they_change_an
         }
         for tool in tools {
             let name = tool["name"].as_str().expect("a name");
+            if DELETION_TOOLS.contains(&name) {
+                continue;
+            }
             let description = tool["description"].as_str().unwrap_or_default();
             assert!(
                 ["delete", "remove", "stop_"]
@@ -345,4 +349,41 @@ fn cpt_15_14_ac5_the_move_and_the_merge_are_named_in_purchasing_and_start_says_a
         .expect("what the tools do not do yet");
     assert!(not_yet.contains("`merge_articles`"), "{not_yet}");
     assert!(not_yet.contains("Activit\u{E9}"), "{not_yet}");
+}
+
+/// CPT-16.3 AC1: each tool of a deletion or a removal has a title, `readOnlyHint` false,
+/// `destructiveHint` true and `idempotentHint` false, in the tools listed and in the committed
+/// snapshot, and the guide names each of them, in the topic of its context, and says in
+/// `conventions` that a deletion waits for the person on Activité.
+#[test]
+fn cpt_16_3_ac1_the_deletion_tools_are_destructive_not_idempotent_and_named_in_the_guide() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for name in DELETION_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            assert_eq!(annotations["destructiveHint"], true, "{name}");
+            assert_eq!(annotations["idempotentHint"], false, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    let named: BTreeSet<String> = [Topic::Purchasing, Topic::Recipes, Topic::Profitability]
+        .iter()
+        .flat_map(|topic| quoted_in(&topic.text()))
+        .collect();
+    for name in DELETION_TOOLS {
+        assert!(named.contains(name), "{name} in the guide");
+    }
+    let conventions = Topic::Conventions.text();
+    assert!(
+        conventions.contains("waits for the person") && conventions.contains("Activit\u{E9}"),
+        "{conventions}"
+    );
 }

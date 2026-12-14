@@ -34,5 +34,12 @@ It lists each purchase price the cost uses with its `daysOld`.
 - `add_component` (an `articleId` or a `nestedRecipeId`), `change_component`.
 - `add_step`, `change_step`.
 
+## Deleting
+
+- `delete_recipe`, `remove_component` and `remove_step` do not delete: each leaves a request to
+  validate in Activité and changes nothing until a person accepts it there. A recipe another
+  recipe holds or a channel sells is refused at once, naming them, and nothing is asked. Tell the
+  person it waits for them.
+
 Before `add_component`, find the article with `list_articles` or the recipe with `list_recipes`;
 create the article first if it does not exist.
