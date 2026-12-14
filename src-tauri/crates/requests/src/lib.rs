@@ -16,6 +16,7 @@ pub use application::ports::{
 pub use application::use_cases::{
     AcceptRequestPorts, AskRequestPorts, AskRequestRequest, DecideRequestRequest, RequestOutcome,
     accept_request, ask_request, list_requests, list_waiting_requests, refuse_request,
+    whether_it_accepts,
 };
 pub use domain::request::{
     Asked, AskedPrice, Decision, JournalObject, REQUEST_OBJECT_KIND, Request, RequestId,

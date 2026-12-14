@@ -10,8 +10,10 @@ mod undo_support;
 use comptoir_example_data::{offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
     accept_request_inner, ask_request_inner, duplicate_recipe_inner, list_requests_inner,
-    refuse_request_inner,
+    read_request_inner, refuse_request_inner,
 };
+use comptoir_lib::contract::Labour;
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use serde_json::{Value, json};
 use support::{arguments, id_of, json_of};
 use undo_support::UndoOnSqlite;
@@ -162,5 +164,68 @@ async fn ac2_ac4_the_prices_accepted_are_kept_and_a_list_refused_keeps_nothing()
     assert_eq!(
         requests_kept(&set).await,
         [(request, "accepted".to_string())]
+    );
+}
+
+/// The request as its inspector shows it, on the wire, labour included.
+async fn read(set: &UndoOnSqlite, id: &str) -> Value {
+    let journal = set.journal.ports().await.expect("the journal");
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    json_of(
+        read_request_inner(&purchasing, &journal, &costs, Labour::Included, id_of(id))
+            .await
+            .expect("the request read"),
+    )
+}
+
+/// CPT-16.17 AC1: the inspector of the deletion of the copy of Pâte sucrée on the wire, its
+/// sections, its lines and its decision, the database keeping the copy and the request waiting.
+#[tokio::test]
+async fn cpt_16_17_ac1_the_inspector_of_a_deletion_on_the_wire() {
+    let set = UndoOnSqlite::new().await;
+    let copy = duplicate_recipe_inner(&set.recipes.ports(), recipe_id::PATE_SUCREE)
+        .await
+        .expect("the copy")
+        .id;
+    let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": copy });
+    let request = ask_request_inner(&set.assistant.ports().await, arguments(asks))
+        .await
+        .expect("asked");
+
+    let shown = read(&set, &request).await;
+
+    let line = |label: &str, value: &str| json!({ "label": label, "detail": null, "before": null, "value": value, "icon": null, "warns": false });
+    assert_eq!(
+        shown,
+        json!({
+            "id": request,
+            "state": "waiting",
+            "asks": "deletion",
+            "actor": shown["actor"].clone(),
+            "title": "P\u{E2}te sucr\u{E9}e (copie)",
+            "subtitle": shown["subtitle"].clone(),
+            "tags": [],
+            "sections": [{
+                "title": "Ce qui part avec elle",
+                "meta": null,
+                "lines": [
+                    line("Composants", "4"),
+                    line("\u{C9}tapes", "2"),
+                    line("Prix sur les canaux", "aucun"),
+                    line("Sert dans", "aucune recette"),
+                ],
+                "figure": null,
+                "note": null,
+            }],
+            "footnote": "Valid\u{E9}e, la suppression s'annule ici.",
+            "acceptShown": "Supprimer",
+            "notAccepted": null,
+        })
+    );
+    assert_eq!(
+        requests_kept(&set).await,
+        [(request, "waiting".to_string())]
     );
 }

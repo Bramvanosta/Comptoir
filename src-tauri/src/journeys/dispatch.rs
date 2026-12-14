@@ -41,7 +41,9 @@ use crate::commands::{
     start_photo_reading_inner,
 };
 use crate::commands::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
-use crate::commands::{accept_request_inner, list_requests_inner, refuse_request_inner};
+use crate::commands::{
+    accept_request_inner, list_requests_inner, read_request_inner, refuse_request_inner,
+};
 use crate::commands::{
     add_fixed_charge_amount_inner, add_variant_inner, change_variant_inner, change_venue_inner,
     check_fixed_charge_amount_inner, choose_variant_for_article_inner,
@@ -482,6 +484,16 @@ routes! { shell;
         Ok(journal) => {
             let purchasing = shell.purchasing.ports().await;
             list_requests_inner(purchasing.unit, &journal, query).await
+        }
+        Err(error) => Err(error),
+    });
+    "read_request" (id) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+            let venue = shell.venue.ports().await;
+            let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+            read_request_inner(&purchasing, &journal, &costs, labour, id).await
         }
         Err(error) => Err(error),
     });

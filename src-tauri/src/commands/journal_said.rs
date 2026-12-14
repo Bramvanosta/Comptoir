@@ -358,7 +358,7 @@ pub fn said_of(kind: &str) -> JournalSaid {
 
 /// The noun an object of a kind is counted by, in the singular and the plural: `composant`,
 /// `composants`.
-fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
+pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
     match said {
         JournalSaid::Article => ("article", "articles"),
         JournalSaid::Supplier => ("fournisseur", "fournisseurs"),

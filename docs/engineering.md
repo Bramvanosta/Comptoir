@@ -2088,7 +2088,9 @@ the dry run begins `BEGIN IMMEDIATE` and holds the write lock while it runs, and
 write runs, it waits the busy timeout (`BUSY_TIMEOUT`, 5 s) and then fails as a database error,
 which `read_write_to_undo` answers as `database` and the sheet shows as a read that failed, to try
 again. The asking of a request (`ask_request`, CPT-16.2) checks it the same way, its operation run
-in a unit that ends in `Undo`, for the same reason and at the same cost; a list read store by
+in a unit that ends in `Undo`, for the same reason and at the same cost, and so does the read of
+a request before its decision (`read_request`, CPT-16.17), which asks `whether_it_accepts`, its
+acceptance run in a unit that ends in `Undo`; a list read store by
 store through the pool (the articles, the offers of an article, the prices of an offer) may
 see a write between its reads and is right again at the next read. What the types of the
 bindings refuse (an unknown key, a `null` where none is taken, a missing argument, an identifier

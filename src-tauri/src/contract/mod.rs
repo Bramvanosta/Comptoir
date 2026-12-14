@@ -154,7 +154,8 @@ pub use recipes::{
 };
 pub use requests::{
     AskedPriceTyped, PriceOfTheListReason, PriceOfTheListRefused, RequestAsked, RequestAsks,
-    RequestNotDecided, RequestQuery, RequestStateShown, ShownRequest, ShownRequests,
+    RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided, RequestQuery,
+    RequestSection, RequestStateShown, ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};

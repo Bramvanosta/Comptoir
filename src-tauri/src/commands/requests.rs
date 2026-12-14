@@ -244,7 +244,7 @@ pub fn requests_to_validate_said(count: usize) -> String {
 }
 
 /// What the entry of an asking says is asked.
-fn told_of(asking: &ListedChange) -> AskedTold {
+pub(super) fn told_of(asking: &ListedChange) -> AskedTold {
     AskedTold::of(|field| {
         asking
             .entry
@@ -635,7 +635,7 @@ where
 }
 
 /// What a request that a later change made stale says after the change.
-const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
+pub(super) const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
 
 /// Accepts the waiting request that has the identifier, for the person of the ports: its operation
 /// runs through the use case of its context, in the same unit as the request accepted, so that

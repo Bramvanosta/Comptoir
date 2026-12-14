@@ -150,25 +150,67 @@ where
     if actor != Actor::Person {
         return Ok(Err(not_a_person()));
     }
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| match operation_run(
+        stores, entries, &ports, &actor, id,
+    )
+    .await?
+    {
+        Ok(request) => decided(stores, entries, request, Decision::Accepted).await,
+        Err(refusal) => Ok(Outcome::Undo(Err(refusal))),
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The waiting request of the identifier with its operation run for `actor` in the unit, or the
+/// refusal of an acceptance: unknown, decided already, changed since, or its operation refused.
+async fn operation_run<S, P>(
+    stores: &mut S,
+    entries: &mut Entries,
+    ports: &AcceptRequestPorts<'_, impl WriteUnit, P>,
+    actor: &Actor,
+    id: RequestId,
+) -> Result<Deciding<P::Outcome>, <S as RequestRepository>::Error>
+where
+    S: RequestRepository + LaterEntriesReading<Error = <S as RequestRepository>::Error>,
+    P: RequestedOperations<S, Error = <S as RequestRepository>::Error>,
+{
+    let request = match waiting(stores, id).await? {
+        Ok(request) => request,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let later = stores
+        .entries_after(request.asked_after, &request, ports.owned)
+        .await?;
+    if let Some(change) = request.changed_since(&later, ports.owned) {
+        return Ok(Err(changed_since(change)));
+    }
+    let ran = ports
+        .operations
+        .run(stores, entries, actor, &request.asks)
+        .await?;
+    Ok(ran.map(|()| request).map_err(of_the_operation))
+}
+
+/// Whether a waiting request would be accepted now, read by accepting it in a unit that keeps
+/// nothing, as `whether_it_undoes` reads an undo (CPT-16.17): refused exactly as `accept_request`
+/// would refuse it, a change since or its operation's rules, so that the inspector of a request
+/// offers only to refuse one that can no longer be accepted. Only a person accepts.
+pub async fn whether_it_accepts<U, P>(
+    ports: AcceptRequestPorts<'_, U, P>,
+    request: DecideRequestRequest,
+) -> Result<Result<(), Refusal<RequestOutcome<P::Outcome>>>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: RequestRepository<Error = U::Error> + LaterEntriesReading<Error = U::Error>,
+    P: RequestedOperations<U::Stores, Error = U::Error>,
+{
+    let DecideRequestRequest { request: id, actor } = request;
+    if actor != Actor::Person {
+        return Ok(Err(not_a_person()));
+    }
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let request = match waiting(stores, id).await? {
-            Ok(request) => request,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        let later = stores
-            .entries_after(request.asked_after, &request, ports.owned)
-            .await?;
-        if let Some(change) = request.changed_since(&later, ports.owned) {
-            return Ok(Outcome::Undo(Err(changed_since(change))));
-        }
-        let ran = ports
-            .operations
-            .run(stores, entries, &actor, &request.asks)
-            .await?;
-        if let Err(refusal) = ran {
-            return Ok(Outcome::Undo(Err(of_the_operation(refusal))));
-        }
-        decided(stores, entries, request, Decision::Accepted).await
+        let run: Deciding<P::Outcome> = operation_run(stores, entries, &ports, &actor, id).await?;
+        Ok(Outcome::Undo(run.map(|_| ())))
     };
     ports.writes.run(&actor, work).await
 }

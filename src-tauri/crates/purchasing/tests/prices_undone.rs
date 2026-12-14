@@ -19,9 +19,9 @@ use comptoir_kernel::{Amount, CalendarDay};
 use comptoir_purchasing::testing::{InMemoryPurchasing, day};
 use comptoir_purchasing::{
     AddPurchasePricePorts, AddPurchasePriceRequest, CorrectPurchasePricePorts,
-    CorrectPurchasePriceRequest, LastPriceChangePorts, OfferId, OfferPricesUndone, PurchasePrice,
-    PurchasePriceReading, RemovePurchasePricePorts, RemovePurchasePriceRequest, add_purchase_price,
-    correct_purchase_price, read_prices_undone, remove_purchase_price,
+    CorrectPurchasePriceRequest, LastPriceChangePorts, OfferId, OfferPricesNowAndAfter,
+    PurchasePrice, PurchasePriceReading, RemovePurchasePricePorts, RemovePurchasePriceRequest,
+    add_purchase_price, correct_purchase_price, read_prices_undone, remove_purchase_price,
 };
 use support::the_example_data;
 
@@ -93,7 +93,7 @@ impl Given {
             .expect("the price added");
     }
 
-    fn undone(&self, entries: &[ChangeEntry]) -> Option<Vec<OfferPricesUndone>> {
+    fn undone(&self, entries: &[ChangeEntry]) -> Option<Vec<OfferPricesNowAndAfter>> {
         let ports = LastPriceChangePorts {
             articles: &self.unit,
             offers: &self.unit,

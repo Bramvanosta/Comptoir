@@ -711,6 +711,30 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    Ok(merge_previewed_with_its_costs(ports, costs, asked, labour)
+        .await?
+        .0)
+}
+
+/// What merging an article into the one kept would change, as `preview_article_merge_inner` says
+/// it, with the cost of each recipe it reaches before and after the merge (CPT-16.17, the request
+/// of a merge).
+pub(super) async fn merge_previewed_with_its_costs<U, A, R, C, E, P, RR, I, AA, V>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
+    asked: ArticleMergeAsked,
+    labour: Labour,
+) -> Result<(ShownArticleMerge, Vec<RecipeAtAnotherPrice>), ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    R: ArticleMergeReading<Error = E>,
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    AA: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let merge = previewed_merge(ports, asked)
         .await?
         .map_err(|refusal| merge_refused(refusal, asked))?;
@@ -720,7 +744,7 @@ where
         .list_suppliers()
         .await
         .map_err(ErrorDto::database)?;
-    Ok(merge_shown(&merge, &suppliers, &recipes))
+    Ok((merge_shown(&merge, &suppliers, &recipes), recipes))
 }
 
 /// The merge as its preview reads it, outside any write unit, or the refusal of the domain.
