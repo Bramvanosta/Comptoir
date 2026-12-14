@@ -1031,3 +1031,47 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: AC2, word for word: a write of one entry is said as that entry has been said since CPT-23.10. The price's line is CPT-16.13's to compare.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
+
+## CPT-15.13, moving an offer and merging two articles
+
+### G-15.13-1
+- Ticket: CPT-15.13
+- Gap: The menu "…" of an offer holds "Modifier l'offre…", "Déplacer vers un autre article…" and "Supprimer l'offre", in the danger tone and without an ellipsis, where `Article-offre-menu` draws "Retenir cette offre" first and "Supprimer l'offre…".
+- Followed: The ticket: "Retenir cette offre" is out of its scope, the button "Retenir" of the card already does it (CPT-25.20); "Supprimer l'offre" asks nothing, the offer leaving at once behind its banner, so no ellipsis, as macOS writes an entry that opens nothing.
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-offer-menu-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-offer-menu-light-1280.png
+
+### G-15.13-2
+- Ticket: CPT-15.13
+- Gap: The menu of an article is the menu "…" of its inspector and holds "Fusionner avec un autre article…" and "Supprimer l'article ⌘⌫", without an ellipsis, where `Article-menu-fusion` draws it on the row of the article with "Renommer…" and "Changer l'icône…" first and "Supprimer l'article…".
+- Followed: The ticket: the inspector is the place of the actions of an article, which renames it and changes its icon in place; "Supprimer l'article" deletes at once behind its banner, so no ellipsis.
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-menu-merge-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-menu-merge-light-1280.png
+
+### G-15.13-3
+- Ticket: CPT-15.13
+- Gap: The cases are the ticket's on the example data, where the mockups draw their own: the carton of butter of Grossiste exemple moved to "Beurre doux" in place of a filet of citrons verts moved from Citron jaune to Citron vert, so "Ce qui change" holds two lines and no recipe that "a maintenant un coût"; "Beurre doux" made for the test reads "Ingrédient", not "lu sur une photo", and the recipe made for the test, "Recette exemple" at "au moins 0,94 € / kg", stands for "Sablé breton" at "0,38 € / pièce"; the inspector of the butter shows what the last change of its price did above its offers.
+- Followed: The interface shows what the core computes and words on the ticket's cases (the example data has no filet and no butter read from a photo); the evidence compares the frame, the menus and the sheets.
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-offer-move-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-offer-move-light-1280.png
+
+### G-15.13-4
+- Ticket: CPT-15.13
+- Gap: The note under the article chosen reads "Un article qui se dose en grammes, comme le conditionnement de l'offre : carton de 10 kg.", where the mockup writes "…, comme son filet de 1 kg.".
+- Followed: The core's words (CPT-15.11): the gender of a pack is not known, so no possessive before its name (G-25.20-3).
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-offer-move-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-offer-move-light-1280.png
+
+### G-15.13-5
+- Ticket: CPT-15.13
+- Gap: The sheet of the merge is 580 points wide where the mockup draws it 600, and both sheets stand over the middle of the content, where the mockups draw them 436 points from the left of the window.
+- Followed: The widths of Prune A's `Sheet` the application has (`SheetWidth.Setting`, the nearest; the move's 560 is `SheetWidth.Sale`), and the place every sheet of the application takes.
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
+
+### G-15.13-6
+- Ticket: CPT-15.13
+- Gap: The sidebar shows no status card, no pill "3" on Activité and no "Pâtisserie exemple" under "Comptoir".
+- Followed: As G-15.3-5 and G-15.15-1 follow.
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
+- Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
