@@ -68,6 +68,7 @@ pub(crate) fn reason_of_a_write(outcome: &UndoWriteOutcome) -> UndoReason {
         UndoWriteOutcome::Purchasing(_)
         | UndoWriteOutcome::Recipes(_)
         | UndoWriteOutcome::Profitability(_) => UndoReason::RefusedSince,
+        UndoWriteOutcome::Request { .. } => UndoReason::NotUndoable,
     }
 }
 
@@ -156,9 +157,17 @@ where
                 None => NO_SUCH_WRITE.to_string(),
             })
         }
+        UndoWriteOutcome::Request { refusal: false } => Ok(AN_ASKING_IS_DECIDED.to_string()),
+        UndoWriteOutcome::Request { refusal: true } => Ok(A_REFUSAL_STAYS.to_string()),
         outcome => Ok(reason_said(reason_of_a_write(outcome)).to_string()),
     }
 }
+
+/// What the asking of a request says when it is asked to undo.
+const AN_ASKING_IS_DECIDED: &str = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+
+/// What the refusal of a request says when it is asked to undo.
+const A_REFUSAL_STAYS: &str = "Un refus ne s'annule pas : la demande reste refus\u{E9}e.";
 
 /// What a write that no undo undid says when nothing it did is left to undo.
 const NOTHING_LEFT: &str = "Ce qu'il a fait n'est plus l\u{E0}.";

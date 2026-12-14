@@ -682,3 +682,63 @@ async fn a_next_page_counts_the_changes_it_shows_not_the_askings_it_leaves_out()
             .all(|change| json_of(change)["said"] != "request")
     );
 }
+
+/// The write of an asking undone answers `not_undoable` with the sentence the core writes, and
+/// leaves the request waiting; the sheet of the undo reads the same refusal.
+#[tokio::test]
+async fn the_undo_of_an_asking_is_refused_and_the_request_still_waits() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let asking = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    let undone = json_of(set.undone(asking).await.expect_err("refused"));
+    let read = json_of(set.read_to_undo(asking).await.expect("the sheet"));
+
+    let said = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+    assert_eq!(undone["kind"], "write_not_undone");
+    assert_eq!(
+        (&undone["data"]["reason"], &undone["data"]["said"]),
+        (&json!("not_undoable"), &json!(said))
+    );
+    assert_eq!(
+        read["notUndone"],
+        json!({ "reason": "not_undoable", "said": said })
+    );
+    assert_eq!(set.database.recorded().await, before);
+    let waiting = listed(&set, json!({})).await;
+    assert_eq!(waiting.requests[0].id, request);
+}
+
+/// The write of a refusal undone answers `not_undoable` with the sentence the core writes, and the
+/// request stays refused.
+#[tokio::test]
+async fn the_undo_of_a_refusal_is_refused_and_the_request_stays_refused() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    refused(&set, &request).await.expect("refused");
+    let refusal = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    let undone = json_of(set.undone(refusal).await.expect_err("refused"));
+
+    assert_eq!(undone["kind"], "write_not_undone");
+    assert_eq!(undone["data"]["reason"], "not_undoable");
+    assert_eq!(
+        undone["data"]["said"],
+        "Un refus ne s'annule pas : la demande reste refus\u{E9}e."
+    );
+    assert_eq!(set.database.recorded().await, before);
+    let still = listed(&set, json!({ "states": ["refused"] })).await;
+    assert_eq!(still.requests[0].id, request);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+}
