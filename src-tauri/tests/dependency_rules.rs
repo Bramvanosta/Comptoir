@@ -1267,6 +1267,33 @@ fn a_context_added_later_is_held_to_the_rule_of_the_contexts() {
     );
 }
 
+/// CPT-16.2: the requests are a context, so their crate lists no other context and no store: the
+/// operations a request asks are composed by the app crate.
+#[test]
+fn the_requests_are_a_context_held_to_its_rule() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/requests/Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
+    let root = "[workspace.dependencies]\nstore = { path = \"crates/sqlite\", package = \"comptoir-sqlite\" }\n";
+    // The real manifest, then the same listing a context and a store, written for the test.
+    let listing = format!(
+        "{manifest}\n[target.'cfg(unix)'.dependencies]\ncomptoir-recipes = {{ workspace = true }}\nstore.workspace = true\n"
+    );
+
+    assert!(!NOT_CONTEXTS.contains(&"requests"));
+    assert_eq!(
+        breaches("requests", "crates/requests/Cargo.toml", &manifest, ""),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches("requests", "crates/requests/Cargo.toml", &listing, root),
+        [
+            "crates/requests/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-recipes = { workspace = true }` lists `comptoir-recipes`, another context, which only the app crate composes",
+            "crates/requests/Cargo.toml: `[target.'cfg(unix)'.dependencies] store.workspace = true` lists `comptoir-sqlite`, a store, which only the app crate composes"
+        ]
+    );
+}
+
 #[test]
 fn every_crate_the_rule_names_is_refused() {
     for krate in SHELL_CRATES

@@ -1,0 +1,259 @@
+use comptoir_journal::{
+    Actor, Entries, LaterChange, Outcome, OwnedBy, WriteFailure, WriteId, WriteUnit,
+};
+use comptoir_kernel::{IdGenerator, Refusal};
+
+use super::ports::{
+    LaterEntriesReading, RequestDecision, RequestReading, RequestRepository, RequestedOperations,
+};
+use crate::domain::request::{Asked, Decision, Request, RequestId, RequestState, objects_of};
+
+/// Why a request is not asked, accepted or refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RequestOutcome<O> {
+    /// `not_an_assistant`: only an assistant asks a request; a person writes at once.
+    NotAnAssistant,
+    /// `not_a_person`: only a person in the application accepts or refuses a request.
+    NotAPerson,
+    /// `unknown_request`: no request has the identifier.
+    UnknownRequest,
+    /// `no_longer_waiting`: the request is accepted or refused already.
+    NoLongerWaiting,
+    /// `changed_since`: a later write changed one of the objects of the request since it was
+    /// asked, the latest of them named; the request still waits, and can only be refused.
+    ChangedSince(LaterChange),
+    /// The operation the request asks refuses, by its own rules.
+    Operation(O),
+}
+
+fn refused<O>(outcome: RequestOutcome<O>, message: String) -> Refusal<RequestOutcome<O>> {
+    Refusal { outcome, message }
+}
+
+fn of_the_operation<O>(refusal: Refusal<O>) -> Refusal<RequestOutcome<O>> {
+    Refusal {
+        outcome: RequestOutcome::Operation(refusal.outcome),
+        message: refusal.message,
+    }
+}
+
+/// What asking a request goes through: the write unit, what gives the identifier of the request,
+/// and the operations requests ask, which check it.
+pub struct AskRequestPorts<'a, U, P> {
+    pub writes: &'a U,
+    pub ids: &'a dyn IdGenerator,
+    pub operations: &'a P,
+}
+
+/// What an assistant asks, and the assistant, as the change journal names it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AskRequestRequest {
+    pub asks: Asked,
+    pub actor: Actor,
+}
+
+type Asking<O> = Result<Request, Refusal<RequestOutcome<O>>>;
+
+/// Asks a request: the operation it asks is checked against its own rules by running it in a unit
+/// that keeps nothing, so that a request its operation refuses is refused at once with that
+/// refusal and nothing is kept; otherwise the request is kept waiting, with the objects the
+/// operation wrote, journaled as created by the assistant, in a unit of its own. Only an assistant
+/// asks. Gives the request kept.
+pub async fn ask_request<U, P>(
+    ports: AskRequestPorts<'_, U, P>,
+    request: AskRequestRequest,
+) -> Result<Asking<P::Outcome>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: RequestRepository<Error = U::Error>,
+    P: RequestedOperations<U::Stores, Error = U::Error>,
+{
+    let AskRequestRequest { asks, actor } = request;
+    let Actor::Assistant { name } = &actor else {
+        let message = "only an assistant asks a request: a person writes at once".to_string();
+        return Ok(Err(refused(RequestOutcome::NotAnAssistant, message)));
+    };
+    let checked = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let ran = ports.operations.run(stores, entries, &actor, &asks).await?;
+        Ok(Outcome::Undo(ran.map(|()| objects_of(entries.objects()))))
+    };
+    let objects = match ports.writes.run(&actor, checked).await? {
+        Ok(objects) => objects,
+        Err(refusal) => return Ok(Err(of_the_operation(refusal))),
+    };
+    let id = RequestId::from(ports.ids.new_id());
+    let kept = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let mut request = Request {
+            id,
+            asked_by: name.clone(),
+            station: entries.station(),
+            asked_at: entries.time(),
+            // Its write once its entry is recorded; an entry refused fails the unit.
+            asked_in: WriteId::new(id.uuid()),
+            asks: asks.clone(),
+            objects: objects.clone(),
+            state: RequestState::Waiting,
+        };
+        entries.record(request.asked());
+        request.asked_in = entries.write().unwrap_or(request.asked_in);
+        stores.add_request(&request).await?;
+        Ok(Outcome::Commit(Ok(request)))
+    };
+    ports.writes.run(&actor, kept).await
+}
+
+/// What accepting a request goes through: the write unit, the operations requests ask, and what
+/// each context deletes with its objects, by which a later entry is about an object of the request
+/// (`Request::is_about`).
+pub struct AcceptRequestPorts<'a, U, P> {
+    pub writes: &'a U,
+    pub operations: &'a P,
+    pub owned: &'a [OwnedBy],
+}
+
+/// The request a person accepts or refuses, and who, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecideRequestRequest {
+    pub request: RequestId,
+    pub actor: Actor,
+}
+
+type Deciding<O> = Result<Request, Refusal<RequestOutcome<O>>>;
+
+/// Accepts a waiting request: its operation runs for the person, through its own rules, in the
+/// same unit as the request accepted, so that both are kept or neither, as one write; the
+/// operation's entries come first, so that the write is told by its object (CPT-16.16), and the
+/// request's entry, last, holds the assistant that asked and the time it asked. Refused, with
+/// nothing written and the request still waiting, when a later write changed one of its objects
+/// since it was asked (`changed_since`), or when its operation refuses; refused when the request
+/// is decided already or unknown. Only a person accepts. Gives the request accepted, with the
+/// write it made.
+pub async fn accept_request<U, P>(
+    ports: AcceptRequestPorts<'_, U, P>,
+    request: DecideRequestRequest,
+) -> Result<Deciding<P::Outcome>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: RequestRepository<Error = U::Error> + LaterEntriesReading<Error = U::Error>,
+    P: RequestedOperations<U::Stores, Error = U::Error>,
+{
+    let DecideRequestRequest { request: id, actor } = request;
+    if actor != Actor::Person {
+        return Ok(Err(not_a_person()));
+    }
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let request = match waiting(stores, id).await? {
+            Ok(request) => request,
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        let later = stores
+            .entries_after(request.asked_in, &request.objects, ports.owned)
+            .await?;
+        if let Some(change) = request.changed_since(&later, ports.owned) {
+            return Ok(Outcome::Undo(Err(changed_since(change))));
+        }
+        let ran = ports
+            .operations
+            .run(stores, entries, &actor, &request.asks)
+            .await?;
+        if let Err(refusal) = ran {
+            return Ok(Outcome::Undo(Err(of_the_operation(refusal))));
+        }
+        decided(stores, entries, request, Decision::Accepted).await
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Refuses a waiting request: nothing is written but its state, journaled as changed by the
+/// person, with the assistant that asked it and the time it asked. Refused when the request is
+/// decided already or unknown. Only a person refuses. Gives the request refused.
+pub async fn refuse_request<U, O>(
+    writes: &U,
+    request: DecideRequestRequest,
+) -> Result<Deciding<O>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: RequestRepository<Error = U::Error>,
+{
+    let DecideRequestRequest { request: id, actor } = request;
+    if actor != Actor::Person {
+        return Ok(Err(not_a_person()));
+    }
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let request = match waiting(stores, id).await? {
+            Ok(request) => request,
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        decided(stores, entries, request, Decision::Refused).await
+    };
+    writes.run(&actor, work).await
+}
+
+/// The requests waiting, the latest asked first.
+pub async fn list_waiting_requests<R: RequestReading>(
+    requests: &R,
+) -> Result<Vec<Request>, R::Error> {
+    requests.waiting_requests().await
+}
+
+fn not_a_person<O>() -> Refusal<RequestOutcome<O>> {
+    let message = "only a person in the application accepts or refuses a request".to_string();
+    refused(RequestOutcome::NotAPerson, message)
+}
+
+fn unknown<O>(id: RequestId) -> Refusal<RequestOutcome<O>> {
+    let message = format!("no request has the identifier {id}");
+    refused(RequestOutcome::UnknownRequest, message)
+}
+
+fn no_longer_waiting<O>(id: RequestId) -> Refusal<RequestOutcome<O>> {
+    let message = format!("the request {id} is accepted or refused already");
+    refused(RequestOutcome::NoLongerWaiting, message)
+}
+
+fn changed_since<O>(change: LaterChange) -> Refusal<RequestOutcome<O>> {
+    let message = format!(
+        "the {} {} has changed since the request was asked, at {}: the request can only be \
+         refused",
+        change.object_kind, change.object_id, change.happened_at
+    );
+    refused(RequestOutcome::ChangedSince(change), message)
+}
+
+/// The request of the identifier, read for a change, when it waits.
+async fn waiting<S: RequestRepository, O>(
+    stores: &mut S,
+    id: RequestId,
+) -> Result<Result<Request, Refusal<RequestOutcome<O>>>, S::Error> {
+    Ok(match stores.find_request_for_change(id).await? {
+        None => Err(unknown(id)),
+        Some(request) if !request.is_waiting() => Err(no_longer_waiting(id)),
+        Some(request) => Ok(request),
+    })
+}
+
+/// Keeps the decision of a waiting request with its entry, recorded after those of its operation,
+/// and gives the request decided: accepted in the write of the unit, the operation's.
+async fn decided<S: RequestRepository, O>(
+    stores: &mut S,
+    entries: &mut Entries,
+    request: Request,
+    decision: Decision,
+) -> Result<Outcome<Deciding<O>>, S::Error> {
+    let id = request.id;
+    entries.record(request.decided(decision));
+    let at = entries.time();
+    let state = match decision {
+        // An entry refused fails the unit whatever the work gives; the write is then none.
+        Decision::Accepted => RequestState::Accepted {
+            at,
+            write: entries.write().unwrap_or(request.asked_in),
+        },
+        Decision::Refused => RequestState::Refused { at },
+    };
+    Ok(match stores.decide_request(id, &state).await? {
+        RequestDecision::Decided => Outcome::Commit(Ok(Request { state, ..request })),
+        RequestDecision::NoLongerWaiting => Outcome::Undo(Err(no_longer_waiting(id))),
+        RequestDecision::UnknownRequest => Outcome::Undo(Err(unknown(id))),
+    })
+}
