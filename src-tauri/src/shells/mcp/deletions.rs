@@ -30,29 +30,22 @@ use super::answers::{IdInput, answer_of, input_of, input_schema_of, refused};
 use super::profitability_writes::ProductInput;
 use super::server::ComptoirMcp;
 use crate::commands::{
-    ask_request_inner, packaging_to_remove_inner, request_waiting_said, sale_to_stop_inner,
+    ask_request_inner, packaging_to_remove_inner, request_line_inner, request_waiting_said,
+    sale_to_stop_inner,
 };
-use crate::contract::{ErrorDto, RequestAsked, RequestStateShown};
+use crate::contract::{ErrorDto, RequestAsked, RequestStateShown, ShownRequest, SoldProduct};
+use crate::profitability::{CostsPorts, FullCostsPorts};
 
-/// What every tool that asks a request answers: the request, waiting for a person, and the
-/// sentence of the core saying a person validates it in Activité.
+/// What every tool that asks a request answers: the request, waiting for a person, the sentence
+/// of the core saying a person validates it in Activité, and what the person will be asked, its
+/// line as Activité lists it.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RequestWaiting {
     request_id: String,
     state: RequestStateShown,
     said: String,
-}
-
-impl RequestWaiting {
-    /// The request of the identifier, kept waiting.
-    pub(super) fn of(request_id: String) -> Self {
-        Self {
-            request_id,
-            state: RequestStateShown::Waiting,
-            said: request_waiting_said(),
-        }
-    }
+    request: ShownRequest,
 }
 
 /// A product sold on a channel.
@@ -82,11 +75,27 @@ pub struct PackagingOfAProductInput {
     pub article_id: Uuid,
 }
 
+/// The object of a deletion as a tool takes it: by its identifier, or a sale, or a packaging, by
+/// the channel and the product as their commands take them.
+#[derive(Debug, Clone, Copy)]
+enum Object {
+    Id(Uuid),
+    Sale {
+        channel: Uuid,
+        product: SoldProduct,
+    },
+    Packaging {
+        channel: Uuid,
+        product: SoldProduct,
+        article: Uuid,
+    },
+}
+
 /// What the description of every tool of a deletion says after what it would delete, the same for
 /// each.
 macro_rules! asked_not_done {
     () => {
-        " Changes nothing now: it leaves a request to validate, which waits in Activit\u{E9} until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activit\u{E9}. The request is kept in the change journal with your name."
+        " Changes nothing now: it leaves a request to validate, which waits in Activit\u{E9} until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activit\u{E9}, and `request`, what the person will be asked: the request as Activit\u{E9} lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name."
     };
 }
 
@@ -107,21 +116,65 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        answer_of(self.deletion_of(object_kind, Ok(input.id)).await)
+        answer_of(self.deletion_of(object_kind, Object::Id(input.id)).await)
     }
 
-    /// The deletion of the object of the kind, of the identifier read, asked as a request.
+    /// The deletion of the object of the kind asked as a request, the object by the identifier
+    /// `read` gives. An object `read` found but gone by the time it is asked, which the operation
+    /// refuses on `id`, is refused as `read` refuses it now: a sale or a packaging, taken by the
+    /// channel and the product, is then refused as its command refuses it.
     async fn deletion_of(
         &self,
         object_kind: &str,
-        object_id: Result<Uuid, ErrorDto>,
+        object: Object,
     ) -> Result<RequestWaiting, ErrorDto> {
         let asked = RequestAsked::Deletion {
             object_kind: object_kind.to_string(),
-            object_id: object_id?,
+            object_id: self.identifier_of(object).await?,
         };
-        let request_id = ask_request_inner(&self.purchasing().ports().await, asked).await?;
-        Ok(RequestWaiting::of(request_id))
+        match self.request_asked(asked).await {
+            Err(ErrorDto::InvalidInput { message, data }) if data.field == "id" => Err(self
+                .identifier_of(object)
+                .await
+                .err()
+                .unwrap_or(ErrorDto::InvalidInput { message, data })),
+            asked => asked,
+        }
+    }
+
+    /// The identifier of the object as it is now, or the refusal of its command when it has none.
+    async fn identifier_of(&self, object: Object) -> Result<Uuid, ErrorDto> {
+        let unit = self.purchasing().ports().await.unit;
+        match object {
+            Object::Id(id) => Ok(id),
+            Object::Sale { channel, product } => sale_to_stop_inner(unit, channel, product).await,
+            Object::Packaging {
+                channel,
+                product,
+                article,
+            } => packaging_to_remove_inner(unit, channel, product, article).await,
+        }
+    }
+
+    /// The request asked, kept waiting, with its line as Activité lists it.
+    pub(super) async fn request_asked(
+        &self,
+        asked: RequestAsked,
+    ) -> Result<RequestWaiting, ErrorDto> {
+        let purchasing = self.purchasing().ports().await;
+        let request_id = ask_request_inner(&purchasing, asked).await?;
+        let recipes = self.recipes().ports();
+        let venue = self.venue().ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let journal = self.journal();
+        let journal = journal.ports().await?;
+        let request = request_line_inner(purchasing.unit, &journal, &costs, &request_id).await?;
+        Ok(RequestWaiting {
+            request_id,
+            state: RequestStateShown::Waiting,
+            said: request_waiting_said(),
+            request,
+        })
     }
 }
 
@@ -323,7 +376,7 @@ impl ComptoirMcp {
         name = "remove_fixed_charge_amount",
         input_schema = input_schema_of::<IdInput>(),
         title = "Ask to remove an amount of a fixed charge",
-        description = concat!("Asks a person to remove an amount of a fixed charge (`id`, the identifier of the amount, as `read_fixed_charges` gives it): the amount before it holds again from its day. The only amount of a charge is refused: a charge keeps one at least, and is deleted instead (`delete_fixed_charge`).", asked_not_done!()),
+        description = concat!("Asks a person to remove an amount of a fixed charge (`id`, the identifier of the amount, as `read_fixed_charges` gives it): the amount before it holds again from its day. The only amount of a charge is refused (`charge_without_amount`): a charge keeps one at least, and is deleted instead (`delete_fixed_charge`).", asked_not_done!()),
         annotations(
             title = "Ask to remove an amount of a fixed charge",
             read_only_hint = false,
@@ -469,8 +522,10 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let unit = self.purchasing().ports().await.unit;
-        let sale = sale_to_stop_inner(unit, input.channel_id, input.product.into()).await;
+        let sale = Object::Sale {
+            channel: input.channel_id,
+            product: input.product.into(),
+        };
         answer_of(self.deletion_of(SALE_OBJECT_KIND, sale).await)
     }
 
@@ -496,9 +551,11 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let unit = self.purchasing().ports().await.unit;
-        let (channel, product) = (input.channel_id, input.product.into());
-        let packaging = packaging_to_remove_inner(unit, channel, product, input.article_id).await;
+        let packaging = Object::Packaging {
+            channel: input.channel_id,
+            product: input.product.into(),
+            article: input.article_id,
+        };
         answer_of(
             self.deletion_of(SALE_PACKAGING_OBJECT_KIND, packaging)
                 .await,

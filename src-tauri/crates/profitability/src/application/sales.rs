@@ -396,6 +396,24 @@ pub struct StopSellingRequest {
     pub actor: Actor,
 }
 
+/// The sale of the product on the channel as it is now, read outside any unit, so that a request
+/// names it before it is asked (CPT-16.3); a product without a price there refused as
+/// `stop_selling` refuses it.
+pub async fn read_sale_on_channel<R>(
+    sales: &R,
+    channel_id: ChannelId,
+    product: Product,
+) -> Result<Result<Sale, Refusal<SaleOutcome>>, R::Error>
+where
+    R: SaleReading,
+{
+    let on_the_channel = sales.sales_on_channel(channel_id).await?;
+    let sale = on_the_channel
+        .into_iter()
+        .find(|sale| sale.product() == product);
+    Ok(sale.ok_or_else(|| not_sold(channel_id, product)))
+}
+
 /// Takes a product off a channel, as emptying its price does (Q-1105), with its VAT rate of its
 /// own and its packaging there, and records in the change journal the removal of each packaging,
 /// in its order, then of the sale, each with the value every field had, its rate included, all as

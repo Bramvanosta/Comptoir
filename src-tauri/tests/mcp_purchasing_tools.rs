@@ -1387,6 +1387,8 @@ async fn cpt_15_14_ac4_a_merge_asked_by_the_assistant_changes_nothing_and_waits_
     // The recipes that hold "Beurre doux 82 %" would follow "Beurre doux".
     assert!(!preview.recipes_following.is_empty(), "{preview:?}");
     assert_eq!(answer["said"], request_waiting_said());
+    assert_eq!(answer["state"], "waiting");
+    assert_eq!(answer["request"]["id"], answer["requestId"]);
     assert!(
         answer["said"]
             .as_str()

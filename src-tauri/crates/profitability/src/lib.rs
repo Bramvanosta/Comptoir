@@ -144,7 +144,7 @@ pub use application::sales::{
     ProductOnAChannel, ProductsOfChannelPorts, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND,
     SalePorts, SellProductPorts, SellProductRequest, SellProductWithItsPackagingRequest,
     StopSellingRequest, change_selling_price, read_channels_of_product, read_products_of_channel,
-    sell_product, sell_product_with_its_packaging, stop_selling,
+    read_sale_on_channel, sell_product, sell_product_with_its_packaging, stop_selling,
 };
 pub use application::undo_deletion::{
     DeletedProfitabilityObject, UndoProfitabilityDeletionPorts, UndoProfitabilityDeletionRequest,

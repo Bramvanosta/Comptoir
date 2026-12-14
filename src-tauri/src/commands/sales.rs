@@ -13,7 +13,7 @@ use comptoir_profitability::{
     Product, ProductsToSell, RemovePackagingRequest, RemoveProductVatRateRequest, Sale,
     SaleOutcome, SalePorts, SaleReading, SellProductPorts, SellProductWithItsPackagingRequest,
     SetProductVatRateRequest, StopSellingRequest, add_packaging, change_packaging_quantity,
-    change_selling_price, choose_packaging, not_sold_message, remove_packaging,
+    change_selling_price, choose_packaging, read_sale_on_channel, remove_packaging,
     remove_product_vat_rate, sell_product_with_its_packaging, set_product_vat_rate, stop_selling,
 };
 use uuid::Uuid;
@@ -269,21 +269,10 @@ where
     R: SaleReading,
     R::Error: Display,
 {
-    let channel_id = channel_id.into();
-    let on_the_channel = sales
-        .sales_on_channel(channel_id)
+    let read = read_sale_on_channel(sales, channel_id.into(), product)
         .await
         .map_err(ErrorDto::database)?;
-    on_the_channel
-        .into_iter()
-        .find(|sale| sale.product() == product)
-        .ok_or_else(|| {
-            let refusal = Refusal {
-                outcome: SaleOutcome::NotSold,
-                message: not_sold_message(channel_id, product),
-            };
-            refused(&refusal, product, None)
-        })
+    read.map_err(|refusal| refused(&refusal, product, None))
 }
 
 /// Adds an article as packaging of a product on a channel, after the packaging it has, journaled

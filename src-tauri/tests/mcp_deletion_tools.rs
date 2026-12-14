@@ -8,7 +8,10 @@ mod mcp_example_support;
 mod mcp_support;
 
 use comptoir_example_data::{article_id, channel_id, recipe_id};
-use comptoir_lib::commands::{accept_request_inner, duplicate_recipe_inner, request_waiting_said};
+use comptoir_lib::commands::{
+    accept_request_inner, duplicate_recipe_inner, list_requests_inner, request_waiting_said,
+};
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::SaleReading;
 use comptoir_requests::{Asked, JournalObject, list_waiting_requests};
 use mcp_example_support::{Station, client_on, example_folder};
@@ -35,6 +38,30 @@ async fn waiting(folder: &Path) -> Vec<comptoir_requests::Request> {
         .expect("the requests");
     station.closed().await;
     waiting
+}
+
+/// The line of the request of the identifier as `list_requests_inner` gives it on top of
+/// Activité.
+async fn line_listed(folder: &Path, id: &Value) -> Value {
+    let station = Station::opened(folder).await;
+    let journal = station.journal.ports().await.expect("the journal");
+    let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
+    let venue = station.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let query = serde_json::from_value(json!({})).expect("a query");
+    let listed = list_requests_inner(purchasing.unit, &journal, &costs, query)
+        .await
+        .expect("the requests");
+    drop((journal, purchasing, recipes, venue));
+    station.closed().await;
+    let listed = serde_json::to_value(listed).expect("JSON");
+    listed["requests"]
+        .as_array()
+        .expect("the requests")
+        .iter()
+        .find(|line| &line["id"] == id)
+        .unwrap_or_else(|| panic!("the request {id}: {listed}"))
+        .clone()
 }
 
 /// AC2: "Pâte sucrée (copie)" asked for deletion by the assistant is still there, one request
@@ -72,6 +99,19 @@ async fn ac2_a_deletion_asked_keeps_the_recipe_and_leaves_one_request_waiting_as
     assert_eq!(answer["requestId"], request.id.to_string());
     assert_eq!(answer["state"], "waiting");
     assert_eq!(answer["said"], request_waiting_said());
+    // What the person will be asked: the line of the request as Activité lists it.
+    assert_eq!(
+        answer["request"],
+        line_listed(folder.path(), &answer["requestId"]).await
+    );
+    assert_eq!(
+        answer["request"]["verbShown"],
+        "demande de supprimer la recette"
+    );
+    assert_eq!(
+        answer["request"]["objectShown"],
+        "P\u{E2}te sucr\u{E9}e (copie)"
+    );
     // What the call journaled is the asking of the request alone.
     let entries = entries_journaled(folder.path()).await;
     assert!(entries.len() > journaled, "{entries:?}");
@@ -206,7 +246,7 @@ async fn a_packaging_is_asked_off_by_its_identifier_and_what_is_not_sold_or_pack
     )
     .await;
     assert!(waiting(folder.path()).await.is_empty());
-    answered(
+    let answer = answered(
         &client,
         "remove_packaging",
         json!({ "channelId": channel_id::COMMANDE, "product": the_tart(), "articleId": article_id::BOITE_A_TARTELETTE }),
@@ -228,5 +268,11 @@ async fn a_packaging_is_asked_off_by_its_identifier_and_what_is_not_sold_or_pack
                 id: packaging,
             },
         }
+    );
+    assert_eq!(answer["requestId"], request.id.to_string());
+    assert_eq!(answer["state"], "waiting");
+    assert_eq!(
+        answer["request"],
+        line_listed(folder.path(), &answer["requestId"]).await
     );
 }
