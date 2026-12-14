@@ -34,12 +34,12 @@
 //! way of selling: a name, and its default VAT rate, its flat amount per piece excluding tax and
 //! its target margin rate, each none until it is typed, the default rate not used at a venue not
 //! subject to VAT; created by their name, changed through their use cases, read in the order they
-//! were created, deleted while they sell nothing, each write journaled as `channel`. The sales: a product, a
-//! recipe whose yield is a number of pieces or an article dosed in pieces that is not packaging,
-//! sold on a channel at a price including tax, with its VAT rate of its own and its packaging
-//! there; sold, its price changed and taken off a channel through their use cases, each write
-//! journaled as `sale` or `sale-packaging`, and the products of a channel and the channels of a
-//! product read through their ports; the sales of a recipe copied onto its copy in the unit that
+//! were created, deleted while they sell nothing, each write journaled as `channel`. The sales: a
+//! product, a recipe whose yield is a number of pieces or an article dosed in pieces that is not
+//! packaging, sold on a channel at a price including tax, with its VAT rate of its own and its
+//! packaging there; sold, its price changed and taken off a channel through their use cases, each
+//! write journaled as `sale` or `sale-packaging`, and the products of a channel and the channels of
+//! a product read through their ports; the sales of a recipe copied onto its copy in the unit that
 //! duplicates it, each journaled; a recipe and an article read through a port of the products
 //! to sell, which the app crate composes from Recipes and Purchasing. The VAT rate of a product on
 //! a channel: its rate of its own, given and removed through their use cases, each journaled as a

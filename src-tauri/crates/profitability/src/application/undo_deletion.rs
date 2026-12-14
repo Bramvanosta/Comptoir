@@ -104,18 +104,17 @@ pub(super) type Undoing = Result<(), Refusal<UndoOutcome>>;
 /// Undoes the deletion of a fixed charge or of a sale from the change journal (decisions.md, "A
 /// deletion written at once, undone from the journal"), and the removal of an amount of a charge,
 /// of a dated value of a setting or of a packaging (CPT-16.8), and the deletion of a channel or of
-/// an appliance (CPT-16.20): what the unit that deleted it
-/// removed comes back under its identifiers with the value every field had, a charge with its
-/// amounts and a sale with its packaging, and the creation of each is recorded in the change
-/// journal with the value of every field, all as one unit. The deletion is read inside the unit:
-/// it must be the latest entry of the object, or there is nothing to undo. A dated value or an
-/// amount comes back on its own date, refused as `place_taken` when that date has one since; a
-/// channel back at its position, a channel or an appliance refused as `name_taken` when another
-/// has its name since; a packaging after those its sale has, refused as `place_taken` when its
-/// article packs the sale
-/// since, and as `gone` when its sale or its article is gone, or the article is no longer
-/// packaging. When the write that deleted it did more, a packaging chosen that removed the others,
-/// the whole write is undone, as `undo_profitability_write` undoes it.
+/// an appliance (CPT-16.20): what the unit that deleted it removed comes back under its identifiers
+/// with the value every field had, a charge with its amounts and a sale with its packaging, and the
+/// creation of each is recorded in the change journal with the value of every field, all as one
+/// unit. The deletion is read inside the unit: it must be the latest entry of the object, or there
+/// is nothing to undo. A dated value or an amount comes back on its own date, refused as
+/// `place_taken` when that date has one since; a channel back at its position, a channel or an
+/// appliance refused as `name_taken` when another has its name since; a packaging after those its
+/// sale has, refused as `place_taken` when its article packs the sale since, and as `gone` when its
+/// sale or its article is gone, or the article is no longer packaging. When the write that deleted
+/// it did more, a packaging chosen that removed the others, the whole write is undone, as
+/// `undo_profitability_write` undoes it.
 pub async fn undo_profitability_deletion<U, P>(
     ports: UndoProfitabilityDeletionPorts<'_, U, P>,
     request: UndoProfitabilityDeletionRequest,
