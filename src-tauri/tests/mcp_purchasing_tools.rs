@@ -3,6 +3,8 @@
 //! actor, what they refuse, and their pages. The data a test starts from is written before the
 //! binary starts, by the person at the station, through the operations the commands call.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod mcp_example_support;
 mod mcp_support;
 
 use std::path::Path;
@@ -187,6 +189,8 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         ("list_articles", true, false),
         ("list_purchase_prices_of_offer", true, false),
         ("list_suppliers", true, false),
+        ("move_offer", false, true),
+        ("preview_article_merge", true, false),
         ("read_article", true, false),
     ];
     let mut listed: Vec<(String, bool, bool)> = tools
@@ -1147,4 +1151,134 @@ async fn an_assistant_gives_an_article_variants_their_offers_and_chooses_the_var
             .all(|actor| actor == &("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
         "{actors:?}"
     );
+}
+
+/// The actor of every write of the tools: the assistant, under the name its client declared.
+fn the_assistant() -> (String, Option<String>) {
+    ("assistant".to_string(), Some(CLIENT_NAME.to_string()))
+}
+
+/// "Beurre doux", an ingredient counted in grams, created through the tools on the example data
+/// set, and Grossiste exemple's carton of "Beurre doux 82 %" moved onto it: the answers of both.
+async fn the_carton_moved_onto_beurre_doux(client: &mcp_support::Client) -> (Value, Value) {
+    use comptoir_example_data::offer_id;
+    let article = answered(
+        client,
+        "create_article",
+        json!({"name": "Beurre doux", "type": "ingredient", "unit": "gram"}),
+    )
+    .await;
+    let moved = answered(
+        client,
+        "move_offer",
+        json!({"offerId": offer_id::BEURRE_GROSSISTE, "articleId": article["id"]}),
+    )
+    .await;
+    (article, moved)
+}
+
+/// The offers of each article, as the operations read them.
+async fn offers_of(station: &mcp_example_support::Station, articles: &[Uuid]) -> Vec<Value> {
+    let ports = station.purchasing.ports().await;
+    let mut offers = Vec::new();
+    for article in articles {
+        let listed = list_offers_and_variants_of_article_inner(&ports, *article)
+            .await
+            .expect("its offers");
+        offers.push(json_of(listed));
+    }
+    offers
+}
+
+/// CPT-15.14 AC2: Grossiste exemple's carton moved by the assistant onto "Beurre doux", created
+/// through the tools, is read there by the operations, and the journal names the assistant with
+/// its client's name.
+#[tokio::test]
+async fn cpt_15_14_ac2_the_carton_moved_onto_beurre_doux_by_the_assistant_is_read_there_and_journaled_with_its_name()
+ {
+    use comptoir_example_data::{article_id, offer_id};
+    let folder = mcp_example_support::example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let client = mcp_example_support::client_on(folder.path()).await;
+
+    let (article, moved) = the_carton_moved_onto_beurre_doux(&client).await;
+    closed(client).await;
+
+    let beurre_doux = id_of(article["id"].as_str().expect("an id"));
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let [there, left]: [Value; 2] = offers_of(&station, &[beurre_doux, article_id::BEURRE])
+        .await
+        .try_into()
+        .expect("two articles");
+    station.closed().await;
+    assert_eq!(moved["id"], json!(offer_id::BEURRE_GROSSISTE));
+    assert_eq!(moved["supplier"]["name"], "Grossiste exemple");
+    // The first offer of an article becomes its preferred one.
+    assert_eq!(moved["isPreferred"], true);
+    let there = there["offers"].as_array().expect("the offers");
+    assert_eq!(there.len(), 1, "{there:?}");
+    assert_eq!(without_rounded(moved), there[0]);
+    let left: Vec<&Value> = left["offers"]
+        .as_array()
+        .expect("the offers")
+        .iter()
+        .map(|offer| &offer["id"])
+        .collect();
+    assert_eq!(left, [&json!(offer_id::BEURRE_LAITERIE)]);
+    let actors = actors_journaled(folder.path()).await;
+    assert!(actors.len() > seeded, "{actors:?}");
+    assert!(
+        actors[seeded..]
+            .iter()
+            .all(|actor| *actor == the_assistant()),
+        "{actors:?}"
+    );
+    let entries = entries_journaled(folder.path()).await;
+    assert_eq!(
+        entries[seeded..].last(),
+        Some(&("offer".to_string(), "changed".to_string())),
+        "{entries:?}"
+    );
+}
+
+/// CPT-15.14 AC3: the plaque, preferred offer of "Beurre doux 82 %" which has the carton besides,
+/// is not moved: nothing is written and the refusal names the rule by its kind and its sentence.
+#[tokio::test]
+async fn cpt_15_14_ac3_a_move_the_domain_refuses_writes_nothing_and_names_the_rule() {
+    use comptoir_example_data::{article_id, offer_id};
+    let folder = mcp_example_support::example_folder().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Beurre doux", "type": "ingredient", "unit": "gram"}),
+    )
+    .await;
+    let before = (
+        entries_journaled(folder.path()).await,
+        answered(&client, "read_article", json!({"id": article_id::BEURRE})).await,
+        answered(&client, "read_article", json!({"id": article["id"]})).await,
+    );
+
+    let answer = called(
+        &client,
+        "move_offer",
+        json!({"offerId": offer_id::BEURRE_LAITERIE, "articleId": article["id"]}),
+    )
+    .await;
+    let after = (
+        entries_journaled(folder.path()).await,
+        answered(&client, "read_article", json!({"id": article_id::BEURRE})).await,
+        answered(&client, "read_article", json!({"id": article["id"]})).await,
+    );
+    closed(client).await;
+
+    let (refusal, message) = refusal_of(&answer);
+    assert_eq!(refusal["kind"], "preferred_offer_with_others", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "isPreferred", "{refusal}");
+    assert!(
+        message.starts_with("L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e"),
+        "{message}"
+    );
+    assert_eq!(after, before);
 }

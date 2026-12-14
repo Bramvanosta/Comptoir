@@ -32,5 +32,13 @@
   `change_variant`, `choose_variant_for_article`.
 - `add_purchase_price` for a new price from a day, `correct_purchase_price` for a price typed wrong.
 
+## Moving an offer
+
+- `move_offer` moves an offer, with its prices, to another article (into one of its variants when
+  it has some), applied at once. The preferred offer of an article that has other offers is not
+  moved until another is chosen, nor an offer a recipe is pinned on.
+- `preview_article_merge` reads what merging an article into another would change: the recipes
+  that follow it with their cost once merged, the offers moved, the offer kept as preferred.
+
 To price a new article: `create_article`, `create_supplier` if new, `add_offer`, then
 `add_purchase_price`. The first offer of an article becomes its preferred one.
