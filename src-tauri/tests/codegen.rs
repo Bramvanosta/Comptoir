@@ -453,3 +453,34 @@ fn cpt_15_11_ac4_the_bindings_carry_the_move_of_an_offer_and_the_merge_of_two_ar
         );
     }
 }
+
+/// CPT-16.20 AC5: the bindings carry the deletion of a channel and of an appliance with their
+/// arguments and their answers typed, each refusal a member of the typed error with its data, and
+/// the kinds of deletion the banner undoes.
+#[test]
+fn cpt_16_20_ac5_the_bindings_carry_the_deletion_of_a_channel_and_of_an_appliance_and_their_refusals()
+ {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "deleteChannel: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"delete_channel\", { id }, options))",
+        "deleteAppliance: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"delete_appliance\", { id }, options))",
+        "{ kind: \"channel_sells\"; message: string; data: ProductsSold }",
+        "{ kind: \"appliance_in_use\"; message: string; data: RecipesUsingTheAppliance }",
+        "{ kind: \"unknown_channel\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_appliance\"; message: string; data: RefusedField }",
+        "export type ProductsSold = {\n\tproducts: NamedProduct[],\n\tproductsShown: string,\n};",
+        "export type NamedProduct = {\n\tkind: ProductKind,\n\tid: string,\n\tname: string,\n};",
+        "export type RecipesUsingTheAppliance = {\n\trecipes: Named[],\n\trecipesShown: string,\n};",
+        "\"channel\" | ",
+        "\"appliance\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

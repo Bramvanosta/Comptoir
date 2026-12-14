@@ -27,6 +27,10 @@ pub enum DeletedKind {
     KwhPrice,
     /// A packaging of a product on a channel, removed alone.
     Packaging,
+    /// A channel that sold nothing (CPT-16.20).
+    Channel,
+    /// An appliance no step used (CPT-16.20).
+    Appliance,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.

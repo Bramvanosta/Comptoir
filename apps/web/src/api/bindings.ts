@@ -329,6 +329,8 @@ export const commands = {
 	renameAppliance: (id: string, renaming: ApplianceRenaming, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("rename_appliance", { id, renaming }, options)),
 	/**  Changes the power or the utilisation of an appliance. */
 	changeAppliance: (id: string, change: ApplianceChange, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("change_appliance", { id, change }, options)),
+	/**  Deletes an appliance no step uses. */
+	deleteAppliance: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_appliance", { id }, options)),
 	/**  The energy of a step for an appliance not yet created, as typed: nothing is written. */
 	checkApplianceEnergy: (check: ApplianceEnergyCheck, options?: InvokeOptions) => typedError<ShownApplianceEnergy, ErrorDto>(__TAURI_INVOKE("check_appliance_energy", { check }, options)),
 	/**  The screen Appareils. */
@@ -349,6 +351,8 @@ export const commands = {
 	createChannel: (creation: ChannelCreation, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("create_channel", { creation }, options)),
 	/**  Changes the name or a setting of a channel. */
 	changeChannel: (id: string, change: ChannelChange, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("change_channel", { id, change }, options)),
+	/**  Deletes a channel that sells nothing. */
+	deleteChannel: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_channel", { id }, options)),
 	/**  Sells a product on a channel with its price, its rate of its own and its packaging. */
 	sellProduct: (channelId: string, sale: SaleCreation, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("sell_product", { channelId, sale }, options)),
 	/**  Changes the price of a product on a channel. */
@@ -999,7 +1003,11 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  A dated value of the price of the kWh, removed alone. */
 "kwh_price" | 
 /**  A packaging of a product on a channel, removed alone. */
-"packaging";
+"packaging" | 
+/**  A channel that sold nothing (CPT-16.20). */
+"channel" | 
+/**  An appliance no step used (CPT-16.20). */
+"appliance";
 
 /**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
@@ -1309,6 +1317,11 @@ export type ErrorDto =
  */
 { kind: "appliance_name_already_used"; message: string; data: RefusedField } | 
 /**
+ *  Steps of these recipes use the appliance, which are named: it is kept, deleted only once no
+ *  step uses it (CPT-16.20).
+ */
+{ kind: "appliance_in_use"; message: string; data: RecipesUsingTheAppliance } | 
+/**
  *  No appliance has the identifier: the field it was given by, `applianceId` for the
  *  appliance of a step, `id` for the appliance a command addresses.
  */
@@ -1318,6 +1331,11 @@ export type ErrorDto =
  *  it is on, `name`.
  */
 { kind: "channel_name_already_used"; message: string; data: RefusedField } | 
+/**
+ *  These products have a price on the channel, which are named: it is kept, deleted only once
+ *  it sells nothing (CPT-16.20).
+ */
+{ kind: "channel_sells"; message: string; data: ProductsSold } | 
 /**
  *  No channel has the identifier: the field it was given by, `id` for the channel a command
  *  addresses, `channelId` for the channel of a sale.
@@ -1828,6 +1846,13 @@ export type Named = {
 	name: string,
 };
 
+/**  A product a refusal names, by its kind, its identifier and its name as it is written. */
+export type NamedProduct = {
+	kind: ProductKind,
+	id: string,
+	name: string,
+};
+
 /**  A recipe a component nests, without its components. */
 export type NestedRecipe = {
 	id: string,
@@ -2196,6 +2221,16 @@ export type ProductSoldOnChannel = {
  */
 export type ProductVatRateChange = {
 	vatRate: string,
+};
+
+/**
+ *  The products a channel sells, as the refusal to delete it names them (CPT-16.20): each once, in
+ *  the order of their names, by its kind, its identifier and its name, and their names joined as
+ *  French writes a list (`« Flan vanille » et « Limonade 33 cl »`), which a page says.
+ */
+export type ProductsSold = {
+	products: NamedProduct[],
+	productsShown: string,
 };
 
 /**
@@ -2666,6 +2701,17 @@ export type RecipeWouldContainItself = {
 export type RecipesInTheSidebar = {
 	toLookAtShown: string,
 	categories: CategoryChip[],
+};
+
+/**
+ *  The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
+ *  each once, in the order of their names, by its identifier and its name as it is written, and
+ *  their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
+ *  says.
+ */
+export type RecipesUsingTheAppliance = {
+	recipes: Named[],
+	recipesShown: string,
 };
 
 /**  The field a refusal of a rule is on, which the screen shows it beside. */

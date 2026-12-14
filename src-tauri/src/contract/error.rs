@@ -1,9 +1,10 @@
 use serde::Serialize;
 use specta::Type;
 
+use super::appliances::RecipesUsingTheAppliance;
 use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
 use super::categories::CategoryNameAlreadyUsed;
-use super::channels::ChannelsNamed;
+use super::channels::{ChannelsNamed, ProductsSold};
 use super::deletions::{DeletionNotUndone, WriteNotUndone};
 use super::moves::{ChannelsOfAField, PackNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
@@ -200,12 +201,21 @@ pub enum ErrorDto {
     /// Another appliance has the name, whatever its accents and the case of its letters: the
     /// field it is on, `name`.
     ApplianceNameAlreadyUsed { message: String, data: RefusedField },
+    /// Steps of these recipes use the appliance, which are named: it is kept, deleted only once no
+    /// step uses it (CPT-16.20).
+    ApplianceInUse {
+        message: String,
+        data: RecipesUsingTheAppliance,
+    },
     /// No appliance has the identifier: the field it was given by, `applianceId` for the
     /// appliance of a step, `id` for the appliance a command addresses.
     UnknownAppliance { message: String, data: RefusedField },
     /// Another channel has the name, whatever its accents and the case of its letters: the field
     /// it is on, `name`.
     ChannelNameAlreadyUsed { message: String, data: RefusedField },
+    /// These products have a price on the channel, which are named: it is kept, deleted only once
+    /// it sells nothing (CPT-16.20).
+    ChannelSells { message: String, data: ProductsSold },
     /// No channel has the identifier: the field it was given by, `id` for the channel a command
     /// addresses, `channelId` for the channel of a sale.
     UnknownChannel { message: String, data: RefusedField },

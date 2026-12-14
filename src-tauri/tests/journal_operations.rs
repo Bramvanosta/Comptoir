@@ -1902,3 +1902,64 @@ async fn cpt_16_16_ac2_a_price_added_by_an_assistant_is_said_as_its_entry_was() 
         )
     );
 }
+
+/// CPT-16.20: Activité says the deletion of a channel and of an appliance as it says their other
+/// writes, `deleted`, named by the name each had, its detail every field the page shows, the
+/// position a channel's deletion keeps for its undo left out.
+#[tokio::test]
+async fn cpt_16_20_says_the_deletion_of_a_channel_and_of_an_appliance_named_by_their_names() {
+    let changes = vec![
+        (
+            "channel",
+            "00000000-0000-4000-8000-0000000000c3",
+            vec![
+                FieldChange::deleted("name", json!("\u{C9}v\u{E9}nement")),
+                FieldChange::deleted("defaultVatRate", ratio("10", "1")),
+                FieldChange::deleted("flatAmountPerPiece", Value::Null),
+                FieldChange::deleted("targetMarginRate", ratio("40", "1")),
+                FieldChange::deleted("position", json!(4)),
+            ],
+            "deleted",
+        ),
+        (
+            "appliance",
+            "00000000-0000-4000-8000-0000000000f4",
+            vec![
+                FieldChange::deleted("name", json!("Cellule de refroidissement")),
+                FieldChange::deleted("power", ratio("6", "5")),
+                FieldChange::deleted("utilisation", ratio("100", "1")),
+            ],
+            "deleted",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x700, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let names: Vec<Value> = every(&page, "namesShown")
+        .iter()
+        .map(|names| names["name"].clone())
+        .collect();
+    assert_eq!(
+        (every(&page, "said"), every(&page, "action"), names),
+        (
+            vec![json!("appliance"), json!("channel")],
+            vec![json!("deleted"), json!("deleted")],
+            vec![
+                json!("Cellule de refroidissement"),
+                json!("\u{C9}v\u{E9}nement")
+            ],
+        )
+    );
+    assert_eq!(
+        every(&page, "detailShown"),
+        [
+            json!(format!(
+                "Puissance{NARROW}: 1,2\u{A0}kW, Utilisation{NARROW}: 100\u{A0}%."
+            )),
+            json!(format!(
+                "TVA par d\u{E9}faut{NARROW}: 10\u{A0}%, Marge cible{NARROW}: 40\u{A0}%."
+            )),
+        ]
+    );
+}

@@ -1,8 +1,8 @@
 //! The use cases of the channels: create a channel by its name, change its name or any of its
-//! settings, and read the channels in the order they were created. No person deletes a channel
-//! yet (Q-1105, CPT-16.20): the undo of its creation removes it, its deletion keeping its `position`,
-//! and the undo of that undo brings it back there. Each write is journaled as `channel` with its
-//! fields `name`, `defaultVatRate`, in percent, `flatAmountPerPiece`, in euros excluding tax, and
+//! settings, delete one that sells nothing (CPT-16.20), and read the channels in the order they
+//! were created. Its deletion, and the undo of its creation (CPT-16.8), keep its `position`, and
+//! the undo of either brings it back there. Each write is journaled as `channel` with its fields
+//! `name`, `defaultVatRate`, in percent, `flatAmountPerPiece`, in euros excluding tax, and
 //! `targetMarginRate`, in percent, the three numbers in the exact wire form of a ratio, `null`
 //! when the setting is not typed.
 
@@ -10,16 +10,19 @@ use comptoir_journal::{
     Actor, Entries, FieldChange, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure,
     WriteUnit, journaled_ratio, undo_refused,
 };
-use comptoir_kernel::{Amount, IdGenerator, Refusal};
+use comptoir_kernel::{Amount, IdGenerator, Refusal, said_selling};
 use serde_json::{Value, json};
 
 use super::channel_ports::{
     ChannelAddition, ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository,
 };
+use super::sale_ports::{ProductsToSell, SaleRepository};
+use super::sales::in_the_order_of_products;
 use crate::domain::channel::{
     CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelDescription, ChannelField,
     ChannelId, ChannelOutcome, unknown_channel_message,
 };
+use crate::domain::sale::ProductToSell;
 
 /// The kind of object a channel is in the change journal.
 pub const CHANNEL_OBJECT_KIND: &str = "channel";
@@ -185,9 +188,9 @@ where
     Ok(Outcome::Commit(Ok(changing.channel)))
 }
 
-/// Removes a channel and records its deletion with the value every field had, through the stores
-/// of a unit: the undo of its creation (CPT-16.8), no person deleting a channel yet (Q-1105,
-/// CPT-16.20). Gives what the stores answered, the entry recorded only once removed.
+/// Removes a channel and records its deletion with the value every field had and its position,
+/// through the stores of a unit: its deletion (CPT-16.20) and the undo of its creation (CPT-16.8).
+/// Gives what the stores answered, the entry recorded only once removed.
 pub(super) async fn remove_with_its_entry<S: ChannelRepository>(
     stores: &mut S,
     entries: &mut Entries,
@@ -205,6 +208,102 @@ pub(super) async fn remove_with_its_entry<S: ChannelRepository>(
         entries.record(deleted);
     }
     Ok(removal)
+}
+
+/// Why deleting a channel is refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeleteChannelOutcome {
+    /// `channel_sells`: these products have a price on the channel, named each once, in the order
+    /// of their names in French.
+    ChannelSells { products: Vec<ProductToSell> },
+    /// `unknown_channel`: no channel has the identifier.
+    UnknownChannel,
+}
+
+/// What deleting a channel goes through: the write unit, and the products it sells, read through
+/// its stores to name them.
+pub struct DeleteChannelPorts<'a, U, P> {
+    pub writes: &'a U,
+    pub products: &'a P,
+}
+
+/// The channel a person deletes, and who deletes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteChannelRequest {
+    pub id: ChannelId,
+    pub actor: Actor,
+}
+
+type Deletion = Result<(), Refusal<DeleteChannelOutcome>>;
+
+/// Deletes a channel that sells nothing, and records its deletion in the change journal with the
+/// value every field had and its position, both as one unit (CPT-16.20). A channel a product has a
+/// price on is refused as `channel_sells`, the refusal naming the products, read inside the unit,
+/// and nothing is written: its sales are taken off it first. Its undo
+/// (`undo_profitability_deletion`) brings it back under its identifier at its position.
+pub async fn delete_channel<U, P>(
+    ports: DeleteChannelPorts<'_, U, P>,
+    request: DeleteChannelRequest,
+) -> Result<Deletion, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ChannelRepository<Error = U::Error> + SaleRepository<Error = U::Error>,
+    P: ProductsToSell<U::Stores, Error = U::Error>,
+{
+    let DeleteChannelRequest { id, actor } = request;
+    let products = ports.products;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let unknown = || Refusal {
+            outcome: DeleteChannelOutcome::UnknownChannel,
+            message: unknown_channel_message(id),
+        };
+        Ok(match remove_with_its_entry(stores, entries, id).await? {
+            ChannelRemoval::Removed { .. } => Outcome::Commit(Ok(())),
+            ChannelRemoval::UnknownChannel => Outcome::Undo(Err(unknown())),
+            ChannelRemoval::SellsAProduct => {
+                let Some(channel) = stores.find_channel_for_change(id).await? else {
+                    return Ok(Outcome::Undo(Err(unknown())));
+                };
+                let mut sold = Vec::new();
+                for product in stores.products_sold_on_for_change(id).await? {
+                    // A product sold is never deleted: only a store kept corrupted lacks one.
+                    if let Some(found) = products.find_product_to_sell(stores, product).await? {
+                        sold.push(found);
+                    }
+                }
+                Outcome::Undo(Err(channel_sells(&channel, sold)))
+            }
+        })
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The refusal of a channel that sells: the products in the order its products are listed in, each
+/// said by its kind and its name.
+fn channel_sells(
+    channel: &Channel,
+    mut products: Vec<ProductToSell>,
+) -> Refusal<DeleteChannelOutcome> {
+    products.sort_by(in_the_order_of_products);
+    let said: Vec<String> = products
+        .iter()
+        .map(|product| {
+            format!(
+                "the {} \"{}\"",
+                product.product().kind_word(),
+                product.name()
+            )
+        })
+        .collect();
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    let refused = format!(
+        "the channel \"{}\" cannot be deleted",
+        channel.name().value()
+    );
+    Refusal {
+        message: said_selling(&refused, &said),
+        outcome: DeleteChannelOutcome::ChannelSells { products },
+    }
 }
 
 /// The field of the deletion of a channel that keeps its position, the number that orders the

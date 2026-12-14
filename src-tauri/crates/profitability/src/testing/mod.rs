@@ -15,7 +15,10 @@ mod venue;
 mod venue_settings;
 mod work_settings;
 
-pub use appliances::{ApplianceBuilder, InMemoryAppliances, an_appliance, an_appliance_id};
+pub use appliances::{
+    ApplianceBuilder, InMemoryAppliances, InMemoryRecipesUsingAppliances, an_appliance,
+    an_appliance_id,
+};
 pub use channels::{ChannelBuilder, InMemoryChannels, a_channel, a_channel_id};
 pub use fixed_charges::{FixedChargeBuilder, InMemoryFixedCharges, a_fixed_charge, an_amount_id};
 pub use kwh_prices::{InMemoryKwhPrices, a_kwh_price_id, kwh_price_from, kwh_price_of};

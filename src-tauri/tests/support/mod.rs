@@ -8,6 +8,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use comptoir_example_data::example_data;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{
@@ -23,6 +24,7 @@ use comptoir_lib::commands::{
     set_target_hourly_rate_inner,
 };
 use comptoir_lib::contract::ShownFixedCharges;
+use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
@@ -864,8 +866,52 @@ impl VenueOnSqlite {
         }
     }
 
+    /// The example data set loaded through the use cases of the three contexts, then the venue
+    /// made at the opening, the venue and its settings composed on it as the person at the
+    /// station writes them, at the time given.
+    pub async fn of_the_example_data(now: &str) -> Self {
+        let folder = TempDir::new().expect("a temporary folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        load_example_data(&database, station, &example_data())
+            .await
+            .expect("the set loaded");
+        let zone = the_systems_zone();
+        venue_made_when_none(&database, station, MADE_AT_THE_OPENING, venue_making(&zone))
+            .await
+            .expect("the venue");
+        let venue = VenueSettings::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::new(FixedClock::at(time(now))),
+            Arc::new(UuidV7Generator),
+            Arc::new(FixedStationTime::at(time(now), 1)),
+        );
+        Self {
+            venue,
+            database,
+            _folder: folder,
+        }
+    }
+
     pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, RecipesAndPurchasing> {
         self.venue.ports().await
+    }
+
+    /// The latest entries of the change journal, the latest last.
+    pub async fn latest_entries(&self, count: usize) -> Vec<RecordedEntry> {
+        let asked = EntriesAsked {
+            count,
+            before: None,
+            actor: None,
+        };
+        let reads = SqliteReadUnit::new(self.database.pool().clone());
+        let mut latest = reads.latest_entries(asked).await.expect("the entries");
+        latest.reverse();
+        latest
     }
 
     /// An article written on the database by the person at the station through the operation of

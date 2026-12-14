@@ -13,8 +13,8 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::DeletedPurchasingObject;
 use comptoir_recipes::{
-    DeletedRecipesObject, Ingredients, UndoRecipesDeletionPorts, UndoRecipesDeletionRequest,
-    undo_recipes_deletion,
+    Appliances, DeletedRecipesObject, Ingredients, UndoRecipesDeletionPorts,
+    UndoRecipesDeletionRequest, undo_recipes_deletion,
 };
 
 use comptoir_sqlite::SqliteWriteUnit;
@@ -71,6 +71,12 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
         DeletedKind::Packaging => {
             DeletionOf::Profitability(DeletedProfitabilityObject::Packaging(id.into()))
         }
+        DeletedKind::Channel => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::Channel(id.into()))
+        }
+        DeletedKind::Appliance => {
+            DeletionOf::Profitability(DeletedProfitabilityObject::Appliance(id.into()))
+        }
     }
 }
 
@@ -98,6 +104,7 @@ where
     U: RecipesUnit<E>,
     U::Stores: DeletionReading<Error = E>,
     I: Ingredients<U::Stores, Error = E>,
+    A: Appliances<U::Stores, Error = E>,
     E: Display,
 {
     let request = UndoRecipesDeletionRequest {
@@ -107,12 +114,13 @@ where
     let undo_ports = UndoRecipesDeletionPorts {
         writes: ports.unit,
         ingredients: ports.ingredients,
+        appliances: &ports.appliances,
     };
     answered(undo_recipes_deletion(undo_ports, request).await)
 }
 
-/// Undoes the deletion of a fixed charge or of a sale, the undo journaled with the actor of the
-/// ports.
+/// Undoes the deletion of a fixed charge, a sale, a channel or an appliance, or the removal of an
+/// amount, a dated value or a packaging, the undo journaled with the actor of the ports.
 pub async fn undo_profitability_deletion_inner<U, L, E>(
     ports: &VenueSettingsPorts<'_, U, L>,
     object: DeletedProfitabilityObject,

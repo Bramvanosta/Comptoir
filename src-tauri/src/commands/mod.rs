@@ -55,7 +55,8 @@ mod work_settings;
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
 pub use appliances::{
-    change_appliance_inner, create_appliance_inner, list_appliances_inner, rename_appliance_inner,
+    change_appliance_inner, create_appliance_inner, delete_appliance_inner, list_appliances_inner,
+    rename_appliance_inner,
 };
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
@@ -72,7 +73,7 @@ pub use categories::{
     list_recipes_by_category_inner, move_category_inner,
 };
 pub use channels::{
-    change_channel_inner, create_channel_inner, list_channels_inner,
+    change_channel_inner, create_channel_inner, delete_channel_inner, list_channels_inner,
     list_channels_with_exact_inner, read_channel_inner,
 };
 pub use component_proposals::{
@@ -330,6 +331,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             appliances::tauri_commands::create_appliance,
             appliances::tauri_commands::rename_appliance,
             appliances::tauri_commands::change_appliance,
+            appliances::tauri_commands::delete_appliance,
             step_costs::tauri_commands::check_appliance_energy,
             step_costs::tauri_commands::read_appliances_page,
             kwh_price::tauri_commands::read_kwh_price,
@@ -340,6 +342,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             channels::tauri_commands::read_channel,
             channels::tauri_commands::create_channel,
             channels::tauri_commands::change_channel,
+            channels::tauri_commands::delete_channel,
             sales::tauri_commands::sell_product,
             sales::tauri_commands::change_selling_price,
             sales::tauri_commands::change_product_vat_rate,

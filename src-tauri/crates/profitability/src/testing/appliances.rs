@@ -1,13 +1,15 @@
 //! The builder of an appliance and the store of the appliances in memory, written through the
 //! in-memory write unit of the journal.
 
+use std::marker::PhantomData;
+
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 use comptoir_kernel::Ratio;
 use uuid::Uuid;
 
 use crate::{
     Appliance, ApplianceAddition, ApplianceDescription, ApplianceId, ApplianceReading,
-    ApplianceRenaming, ApplianceRepository,
+    ApplianceRenaming, ApplianceRepository, RecipeUsingAnAppliance, RecipesUsingAnAppliance,
 };
 
 /// The identifier of an example appliance: `0x…0f00` plus `number`.
@@ -176,5 +178,66 @@ impl ApplianceReading for InMemoryWriteUnit<InMemoryAppliances> {
 
     async fn list_appliances(&self) -> Result<Vec<Appliance>, InMemoryFailure> {
         Ok(self.stores().every_appliance())
+    }
+}
+
+/// The recipes whose steps use an appliance, as Recipes would give them inside the unit that
+/// deletes it, as a test tells them: none until a test says a recipe uses one. It reads nothing of
+/// the stores it is given, where the app crate's reads the steps of the recipes, and so fails with
+/// the error `E` of any stores, a contract case's included.
+pub struct InMemoryRecipesUsingAppliances<E = InMemoryFailure> {
+    uses: Vec<(ApplianceId, RecipeUsingAnAppliance)>,
+    error: PhantomData<fn() -> E>,
+}
+
+impl<E> Default for InMemoryRecipesUsingAppliances<E> {
+    fn default() -> Self {
+        Self {
+            uses: Vec::new(),
+            error: PhantomData,
+        }
+    }
+}
+
+impl<E> Clone for InMemoryRecipesUsingAppliances<E> {
+    fn clone(&self) -> Self {
+        Self {
+            uses: self.uses.clone(),
+            error: PhantomData,
+        }
+    }
+}
+
+impl<E> std::fmt::Debug for InMemoryRecipesUsingAppliances<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InMemoryRecipesUsingAppliances")
+            .field("uses", &self.uses)
+            .finish()
+    }
+}
+
+impl<E> InMemoryRecipesUsingAppliances<E> {
+    /// These uses, and steps of `recipe` using `appliance` too.
+    pub fn using(mut self, appliance: ApplianceId, recipe: RecipeUsingAnAppliance) -> Self {
+        self.uses.push((appliance, recipe));
+        self
+    }
+}
+
+/// In memory the units run one after the other: no step changes meanwhile.
+impl<S, E> RecipesUsingAnAppliance<S> for InMemoryRecipesUsingAppliances<E> {
+    type Error = E;
+
+    async fn recipes_using_appliance(
+        &self,
+        _: &mut S,
+        id: ApplianceId,
+    ) -> Result<Vec<RecipeUsingAnAppliance>, E> {
+        Ok(self
+            .uses
+            .iter()
+            .filter(|(appliance, _)| *appliance == id)
+            .map(|(_, recipe)| recipe.clone())
+            .collect())
     }
 }

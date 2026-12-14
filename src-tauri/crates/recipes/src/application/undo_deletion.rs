@@ -4,12 +4,14 @@ use comptoir_journal::{
 };
 use comptoir_kernel::Refusal;
 
+use super::appliance_ports::Appliances;
 use super::ingredient_ports::Ingredients;
 use super::recipe_ports::{RecipeAddition, RecipeRepository};
 use super::recipe_writes::{
     COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND, component_created, recipe_created,
     step_created,
 };
+use crate::domain::appliance::ApplianceId;
 use crate::domain::component::{Component, ComponentContent, ComponentDescription, ComponentId};
 use crate::domain::nesting::{NamedRecipe, nesting_of};
 use crate::domain::recipe::{Recipe, RecipeDescription, RecipeId, StepRestoring, YieldDescription};
@@ -34,11 +36,12 @@ impl DeletedRecipesObject {
     }
 }
 
-/// What undoing a deletion of Recipes goes through: the write unit, and the articles of
-/// Purchasing a component asks for, read through its stores.
-pub struct UndoRecipesDeletionPorts<'a, U, I> {
+/// What undoing a deletion of Recipes goes through: the write unit, the articles of Purchasing a
+/// component asks for, and the appliances of Profitability a step uses, read through its stores.
+pub struct UndoRecipesDeletionPorts<'a, U, I, A> {
     pub writes: &'a U,
     pub ingredients: &'a I,
+    pub appliances: &'a A,
 }
 
 /// The deletion a person undoes, and who undoes it, as the change journal names it.
@@ -56,37 +59,44 @@ pub(crate) type Undoing = Result<(), Refusal<UndoOutcome>>;
 /// and its steps, and the creation of each is recorded in the change journal with the value of
 /// every field, all as one unit. The deletion is read inside the unit: it must be the latest entry
 /// of the object, or there is nothing to undo. A recipe takes its name back unless another has it
-/// since (`name_taken`); what a component is a quantity of, its offer and its variant, and the
-/// recipe of a component or a step, must still be there (`gone`), and a nested recipe must not
+/// since (`name_taken`); what a component is a quantity of, its offer and its variant, the
+/// appliance a step uses and the recipe of a component or a step must still be there (`gone`),
+/// read inside the unit, and a nested recipe must not
 /// hold the recipe since. A component takes its position back unless another took it, then comes
 /// last; a step takes its position back, the steps from it on moving one further, or comes last
 /// when the recipe has fewer steps since.
-pub async fn undo_recipes_deletion<U, I>(
-    ports: UndoRecipesDeletionPorts<'_, U, I>,
+pub async fn undo_recipes_deletion<U, I, A>(
+    ports: UndoRecipesDeletionPorts<'_, U, I, A>,
     request: UndoRecipesDeletionRequest,
 ) -> Result<Undoing, WriteFailure<U::Error>>
 where
     U: WriteUnit,
     U::Stores: RecipeRepository<Error = U::Error> + DeletionReading<Error = U::Error>,
     I: Ingredients<U::Stores, Error = U::Error>,
+    A: Appliances<U::Stores, Error = U::Error>,
 {
     let UndoRecipesDeletionRequest { object, actor } = request;
-    let ingredients = ports.ingredients;
+    let asked = (ports.ingredients, ports.appliances);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        undo_with_its_entries(stores, entries, ingredients, object).await
+        undo_with_its_entries(stores, entries, asked, object).await
     };
     ports.writes.run(&actor, work).await
 }
 
-pub(crate) async fn undo_with_its_entries<S, I, E>(
+/// The ports a restore asks beside the stores: the articles of Purchasing and the appliances of
+/// Profitability.
+pub(crate) type Asked<'a, I, A> = (&'a I, &'a A);
+
+pub(crate) async fn undo_with_its_entries<S, I, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    ingredients: &I,
+    (ingredients, appliances): Asked<'_, I, A>,
     object: DeletedRecipesObject,
 ) -> Result<Outcome<Undoing>, E>
 where
     S: RecipeRepository<Error = E> + DeletionReading<Error = E>,
     I: Ingredients<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     let (kind, id) = object.journaled();
     let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
@@ -99,12 +109,13 @@ where
     entries.undoing(unit.write());
     let restored = match object {
         DeletedRecipesObject::Recipe(_) => {
-            restore_recipe(stores, entries, ingredients, &unit, before).await?
+            let asked = (ingredients, appliances);
+            restore_recipe(stores, entries, asked, &unit, before).await?
         }
         DeletedRecipesObject::Component(_) => {
             restore_component(stores, entries, ingredients, before).await?
         }
-        DeletedRecipesObject::Step(_) => restore_step(stores, entries, before).await?,
+        DeletedRecipesObject::Step(_) => restore_step(stores, entries, appliances, before).await?,
     };
     Ok(match restored {
         Ok(()) => Outcome::Commit(Ok(())),
@@ -248,17 +259,36 @@ where
     Ok(None)
 }
 
+/// The refusal of a step whose appliance is gone since (CPT-16.20: an appliance no step uses is
+/// deleted, a step deleted or changed off it since): none when it uses none or its appliance is
+/// there, read inside the unit.
+pub(crate) async fn refusal_of_an_appliance_gone<S, A>(
+    stores: &mut S,
+    appliances: &A,
+    appliance_id: Option<ApplianceId>,
+) -> Result<Option<Refusal<UndoOutcome>>, A::Error>
+where
+    A: Appliances<S>,
+{
+    let Some(id) = appliance_id else {
+        return Ok(None);
+    };
+    let found = appliances.find_appliance(stores, id).await?;
+    Ok(found.is_none().then(|| gone("its appliance")))
+}
+
 /// A recipe comes back under its name, with the components and the steps its deletion removed.
-async fn restore_recipe<S, I>(
+async fn restore_recipe<S, I, A>(
     stores: &mut S,
     entries: &mut Entries,
-    ingredients: &I,
+    (ingredients, appliances): Asked<'_, I, A>,
     unit: &UnitOfADeletion,
     before: ValuesBefore<'_>,
 ) -> Result<Undoing, S::Error>
 where
     S: RecipeRepository,
     I: Ingredients<S, Error = S::Error>,
+    A: Appliances<S, Error = S::Error>,
 {
     let recipe = read_or_refuse!(recipe_of(&before));
     let components = read_or_refuse!(
@@ -278,6 +308,12 @@ where
     steps.sort_by_key(Step::position);
     for component in &components {
         if let Some(refusal) = refusal_of_what_is_gone(stores, ingredients, component).await? {
+            return Ok(Err(refusal));
+        }
+    }
+    for step in &steps {
+        let used = step.content().appliance_id;
+        if let Some(refusal) = refusal_of_an_appliance_gone(stores, appliances, used).await? {
             return Ok(Err(refusal));
         }
     }
@@ -337,16 +373,26 @@ where
     Ok(Ok(()))
 }
 
-/// A step comes back to its recipe at its position, the steps from it on moving one further.
-async fn restore_step<S: RecipeRepository>(
+/// A step comes back to its recipe at its position, the steps from it on moving one further,
+/// unless its appliance is gone since.
+async fn restore_step<S, A>(
     stores: &mut S,
     entries: &mut Entries,
+    appliances: &A,
     before: ValuesBefore<'_>,
-) -> Result<Undoing, S::Error> {
+) -> Result<Undoing, S::Error>
+where
+    S: RecipeRepository,
+    A: Appliances<S, Error = S::Error>,
+{
     let (recipe_id, step) = read_or_refuse!(step_of(&before));
     let Some(recipe) = stores.find_recipe_for_change(recipe_id).await? else {
         return Ok(Err(gone("its recipe")));
     };
+    let used = step.content().appliance_id;
+    if let Some(refusal) = refusal_of_an_appliance_gone(stores, appliances, used).await? {
+        return Ok(Err(refusal));
+    }
     let StepRestoring { restored, moved } = recipe.restore_step(&step);
     if !moved.is_empty() {
         stores.reposition_steps(recipe_id, &moved).await?;

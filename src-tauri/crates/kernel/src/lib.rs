@@ -45,8 +45,8 @@ pub use quantity::{
 };
 pub use ratio::{DivisionOutcome, ParsingOutcome, Ratio, Refusal, Sign};
 pub use said::{
-    said_identifier, said_in_use, said_packaging_on, said_sold_and_packaging_on, said_sold_on,
-    said_used_by,
+    said_identifier, said_in_use, said_packaging_on, said_selling, said_sold_and_packaging_on,
+    said_sold_on, said_used_by,
 };
 pub use shown::{
     AT_LEAST, BEFORE_A_COLON, DrawnPart, drawn_bar, joined_in_french, listed_in_french, said_day,

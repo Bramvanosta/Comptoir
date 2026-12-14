@@ -1,18 +1,19 @@
 //! The use cases of the appliances of the venue: create an appliance, rename it, change its power
-//! and its utilisation, and read the appliances. No person deletes an appliance yet (Q-1105,
-//! CPT-16.20): the undo of its creation removes it, and the undo of that undo brings it back.
-//! Each write is journaled as `appliance` with its fields `name`, `power`, in kW, and
-//! `utilisation`, in percent, the two numbers in the exact wire form of a ratio.
+//! and its utilisation, delete one no step uses (CPT-16.20), and read the appliances. Its
+//! deletion, and the undo of its creation (CPT-16.8), are undone back under its identifier. Each
+//! write is journaled as `appliance` with its fields `name`, `power`, in kW, and `utilisation`, in
+//! percent, the two numbers in the exact wire form of a ratio.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit,
     journaled_ratio, undo_refused,
 };
-use comptoir_kernel::{IdGenerator, Ratio, Refusal};
+use comptoir_kernel::{IdGenerator, Ratio, Refusal, in_french_order, said_in_use};
 use serde_json::{Value, json};
 
 use super::appliance_ports::{
     ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+    RecipeUsingAnAppliance, RecipesUsingAnAppliance,
 };
 use crate::domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceDescription, ApplianceField,
@@ -280,9 +281,98 @@ where
     Ok(Outcome::Commit(Ok(change.appliance)))
 }
 
+/// Why deleting an appliance is refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeleteApplianceOutcome {
+    /// `appliance_in_use`: steps of these recipes use the appliance; they are named each once, in
+    /// the order of their names in French.
+    ApplianceInUse {
+        recipes: Vec<RecipeUsingAnAppliance>,
+    },
+    /// `unknown_appliance`: no appliance has the identifier.
+    UnknownAppliance,
+}
+
+/// What deleting an appliance goes through: the write unit, and the recipes whose steps use it,
+/// read through its stores.
+pub struct DeleteAppliancePorts<'a, U, R> {
+    pub writes: &'a U,
+    pub recipes: &'a R,
+}
+
+/// The appliance a person deletes, and who deletes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteApplianceRequest {
+    pub id: ApplianceId,
+    pub actor: Actor,
+}
+
+type Deletion = Result<(), Refusal<DeleteApplianceOutcome>>;
+
+/// Deletes an appliance no step uses, and records its deletion in the change journal with the
+/// value every field had, both as one unit (CPT-16.20). The recipes whose steps use it are asked
+/// inside the unit, through a port Recipes is composed behind; an appliance a step uses is refused
+/// as `appliance_in_use`, the refusal naming the recipes, and nothing is written: their steps are
+/// given another appliance, or none, first. Its undo (`undo_profitability_deletion`) brings it
+/// back under its identifier.
+pub async fn delete_appliance<U, R>(
+    ports: DeleteAppliancePorts<'_, U, R>,
+    request: DeleteApplianceRequest,
+) -> Result<Deletion, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ApplianceRepository<Error = U::Error>,
+    R: RecipesUsingAnAppliance<U::Stores, Error = U::Error>,
+{
+    let DeleteApplianceRequest { id, actor } = request;
+    let recipes = ports.recipes;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let unknown = || {
+            Outcome::Undo(Err(Refusal {
+                outcome: DeleteApplianceOutcome::UnknownAppliance,
+                message: unknown_appliance_message(id),
+            }))
+        };
+        let Some(appliance) = stores.find_appliance_for_change(id).await? else {
+            return Ok(unknown());
+        };
+        let using = recipes.recipes_using_appliance(stores, id).await?;
+        if !using.is_empty() {
+            return Ok(Outcome::Undo(Err(appliance_in_use(&appliance, using))));
+        }
+        Ok(if remove_with_its_entry(stores, entries, id).await? {
+            Outcome::Commit(Ok(()))
+        } else {
+            unknown()
+        })
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The refusal of an appliance steps use: their recipes, in the order of their names in French.
+fn appliance_in_use(
+    appliance: &Appliance,
+    mut recipes: Vec<RecipeUsingAnAppliance>,
+) -> Refusal<DeleteApplianceOutcome> {
+    recipes.sort_by(|first, second| {
+        std::cmp::Ordering::from(in_french_order(&first.name, &second.name))
+            .then_with(|| first.id.to_string().cmp(&second.id.to_string()))
+    });
+    let said: Vec<String> = recipes
+        .iter()
+        .map(|recipe| format!("the recipe \"{}\"", recipe.name))
+        .collect();
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    let object = format!("the appliance \"{}\"", appliance.name().value());
+    Refusal {
+        message: said_in_use(&object, &said),
+        outcome: DeleteApplianceOutcome::ApplianceInUse { recipes },
+    }
+}
+
 /// Removes an appliance and records its deletion with the value every field had, through the
-/// stores of a unit: the undo of its creation (CPT-16.8), no person deleting an appliance yet
-/// (Q-1105, CPT-16.20). Says whether it removed it, the entry recorded only once removed.
+/// stores of a unit: its deletion (CPT-16.20) and the undo of its creation (CPT-16.8). Says
+/// whether it removed it, the entry recorded only once removed.
 pub(super) async fn remove_with_its_entry<S: ApplianceRepository>(
     stores: &mut S,
     entries: &mut Entries,

@@ -227,8 +227,10 @@ const KINDS_OF_THE_CORE = {
   date_already_has_a_value: "date_already_has_a_value",
   unknown_dated_value: "unknown_dated_value",
   appliance_name_already_used: "appliance_name_already_used",
+  appliance_in_use: "appliance_in_use",
   unknown_appliance: "unknown_appliance",
   channel_name_already_used: "channel_name_already_used",
+  channel_sells: "channel_sells",
   unknown_channel: "unknown_channel",
   product_not_counted_in_pieces: "product_not_counted_in_pieces",
   product_already_sold: "product_already_sold",
@@ -629,6 +631,8 @@ export const desktopApi = {
   /** Changes the power or the utilisation of an appliance, as typed; answers it. */
   changeAppliance: (id: string, change: ApplianceChange): Promise<ShownAppliance> =>
     answered(() => commands.changeAppliance(id, change)),
+  /** Deletes an appliance no step uses; one a step uses is refused, naming the recipes. */
+  deleteAppliance: (id: string): Promise<null> => answered(() => commands.deleteAppliance(id)),
   /** Links every step of a name without an appliance to an appliance; answers the steps linked. */
   linkNameToAppliance: (linking: NameLinking): Promise<StepsLinked> =>
     answered(() => commands.linkNameToAppliance(linking)),
@@ -776,6 +780,8 @@ export const desktopApi = {
   /** Changes the name or a setting of a channel, as typed; answers the channel as it is then. */
   changeChannel: (id: string, change: ChannelChange): Promise<ShownChannel> =>
     answered(() => commands.changeChannel(id, change)),
+  /** Deletes a channel that sells nothing; one that sells is refused, naming the products. */
+  deleteChannel: (id: string): Promise<null> => answered(() => commands.deleteChannel(id)),
   /**
    * The products sold on a channel as its table shows them, with labour or without it, those to
    * look at first, and whether the venue is subject to VAT.

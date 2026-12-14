@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-appliance"
+description = "Enables the delete_appliance command without any pre-configured scope."
+commands.allow = ["delete_appliance"]
+
+[[permission]]
+identifier = "deny-delete-appliance"
+description = "Denies the delete_appliance command without any pre-configured scope."
+commands.deny = ["delete_appliance"]

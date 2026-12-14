@@ -1,8 +1,8 @@
 //! The operations of the channels: list them in the order they were created with their count as
 //! the toolbar of Canaux says it (CPT-13.11), read one, create one
-//! by its name, and change its name or any of its settings. Each write answers the channel as it is
-//! after it, its rates and its flat amount written in French. No channel is deleted in M2
-//! (Q-1105).
+//! by its name, change its name or any of its settings, and delete one that sells nothing, refused
+//! while it sells, naming its products (CPT-16.20). Each other write answers the channel as it is
+//! after it, its rates and its flat amount written in French.
 
 use std::fmt::Display;
 
@@ -13,14 +13,17 @@ use comptoir_kernel::{
 };
 use comptoir_profitability::{
     ChangeChannelRequest, Channel, ChannelId, ChannelOutcome, ChannelPorts, ChannelWithIdsPorts,
-    CreateChannelRequest, change_channel, create_channel, read_channels, unknown_channel_message,
+    CreateChannelRequest, DeleteChannelOutcome, DeleteChannelPorts, DeleteChannelRequest, Product,
+    ProductsToSell, change_channel, create_channel, delete_channel, read_channels,
+    unknown_channel_message,
 };
 use uuid::Uuid;
 
 use super::input::{name_refused, typed_euros, typed_number_in};
 use crate::contract::{
-    ChannelChange, ChannelCreation, ErrorDto, ExactChannel, Ratio as ExactRatio, RefusedField,
-    ShownChannel, ShownChannels, TypedRefusal, WithExact, sentence_of,
+    ChannelChange, ChannelCreation, ErrorDto, ExactChannel, NamedProduct, ProductKind,
+    ProductsSold, Ratio as ExactRatio, RefusedField, ShownChannel, ShownChannels, TypedRefusal,
+    WithExact, sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -218,6 +221,52 @@ where
     written(changed, &typed)
 }
 
+/// Deletes a channel that sells nothing, journaled with the actor of the ports; one that sells is
+/// refused as `channel_sells`, naming its products, and one none has as unknown on `id`.
+pub async fn delete_channel_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+    id: Uuid,
+) -> Result<(), ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    L: ProductsToSell<U::Stores, Error = E>,
+    E: Display,
+{
+    let request = DeleteChannelRequest {
+        id: id.into(),
+        actor: ports.actor.clone(),
+    };
+    let deletion_ports = DeleteChannelPorts {
+        writes: ports.unit,
+        products: ports.contexts,
+    };
+    let deleted = delete_channel(deletion_ports, request)
+        .await
+        .map_err(ErrorDto::database)?;
+    deleted.map_err(|refusal| match refusal.outcome {
+        DeleteChannelOutcome::ChannelSells { products } => ErrorDto::ChannelSells {
+            message: sentence_of(&refusal.message),
+            data: ProductsSold::of(
+                products
+                    .iter()
+                    .map(|product| {
+                        let (kind, id) = match product.product() {
+                            Product::Recipe(id) => (ProductKind::Recipe, id.to_string()),
+                            Product::Article(id) => (ProductKind::Article, id.to_string()),
+                        };
+                        NamedProduct {
+                            kind,
+                            id,
+                            name: product.name().to_string(),
+                        }
+                    })
+                    .collect(),
+            ),
+        },
+        DeleteChannelOutcome::UnknownChannel => unknown_channel("id", &refusal.message),
+    })
+}
+
 /// What a person typed of a channel, which tells why a field is refused.
 struct Typed {
     name: String,
@@ -338,5 +387,12 @@ pub mod tauri_commands {
         change: ChannelChange,
     ) -> Result<ShownChannel, ErrorDto> {
         super::change_channel_inner(&venue.ports().await, id, change).await
+    }
+
+    /// Deletes a channel that sells nothing.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn delete_channel(venue: State<'_, VenueSettings>, id: Uuid) -> Result<(), ErrorDto> {
+        super::delete_channel_inner(&venue.ports().await, id).await
     }
 }

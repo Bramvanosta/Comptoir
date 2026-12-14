@@ -30,16 +30,17 @@ use comptoir_recipes::{
     ChangeCategoryPorts, ChangeCategoryRequest, ChangeComponentPorts, ChangeComponentRequest,
     ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangeStepPorts,
     ChangeStepRequest, ComponentChange, ComponentId, CreateCategoryPorts, CreateCategoryRequest,
-    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DraftToCreate,
-    DuplicateRecipePorts, DuplicateRecipeRequest, LinkStepsPorts, LinkStepsRequest,
-    MoveCategoryPorts, MoveCategoryRequest, MoveStepPorts, MoveStepRequest, NamedChannel,
-    NamedRecipe, Recipe, RecipeChange, RecipeDescription, RecipeId, RecipeReading,
-    RemoveComponentPorts, RemoveComponentRequest, RemoveStepPorts, RemoveStepRequest, StepChange,
-    StepContent, StepId, UndoRecipesWriteOutcome, UndoRecipesWritePorts, UndoRecipesWriteRequest,
-    YieldDescription, add_component, add_nested_recipe, add_step, change_category,
-    change_component, change_recipe, change_step, create_category, create_from_draft_in_a_unit,
-    create_recipe, duplicate_recipe, link_steps_to_appliance, move_category, move_step,
-    remove_component, remove_step, undo_recipes_write,
+    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DeleteRecipePorts,
+    DeleteRecipeRequest, DraftToCreate, DuplicateRecipePorts, DuplicateRecipeRequest,
+    LinkStepsPorts, LinkStepsRequest, MoveCategoryPorts, MoveCategoryRequest, MoveStepPorts,
+    MoveStepRequest, NamedChannel, NamedRecipe, Recipe, RecipeChange, RecipeDescription, RecipeId,
+    RecipeReading, RemoveComponentPorts, RemoveComponentRequest, RemoveStepPorts,
+    RemoveStepRequest, StepChange, StepContent, StepId, UndoRecipesWriteOutcome,
+    UndoRecipesWritePorts, UndoRecipesWriteRequest, YieldDescription, add_component,
+    add_nested_recipe, add_step, change_category, change_component, change_recipe, change_step,
+    create_category, create_from_draft_in_a_unit, create_recipe, delete_recipe, duplicate_recipe,
+    link_steps_to_appliance, move_category, move_step, remove_component, remove_step,
+    undo_recipes_write,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -223,6 +224,7 @@ impl Given {
             writes: &self.unit,
             ingredients: &self.ingredients,
             sales: &self.sales,
+            appliances: &self.appliances,
         };
         let request = UndoRecipesWriteRequest {
             write,
@@ -1131,4 +1133,135 @@ fn a_linking_of_steps_undone_gives_them_their_name_back() {
     let undo = given.latest();
     assert_eq!(undo.entry.undoes(), Some(linking));
     assert_eq!(undo.entry.object_id(), baking.to_string());
+}
+
+/// An example oven of the venue, which the cases of an appliance deleted since keep, then delete.
+fn an_example_oven() -> Appliance {
+    let name = Name::parse("Four exemple", "an example name")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    Appliance {
+        id: Uuid::from_u128(0xf0).into(),
+        name,
+    }
+}
+
+/// A recipe created for the case with one step that uses the example oven, which the venue keeps.
+fn a_step_on_the_oven(given: &mut Given) -> (RecipeId, StepId) {
+    let oven = an_example_oven();
+    given.appliances = InMemoryAppliances::default().holding_appliance(oven.clone());
+    let recipe = given.create_recipe("Gâteau exemple", grams(800), None).id();
+    let step = given.add_step(recipe, "Cuire 25 minutes.");
+    given.change_step_appliance(recipe, step, Some(oven.id));
+    (recipe, step)
+}
+
+impl Given {
+    /// The appliance of a step changed by its identifier, or taken off it.
+    fn change_step_appliance(&self, recipe: RecipeId, step: StepId, to: Option<ApplianceId>) {
+        let ports = ChangeStepPorts {
+            writes: &self.unit,
+            appliances: &self.appliances,
+        };
+        let request = ChangeStepRequest {
+            recipe_id: recipe,
+            step_id: step,
+            change: StepChange {
+                appliance_id: Some(to),
+                appliance_time: Some(to.map(|_| 25)),
+                ..StepChange::default()
+            },
+            actor: assistant(),
+        };
+        at_once(change_step(ports, request))
+            .expect("no failure")
+            .unwrap_or_else(|refusal| panic!("the change: {}", refusal.message));
+    }
+
+    /// The undo refused as `gone`, its appliance named, and nothing written.
+    fn refused_as_its_appliance_gone(&self, write: WriteId) {
+        let entries = self.unit.recorded().len();
+
+        let refusal = self.refused(write);
+
+        assert_eq!(
+            (refusal.outcome, refusal.message.as_str()),
+            (
+                UndoRecipesWriteOutcome::Undo(UndoOutcome::Gone),
+                "its appliance is gone since"
+            )
+        );
+        assert_eq!(self.unit.recorded().len(), entries);
+    }
+}
+
+/// CPT-16.20: a step that used an appliance removed, then the appliance deleted, as Profitability
+/// deletes one no step uses: the removal undone would put the step back on an appliance that is
+/// no more, and is refused as `gone`, nothing written; once the appliance is kept again, it
+/// undoes.
+#[test]
+fn a_step_removed_does_not_come_back_on_an_appliance_deleted_since() {
+    let mut given = Given::new();
+    let (recipe, step) = a_step_on_the_oven(&mut given);
+    let ports = RemoveStepPorts {
+        writes: &given.unit,
+    };
+    let request = RemoveStepRequest {
+        recipe_id: recipe,
+        step_id: step,
+        actor: assistant(),
+    };
+    at_once(remove_step(ports, request))
+        .expect("no failure")
+        .expect("the removal");
+    let removal = given.latest_write();
+    given.appliances = InMemoryAppliances::default();
+
+    given.refused_as_its_appliance_gone(removal);
+
+    assert!(given.the_recipe(recipe).find_step(step).is_none());
+    given.appliances = InMemoryAppliances::default().holding_appliance(an_example_oven());
+    given.undone(removal);
+    assert!(given.the_recipe(recipe).find_step(step).is_some());
+}
+
+/// CPT-16.20: a step changed off an appliance, then the appliance deleted: the change undone
+/// would put it back on the appliance, and is refused as `gone`, the step left as it is.
+#[test]
+fn a_step_changed_off_an_appliance_deleted_since_does_not_go_back_on_it() {
+    let mut given = Given::new();
+    let (recipe, step) = a_step_on_the_oven(&mut given);
+    given.change_step_appliance(recipe, step, None);
+    let change = given.latest_write();
+    given.appliances = InMemoryAppliances::default();
+
+    given.refused_as_its_appliance_gone(change);
+
+    let now = given.the_recipe(recipe).find_step(step).cloned();
+    assert_eq!(now.and_then(|step| step.content().appliance_id), None);
+}
+
+/// CPT-16.20: a recipe deleted with a step that used an appliance, then the appliance deleted:
+/// the deletion undone, which brings the whole recipe back, is refused as `gone`, the recipe left
+/// deleted.
+#[test]
+fn a_recipe_deleted_does_not_come_back_with_a_step_on_an_appliance_deleted_since() {
+    let mut given = Given::new();
+    let (recipe, _) = a_step_on_the_oven(&mut given);
+    let ports = DeleteRecipePorts {
+        writes: &given.unit,
+        sales: &given.sales,
+    };
+    let request = DeleteRecipeRequest {
+        id: recipe,
+        actor: assistant(),
+    };
+    at_once(delete_recipe(ports, request))
+        .expect("no failure")
+        .expect("the deletion");
+    let deletion = given.latest_write();
+    given.appliances = InMemoryAppliances::default();
+
+    given.refused_as_its_appliance_gone(deletion);
+
+    assert!(given.recipe(recipe).is_none());
 }

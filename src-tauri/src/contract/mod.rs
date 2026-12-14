@@ -50,8 +50,8 @@ pub use appearance::{Appearance, AppearanceSetting};
 pub use appliances::{
     ApplianceChange, ApplianceCreation, ApplianceEnergyCheck, ApplianceOnItsPage,
     ApplianceRenaming, AppliancesOnTheirPage, KwhPriceCorrection, KwhPriceOnTheAppliances,
-    KwhPriceSetting, ShownAppliance, ShownApplianceEnergy, ShownKwhPrice, ShownKwhPriceValue,
-    ShownNameWithoutAnAppliance, ShownStepHoldingAName,
+    KwhPriceSetting, RecipesUsingTheAppliance, ShownAppliance, ShownApplianceEnergy, ShownKwhPrice,
+    ShownKwhPriceValue, ShownNameWithoutAnAppliance, ShownStepHoldingAName,
 };
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
@@ -67,9 +67,10 @@ pub use categories::{
     CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
 };
 pub use channels::{
-    ChannelChange, ChannelCreation, ChannelsNamed, PackagingChosen, PackagingQuantityChange,
-    ProductKind, ProductVatRateChange, SaleCreation, SellingPriceChange, ShownChannel,
-    ShownChannels, ShownPackaging, ShownSale, SoldProduct, TypedPackaging,
+    ChannelChange, ChannelCreation, ChannelsNamed, NamedProduct, PackagingChosen,
+    PackagingQuantityChange, ProductKind, ProductVatRateChange, ProductsSold, SaleCreation,
+    SellingPriceChange, ShownChannel, ShownChannels, ShownPackaging, ShownSale, SoldProduct,
+    TypedPackaging,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,

@@ -7,8 +7,32 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use super::articles::Named;
 use super::reading::present;
 use super::venue::HeldStanding;
+
+/// The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
+/// each once, in the order of their names, by its identifier and its name as it is written, and
+/// their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
+/// says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipesUsingTheAppliance {
+    pub recipes: Vec<Named>,
+    pub recipes_shown: String,
+}
+
+impl RecipesUsingTheAppliance {
+    /// The recipes as a refusal names them, given each once in the order of their names, by their
+    /// identifiers and their names.
+    pub fn of(recipes: Vec<Named>) -> Self {
+        let names: Vec<&str> = recipes.iter().map(|recipe| recipe.name.as_str()).collect();
+        Self {
+            recipes_shown: comptoir_kernel::listed_in_french(&names),
+            recipes,
+        }
+    }
+}
 
 /// An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
 /// (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).

@@ -73,6 +73,38 @@ pub enum ProductKind {
     Article,
 }
 
+/// A product a refusal names, by its kind, its identifier and its name as it is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct NamedProduct {
+    pub kind: ProductKind,
+    pub id: String,
+    pub name: String,
+}
+
+/// The products a channel sells, as the refusal to delete it names them (CPT-16.20): each once, in
+/// the order of their names, by its kind, its identifier and its name, and their names joined as
+/// French writes a list (`« Flan vanille » et « Limonade 33 cl »`), which a page says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductsSold {
+    pub products: Vec<NamedProduct>,
+    pub products_shown: String,
+}
+
+impl ProductsSold {
+    /// The products as a refusal names them, given each once in the order of their names.
+    pub fn of(products: Vec<NamedProduct>) -> Self {
+        let names: Vec<&str> = products
+            .iter()
+            .map(|product| product.name.as_str())
+            .collect();
+        Self {
+            products_shown: comptoir_kernel::listed_in_french(&names),
+            products,
+        }
+    }
+}
+
 /// A product sold on a channel, by its kind and the identifier of its recipe or its article.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
