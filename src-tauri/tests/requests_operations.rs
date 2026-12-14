@@ -13,7 +13,7 @@ use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
     accept_request_inner, add_component_inner, add_offer_inner, ask_request_inner,
     create_article_inner, create_recipe_inner, duplicate_recipe_inner, list_requests_inner,
-    refuse_request_inner,
+    list_shown_changes_inner, refuse_request_inner,
 };
 use comptoir_lib::contract::{ErrorDto, ShownJournalChange, ShownRequests};
 use serde_json::{Value, json};
@@ -405,20 +405,14 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
         )
     );
     assert_eq!(json_of(&changes[0])["said"], "request");
-    // The two requests still waiting are said by their askings, the one refused by its refusal.
-    let askings: Vec<String> = changes
+    // The one refused is said by its refusal; the two still waiting show only under `À valider`,
+    // their askings no line of the day.
+    let requests: Vec<String> = changes
         .iter()
         .filter(|change| json_of(change)["said"] == "request")
         .map(|change| line_of(change).1)
         .collect();
-    assert_eq!(
-        askings,
-        [
-            "a refus\u{E9} de supprimer",
-            "propose de cr\u{E9}er la recette",
-            "propose de changer 6 prix de",
-        ]
-    );
+    assert_eq!(requests, ["a refus\u{E9} de supprimer"]);
 }
 
 /// CPT-16.11 AC4: the six prices accepted are each the price of their offer from 1 December 2026,
@@ -642,3 +636,4 @@ async fn a_recipe_written_whole_accepted_is_created_with_its_new_articles() {
         "{detail}"
     );
 }
+

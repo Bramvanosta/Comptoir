@@ -1022,8 +1022,8 @@ async fn request_asked(set: &undo_support::UndoOnSqlite, asks: serde_json::Value
 }
 
 /// CPT-16.11 AC2 and AC3: a request is named by what it asks of, as it was then: the removal of a
-/// component by its recipe, the prices by their supplier; its refusal by the same names, said by
-/// the person at the station, the asking folded into it.
+/// component by its recipe, the prices by their supplier, in the line of its refusal said by the
+/// person at the station. An asking is no line of the day: `À valider` shows it while it waits.
 #[tokio::test]
 async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
     let set = undo_support::UndoOnSqlite::new().await;
@@ -1040,7 +1040,7 @@ async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
         "prices": [{ "offerId": comptoir_example_data::offer_id::SUCRE, "amount": "14,10" }],
     });
     let removal = request_asked(&set, removal).await;
-    request_asked(&set, prices).await;
+    let prices = request_asked(&set, prices).await;
     let tart: String = sqlx::query_scalar("SELECT name FROM recipe WHERE id = ?")
         .bind(comptoir_example_data::recipe_id::TARTELETTE.to_string())
         .fetch_one(set.database.pool())
@@ -1048,9 +1048,11 @@ async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
         .expect("the tart's name");
 
     let asked = set.changes_as_json().await;
-    comptoir_lib::commands::refuse_request_inner(&set.purchasing.ports().await, removal)
-        .await
-        .expect("the removal refused");
+    for request in [removal, prices] {
+        comptoir_lib::commands::refuse_request_inner(&set.purchasing.ports().await, request)
+            .await
+            .expect("the request refused");
+    }
     let refused = set.changes_as_json().await;
 
     let said = |change: &serde_json::Value| {
@@ -1069,34 +1071,25 @@ async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
     let owned = |(actor, verb, name): (&str, &str, &str)| {
         (actor.to_string(), verb.to_string(), name.to_string())
     };
+    assert!(asked.iter().all(|change| change["said"] != "request"));
     assert_eq!(
-        [said(&asked[0]), said(&asked[1])],
+        [said(&refused[0]), said(&refused[1])],
         [
             owned((
-                undo_support::ASSISTANT,
-                "propose de changer 1 prix de",
+                "Ce poste",
+                "a refus\u{E9} de changer 1 prix de",
                 "Grossiste exemple"
             )),
             owned((
-                undo_support::ASSISTANT,
-                "demande de retirer un composant de",
+                "Ce poste",
+                "a refus\u{E9} de retirer un composant de",
                 &tart
             )),
         ]
     );
-    assert_eq!(
-        said(&refused[0]),
-        owned((
-            "Ce poste",
-            "a refus\u{E9} de retirer un composant de",
-            &tart
-        ))
-    );
-    // The asking refused is folded into its refusal; the one still waiting stays.
-    let askings_of_the_removal = refused
+    let requests = refused
         .iter()
-        .filter(|change| change["verbShown"] == "demande de retirer un composant de")
+        .filter(|change| change["said"] == "request")
         .count();
-    assert_eq!(askings_of_the_removal, 0);
-    assert_eq!(said(&refused[1]), said(&asked[0]));
+    assert_eq!(requests, 2);
 }

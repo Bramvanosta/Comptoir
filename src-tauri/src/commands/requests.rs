@@ -670,15 +670,15 @@ pub mod tauri_commands {
 }
 
 /// What the journal says of the requests a page of it holds: the values of each request as the
-/// journal holds them now, read in one read; by them an asking decided since is folded into its
-/// decision's line, and a refusal and an acceptance are said with the assistant that asked.
+/// journal holds them now, read in one read. An asking is never a line of the day: a request
+/// waiting shows only under `À valider`, and one decided is said by its decision's line, a refusal
+/// or an acceptance, with the assistant that asked.
 pub(super) struct RequestsOfAPage {
     values: HashMap<(String, &'static str), Value>,
 }
 
-/// The fields of a request the journal's lines read: those of its asking, and its state now.
-const FIELDS_READ: [&str; 7] = [
-    "state",
+/// The fields of a request the journal's lines read: those of its asking.
+const FIELDS_READ: [&str; 6] = [
     "asks",
     "objectKind",
     "prices",
@@ -690,9 +690,9 @@ const FIELDS_READ: [&str; 7] = [
 /// A change of the journal as the page says it when a request is part of it: the verb, the object
 /// and the detail of an asking or a refusal; for an acceptance, the detail opened by who asked.
 pub(super) enum RequestLine {
-    /// The asking of a request decided since: its decision's line says it.
+    /// The asking of a request: `À valider` shows it while it waits, its decision's line after.
     Folded,
-    /// An asking waiting, or a refusal.
+    /// A refusal.
     Said {
         verb: String,
         object: String,
@@ -768,6 +768,9 @@ impl RequestsOfAPage {
     ) -> Option<RequestLine> {
         let entry = &change.entry;
         if entry.object_kind() == comptoir_requests::REQUEST_OBJECT_KIND {
+            if entry.action() == comptoir_journal::ChangeAction::Created {
+                return Some(RequestLine::Folded);
+            }
             let id = entry.object_id();
             let told = AskedTold::of(|field| {
                 FIELDS_READ
@@ -776,26 +779,13 @@ impl RequestsOfAPage {
                     .and_then(|read| self.value(id, read))
             });
             let said = request_said(&told, &change.object_names);
-            let state = self.value(id, "state");
-            return Some(match entry.action() {
-                comptoir_journal::ChangeAction::Created
-                    if state.as_ref().and_then(Value::as_str) != Some("waiting") =>
-                {
-                    RequestLine::Folded
-                }
-                comptoir_journal::ChangeAction::Created => RequestLine::Said {
-                    verb: said.asked,
-                    object: said.object,
-                    detail: None,
-                },
-                _ => RequestLine::Said {
-                    verb: said.refused,
-                    object: said.object,
-                    detail: Some(format!(
-                        "{} Rien n'a chang\u{E9}.",
-                        self.asked_by(id, station_time)
-                    )),
-                },
+            return Some(RequestLine::Said {
+                verb: said.refused,
+                object: said.object,
+                detail: Some(format!(
+                    "{} Rien n'a chang\u{E9}.",
+                    self.asked_by(id, station_time)
+                )),
             });
         }
         let decision = change.entries.iter().find(|listed| {
