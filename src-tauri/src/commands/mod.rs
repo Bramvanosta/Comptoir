@@ -157,8 +157,8 @@ pub use requested::{
     DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read,
 };
 pub use requests::{
-    accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
-    request_line_inner, request_waiting_said, requests_to_validate_said,
+    accept_request_inner, ask_request_inner, list_requests_inner, list_requests_of_a_page_inner,
+    refuse_request_inner, request_line_inner, request_waiting_said, requests_to_validate_said,
 };
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,

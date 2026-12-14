@@ -384,6 +384,27 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             .collect())
     }
 
+    async fn latest_entries_of_the_objects(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        let journal = self.journal.lock();
+        Ok(object_ids
+            .iter()
+            .filter_map(|id| {
+                journal
+                    .iter()
+                    .rev()
+                    .find(|recorded| {
+                        recorded.entry.object_kind() == object_kind
+                            && recorded.entry.object_id() == id
+                    })
+                    .cloned()
+            })
+            .collect())
+    }
+
     async fn undos_of(&self, writes: &[WriteId]) -> Result<Vec<UndoOfAWrite>, InMemoryFailure> {
         let every: Vec<UndoOfAWrite> = {
             let journal = self.journal.lock();

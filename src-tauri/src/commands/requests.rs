@@ -7,8 +7,8 @@ use std::fmt::Display;
 
 use chrono::{DateTime, Utc};
 use comptoir_journal::{
-    ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName, ValueAsked, WriteId,
-    WriteReading, read_listed_writes,
+    ActorKey, ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName, ValueAsked,
+    WriteId, WriteReading, read_listed_writes,
 };
 use comptoir_kernel::{BEFORE_A_COLON, Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
@@ -16,8 +16,8 @@ use comptoir_recipes::RecipeReading;
 use comptoir_requests::{
     AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
     DecideRequestRequest, JournalObject, Request, RequestId, RequestOutcome, RequestReading,
-    RequestStateKind, accept_request, ask_request, list_requests, list_waiting_requests,
-    refuse_request,
+    RequestState, RequestStateKind, accept_request, ask_request, list_requests,
+    list_waiting_requests, refuse_request,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -30,8 +30,9 @@ use super::request_reading::{FiguresOfTheLines, figures_of_the_lines};
 use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
 use super::undo::changed_since_said;
 use crate::contract::{
-    ErrorDto, RequestAsked, RequestAsks, RequestQuery, RequestStateShown, ShownRequest,
-    ShownRequests, sentence_of,
+    ErrorDto, PageOfRequests, RequestAsked, RequestAsks, RequestDecided, RequestPageAsked,
+    RequestQuery, RequestStateShown, RequestWithItsDecision, ShownRequest, ShownRequests,
+    sentence_of,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -197,6 +198,111 @@ where
         count_shown: requests_to_validate_said(waiting),
         requests: shown,
     })
+}
+
+/// A page of the requests of the states asked, the waiting ones when it asks none, the latest asked
+/// first, each as its line on top of Activité says it, the words `list_requests_inner` gives it,
+/// with who decided it and when, read from the entry of its decision; the count of the requests
+/// waiting as the toolbar says it, and how many requests the states hold (CPT-16.5): what the tool
+/// `list_requests` of the connector answers. As many reads whatever the number of requests: those
+/// of `list_requests_inner` for the requests of the page alone, and the decisions of the page in
+/// one read when one of them is decided.
+pub async fn list_requests_of_a_page_inner<R, J, P, RR, I, A, V, E>(
+    requests: &R,
+    journal: &JournalPorts<'_, J>,
+    costs: &FullCostsPorts<'_, P, RR, I, A, V, E>,
+    asked: RequestPageAsked,
+) -> Result<PageOfRequests, ErrorDto>
+where
+    R: RequestReading,
+    R::Error: Display,
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+    P: comptoir_purchasing::ArticleReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let states: Vec<RequestStateKind> = asked.states.iter().map(|state| kind_of(*state)).collect();
+    let listed = list_requests(requests, &states)
+        .await
+        .map_err(ErrorDto::database)?;
+    let waiting = if states.is_empty() {
+        listed.len()
+    } else {
+        list_waiting_requests(requests)
+            .await
+            .map_err(ErrorDto::database)?
+            .len()
+    };
+    let total = listed.len();
+    let page: Vec<Request> = listed
+        .into_iter()
+        .skip(asked.skipped)
+        .take(asked.count)
+        .collect();
+    let shown = requests_shown(journal, costs, &page).await?;
+    let decided = decisions_of(journal, &page).await?;
+    Ok(PageOfRequests {
+        count_shown: requests_to_validate_said(waiting),
+        requests: shown
+            .into_iter()
+            .zip(decided)
+            .map(|(request, decided)| RequestWithItsDecision { request, decided })
+            .collect(),
+        total,
+    })
+}
+
+/// Who decided each request and when, in their order, `None` for one waiting: the person of the
+/// entry of its decision, the latest entry of a request, read in one read for the requests
+/// decided, none when every request waits; its time, that of the request.
+async fn decisions_of<J>(
+    journal: &JournalPorts<'_, J>,
+    requests: &[Request],
+) -> Result<Vec<Option<RequestDecided>>, ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let decided: Vec<String> = requests
+        .iter()
+        .filter(|request| !request.is_waiting())
+        .map(|request| request.id.to_string())
+        .collect();
+    let entries = if decided.is_empty() {
+        Vec::new()
+    } else {
+        journal
+            .journal
+            .latest_entries_of_the_objects(comptoir_requests::REQUEST_OBJECT_KIND, &decided)
+            .await
+            .map_err(ErrorDto::database)?
+    };
+    requests
+        .iter()
+        .map(|request| {
+            let at = match request.state {
+                RequestState::Waiting => return Ok(None),
+                RequestState::Accepted { at, .. } | RequestState::Refused { at } => at,
+            };
+            let id = request.id.to_string();
+            let entry = entries
+                .iter()
+                .find(|recorded| recorded.entry.object_id() == id)
+                .ok_or_else(|| {
+                    ErrorDto::database("the decision of a request is not in the journal")
+                })?;
+            let actor = ActorKey::of(entry.entry.actor(), entry.entry.station());
+            let at_the_station = journal.station_time.at_the_station(at);
+            Ok(Some(RequestDecided {
+                actor: actor_of(&actor, journal.station, &journal.assistant_names),
+                day: at_the_station.day.to_string(),
+                time: at_the_station.time.format("%H:%M").to_string(),
+                decided_at: at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            }))
+        })
+        .collect()
 }
 
 /// The request of the identifier as its line on top of Activit\u{E9} says it, the words
