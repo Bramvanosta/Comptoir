@@ -2959,15 +2959,37 @@ async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as
     let recipe = create_recipe_inner(&shell.recipes.ports(), creation)
         .await
         .expect("the recipe");
-    let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": recipe.id });
-    let request = ask_request_inner(
-        &assistant.ports().await,
-        serde_json::from_value(asks).expect("a request"),
-    )
-    .await
-    .expect("the request asked");
-    let id = uuid::Uuid::parse_str(&request).expect("an identifier");
-    let read_by_the_operation = {
+    let price = json!({ "offerId": comptoir_example_data::offer_id::SUCRE, "amount": "14,10" });
+    let new = json!({ "content": { "kind": "new_ingredient", "name": "Poire au sirop", "unit": "gram" }, "quantity": { "value": "300", "unit": "gram" } });
+    let mut requests = Vec::new();
+    for asks in [
+        json!({ "asks": "deletion", "objectKind": "recipe", "objectId": recipe.id }),
+        json!({
+            "asks": "supplierPrices",
+            "supplierId": comptoir_example_data::supplier_id::GROSSISTE,
+            "day": "2026-12-01",
+            "prices": [price],
+        }),
+        json!({
+            "asks": "wholeRecipe",
+            "recipe": {
+                "name": "Compote exemple",
+                "yield": { "value": "1", "unit": "kilogram" },
+                "lines": [new],
+                "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+            },
+        }),
+    ] {
+        let request = ask_request_inner(
+            &assistant.ports().await,
+            serde_json::from_value(asks).expect("a request"),
+        )
+        .await
+        .expect("the request asked");
+        requests.push(request);
+    }
+    let read_by_the_operation = async |request: &str| {
+        let id = uuid::Uuid::parse_str(request).expect("an identifier");
         let journal = shell.journal.ports().await.expect("the journal");
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
@@ -2975,12 +2997,19 @@ async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as
         as_json(read_request_inner(&purchasing, &journal, &costs, Labour::Included, id).await)
     };
 
-    let read = invoke(address, "read_request", &json!({ "id": request })).await;
+    let mut read = Vec::new();
+    for request in &requests {
+        read.push(invoke(address, "read_request", &json!({ "id": request })).await);
+    }
     let unknown = invoke(address, "read_request", &json!({ "id": uuid::Uuid::nil() })).await;
 
-    assert_eq!(read.status, 200, "{}", read.body);
-    assert_eq!(read.json(), read_by_the_operation);
-    assert_eq!(read.json()["acceptShown"], "Supprimer");
+    for (request, read) in requests.iter().zip(&read) {
+        assert_eq!(read.status, 200, "{}", read.body);
+        assert_eq!(read.json(), read_by_the_operation(request).await);
+    }
+    assert_eq!(read[0].json()["acceptShown"], "Supprimer");
+    assert_eq!(read[1].json()["acceptShown"], "Valider le prix");
+    assert_eq!(read[2].json()["acceptShown"], "Cr\u{E9}er la recette");
     assert_eq!(unknown.status, 422);
     assert_eq!(unknown.json()["kind"], "unknown_request");
 }

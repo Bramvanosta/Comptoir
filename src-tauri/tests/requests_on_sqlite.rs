@@ -7,10 +7,11 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
+use comptoir_example_data::{article_id, channel_id, offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
     accept_request_inner, add_component_inner, ask_request_inner, create_article_inner,
-    duplicate_recipe_inner, list_requests_inner, read_request_inner, refuse_request_inner,
+    create_recipe_inner, duplicate_recipe_inner, list_requests_inner, read_request_inner,
+    refuse_request_inner, sell_product_inner,
 };
 use comptoir_lib::contract::Labour;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -287,9 +288,10 @@ async fn cpt_16_17_ac2_ac3_prices_and_a_recipe_on_the_wire() {
 }
 
 /// CPT-16.17 AC5: the line of a merge on the wire says the recipes it repoints before the time it
-/// was asked.
+/// was asked, and the line of the deletion of a recipe sold since on two channels its batch and
+/// those channels.
 #[tokio::test]
-async fn cpt_16_17_ac5_the_line_of_a_merge_on_the_wire() {
+async fn cpt_16_17_ac5_the_lines_of_a_merge_and_a_deletion_on_the_wire() {
     let set = UndoOnSqlite::new().await;
     let ports = set.purchasing.ports().await;
     let creation = json!({ "name": "Beurre doux", "type": "ingredient", "unit": "gram" });
@@ -309,9 +311,43 @@ async fn cpt_16_17_ac5_the_line_of_a_merge_on_the_wire() {
         .await
         .expect("asked");
 
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let tart = create_recipe_inner(&set.recipes.ports(), arguments(creation))
+        .await
+        .expect("the recipe")
+        .id;
+    let deletion = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": tart });
+    ask_request_inner(&set.assistant.ports().await, arguments(deletion))
+        .await
+        .expect("asked");
+    for channel in [channel_id::SALON_DE_THE, channel_id::COMMANDE] {
+        let sale = json!({
+            "product": { "kind": "recipe", "id": tart },
+            "price": "4,50",
+            "vatRate": "",
+            "packaging": [],
+        });
+        sell_product_inner(&set.venue.ports().await, channel, arguments(sale))
+            .await
+            .expect("the tart sold");
+    }
+
     let listed = listed(&set, json!({})).await;
 
     let line = &listed["requests"][0];
+    assert_eq!(line["asks"], "deletion");
+    assert_eq!(
+        line["detailShown"],
+        format!(
+            "8 parts par fourn\u{E9}e, vendue sur 2 canaux. Demand\u{E9} \u{E0} {}.",
+            line["time"].as_str().expect("its time")
+        )
+    );
+    let line = &listed["requests"][1];
     assert_eq!(line["asks"], "merge");
     assert_eq!(
         line["detailShown"],
@@ -320,4 +356,79 @@ async fn cpt_16_17_ac5_the_line_of_a_merge_on_the_wire() {
             line["time"].as_str().expect("its time")
         )
     );
+}
+
+/// CPT-16.17 AC4: on the wire, a deletion whose object changed since says why it can only be
+/// refused, with the typed refusal and no acceptance; a merge says the offers it moves, the offer
+/// kept and the cost of the recipe it repoints.
+#[tokio::test]
+async fn cpt_16_17_ac4_a_deletion_changed_since_and_a_merge_on_the_wire() {
+    let set = UndoOnSqlite::new().await;
+    let copy = duplicate_recipe_inner(&set.recipes.ports(), recipe_id::PATE_SUCREE)
+        .await
+        .expect("the copy")
+        .id;
+    let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": copy });
+    let deletion = ask_request_inner(&set.assistant.ports().await, arguments(asks))
+        .await
+        .expect("asked");
+    let flour =
+        json!({ "articleId": article_id::FARINE, "quantity": { "value": "20", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&copy), arguments(flour))
+        .await
+        .expect("a component added to the copy");
+    let ports = set.purchasing.ports().await;
+    let creation = json!({ "name": "Beurre doux", "type": "ingredient", "unit": "gram" });
+    let created = create_article_inner(&ports, arguments(creation)).await;
+    let butter = id_of(&created.expect("the article").id);
+    let creation = json!({
+        "name": "Sabl\u{E9} exemple",
+        "yield": { "value": "10", "unit": "piece" },
+        "yieldNoun": "pi\u{E8}ces",
+    });
+    let sable = create_recipe_inner(&set.recipes.ports(), arguments(creation))
+        .await
+        .expect("the recipe")
+        .id;
+    let component = json!({ "articleId": butter, "quantity": { "value": "100", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&sable), arguments(component))
+        .await
+        .expect("the component");
+    let merge =
+        json!({ "asks": "merge", "mergedArticleId": butter, "keptArticleId": article_id::BEURRE });
+    let merge = ask_request_inner(&set.assistant.ports().await, arguments(merge))
+        .await
+        .expect("asked");
+
+    let deletion = read(&set, &deletion).await;
+    let merge = read(&set, &merge).await;
+
+    assert_eq!(deletion["acceptShown"], Value::Null);
+    assert_eq!(deletion["notAccepted"]["refused"]["kind"], "changed_since");
+    assert_eq!(
+        deletion["notAccepted"]["said"],
+        deletion["notAccepted"]["refused"]["data"]["said"]
+    );
+    let line = |label: &str, detail: Value, value: &str| json!({ "label": label, "detail": detail, "before": null, "value": value, "icon": null, "warns": false });
+    assert_eq!(
+        merge["sections"][0],
+        json!({
+            "title": "Ce que la fusion change",
+            "meta": null,
+            "lines": [
+                line("Devient", Value::Null, "Beurre doux 82 %"),
+                line("Recettes repoint\u{E9}es", json!("Sabl\u{E9} exemple"), "1"),
+                line("Offres reprises", Value::Null, "aucune"),
+                line("Offre retenue", json!("celle de Beurre doux 82 %"), "Laiterie exemple"),
+            ],
+            "figure": null,
+            "note": null,
+        })
+    );
+    assert_eq!(
+        merge["sections"][1]["lines"][0]["label"],
+        "Sabl\u{E9} exemple"
+    );
+    assert_eq!(merge["sections"][1]["lines"][0]["detail"], "par pi\u{E8}ce");
+    assert_eq!(merge["acceptShown"], "Fusionner");
 }
