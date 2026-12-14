@@ -229,3 +229,57 @@ async fn cpt_16_17_ac1_the_inspector_of_a_deletion_on_the_wire() {
         [(request, "waiting".to_string())]
     );
 }
+
+/// CPT-16.17 AC2 and AC3: the prices and the recipe written whole on the wire: a price before and
+/// after, and the full cost a figure with its unit, incomplete, and its note.
+#[tokio::test]
+async fn cpt_16_17_ac2_ac3_prices_and_a_recipe_on_the_wire() {
+    let set = UndoOnSqlite::new().await;
+    let price = |offer: uuid::Uuid, amount: &str| json!({ "offerId": offer, "amount": amount });
+    let prices = json!({
+        "asks": "supplierPrices",
+        "supplierId": supplier_id::GROSSISTE,
+        "day": "2026-12-01",
+        "prices": [price(offer_id::SUCRE, "14,10")],
+    });
+    let new = |name: &str| json!({ "content": { "kind": "new_ingredient", "name": name, "unit": "gram" }, "quantity": { "value": "300", "unit": "gram" } });
+    let recipe = json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Compote exemple",
+            "yield": { "value": "1", "unit": "kilogram" },
+            "lines": [new("Poire au sirop")],
+            "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+        },
+    });
+    let prices = ask_request_inner(&set.assistant.ports().await, arguments(prices))
+        .await
+        .expect("asked");
+    let recipe = ask_request_inner(&set.assistant.ports().await, arguments(recipe))
+        .await
+        .expect("asked");
+
+    let prices = read(&set, &prices).await;
+    let recipe = read(&set, &recipe).await;
+
+    assert_eq!(prices["title"], "1 prix de Grossiste exemple");
+    assert_eq!(
+        prices["sections"][0]["lines"][0],
+        json!({
+            "label": "Sucre semoule",
+            "detail": "sac de 10 kg",
+            "before": "1,35\u{A0}\u{20AC}",
+            "value": "1,41\u{A0}\u{20AC}",
+            "icon": "sucre",
+            "warns": false,
+        })
+    );
+    assert_eq!(prices["sections"][0]["meta"], "1, le kg");
+    assert_eq!(prices["acceptShown"], "Valider le prix");
+    let cost = &recipe["sections"][2];
+    assert_eq!(cost["title"], "Co\u{FB}t de revient");
+    assert_eq!(cost["meta"], "incomplet");
+    assert_eq!(cost["figure"]["unit"], "par kg");
+    assert_eq!(cost["note"], "Poire au sirop n'a pas de prix.");
+    assert_eq!(recipe["sections"][0]["meta"], "1, dont 1 nouvel article");
+}

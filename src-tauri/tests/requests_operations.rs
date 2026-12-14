@@ -945,6 +945,85 @@ async fn ac2_the_prices_say_each_before_and_after_and_the_recipes_they_change() 
     );
 }
 
+/// A recipe written whole as CPT-16.17 AC3 asks it: `Tarte amandine exemple`, Pâte sucrée, the
+/// butter, the sugar, the eggs and two new articles, four steps.
+fn almond_tart_of_six() -> Value {
+    let line = |content: Value, value: &str, unit: &str| json!({ "content": content, "quantity": { "value": value, "unit": unit } });
+    let article = |id: uuid::Uuid| json!({ "kind": "article", "id": id });
+    let new = |name: &str| json!({ "kind": "new_ingredient", "name": name, "unit": "gram" });
+    json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Tarte amandine exemple",
+            "yield": { "value": "8", "unit": "piece" },
+            "yieldNoun": "parts",
+            "lines": [
+                line(json!({ "kind": "recipe", "id": recipe_id::PATE_SUCREE }), "250", "gram"),
+                line(article(article_id::BEURRE), "100", "gram"),
+                line(article(article_id::SUCRE), "80", "gram"),
+                line(article(article_id::OEUFS), "100", "gram"),
+                line(new("Poire au sirop"), "300", "gram"),
+                line(new("Amandes effil\u{E9}es"), "30", "gram"),
+            ],
+            "steps": [
+                { "text": "Foncer le cercle.", "workingTime": "10" },
+                { "text": "Monter la cr\u{E8}me d'amande.", "workingTime": "10" },
+                { "text": "Garnir et disposer les poires.", "workingTime": "5" },
+                { "text": "Cuire \u{E0} 170 \u{B0}C.", "appliance": "Four exemple", "applianceTime": "35" },
+            ],
+        },
+    })
+}
+
+/// CPT-16.17 AC3: a recipe written whole says its components, the new articles among them, its
+/// steps, and the full cost it would have, at least a figure, the articles without a price named;
+/// reading it writes nothing.
+#[tokio::test]
+async fn ac3_a_recipe_written_whole_says_its_components_its_steps_and_its_cost() {
+    let set = UndoOnSqlite::new().await;
+    let request = asked(&set, almond_tart_of_six()).await.expect("asked");
+    let entries = set.database.recorded().await.len();
+
+    let shown = read(&set, &request).await;
+
+    assert_eq!(shown.title, "Tarte amandine exemple");
+    let components = section_of(&shown, "Composants");
+    assert_eq!(components["meta"], "6, dont 2 nouveaux articles");
+    for new in ["Poire au sirop", "Amandes effil\u{E9}es"] {
+        let line = line_labelled(&components, new);
+        assert_eq!(line["detail"], "Nouvel article, sans offre", "{line}");
+        assert_eq!(line["warns"], true);
+    }
+    assert_eq!(
+        line_labelled(&components, "P\u{E2}te sucr\u{E9}e")["value"],
+        "250 g"
+    );
+    let steps = section_of(&shown, "\u{C9}tapes");
+    assert_eq!(steps["lines"].as_array().expect("the steps").len(), 4);
+    assert!(
+        steps["meta"]
+            .as_str()
+            .expect("a meta")
+            .starts_with("4, avec "),
+        "{steps}"
+    );
+    let cost = section_of(&shown, "Co\u{FB}t de revient");
+    assert_eq!(cost["meta"], "incomplet");
+    assert!(
+        cost["figure"]["value"]
+            .as_str()
+            .expect("a figure")
+            .starts_with("au moins "),
+        "{cost}"
+    );
+    assert_eq!(
+        cost["note"],
+        "Poire au sirop et amandes effil\u{E9}es n'ont pas de prix."
+    );
+    assert_eq!(shown.accept_shown.as_deref(), Some("Cr\u{E9}er la recette"));
+    assert_eq!(set.database.recorded().await.len(), entries);
+}
+
 /// CPT-16.17 AC4: a deletion whose object changed since says so and can only be refused.
 #[tokio::test]
 async fn ac4_a_request_whose_object_changed_since_can_only_be_refused() {

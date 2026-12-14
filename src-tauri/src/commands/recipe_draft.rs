@@ -378,7 +378,7 @@ pub struct DraftCreationPorts<'a, U, I> {
 
 /// A new ingredient of the draft, defined before the unit, and the lines it is the article of.
 pub(super) struct NewArticle {
-    article: purchasing::Article,
+    pub(super) article: purchasing::Article,
     first_line: usize,
 }
 

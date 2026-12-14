@@ -13,22 +13,28 @@
 use std::collections::HashMap;
 use std::fmt::Display;
 
+use crate::purchasing::SqliteFailure;
 use chrono::{DateTime, Utc};
 use comptoir_journal::{ChangeJournalReading, ListChangesPorts, WriteReading, read_listed_writes};
 use comptoir_kernel::{
-    Amount, CalendarDay, Refusal, Sign, StationTime, TimeAtTheStation, UnitPrice, said_day_beside,
-    shown_amount_per_reference_unit, shown_by_reference_unit, shown_count, shown_number,
-    shown_reference_unit, shown_unit_price_amount,
+    Amount, CalendarDay, Refusal, Sign, StationTime, TimeAtTheStation, UnitPrice,
+    folded_for_a_search, joined_in_french, said_day_beside, shown_amount_per_reference_unit,
+    shown_by_reference_unit, shown_count, shown_number, shown_quantity, shown_reference_unit,
+    shown_unit_price_amount,
 };
 use comptoir_profitability::{
-    ApplianceReading, CostsAtAnotherPrice, OfferAtAnotherPrice, PricesToChange, Product,
-    RecipeAtAnotherPrice, SideOfThePricesGiven,
+    self as profitability, ApplianceReading, ArticleToCost, ComponentToCost, CostsAtAnotherPrice,
+    FullCostCause, IngredientToCost, MissingItemReason, NestedRecipeToCost, OfferAtAnotherPrice,
+    PricesToChange, Product, RecipeAtAnotherPrice, RecipeToCost, SideOfThePricesGiven,
 };
 use comptoir_purchasing::{
     ArticleReading, ArticleUnitPrice, LastPriceChangePorts, OfferPricesNowAndAfter, OfferReading,
-    PurchasePriceReading, read_prices_added,
+    PurchasePriceReading, list_articles, read_prices_added,
 };
-use comptoir_recipes::{IngredientReading, RecipeReading};
+use comptoir_recipes::{
+    self as recipes, DraftLineOf, IngredientReading, RecipeReading, Step, StepDescription,
+    list_recipes,
+};
 use comptoir_requests::{
     AcceptRequestPorts, Asked, DecideRequestRequest, Request, RequestId, RequestOutcome,
     RequestReading, RequestStateKind, whether_it_accepts,
@@ -36,24 +42,29 @@ use comptoir_requests::{
 use uuid::Uuid;
 
 use super::articles::failed;
-use super::full_costs::costs_at_another_price;
+use super::full_costs::{costs_at_another_price, full_cost_of_a_recipe_to_be};
 use super::journal::actor_of;
 use super::journal_said::{counted_as, said_of};
 use super::moves::{ArticleMergeAsked, merge_previewed_with_its_costs};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use super::offers::shown_pack;
-use super::recipe_draft::with_its_first_letter;
-use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts};
+use super::recipe_draft::{DraftCreationPorts, DraftRead, draft_read, with_its_first_letter};
+use super::recipes::batch_shown;
+use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read};
 use super::requests::{ONLY_REFUSED, not_decided, request_said, told_of, when_said};
+use super::steps::step_totals_said;
+use super::supplier_report::type_said;
 use super::undo::changed_since_said;
 use crate::contract::{
-    ErrorDto, JournalActor, Labour, RequestAsks, RequestLine, RequestNotAccepted, RequestSection,
-    RequestStateShown, ShownRequestToDecide,
+    ErrorDto, JournalActor, Labour, RequestAsks, RequestFigure, RequestLine, RequestNotAccepted,
+    RequestSection, RequestStateShown, ShownRequestToDecide,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
-use crate::profitability::{CostsPorts, FullCostsPorts, VenueReadings};
-use crate::purchasing::SqliteFailure;
+use crate::profitability::{
+    AppliancesById, CostsPorts, FullCostsPorts, VenueReadings, step_to_cost,
+};
+use crate::recipes::{IngredientsOfPurchasing, as_a_step_reads_it};
 
 /// The kinds of what a deletion of a recipe takes with it.
 const COMPONENT: &str = comptoir_recipes::COMPONENT_OBJECT_KIND;
@@ -255,7 +266,12 @@ where
             shown.asks = RequestAsks::WholeRecipe;
             shown.subtitle = format!("Propos\u{E9}e {by}");
             shown.footnote = WHOLE.to_string();
-            let _ = recipe;
+            if let Some((tags, sections)) =
+                whole_recipe_sections(purchasing, costs, recipe, labour).await?
+            {
+                shown.tags = tags;
+                shown.sections = sections;
+            }
             "Cr\u{E9}er la recette".to_string()
         }
         Asked::Merge {
@@ -632,6 +648,278 @@ fn proportion_changed(recipe: &RecipeAtAnotherPrice) -> Option<comptoir_kernel::
         difference
     };
     magnitude.euros().divided_by(before.euros()).ok()
+}
+
+/// The recipe written whole of a request, read as its operation reads it, before it exists: its
+/// tags, its components (an article, a recipe or a new article without an offer), its steps and
+/// their totals, and the full cost it would have (`Activite-demande-recette`). None when it is not
+/// read: the request can then only be refused, which `notAccepted` says.
+async fn whole_recipe_sections<P, R, I, A, V>(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    costs: &FullCostsPorts<'_, P, R, I, A, V, SqliteFailure>,
+    recipe: &serde_json::Value,
+    labour: Labour,
+) -> Result<Option<(Vec<String>, Vec<RequestSection>)>, ErrorDto>
+where
+    P: ArticleReading<Error = SqliteFailure> + OfferReading<Error = SqliteFailure>,
+    R: RecipeReading<Error = SqliteFailure>,
+    I: IngredientReading<Error = SqliteFailure>,
+    A: ApplianceReading<Error = SqliteFailure>,
+    V: VenueReadings<SqliteFailure>,
+{
+    let Ok(draft) = whole_recipe_read(recipe) else {
+        return Ok(None);
+    };
+    let ports = DraftCreationPorts {
+        unit: purchasing.unit,
+        ingredients: &IngredientsOfPurchasing,
+        ids: purchasing.ids,
+        actor: purchasing.actor,
+    };
+    let Ok(read) = draft_read(&ports, &draft).await else {
+        return Ok(None);
+    };
+    let articles = list_articles(purchasing.unit)
+        .await
+        .map_err(ErrorDto::database)?;
+    let recipes = list_recipes(costs.costs.recipes)
+        .await
+        .map_err(ErrorDto::database)?;
+    let appliances = costs
+        .costs
+        .appliances
+        .list_appliances()
+        .await
+        .map_err(ErrorDto::database)?;
+    let DraftRead {
+        to_create,
+        new_articles,
+    } = &read;
+    let new_ids: Vec<Uuid> = new_articles
+        .iter()
+        .map(|new| Uuid::from(new.article.id()))
+        .collect();
+    let mut components = Vec::with_capacity(to_create.lines.len());
+    let mut lines = Vec::with_capacity(to_create.lines.len());
+    for line_to_create in &to_create.lines {
+        let quantity = shown_quantity(&line_to_create.quantity);
+        let component_id = purchasing.ids.new_id().into();
+        let shown = match line_to_create.of {
+            DraftLineOf::Article(id) => {
+                let id = Uuid::from(id);
+                components.push(ComponentToCost::Ingredient(IngredientToCost {
+                    id: component_id,
+                    article_id: id.into(),
+                    quantity: line_to_create.quantity.clone(),
+                    quantity_bought: line_to_create.quantity.clone(),
+                    offer_id: None,
+                    variant_id: None,
+                    on_demand: false,
+                }));
+                let new = new_articles
+                    .iter()
+                    .find(|new| Uuid::from(new.article.id()) == id)
+                    .map(|new| &new.article);
+                let article = new.or_else(|| {
+                    articles
+                        .iter()
+                        .find(|article| Uuid::from(article.id()) == id)
+                });
+                RequestLine {
+                    label: article.map_or_else(String::new, |a| a.name().value().to_string()),
+                    detail: Some(if new.is_some() {
+                        "Nouvel article, sans offre".to_string()
+                    } else {
+                        article
+                            .map_or("", |a| type_said(a.article_type()))
+                            .to_string()
+                    }),
+                    before: None,
+                    value: Some(quantity),
+                    icon: article.map(|a| a.icon().as_str().to_string()),
+                    warns: new.is_some(),
+                }
+            }
+            DraftLineOf::Recipe(id) => {
+                let id = Uuid::from(id);
+                components.push(ComponentToCost::Recipe(NestedRecipeToCost {
+                    id: component_id,
+                    recipe_id: id.into(),
+                    quantity: line_to_create.quantity.clone(),
+                    on_demand: false,
+                }));
+                let nested = recipes.iter().find(|listed| Uuid::from(listed.id) == id);
+                let is_a_base = nested.is_some_and(|listed| {
+                    listed.r#yield.quantity().unit() != comptoir_kernel::Unit::Piece
+                });
+                RequestLine {
+                    label: nested.map_or_else(String::new, |n| n.name.value().to_string()),
+                    detail: Some(
+                        if is_a_base {
+                            "Recette, base"
+                        } else {
+                            "Recette"
+                        }
+                        .to_string(),
+                    ),
+                    before: None,
+                    value: Some(quantity),
+                    icon: nested.map(|n| n.icon.name().to_string()),
+                    warns: false,
+                }
+            }
+        };
+        lines.push(shown);
+    }
+    let new_count = to_create
+        .lines
+        .iter()
+        .filter(
+            |line| matches!(line.of, DraftLineOf::Article(id) if new_ids.contains(&Uuid::from(id))),
+        )
+        .count();
+    let mut components_meta = number(to_create.lines.len());
+    if new_count > 0 {
+        let new = counted(new_count, "nouvel article", "nouveaux articles");
+        components_meta = format!("{components_meta}, dont {new}");
+    }
+    // A step whose appliance's name is one of the venue's uses it, as a step typed by hand does.
+    let steps: Vec<Step> = to_create
+        .steps
+        .iter()
+        .enumerate()
+        .filter_map(|(at, content)| {
+            let mut content = content.clone();
+            if let Some(name) = &content.appliance {
+                let folded = folded_for_a_search(name);
+                if let Some(found) = appliances.iter().find(|a| a.folded_name() == folded) {
+                    content.appliance = None;
+                    content.appliance_id = Some(Uuid::from(found.id()).into());
+                }
+            }
+            Step::define(&StepDescription {
+                id: purchasing.ids.new_id().into(),
+                content,
+                position: i64::try_from(at).unwrap_or(i64::MAX) + 1,
+            })
+            .ok()
+        })
+        .collect();
+    let for_the_steps: Vec<recipes::Appliance> =
+        appliances.iter().map(as_a_step_reads_it).collect();
+    let totals: Vec<String> = step_totals_said(&steps, &for_the_steps)
+        .into_iter()
+        .map(|fact| format!("{} {}", fact.value, fact.said))
+        .collect();
+    let steps_meta = if totals.is_empty() {
+        number(to_create.steps.len())
+    } else {
+        format!(
+            "{}, avec {}",
+            number(to_create.steps.len()),
+            joined_in_french(&totals)
+        )
+    };
+    let step_lines = to_create
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(at, step)| RequestLine {
+            label: format!("{}. {}", at + 1, step.text),
+            detail: None,
+            before: None,
+            value: None,
+            icon: None,
+            warns: false,
+        })
+        .collect();
+    let by_id: AppliancesById = appliances
+        .iter()
+        .map(|appliance| (appliance.id(), appliance.clone()))
+        .collect();
+    let yield_quantity = to_create.recipe.r#yield.quantity.clone();
+    let recipe_to_cost = RecipeToCost {
+        id: Uuid::from(to_create.recipe.id).into(),
+        name: to_create.recipe.name.clone(),
+        r#yield: yield_quantity.clone(),
+        components,
+        steps: steps
+            .iter()
+            .map(|step| step_to_cost(step, &by_id))
+            .collect(),
+    };
+    let new_to_cost: Vec<ArticleToCost> = new_articles
+        .iter()
+        .map(|new| ArticleToCost {
+            id: Uuid::from(new.article.id()).into(),
+            name: new.article.name().value().to_string(),
+            price: Err(profitability::NoUnitPriceReason::NoOffer),
+            priced_on: None,
+            offers: Vec::new(),
+            conversions: new.article.conversions(),
+            variants: Vec::new(),
+        })
+        .collect();
+    let (cost, cost_shown) =
+        full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, labour).await?;
+    let total = cost.total(super::full_costs::labour_of(labour));
+    let without_a_price: Vec<String> = total
+        .missing
+        .iter()
+        .filter_map(|cause| match cause {
+            FullCostCause::Article(item)
+                if matches!(
+                    item.reason,
+                    MissingItemReason::NoOffer | MissingItemReason::NoPrice
+                ) =>
+            {
+                Some(item.article.name.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    let note = match without_a_price.as_slice() {
+        [] => cost_shown.incomplete_said.clone(),
+        [one] => Some(format!("{one} n'a pas de prix.")),
+        many => {
+            let names: Vec<String> = many
+                .iter()
+                .enumerate()
+                .map(|(at, name)| {
+                    if at == 0 {
+                        name.clone()
+                    } else {
+                        with_its_first_letter(name, char::to_lowercase)
+                    }
+                })
+                .collect();
+            Some(format!("{} n'ont pas de prix.", joined_in_french(&names)))
+        }
+    };
+    let mut tags = Vec::new();
+    if let Ok(r#yield) =
+        recipes::Yield::define(yield_quantity, to_create.recipe.r#yield.noun.as_deref())
+    {
+        tags.push(batch_shown(&r#yield));
+    }
+    let cost_section = RequestSection {
+        title: "Co\u{FB}t de revient".to_string(),
+        meta: cost_shown.is_incomplete.then(|| "incomplet".to_string()),
+        lines: Vec::new(),
+        figure: Some(RequestFigure {
+            value: cost_shown.cost_shown.clone(),
+            unit: cost_shown.per_shown.clone(),
+        }),
+        note: if cost_shown.is_incomplete { note } else { None },
+    };
+    Ok(Some((
+        tags,
+        vec![
+            section("Composants", Some(components_meta), lines),
+            section("\u{C9}tapes", Some(steps_meta), step_lines),
+            cost_section,
+        ],
+    )))
 }
 
 /// What a merge changes, as its preview says it, and the cost of each recipe that follows the

@@ -717,6 +717,85 @@ where
     })
 }
 
+/// The full cost a recipe not kept yet would have today at the venue, with labour or without it,
+/// as its panel would show it (CPT-16.17, a recipe written whole asked by a request): the recipe
+/// and its new articles, which have no offer, costed beside every recipe and every article kept,
+/// nothing written. Gives the full cost as the domain computes it and as it is shown.
+pub(super) async fn full_cost_of_a_recipe_to_be<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    recipe: profitability::RecipeToCost,
+    new_articles: Vec<profitability::ArticleToCost>,
+    labour: Labour,
+) -> Result<(FullCost, ShownFullCost), ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let id = recipe.id;
+    let recipes = WithARecipeToBe {
+        kept: ports.costs.recipes_to_cost(),
+        recipe,
+    };
+    let articles = WithArticlesToBe {
+        kept: ports.costs.articles_to_cost(),
+        articles: new_articles,
+    };
+    let read = read_full_cost(full_cost_ports!(ports, &recipes, &articles), id)
+        .await
+        .map_err(failure)?;
+    let cost = read.map_err(|refusal| ErrorDto::database(refusal.message))?;
+    let shown = shown_full_cost(&cost, labour);
+    Ok((cost, shown))
+}
+
+/// The recipes to cost, with a recipe not kept yet beside them.
+struct WithARecipeToBe<K> {
+    kept: K,
+    recipe: profitability::RecipeToCost,
+}
+
+impl<K: profitability::RecipesToCost> profitability::RecipesToCost for WithARecipeToBe<K> {
+    type Error = K::Error;
+
+    async fn every_recipe_to_cost(&self) -> Result<Vec<profitability::RecipeToCost>, Self::Error> {
+        let mut every = self.kept.every_recipe_to_cost().await?;
+        every.push(self.recipe.clone());
+        Ok(every)
+    }
+
+    async fn recipe_to_cost_with_every_recipe_below(
+        &self,
+        id: RecipeId,
+    ) -> Result<Option<Vec<profitability::RecipeToCost>>, Self::Error> {
+        if id == self.recipe.id {
+            return Ok(Some(self.every_recipe_to_cost().await?));
+        }
+        self.kept.recipe_to_cost_with_every_recipe_below(id).await
+    }
+}
+
+/// The articles to cost, with articles not kept yet beside them.
+struct WithArticlesToBe<K> {
+    kept: K,
+    articles: Vec<profitability::ArticleToCost>,
+}
+
+impl<K: profitability::ArticlesToCost> profitability::ArticlesToCost for WithArticlesToBe<K> {
+    type Error = K::Error;
+
+    async fn every_article_to_cost(
+        &self,
+    ) -> Result<Vec<profitability::ArticleToCost>, Self::Error> {
+        let mut every = self.kept.every_article_to_cost().await?;
+        every.extend(self.articles.iter().cloned());
+        Ok(every)
+    }
+}
+
 /// The exact values of a full cost with labour or without it: its batch, its reference quantity
 /// and its four parts, in euros.
 fn exact_full_cost(cost: &FullCost, labour: Labour) -> ExactFullCost {
