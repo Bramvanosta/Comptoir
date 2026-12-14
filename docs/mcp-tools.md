@@ -129,7 +129,9 @@ settings, its channels, the full cost and the margins) in
   `after`, and a mark beyond the end gives an empty last page. A list read between two pages may
   move by the objects written meanwhile.
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
-  tool deletes until M3 (Q-209).
+  tool deletes until M3 (Q-209). `destructiveHint` is false for a tool that only creates or adds,
+  true for one that changes an existing object, as the specification means it; `merge_articles`
+  says it true though it only creates a request, because what it asks deletes an article.
 - **Requests to validate.** A write that deletes or changes many objects at once is not applied
   by a tool: the tool asks it (`ask_request_inner`, CPT-16.11), which checks it by its own rules
   in a unit that keeps nothing, refuses it now as its command would, or keeps the request waiting
@@ -137,8 +139,7 @@ settings, its channels, the full cost and the margins) in
   (`accept_request`), or refuses it (Q-209, Q-416). Nothing of what it asks is written before.
   The tool answers the identifier of the request, `requestId`, and `said`, the sentence of the
   core saying a person validates it in Activité (`request_waiting_said`). `merge_articles` is the
-  first such tool (CPT-15.14); the deletions follow (CPT-16.3). `destructiveHint` is false for a tool that only creates or adds,
-  true for one that changes an existing object, as the specification means it.
+  first such tool (CPT-15.14); the deletions follow (CPT-16.3).
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
   undoing it from the journal (decisions.md, "A deletion written at once, undone from the
   journal"): a read of a tool never sees what a screen deleted, and sees it again once
@@ -159,7 +160,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `read_article` | An article and its offers | `read_article_inner`, `read_unit_price_of_article_inner` and `list_offers_and_variants_of_article_inner` of one article (`id`): `{"article", "unitPrice", "offers", "variants"}`, each offer with its `details` (brand, range, label, link, note), its `variantId` and `isPreferredInVariant`, each variant with its name, `offerCount`, `isForTheArticle`, its own weights and the unit price at its preferred offer; `variants` is empty for an article without variants. |
 | `list_purchase_prices_of_offer` | Purchase prices of an offer | `list_purchase_prices_of_offer_inner` of one offer (`offerId`), by page: `{"prices", "currentPriceId", "today", "next"}`, each price with its `daysOld`. |
 | `list_suppliers` | Suppliers | `list_suppliers_inner`, by page: `{"suppliers", "next"}`. |
-| `preview_article_merge` | What merging two articles would change | `preview_article_merge_inner` of `mergedArticleId` into `keptArticleId`, with `preferredOfferId` if chosen and `labour`: the merge as the sheet `Article-fusionner` shows it, each recipe that follows with its cost per unit once merged, the offers moved, the offer kept as preferred, the recipes that hold both, every sentence written by the core. A merge the domain would refuse is refused as `merge_articles` refuses it. |
+| `preview_article_merge` | What merging two articles would change | `preview_article_merge_inner` of `mergedArticleId` into `keptArticleId`, with `preferredOfferId` if chosen and `labour`: the merge as the sheet `Article-fusionner` shows it: `title`; `changes`, each recipe that follows with its cost per unit once merged, the offers moved and the offer kept as preferred; `offersMoved`, the offers it moves; `preferredOfferId`, the offer the article kept prefers after it; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both; `text`, `note` and `footnote`; every sentence written by the core. A merge the domain would refuse is refused as `merge_articles` refuses it. |
 | `list_recipes` | Recipes | `list_recipes_inner`, by page: `{"recipes", "next"}`, each recipe with its yield and its category, without its components. |
 | `list_categories` | Categories of recipes | `list_categories_inner`, by page: `{"categories", "next"}`, in their order. |
 | `read_recipe` | A recipe and its material cost | `read_recipe_inner` and `read_recipe_cost_and_its_prices_inner` of one recipe (`id`): `{"recipe", "cost", "prices"}`, the recipe with its components (an ingredient with the offer it is pinned on, `offerId`, and the variant it asks for, `variantId`, each `null` for none), its steps and their totals, its category, its material cost at today's unit prices, each line, the total, the cost per unit and what it misses with every path to it, and each purchase price the cost is costed at, its `componentId`, its article, the nested recipes it is reached `through`, its `date` and `daysOld`. |
