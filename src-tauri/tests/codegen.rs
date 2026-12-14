@@ -512,7 +512,7 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
         "export type ShownRequests = {\n\tcountShown: string,\n\trequests: ShownRequest[],\n};",
         "export type ShownRequest = {\n\tid: string,\n\tstate: RequestStateShown,\n\tasks: RequestAsks,\n\tactor: JournalActor,\n\tverbShown: string,\n\tobjectShown: string,\n\tdetailShown: string,\n\ttime: string,\n\taskedAt: string,\n};",
         "export type RequestNotDecided = {\n\tsaid: string,\n};",
-        "export type PriceOfTheListRefused = {\n\tplace: number,\n\tofferId: string,\n\treason: PriceOfTheListReason,\n\tsaid: string,\n};",
+        "export type PriceOfTheListRefused = {\n\tplace: number,\n\tfield: string,\n\tofferId: string,\n\treason: PriceOfTheListReason,\n\tsaid: string,\n};",
         "export type ActivityInTheSidebar = {\n\trequestsShown: string,\n};",
         "\tactivity: ActivityInTheSidebar,\n",
         "\tverbShown: string | null,\n",

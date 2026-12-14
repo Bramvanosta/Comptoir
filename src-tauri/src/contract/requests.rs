@@ -119,22 +119,25 @@ pub struct RequestNotDecided {
 }
 
 /// Why a price of the prices of a supplier refuses the whole list: an offer none has, an offer of
-/// another supplier, an offer that has a price that day already or twice in the list.
+/// another supplier, an offer that has a price that day already, an offer given twice in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum PriceOfTheListReason {
     UnknownOffer,
     OfferOfAnotherSupplier,
     DateAlreadyPriced,
+    OfferGivenTwice,
 }
 
-/// The price that refuses the prices of a supplier: its place in the list, counted from 0, its
-/// offer, why, and the sentence the screen says (`Le prix 3 de la liste est refusé : son offre a
-/// déjà un prix ce jour-là.`). Nothing of the list is kept.
+/// The price that refuses the prices of a supplier: its place in the list, counted from 0, the path
+/// of its offer in the list (`prices.2.offerId`), its offer, why, and the sentence the screen says,
+/// counting from 1 (`Le prix 3 de la liste est refusé : son offre a déjà un prix ce jour-là.`).
+/// Nothing of the list is kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PriceOfTheListRefused {
     pub place: u32,
+    pub field: String,
     pub offer_id: String,
     pub reason: PriceOfTheListReason,
     pub said: String,

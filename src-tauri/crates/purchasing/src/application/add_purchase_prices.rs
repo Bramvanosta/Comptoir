@@ -26,9 +26,10 @@ pub enum PriceOfTheListOutcome {
     UnknownOffer,
     /// `offer_of_another_supplier`: the offer is bought from another supplier.
     OfferOfAnotherSupplier,
-    /// `date_already_priced`: the offer has a price for that day already, or the list gives it a
-    /// second one.
+    /// `date_already_priced`: the offer has a price for that day already.
     DateAlreadyPriced,
+    /// `offer_given_twice`: the list gives the offer a second price.
+    OfferGivenTwice,
 }
 
 /// Why adding the prices of a supplier is refused: nothing of the list is kept.
@@ -80,10 +81,10 @@ type Adding = Result<Vec<PurchasePrice>, Refusal<AddPurchasePricesOutcome>>;
 /// Adds the prices of offers of one supplier from one day, in one unit, each with its creation in
 /// the change journal, the first price the lead of the write (CPT-16.16). The list is refused
 /// whole when one of its prices is, the refusal naming its place in the list, and nothing is kept:
-/// the day first, before the unit, today at the venue read once, then each amount in the order of
-/// the list, then the supplier, then, in the unit, each offer in the order of the list, an offer
-/// none has, an offer of another supplier, and an offer that has a price that day already, or a
-/// second one in the list. Each offer is read for a change with its article, as a price added
+/// the day first, before the unit, today at the venue read once, then each price in the order of
+/// the list, an offer given a second time and its amount, then the supplier, then, in the unit,
+/// each offer in the order of the list, an offer none has, an offer of another supplier, and an
+/// offer that has a price that day already. Each offer is read for a change with its article, as a price added
 /// alone reads it. Gives the prices added, in the order of the list.
 pub async fn add_purchase_prices<U>(
     ports: AddPurchasePricesPorts<'_, U>,
@@ -109,6 +110,17 @@ where
     let today = ports.station_time.today();
     let mut defined: Vec<PurchasePrice> = Vec::with_capacity(prices.len());
     for (place, price) in prices.iter().enumerate() {
+        if prices[..place]
+            .iter()
+            .any(|earlier| earlier.offer_id == price.offer_id)
+        {
+            let message = format!(
+                "the offer {} is given twice in the list: give it one price",
+                price.offer_id
+            );
+            let outcome = PriceOfTheListOutcome::OfferGivenTwice;
+            return Ok(Err(at_its_place(place, price.offer_id, outcome, &message)));
+        }
         let description = PurchasePriceDescription {
             id: ports.ids.new_id().into(),
             offer_id: price.offer_id,

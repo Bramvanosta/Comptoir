@@ -2188,17 +2188,19 @@ export type PriceCurve = {
 
 /**
  *  Why a price of the prices of a supplier refuses the whole list: an offer none has, an offer of
- *  another supplier, an offer that has a price that day already or twice in the list.
+ *  another supplier, an offer that has a price that day already, an offer given twice in the list.
  */
-export type PriceOfTheListReason = "unknown_offer" | "offer_of_another_supplier" | "date_already_priced";
+export type PriceOfTheListReason = "unknown_offer" | "offer_of_another_supplier" | "date_already_priced" | "offer_given_twice";
 
 /**
- *  The price that refuses the prices of a supplier: its place in the list, counted from 0, its
- *  offer, why, and the sentence the screen says (`Le prix 3 de la liste est refusé : son offre a
- *  déjà un prix ce jour-là.`). Nothing of the list is kept.
+ *  The price that refuses the prices of a supplier: its place in the list, counted from 0, the path
+ *  of its offer in the list (`prices.2.offerId`), its offer, why, and the sentence the screen says,
+ *  counting from 1 (`Le prix 3 de la liste est refusé : son offre a déjà un prix ce jour-là.`).
+ *  Nothing of the list is kept.
  */
 export type PriceOfTheListRefused = {
 	place: number,
+	field: string,
 	offerId: string,
 	reason: PriceOfTheListReason,
 	said: string,

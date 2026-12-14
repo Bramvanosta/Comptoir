@@ -134,6 +134,7 @@ async fn ac2_ac4_the_prices_accepted_are_kept_and_a_list_refused_keeps_nothing()
             "message": json_of(&refusal)["message"].clone(),
             "data": {
                 "place": 2,
+                "field": "prices.2.offerId",
                 "offerId": offer_id::BEURRE_GROSSISTE.to_string(),
                 "reason": "date_already_priced",
                 "said": "Le prix 3 de la liste est refus\u{E9}\u{A0}: son offre a d\u{E9}j\u{E0} un prix ce jour-l\u{E0}.",

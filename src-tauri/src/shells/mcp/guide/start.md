@@ -24,8 +24,10 @@ guess. To bring a recipe to its full cost and its margins, fill in, in this orde
 
 1. The articles it uses, each with an offer from a supplier and a purchase price
    (`create_article`, `create_supplier`, `add_offer`, `add_purchase_price`).
-2. The recipe, its yield, its components and its steps with their times (`create_recipe`,
-   `add_component`, `add_step`). `read_recipe` then gives its material cost.
+2. The recipe, its yield, its components and its steps with their times. A recipe is best written
+   whole, in one call (`create_whole_recipe`), new ingredients included, rather than by
+   `create_recipe`, `add_component` and `add_step` one by one: the person validates it once in
+   Activité. `read_recipe` then gives its material cost.
 3. The venue: the target hourly rate, the production hours and the price of the kWh, each from a
    day (`set_target_hourly_rate`, `set_production_hours`, `set_kwh_price`).
 4. The fixed charges (`create_fixed_charge`), which give the hourly cost of the workshop, and the
@@ -43,4 +45,5 @@ those, say they make it in the application. A dated value is not corrected: set 
 day, or ask its removal.
 
 A deletion, a removal or a merge of two articles (`merge_articles`) is not applied by a tool: it
-waits in Activité for a person to validate it (see `conventions`).
+waits in Activité for a person to validate it (see `conventions`), as a recipe written whole
+(`create_whole_recipe`) and the prices of a supplier changed together (`add_supplier_prices`) do.

@@ -73,11 +73,12 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**73 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**75 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
 the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
-in `src-tauri/src/shells/mcp/deletions.rs`, those of Recipes and of the
+in `src-tauri/src/shells/mcp/deletions.rs`, a recipe and the prices of a supplier written in one
+call in `src-tauri/src/shells/mcp/in_one_call.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
 settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
@@ -145,7 +146,8 @@ settings, its channels, the full cost and the margins) in
   (`request_line_inner`). `merge_articles` is the first such tool (CPT-15.14); the seventeen tools
   of the deletions and the removals follow (CPT-16.3), each through one path, `deletion_asked`,
   which asks `{"asks": "deletion", "objectKind", "objectId"}`, the kind as the journal names it
-  (`DELETABLE_KINDS`).
+  (`DELETABLE_KINDS`). `create_whole_recipe` and `add_supplier_prices` ask a write of many objects
+  as one request (CPT-16.12), each refused now on the path of its field.
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
   undoing it from the journal (decisions.md, "A deletion written at once, undone from the
   journal"): a read of a tool never sees what a screen deleted, and sees it again once
@@ -196,6 +198,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `correct_purchase_price` | Correct a purchase price | true | `correct_purchase_price_inner` of `id`: its `amount`. |
 | `move_offer` | Move an offer to another article | true | `move_offer_inner` of `offerId` to `articleId`, into `variantId` for an article with variants: applied at once, one change; answers the offer as the list of the offers of the article it went to answers it, with its unit price there. The preferred offer of an article or a variant with other offers (`preferred_offer_with_others`), an offer a recipe is pinned on (`offer_pinned`) and a pack that does not convert (`pack_does_not_convert`) are refused, in French on their field. |
 | `merge_articles` | Ask to merge two articles | true | `preview_article_merge_inner`, then `ask_request_inner` of the merge (`asks` `merge`, `mergedArticleId`, `keptArticleId`, `preferredOfferId`): writes nothing in Purchasing nor Recipes and leaves a request to validate, which `accept_request` runs through `merge_articles_inner` once a person accepts it in Activité. Answers `{"requestId", "state", "said", "request", "merge"}`, `merge` the preview as `preview_article_merge` reads it. A merge the domain refuses is refused now, and nothing is asked. |
+| `add_supplier_prices` | Ask to add the prices of a supplier | false | `ask_request_inner` of the prices of offers of `supplierId` from `date` (`asks` `supplierPrices`, `day`, `prices`, at least one, each `{"offerId", "amount"}`): writes no price and leaves a request to validate, which `accept_request` runs through `add_purchase_prices` of Purchasing, every price in one unit, refused whole when one is. Answers `{"requestId", "state", "said", "request"}`. Refused now and nothing asked: a day that is none `invalid_input` on `date`; an amount that is no decimal `invalid_input` on `prices.N.amount`; an offer of another supplier `invalid_input` on `prices.N.offerId`, with the message of the core; an offer none has, an offer that has a price that day or an offer given twice in the list `price_of_the_list_refused` as the command answers it, its data `place`, `field` (`prices.N.offerId`), `offerId`, `reason` (`unknown_offer`, `date_already_priced`, `offer_given_twice`) and `said`, the window's sentence; a supplier none has `unknown_supplier`. A path counts the prices from 0, the message and the sentence from 1 (`prices.6.offerId`, "Le prix 7 de la liste"). |
 | `create_recipe` | Create a recipe | false | `create_recipe_inner`: `name`, `yield` (`{"value": "<decimal>", "unit"}`), `yieldNoun` if any. |
 | `change_recipe` | Change a recipe | true | `change_recipe_inner` of `id`: the fields given change, `yield` given whole with `yieldNoun`, `categoryId` `null` takes the recipe out of its category; answers the recipe. |
 | `create_category` | Create a category of recipes | false | `create_category_inner`: `name`, `colour` (`amber`, `gold`, `copper`, `rose`, `lavender`, `green`, `blue`, `slate`), `icon`, the key of an icon of the catalogue; last of the order. |
@@ -203,6 +206,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `move_category` | Move a category of recipes | true | `move_category_inner` of `id` to `position`, from 1; answers every category in the new order. |
 | `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text, and either `offerId`, the offer of its article it is pinned on and costed at alone, or `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (never both, never for a nested recipe), in one creation journaled. |
 | `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either), and for an ingredient `offerId`, the offer of its article it is pinned on and costed at alone, and `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (`null` goes back to the preferred offer, or to any variant); `onDemand`, `true` to offer the component on demand, out of the cost, `false` to count it again. |
+| `create_whole_recipe` | Ask to create a whole recipe | false | `ask_request_inner` of a recipe written whole (`asks` `wholeRecipe`), its input that of a draft created (`DraftCreation`, CPT-24.6): `name`, `yield`, `yieldNoun`, `categoryId` or `newCategory`, `lines`, each `{"content", "quantity", "note"}`, `content` an article, a recipe or a new ingredient (`{"kind": "new_ingredient", "name", "unit"}`), and `steps`, their times whole minutes as `add_step` takes them, written as the draft takes them. Writes nothing and leaves a request to validate, which `accept_request` runs as the creation from a draft, in one unit journaled as the assistant's, without the source `photo`: the new category, the new articles without an offer, the recipe, its components and its steps. Answers `{"requestId", "state", "said", "request"}`. A recipe the rules refuse is refused now, `invalid_input` on the path of its field (`lines.2.quantity.value`, `steps.1.text`), or `recipe_name_already_used`, and nothing is asked. |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
 | `change_venue` | Change the venue | true | `change_venue_inner`: the fields given change, `name` (never emptied), `timeZone` (an IANA name), `subjectToVat`; answers the venue. |

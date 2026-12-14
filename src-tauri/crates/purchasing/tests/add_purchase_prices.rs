@@ -311,7 +311,7 @@ fn each_refusal_of_a_price_names_its_place_and_keeps_nothing() {
             given
                 .refused(wholesaler(), "2026-12-01", &[(eggs(), 475), (eggs(), 480)])
                 .outcome,
-            at(1, eggs(), PriceOfTheListOutcome::DateAlreadyPriced),
+            at(1, eggs(), PriceOfTheListOutcome::OfferGivenTwice),
         ),
         (
             given

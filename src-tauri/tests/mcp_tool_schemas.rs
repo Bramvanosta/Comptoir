@@ -12,7 +12,9 @@ use std::path::Path;
 
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
-use mcp_support::{DELETION_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS};
+use mcp_support::{
+    DELETION_TOOLS, IN_ONE_CALL_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
+};
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
 
@@ -386,4 +388,35 @@ fn cpt_16_3_ac1_the_deletion_tools_are_destructive_not_idempotent_and_named_in_t
         conventions.contains("waits for the person") && conventions.contains("Activit\u{E9}"),
         "{conventions}"
     );
+}
+
+/// CPT-16.12 AC1: `create_whole_recipe` and `add_supplier_prices` have a title, `readOnlyHint`
+/// false, `destructiveHint` false and `idempotentHint` false, in the tools listed and in the
+/// committed snapshot; the guide names each in the topic of its domain, and `start` says that a
+/// recipe is best written whole.
+#[test]
+fn cpt_16_12_ac1_the_tools_in_one_call_only_create_and_are_named_in_the_guide() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for name in IN_ONE_CALL_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            assert_eq!(annotations["destructiveHint"], false, "{name}");
+            assert_eq!(annotations["idempotentHint"], false, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    assert!(quoted_in(&Topic::Recipes.text()).contains("create_whole_recipe"));
+    assert!(quoted_in(&Topic::Purchasing.text()).contains("add_supplier_prices"));
+    let start = Topic::Start.text();
+    let said = start.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(said.contains("A recipe is best written whole"), "{start}");
+    assert!(quoted_in(&start).contains("create_whole_recipe"), "{start}");
 }

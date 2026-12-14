@@ -153,7 +153,9 @@ pub use recipes::{
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 pub use request_reading::read_request_inner;
-pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
+pub use requested::{
+    DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read,
+};
 pub use requests::{
     accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
     request_line_inner, request_waiting_said, requests_to_validate_said,
