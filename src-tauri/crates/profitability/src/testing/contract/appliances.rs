@@ -5,22 +5,21 @@ use comptoir_journal::testing::TheseIds;
 use comptoir_journal::{
     Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
 };
-use std::marker::PhantomData;
 
 use comptoir_kernel::{Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{AppliancesHarness, recorder};
-use crate::testing::{an_appliance, an_appliance_id};
+use crate::testing::{InMemoryRecipesUsingAppliances, an_appliance, an_appliance_id};
 use crate::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, APPLIANCE_OBJECT_KIND, Appliance, ApplianceAddition,
-    ApplianceField, ApplianceId, ApplianceOutcome, AppliancePorts, ApplianceReading,
-    ApplianceRenaming, ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
-    POWER_NOT_ABOVE_ZERO_MESSAGE, RecipeUsingAnAppliance, RecipesUsingAnAppliance,
-    RenameApplianceRequest, UTILISATION_MESSAGE, change_appliance, create_appliance,
-    delete_appliance, read_appliances, rename_appliance,
+    ApplianceField, ApplianceOutcome, AppliancePorts, ApplianceReading, ApplianceRenaming,
+    ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest, CreateApplianceRequest,
+    DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
+    POWER_NOT_ABOVE_ZERO_MESSAGE, RecipeUsingAnAppliance, RenameApplianceRequest,
+    UTILISATION_MESSAGE, change_appliance, create_appliance, delete_appliance, read_appliances,
+    rename_appliance,
 };
 
 type Written<T> = Result<T, Refusal<ApplianceOutcome>>;
@@ -521,27 +520,6 @@ pub async fn refuses_a_power_not_above_zero_a_utilisation_out_of_bounds_and_a_na
     assert_eq!(harness.recorded().await.len(), recorded);
 }
 
-/// The recipes Recipes gives the deletion as their steps use an appliance, whatever the error of
-/// the stores: they read nothing of the stores, where the app crate's reads the steps.
-struct TheRecipes<E>(Vec<(ApplianceId, RecipeUsingAnAppliance)>, PhantomData<E>);
-
-impl<S, E> RecipesUsingAnAppliance<S> for TheRecipes<E> {
-    type Error = E;
-
-    async fn recipes_using_appliance(
-        &self,
-        _: &mut S,
-        id: ApplianceId,
-    ) -> Result<Vec<RecipeUsingAnAppliance>, E> {
-        Ok(self
-            .0
-            .iter()
-            .filter(|(appliance, _)| *appliance == id)
-            .map(|(_, recipe)| recipe.clone())
-            .collect())
-    }
-}
-
 /// An appliance no step uses is deleted with its entry, which holds every field; one steps use is
 /// refused as `appliance_in_use`, naming their recipes in the order of their names, and one none
 /// has as unknown, nothing written for either (CPT-16.20).
@@ -559,13 +537,9 @@ pub async fn deletes_an_appliance_no_step_uses_journaled_and_refuses_one_steps_u
         recipe(1, "Tartelette citron exemple"),
         recipe(2, "Flan exemple"),
     );
-    let recipes = TheRecipes::<H::Error>(
-        vec![
-            (an_appliance_id(1), tart.clone()),
-            (an_appliance_id(1), flan.clone()),
-        ],
-        PhantomData,
-    );
+    let recipes = InMemoryRecipesUsingAppliances::<H::Error>::default()
+        .using(an_appliance_id(1), tart.clone())
+        .using(an_appliance_id(1), flan.clone());
     let kept = appliances(&harness).await;
     let from = harness.recorded().await.len();
     let delete = async |number: u16| {
