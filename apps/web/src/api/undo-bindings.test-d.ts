@@ -63,7 +63,10 @@ describe("the commands of the undo of a write", () => {
     expectTypeOf<Parameters<typeof commands.undoWrite>[0]>().toEqualTypeOf<string>();
     expectTypeOf<Answer<typeof commands.undoWrite>>().toEqualTypeOf<null>();
     expectTypeOf<Failure<typeof commands.undoWrite>>().toEqualTypeOf<ErrorDto>();
-    expectTypeOf<DataOf<"write_not_undone">>().toEqualTypeOf<{ reason: UndoReason; said: string }>();
+    expectTypeOf<DataOf<"write_not_undone">>().toEqualTypeOf<{
+      reason: UndoReason;
+      said: string;
+    }>();
     expectTypeOf<WriteNotUndoneShown["reason"]>().toEqualTypeOf<UndoReason>();
   });
 
@@ -78,6 +81,9 @@ describe("the commands of the undo of a write", () => {
       | "not_undoable"
       | "refused_since"
     >();
-    expectTypeOf<DataOf<"deletion_not_undone">>().toEqualTypeOf<{ reason: UndoReason; said: string }>();
+    expectTypeOf<DataOf<"deletion_not_undone">>().toEqualTypeOf<{
+      reason: UndoReason;
+      said: string;
+    }>();
   });
 });
