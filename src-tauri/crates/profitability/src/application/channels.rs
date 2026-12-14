@@ -17,11 +17,12 @@ use super::channel_ports::{
     ChannelAddition, ChannelReading, ChannelRemoval, ChannelReplacement, ChannelRepository,
 };
 use super::sale_ports::{ProductsToSell, SaleRepository};
+use super::sales::in_the_order_of_products;
 use crate::domain::channel::{
     CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelDescription, ChannelField,
     ChannelId, ChannelOutcome, unknown_channel_message,
 };
-use crate::domain::sale::{ProductToSell, products_in_the_order_of_their_names};
+use crate::domain::sale::ProductToSell;
 
 /// The kind of object a channel is in the change journal.
 pub const CHANNEL_OBJECT_KIND: &str = "channel";
@@ -277,10 +278,13 @@ where
     ports.writes.run(&actor, work).await
 }
 
-/// The refusal of a channel that sells: the products, in the order of their names in French, each
+/// The refusal of a channel that sells: the products in the order its products are listed in, each
 /// said by its kind and its name.
-fn channel_sells(channel: &Channel, products: Vec<ProductToSell>) -> Refusal<DeleteChannelOutcome> {
-    let products = products_in_the_order_of_their_names(products);
+fn channel_sells(
+    channel: &Channel,
+    mut products: Vec<ProductToSell>,
+) -> Refusal<DeleteChannelOutcome> {
+    products.sort_by(in_the_order_of_products);
     let said: Vec<String> = products
         .iter()
         .map(|product| {
