@@ -29,7 +29,7 @@ pub fn an_example_recipe() -> JournalObject {
 
 /// An example request, valid as it is: the deletion of the example recipe asked by `Assistant
 /// exemple` on the example station on 4 December 2026 at 15:40, journaled in the write
-/// `a_write_id(1)`, waiting, under the identifier `a_request_id(1)`.
+/// `a_write_id(1)`, checked on an empty journal, waiting, under the identifier `a_request_id(1)`.
 /// `a_request().with_id(a_request_id(2)).asking(asked).build()` gives it its own fields.
 pub fn a_request() -> RequestBuilder {
     RequestBuilder {
@@ -39,10 +39,12 @@ pub fn a_request() -> RequestBuilder {
             station: example_station(),
             asked_at: time("2026-12-04T15:40:00Z"),
             asked_in: a_write_id(1),
+            asked_after: 0,
             asks: Asked::Deletion {
                 object: an_example_recipe(),
             },
             objects: vec![an_example_recipe()],
+            named: Vec::new(),
             state: RequestState::Waiting,
         },
     }
@@ -73,10 +75,17 @@ impl RequestBuilder {
         self
     }
 
-    /// What it asks, and the objects its operation wrote.
-    pub fn asking(mut self, asks: Asked, objects: Vec<JournalObject>) -> Self {
+    /// What it asks, and the objects and the identifiers it is about.
+    pub fn asking(mut self, asks: Asked, objects: Vec<JournalObject>, named: Vec<String>) -> Self {
         self.request.asks = asks;
         self.request.objects = objects;
+        self.request.named = named;
+        self
+    }
+
+    /// The last entry of the journal when it was checked.
+    pub fn asked_after(mut self, recording_number: i64) -> Self {
+        self.request.asked_after = recording_number;
         self
     }
 

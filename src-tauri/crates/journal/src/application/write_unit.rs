@@ -230,12 +230,11 @@ impl Entries {
             .or_else(|| self.made.first().map(|first| WriteId::new(first.id())))
     }
 
-    /// The objects of the entries recorded so far, each by its kind and its identifier, in the
-    /// order of their recording, an object as often as it has an entry.
-    pub fn objects(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.made
-            .iter()
-            .map(|entry| (entry.object_kind(), entry.object_id()))
+    /// The entries recorded so far, in the order of their recording, each as it was made: what a
+    /// work reads of what it wrote, such as the objects a request is about (CPT-16.2). Their write
+    /// is given when the unit ends (`into_entries`).
+    pub fn made(&self) -> &[ChangeEntry] {
+        &self.made
     }
 
     /// Whether the work has recorded no entry yet, none refused: an entry that could not be made

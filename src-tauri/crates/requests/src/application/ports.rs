@@ -1,9 +1,9 @@
 use std::future::Future;
 
-use comptoir_journal::{Actor, Entries, OwnedBy, RecordedEntry, WriteId};
+use comptoir_journal::{Actor, Entries, OwnedBy, RecordedEntry};
 use comptoir_kernel::Refusal;
 
-use crate::domain::request::{Asked, JournalObject, Request, RequestId, RequestState};
+use crate::domain::request::{Asked, Request, RequestId, RequestState};
 
 /// What deciding a request gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -65,20 +65,25 @@ pub trait RequestRepository {
     ) -> impl Future<Output = Result<RequestDecision, Self::Error>>;
 }
 
-/// What the acceptance of a request reads of the change journal, inside its write unit, so that
-/// no write changes one of its objects until the unit ends: implemented by the stores of a unit.
+/// What the asking and the acceptance of a request read of the change journal, inside their write
+/// unit, so that no write changes one of its objects until the unit ends: implemented by the
+/// stores of a unit.
 pub trait LaterEntriesReading {
     type Error;
 
-    /// The entries recorded after the last entry of the write `asked`, which journaled the asking
-    /// of a request, that are about one of `objects` as `Request::is_about` tells it with `owned`,
-    /// in the order of their recording. It may give entries about other objects too, which the
-    /// use case leaves out, never one recorded before or in that write. A write the journal does
-    /// not hold is a fault, an error of the stores.
+    /// The recording number of the last entry the journal holds, 0 when it holds none: where the
+    /// asking of a request reads its objects from (`Request::asked_after`).
+    fn last_recording_number(&mut self) -> impl Future<Output = Result<i64, Self::Error>>;
+
+    /// The entries recorded after the recording number `after`, in the order of their recording,
+    /// that are about one of the objects of `request` as `Request::is_about` tells it with
+    /// `owned`, each with every entry of its write about them, and every entry of an undo of
+    /// such a write, so that the use case nets a write with its undo. It may give entries about
+    /// other objects too, which the use case leaves out, never one recorded at or before `after`.
     fn entries_after(
         &mut self,
-        asked: WriteId,
-        objects: &[JournalObject],
+        after: i64,
+        request: &Request,
         owned: &[OwnedBy],
     ) -> impl Future<Output = Result<Vec<RecordedEntry>, Self::Error>>;
 }

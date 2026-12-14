@@ -66,12 +66,15 @@ pub enum Asked {
         day: CalendarDay,
         prices: Vec<AskedPrice>,
     },
-    /// A recipe written whole, as the tool that asks it sends it (CPT-16.12).
+    /// A recipe written whole, as the tool that asks it sends it, a JSON value its operation reads
+    /// (CPT-16.12).
     WholeRecipe { recipe: Value },
-    /// The merge of the article `merged` into the article `kept`, which stays (CPT-15.4).
+    /// The merge of the article `merged` into the article `kept`, which stays, with the offer the
+    /// kept article prefers after it when the assistant chose one (CPT-15.4).
     Merge {
         merged_article_id: Uuid,
         kept_article_id: Uuid,
+        preferred_offer_id: Option<Uuid>,
     },
 }
 
@@ -83,6 +86,37 @@ impl Asked {
             Self::SupplierPrices { .. } => "supplier-prices",
             Self::WholeRecipe { .. } => "whole-recipe",
             Self::Merge { .. } => "merge",
+        }
+    }
+
+    /// The identifiers of the objects what is asked names, whatever their kinds: the supplier and
+    /// each offer of the prices, the two articles of a merge and the offer it prefers. The object of
+    /// a deletion is named with its kind (`Request::objects`); a recipe written whole names its
+    /// objects through the entries its operation records.
+    pub fn named_ids(&self) -> Vec<String> {
+        match self {
+            Self::Deletion { .. } | Self::WholeRecipe { .. } => Vec::new(),
+            Self::SupplierPrices {
+                supplier_id,
+                prices,
+                ..
+            } => std::iter::once(*supplier_id)
+                .chain(prices.iter().map(|price| price.offer_id))
+                .map(|id| id.to_string())
+                .collect(),
+            Self::Merge {
+                merged_article_id,
+                kept_article_id,
+                preferred_offer_id,
+            } => [
+                Some(*merged_article_id),
+                Some(*kept_article_id),
+                *preferred_offer_id,
+            ]
+            .into_iter()
+            .flatten()
+            .map(|id| id.to_string())
+            .collect(),
         }
     }
 
@@ -121,6 +155,7 @@ impl Asked {
             Self::Merge {
                 merged_article_id,
                 kept_article_id,
+                preferred_offer_id,
             } => {
                 fields.push(FieldChange::created(
                     "mergedArticleId",
@@ -129,6 +164,10 @@ impl Asked {
                 fields.push(FieldChange::created(
                     "keptArticleId",
                     json!(kept_article_id.to_string()),
+                ));
+                fields.push(FieldChange::created(
+                    "preferredOfferId",
+                    preferred_offer_id.map_or(Value::Null, |id| json!(id.to_string())),
                 ));
             }
         }
@@ -177,8 +216,8 @@ impl RequestState {
 }
 
 /// A request to validate: who asked it, the name the assistant declared, on which station, when,
-/// in which write it was journaled, what it asks, the objects its operation wrote when it was
-/// checked, and its state.
+/// in which write it was journaled, from which entry of the journal it is checked, what it asks,
+/// the objects it is about, and its state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub id: RequestId,
@@ -186,12 +225,23 @@ pub struct Request {
     pub asked_by: String,
     pub station: StationId,
     pub asked_at: DateTime<Utc>,
-    /// The write that journaled the asking: an entry recorded after it about one of `objects`
-    /// changed the request's objects since it was asked.
+    /// The write that journaled the asking.
     pub asked_in: WriteId,
+    /// The recording number of the last entry the journal held when the request was checked, in
+    /// the unit that ran its operation at the asking, 0 for an empty journal: an entry recorded
+    /// after it about one of its objects (`is_about`) changed them since, even one recorded before
+    /// the asking was kept.
+    pub asked_after: i64,
     pub asks: Asked,
-    /// The objects the operation wrote when it was checked, at the asking, each once.
+    /// The objects the request is about by their kind and identifier, each once: the object of a
+    /// deletion, and those its operation changed or deleted when it was checked (what a deletion
+    /// takes with it, the offers a merge moves).
     pub objects: Vec<JournalObject>,
+    /// The identifiers of the objects the request is about whatever their kinds, each once: those
+    /// what it asks names (`Asked::named_ids`), and those the objects its operation created when it
+    /// was checked name by a field of an identifier (a price's offer, a component's article), the
+    /// objects it created left out, since their identifiers are made again at the acceptance.
+    pub named: Vec<String>,
     pub state: RequestState,
 }
 
@@ -240,31 +290,64 @@ impl Request {
         }
     }
 
-    /// The latest of `later`, entries recorded after the request was asked, that is about one of
-    /// its objects (`is_about`), as the change that makes the request stale; none when none is.
-    /// `later` may hold entries about other objects, which are left out.
+    /// The latest of `later`, the entries recorded after `asked_after` in the order of their
+    /// recording, that is about one of the objects of the request (`is_about`) and whose write is
+    /// still in effect, as the change that makes the request stale; none when none is. A write and
+    /// its undo net out, as `WriteToUndo::undoable` nets them: a write undone no longer counts,
+    /// nor does its undo while in effect, and an undo of that undo puts the write back. `later`
+    /// may hold entries about other objects, which are left out.
     pub fn changed_since(&self, later: &[RecordedEntry], owned: &[OwnedBy]) -> Option<LaterChange> {
+        let write_of = |entry: &ChangeEntry| entry.write().unwrap_or(WriteId::new(entry.id()));
+        let mut in_effect: Vec<WriteId> = Vec::new();
+        let mut cancelling: Vec<(WriteId, WriteId)> = Vec::new();
+        let mut seen: Vec<WriteId> = Vec::new();
+        for recorded in later {
+            let write = write_of(&recorded.entry);
+            if seen.contains(&write) {
+                continue;
+            }
+            seen.push(write);
+            match recorded.entry.undoes() {
+                Some(undone) if in_effect.contains(&undone) => {
+                    in_effect.retain(|standing| *standing != undone);
+                    cancelling.push((write, undone));
+                }
+                Some(undone) if cancelling.iter().any(|(undo, _)| *undo == undone) => {
+                    cancelling.retain(|(undo, _)| *undo != undone);
+                    in_effect.push(write);
+                }
+                _ => in_effect.push(write),
+            }
+        }
         let latest = later
             .iter()
+            .filter(|recorded| in_effect.contains(&write_of(&recorded.entry)))
             .filter(|recorded| self.is_about(&recorded.entry, owned))
             .max_by_key(|recorded| recorded.recording_number)?;
         let entry = &latest.entry;
         Some(LaterChange {
-            write: entry.write().unwrap_or(WriteId::new(entry.id())),
+            write: write_of(entry),
             object_kind: entry.object_kind().to_string(),
             object_id: entry.object_id().to_string(),
             happened_at: entry.happened_at(),
         })
     }
 
-    /// Whether `entry` is about one of the objects of the request: an entry of one of them, or
-    /// one of a kind of `owned` that names one of them by its field, before or after, such as a
-    /// component added to a recipe whose deletion is asked.
+    /// Whether `entry` is about one of the objects of the request: an entry of one of `objects`,
+    /// an entry of an object of an identifier of `named`, whatever its kind, or one of a kind of
+    /// `owned` that names one of them by its field, before or after, such as a component added to
+    /// a recipe whose deletion is asked or a price added to an offer whose price is asked.
     pub fn is_about(&self, entry: &ChangeEntry, owned: &[OwnedBy]) -> bool {
-        self.objects.iter().any(|object| {
-            let same = object.kind == entry.object_kind() && object.id == entry.object_id();
-            same || names_as_its_owner(entry, &object.id, owned)
-        })
+        let same = self
+            .objects
+            .iter()
+            .any(|object| object.kind == entry.object_kind() && object.id == entry.object_id());
+        let named = self.named.iter().any(|id| id == entry.object_id());
+        let ids = self.objects.iter().map(|object| object.id.as_str());
+        let owner = ids
+            .chain(self.named.iter().map(String::as_str))
+            .any(|id| names_as_its_owner(entry, id, owned));
+        same || named || owner
     }
 }
 
@@ -283,11 +366,17 @@ fn names_as_its_owner(entry: &ChangeEntry, owner: &str, owned: &[OwnedBy]) -> bo
         })
 }
 
-/// The objects of the entries an operation recorded, each once, in the order of their first
-/// entry.
-pub fn objects_of<'a>(written: impl IntoIterator<Item = (&'a str, &'a str)>) -> Vec<JournalObject> {
+/// A field that names an object by its identifier: `offerId`, `articleId`.
+const IDENTIFIER_FIELD_SUFFIX: &str = "Id";
+
+/// What a request is about, read from what it asks and the entries its operation recorded when it
+/// was checked: its `objects` and its `named` identifiers (`Request`).
+pub fn what_it_is_about(
+    asks: &Asked,
+    written: &[ChangeEntry],
+) -> (Vec<JournalObject>, Vec<String>) {
     let mut objects: Vec<JournalObject> = Vec::new();
-    for (kind, id) in written {
+    let mut keep = |kind: &str, id: &str| {
         if !objects
             .iter()
             .any(|kept| kept.kind == kind && kept.id == id)
@@ -297,6 +386,31 @@ pub fn objects_of<'a>(written: impl IntoIterator<Item = (&'a str, &'a str)>) -> 
                 id: id.to_string(),
             });
         }
+    };
+    if let Asked::Deletion { object } = asks {
+        keep(&object.kind, &object.id);
     }
-    objects
+    let created: Vec<&str> = written
+        .iter()
+        .filter(|entry| entry.action() == ChangeAction::Created)
+        .map(ChangeEntry::object_id)
+        .collect();
+    let mut named: Vec<String> = asks.named_ids();
+    for entry in written {
+        if entry.action() != ChangeAction::Created {
+            keep(entry.object_kind(), entry.object_id());
+            continue;
+        }
+        let ids = entry
+            .fields()
+            .iter()
+            .filter(|field| field.name().ends_with(IDENTIFIER_FIELD_SUFFIX))
+            .filter_map(|field| field.after().and_then(Value::as_str));
+        for id in ids {
+            if !created.contains(&id) && !named.iter().any(|kept| kept == id) {
+                named.push(id.to_string());
+            }
+        }
+    }
+    (objects, named)
 }

@@ -36,8 +36,14 @@ fn a_work_reads_the_time_the_station_the_write_and_the_objects_of_its_entries() 
     entries.record(created("article", "a-1"));
     let lead = entries.write();
     let objects: Vec<(String, String)> = entries
-        .objects()
-        .map(|(kind, id)| (kind.to_string(), id.to_string()))
+        .made()
+        .iter()
+        .map(|entry| {
+            (
+                entry.object_kind().to_string(),
+                entry.object_id().to_string(),
+            )
+        })
         .collect();
     let station = entries.station();
     let kept = entries

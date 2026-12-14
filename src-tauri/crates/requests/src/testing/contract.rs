@@ -124,13 +124,14 @@ async fn in_a_unit<H: RequestsHarness, R>(
 }
 
 /// Keeps a request in a unit of its own, journaled as asked, and gives it as it was kept, in the
-/// write of that unit.
+/// write of that unit, checked after the last entry the journal held then.
 async fn asked<H: RequestsHarness>(harness: &H, request: Request) -> Request {
     let change = request.asked();
     let mut kept = request;
     let unit = harness.unit().run(
         &Actor::Person,
         async |stores: &mut H::Stores, entries: &mut Entries| {
+            kept.asked_after = stores.last_recording_number().await?;
             entries.record(change);
             kept.asked_in = entries
                 .write()
@@ -194,6 +195,7 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
     let merge = Asked::Merge {
         merged_article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c01),
         kept_article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c02),
+        preferred_offer_id: Some(offer),
     };
     let offer_object = JournalObject {
         kind: "offer".to_string(),
@@ -203,7 +205,7 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
         a_request().build(),
         a_request()
             .with_id(a_request_id(2))
-            .asking(prices, vec![offer_object.clone()])
+            .asking(prices, vec![], vec![offer.to_string()])
             .in_state(RequestState::Accepted {
                 at: at("2026-12-04T15:52:07.123456789Z"),
                 write: a_write_id(7),
@@ -212,14 +214,18 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
         a_request()
             .with_id(a_request_id(3))
             .asked_by("Autre assistant exemple")
-            .asking(recipe, vec![])
+            .asking(recipe, vec![], vec![])
             .in_state(RequestState::Refused {
                 at: at("2026-12-04T15:44:00.000000001Z"),
             })
             .build(),
         a_request()
             .with_id(a_request_id(4))
-            .asking(merge, vec![an_example_recipe(), offer_object])
+            .asking(
+                merge,
+                vec![an_example_recipe(), offer_object],
+                vec![offer.to_string(), "c-1".to_string()],
+            )
             .build(),
     ];
 
@@ -352,7 +358,7 @@ pub async fn reads_the_entries_recorded_after_the_asking_about_its_objects<H: Re
         let change = a_change_of(&other, "example", "lu");
         let read = in_a_unit(&harness, change, async |stores: &mut H::Stores| {
             stores
-                .entries_after(request.asked_in, &request.objects, &owned)
+                .entries_after(request.asked_after, request, &owned)
                 .await
         });
         let (later, _) = read.await;
@@ -384,6 +390,66 @@ pub async fn reads_the_entries_recorded_after_the_asking_about_its_objects<H: Re
     assert_eq!(owned_since, Some(later(added, "component", "c-2")));
 }
 
+/// The entries read after the asking hold the undo of a change since, so that a change undone no
+/// longer makes the request stale, and the undo of that undo does again; and an object the request
+/// names by its identifier alone, whatever its kind, is one of its objects.
+pub async fn reads_the_undo_of_a_change_since_and_the_objects_named_by_their_identifier<
+    H: RequestsHarness,
+>() {
+    let harness = harness::<H>().await;
+    let offer = JournalObject {
+        kind: "offer".to_string(),
+        id: "00000000-0000-4000-8000-000000000b01".to_string(),
+    };
+    let named = a_request()
+        .asking(
+            Asked::Deletion {
+                object: an_example_recipe(),
+            },
+            vec![],
+            vec![offer.id.clone()],
+        )
+        .build();
+    let request = asked(&harness, named).await;
+    let undoing = async |change: ObjectChange, undone: WriteId| {
+        let unit = harness.unit().run(
+            &Actor::Person,
+            async |_: &mut H::Stores, entries: &mut Entries| {
+                entries.undoing(undone);
+                entries.record(change);
+                Ok(Outcome::Commit(entries.write()))
+            },
+        );
+        let write = unit.await.unwrap_or_else(|e| panic!("the undo: {e}"));
+        write.unwrap_or_else(|| panic!("the entry of the undo"))
+    };
+    let read_after = async || {
+        let read = in_a_unit(
+            &harness,
+            a_change_of(&an_example_recipe(), "example", "lu"),
+            async |stores: &mut H::Stores| {
+                stores
+                    .entries_after(request.asked_after, &request, &[])
+                    .await
+            },
+        );
+        let (later, _) = read.await;
+        request.changed_since(&later, &[])
+    };
+    let nothing = async |_: &mut H::Stores| Ok::<(), H::Error>(());
+
+    let (_, changed) = in_a_unit(&harness, a_change_of(&offer, "name", "après"), nothing).await;
+    let after_the_change = read_after().await.map(|later| later.write);
+    let undo = undoing(a_change_of(&offer, "name", "avant"), changed).await;
+    let after_the_undo = read_after().await;
+    let undo_of_the_undo = undoing(a_change_of(&offer, "name", "après"), undo).await;
+    let after_the_undo_of_the_undo = read_after().await.map(|later| later.write);
+
+    assert_eq!(after_the_change, Some(changed));
+    assert_eq!(after_the_undo, None);
+    assert_eq!(after_the_undo_of_the_undo, Some(undo_of_the_undo));
+}
+
 /// The tests of the cases of the suite, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -397,6 +463,7 @@ macro_rules! requests_contract {
             decides_a_waiting_request_once_and_says_when_none_has_its_identifier,
             keeps_neither_a_request_nor_an_entry_when_the_work_fails_after_both,
             reads_the_entries_recorded_after_the_asking_about_its_objects,
+            reads_the_undo_of_a_change_since_and_the_objects_named_by_their_identifier,
         );
     };
 }

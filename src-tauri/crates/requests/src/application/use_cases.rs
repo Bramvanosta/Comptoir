@@ -6,7 +6,7 @@ use comptoir_kernel::{IdGenerator, Refusal};
 use super::ports::{
     LaterEntriesReading, RequestDecision, RequestReading, RequestRepository, RequestedOperations,
 };
-use crate::domain::request::{Asked, Decision, Request, RequestId, RequestState, objects_of};
+use crate::domain::request::{Asked, Decision, Request, RequestId, RequestState, what_it_is_about};
 
 /// Why a request is not asked, accepted or refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,16 +56,18 @@ type Asking<O> = Result<Request, Refusal<RequestOutcome<O>>>;
 
 /// Asks a request: the operation it asks is checked against its own rules by running it in a unit
 /// that keeps nothing, so that a request its operation refuses is refused at once with that
-/// refusal and nothing is kept; otherwise the request is kept waiting, with the objects the
-/// operation wrote, journaled as created by the assistant, in a unit of its own. Only an assistant
-/// asks. Gives the request kept.
+/// refusal and nothing is kept; otherwise the request is kept waiting, journaled as created by the
+/// assistant, in a unit of its own, with what it is about (`what_it_is_about`) and the last entry
+/// of the journal that unit read before the operation (`Request::asked_after`), so that a write
+/// recorded between the two units is a change since. Only an assistant asks. Gives the request
+/// kept.
 pub async fn ask_request<U, P>(
     ports: AskRequestPorts<'_, U, P>,
     request: AskRequestRequest,
 ) -> Result<Asking<P::Outcome>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: RequestRepository<Error = U::Error>,
+    U::Stores: RequestRepository<Error = U::Error> + LaterEntriesReading<Error = U::Error>,
     P: RequestedOperations<U::Stores, Error = U::Error>,
 {
     let AskRequestRequest { asks, actor } = request;
@@ -74,11 +76,13 @@ where
         return Ok(Err(refused(RequestOutcome::NotAnAssistant, message)));
     };
     let checked = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let after = stores.last_recording_number().await?;
         let ran = ports.operations.run(stores, entries, &actor, &asks).await?;
-        Ok(Outcome::Undo(ran.map(|()| objects_of(entries.objects()))))
+        let about = |()| (after, what_it_is_about(&asks, entries.made()));
+        Ok(Outcome::Undo(ran.map(about)))
     };
-    let objects = match ports.writes.run(&actor, checked).await? {
-        Ok(objects) => objects,
+    let (asked_after, (objects, named)) = match ports.writes.run(&actor, checked).await? {
+        Ok(checked) => checked,
         Err(refusal) => return Ok(Err(of_the_operation(refusal))),
     };
     let id = RequestId::from(ports.ids.new_id());
@@ -90,8 +94,10 @@ where
             asked_at: entries.time(),
             // Its write once its entry is recorded; an entry refused fails the unit.
             asked_in: WriteId::new(id.uuid()),
+            asked_after,
             asks: asks.clone(),
             objects: objects.clone(),
+            named: named.clone(),
             state: RequestState::Waiting,
         };
         entries.record(request.asked());
@@ -147,7 +153,7 @@ where
             Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
         };
         let later = stores
-            .entries_after(request.asked_in, &request.objects, ports.owned)
+            .entries_after(request.asked_after, &request, ports.owned)
             .await?;
         if let Some(change) = request.changed_since(&later, ports.owned) {
             return Ok(Outcome::Undo(Err(changed_since(change))));

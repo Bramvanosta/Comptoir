@@ -2,11 +2,11 @@
 //! they read inside a unit.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
-use comptoir_journal::{ChangeRecorder, OwnedBy, RecordedEntry, WriteId};
+use comptoir_journal::{ChangeRecorder, OwnedBy, RecordedEntry};
 
 use crate::{
-    JournalObject, LaterEntriesReading, Request, RequestDecision, RequestId, RequestReading,
-    RequestRepository, RequestState,
+    LaterEntriesReading, Request, RequestDecision, RequestId, RequestReading, RequestRepository,
+    RequestState,
 };
 
 /// The requests kept in memory, as the units committed them, in the order they were kept, and the
@@ -73,32 +73,25 @@ impl<B> RequestRepository for InMemoryRequests<B> {
     }
 }
 
-// Every entry after the write, whatever its object: the use case leaves out those about others.
+// Every entry after the number, whatever its object: the use case leaves out those about others.
 impl<B> LaterEntriesReading for InMemoryRequests<B> {
     type Error = InMemoryFailure;
 
+    async fn last_recording_number(&mut self) -> Result<i64, InMemoryFailure> {
+        let recorded = self.journal.recorded();
+        Ok(recorded.last().map_or(0, |last| last.recording_number))
+    }
+
     async fn entries_after(
         &mut self,
-        asked: WriteId,
-        _objects: &[JournalObject],
+        after: i64,
+        _request: &Request,
         _owned: &[OwnedBy],
     ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
         let recorded = self.journal.recorded();
-        let in_the_write = |entry: &RecordedEntry| {
-            entry.entry.write() == Some(asked) || entry.entry.id() == asked.uuid()
-        };
-        let Some(last) = recorded
-            .iter()
-            .filter(|entry| in_the_write(entry))
-            .map(|entry| entry.recording_number)
-            .max()
-        else {
-            let message = format!("the journal holds no write {asked}");
-            return Err(InMemoryFailure(message));
-        };
         Ok(recorded
             .into_iter()
-            .filter(|entry| entry.recording_number > last)
+            .filter(|entry| entry.recording_number > after)
             .collect())
     }
 }

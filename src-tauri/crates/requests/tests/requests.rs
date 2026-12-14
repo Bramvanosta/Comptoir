@@ -3,6 +3,7 @@
 //! writes nothing but their state. In memory, with a fake operation, the deletion of a recipe,
 //! whose refusals the test sets. Examples of a fictional tea room.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use comptoir_journal::testing::contract::{example_station, time};
@@ -13,15 +14,16 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, LaterChange, ObjectChange, Outcome,
     OwnedBy, RecordedEntry, WriteId, WriteUnit,
 };
-use comptoir_kernel::Refusal;
+use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Refusal};
 use comptoir_requests::testing::InMemoryRequests;
 use comptoir_requests::{
-    AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, DecideRequestRequest,
-    JournalObject, REQUEST_OBJECT_KIND, Request, RequestId, RequestOutcome, RequestReading,
-    RequestState, RequestedOperations, accept_request, ask_request, list_waiting_requests,
-    refuse_request,
+    AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
+    DecideRequestRequest, JournalObject, REQUEST_OBJECT_KIND, Request, RequestId, RequestOutcome,
+    RequestReading, RequestState, RequestedOperations, accept_request, ask_request,
+    list_waiting_requests, refuse_request,
 };
 use serde_json::json;
+use uuid::Uuid;
 
 const ASKED_AT: &str = "2026-12-04T15:40:00Z";
 const DECIDED_AT: &str = "2026-12-04T15:52:00Z";
@@ -29,6 +31,8 @@ const TART: &str = "00000000-0000-4000-8000-000000000a01";
 const SWEET_PASTRY: &str = "00000000-0000-4000-8000-000000000a02";
 const RECIPE: &str = "recipe";
 const COMPONENT: &str = "component";
+const OFFER: &str = "offer";
+const PRICE: &str = "purchase-price";
 
 /// An example recipe of the fake operation: its name, and the recipe that holds it, if any.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,11 +63,27 @@ enum DeletionOutcome {
 #[derive(Default)]
 struct FakeOperations {
     refusal: Mutex<Option<DeletionOutcome>>,
+    prices_made: AtomicU64,
 }
 
 impl FakeOperations {
     fn refusing(&self, outcome: DeletionOutcome) {
         *self.refusal.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
+    }
+
+    /// The creation of a price of the offer, under an identifier made at each run, as a price
+    /// added by the operation of the prices of a supplier.
+    fn price_added(&self, offer: Uuid) -> ObjectChange {
+        let made = self.prices_made.fetch_add(1, Ordering::Relaxed) + 1;
+        ObjectChange {
+            object_kind: PRICE.to_string(),
+            object_id: uuid_of(0xd00 + u128::from(made)).to_string(),
+            action: ChangeAction::Created,
+            fields: vec![
+                FieldChange::created("offerId", json!(offer.to_string())),
+                FieldChange::created("amount", json!("9.70")),
+            ],
+        }
     }
 }
 
@@ -101,8 +121,19 @@ impl RequestedOperations<Stores> for FakeOperations {
         {
             return refusal(outcome, "refused by the test");
         }
-        let Asked::Deletion { object } = asked else {
-            return Err(InMemoryFailure("the fake deletes recipes only".to_string()));
+        let object = match asked {
+            Asked::Deletion { object } => object,
+            Asked::SupplierPrices { prices, .. } => {
+                for price in prices {
+                    entries.record(self.price_added(price.offer_id));
+                }
+                return Ok(Ok(()));
+            }
+            _ => {
+                return Err(InMemoryFailure(
+                    "the fake asks no such operation".to_string(),
+                ));
+            }
         };
         let recipes = &mut stores.beside.0;
         let Some(at) = recipes.iter().position(|recipe| recipe.id == object.id) else {
@@ -180,13 +211,21 @@ impl Station {
     }
 
     fn ask(&self, recipe: &str) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
+        self.ask_for(deletion_of(recipe), &self.ids)
+    }
+
+    fn ask_for(
+        &self,
+        asks: Asked,
+        ids: &dyn IdGenerator,
+    ) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
         let ports = AskRequestPorts {
             writes: &self.unit,
-            ids: &self.ids,
+            ids,
             operations: &self.operations,
         };
         let request = AskRequestRequest {
-            asks: deletion_of(recipe),
+            asks,
             actor: assistant(),
         };
         at_once(ask_request(ports, request)).unwrap_or_else(|e| panic!("the asking: {e}"))
@@ -211,6 +250,31 @@ impl Station {
         self.accept_as(id, Actor::Person)
     }
 
+    /// Accepts it with prices named by their offer (`offerId`) beside the components.
+    fn accept_with_prices_owned(
+        &self,
+        id: RequestId,
+    ) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
+        let owned = [
+            OWNED[0],
+            OwnedBy {
+                object_kind: PRICE,
+                field: "offerId",
+                or_changing: None,
+            },
+        ];
+        let ports = AcceptRequestPorts {
+            writes: &self.unit,
+            operations: &self.operations,
+            owned: &owned,
+        };
+        let request = DecideRequestRequest {
+            request: id,
+            actor: Actor::Person,
+        };
+        at_once(accept_request(ports, request)).unwrap_or_else(|e| panic!("the acceptance: {e}"))
+    }
+
     fn refuse_as(
         &self,
         id: RequestId,
@@ -227,7 +291,24 @@ impl Station {
 
     /// A write of the person, recording `change`, with `write` done to the recipes.
     fn later_write(&self, change: ObjectChange, write: impl FnOnce(&mut Recipes)) -> WriteId {
+        self.write_undoing(None, change, write)
+    }
+
+    /// The undo of the write `undone`, recording `change`.
+    fn undo(&self, undone: WriteId, change: ObjectChange) -> WriteId {
+        self.write_undoing(Some(undone), change, |_| {})
+    }
+
+    fn write_undoing(
+        &self,
+        undone: Option<WriteId>,
+        change: ObjectChange,
+        write: impl FnOnce(&mut Recipes),
+    ) -> WriteId {
         let work = async |stores: &mut Stores, entries: &mut Entries| {
+            if let Some(undone) = undone {
+                entries.undoing(undone);
+            }
             write(&mut stores.beside);
             entries.record(change);
             Ok(Outcome::Commit(entries.write()))
@@ -610,6 +691,158 @@ fn only_a_person_accepts_or_refuses_and_an_unknown_request_is_said() {
     assert_eq!(station.waiting(), vec![request]);
 }
 
-fn uuid_of(last: u128) -> uuid::Uuid {
-    uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last)
+fn uuid_of(last: u128) -> Uuid {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last)
+}
+
+/// The example supplier, and two of its offers.
+fn supplier() -> Uuid {
+    uuid_of(0x501)
+}
+
+fn butter_offer() -> Uuid {
+    uuid_of(0xb01)
+}
+
+fn flour_offer() -> Uuid {
+    uuid_of(0xb02)
+}
+
+/// The prices of the butter of the example supplier from 1 December 2026.
+fn butter_price() -> Asked {
+    Asked::SupplierPrices {
+        supplier_id: supplier(),
+        day: CalendarDay::parse("2026-12-01").unwrap_or_else(|r| panic!("{}", r.message)),
+        prices: vec![AskedPrice {
+            offer_id: butter_offer(),
+            amount: Amount::of_cents(970),
+        }],
+    }
+}
+
+fn offer_changed(offer: Uuid) -> ObjectChange {
+    ObjectChange {
+        object_kind: OFFER.to_string(),
+        object_id: offer.to_string(),
+        action: ChangeAction::Changed,
+        fields: vec![FieldChange::changed("packQuantity", json!("1"), json!("2"))],
+    }
+}
+
+fn prices_asked(station: &Station) -> Request {
+    let asked = station.ask_for(butter_price(), &station.ids);
+    asked.unwrap_or_else(|r| panic!("the asking was refused: {}", r.message))
+}
+
+#[test]
+fn a_request_of_prices_is_about_their_supplier_and_offers_not_the_prices_its_check_created() {
+    let station = Station::new();
+
+    let request = prices_asked(&station);
+
+    assert_eq!(request.objects, vec![]);
+    assert_eq!(
+        request.named,
+        vec![supplier().to_string(), butter_offer().to_string()]
+    );
+}
+
+#[test]
+fn a_request_of_prices_whose_offer_changed_since_is_refused_and_one_of_another_offer_accepted() {
+    let changed = Station::new();
+    let stale = prices_asked(&changed);
+    let write = changed.later_write(offer_changed(butter_offer()), |_| {});
+    let other = Station::new();
+    let fresh = prices_asked(&other);
+    other.later_write(offer_changed(flour_offer()), |_| {});
+
+    let refused = outcome_of(changed.accept(stale.id));
+    let accepted = other.accept(fresh.id);
+
+    let RequestOutcome::ChangedSince(change) = refused else {
+        panic!("changed since: {refused:?}");
+    };
+    assert_eq!((change.write, change.object_kind.as_str()), (write, OFFER));
+    assert!(accepted.is_ok(), "accepted: {accepted:?}");
+    assert_eq!(changed.waiting(), vec![stale]);
+}
+
+#[test]
+fn a_price_added_since_to_an_offer_of_the_request_makes_it_stale() {
+    let station = Station::new();
+    let request = prices_asked(&station);
+    let price = station.operations.price_added(butter_offer());
+    station.later_write(price, |_| {});
+
+    let refused = outcome_of(station.accept_with_prices_owned(request.id));
+
+    assert!(
+        matches!(&refused, RequestOutcome::ChangedSince(change) if change.object_kind == PRICE),
+        "changed since: {refused:?}"
+    );
+}
+
+/// The identifiers of a test, which makes a write of the offer of the butter the first time it is
+/// asked for one: between the unit that checks a request and the unit that keeps it.
+struct WritingBetweenTheUnits<'a> {
+    station: &'a Station,
+    written: Mutex<Option<WriteId>>,
+}
+
+impl IdGenerator for WritingBetweenTheUnits<'_> {
+    fn new_id(&self) -> Uuid {
+        let mut written = self.written.lock().unwrap_or_else(|e| e.into_inner());
+        if written.is_none() {
+            let change = offer_changed(butter_offer());
+            *written = Some(self.station.later_write(change, |_| {}));
+        }
+        self.station.ids.new_id()
+    }
+}
+
+#[test]
+fn a_write_between_the_check_and_the_keeping_of_a_request_is_a_change_since() {
+    let station = Station::new();
+    let between = WritingBetweenTheUnits {
+        station: &station,
+        written: Mutex::new(None),
+    };
+    let request = station
+        .ask_for(butter_price(), &between)
+        .unwrap_or_else(|r| panic!("the asking was refused: {}", r.message));
+    let written = between
+        .written
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+
+    let refused = outcome_of(station.accept(request.id));
+
+    let RequestOutcome::ChangedSince(change) = refused else {
+        panic!("changed since: {refused:?}");
+    };
+    assert_eq!(Some(change.write), written);
+}
+
+#[test]
+fn a_change_since_undone_leaves_the_request_to_accept() {
+    let station = Station::new();
+    let request = asked(&station, TART);
+    let write = station.later_write(renamed(TART), |recipes| {
+        recipes.0[0].name = "Tarte fine exemple";
+    });
+    let back = ObjectChange {
+        fields: vec![FieldChange::changed(
+            "name",
+            json!("Tarte fine exemple"),
+            json!("Tarte exemple"),
+        )],
+        ..renamed(TART)
+    };
+    station.undo(write, back);
+
+    let accepted = station.accept(request.id);
+
+    assert!(accepted.is_ok(), "accepted: {accepted:?}");
+    assert_eq!(station.recipes(), vec![SWEET_PASTRY]);
 }
