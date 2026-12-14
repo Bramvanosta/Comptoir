@@ -20,7 +20,7 @@ use comptoir_requests::{
     AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
     DecideRequestRequest, JournalObject, REQUEST_OBJECT_KIND, Request, RequestId, RequestOutcome,
     RequestReading, RequestState, RequestedOperations, accept_request, ask_request,
-    list_waiting_requests, refuse_request,
+    list_waiting_requests, refuse_request, whether_it_accepts,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -264,6 +264,23 @@ impl Station {
         };
         let request = DecideRequestRequest { request: id, actor };
         at_once(accept_request(ports, request)).unwrap_or_else(|e| panic!("the acceptance: {e}"))
+    }
+
+    /// Whether the person would accept it now, read in a unit that keeps nothing.
+    fn whether_it_accepts(
+        &self,
+        id: RequestId,
+    ) -> Result<(), Refusal<RequestOutcome<DeletionOutcome>>> {
+        let ports = AcceptRequestPorts {
+            writes: &self.unit,
+            operations: &self.operations,
+            owned: &OWNED,
+        };
+        let request = DecideRequestRequest {
+            request: id,
+            actor: Actor::Person,
+        };
+        at_once(whether_it_accepts(ports, request)).unwrap_or_else(|e| panic!("the reading: {e}"))
     }
 
     fn accept(&self, id: RequestId) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
@@ -965,4 +982,39 @@ fn a_recipe_written_whole_whose_category_or_new_article_changed_since_is_stale()
         };
         assert_eq!((change.write, change.object_kind.as_str()), (write, kind));
     }
+}
+
+/// CPT-16.17: whether a request accepts is read by accepting it in a unit that keeps nothing: yes
+/// while nothing changed, then refused as the acceptance would refuse it, a change since or its
+/// operation; the recipes, the journal and the request are left as they were.
+#[test]
+fn whether_a_request_accepts_is_read_as_its_acceptance_and_keeps_nothing() {
+    let station = Station::new();
+    let request = asked(&station, TART);
+    let refusing = Station::new();
+    let refused_request = asked(&refusing, TART);
+    refusing.operations.refusing(DeletionOutcome::SetByTheTest);
+    let recorded_before = station.recorded();
+
+    let accepts = station.whether_it_accepts(request.id);
+    let refused = refusing.whether_it_accepts(refused_request.id);
+    let write = station.later_write(renamed(TART), |_| {});
+    let changed = station.whether_it_accepts(request.id);
+
+    assert!(accepts.is_ok(), "accepts: {accepts:?}");
+    assert_eq!(
+        outcome_of(refused),
+        RequestOutcome::Operation(DeletionOutcome::SetByTheTest)
+    );
+    let RequestOutcome::ChangedSince(change) = outcome_of(changed) else {
+        panic!("changed since");
+    };
+    assert_eq!(change.write, write);
+    assert_eq!(
+        station.recorded()[..recorded_before.len()],
+        recorded_before[..]
+    );
+    assert_eq!(station.recorded().len(), recorded_before.len() + 1);
+    assert_eq!(station.recipes(), vec![TART, SWEET_PASTRY]);
+    assert_eq!(station.waiting(), vec![request]);
 }

@@ -139,3 +139,71 @@ pub struct PriceOfTheListRefused {
     pub reason: PriceOfTheListReason,
     pub said: String,
 }
+
+/// A request as its inspector shows it before it is accepted or refused (CPT-16.17), every word
+/// and figure written by the core: its title (`Pâte sucrée (copie)`, `6 prix de Grossiste
+/// exemple`) and its subtitle (`Suppression demandée par Assistant exemple à 15:40`), its tags
+/// (`Tartes et flans`, `8 parts`), what it would change in sections, the sentence under them
+/// (`Validée, la suppression s'annule ici.`), the words of its button of acceptance (`Supprimer`,
+/// `Valider les 6 prix`), none when it can only be refused, and then why (`notAccepted`).
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownRequestToDecide {
+    pub id: String,
+    pub state: RequestStateShown,
+    pub asks: RequestAsks,
+    pub actor: JournalActor,
+    pub title: String,
+    pub subtitle: String,
+    pub tags: Vec<String>,
+    pub sections: Vec<RequestSection>,
+    pub footnote: String,
+    pub accept_shown: Option<String>,
+    pub not_accepted: Option<RequestNotAccepted>,
+}
+
+/// A section of the inspector of a request: its title (`Ce qui part avec elle`, `Les prix`,
+/// `Composants`), its meta (`6, dont 2 nouveaux articles`), its lines, its figure (`au moins
+/// 0,92 €` `par pièce`) and the sentence under it, each when it has one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestSection {
+    pub title: String,
+    pub meta: Option<String>,
+    pub lines: Vec<RequestLine>,
+    pub figure: Option<RequestFigure>,
+    pub note: Option<String>,
+}
+
+/// A line of a section: its label (`Composants`, `Sucre semoule`), its detail (`sac de 10 kg`,
+/// `Nouvel article, sans offre`), its value before (`1,35 € / kg`) and its value (`1,41 € / kg`,
+/// `4`, `aucune recette`), the icon of what it names, and whether it calls for attention, as a new
+/// article without an offer does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestLine {
+    pub label: String,
+    pub detail: Option<String>,
+    pub before: Option<String>,
+    pub value: Option<String>,
+    pub icon: Option<String>,
+    pub warns: bool,
+}
+
+/// A figure of a section, its value and its unit apart: `au moins 0,92 €` and `par pièce`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestFigure {
+    pub value: String,
+    pub unit: String,
+}
+
+/// Why a request can only be refused now, as its inspector says it (`Pâte sucrée (copie) a changé
+/// depuis, à 15:42. La demande ne peut plus qu'être refusée.`), with the refusal its acceptance
+/// would answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestNotAccepted {
+    pub said: String,
+    pub refused: super::ErrorDto,
+}

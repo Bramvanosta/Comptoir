@@ -9,13 +9,19 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
-use comptoir_lib::commands::{
-    accept_request_inner, add_component_inner, add_offer_inner, ask_request_inner,
-    create_article_inner, create_recipe_inner, duplicate_recipe_inner, list_requests_inner,
-    list_shown_changes_inner, refuse_request_inner,
+use comptoir_example_data::{
+    article_id, category_id, channel_id, offer_id, recipe_id, supplier_id,
 };
-use comptoir_lib::contract::{ErrorDto, ShownJournalChange, ShownRequests};
+use comptoir_lib::commands::{
+    ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
+    ask_request_inner, create_article_inner, create_recipe_inner, duplicate_recipe_inner,
+    list_full_costs_inner, list_requests_inner, list_shown_changes_inner,
+    preview_article_merge_inner, read_request_inner, refuse_request_inner, sell_product_inner,
+};
+use comptoir_lib::contract::{
+    ErrorDto, Labour, ShownJournalChange, ShownRequestToDecide, ShownRequests,
+};
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use serde_json::{Value, json};
 use support::{arguments, id_of, json_of};
 use undo_support::UndoOnSqlite;
@@ -37,8 +43,10 @@ async fn asked(set: &UndoOnSqlite, asks: Value) -> Result<String, ErrorDto> {
 /// The requests the query asks, as Activité lists them.
 async fn listed(set: &UndoOnSqlite, query: Value) -> ShownRequests {
     let journal = set.journal.ports().await.expect("the journal");
-    let purchasing = set.purchasing.ports().await;
-    list_requests_inner(purchasing.unit, &journal, arguments(query))
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    list_requests_inner(purchasing.unit, &journal, &costs, arguments(query))
         .await
         .expect("the requests")
 }
@@ -786,4 +794,616 @@ async fn the_undo_of_the_asking_of_a_request_decided_since_is_refused_as_an_aski
         );
         assert_eq!(set.database.recorded().await, before);
     }
+}
+
+/// The request as its inspector shows it, read by the person at the station, labour included.
+async fn read(set: &UndoOnSqlite, id: &str) -> ShownRequestToDecide {
+    let journal = set.journal.ports().await.expect("the journal");
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    read_request_inner(&purchasing, &journal, &costs, Labour::Included, id_of(id))
+        .await
+        .expect("the request read")
+}
+
+/// The section of an inspector that has the title, as JSON.
+fn section_of(shown: &ShownRequestToDecide, title: &str) -> Value {
+    let shown = json_of(shown);
+    shown["sections"]
+        .as_array()
+        .expect("the sections")
+        .iter()
+        .find(|section| section["title"] == title)
+        .unwrap_or_else(|| panic!("no section {title} in {shown}"))
+        .clone()
+}
+
+/// The line of a section that has the label, as JSON.
+fn line_labelled(section: &Value, label: &str) -> Value {
+    section["lines"]
+        .as_array()
+        .expect("the lines")
+        .iter()
+        .find(|line| line["label"] == label)
+        .unwrap_or_else(|| panic!("no line {label} in {section}"))
+        .clone()
+}
+
+/// CPT-16.17 AC1: the deletion of the copy of Pâte sucrée says what it takes with it, counted by
+/// kind, the channels it is priced on and the recipes it serves in, and how it is undone; reading
+/// it writes nothing.
+#[tokio::test]
+async fn ac1_the_deletion_says_what_goes_with_it() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let entries = set.database.recorded().await.len();
+
+    let shown = read(&set, &request).await;
+
+    assert_eq!(shown.title, "P\u{E2}te sucr\u{E9}e (copie)");
+    assert!(
+        shown
+            .subtitle
+            .starts_with("Suppression demand\u{E9}e par Assistant exemple \u{E0} "),
+        "{}",
+        shown.subtitle
+    );
+    let goes = section_of(&shown, "Ce qui part avec elle");
+    assert_eq!(line_labelled(&goes, "Composants")["value"], "4");
+    assert_eq!(line_labelled(&goes, "\u{C9}tapes")["value"], "2");
+    assert_eq!(
+        line_labelled(&goes, "Prix sur les canaux")["value"],
+        "aucun"
+    );
+    assert_eq!(line_labelled(&goes, "Sert dans")["value"], "aucune recette");
+    assert_eq!(shown.footnote, "Valid\u{E9}e, la suppression s'annule ici.");
+    assert_eq!(shown.accept_shown.as_deref(), Some("Supprimer"));
+    assert!(shown.not_accepted.is_none());
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+}
+
+/// The time at the station on 1 December 2026, the day the six prices start.
+struct OnTheFirst<'a>(&'a dyn comptoir_kernel::StationTime);
+
+impl comptoir_kernel::StationTime for OnTheFirst<'_> {
+    fn at_the_station(
+        &self,
+        instant: chrono::DateTime<chrono::Utc>,
+    ) -> comptoir_kernel::TimeAtTheStation {
+        self.0.at_the_station(instant)
+    }
+
+    fn today(&self) -> comptoir_kernel::CalendarDay {
+        comptoir_kernel::CalendarDay::parse("2026-12-01").expect("a day")
+    }
+}
+
+/// The full cost of every recipe on 1 December 2026, labour included, as the reads of the full
+/// cost give them.
+async fn costs_on_the_first(set: &UndoOnSqlite) -> Vec<(String, String)> {
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let first = OnTheFirst(purchasing.station_time);
+    let mut costs = CostsPorts::of(&purchasing, &recipes);
+    costs.station_time = &first;
+    let ports = FullCostsPorts::of(costs, &venue);
+    list_full_costs_inner(&ports, Labour::Included)
+        .await
+        .expect("the full costs")
+        .into_iter()
+        .map(|cost| (cost.recipe_id, cost.cost_shown))
+        .collect()
+}
+
+/// CPT-16.17 AC2: the six prices of Grossiste exemple from 1 December say each its value before
+/// and after on that day, and the recipes whose cost changes that day are as many as the reads of
+/// the full cost give once the prices are kept.
+#[tokio::test]
+async fn ac2_the_prices_say_each_before_and_after_and_the_recipes_they_change() {
+    let set = UndoOnSqlite::new().await;
+    let request = asked(&set, six_prices()).await.expect("asked");
+    let before = costs_on_the_first(&set).await;
+
+    let shown = read(&set, &request).await;
+
+    assert_eq!(shown.title, "6 prix de Grossiste exemple");
+    assert!(
+        shown.subtitle.ends_with(", \u{E0} partir du 1er d\u{E9}c."),
+        "{}",
+        shown.subtitle
+    );
+    let prices = section_of(&shown, "Les prix");
+    assert_eq!(prices["lines"].as_array().expect("the lines").len(), 6);
+    let sugar = line_labelled(&prices, "Sucre semoule");
+    assert!(
+        sugar["before"]
+            .as_str()
+            .expect("before")
+            .starts_with("1,35"),
+        "{sugar}"
+    );
+    assert_ne!(sugar["before"], sugar["value"]);
+    assert_eq!(shown.footnote, "Se valide ou se refuse en entier.");
+    assert_eq!(shown.accept_shown.as_deref(), Some("Valider les 6 prix"));
+    let changes = section_of(&shown, "Ce que \u{E7}a change");
+
+    accepted(&set, &request).await.expect("accepted");
+    let after = costs_on_the_first(&set).await;
+    let changed = before
+        .iter()
+        .filter(|(id, cost)| after.iter().any(|(other, now)| other == id && now != cost))
+        .count();
+    assert!(changed > 1, "{changed}");
+    assert_eq!(changes["meta"], format!("{changed} recettes").as_str());
+    assert!(
+        changes["lines"][0]["detail"]
+            .as_str()
+            .expect("a detail")
+            .starts_with("la plus touch\u{E9}e"),
+        "{changes}"
+    );
+}
+
+/// A recipe written whole as CPT-16.17 AC3 asks it: `Tarte amandine exemple`, Pâte sucrée, the
+/// butter, the sugar, the eggs and two new articles, four steps.
+fn almond_tart_of_six() -> Value {
+    let line = |content: Value, value: &str, unit: &str| json!({ "content": content, "quantity": { "value": value, "unit": unit } });
+    let article = |id: uuid::Uuid| json!({ "kind": "article", "id": id });
+    let new = |name: &str| json!({ "kind": "new_ingredient", "name": name, "unit": "gram" });
+    json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Tarte amandine exemple",
+            "yield": { "value": "8", "unit": "piece" },
+            "yieldNoun": "parts",
+            "categoryId": category_id::TARTES_ET_FLANS,
+            "lines": [
+                line(json!({ "kind": "recipe", "id": recipe_id::PATE_SUCREE }), "250", "gram"),
+                line(article(article_id::BEURRE), "100", "gram"),
+                line(article(article_id::SUCRE), "80", "gram"),
+                line(article(article_id::OEUFS), "100", "gram"),
+                line(new("Poire au sirop"), "300", "gram"),
+                line(new("Amandes effil\u{E9}es"), "30", "gram"),
+            ],
+            "steps": [
+                { "text": "Foncer le cercle.", "workingTime": "10" },
+                { "text": "Monter la cr\u{E8}me d'amande.", "workingTime": "10" },
+                { "text": "Garnir et disposer les poires.", "workingTime": "5" },
+                { "text": "Cuire \u{E0} 170 \u{B0}C.", "appliance": "Four exemple", "applianceTime": "35" },
+            ],
+        },
+    })
+}
+
+/// CPT-16.17 AC3: a recipe written whole says its components, the new articles among them, its
+/// steps, and the full cost it would have, at least a figure, the articles without a price named;
+/// reading it writes nothing.
+#[tokio::test]
+async fn ac3_a_recipe_written_whole_says_its_components_its_steps_and_its_cost() {
+    let set = UndoOnSqlite::new().await;
+    let request = asked(&set, almond_tart_of_six()).await.expect("asked");
+    let entries = set.database.recorded().await.len();
+
+    let shown = read(&set, &request).await;
+
+    assert_eq!(shown.title, "Tarte amandine exemple");
+    assert_eq!(shown.tags, ["Tartes et flans", "8 parts"]);
+    let components = section_of(&shown, "Composants");
+    assert_eq!(components["meta"], "6, dont 2 nouveaux articles");
+    for new in ["Poire au sirop", "Amandes effil\u{E9}es"] {
+        let line = line_labelled(&components, new);
+        assert_eq!(line["detail"], "Nouvel article, sans offre", "{line}");
+        assert_eq!(line["warns"], true);
+    }
+    assert_eq!(
+        line_labelled(&components, "P\u{E2}te sucr\u{E9}e")["value"],
+        "250 g"
+    );
+    let steps = section_of(&shown, "\u{C9}tapes");
+    assert_eq!(steps["lines"].as_array().expect("the steps").len(), 4);
+    assert!(
+        steps["meta"]
+            .as_str()
+            .expect("a meta")
+            .starts_with("4, avec "),
+        "{steps}"
+    );
+    let cost = section_of(&shown, "Co\u{FB}t de revient");
+    assert_eq!(cost["meta"], "incomplet");
+    assert!(
+        cost["figure"]["value"]
+            .as_str()
+            .expect("a figure")
+            .starts_with("au moins "),
+        "{cost}"
+    );
+    assert_eq!(
+        cost["note"],
+        "Poire au sirop et amandes effil\u{E9}es n'ont pas de prix."
+    );
+    assert_eq!(shown.accept_shown.as_deref(), Some("Cr\u{E9}er la recette"));
+    assert_eq!(set.database.recorded().await.len(), entries);
+}
+
+/// CPT-16.17 AC4: a deletion whose object changed since says so and can only be refused.
+#[tokio::test]
+async fn ac4_a_request_whose_object_changed_since_can_only_be_refused() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let flour =
+        json!({ "articleId": article_id::FARINE, "quantity": { "value": "20", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&copy), arguments(flour))
+        .await
+        .expect("a component added to the copy");
+
+    let shown = read(&set, &request).await;
+
+    assert_eq!(shown.accept_shown, None);
+    let not_accepted = json_of(shown.not_accepted.expect("not accepted"));
+    assert_eq!(not_accepted["refused"]["kind"], "changed_since");
+    let said = not_accepted["said"].as_str().expect("a sentence");
+    assert!(
+        said.ends_with("La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."),
+        "{said}"
+    );
+}
+
+/// "Beurre doux", an article made for the test without an offer, in a recipe made for the test,
+/// `Sablé exemple`, ten pieces: the article.
+async fn butter_of_a_photo(set: &UndoOnSqlite) -> Uuid {
+    let ports = set.purchasing.ports().await;
+    let creation = json!({ "name": "Beurre doux", "type": "ingredient", "unit": "gram" });
+    let created = create_article_inner(&ports, arguments(creation)).await;
+    let butter = id_of(&created.expect("the article").id);
+    let creation = json!({
+        "name": "Sabl\u{E9} exemple",
+        "yield": { "value": "10", "unit": "piece" },
+        "yieldNoun": "pi\u{E8}ces",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let recipe = id_of(&created.expect("the recipe").id);
+    let component = json!({ "articleId": butter, "quantity": { "value": "100", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), recipe, arguments(component))
+        .await
+        .expect("the component");
+    butter
+}
+
+fn merge_of(merged: Uuid) -> Value {
+    json!({ "asks": "merge", "mergedArticleId": merged, "keptArticleId": article_id::BEURRE })
+}
+
+/// CPT-16.17 AC4: a merge says the offers it moves and the preferred offer as its preview says
+/// them, and the cost per unit of the recipe repointed before and after.
+#[tokio::test]
+async fn ac4_a_merge_says_what_its_preview_says_and_the_cost_of_the_recipe_repointed() {
+    let set = UndoOnSqlite::new().await;
+    let butter = butter_of_a_photo(&set).await;
+    let request = asked(&set, merge_of(butter)).await.expect("asked");
+
+    let shown = read(&set, &request).await;
+
+    let preview = {
+        let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+        let venue = set.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let asked = ArticleMergeAsked {
+            kept_article_id: article_id::BEURRE,
+            merged_article_id: butter,
+            preferred_offer_id: None,
+        };
+        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included)
+            .await
+            .expect("the preview")
+    };
+    assert_eq!(shown.title, "Beurre doux");
+    assert!(
+        shown
+            .subtitle
+            .starts_with("Fusion demand\u{E9}e par Assistant exemple"),
+        "{}",
+        shown.subtitle
+    );
+    let changes = section_of(&shown, "Ce que la fusion change");
+    assert_eq!(
+        line_labelled(&changes, "Devient")["value"],
+        "Beurre doux 82 %"
+    );
+    let repointed = line_labelled(&changes, "Recettes repoint\u{E9}es");
+    assert_eq!(repointed["value"], "1");
+    assert_eq!(repointed["detail"], "Sabl\u{E9} exemple");
+    for label in ["Offres reprises", "Offre retenue"] {
+        let previewed = preview
+            .changes
+            .iter()
+            .find(|change| change.label == label)
+            .expect("a change");
+        let line = line_labelled(&changes, label);
+        assert_eq!(line["value"], json!(previewed.value), "{label}");
+        assert_eq!(line["detail"], json!(previewed.detail), "{label}");
+    }
+    let cost = line_labelled(&section_of(&shown, "Co\u{FB}t"), "Sabl\u{E9} exemple");
+    assert!(
+        cost["before"]
+            .as_str()
+            .expect("before")
+            .starts_with("au moins "),
+        "{cost}"
+    );
+    // The recipe made for the test has no working time: its cost stays at least a figure.
+    assert_eq!(cost["value"], "au moins 0,09\u{A0}€");
+    assert_eq!(cost["detail"], "par pi\u{E8}ce");
+    assert_eq!(shown.accept_shown.as_deref(), Some("Fusionner"));
+    assert_eq!(shown.footnote, "Valid\u{E9}e, la fusion s'annule ici.");
+}
+
+/// CPT-16.17 AC5: the line of the deletion of the copy says its batch and the channels it is sold
+/// on before the time it was asked, and the line of the merge the recipes it repoints, as
+/// `Activite-demandes` writes them; the copy sold since on two channels says them.
+#[tokio::test]
+async fn ac5_the_lines_say_the_batch_the_channels_and_the_recipes_repointed() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let merge = asked(&set, merge_of(butter)).await.expect("asked");
+    // A recipe in pieces, which a channel sells, made for the test and sold after it was asked.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let sold = asked(&set, deletion_of("recipe", &tartlets))
+        .await
+        .expect("asked");
+
+    let before_the_sales = listed(&set, json!({})).await;
+    for channel in [channel_id::SALON_DE_THE, channel_id::COMMANDE] {
+        let sale = json!({
+            "product": { "kind": "recipe", "id": tartlets },
+            "price": "4,50",
+            "vatRate": "",
+            "packaging": [],
+        });
+        sell_product_inner(&set.venue.ports().await, channel, arguments(sale))
+            .await
+            .expect("the copy sold");
+    }
+    let after_the_sales = listed(&set, json!({})).await;
+
+    let line_of = |listed: &ShownRequests, id: &str| {
+        listed
+            .requests
+            .iter()
+            .find(|line| line.id == id)
+            .expect("the line")
+            .clone()
+    };
+    let line = line_of(&before_the_sales, &deletion);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "1,2 kg par fourn\u{E9}e, sur aucun canal. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let line = line_of(&before_the_sales, &sold);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "8 parts par fourn\u{E9}e, sur aucun canal. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let batch = "8 parts";
+    let line = line_of(&after_the_sales, &sold);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "{batch} par fourn\u{E9}e, vendue sur 2 canaux. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let line = line_of(&before_the_sales, &merge);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "dans Beurre doux 82 %, 1 recette repoint\u{E9}e. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+}
+
+/// CPT-16.17: a request decided says what was decided, never what it would change against today,
+/// and offers neither an acceptance nor a refusal: the six prices accepted, and a deletion refused.
+#[tokio::test]
+async fn a_request_decided_says_what_was_decided_without_its_figures() {
+    let set = UndoOnSqlite::new().await;
+    let prices = asked(&set, six_prices()).await.expect("asked");
+    let copy = with_a_copy(&set).await;
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &prices).await.expect("accepted");
+    refused(&set, &deletion).await.expect("refused");
+
+    let prices = json_of(read(&set, &prices).await);
+    let deletion = json_of(read(&set, &deletion).await);
+
+    assert_eq!(prices["state"], "accepted");
+    assert_eq!(prices["title"], "6 prix de Grossiste exemple");
+    assert_eq!(prices["sections"], json!([]));
+    assert_eq!(
+        prices["footnote"],
+        "Valid\u{E9}e : ce qu'elle a chang\u{E9} est dans le journal."
+    );
+    assert_eq!(prices["acceptShown"], Value::Null);
+    assert_eq!(prices["notAccepted"], Value::Null);
+    assert_eq!(deletion["state"], "refused");
+    assert_eq!(deletion["sections"], json!([]));
+    assert_eq!(deletion["footnote"], "Refus\u{E9}e : rien n'a chang\u{E9}.");
+    assert_eq!(deletion["acceptShown"], Value::Null);
+}
+
+/// CPT-16.17: the recipes a merge repoints are those that name the article merged now, the same
+/// for its line and its inspector: a recipe that takes the article after the asking is counted by
+/// both.
+#[tokio::test]
+async fn the_line_and_the_inspector_of_a_merge_count_the_same_recipes() {
+    let set = UndoOnSqlite::new().await;
+    let butter = butter_of_a_photo(&set).await;
+    let request = asked(&set, merge_of(butter)).await.expect("asked");
+    let creation = json!({
+        "name": "Galette exemple",
+        "yield": { "value": "6", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let galette = id_of(&created.expect("the recipe").id);
+    let component = json!({ "articleId": butter, "quantity": { "value": "50", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), galette, arguments(component))
+        .await
+        .expect("the component");
+
+    let line = listed(&set, json!({})).await.requests[0].clone();
+    let shown = read(&set, &request).await;
+
+    assert!(
+        line.detail_shown
+            .starts_with("dans Beurre doux 82 %, 2 recettes repoint\u{E9}es."),
+        "{}",
+        line.detail_shown
+    );
+    let changes = section_of(&shown, "Ce que la fusion change");
+    assert_eq!(
+        line_labelled(&changes, "Recettes repoint\u{E9}es")["value"],
+        "2"
+    );
+}
+
+/// CPT-16.17: a new article written on two lines is one new article, for the inspector and the
+/// line alike.
+#[tokio::test]
+async fn a_new_article_on_two_lines_is_counted_once() {
+    let set = UndoOnSqlite::new().await;
+    let line = |name: &str, grams: &str| json!({ "content": { "kind": "new_ingredient", "name": name, "unit": "gram" }, "quantity": { "value": grams, "unit": "gram" } });
+    let recipe = json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Compote exemple",
+            "yield": { "value": "1", "unit": "kilogram" },
+            "lines": [line("Poire au sirop", "300"), line("Poire au sirop", "200")],
+            "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+        },
+    });
+    let request = asked(&set, recipe).await.expect("asked");
+
+    let shown = read(&set, &request).await;
+    let listed = listed(&set, json!({})).await;
+
+    assert_eq!(
+        section_of(&shown, "Composants")["meta"],
+        "2, dont 1 nouvel article"
+    );
+    assert!(
+        listed.requests[0]
+            .detail_shown
+            .starts_with("2 composants dont 1 nouvel article, 1 \u{E9}tape."),
+        "{}",
+        listed.requests[0].detail_shown
+    );
+}
+
+/// CPT-16.17: the line and the inspector of a recipe written whole count the articles its draft
+/// would create, by the draft's own key: two names that differ by an accent are two articles, and
+/// a name that an article created since bears is none.
+#[tokio::test]
+async fn the_line_and_the_inspector_count_the_articles_the_draft_would_create() {
+    let set = UndoOnSqlite::new().await;
+    let line = |name: &str| json!({ "content": { "kind": "new_ingredient", "name": name, "unit": "gram" }, "quantity": { "value": "100", "unit": "gram" } });
+    let recipe = json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Compote exemple",
+            "yield": { "value": "1", "unit": "kilogram" },
+            "lines": [line("Cr\u{E8}me exemple"), line("Creme exemple"), line("Poire exemple")],
+            "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+        },
+    });
+    let request = asked(&set, recipe).await.expect("asked");
+    let creation = json!({ "name": "Poire exemple", "type": "ingredient", "unit": "gram" });
+    create_article_inner(&set.purchasing.ports().await, arguments(creation))
+        .await
+        .expect("the article created since");
+
+    let shown = read(&set, &request).await;
+    let listed = listed(&set, json!({})).await;
+
+    assert_eq!(
+        section_of(&shown, "Composants")["meta"],
+        "3, dont 2 nouveaux articles"
+    );
+    assert!(
+        listed.requests[0]
+            .detail_shown
+            .starts_with("3 composants dont 2 nouveaux articles, 1 \u{E9}tape."),
+        "{}",
+        listed.requests[0].detail_shown
+    );
+}
+
+/// CPT-16.17: a request decided says none of the figures of today, even beside a request waiting
+/// on the same object, which says them: two deletions of a copy and two merges of an article, one
+/// of each refused.
+#[tokio::test]
+async fn a_line_decided_beside_one_waiting_on_the_same_object_says_no_figure() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let refused_deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let waiting_deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let refused_merge = asked(&set, merge_of(butter)).await.expect("asked");
+    let waiting_merge = asked(&set, merge_of(butter)).await.expect("asked");
+    refused(&set, &refused_deletion).await.expect("refused");
+    refused(&set, &refused_merge).await.expect("refused");
+
+    let listed = listed(&set, json!({ "states": ["waiting", "refused"] })).await;
+
+    let detail = |id: &str| {
+        listed
+            .requests
+            .iter()
+            .find(|line| line.id == id)
+            .expect("the line")
+            .detail_shown
+            .clone()
+    };
+    assert!(detail(&waiting_deletion).starts_with("1,2 kg par fourn\u{E9}e"));
+    assert!(
+        !detail(&refused_deletion).contains("par fourn\u{E9}e"),
+        "{}",
+        detail(&refused_deletion)
+    );
+    assert!(detail(&waiting_merge).starts_with("dans Beurre doux 82 %, 1 recette repoint\u{E9}e."));
+    assert!(
+        detail(&refused_merge).starts_with("dans Beurre doux 82 %. "),
+        "{}",
+        detail(&refused_merge)
+    );
 }

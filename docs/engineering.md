@@ -137,7 +137,9 @@ The operations and commands of the undo of a write are in `src-tauri/src/command
 (`read_listed_write`), asks `whether_it_undoes` (the undo run in a write unit that ends in `Undo`,
 so that its answer is the one `undo_write` would give, each context's refusal included), then
 says what comes back: a write of prices through Purchasing's `read_prices_undone` (the prices of
-each offer now and after the undo, a correction's offer read from its price as it is now) and the
+each offer now and after the undo, a correction's offer read from its price as it is now, as an
+`OfferPricesNowAndAfter`, which `read_prices_added` answers too for prices asked on a day,
+CPT-16.17) and the
 costs at those prices, a choice of preferred offer through the cost of the offer made preferred
 again, else the recipes the write reaches, named without a figure; an offer left without a unit
 price names its recipes without a figure too. `undo_write` undoes it, a refusal answered
@@ -223,10 +225,19 @@ commands are `list_requests` (the requests of the states asked, the waiting ones
 latest first, each with its sentences, `verbShown`, `objectShown` and `detailShown`, and the count
 `countShown`, "3 demandes à valider"), `accept_request` and `refuse_request`, for the person;
 `ask_request_inner`, which the tools of the connector call (CPT-16.3, CPT-16.12, CPT-15.14), has
-no command and no binding. `list_requests` asks as many statements whatever the number of
-requests (`tests/requests_read_statements.rs`): the writes of every asking in one read
-(`WriteReading::writes_of_the_ids`, `read_listed_writes`) named in one pass of
-`names_at_their_entries`, and the articles of every offer of prices in two. The sidebar counts the
+no command and no binding. `read_request` (CPT-16.17, `src/commands/request_reading.rs`) answers
+a request as its inspector shows it (`ShownRequestToDecide`): for a request waiting, what it would
+change, every figure the core's and nothing kept (what a deletion takes with it, the prices of a
+supplier before and after on their day with the recipes whose cost changes, a recipe written whole
+with its full cost, a merge as `preview_article_merge` says it), and whether it would be accepted
+now, read by `whether_it_accepts` (`notAccepted`, else `acceptShown`); for a request decided, what
+was decided alone. `list_requests` takes the ports of the full costs (`FullCostsPorts`) and asks
+as many statements whatever the number of requests (`tests/requests_read_statements.rs`): the
+writes of every asking in one read (`WriteReading::writes_of_the_ids`, `read_listed_writes`)
+named in one pass of `names_at_their_entries`, the articles of every offer of prices in two, and
+the figures of the lines of the requests waiting (CPT-16.17): the recipes with their components
+once, the channels with their sales once, and the articles once, which a recipe written whole
+does not create again. The sidebar counts the
 requests waiting beside Activité (`read_sidebar`, `activity.requestsShown`). The journal tells a
 change of a request by a verb the core writes (`ShownJournalChange.verbShown`, `null` for any other
 change) and the member `request` of `JournalSaid`; an asking is never a line of the day (a request
@@ -2080,7 +2091,7 @@ application and the journeys' shell, `Purchasing::on(.., the assistant)` for the
 actor the application writes. A read whose answer must be one snapshot of several stores (a
 refusal that depends on it, as the uses of an article) is a reading port of its context,
 implemented by the app crate in one `SqliteReadUnit`, a deferred `BEGIN` that never takes the
-write lock and always rolls back, never in a write unit ending in `Undo`. Two stated exceptions:
+write lock and always rolls back, never in a write unit ending in `Undo`. Three stated exceptions:
 `whether_it_undoes` (CPT-16.9) reads whether a write undoes by undoing it in a `SqliteWriteUnit`
 that ends in `Undo`, because only the undo itself answers exactly what `undo_write` would, each
 context's refusal by its own rules included, and no reading port repeats those rules. Its cost:
@@ -2088,7 +2099,9 @@ the dry run begins `BEGIN IMMEDIATE` and holds the write lock while it runs, and
 write runs, it waits the busy timeout (`BUSY_TIMEOUT`, 5 s) and then fails as a database error,
 which `read_write_to_undo` answers as `database` and the sheet shows as a read that failed, to try
 again. The asking of a request (`ask_request`, CPT-16.2) checks it the same way, its operation run
-in a unit that ends in `Undo`, for the same reason and at the same cost; a list read store by
+in a unit that ends in `Undo`, for the same reason and at the same cost, and so does the read of
+a request before its decision (`read_request`, CPT-16.17), which asks `whether_it_accepts`, its
+acceptance run in a unit that ends in `Undo`; a list read store by
 store through the pool (the articles, the offers of an article, the prices of an offer) may
 see a write between its reads and is right again at the next read. What the types of the
 bindings refuse (an unknown key, a `null` where none is taken, a missing argument, an identifier

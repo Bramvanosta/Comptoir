@@ -12,6 +12,7 @@ use comptoir_journal::{
 };
 use comptoir_kernel::{Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
+use comptoir_recipes::RecipeReading;
 use comptoir_requests::{
     AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
     DecideRequestRequest, JournalObject, Request, RequestId, RequestOutcome, RequestReading,
@@ -25,6 +26,7 @@ use super::articles::failed;
 use super::input::{typed_amount, typed_date};
 use super::journal::actor_of;
 use super::journal_said::{names_shown, others_shown};
+use super::request_reading::{FiguresOfTheLines, figures_of_the_lines};
 use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
 use super::undo::changed_since_said;
 use crate::contract::{
@@ -33,6 +35,7 @@ use crate::contract::{
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
+use crate::profitability::{FullCostsPorts, VenueReadings};
 
 /// Asks a request for the assistant of the ports: what it asks read as the tools send it, its
 /// operation checked by its own rules in a unit that keeps nothing, then the request kept waiting.
@@ -150,11 +153,13 @@ pub(super) fn not_decided(
 /// asked first, each said as its line says it from the entry of its asking, and the count of the
 /// requests waiting, written as the toolbar says it. As many reads whatever the number of
 /// requests: the requests, the waiting ones when other states are asked, the writes of every
-/// asking with their names (one read, then one per level of names), and the articles of every
-/// offer the prices name (two).
-pub async fn list_requests_inner<R, J>(
+/// asking with their names (one read, then one per level of names), the articles of every
+/// offer the prices name (two), and the figures of the lines (CPT-16.17): the recipes with their
+/// components once, the channels with their sales once.
+pub async fn list_requests_inner<R, J, P, RR, I, A, V, E>(
     requests: &R,
     journal: &JournalPorts<'_, J>,
+    costs: &FullCostsPorts<'_, P, RR, I, A, V, E>,
     query: RequestQuery,
 ) -> Result<ShownRequests, ErrorDto>
 where
@@ -162,6 +167,10 @@ where
     R::Error: Display,
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
     <J as ChangeJournalReading>::Error: Display,
+    P: comptoir_purchasing::ArticleReading<Error = E>,
+    RR: RecipeReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
 {
     let states: Vec<RequestStateKind> = query.states.iter().map(|state| kind_of(*state)).collect();
     let listed = list_requests(requests, &states)
@@ -210,10 +219,19 @@ where
         .cloned()
         .zip(articles_of_offers(journal, &offers).await?)
         .collect();
+    let of_the_lines: Vec<&Request> = listed.iter().collect();
+    let figures = figures_of_the_lines(costs, &of_the_lines).await?;
     let shown = told
         .into_iter()
         .map(|(request, asking, of_the_asking)| {
-            request_shown(journal, request, asking, &of_the_asking, &articles)
+            request_shown(
+                journal,
+                request,
+                asking,
+                &of_the_asking,
+                &articles,
+                &figures,
+            )
         })
         .collect();
     Ok(ShownRequests {
@@ -244,7 +262,7 @@ pub fn requests_to_validate_said(count: usize) -> String {
 }
 
 /// What the entry of an asking says is asked.
-fn told_of(asking: &ListedChange) -> AskedTold {
+pub(super) fn told_of(asking: &ListedChange) -> AskedTold {
     AskedTold::of(|field| {
         asking
             .entry
@@ -263,6 +281,7 @@ fn request_shown<J>(
     asking: ListedChange,
     told: &AskedTold,
     articles: &HashMap<String, String>,
+    figures: &FiguresOfTheLines,
 ) -> ShownRequest {
     let ListedChange {
         actor,
@@ -271,7 +290,14 @@ fn request_shown<J>(
         ..
     } = asking;
     let said = request_said(told, &object_names);
-    let held = held_said(journal.station_time, request, told, &object_names, articles);
+    let held = held_said(
+        journal.station_time,
+        request,
+        told,
+        &object_names,
+        articles,
+        figures,
+    );
     let asked_when = when_said(journal.station_time, request.asked_at);
     let asked = format!("Demand\u{E9} {asked_when}.");
     ShownRequest {
@@ -472,7 +498,11 @@ fn held_said(
     told: &AskedTold,
     names: &[ObjectName],
     articles_of_the_offers: &HashMap<String, String>,
+    figures: &FiguresOfTheLines,
 ) -> Option<String> {
+    if let Some(said) = figures.of_a_deletion(request) {
+        return Some(said);
+    }
     match &request.asks {
         Asked::Deletion { object } => {
             let mut others: Vec<(String, u64)> = Vec::new();
@@ -506,11 +536,8 @@ fn held_said(
             let counted = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
             let of = |field: &str| recipe.get(field).and_then(Value::as_array);
             let lines = of("lines").map_or(&[][..], Vec::as_slice);
-            let new = lines.iter().filter(|line| {
-                line.pointer("/content/kind").and_then(Value::as_str) == Some(NEW_INGREDIENT)
-            });
             let components = counted(lines.len());
-            let articles = counted(new.count());
+            let articles = counted(figures.new_articles(request).unwrap_or_default());
             let steps = counted(of("steps").map_or(0, Vec::len));
             let mut held = shown_count(components, "composant", "composants");
             if articles > 0 {
@@ -527,7 +554,15 @@ fn held_said(
                 .get(1)
                 .and_then(|named| named.name.clone())
                 .unwrap_or_else(|| "sans nom".to_string());
-            Some(format!("dans {kept}."))
+            Some(match figures.recipes_repointed(request) {
+                None | Some(0) => format!("dans {kept}."),
+                Some(count) => {
+                    let count = u64::try_from(count).unwrap_or(u64::MAX);
+                    let repointed =
+                        shown_count(count, "recette repoint\u{E9}e", "recettes repoint\u{E9}es");
+                    format!("dans {kept}, {repointed}.")
+                }
+            })
         }
     }
 }
@@ -540,10 +575,6 @@ fn in_lower_case_first(name: &str) -> String {
         None => String::new(),
     }
 }
-
-/// The kind of a line of a recipe written whole that creates its article, as `DraftLineKept`
-/// writes it.
-const NEW_INGREDIENT: &str = "new_ingredient";
 
 /// How many names a list of names says before it counts the others.
 const NAMED_BEFORE_THE_OTHERS: usize = 3;
@@ -635,7 +666,7 @@ where
 }
 
 /// What a request that a later change made stale says after the change.
-const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
+pub(super) const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
 
 /// Accepts the waiting request that has the identifier, for the person of the ports: its operation
 /// runs through the use case of its context, in the same unit as the request accepted, so that
@@ -703,7 +734,10 @@ pub mod tauri_commands {
 
     use crate::contract::{ErrorDto, RequestQuery, ShownRequests};
     use crate::journal::Journal;
+    use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
+    use crate::recipes::Recipes;
+    use crate::venue::VenueSettings;
 
     /// The requests of the states asked, the waiting ones when none is, the latest asked first,
     /// each as its line says it, and the count of those waiting.
@@ -712,11 +746,15 @@ pub mod tauri_commands {
     pub async fn list_requests(
         journal: State<'_, Journal>,
         purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
         query: RequestQuery,
     ) -> Result<ShownRequests, ErrorDto> {
         let journal = journal.ports().await?;
-        let purchasing = purchasing.ports().await;
-        super::list_requests_inner(purchasing.unit, &journal, query).await
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        super::list_requests_inner(purchasing.unit, &journal, &costs, query).await
     }
 
     /// Accepts a waiting request: its operation and the request accepted, in one unit.

@@ -274,6 +274,11 @@ export const commands = {
 	acceptRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("accept_request", { id }, options)),
 	/**  Refuses a waiting request: nothing changes but its state. */
 	refuseRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("refuse_request", { id }, options)),
+	/**
+	 *  A request as its inspector shows it: what it would change, and whether it can still be
+	 *  accepted, else why it can only be refused. Nothing is kept.
+	 */
+	readRequest: (id: string, options?: InvokeOptions) => typedError<ShownRequestToDecide, ErrorDto>(__TAURI_INVOKE("read_request", { id }, options)),
 	/**  The settings of the assistant: `read_assistant_settings_inner` on the Keychain. */
 	readAssistantSettings: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("read_assistant_settings", undefined, options)),
 	/**  Saves the key typed: `save_assistant_key_inner` on the Keychain and Anthropic's API. */
@@ -2790,6 +2795,37 @@ export type ReportDayChoice = {
 /**  What a request asks, by its kind. */
 export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge";
 
+/**  A figure of a section, its value and its unit apart: `au moins 0,92 €` and `par pièce`. */
+export type RequestFigure = {
+	value: string,
+	unit: string,
+};
+
+/**
+ *  A line of a section: its label (`Composants`, `Sucre semoule`), its detail (`sac de 10 kg`,
+ *  `Nouvel article, sans offre`), its value before (`1,35 € / kg`) and its value (`1,41 € / kg`,
+ *  `4`, `aucune recette`), the icon of what it names, and whether it calls for attention, as a new
+ *  article without an offer does.
+ */
+export type RequestLine = {
+	label: string,
+	detail: string | null,
+	before: string | null,
+	value: string | null,
+	icon: string | null,
+	warns: boolean,
+};
+
+/**
+ *  Why a request can only be refused now, as its inspector says it (`Pâte sucrée (copie) a changé
+ *  depuis, à 15:42. La demande ne peut plus qu'être refusée.`), with the refusal its acceptance
+ *  would answer.
+ */
+export type RequestNotAccepted = {
+	said: string,
+	refused: ErrorDto,
+};
+
 /**
  *  Why a request is not accepted or refused, as the screen says it, written by the core: `Cette
  *  demande a déjà été validée ou refusée.`, `Pâte sucrée (copie) a changé depuis, à 15:42. La
@@ -2802,6 +2838,19 @@ export type RequestNotDecided = {
 /**  The requests a list asks: those of the states given, the waiting ones when it gives none. */
 export type RequestQuery = {
 	states?: RequestStateShown[],
+};
+
+/**
+ *  A section of the inspector of a request: its title (`Ce qui part avec elle`, `Les prix`,
+ *  `Composants`), its meta (`6, dont 2 nouveaux articles`), its lines, its figure (`au moins
+ *  0,92 €` `par pièce`) and the sentence under it, each when it has one.
+ */
+export type RequestSection = {
+	title: string,
+	meta: string | null,
+	lines: RequestLine[],
+	figure: RequestFigure | null,
+	note: string | null,
 };
 
 /**  Where a request is: waiting for the person, accepted or refused. */
@@ -3695,6 +3744,28 @@ export type ShownRequest = {
 	detailShown: string,
 	time: string,
 	askedAt: string,
+};
+
+/**
+ *  A request as its inspector shows it before it is accepted or refused (CPT-16.17), every word
+ *  and figure written by the core: its title (`Pâte sucrée (copie)`, `6 prix de Grossiste
+ *  exemple`) and its subtitle (`Suppression demandée par Assistant exemple à 15:40`), its tags
+ *  (`Tartes et flans`, `8 parts`), what it would change in sections, the sentence under them
+ *  (`Validée, la suppression s'annule ici.`), the words of its button of acceptance (`Supprimer`,
+ *  `Valider les 6 prix`), none when it can only be refused, and then why (`notAccepted`).
+ */
+export type ShownRequestToDecide = {
+	id: string,
+	state: RequestStateShown,
+	asks: RequestAsks,
+	actor: JournalActor,
+	title: string,
+	subtitle: string,
+	tags: string[],
+	sections: RequestSection[],
+	footnote: string,
+	acceptShown: string | null,
+	notAccepted: RequestNotAccepted | null,
 };
 
 /**

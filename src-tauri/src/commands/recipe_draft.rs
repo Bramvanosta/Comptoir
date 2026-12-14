@@ -350,6 +350,15 @@ fn said_under(read: Option<&str>, appliance: Option<&DraftAppliance>) -> Option<
 
 /// A text with its first letter changed: small inside a sentence (`batteur mélangeur`), or a
 /// capital at its start (`Au batteur mélangeur`).
+/// The key a draft gives the name of a new article, as `Name` folds it: two lines whose names
+/// fold the same make one new article, and a name that folds as an article kept makes none. None
+/// for a name `Name` refuses. The line of a request counts its new articles by it too (CPT-16.17).
+pub(super) fn key_of_a_new_article(name: &str) -> Option<String> {
+    comptoir_kernel::Name::parse(name, "")
+        .ok()
+        .map(|name| name.folded().to_string())
+}
+
 pub(super) fn with_its_first_letter<C: Iterator<Item = char>>(
     text: &str,
     changed: fn(char) -> C,
@@ -378,7 +387,7 @@ pub struct DraftCreationPorts<'a, U, I> {
 
 /// A new ingredient of the draft, defined before the unit, and the lines it is the article of.
 pub(super) struct NewArticle {
-    article: purchasing::Article,
+    pub(super) article: purchasing::Article,
     first_line: usize,
 }
 
@@ -607,7 +616,7 @@ where
                     icon: None,
                 })
                 .map_err(|refusal| name_refused(&field, name, &refusal.message))?;
-                let folded = article.name().folded().to_string();
+                let folded = key_of_a_new_article(name).unwrap_or_default();
                 let id = match existing.get(&folded) {
                     Some(id) => *id,
                     None => match new_articles

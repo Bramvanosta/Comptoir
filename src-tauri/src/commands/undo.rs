@@ -21,7 +21,7 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, ArticleReading, LastPriceChangePorts, OFFER_OBJECT_KIND,
-    OfferPricesUndone, OfferReading, PURCHASE_PRICE_OBJECT_KIND, PurchasePriceReading,
+    OfferPricesNowAndAfter, OfferReading, PURCHASE_PRICE_OBJECT_KIND, PurchasePriceReading,
     read_prices_undone,
 };
 use comptoir_recipes::{
@@ -407,7 +407,7 @@ fn preferred_again(entries: &[ListedEntry]) -> Option<(Uuid, bool)> {
 /// for it, the current price before and after the write.
 fn price_said(
     entry: &ChangeEntry,
-    offer: &OfferPricesUndone,
+    offer: &OfferPricesNowAndAfter,
     today: &comptoir_kernel::CalendarDay,
 ) -> (String, ShownValueOfAWrite) {
     let now = offer.now_on(today);

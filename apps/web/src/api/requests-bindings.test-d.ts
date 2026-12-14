@@ -8,11 +8,16 @@ import type {
   PriceOfTheListReason,
   PriceOfTheListRefused,
   RequestAsks,
+  RequestFigure,
+  RequestLine,
+  RequestNotAccepted,
   RequestNotDecided,
+  RequestSection,
   RequestQuery,
   RequestStateShown,
   ShownJournalChange,
   ShownRequest,
+  ShownRequestToDecide,
   ShownRequests,
   Sidebar,
 } from "./bindings.ts";
@@ -86,5 +91,36 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<ActivityInTheSidebar["requestsShown"]>().toEqualTypeOf<string>();
     expectTypeOf<Extract<JournalSaid, "request">>().toEqualTypeOf<"request">();
     expectTypeOf<ShownJournalChange["verbShown"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-16.17 AC1 to AC3: a request is read by its identifier as its inspector shows it", () => {
+    expectTypeOf<Parameters<typeof commands.readRequest>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.readRequest>>().toEqualTypeOf<ShownRequestToDecide>();
+    expectTypeOf<Failure<typeof commands.readRequest>>().toEqualTypeOf<ErrorDto>();
+    expectTypeOf<ShownRequestToDecide["asks"]>().toEqualTypeOf<RequestAsks>();
+    expectTypeOf<ShownRequestToDecide["title"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequestToDecide["subtitle"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequestToDecide["tags"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<ShownRequestToDecide["sections"][number]>().toEqualTypeOf<RequestSection>();
+    expectTypeOf<ShownRequestToDecide["footnote"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequestToDecide["acceptShown"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-16.17 AC1 to AC3: each section has its lines, a price its value before and after", () => {
+    expectTypeOf<RequestSection["title"]>().toEqualTypeOf<string>();
+    expectTypeOf<RequestSection["meta"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<RequestSection["lines"][number]>().toEqualTypeOf<RequestLine>();
+    expectTypeOf<RequestSection["figure"]>().toEqualTypeOf<RequestFigure | null>();
+    expectTypeOf<RequestSection["note"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<RequestLine["before"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<RequestLine["value"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<RequestLine["warns"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<RequestFigure["value"]>().toEqualTypeOf<string>();
+  });
+
+  it("CPT-16.17 AC4: a request that can only be refused says why, with its typed refusal", () => {
+    expectTypeOf<ShownRequestToDecide["notAccepted"]>().toEqualTypeOf<RequestNotAccepted | null>();
+    expectTypeOf<RequestNotAccepted["said"]>().toEqualTypeOf<string>();
+    expectTypeOf<RequestNotAccepted["refused"]>().toEqualTypeOf<ErrorDto>();
   });
 });

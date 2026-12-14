@@ -34,6 +34,7 @@ mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod request_reading;
 mod requested;
 mod requests;
 mod sales;
@@ -151,6 +152,7 @@ pub use recipes::{
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
+pub use request_reading::read_request_inner;
 pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
 pub use requests::{
     accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
@@ -309,6 +311,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             requests::tauri_commands::list_requests,
             requests::tauri_commands::accept_request,
             requests::tauri_commands::refuse_request,
+            request_reading::tauri_commands::read_request,
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,

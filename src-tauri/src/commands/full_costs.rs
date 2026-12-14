@@ -717,6 +717,105 @@ where
     })
 }
 
+/// The full cost a recipe not kept yet would have today at the venue, with labour or without it,
+/// as its panel would show it (CPT-16.17, a recipe written whole asked by a request): the recipe
+/// and its new articles, which have no offer, costed with the recipes it holds and the articles
+/// kept, nothing written. Gives the full cost as the domain computes it and as it is shown; none
+/// when the domain cannot compute it, a fault of the stores below the recipe, which a request
+/// never causes.
+pub(super) async fn full_cost_of_a_recipe_to_be<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    recipe: profitability::RecipeToCost,
+    new_articles: Vec<profitability::ArticleToCost>,
+    labour: Labour,
+) -> Result<Option<(FullCost, ShownFullCost)>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let id = recipe.id;
+    let recipes = WithARecipeToBe {
+        kept: ports.costs.recipes_to_cost(),
+        recipe,
+    };
+    let articles = WithArticlesToBe {
+        kept: ports.costs.articles_to_cost(),
+        articles: new_articles,
+    };
+    let read = match read_full_cost(full_cost_ports!(ports, &recipes, &articles), id).await {
+        Ok(read) => read,
+        Err(CostReadFailure::Fault(_)) => return Ok(None),
+        Err(reading) => return Err(failure(reading)),
+    };
+    let cost = read.map_err(|refusal| ErrorDto::database(refusal.message))?;
+    let shown = shown_full_cost(&cost, labour);
+    Ok(Some((cost, shown)))
+}
+
+/// The recipes to cost, with a recipe not kept yet beside them.
+struct WithARecipeToBe<K> {
+    kept: K,
+    recipe: profitability::RecipeToCost,
+}
+
+impl<K: profitability::RecipesToCost> profitability::RecipesToCost for WithARecipeToBe<K> {
+    type Error = K::Error;
+
+    async fn every_recipe_to_cost(&self) -> Result<Vec<profitability::RecipeToCost>, Self::Error> {
+        let mut every = self.kept.every_recipe_to_cost().await?;
+        every.push(self.recipe.clone());
+        Ok(every)
+    }
+
+    async fn recipe_to_cost_with_every_recipe_below(
+        &self,
+        id: RecipeId,
+    ) -> Result<Option<Vec<profitability::RecipeToCost>>, Self::Error> {
+        if id != self.recipe.id {
+            return self.kept.recipe_to_cost_with_every_recipe_below(id).await;
+        }
+        // The recipe to be and the recipes it holds, to any depth, each once: a fault of a recipe
+        // it does not hold never reaches its cost.
+        let mut below = vec![self.recipe.clone()];
+        for component in &self.recipe.components {
+            let profitability::ComponentToCost::Recipe(nested) = component else {
+                continue;
+            };
+            let held = self
+                .kept
+                .recipe_to_cost_with_every_recipe_below(nested.recipe_id);
+            for recipe in held.await?.unwrap_or_default() {
+                if !below.iter().any(|kept| kept.id == recipe.id) {
+                    below.push(recipe);
+                }
+            }
+        }
+        Ok(Some(below))
+    }
+}
+
+/// The articles to cost, with articles not kept yet beside them.
+struct WithArticlesToBe<K> {
+    kept: K,
+    articles: Vec<profitability::ArticleToCost>,
+}
+
+impl<K: profitability::ArticlesToCost> profitability::ArticlesToCost for WithArticlesToBe<K> {
+    type Error = K::Error;
+
+    async fn every_article_to_cost(
+        &self,
+    ) -> Result<Vec<profitability::ArticleToCost>, Self::Error> {
+        let mut every = self.kept.every_article_to_cost().await?;
+        every.extend(self.articles.iter().cloned());
+        Ok(every)
+    }
+}
+
 /// The exact values of a full cost with labour or without it: its batch, its reference quantity
 /// and its four parts, in euros.
 fn exact_full_cost(cost: &FullCost, labour: Labour) -> ExactFullCost {
@@ -1629,5 +1728,82 @@ pub mod tauri_commands {
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         super::list_recipe_tiles_on_channel_inner(&ports, channel_id, labour).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use comptoir_kernel::{Quantity, Ratio, Unit};
+    use comptoir_profitability::{
+        ComponentToCost, NestedRecipeToCost, RecipeToCost, RecipesToCost,
+    };
+    use uuid::Uuid;
+
+    use super::{RecipeId, WithARecipeToBe};
+
+    fn recipe(number: u128, components: Vec<ComponentToCost>) -> RecipeToCost {
+        RecipeToCost {
+            id: Uuid::from_u128(number).into(),
+            name: format!("Recette exemple {number}"),
+            r#yield: Quantity::of(Ratio::parse("1").expect("a ratio"), Unit::Kilogram),
+            components,
+            steps: Vec::new(),
+        }
+    }
+
+    fn holding(number: u128) -> ComponentToCost {
+        ComponentToCost::Recipe(NestedRecipeToCost {
+            id: Uuid::from_u128(1000 + number).into(),
+            recipe_id: Uuid::from_u128(number).into(),
+            quantity: Quantity::of(Ratio::parse("1").expect("a ratio"), Unit::Kilogram),
+            on_demand: false,
+        })
+    }
+
+    /// The recipes kept: 2 holds 3, and 4, which nothing holds, is answered with a recipe it
+    /// names that no store has, a fault of the stores.
+    struct Kept;
+
+    impl RecipesToCost for Kept {
+        type Error = String;
+
+        async fn every_recipe_to_cost(&self) -> Result<Vec<RecipeToCost>, String> {
+            Ok(vec![
+                recipe(2, vec![holding(3)]),
+                recipe(3, Vec::new()),
+                recipe(4, vec![holding(99)]),
+            ])
+        }
+
+        async fn recipe_to_cost_with_every_recipe_below(
+            &self,
+            id: RecipeId,
+        ) -> Result<Option<Vec<RecipeToCost>>, String> {
+            Ok((id == Uuid::from_u128(2).into())
+                .then(|| vec![recipe(2, vec![holding(3)]), recipe(3, Vec::new())]))
+        }
+    }
+
+    /// CPT-16.17: the recipe to be is costed with the recipes it holds alone, so that a fault of a
+    /// recipe it does not hold never reaches its cost.
+    #[tokio::test]
+    async fn a_recipe_to_be_is_costed_with_the_recipes_it_holds_alone() {
+        let to_be = WithARecipeToBe {
+            kept: Kept,
+            recipe: recipe(1, vec![holding(2)]),
+        };
+
+        let below = to_be
+            .recipe_to_cost_with_every_recipe_below(Uuid::from_u128(1).into())
+            .await
+            .expect("the read")
+            .expect("the recipe to be");
+
+        let ids: Vec<Uuid> = below.iter().map(|recipe| Uuid::from(recipe.id)).collect();
+        assert_eq!(
+            ids,
+            [1, 2, 3].map(Uuid::from_u128),
+            "the recipe to be, then what it holds"
+        );
     }
 }

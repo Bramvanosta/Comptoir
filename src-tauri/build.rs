@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "list_requests",
     "accept_request",
     "refuse_request",
+    "read_request",
     "list_offers_of_article",
     "add_offer",
     "choose_preferred_offer",
