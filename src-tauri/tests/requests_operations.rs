@@ -637,3 +637,48 @@ async fn a_recipe_written_whole_accepted_is_created_with_its_new_articles() {
     );
 }
 
+/// A page asked after a mark says as many changes added as it shows: an asking, which is no line
+/// of the day, is not counted.
+#[tokio::test]
+async fn a_next_page_counts_the_changes_it_shows_not_the_askings_it_leaves_out() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let ports = set.purchasing.ports().await;
+    for made in 0..50 {
+        let article = json!({ "name": format!("Article exemple {made}"), "type": "ingredient", "unit": "gram" });
+        create_article_inner(&ports, arguments(article))
+            .await
+            .expect("the article");
+    }
+    let journal = set.journal.ports().await.expect("the journal");
+    let first = list_shown_changes_inner(&journal, arguments(json!({})))
+        .await
+        .expect("the first page");
+    let next = first.next.expect("a mark");
+
+    let second = list_shown_changes_inner(&journal, arguments(json!({ "after": next })))
+        .await
+        .expect("the second page");
+
+    let shown: usize = second.days.iter().map(|day| day.changes.len()).sum();
+    assert!(shown > 0);
+    let plural = if shown == 1 {
+        "modification"
+    } else {
+        "modifications"
+    };
+    assert_eq!(
+        second.added_shown,
+        Some(format!("{shown} {plural} de plus."))
+    );
+    assert!(
+        second
+            .days
+            .iter()
+            .flat_map(|day| &day.changes)
+            .all(|change| json_of(change)["said"] != "request")
+    );
+}

@@ -156,14 +156,7 @@ where
     let page = page_of(ports, request).await?;
     let undone = undone_of(ports, &page).await?;
     let requests = RequestsOfAPage::of(ports, &page.changes).await?;
-    let count = page.changes.len();
-    let added_shown = (is_a_next_page && count > 0).then(|| {
-        let count = u64::try_from(count).expect("a page holds fifty changes at most");
-        format!(
-            "{} de plus.",
-            shown_count(count, "modification", "modifications")
-        )
-    });
+    let mut shown_changes: u64 = 0;
     let mut days: Vec<(CalendarDay, ShownJournalDay)> = Vec::new();
     for listed in page.changes {
         let day = listed.at_the_station.day;
@@ -172,6 +165,7 @@ where
             continue;
         }
         let change = shown_change_of(listed, ports.station, &ports.assistant_names, &undone, line);
+        shown_changes += 1;
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -187,6 +181,13 @@ where
             }
         }
     }
+    // What the page adds is what it shows: a line folded into its request is not counted.
+    let added_shown = (is_a_next_page && shown_changes > 0).then(|| {
+        format!(
+            "{} de plus.",
+            shown_count(shown_changes, "modification", "modifications")
+        )
+    });
     Ok(ShownJournalPage {
         days: days.into_iter().map(|(_, shown)| shown).collect(),
         next: page.next.map(|next| next.to_string()),
