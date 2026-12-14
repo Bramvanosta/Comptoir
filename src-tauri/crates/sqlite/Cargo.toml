@@ -23,6 +23,9 @@ comptoir-assistant = { workspace = true }
 # Profitability: the ports of its venue, its fixed charges, the settings of its work, its
 # appliances, the price of the kWh, the channels and the sales, which this crate implements.
 comptoir-profitability = { workspace = true }
+# The requests to validate: the ports of their store and of what they read of the journal, which
+# this crate implements.
+comptoir-requests = { workspace = true }
 # The icon an article kept before its column is given: the one its name suggests.
 comptoir-icons = { workspace = true }
 # The time of an entry, written in RFC 3339.
@@ -60,5 +63,7 @@ comptoir-recipes = { workspace = true, features = ["test-support"] }
 # the price of the kWh, the channels and the sales, and their builders.
 comptoir-profitability = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+# The contract suite of the requests, and their builder.
+comptoir-requests = { workspace = true, features = ["test-support"] }
 # The time at the station a test fixes, for a page of the journal.
 comptoir-kernel = { workspace = true, features = ["test-support"] }

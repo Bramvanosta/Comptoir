@@ -458,6 +458,50 @@ async fn cpt_16_6_ac5_the_file_holds_each_entry_with_its_write_and_what_it_undoe
     file.close().await.expect("the file closes");
 }
 
+/// CPT-16.10 AC4: the requests travel in the export, waiting, accepted and refused, each row of
+/// their table in the file as it is in the database.
+#[tokio::test]
+async fn cpt_16_10_ac4_the_file_holds_the_requests_in_their_states() {
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    support::the_requests_of_a_station(&database).await;
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-14.comptoir");
+    let dialogs = DialogsStandIn::answering(Some(destination.clone()));
+
+    chosen_in_the_menu(&database, &dialogs).await;
+
+    assert_eq!(
+        dialogs.said(),
+        [ExportSaid::Done {
+            destination: destination.clone()
+        }]
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&destination)
+        .read_only(true);
+    let mut file = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the file opens");
+    let statement = "SELECT * FROM request ORDER BY position";
+    let in_the_file = rows_of(&mut file, statement).await;
+    let mut in_the_database = database.pool().acquire().await.expect("a connection");
+    let in_the_database = rows_of(&mut in_the_database, statement).await;
+    assert_eq!(in_the_file.len(), 3);
+    assert_eq!(in_the_file, in_the_database);
+    let states = rows_of(&mut file, "SELECT state FROM request ORDER BY position").await;
+    let states: Vec<Option<String>> = states.into_iter().flatten().collect();
+    assert_eq!(
+        states,
+        [Some("waiting"), Some("accepted"), Some("refused")].map(|s| s.map(String::from))
+    );
+    file.close().await.expect("the file closes");
+}
+
 /// Every row a statement reads, each column read as its text.
 async fn rows_of(connection: &mut SqliteConnection, statement: &str) -> Vec<Vec<Option<String>>> {
     use sqlx::Row;

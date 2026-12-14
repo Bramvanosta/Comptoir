@@ -3,7 +3,8 @@
 //! application composes it; what writes their examples (an offer, a price), and the arguments of
 //! a command read from the JSON a route took; the venue and its settings in memory and on SQLite,
 //! and the settings of the venue of the mockup of Établissement, written through the operations;
-//! the channels of a venue and the products sold on them, written through their use cases.
+//! the channels of a venue and the products sold on them, written through their use cases; the
+//! requests of a station, waiting, accepted and refused, kept through their stores.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -60,6 +61,8 @@ use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, OfferDetails,
     PurchasePriceRepository, add_offer, add_purchase_price,
 };
+use comptoir_requests::testing::{a_request, a_request_id, a_write_id};
+use comptoir_requests::{Request, RequestReading, RequestRepository, RequestState};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -1294,4 +1297,72 @@ pub async fn entries_before_and_after_writes_were_kept(database: &Database) -> V
         .expect("a write");
     }
     writes_of_the_entries(database).await
+}
+
+/// The requests of a station: one waiting, one accepted and one refused, each kept by a unit of its
+/// own with the entry of its asking, as `ask_request` keeps it, the decided ones kept as decided.
+/// Gives them as they were kept.
+pub async fn the_requests_of_a_station(database: &Database) -> Vec<Request> {
+    let station = database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made");
+    let unit = SqliteWriteUnit::new(
+        database.pool().clone(),
+        ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(NOW))),
+            Arc::new(UuidV7Generator),
+            station,
+        ),
+    );
+    let requests = [
+        a_request().with_id(a_request_id(1)).build(),
+        a_request()
+            .with_id(a_request_id(2))
+            .in_state(RequestState::Accepted {
+                at: time("2026-12-04T15:52:07.123456789Z"),
+                write: a_write_id(7),
+            })
+            .build(),
+        a_request()
+            .with_id(a_request_id(3))
+            .in_state(RequestState::Refused {
+                at: time("2026-12-04T15:53:00Z"),
+            })
+            .build(),
+    ];
+    for request in &requests {
+        unit.run(
+            &Actor::Person,
+            async |stores: &mut SqliteStores, entries: &mut Entries| {
+                entries.record(request.asked());
+                stores.add_request(request).await?;
+                Ok(Outcome::Commit(()))
+            },
+        )
+        .await
+        .expect("a request kept");
+    }
+    requests.to_vec()
+}
+
+/// The requests a database holds: those waiting, in their order, and each of `the_requests_of_a_station`
+/// read by its identifier.
+pub async fn requests_of(database: &Database) -> (Vec<Request>, Vec<Option<Request>>) {
+    let unit = SqliteWriteUnit::new(
+        database.pool().clone(),
+        ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(NOW))),
+            Arc::new(UuidV7Generator),
+            example_station(),
+        ),
+    );
+    let waiting = unit.waiting_requests().await.expect("the requests waiting");
+    let mut each = Vec::new();
+    for number in 1..=3 {
+        let found = unit.find_request(a_request_id(number)).await;
+        each.push(found.expect("a request"));
+    }
+    (waiting, each)
 }

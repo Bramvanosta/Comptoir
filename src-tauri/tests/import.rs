@@ -25,9 +25,9 @@ use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteReadUnit, Sqlit
 use serde_json::json;
 use support::{
     NOW, OLDER_ENTRIES, OnSqlite, arguments, channels_and_sales_of,
-    entries_before_and_after_writes_were_kept, settings_of_the_venue,
-    the_channels_and_sales_of_a_venue, the_settings_of_a_venue, the_systems_zone, venue_making,
-    writes_of_the_entries,
+    entries_before_and_after_writes_were_kept, requests_of, settings_of_the_venue,
+    the_channels_and_sales_of_a_venue, the_requests_of_a_station, the_settings_of_a_venue,
+    the_systems_zone, venue_making, writes_of_the_entries,
 };
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -544,4 +544,45 @@ async fn cpt_13_7_ac4_the_channels_the_sales_and_their_packaging_exported_and_im
 
     assert_eq!(dialogs.refused(), Vec::<String>::new());
     assert_eq!(channels_and_sales_of(&empty.database).await, held);
+}
+
+/// CPT-16.10 AC4: a station with a waiting, an accepted and a refused request, exported and
+/// imported into an empty station, reads the same requests there, each in its state, the waiting
+/// one among those waiting.
+#[tokio::test]
+async fn cpt_16_10_ac4_the_requests_exported_and_imported_read_back_in_their_states() {
+    let elsewhere = TempDir::new().expect("a folder");
+    let exported = OnSqlite::new().await;
+    let kept = the_requests_of_a_station(&exported.database).await;
+    let held = requests_of(&exported.database).await;
+    assert_eq!(
+        held,
+        (
+            vec![kept[0].clone()],
+            kept.iter().cloned().map(Some).collect()
+        )
+    );
+    let file = elsewhere.path().join("Comptoir 2026-12-14.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let empty = an_empty_station().await;
+    assert_eq!(
+        requests_of(&empty.database).await,
+        (vec![], vec![None, None, None])
+    );
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    assert_eq!(requests_of(&empty.database).await, held);
 }

@@ -34,7 +34,8 @@
 //! An import onto a station that has data replaces it, never merges: the person is asked first
 //! about what `held_counts` counts, a copy of the database is kept beside it by `VACUUM INTO`, then
 //! one unit deletes the station's rows in the reverse order of their foreign keys and inserts the
-//! file's, the journal's triggers, which refuse a deletion, dropped and created again inside it.
+//! file's, the triggers that refuse a deletion (those of the journal and of the requests) dropped
+//! and created again inside it.
 //! The station keeps its own row, never the file's, and a station with data that never made one is
 //! refused; the entries keep the stations that wrote them. The import refuses when the journal
 //! gained an entry since the count, every write recording one, before the copy and again inside the
@@ -42,7 +43,7 @@
 //!
 //! The venue the core made and the entries the system journaled of it are not data (CPT-12.5): a
 //! station that holds nothing else imports as one without data, its venue and those entries
-//! deleted, the journal's triggers dropped and created again, before the file's rows are copied.
+//! deleted, those triggers dropped and created again, before the file's rows are copied.
 //! Either way the station then holds the file's venue, or none, which the application makes.
 //!
 //! Each file of the work is reached through a pool of one connection, so that the migrations run
@@ -497,8 +498,8 @@ impl CheckedExport {
 
     /// Replaces the data of `database` by the rows of the export: a copy of the database is kept
     /// beside it first (`comptoir.db.bak-import-<day>`), then one unit deletes its rows and inserts
-    /// the file's, the journal's triggers dropped and created again from the schema the migrations
-    /// made, the row of `station` kept and never replaced (a station that never made one is refused
+    /// the file's, the triggers that refuse a deletion dropped and created again from the schema
+    /// the migrations made, the row of `station` kept and never replaced (a station that never made one is refused
     /// as `NoStation`). Refused, as `ChangedMeanwhile`, when the station wrote after `held` was
     /// read, the person having been asked about what `held` says: checked before the copy, then
     /// again inside the unit, which then removes the copy it no longer needs.
@@ -585,8 +586,8 @@ fn owner_only(_path: &Path) -> io::Result<()> {
 
 /// The unit of the import on the live database: refused when the station has data, else the rows
 /// of every table of the attached database, the station's row replaced when the file holds one.
-/// The venue the core made and its entries, which are no data, are replaced too: the journal's
-/// triggers, which refuse a deletion, are dropped and created again inside the unit.
+/// The venue the core made and its entries, which are no data, are replaced too: the triggers of
+/// the tables kept for good, which refuse a deletion, are dropped and created again inside the unit.
 async fn into_empty_in_one_unit(
     connection: &mut SqliteConnection,
 ) -> Result<Option<StationId>, ImportError> {
@@ -610,7 +611,7 @@ async fn into_empty_in_one_unit(
         if journal_held {
             return Err(ImportError::StationHasData);
         }
-        without_the_journal_triggers(unit).await?;
+        without_the_kept_triggers(unit).await?;
         for table in [JOURNAL_TABLE, VENUE_TABLE] {
             sqlx::query(AssertSqlSafe(format!("DELETE FROM main.{}", quoted(table))))
                 .execute(&mut *unit)
@@ -625,14 +626,15 @@ async fn into_empty_in_one_unit(
         for table in &tables {
             copy_rows(unit, table, "import").await?;
         }
-        with_the_journal_triggers_again(unit).await
+        with_the_kept_triggers_again(unit).await
     })
     .await
 }
 
-/// Drops the triggers of the journal of `main`, which refuse a deletion of an entry.
-async fn without_the_journal_triggers(unit: &mut SqliteConnection) -> Result<(), ImportError> {
-    let triggers: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_MAIN)
+/// Drops the triggers of `main` on the tables whose rows are kept for good, which refuse that a row
+/// is removed: an entry of the journal, a request.
+async fn without_the_kept_triggers(unit: &mut SqliteConnection) -> Result<(), ImportError> {
+    let triggers: Vec<String> = sqlx::query_scalar(KEPT_TRIGGERS_OF_MAIN)
         .fetch_all(&mut *unit)
         .await?;
     for trigger in &triggers {
@@ -646,11 +648,11 @@ async fn without_the_journal_triggers(unit: &mut SqliteConnection) -> Result<(),
     Ok(())
 }
 
-/// Creates the triggers of the journal again as the migrations made them, which the attached
-/// database holds. SQLite's schema changes are part of the transaction: a failure leaves the
+/// Creates the triggers of the tables kept for good again as the migrations made them, which the
+/// attached database holds. SQLite's schema changes are part of the transaction: a failure leaves the
 /// triggers as they were.
-async fn with_the_journal_triggers_again(unit: &mut SqliteConnection) -> Result<(), ImportError> {
-    let definitions: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_THE_MIGRATIONS)
+async fn with_the_kept_triggers_again(unit: &mut SqliteConnection) -> Result<(), ImportError> {
+    let definitions: Vec<String> = sqlx::query_scalar(KEPT_TRIGGERS_OF_THE_MIGRATIONS)
         .fetch_all(&mut *unit)
         .await?;
     for definition in definitions {
@@ -663,10 +665,10 @@ async fn with_the_journal_triggers_again(unit: &mut SqliteConnection) -> Result<
 }
 
 /// The unit of the import onto a station that has data: refused when its journal holds an entry
-/// after `last_entry`, else the journal's triggers dropped, the rows of every table deleted in the
-/// reverse order of their foreign keys and those of the attached database inserted, the station's
-/// own row kept and never replaced (a station that never made one is refused), and the triggers created
-/// again as the migrations made them, which the attached database holds. SQLite's schema changes
+/// after `last_entry`, else the triggers of the tables kept for good dropped, the rows of every
+/// table deleted in the reverse order of their foreign keys and those of the attached database
+/// inserted, the station's own row kept and never replaced (a station that never made one is
+/// refused), and the triggers created again as the migrations made them, which the attached database holds. SQLite's schema changes
 /// are part of the transaction: a failure leaves the triggers as they were.
 async fn replacing_in_one_unit(
     connection: &mut SqliteConnection,
@@ -680,7 +682,7 @@ async fn replacing_in_one_unit(
         if last != last_entry {
             return Err(ImportError::ChangedMeanwhile);
         }
-        without_the_journal_triggers(unit).await?;
+        without_the_kept_triggers(unit).await?;
         let station_made: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM main.station)")
             .fetch_one(&mut *unit)
             .await?;
@@ -700,19 +702,34 @@ async fn replacing_in_one_unit(
         for table in tables.iter().filter(replaced) {
             copy_rows(unit, table, "import").await?;
         }
-        with_the_journal_triggers_again(unit).await
+        with_the_kept_triggers_again(unit).await
     })
     .await
 }
 
-/// The triggers of the journal in the live database, by name.
-const JOURNAL_TRIGGERS_OF_MAIN: &str = "SELECT name FROM main.sqlite_schema \
-     WHERE type = 'trigger' AND tbl_name = 'change_entry' ORDER BY name";
+/// The tables whose rows are kept for good, each refusing by its triggers that a row is removed: the
+/// change journal and the requests. The import drops their triggers and creates them again, and a
+/// test holds that the migrations make no trigger on another table.
+macro_rules! kept_tables {
+    () => {
+        "('change_entry', 'request')"
+    };
+}
 
-/// The definitions of the triggers of the journal the migrations made, held by the checked
-/// database: unqualified, each is created in `main`, on its table.
-const JOURNAL_TRIGGERS_OF_THE_MIGRATIONS: &str = "SELECT sql FROM import.sqlite_schema \
-     WHERE type = 'trigger' AND tbl_name = 'change_entry' ORDER BY name";
+/// The triggers of the tables kept for good in the live database, by name.
+const KEPT_TRIGGERS_OF_MAIN: &str = concat!(
+    "SELECT name FROM main.sqlite_schema WHERE type = 'trigger' AND tbl_name IN ",
+    kept_tables!(),
+    " ORDER BY name"
+);
+
+/// The definitions of the triggers of the tables kept for good the migrations made, held by the
+/// checked database: unqualified, each is created in `main`, on its table.
+const KEPT_TRIGGERS_OF_THE_MIGRATIONS: &str = concat!(
+    "SELECT sql FROM import.sqlite_schema WHERE type = 'trigger' AND tbl_name IN ",
+    kept_tables!(),
+    " ORDER BY name"
+);
 
 /// Runs `work` in one unit begun with `BEGIN IMMEDIATE`, which holds the lock of writing, then
 /// answers the station the database holds: committed when the work and that read succeed, rolled

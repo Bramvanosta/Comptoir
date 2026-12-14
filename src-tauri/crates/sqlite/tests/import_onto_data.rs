@@ -1,7 +1,8 @@
 //! The import of an export onto a station that has data, on real SQLite files: the station holds
 //! the export's data under its own identifier, the entries with the stations that wrote them, and a
 //! copy of the database as it was is kept beside it, read back with what it held (AC2); an import
-//! failing after the deletions began leaves the data and the journal's triggers as they were
+//! failing after the deletions began leaves the data and the triggers of the journal and of the
+//! requests as they were
 //! (AC3), the failure injected by a trigger of the example that refuses an article, which only the
 //! insertions after every deletion meet.
 
@@ -18,6 +19,8 @@ use comptoir_purchasing::testing::{a_supplier, an_article};
 use comptoir_purchasing::{ArticleRepository, SupplierRepository};
 use comptoir_recipes::RecipeRepository;
 use comptoir_recipes::testing::a_recipe;
+use comptoir_requests::testing::{a_request, a_request_id, a_write_id};
+use comptoir_requests::{Request, RequestReading, RequestRepository, RequestState};
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::{
     CheckedExport, DATABASE_FILE, Database, HeldCounts, ImportError, MIGRATIONS, Replaced,
@@ -293,11 +296,12 @@ async fn schema_differences(database: &Path, file: &Path) -> Vec<(String, String
     found
 }
 
-/// The triggers of the journal, by name, with their definitions.
-async fn journal_triggers(station: &TestDatabase) -> Vec<(String, String)> {
+/// The triggers of the tables kept for good, the journal and the requests, by name, with their
+/// definitions.
+async fn kept_triggers(station: &TestDatabase) -> Vec<(String, String)> {
     sqlx::query_as(
         "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' \
-         AND tbl_name = 'change_entry' ORDER BY name",
+         AND tbl_name IN ('change_entry', 'request') ORDER BY name",
     )
     .fetch_all(station.pool())
     .await
@@ -338,8 +342,8 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
     let station = a_station_with_data().await;
     let elsewhere = TempDir::new().expect("a folder");
     let before = snapshot(station.database(), elsewhere.path()).await;
-    let triggers_before = journal_triggers(&station).await;
-    assert_eq!(triggers_before.len(), 3);
+    let triggers_before = kept_triggers(&station).await;
+    assert_eq!(triggers_before.len(), 7);
     // A process that shares the database, as the MCP server does, opened before the import.
     let shared = Database::open_current(station.folder(), &MIGRATIONS)
         .await
@@ -393,7 +397,7 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
         stations_of_the_entries(station.pool()).await,
         [exported.clone(), other, exported]
     );
-    assert_eq!(journal_triggers(&station).await, triggers_before);
+    assert_eq!(kept_triggers(&station).await, triggers_before);
     assert_the_journal_refuses_its_changes(&station).await;
     assert_eq!(read_before, ["Sucre exemple"]);
     let read_after: Vec<String> = sqlx::query_scalar(names)
@@ -473,7 +477,7 @@ async fn ac3_an_import_failing_after_the_deletions_leaves_the_data_and_the_trigg
     .expect("the trigger of the example");
     let elsewhere = TempDir::new().expect("a folder");
     let before = snapshot(station.database(), elsewhere.path()).await;
-    let triggers_before = journal_triggers(&station).await;
+    let triggers_before = kept_triggers(&station).await;
 
     let answer = replacing(&station, &export.file).await;
 
@@ -492,7 +496,7 @@ async fn ac3_an_import_failing_after_the_deletions_leaves_the_data_and_the_trigg
         schema_differences(station.database().path(), &before).await,
         Vec::new()
     );
-    assert_eq!(journal_triggers(&station).await, triggers_before);
+    assert_eq!(kept_triggers(&station).await, triggers_before);
     assert_the_journal_refuses_its_changes(&station).await;
 }
 
@@ -620,10 +624,11 @@ async fn a_station_with_data_that_never_made_its_identifier_is_refused() {
     assert_eq!(station.database().kept_station().await.expect("read"), None);
 }
 
-/// The import drops and creates again the triggers of the journal alone: a migration that adds a
-/// trigger on another table fails here, so that the import is taught it, rather than every import.
+/// The import drops and creates again the triggers of the tables kept for good, the journal and the
+/// requests, alone: a migration that adds a trigger on another table fails here, so that the
+/// import is taught it, rather than every import.
 #[tokio::test]
-async fn every_trigger_the_migrations_create_is_one_of_the_journal() {
+async fn every_trigger_the_migrations_create_is_one_of_the_journal_or_of_the_requests() {
     let database = TestDatabase::new().await;
     let tables: Vec<(String, String)> = sqlx::query_as(
         "SELECT name, tbl_name FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
@@ -631,14 +636,112 @@ async fn every_trigger_the_migrations_create_is_one_of_the_journal() {
     .fetch_all(database.pool())
     .await
     .expect("the triggers");
+    let on = |table: &str, name: &str| (name.to_string(), table.to_string());
     assert_eq!(
         tables,
         [
-            "change_entry_never_changed",
-            "change_entry_never_removed",
-            "change_entry_never_replaced",
+            on("change_entry", "change_entry_never_changed"),
+            on("change_entry", "change_entry_never_removed"),
+            on("change_entry", "change_entry_never_replaced"),
+            on("request", "request_asked_never_changed"),
+            on("request", "request_decided_never_changed"),
+            on("request", "request_never_removed"),
+            on("request", "request_never_replaced"),
         ]
-        .map(|name| (name.to_string(), "change_entry".to_string()))
+    );
+}
+
+/// Keeps a request in a unit of the station, journaled as asked.
+async fn a_request_kept(unit: &SqliteWriteUnit, request: &Request) {
+    unit.run(
+        &Actor::Person,
+        async |stores: &mut SqliteStores, entries: &mut Entries| {
+            entries.record(request.asked());
+            stores.add_request(request).await?;
+            Ok(Outcome::Commit(()))
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the unit: {e}"));
+}
+
+/// CPT-16.10: a station holding a request accepted and a request refused, which the table never
+/// lets change nor remove past the application, takes those of the export, one waiting and one
+/// accepted, in their states: the import drops the triggers of the requests, deletes the station's
+/// and inserts the file's, and creates the triggers again, which still refuse a removal after it.
+#[tokio::test]
+async fn a_station_with_decided_requests_takes_those_of_the_export() {
+    let exported = the_exported_station().await;
+    let entries = TheseIds::new([example_id(0x2391), example_id(0x2392)]);
+    let here = unit_on(&exported, EXPORTED_STATION, Arc::new(entries));
+    let accepted = RequestState::Accepted {
+        at: time("2026-02-20T08:10:00Z"),
+        write: a_write_id(7),
+    };
+    let of_the_export = [
+        a_request().with_id(a_request_id(1)).build(),
+        a_request()
+            .with_id(a_request_id(2))
+            .in_state(accepted.clone())
+            .build(),
+    ];
+    for request in &of_the_export {
+        a_request_kept(&here, request).await;
+    }
+    let folder = TempDir::new().expect("a folder");
+    let file = folder.path().join("Comptoir 2026-02-21.comptoir");
+    exported
+        .database()
+        .export(
+            &file,
+            &FixedClock::at(time("2026-02-21T09:30:00Z")),
+            "1.2.3-exemple",
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the export: {e}"));
+    let station = a_station_with_data().await;
+    let entries = TheseIds::new([example_id(0x2393), example_id(0x2394)]);
+    let own = unit_on(&station, OWN_STATION, Arc::new(entries));
+    let refused = RequestState::Refused {
+        at: time("2026-02-20T08:20:00Z"),
+    };
+    for (number, state) in [(1, accepted), (3, refused)] {
+        let request = a_request().with_id(a_request_id(number)).in_state(state);
+        a_request_kept(&own, &request.build()).await;
+    }
+    let removed = sqlx::query("DELETE FROM request")
+        .execute(station.pool())
+        .await
+        .expect_err("a removal past the application");
+    assert!(
+        removed.to_string().contains("A request is never removed."),
+        "{removed}"
+    );
+
+    let answer = replacing(&station, &file).await;
+
+    assert!(answer.is_ok(), "the import ended otherwise: {answer:?}");
+    let mut read = Vec::new();
+    for number in 1..=3 {
+        read.push(
+            own.find_request(a_request_id(number))
+                .await
+                .expect("a request"),
+        );
+    }
+    let [waiting, accepted] = of_the_export;
+    assert_eq!(read, [Some(waiting.clone()), Some(accepted), None]);
+    assert_eq!(
+        own.waiting_requests().await.expect("the requests"),
+        [waiting]
+    );
+    let removed = sqlx::query("DELETE FROM request")
+        .execute(station.pool())
+        .await
+        .expect_err("a removal after the import");
+    assert!(
+        removed.to_string().contains("A request is never removed."),
+        "{removed}"
     );
 }
 
