@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 use sqlx::{Executor, Sqlite};
 
 use crate::journal_reading::{EntryRow, recorded_of};
-use crate::rows::{column_id_of, corrupted, id_of};
+use crate::rows::{corrupted, id_of};
 use crate::{SqliteStores, SqliteWriteUnit};
 
 /// The object a failure of a row names.
@@ -100,6 +100,19 @@ fn asked_of(asks: &Asked) -> Value {
     }
 }
 
+/// An identifier a request's row keeps, written in lower case with hyphens as the application writes
+/// it; any other text is said by `said`, naming the request and `what`, never the text.
+fn uuid_in(
+    text: &str,
+    what: &str,
+    said: &dyn Fn(&str) -> sqlx::Error,
+) -> Result<uuid::Uuid, sqlx::Error> {
+    uuid::Uuid::parse_str(text)
+        .ok()
+        .filter(|id| id.hyphenated().to_string() == text)
+        .ok_or_else(|| said(&format!("{what} is not a UUID")))
+}
+
 /// The fields of the object a request's row keeps, each read once by `take` or refused.
 struct Fields<'a> {
     fields: Map<String, Value>,
@@ -124,7 +137,7 @@ impl Fields<'_> {
 
     fn id(&mut self, name: &str) -> Result<uuid::Uuid, sqlx::Error> {
         let text = self.text(name)?;
-        column_id_of(REQUEST, name, &text)
+        uuid_in(&text, &format!("the {name} of what it asks"), self.said)
     }
 
     /// Refused when a field was left unread.
@@ -178,7 +191,7 @@ fn asks_of(
             kept_article_id: fields.id("keptArticleId")?,
             preferred_offer_id: match fields.take("preferredOfferId")? {
                 Value::Null => None,
-                Value::String(text) => Some(column_id_of(REQUEST, "preferredOfferId", &text)?),
+                Value::String(text) => Some(uuid_in(&text, "its preferredOfferId", said)?),
                 _ => return Err(said("its preferred offer is no identifier")),
             },
         },
@@ -279,7 +292,7 @@ fn request_of(row: RequestRow) -> Result<Request, sqlx::Error> {
         ("waiting", None, None) => RequestState::Waiting,
         ("accepted", Some(at), Some(write)) => RequestState::Accepted {
             at: time_read(&at, &said)?,
-            write: WriteId::new(column_id_of(REQUEST, "decided_in", &write)?),
+            write: WriteId::new(uuid_in(&write, "its decided_in", &said)?),
         },
         ("refused", Some(at), None) => RequestState::Refused {
             at: time_read(&at, &said)?,
@@ -289,9 +302,9 @@ fn request_of(row: RequestRow) -> Result<Request, sqlx::Error> {
     Ok(Request {
         id,
         asked_by,
-        station: StationId::new(column_id_of(REQUEST, "station_id", &station)?),
+        station: StationId::new(uuid_in(&station, "its station_id", &said)?),
         asked_at: time_read(&asked_at, &said)?,
-        asked_in: WriteId::new(column_id_of(REQUEST, "asked_in", &asked_in)?),
+        asked_in: WriteId::new(uuid_in(&asked_in, "its asked_in", &said)?),
         asked_after,
         asks: asks_of(&asks, &asked, &said)?,
         objects: objects_read(&objects, &said)?,

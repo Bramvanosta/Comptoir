@@ -247,36 +247,52 @@ async fn ac2_the_table_refuses_a_change_of_what_is_asked_and_a_state_the_domain_
     assert_eq!(read, Some(request));
 }
 
-/// AC2: a row the table keeps but the domain refuses, what it asks without the identifier of its
-/// object, makes its read fail, whether by its identifier or among those waiting, naming the
-/// request and never its values.
+/// AC2: a row the table keeps but the domain refuses makes its read fail, whether by its identifier
+/// or among those waiting, naming the request and why, never its values: what it asks without the
+/// identifier of its object, or with an article of a merge that is no identifier.
 #[tokio::test]
 async fn ac2_a_row_whose_data_the_domain_refuses_makes_its_read_fail() {
-    let harness = RequestsOnSqlite::new(recorder()).await;
     let id = Uuid::from_u128(REQUEST);
-    sqlx::query(
-        "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, asked_after, \
-         asks, asked, objects, named, referenced, state) VALUES (?, 1, 'Assistant exemple', \
-         '01930000-0000-7000-8000-000000000001', '2026-12-04T15:40:00.000000000Z', \
-         '00000000-0000-4000-8000-000000000f01', 0, 'deletion', '{\"objectKind\": \"recipe\"}', \
-         '[]', '[]', '[]', 'waiting')",
-    )
-    .bind(id.to_string())
-    .execute(harness.database.pool())
-    .await
-    .expect("a row the table keeps");
+    for (asks, asked, why) in [
+        (
+            "deletion",
+            r#"{"objectKind": "recipe"}"#,
+            "what it asks holds no objectId",
+        ),
+        (
+            "merge",
+            r#"{"mergedArticleId": "Farine exemple", "keptArticleId": "00000000-0000-4000-8000-000000000c02", "preferredOfferId": null}"#,
+            "the mergedArticleId of what it asks is not a UUID",
+        ),
+    ] {
+        let harness = RequestsOnSqlite::new(recorder()).await;
+        sqlx::query(
+            "INSERT INTO request (id, position, asked_by, station_id, asked_at, asked_in, \
+             asked_after, asks, asked, objects, named, referenced, state) VALUES (?, 1, \
+             'Assistant exemple', '01930000-0000-7000-8000-000000000001', \
+             '2026-12-04T15:40:00.000000000Z', '00000000-0000-4000-8000-000000000f01', 0, ?, ?, \
+             '[]', '[]', '[]', 'waiting')",
+        )
+        .bind(id.to_string())
+        .bind(asks)
+        .bind(asked)
+        .execute(harness.database.pool())
+        .await
+        .expect("a row the table keeps");
 
-    let by_id = harness.unit.find_request(id.into()).await;
-    let waiting = harness.unit.waiting_requests().await;
+        let by_id = harness.unit.find_request(id.into()).await;
+        let waiting = harness.unit.waiting_requests().await;
 
-    for read in [by_id.map(|_| ()), waiting.map(|_| ())] {
-        let message = read.expect_err("a read of the row").to_string();
-        assert!(
-            message.contains(&format!(
-                "the request {id} is kept in a row the domain refuses"
-            )) && message.contains("what it asks holds no objectId"),
-            "{message}"
-        );
+        for read in [by_id.map(|_| ()), waiting.map(|_| ())] {
+            let message = read.expect_err("a read of the row").to_string();
+            assert!(
+                message.contains(&format!(
+                    "the request {id} is kept in a row the domain refuses"
+                )) && message.contains(why)
+                    && !message.contains("Farine"),
+                "{message}"
+            );
+        }
     }
 }
 
