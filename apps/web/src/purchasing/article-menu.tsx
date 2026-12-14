@@ -198,8 +198,9 @@ export function ArticleMenu({
     navigate(generatePath(Path.Article, { id: into.id }), { replace: true });
   }
 
-  // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does.
-  useMenuItem(MenuItem.Delete, () => void remove());
+  // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does, but while a sheet
+  // is open over the article: the sheet of its merge, or the one that says why it stays.
+  useMenuItem(MenuItem.Delete, isMerging || kept !== undefined ? undefined : () => void remove());
 
   return (
     <>
