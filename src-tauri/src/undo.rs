@@ -26,6 +26,7 @@ use comptoir_recipes::{
     COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome,
     undo_recipes_entries,
 };
+use comptoir_requests::REQUEST_OBJECT_KIND;
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 
 use crate::purchasing::{SqliteFailure, WhatUsesAnArticle};
@@ -236,6 +237,12 @@ async fn undone_across(
     let unit = UnitOfADeletion::of(undone);
     let mut runs: Vec<(Context, Vec<ChangeEntry>)> = Vec::new();
     for entry in &written {
+        // The request an acceptance decided stays decided: its undo undoes the operation alone,
+        // and leaves the entries of the request as they are (CPT-16.11, decisions.md, "The
+        // requests to validate in the core").
+        if entry.object_kind() == REQUEST_OBJECT_KIND {
+            continue;
+        }
         let Some(context) = context_of(entry) else {
             let message = format!(
                 "no context keeps an object of the kind {}",

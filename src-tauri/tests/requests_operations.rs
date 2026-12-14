@@ -582,3 +582,38 @@ async fn a_refusal_writes_nothing_but_its_decision() {
     assert_eq!(written, [("request", request.as_str())]);
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
 }
+
+/// CPT-16.11 AC6: the write of an acceptance undone through `undo_write` brings the copy back,
+/// leaves the entries of the request in that write as they are, and the request stays accepted,
+/// never waiting again.
+#[tokio::test]
+async fn ac6_the_undo_of_an_acceptance_undoes_the_operation_and_leaves_the_request_accepted() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &request).await.expect("accepted");
+    let acceptance = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    set.undone(acceptance).await.expect("the acceptance undone");
+
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    let recorded = set.database.recorded().await;
+    assert_eq!(recorded[..before.len()], before[..]);
+    let written: Vec<&str> = recorded[before.len()..]
+        .iter()
+        .map(|recorded| recorded.entry.object_kind())
+        .collect();
+    assert!(!written.is_empty());
+    assert!(!written.contains(&"request"), "{written:?}");
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+    let accepted_still = listed(&set, json!({ "states": ["accepted"] })).await;
+    assert_eq!(accepted_still.requests[0].id, request);
+    let again = json_of(accepted(&set, &request).await.expect_err("refused"));
+    assert_eq!(again["kind"], "no_longer_waiting");
+}
