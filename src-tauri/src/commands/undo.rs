@@ -177,7 +177,7 @@ pub struct UndoReadPorts<'a, J, P, R, I, A, V, E> {
 }
 
 /// A write of the journal, read with the names its objects had then.
-async fn listed_write<J>(
+pub(super) async fn listed_write<J>(
     ports: &JournalPorts<'_, J>,
     write: WriteId,
 ) -> Result<Option<ListedChange>, ErrorDto>

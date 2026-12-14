@@ -1,5 +1,6 @@
 pub mod add_offer;
 pub mod add_purchase_price;
+pub mod add_purchase_prices;
 pub mod add_variant;
 pub mod article_ports;
 pub mod article_writes;

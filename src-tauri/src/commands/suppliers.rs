@@ -230,20 +230,25 @@ where
     };
     let ports = DeleteSupplierPorts { writes: ports.unit };
     let deleted = delete_supplier(ports, request).await.map_err(failed)?;
-    deleted.map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            DeleteSupplierOutcome::SupplierInUse { offers } => ErrorDto::SupplierInUse {
-                message,
-                data: SupplierInUse {
-                    offers: offers.iter().map(offer_of_supplier).collect(),
-                    offers_shown: offers_shown(offers.len()),
-                    removal_shown: removal_shown(offers.len()).to_string(),
-                },
+    deleted.map_err(supplier_not_deleted)
+}
+
+/// The refusal of the deletion of a supplier as the typed error.
+pub(super) fn supplier_not_deleted(
+    refusal: comptoir_kernel::Refusal<DeleteSupplierOutcome>,
+) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        DeleteSupplierOutcome::SupplierInUse { offers } => ErrorDto::SupplierInUse {
+            message,
+            data: SupplierInUse {
+                offers: offers.iter().map(offer_of_supplier).collect(),
+                offers_shown: offers_shown(offers.len()),
+                removal_shown: removal_shown(offers.len()).to_string(),
             },
-            DeleteSupplierOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
-        }
-    })
+        },
+        DeleteSupplierOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
+    }
 }
 
 /// The failure of a unit, which the database's message says.

@@ -9,6 +9,7 @@ use comptoir_kernel::shown_number;
 use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
+use comptoir_requests::{RequestReading, list_waiting_requests};
 use uuid::Uuid;
 
 use super::articles::list_shown_articles_inner;
@@ -16,7 +17,8 @@ use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
 use super::venue::venue_name_of;
 use crate::contract::{
-    ArticleFilter, ErrorDto, Labour, ProfitabilityInTheSidebar, PurchasingInTheSidebar, Sidebar,
+    ActivityInTheSidebar, ArticleFilter, ErrorDto, Labour, ProfitabilityInTheSidebar,
+    PurchasingInTheSidebar, Sidebar,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
@@ -25,14 +27,15 @@ use crate::station_preferences::StationPreferencesFiles;
 /// The name of the venue under the name of the product, none while it has none; under Recettes,
 /// "À regarder" on the channel the station shows with the labour it keeps (CPT-14.4) and each
 /// category with its count; under Achats, the number of the articles and of the suppliers; under
-/// Rentabilité, the number of the channels and of the appliances; each count written.
+/// Rentabilité, the number of the channels and of the appliances; beside Activité, the number of
+/// the requests waiting for the person (CPT-16.11); each count written.
 pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E>(
     purchasing: &PurchasingPorts<'_, U, A, Q, B>,
     full_costs: &FullCostsPorts<'_, P, R, I, L, V, E>,
     shown_on: ShownOn,
 ) -> Result<Sidebar, ErrorDto>
 where
-    U: PurchasingUnit<E>,
+    U: PurchasingUnit<E> + RequestReading<Error = E>,
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
@@ -60,6 +63,11 @@ where
     let channels = read_channels(venue).await.map_err(ErrorDto::database)?;
     let channels_count = u32::try_from(channels.len())
         .expect("channels are created one by one: far fewer than 2^32");
+    let waiting = list_waiting_requests(purchasing.unit)
+        .await
+        .map_err(ErrorDto::database)?;
+    let waiting_count =
+        u32::try_from(waiting.len()).expect("requests are asked one by one: far fewer than 2^32");
     Ok(Sidebar {
         venue_name: venue_name_of(venue).await?,
         recipes: recipes_counted,
@@ -70,6 +78,9 @@ where
         profitability: ProfitabilityInTheSidebar {
             channels_shown: shown_number(channels_count.into()),
             appliances_shown: shown_number(appliances_count.into()),
+        },
+        activity: ActivityInTheSidebar {
+            requests_shown: shown_number(waiting_count.into()),
         },
     })
 }

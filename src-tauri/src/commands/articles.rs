@@ -506,28 +506,45 @@ where
     else {
         return Ok(());
     };
+    Err(article_not_deleted(ports, id, refusal).await)
+}
+
+/// The refusal of the deletion of an article as the typed error, the offers of the article read
+/// again outside any unit to write each as its line writes it; a failure to read them is answered
+/// as such. A request to delete it answers the same (CPT-16.11).
+pub(super) async fn article_not_deleted<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    id: Uuid,
+    refusal: Refusal<DeleteArticleOutcome>,
+) -> ErrorDto
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
     let message = sentence_of(&refusal.message);
     match refusal.outcome {
         DeleteArticleOutcome::ArticleInUse { uses } => {
             // Each offer is written as its line writes it; an offer added since, by the name the
-            // uses give it. A failure to read the offers again is answered as such.
-            let offers = offers_of_article(ports, id).await?;
-            Err(ErrorDto::ArticleInUse {
-                message,
-                data: uses_of_an_article(&uses, &offers),
-            })
+            // uses give it.
+            match offers_of_article(ports, id).await {
+                Ok(offers) => ErrorDto::ArticleInUse {
+                    message,
+                    data: uses_of_an_article(&uses, &offers),
+                },
+                Err(error) => error,
+            }
         }
-        DeleteArticleOutcome::ArticleSold { channels } => Err(ErrorDto::ArticleSold {
+        DeleteArticleOutcome::ArticleSold { channels } => ErrorDto::ArticleSold {
             message,
             data: channels_named(&channels),
-        }),
+        },
         DeleteArticleOutcome::ArticleUsedAsPackaging { channels } => {
-            Err(ErrorDto::ArticleUsedAsPackaging {
+            ErrorDto::ArticleUsedAsPackaging {
                 message,
                 data: channels_named(&channels),
-            })
+            }
         }
-        DeleteArticleOutcome::UnknownArticle => Err(ErrorDto::UnknownArticle { message }),
+        DeleteArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
     }
 }
 

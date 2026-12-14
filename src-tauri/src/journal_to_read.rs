@@ -15,6 +15,35 @@ use comptoir_purchasing::{
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
 };
+use comptoir_requests::REQUEST_OBJECT_KIND;
+
+/// Each kind a request deletes or removes an object of, by the word its `objectKind` holds, which
+/// is the kind itself (CPT-16.11).
+const DELETED_BY_A_REQUEST: [(&str, &str); 17] = [
+    (ARTICLE_OBJECT_KIND, ARTICLE_OBJECT_KIND),
+    (VARIANT_OBJECT_KIND, VARIANT_OBJECT_KIND),
+    (OFFER_OBJECT_KIND, OFFER_OBJECT_KIND),
+    (PURCHASE_PRICE_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND),
+    (SUPPLIER_OBJECT_KIND, SUPPLIER_OBJECT_KIND),
+    (RECIPE_OBJECT_KIND, RECIPE_OBJECT_KIND),
+    (COMPONENT_OBJECT_KIND, COMPONENT_OBJECT_KIND),
+    (STEP_OBJECT_KIND, STEP_OBJECT_KIND),
+    (FIXED_CHARGE_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND),
+    (
+        FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+        FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+    ),
+    (
+        TARGET_HOURLY_RATE_OBJECT_KIND,
+        TARGET_HOURLY_RATE_OBJECT_KIND,
+    ),
+    (PRODUCTION_HOURS_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND),
+    (KWH_PRICE_OBJECT_KIND, KWH_PRICE_OBJECT_KIND),
+    (SALE_OBJECT_KIND, SALE_OBJECT_KIND),
+    (SALE_PACKAGING_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND),
+    (CHANNEL_OBJECT_KIND, CHANNEL_OBJECT_KIND),
+    (APPLIANCE_OBJECT_KIND, APPLIANCE_OBJECT_KIND),
+];
 
 /// How each kind of object an entry tells is named, as it was at the entry. An object with a name
 /// of its own is named by it (the venue by its name, once it has one, a fixed charge and an
@@ -27,7 +56,9 @@ use comptoir_recipes::{
 /// before when the entry pointed it at another (CPT-15.11), a step by its recipe, then by the
 /// appliance of the venue it uses after the entry and the one it used before (CPT-11.10), a sale
 /// by its channel and its product, a recipe or an article as its `productKind` tells, and a
-/// packaging by its sale (so by the same two) and its article. The
+/// packaging by its sale (so by the same two) and its article; a request by what it asks of: the
+/// article a merge merges, then the one it keeps, the supplier of prices, the object a deletion
+/// deletes, by the kind its `objectKind` tells (CPT-16.11). The
 /// pack of an offer and the date of a price are not part of a name: an entry of a price holds its
 /// date and its amount among its fields, and those of an offer its pack. The fields are named as
 /// the contexts journal them (`Journaled`); a new journaled kind adds its naming here, and
@@ -170,5 +201,29 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
                 kind: ARTICLE_OBJECT_KIND,
             },
         ]),
+    },
+    KindNaming {
+        kind: REQUEST_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersToThenOfAToldKind(
+            &[
+                Reference {
+                    field: "mergedArticleId",
+                    kind: ARTICLE_OBJECT_KIND,
+                },
+                Reference {
+                    field: "keptArticleId",
+                    kind: ARTICLE_OBJECT_KIND,
+                },
+                Reference {
+                    field: "supplierId",
+                    kind: SUPPLIER_OBJECT_KIND,
+                },
+            ],
+            ToldReference {
+                field: "objectId",
+                kind_field: "objectKind",
+                kinds: &DELETED_BY_A_REQUEST,
+            },
+        ),
     },
 ]);

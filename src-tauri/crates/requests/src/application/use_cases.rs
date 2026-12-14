@@ -6,7 +6,9 @@ use comptoir_kernel::{IdGenerator, Refusal};
 use super::ports::{
     LaterEntriesReading, RequestDecision, RequestReading, RequestRepository, RequestedOperations,
 };
-use crate::domain::request::{Asked, Decision, Request, RequestId, RequestState, what_it_is_about};
+use crate::domain::request::{
+    Asked, Decision, Request, RequestId, RequestState, RequestStateKind, what_it_is_about,
+};
 
 /// Why a request is not asked, accepted or refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -201,6 +203,18 @@ pub async fn list_waiting_requests<R: RequestReading>(
     requests: &R,
 ) -> Result<Vec<Request>, R::Error> {
     requests.waiting_requests().await
+}
+
+/// The requests in one of `states`, the latest asked first; the waiting ones when `states` names
+/// none.
+pub async fn list_requests<R: RequestReading>(
+    requests: &R,
+    states: &[RequestStateKind],
+) -> Result<Vec<Request>, R::Error> {
+    if states.is_empty() {
+        return requests.waiting_requests().await;
+    }
+    requests.requests_in(states).await
 }
 
 fn not_a_person<O>() -> Refusal<RequestOutcome<O>> {

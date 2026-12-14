@@ -11,7 +11,7 @@ use comptoir_journal::{OwnedBy, RecordedEntry, StationId, WriteId};
 use comptoir_kernel::{Amount, CalendarDay, RatioWireForm};
 use comptoir_requests::{
     Asked, AskedPrice, JournalObject, LaterEntriesReading, Request, RequestDecision, RequestId,
-    RequestReading, RequestRepository, RequestState,
+    RequestReading, RequestRepository, RequestState, RequestStateKind,
 };
 use serde_json::{Map, Value, json};
 use sqlx::{Executor, Sqlite};
@@ -336,6 +336,21 @@ async fn waiting_requests<'c>(
     rows.into_iter().map(request_of).collect()
 }
 
+async fn requests_in<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+    states: &[RequestStateKind],
+) -> Result<Vec<Request>, sqlx::Error> {
+    // The words of the states, a JSON list bound as one value: the statement is written once.
+    let words: Vec<&str> = states.iter().map(|state| state.word()).collect();
+    let rows: Vec<RequestRow> = sqlx::query_as(select_requests!(
+        "WHERE state IN (SELECT value FROM json_each(?)) ORDER BY asked_at DESC, position DESC"
+    ))
+    .bind(json!(words).to_string())
+    .fetch_all(executor)
+    .await?;
+    rows.into_iter().map(request_of).collect()
+}
+
 async fn request_of_id<'c>(
     executor: impl Executor<'c, Database = Sqlite>,
     id: RequestId,
@@ -353,6 +368,10 @@ impl RequestReading for SqliteWriteUnit {
 
     async fn waiting_requests(&self) -> Result<Vec<Request>, sqlx::Error> {
         waiting_requests(self.pool()).await
+    }
+
+    async fn requests_in(&self, states: &[RequestStateKind]) -> Result<Vec<Request>, sqlx::Error> {
+        requests_in(self.pool(), states).await
     }
 
     async fn find_request(&self, id: RequestId) -> Result<Option<Request>, sqlx::Error> {

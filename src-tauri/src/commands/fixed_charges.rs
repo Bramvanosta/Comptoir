@@ -385,7 +385,7 @@ fn writes<'a, U, L>(ports: &VenueSettingsPorts<'a, U, L>) -> FixedChargePorts<'a
 
 /// What a write of a charge did: nothing to answer, or its refusal as the typed error, the name
 /// typed telling why a name is refused.
-fn written<T, E: Display>(
+pub(super) fn written<T, E: Display>(
     done: Result<Result<T, Refusal<FixedChargeOutcome>>, WriteFailure<E>>,
     typed_name: &str,
 ) -> Result<(), ErrorDto> {

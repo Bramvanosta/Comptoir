@@ -377,7 +377,7 @@ pub struct DraftCreationPorts<'a, U, I> {
 }
 
 /// A new ingredient of the draft, defined before the unit, and the lines it is the article of.
-struct NewArticle {
+pub(super) struct NewArticle {
     article: purchasing::Article,
     first_line: usize,
 }
@@ -401,6 +401,53 @@ where
         + ApplianceRepository<Error = E>,
     I: Ingredients<U::Stores, Error = E>,
     E: Display + std::error::Error + Send + Sync + 'static,
+{
+    let read = draft_read(ports, &draft).await?;
+    let (ingredients, ids) = (ports.ingredients, ports.ids);
+    let appliances = AppliancesOfProfitability::new(ports.unit);
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        draft_created_in(stores, entries, (ingredients, &appliances), ids, &read).await
+    };
+    let created = ports.unit.run(ports.actor, work).await.map_err(failed)?;
+    let recipe: recipes::Recipe = created.map_err(|refusal| match refusal {
+        Ok(refusal) => draft_refused(&draft, &read.to_create, &refusal),
+        Err(refused) => refused,
+    })?;
+    let created: Vec<ArticleCreatedFromDraft> = read
+        .new_articles
+        .iter()
+        .map(|new| ArticleCreatedFromDraft {
+            id: Uuid::from(new.article.id()).to_string(),
+            name: new.article.name().value().to_string(),
+        })
+        .collect();
+    Ok(RecipeCreatedFromDraft {
+        id: recipe.id().to_string(),
+        created_shown: created_said(&created),
+        articles_created: created,
+    })
+}
+
+/// A draft read before the unit that creates it: what it creates, and its new ingredients as the
+/// articles it creates first.
+pub(super) struct DraftRead {
+    pub(super) to_create: DraftToCreate,
+    pub(super) new_articles: Vec<NewArticle>,
+}
+
+/// What a draft's recipe is refused with: by Recipes, by its rules, or on a field of the draft.
+pub(super) type DraftRefused = Result<Refusal<DraftOutcome>, ErrorDto>;
+
+/// Every field of the draft read before its unit, the first one refused named by its path, and the
+/// articles of its lines read outside any unit: what `draft_created_in` creates (CPT-16.11 reads it
+/// for a request too, inside the unit of the request).
+pub(super) async fn draft_read<U, I, E>(
+    ports: &DraftCreationPorts<'_, U, I>,
+    draft: &DraftCreation,
+) -> Result<DraftRead, ErrorDto>
+where
+    U: ArticleReading<Error = E>,
+    E: Display,
 {
     typed_bounded("name", &draft.name, LONGEST_NAME_READ)?;
     name_judged(&draft.name)?;
@@ -430,51 +477,51 @@ where
         lines,
         steps,
     };
-    let (ingredients, ids) = (ports.ingredients, ports.ids);
-    let appliances = AppliancesOfProfitability::new(ports.unit);
-    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        for new in &new_articles {
-            let addition = create_article_in_a_unit(stores, entries, &new.article).await?;
-            if addition != ArticleAddition::Added {
-                let message = format!("an article is already named {}", new.article.name().value());
-                let field = format!("lines.{}.content.name", new.first_line);
-                let refused = ErrorDto::invalid_input(field, &message);
-                return Ok(Outcome::Undo(Err(Err(refused))));
-            }
-        }
-        Ok(
-            match create_from_draft_in_a_unit(
-                stores,
-                entries,
-                ingredients,
-                &appliances,
-                ids,
-                &to_create,
-            )
-            .await?
-            {
-                Ok(recipe) => Outcome::Commit(Ok(recipe)),
-                Err(refusal) => Outcome::Undo(Err(Ok(refusal))),
-            },
-        )
-    };
-    let created = ports.unit.run(ports.actor, work).await.map_err(failed)?;
-    let recipe: recipes::Recipe = created.map_err(|refusal| match refusal {
-        Ok(refusal) => draft_refused(&draft, &to_create, &refusal),
-        Err(refused) => refused,
-    })?;
-    let created: Vec<ArticleCreatedFromDraft> = new_articles
-        .iter()
-        .map(|new| ArticleCreatedFromDraft {
-            id: Uuid::from(new.article.id()).to_string(),
-            name: new.article.name().value().to_string(),
-        })
-        .collect();
-    Ok(RecipeCreatedFromDraft {
-        id: recipe.id().to_string(),
-        created_shown: created_said(&created),
-        articles_created: created,
+    Ok(DraftRead {
+        to_create,
+        new_articles,
     })
+}
+
+/// The work of the unit that creates a draft read: its new ingredients as articles without a
+/// price, then the recipe, its components and its steps, through the rules of a recipe typed by
+/// hand; a refusal undoes the unit.
+pub(super) async fn draft_created_in<S, I, A, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    (ingredients, appliances): (&I, &A),
+    ids: &dyn IdGenerator,
+    read: &DraftRead,
+) -> Result<Outcome<Result<recipes::Recipe, DraftRefused>>, E>
+where
+    S: ArticleRepository<Error = E> + RecipeRepository<Error = E> + CategoryRepository<Error = E>,
+    I: Ingredients<S, Error = E>,
+    A: recipes::Appliances<S, Error = E>,
+{
+    for new in &read.new_articles {
+        let addition = create_article_in_a_unit(stores, entries, &new.article).await?;
+        if addition != ArticleAddition::Added {
+            let message = format!("an article is already named {}", new.article.name().value());
+            let field = format!("lines.{}.content.name", new.first_line);
+            let refused = ErrorDto::invalid_input(field, &message);
+            return Ok(Outcome::Undo(Err(Err(refused))));
+        }
+    }
+    Ok(
+        match create_from_draft_in_a_unit(
+            stores,
+            entries,
+            ingredients,
+            appliances,
+            ids,
+            &read.to_create,
+        )
+        .await?
+        {
+            Ok(recipe) => Outcome::Commit(Ok(recipe)),
+            Err(refusal) => Outcome::Undo(Err(Ok(refusal))),
+        },
+    )
 }
 
 /// The new category of the draft, under the name kept, its icon and its colour given by the
@@ -635,7 +682,7 @@ fn minutes_of(field: &str, typed: Option<&str>) -> Result<Option<i64>, ErrorDto>
 }
 
 /// The refusal of the draft, about the field of the first thing refused.
-fn draft_refused(
+pub(super) fn draft_refused(
     draft: &DraftCreation,
     to_create: &DraftToCreate,
     refusal: &Refusal<DraftOutcome>,

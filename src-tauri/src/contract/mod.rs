@@ -33,6 +33,7 @@ mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod requests;
 mod search;
 mod sheet;
 mod sidebar;
@@ -151,10 +152,15 @@ pub use recipes::{
     RecipeUses, RecipeWouldContainItself, Recipes, Step, StepAddition, StepChange, StepMove,
     StepTotals, Steps, UsesAsAComponent,
 };
+pub use requests::{
+    AskedPriceTyped, PriceOfTheListReason, PriceOfTheListRefused, RequestAsked, RequestAsks,
+    RequestNotDecided, RequestQuery, RequestStateShown, ShownRequest, ShownRequests,
+};
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{
-    ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar,
+    ActivityInTheSidebar, ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar,
+    Sidebar,
 };
 pub use station_preferences::StationPreferences;
 pub use steps::{

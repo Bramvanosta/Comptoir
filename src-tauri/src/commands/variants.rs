@@ -299,19 +299,22 @@ where
     )
     .await
     .map_err(failed)?;
-    let article_id = deleted.map_err(|refusal: Refusal<DeleteVariantOutcome>| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            // Only recipes ask for a variant: no offer is named among the uses.
-            DeleteVariantOutcome::VariantInUse { uses } => ErrorDto::VariantInUse {
-                message,
-                data: uses_of_an_article(&uses, &[]),
-            },
-            DeleteVariantOutcome::VariantHasOffers => ErrorDto::VariantHasOffers { message },
-            DeleteVariantOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
-        }
-    })?;
+    let article_id = deleted.map_err(variant_not_deleted)?;
     read_article_on_its_page_inner(ports, article_id.into()).await
+}
+
+/// The refusal of the deletion of a variant as the typed error.
+pub(super) fn variant_not_deleted(refusal: Refusal<DeleteVariantOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        // Only recipes ask for a variant: no offer is named among the uses.
+        DeleteVariantOutcome::VariantInUse { uses } => ErrorDto::VariantInUse {
+            message,
+            data: uses_of_an_article(&uses, &[]),
+        },
+        DeleteVariantOutcome::VariantHasOffers => ErrorDto::VariantHasOffers { message },
+        DeleteVariantOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
+    }
 }
 
 /// The Tauri commands of the variants, each its operation on the Purchasing of the application,

@@ -34,6 +34,8 @@ mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod requested;
+mod requests;
 mod sales;
 mod search;
 mod settings_window;
@@ -149,6 +151,8 @@ pub use recipes::{
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
+pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
+pub use requests::{ask_request_inner, list_requests_inner, requests_to_validate_said};
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
     change_selling_price_inner, choose_packaging_inner, remove_packaging_inner, sell_product_inner,

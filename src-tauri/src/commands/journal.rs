@@ -257,7 +257,11 @@ fn person_shown(station: StationId, this_station: StationId) -> String {
     format!("{ANOTHER_STATION} {}", &identifier[end..])
 }
 
-fn actor_of(actor: &ActorKey, this_station: StationId, names: &AssistantNames) -> JournalActor {
+pub(super) fn actor_of(
+    actor: &ActorKey,
+    this_station: StationId,
+    names: &AssistantNames,
+) -> JournalActor {
     let key = actor.to_string();
     match actor {
         ActorKey::Person { station } => JournalActor::Person {

@@ -435,7 +435,10 @@ pub struct ArticleMergeAsked {
 }
 
 /// The refusal of a merge, in French, on the field of the form it is about, the channels named.
-fn merge_refused(refusal: Refusal<MergeArticlesOutcome>, asked: ArticleMergeAsked) -> ErrorDto {
+pub(super) fn merge_refused(
+    refusal: Refusal<MergeArticlesOutcome>,
+    asked: ArticleMergeAsked,
+) -> ErrorDto {
     let field = merge_field(refusal.outcome.field());
     match refusal.outcome {
         MergeArticlesOutcome::UnknownArticle { field } => no_article(match field {

@@ -187,6 +187,26 @@ pub enum RequestState {
     Refused { at: DateTime<Utc> },
 }
 
+/// Which of its states a request is in, without the time and the write of a decision: what the
+/// requests are listed by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RequestStateKind {
+    Waiting,
+    Accepted,
+    Refused,
+}
+
+impl RequestStateKind {
+    /// The word the journal and the store keep for the state.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Accepted => Decision::Accepted.word(),
+            Self::Refused => Decision::Refused.word(),
+        }
+    }
+}
+
 /// The decision a person takes on a waiting request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Decision {
@@ -205,13 +225,18 @@ impl Decision {
 }
 
 impl RequestState {
+    /// Which state it is, without the time and the write of its decision.
+    pub fn kind(&self) -> RequestStateKind {
+        match self {
+            Self::Waiting => RequestStateKind::Waiting,
+            Self::Accepted { .. } => RequestStateKind::Accepted,
+            Self::Refused { .. } => RequestStateKind::Refused,
+        }
+    }
+
     /// The word the journal keeps for the state.
     pub fn word(&self) -> &'static str {
-        match self {
-            Self::Waiting => "waiting",
-            Self::Accepted { .. } => Decision::Accepted.word(),
-            Self::Refused { .. } => Decision::Refused.word(),
-        }
+        self.kind().word()
     }
 }
 

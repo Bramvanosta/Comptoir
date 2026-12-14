@@ -243,7 +243,12 @@ where
     let deleted = delete_channel(deletion_ports, request)
         .await
         .map_err(ErrorDto::database)?;
-    deleted.map_err(|refusal| match refusal.outcome {
+    deleted.map_err(channel_not_deleted)
+}
+
+/// The refusal of the deletion of a channel as the typed error.
+pub(super) fn channel_not_deleted(refusal: Refusal<DeleteChannelOutcome>) -> ErrorDto {
+    match refusal.outcome {
         DeleteChannelOutcome::ChannelSells { products } => ErrorDto::ChannelSells {
             message: sentence_of(&refusal.message),
             data: ProductsSold::of(
@@ -264,7 +269,7 @@ where
             ),
         },
         DeleteChannelOutcome::UnknownChannel => unknown_channel("id", &refusal.message),
-    })
+    }
 }
 
 /// What a person typed of a channel, which tells why a field is refused.

@@ -403,11 +403,18 @@ where
     let removed = remove_purchase_price(RemovePurchasePricePorts { writes: ports.unit }, request)
         .await
         .map_err(failed)?;
-    removed.map_err(|refusal| match refusal.outcome {
+    removed.map_err(price_not_removed)
+}
+
+/// The refusal of the removal of a purchase price as the typed error.
+pub(super) fn price_not_removed(
+    refusal: comptoir_kernel::Refusal<RemovePurchasePriceOutcome>,
+) -> ErrorDto {
+    match refusal.outcome {
         RemovePurchasePriceOutcome::UnknownPurchasePrice => ErrorDto::UnknownPurchasePrice {
             message: sentence_of(&refusal.message),
         },
-    })
+    }
 }
 
 /// The failure of a unit, which the database's message says.
