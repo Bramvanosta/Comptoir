@@ -159,29 +159,40 @@ triggers and journals the erasure itself.
 
 The requests to validate (CPT-16.2, Q-209, Q-416). The context `comptoir-requests` keeps a
 request: the assistant that asked it with the name it declared, its station, its time, the write
-that journaled its asking (`asked_in`), what it asks as data (`Asked`: the deletion or removal of
-one object by its kind and identifier, the prices of offers of one supplier from one day, a recipe
-written whole as its tool sends it, the merge of two articles), the objects its operation wrote
-when it was checked, and its state (waiting, accepted at a time with the write it made, refused at
-a time). Its ports are `RequestRepository` (in a unit; `decide_request` keeps a decision only
-while the request waits), `RequestReading` (outside a unit, the waiting ones latest first) and
-`LaterEntriesReading` (inside a unit, the entries recorded after the asking), with the contract
-suite `requests_contract!` (in memory in `tests/requests_in_memory.rs`, on SQLite since CPT-16.10).
-The operation a request asks runs through the port `RequestedOperations`, which the app crate
-composes from the use cases of the contexts (CPT-16.11), inside the unit of the request. Asking
-(`ask_request`, an assistant only) runs the operation in a write unit that ends in `Undo`, so that
-a request is checked against exactly the rules of its operation, each context's refusal by its own
-rules, and refused at once with that refusal, nothing kept; otherwise a unit of its own keeps it
-waiting, journaled as a `request` created by the assistant. Accepting (`accept_request`, the person
-only) runs the operation and keeps the request accepted in one unit of the person, one write whose
-first entries are the operation's and whose last, the request's, holds `askedBy` and `askedAt`;
-it is refused, nothing written and the request still waiting, when an entry recorded since the
-asking is about one of its objects or names one by a field of the `OwnedBy` the app crate gives
-(`changed_since`, `Request::changed_since`), or when the operation refuses; a request decided
-already is refused `no_longer_waiting`, so two acceptances, or an acceptance and a refusal, decide
-it once. Refusing (`refuse_request`, the person only) writes its state and its entry alone. A unit
-reads what it keeps beside its entries from them: `Entries::time`, `station`, `write` and
-`objects`.
+that journaled its asking (`asked_in`), the last entry of the journal when it was checked
+(`asked_after`), what it asks as data (`Asked`: the deletion or removal of one object by its kind
+and identifier, the prices of offers of one supplier from one day, a recipe written whole as the
+JSON value its tool sends, the merge of two articles with the offer the kept article prefers when
+the assistant chose one), what it is about (`objects` by kind and identifier, `named` by
+identifier alone) and its state (waiting, accepted at a time with the write it made, refused at a
+time). Its ports are `RequestRepository` (in a unit; `decide_request` keeps a decision only while
+the request waits), `RequestReading` (outside a unit, the waiting ones latest first) and
+`LaterEntriesReading` (inside a unit, the last recording number and the entries recorded after
+one), with the contract suite `requests_contract!`, run in memory by `tests/requests_in_memory.rs`
+and to be run on SQLite by CPT-16.10. The operation a request asks runs through the port
+`RequestedOperations`, inside the unit of the request, which the app crate is to compose from the
+use cases of the contexts (CPT-16.11). Asking (`ask_request`, an assistant only) runs the
+operation in a write unit that ends in `Undo`, so that a request is checked against exactly the
+rules of its operation, each context's refusal by its own rules, and refused at once with that
+refusal, nothing kept; otherwise a unit of its own keeps it waiting, journaled as a `request`
+created by the assistant. What it is about is read from that check (`what_it_is_about`): the
+object of a deletion and the objects the operation changed or deleted, by kind and identifier;
+the identifiers what it asks names (the supplier and each offer of prices, both articles of a
+merge and its preferred offer) and those the objects it created name by a field ending in `Id`
+(a price's `offerId`, a component's `articleId`), whatever their kinds, the objects it created
+left out since their identifiers are made again at the acceptance. Accepting (`accept_request`,
+the person only) runs the operation and keeps the request accepted in one unit of the person, one
+write whose first entries are the operation's and whose last, the request's, holds `askedBy` and
+`askedAt`; it is refused, nothing written and the request still waiting, when an entry recorded
+after `asked_after`, read in the unit of the check so that a write between the check and the
+keeping counts, is about what it is about, or names one of its objects by a field of the
+`OwnedBy` the app crate gives, its write still in effect once each write is netted with its undo
+as `WriteToUndo::undoable` nets them (`changed_since`, `Request::changed_since`), or when the
+operation refuses; a request decided already is refused `no_longer_waiting`, so two acceptances,
+or an acceptance and a refusal, decide it once. Refusing (`refuse_request`, the person only)
+writes its state and its entry alone. A unit reads what it keeps beside its entries from them:
+`Entries::time`, `station`, `write` and `made`. The undo of an acceptance's write is to leave the
+request accepted, its entry skipped (CPT-16.11).
 
 Example data (CPT-05.5, CPT-05.8). One fictional set, the pastry shop of the mockups, lives in
 the crate `comptoir-example-data` (`src-tauri/crates/example-data/`), `example_data()`, as plain
