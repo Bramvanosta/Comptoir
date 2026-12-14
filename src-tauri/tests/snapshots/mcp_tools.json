@@ -436,7 +436,7 @@
         "readOnlyHint": false,
         "title": "Ask to add the prices of a supplier"
       },
-      "description": "Asks a person to add the new prices of offers of one supplier (`supplierId`) from one day (`day`) in one write: `prices`, at least one, each the identifier of an offer of that supplier (`offerId`) and the amount of its pack in euros, excluding tax (`amount`). For a single price, `add_purchase_price` applies it at once. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which adds every price, or refuses it. The prices are refused whole when one is, now on the path of its field: an amount that is no decimal on `prices.3.amount`, an offer none has, an offer of another supplier or an offer that has a price that day already on `prices.3.offerId`; nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
+      "description": "Asks a person to add the new prices of offers of one supplier (`supplierId`) from one day (`date`, `2025-11-12` for example) in one write: `prices`, at least one, each the identifier of an offer of that supplier (`offerId`) and the amount of its pack in euros, excluding tax (`amount`). For a single price, `add_purchase_price` applies it at once. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which adds every price, or refuses it. The prices are refused whole when one is, now, and nothing is asked: an amount that is no decimal `invalid_input` on `prices.3.amount`, an offer of another supplier `invalid_input` on `prices.3.offerId`; an offer none has, an offer that has a price that day already or an offer given twice in the list `price_of_the_list_refused`, its `data` saying `field` (`prices.3.offerId`), `reason` (`unknown_offer`, `date_already_priced`, `offer_given_twice`) and `said`, the sentence of the application. A path counts the prices from 0, a message and a sentence from 1: `prices.3` is the fourth price, the price 4 of the list. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "SupplierPriceInput": {
@@ -463,12 +463,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "day": {
+          "date": {
             "description": "The day every price applies from, `2025-11-12` for example: 2000-01-01 or later, tomorrow at the latest.",
             "type": "string"
           },
           "prices": {
-            "description": "The prices, at least one, each of an offer of that supplier without a price that day.",
+            "description": "The prices, at least one, each of an offer of that supplier without a price that day, each offer once.",
             "items": {
               "$ref": "#/$defs/SupplierPriceInput"
             },
@@ -483,7 +483,7 @@
         },
         "required": [
           "supplierId",
-          "day",
+          "date",
           "prices"
         ],
         "type": "object"

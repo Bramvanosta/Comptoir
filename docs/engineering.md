@@ -422,7 +422,7 @@ key of a price on its offer has no cascade. The commands are `list_purchase_pric
 `add_purchase_price`, `correct_purchase_price` and `remove_purchase_price`
 (`src/commands/purchase_prices.rs`); `add_purchase_prices` (CPT-16.11), which no command calls but
 the prices of a request accepted, adds the prices of several offers of one supplier from one day in
-one unit, refused whole on the place of the price refused in the list (`price_of_the_list_refused`); an unknown price is `unknown_purchase_price`. Journaled:
+one unit, refused whole on the place of the price refused in the list (`price_of_the_list_refused`, its reason, an offer given twice among them, and the path of its offer, `prices.N.offerId`); an unknown price is `unknown_purchase_price`. Journaled:
 object kind `purchase-price`, fields `offerId`, `date`, `amount`.
 
 The unit price of an article is a pure function of the domain, `unit_price_of`
