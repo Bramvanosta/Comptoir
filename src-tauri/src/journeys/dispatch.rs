@@ -470,10 +470,13 @@ routes! { shell;
         }
         Err(failure) => Err(failure),
     });
-    "undo_write" (write) => {
-        let purchasing = shell.purchasing.ports().await;
-        answer(undo_write_inner(purchasing.unit, purchasing.actor, write).await)
-    };
+    "undo_write" (write) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let purchasing = shell.purchasing.ports().await;
+            undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await
+        }
+        Err(error) => Err(error),
+    });
     "read_assistant_settings" () => answer(read_assistant_settings_inner(&shell.keys).await);
     "save_assistant_key" (key) => {
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)

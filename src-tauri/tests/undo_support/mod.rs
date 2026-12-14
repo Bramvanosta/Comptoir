@@ -225,8 +225,9 @@ impl UndoOnSqlite {
 
     /// The write undone by the person at the station, as the command undoes it.
     pub async fn undone(&self, write: Uuid) -> Result<(), ErrorDto> {
+        let journal = self.journal.ports().await?;
         let purchasing = self.purchasing.ports().await;
-        undo_write_inner(purchasing.unit, purchasing.actor, write).await
+        undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await
     }
 
     /// The full cost of the recipe per unit, labour included, as its panel reads it now: the

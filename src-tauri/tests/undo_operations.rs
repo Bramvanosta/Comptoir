@@ -337,3 +337,88 @@ async fn a_write_whose_doing_is_no_longer_there_says_so() {
     assert_eq!(not_undone.reason, UndoReason::NothingToUndo);
     assert_eq!(not_undone.said, "Ce qu'il a fait n'est plus l\u{E0}.");
 }
+
+/// The reason and the sentence of a refusal of `undo_write`.
+fn refusal_of(refused: ErrorDto) -> (UndoReason, String) {
+    match refused {
+        ErrorDto::WriteNotUndone {
+            data: WriteNotUndone { reason, said },
+            ..
+        } => (reason, said),
+        other => panic!("not a write not undone: {other:?}"),
+    }
+}
+
+/// CPT-16.9: `undo_write` refused because what the write did was put back as it was outside the
+/// journal (an example made by the test, a row written back) says so, as the sheet does.
+#[tokio::test]
+async fn an_undo_whose_doing_is_no_longer_there_is_refused_saying_so() {
+    let set = UndoOnSqlite::new().await;
+    let pool = set.database.pool();
+    let component = comptoir_example_data::component_id(5, 1).to_string();
+    let (numerator, denominator): (String, String) = sqlx::query_as(
+        "SELECT quantity_numerator, quantity_denominator FROM recipe_component WHERE id = ?",
+    )
+    .bind(&component)
+    .fetch_one(pool)
+    .await
+    .expect("the quantity");
+    let write = set.creme_citron_of_the_tart_at("650").await;
+    sqlx::query(
+        "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ? WHERE id = ?",
+    )
+    .bind(&numerator)
+    .bind(&denominator)
+    .bind(&component)
+    .execute(pool)
+    .await
+    .expect("the quantity put back");
+
+    let refused = set.undone(write).await.expect_err("refused");
+
+    assert_eq!(
+        refusal_of(refused),
+        (
+            UndoReason::NothingToUndo,
+            "Ce qu'il a fait n'est plus l\u{E0}.".to_string()
+        )
+    );
+}
+
+/// CPT-16.9: `undo_write` refused `changed_since` names the later change and its time.
+#[tokio::test]
+async fn an_undo_changed_since_is_refused_naming_the_later_change() {
+    let set = UndoOnSqlite::new().await;
+    let first = set.creme_citron_of_the_tart_at("650").await;
+    set.creme_citron_of_the_tart_at("700").await;
+    let second_time = set.changes().await[0].time.clone();
+
+    let refused = set.undone(first).await.expect_err("refused");
+
+    assert_eq!(
+        refusal_of(refused),
+        (
+            UndoReason::ChangedSince,
+            format!(
+                "Cr\u{E8}me citron a chang\u{E9} depuis, \u{E0} {second_time}. Annule d'abord ce changement-l\u{E0}."
+            )
+        )
+    );
+}
+
+/// CPT-16.9: an identifier no write has is refused, read or undone, with a sentence of its own.
+#[tokio::test]
+async fn an_unknown_write_says_it_is_not_in_the_journal() {
+    let set = UndoOnSqlite::new().await;
+    let unknown = uuid::Uuid::nil();
+
+    let read = set.read_to_undo(unknown).await.expect_err("refused");
+    let undone = set.undone(unknown).await.expect_err("refused");
+
+    let expected = (
+        UndoReason::NothingToUndo,
+        "Ce changement n'est pas dans le journal.".to_string(),
+    );
+    assert_eq!(refusal_of(read), expected);
+    assert_eq!(refusal_of(undone), expected);
+}

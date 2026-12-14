@@ -71,14 +71,26 @@ pub(crate) fn reason_of_a_write(outcome: &UndoWriteOutcome) -> UndoReason {
     }
 }
 
-/// The refusal of the undo of a write, as its command answers it.
-fn write_not_undone(refusal: &Refusal<UndoWriteOutcome>) -> ErrorDto {
-    ErrorDto::WriteNotUndone {
-        message: sentence_of(&refusal.message),
-        data: WriteNotUndone {
-            reason: reason_of_a_write(&refusal.outcome),
-            said: reason_said(reason_of_a_write(&refusal.outcome)).to_string(),
+/// The refusal of the undo of a write, as its command answers it, its sentence as the sheet says
+/// it (`refusal_said`).
+async fn write_not_undone<J>(
+    ports: &JournalPorts<'_, J>,
+    write: WriteId,
+    refusal: &Refusal<UndoWriteOutcome>,
+) -> ErrorDto
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    match refusal_said(ports, write, refusal).await {
+        Ok(said) => ErrorDto::WriteNotUndone {
+            message: sentence_of(&refusal.message),
+            data: WriteNotUndone {
+                reason: reason_of_a_write(&refusal.outcome),
+                said,
+            },
         },
+        Err(error) => error,
     }
 }
 
@@ -116,8 +128,9 @@ pub(crate) fn reason_said(reason: UndoReason) -> &'static str {
 }
 
 /// The sentence of a refusal of the undo of a write: a later change named, a write with nothing
-/// left to undo told apart by whether an undo undid it or what it did is no longer there (taken
-/// away, or put back as it was by hand), every other reason by `reason_said`.
+/// left to undo told apart by whether an undo undid it, what it did is no longer there (taken
+/// away, or put back as it was by hand), or the journal holds no write of that identifier, every
+/// other reason by `reason_said`.
 async fn refusal_said<J>(
     ports: &JournalPorts<'_, J>,
     write: WriteId,
@@ -135,9 +148,12 @@ where
             let undone = read_undone_writes(ports.journal, &[write])
                 .await
                 .map_err(ErrorDto::database)?;
-            Ok(match undone.undone_by(write) {
-                Some(_) => reason_said(UndoReason::NothingToUndo).to_string(),
-                None => NOTHING_LEFT.to_string(),
+            if undone.undone_by(write).is_some() {
+                return Ok(reason_said(UndoReason::NothingToUndo).to_string());
+            }
+            Ok(match listed_write(ports, write).await? {
+                Some(_) => NOTHING_LEFT.to_string(),
+                None => NO_SUCH_WRITE.to_string(),
             })
         }
         outcome => Ok(reason_said(reason_of_a_write(outcome)).to_string()),
@@ -146,6 +162,9 @@ where
 
 /// What a write that no undo undid says when nothing it did is left to undo.
 const NOTHING_LEFT: &str = "Ce qu'il a fait n'est plus l\u{E0}.";
+
+/// What an identifier no write of the journal has says.
+const NO_SUCH_WRITE: &str = "Ce changement n'est pas dans le journal.";
 
 /// The ports a write is read to undo through: the journal, the costs at another price, and the
 /// unit of the database where it is undone without keeping anything, with the actor of the undo.
@@ -496,10 +515,11 @@ where
 {
     let write = WriteId::new(write);
     let Some(listed) = listed_write(&ports.journal, write).await? else {
-        return Err(write_not_undone(&Refusal {
+        let refusal = Refusal {
             outcome: UndoWriteOutcome::Undo(UndoOutcome::NothingToUndo),
             message: format!("no write has the identifier {write}"),
-        }));
+        };
+        return Err(write_not_undone(&ports.journal, write, &refusal).await);
     };
     let undoes = whether_it_undoes(
         ports.unit,
@@ -622,22 +642,31 @@ where
 
 /// Undoes a write from the change journal, whatever the contexts of its entries, in one unit
 /// journaled as the undo of that write with the actor given (`undo_write`, CPT-16.18). A refusal
-/// is `write_not_undone`, with its reason.
-pub async fn undo_write_inner(
+/// is `write_not_undone`, with its reason and the sentence the journal gives it.
+pub async fn undo_write_inner<J>(
+    journal: &JournalPorts<'_, J>,
     unit: &SqliteWriteUnit,
     actor: &Actor,
     write: Uuid,
-) -> Result<(), ErrorDto> {
+) -> Result<(), ErrorDto>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let write = WriteId::new(write);
     let undone = undo_write(
         unit,
         UndoWriteRequest {
-            write: WriteId::new(write),
+            write,
             actor: actor.clone(),
         },
     )
     .await
     .map_err(ErrorDto::database)?;
-    undone.map_err(|refusal| write_not_undone(&refusal))
+    match undone {
+        Ok(()) => Ok(()),
+        Err(refusal) => Err(write_not_undone(journal, write, &refusal).await),
+    }
 }
 
 /// The Tauri commands of the undo of a write, on the journal and the contexts of the application,
@@ -688,11 +717,13 @@ pub mod tauri_commands {
     #[tauri::command]
     #[specta::specta]
     pub async fn undo_write(
+        journal: State<'_, Journal>,
         purchasing: State<'_, Purchasing>,
         write: Uuid,
     ) -> Result<(), ErrorDto> {
+        let journal = journal.ports().await?;
         let purchasing = purchasing.ports().await;
-        super::undo_write_inner(purchasing.unit, purchasing.actor, write).await
+        super::undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await
     }
 }
 

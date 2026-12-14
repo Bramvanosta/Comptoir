@@ -2757,9 +2757,14 @@ async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as
 
     assert_eq!(undone.status, 200, "{}", undone.body);
     assert_eq!(undone.json(), Value::Null);
-    let refused = undo_write_inner(purchasing.unit, purchasing.actor, write_id).await;
+    let refused =
+        undo_write_inner(&ports.journal, purchasing.unit, purchasing.actor, write_id).await;
     assert_eq!(again.status, 422);
     assert_eq!(again.json(), as_json(refused));
     assert_eq!(again.json()["kind"], "write_not_undone");
     assert_eq!(again.json()["data"]["reason"], "nothing_to_undo");
+    assert_eq!(
+        again.json()["data"]["said"],
+        "Ce changement est d\u{E9}j\u{E0} annul\u{E9}."
+    );
 }
