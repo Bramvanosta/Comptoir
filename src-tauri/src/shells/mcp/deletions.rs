@@ -77,7 +77,7 @@ pub struct PackagingOfAProductInput {
     pub channel_id: Uuid,
     /// The product sold on the channel.
     pub product: ProductInput,
-    /// The identifier of the article that packs it, as `read_products_of_channel` gave it.
+    /// The identifier of the article that packs it, as a tool gave it.
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub article_id: Uuid,
 }

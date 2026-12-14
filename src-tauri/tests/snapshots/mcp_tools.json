@@ -2907,7 +2907,7 @@
         "additionalProperties": false,
         "properties": {
           "articleId": {
-            "description": "The identifier of the article that packs it, as `read_products_of_channel` gave it.",
+            "description": "The identifier of the article that packs it, as a tool gave it.",
             "format": "uuid",
             "type": "string"
           },
