@@ -742,3 +742,48 @@ async fn the_undo_of_a_refusal_is_refused_and_the_request_stays_refused() {
         "Aucune demande \u{E0} valider"
     );
 }
+
+/// The asking of a request decided since, refused or accepted, undone answers `not_undoable` with
+/// the sentence of an asking, never that its decision changed it since, which does not undo either;
+/// the sheet of the undo says the same.
+#[tokio::test]
+async fn the_undo_of_the_asking_of_a_request_decided_since_is_refused_as_an_asking() {
+    let said = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+    for accept in [false, true] {
+        let set = UndoOnSqlite::new().await;
+        let copy = with_a_copy(&set).await;
+        let request = asked(&set, deletion_of("recipe", &copy))
+            .await
+            .expect("asked");
+        let asking = set.latest_write().await;
+        if accept {
+            accepted(&set, &request).await.expect("accepted");
+        } else {
+            refused(&set, &request).await.expect("refused");
+        }
+        let before = set.database.recorded().await;
+
+        let undone = json_of(set.undone(asking).await.expect_err("refused"));
+        let read = json_of(set.read_to_undo(asking).await.expect("the sheet"));
+
+        assert_eq!(
+            (
+                &undone["kind"],
+                &undone["data"]["reason"],
+                &undone["data"]["said"]
+            ),
+            (
+                &json!("write_not_undone"),
+                &json!("not_undoable"),
+                &json!(said)
+            ),
+            "accepted: {accept}"
+        );
+        assert_eq!(
+            read["notUndone"],
+            json!({ "reason": "not_undoable", "said": said }),
+            "accepted: {accept}"
+        );
+        assert_eq!(set.database.recorded().await, before);
+    }
+}

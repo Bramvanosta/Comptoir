@@ -226,6 +226,24 @@ async fn undone_across(
             message,
         )));
     };
+    // A request is decided, never undone: a write of a request alone, its asking or its refusal,
+    // is refused, before what changed since is read, so that the asking of a request decided
+    // since never points at its decision, which does not undo either; an acceptance, which also
+    // holds the entries of its operation, undoes the operation alone and leaves the request
+    // decided (CPT-16.11, decisions.md, "The requests to validate in the core").
+    let held = to_undo.write().entries();
+    if held
+        .iter()
+        .all(|recorded| recorded.entry.object_kind() == REQUEST_OBJECT_KIND)
+    {
+        let refusal = held
+            .iter()
+            .any(|recorded| recorded.entry.action() == ChangeAction::Changed);
+        return Ok(Outcome::Undo(Err(Refusal {
+            outcome: UndoWriteOutcome::Request { refusal },
+            message: format!("the write {write} holds a request alone, which is not undone"),
+        })));
+    }
     let undone = match to_undo.undoable() {
         Ok(undone) => undone,
         Err(refusal) => return Ok(undone_with(refusal)),
@@ -238,22 +256,6 @@ async fn undone_across(
     // What a deletion of the write removed with what it deletes is read back from the whole write,
     // as the undo of a deletion reads it.
     let unit = UnitOfADeletion::of(undone);
-    // A request is decided, never undone: a write of a request alone, its asking or its refusal,
-    // is refused; an acceptance, which also holds the entries of its operation, undoes the
-    // operation alone and leaves the request decided (CPT-16.11, decisions.md, "The requests to
-    // validate in the core").
-    if written
-        .iter()
-        .all(|entry| entry.object_kind() == REQUEST_OBJECT_KIND)
-    {
-        let refusal = written
-            .iter()
-            .any(|entry| entry.action() == ChangeAction::Changed);
-        return Ok(Outcome::Undo(Err(Refusal {
-            outcome: UndoWriteOutcome::Request { refusal },
-            message: format!("the write {write} holds a request alone, which is not undone"),
-        })));
-    }
     let mut runs: Vec<(Context, Vec<ChangeEntry>)> = Vec::new();
     for entry in &written {
         // The request an acceptance decided stays decided: its entries are left as they are.
