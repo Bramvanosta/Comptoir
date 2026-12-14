@@ -533,6 +533,53 @@ fn recipe_named(used: &ArticleUse) -> Named {
     }
 }
 
+/// The line of a merge that says the offers it moves, by supplier and pack, `aucune` for none.
+fn offers_moved_change(offers_moved: &[OfferMovedShown]) -> ShownChange {
+    let moved: Vec<&str> = offers_moved
+        .iter()
+        .map(|offer| offer.shown.as_str())
+        .collect();
+    ShownChange {
+        label: "Offres reprises".to_string(),
+        detail: None,
+        value: Some(if moved.is_empty() {
+            NONE.to_string()
+        } else {
+            comptoir_kernel::joined_in_french(&moved)
+        }),
+    }
+}
+
+/// The line of a merge that says the offer the article kept prefers once merged, and whose it was.
+fn preferred_offer_change(merge: &ArticleMerge, suppliers: &[Supplier]) -> ShownChange {
+    let (kept, merged) = (merge.kept.name().value(), merge.merged.name().value());
+    match &merge.preferred_offer {
+        Some(preferred) => {
+            let of_the_merged = merge
+                .offers_moved
+                .iter()
+                .any(|offer| offer.id() == preferred.id());
+            let supplier = suppliers
+                .iter()
+                .find(|supplier| supplier.id() == preferred.supplier_id())
+                .map(|supplier| supplier.name().value().to_string());
+            ShownChange {
+                label: "Offre retenue".to_string(),
+                detail: Some(format!(
+                    "celle de {}",
+                    if of_the_merged { merged } else { kept }
+                )),
+                value: supplier,
+            }
+        }
+        None => ShownChange {
+            label: "Offre retenue".to_string(),
+            detail: None,
+            value: Some(NONE.to_string()),
+        },
+    }
+}
+
 /// What a merge does, written: its lines, the offers moved by supplier and pack, the preferred
 /// offer and the recipes that hold both articles said in one sentence.
 fn merge_shown(
@@ -558,44 +605,8 @@ fn merge_shown(
             shown: offer_shown(offer, suppliers),
         })
         .collect();
-    let moved: Vec<&str> = offers_moved
-        .iter()
-        .map(|offer| offer.shown.as_str())
-        .collect();
-    changes.push(ShownChange {
-        label: "Offres reprises".to_string(),
-        detail: None,
-        value: Some(if moved.is_empty() {
-            NONE.to_string()
-        } else {
-            comptoir_kernel::joined_in_french(&moved)
-        }),
-    });
-    changes.push(match &merge.preferred_offer {
-        Some(preferred) => {
-            let of_the_merged = merge
-                .offers_moved
-                .iter()
-                .any(|offer| offer.id() == preferred.id());
-            let supplier = suppliers
-                .iter()
-                .find(|supplier| supplier.id() == preferred.supplier_id())
-                .map(|supplier| supplier.name().value().to_string());
-            ShownChange {
-                label: "Offre retenue".to_string(),
-                detail: Some(format!(
-                    "celle de {}",
-                    if of_the_merged { merged } else { kept }
-                )),
-                value: supplier,
-            }
-        }
-        None => ShownChange {
-            label: "Offre retenue".to_string(),
-            detail: None,
-            value: Some(NONE.to_string()),
-        },
-    });
+    changes.push(offers_moved_change(&offers_moved));
+    changes.push(preferred_offer_change(merge, suppliers));
     let holding_both: Vec<&str> = merge
         .recipes_holding_both
         .iter()
@@ -711,20 +722,30 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    Ok(merge_previewed_with_its_costs(ports, costs, asked, labour)
+    merge_previewed_with_its_costs(ports, costs, asked, labour)
         .await?
-        .0)
+        .map(|previewed| previewed.shown)
+}
+
+/// A merge as its preview reads it, for the inspector of its request (CPT-16.17): the preview as
+/// the sheet shows it, the cost of each recipe it reaches before and after, and the two lines it
+/// always says, the offers it moves and the offer kept, each by what it is rather than its words.
+pub(super) struct MergePreviewed {
+    pub(super) shown: ShownArticleMerge,
+    pub(super) costs: Vec<RecipeAtAnotherPrice>,
+    pub(super) offers_moved: ShownChange,
+    pub(super) preferred_offer: ShownChange,
 }
 
 /// What merging an article into the one kept would change, as `preview_article_merge_inner` says
 /// it, with the cost of each recipe it reaches before and after the merge (CPT-16.17, the request
-/// of a merge).
+/// of a merge): a refusal of the merge inside, a failure of the database outside.
 pub(super) async fn merge_previewed_with_its_costs<U, A, R, C, E, P, RR, I, AA, V>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
     labour: Labour,
-) -> Result<(ShownArticleMerge, Vec<RecipeAtAnotherPrice>), ErrorDto>
+) -> Result<Result<MergePreviewed, ErrorDto>, ErrorDto>
 where
     U: PurchasingUnit<E>,
     R: ArticleMergeReading<Error = E>,
@@ -735,16 +756,34 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let merge = previewed_merge(ports, asked)
-        .await?
-        .map_err(|refusal| merge_refused(refusal, asked))?;
-    let recipes = merge_costs(costs, &merge, labour).await?;
+    let merge = match previewed_merge(ports, asked).await? {
+        Ok(merge) => merge,
+        Err(refusal) => return Ok(Err(merge_refused(refusal, asked))),
+    };
+    let recipes = match merge_costs(costs, &merge, labour).await {
+        Ok(recipes) => recipes,
+        Err(failure @ ErrorDto::Database { .. }) => return Err(failure),
+        Err(refused) => return Ok(Err(refused)),
+    };
     let suppliers = ports
         .unit
         .list_suppliers()
         .await
         .map_err(ErrorDto::database)?;
-    Ok((merge_shown(&merge, &suppliers, &recipes), recipes))
+    let offers_moved: Vec<OfferMovedShown> = merge
+        .offers_moved
+        .iter()
+        .map(|offer| OfferMovedShown {
+            offer_id: offer.id().to_string(),
+            shown: offer_shown(offer, &suppliers),
+        })
+        .collect();
+    Ok(Ok(MergePreviewed {
+        shown: merge_shown(&merge, &suppliers, &recipes),
+        offers_moved: offers_moved_change(&offers_moved),
+        preferred_offer: preferred_offer_change(&merge, &suppliers),
+        costs: recipes,
+    }))
 }
 
 /// The merge as its preview reads it, outside any write unit, or the refusal of the domain.

@@ -32,8 +32,8 @@ use comptoir_purchasing::{
     PurchasePriceReading, list_articles, read_prices_added,
 };
 use comptoir_recipes::{
-    self as recipes, DraftLineOf, IngredientReading, RecipeReading, Step, StepDescription,
-    list_recipes,
+    self as recipes, ComponentHeldContent, DraftLineOf, IngredientReading, RecipeReading, Step,
+    StepDescription, list_recipes,
 };
 use comptoir_requests::{
     AcceptRequestPorts, Asked, DecideRequestRequest, Request, RequestId, RequestOutcome,
@@ -45,7 +45,7 @@ use super::articles::failed;
 use super::full_costs::{costs_at_another_price, full_cost_of_a_recipe_to_be};
 use super::journal::actor_of;
 use super::journal_said::{counted_as, said_of};
-use super::moves::{ArticleMergeAsked, merge_previewed_with_its_costs};
+use super::moves::{ArticleMergeAsked, MergePreviewed, merge_previewed_with_its_costs};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use super::offers::shown_pack;
 use super::recipe_draft::{DraftCreationPorts, DraftRead, draft_read, with_its_first_letter};
@@ -57,7 +57,7 @@ use super::supplier_report::type_said;
 use super::undo::changed_since_said;
 use crate::contract::{
     ErrorDto, JournalActor, Labour, RequestAsks, RequestFigure, RequestLine, RequestNotAccepted,
-    RequestSection, RequestStateShown, ShownRequestToDecide,
+    RequestSection, RequestStateShown, ShownChange, ShownRequestToDecide,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -85,6 +85,12 @@ const MERGE_UNDONE_HERE: &str = "Valid\u{E9}e, la fusion s'annule ici.";
 
 /// What the prices of a supplier and a recipe written whole say under what they change.
 const WHOLE: &str = "Se valide ou se refuse en entier.";
+
+/// What a request accepted says in place of what it would change: its changes are in the journal.
+const ACCEPTED: &str = "Valid\u{E9}e : ce qu'elle a chang\u{E9} est dans le journal.";
+
+/// What a request refused says in place of what it would change.
+const REFUSED: &str = "Refus\u{E9}e : rien n'a chang\u{E9}.";
 
 /// What a price that does not exist yet on its day says.
 const NO_PRICE: &str = "sans prix";
@@ -205,7 +211,14 @@ where
         .into_iter()
         .next()
         .ok_or_else(|| ErrorDto::database("the write of an asking is not in the journal"))?;
-    let not_accepted = not_accepted(purchasing, journal, request_id).await?;
+    // Only a request waiting would change anything: a decided one is read without its figures,
+    // never against today, and without the dry run of its acceptance.
+    let waiting = request.state.kind() == RequestStateKind::Waiting;
+    let not_accepted = if waiting {
+        not_accepted(purchasing, journal, request_id).await?
+    } else {
+        None
+    };
     let told = told_of(&asking);
     let said = request_said(&told, &asking.object_names);
     let actor = actor_of(&asking.actor, journal.station, &journal.assistant_names);
@@ -237,8 +250,10 @@ where
         Asked::Deletion { object } => {
             shown.subtitle = format!("Suppression demand\u{E9}e {by}");
             shown.footnote = DELETION_UNDONE_HERE.to_string();
-            shown.sections =
-                vec![deletion_section(costs, &request, &object.kind, &object.id).await?];
+            if waiting {
+                shown.sections =
+                    vec![deletion_section(costs, &request, &object.kind, &object.id).await?];
+            }
             "Supprimer".to_string()
         }
         Asked::SupplierPrices { day, prices, .. } => {
@@ -255,7 +270,9 @@ where
                 .iter()
                 .map(|price| (price.offer_id.into(), price.amount.clone()))
                 .collect();
-            shown.sections = prices_sections(costs, &asked, *day, labour).await?;
+            if waiting {
+                shown.sections = prices_sections(costs, &asked, *day, labour).await?;
+            }
             if prices.len() == 1 {
                 "Valider le prix".to_string()
             } else {
@@ -266,8 +283,9 @@ where
             shown.asks = RequestAsks::WholeRecipe;
             shown.subtitle = format!("Propos\u{E9}e {by}");
             shown.footnote = WHOLE.to_string();
-            if let Some((tags, sections)) =
-                whole_recipe_sections(purchasing, costs, recipe, labour).await?
+            if waiting
+                && let Some((tags, sections)) =
+                    whole_recipe_sections(purchasing, costs, recipe, labour).await?
             {
                 shown.tags = tags;
                 shown.sections = sections;
@@ -293,16 +311,22 @@ where
                 preferred_offer_id: *preferred_offer_id,
             };
             // A merge its preview refuses can only be refused: `notAccepted` says why.
-            if let Ok(previewed) =
-                merge_previewed_with_its_costs(purchasing, costs, asked, labour).await
+            if waiting
+                && let Ok(previewed) =
+                    merge_previewed_with_its_costs(purchasing, costs, asked, labour).await?
             {
-                shown.sections = merge_sections(&previewed.0, &previewed.1, kept_name.clone());
+                shown.sections = merge_sections(&previewed, kept_name.clone());
             }
             "Fusionner".to_string()
         }
     };
-    if not_accepted.is_none() {
-        shown.accept_shown = Some(accept_shown);
+    match request.state.kind() {
+        RequestStateKind::Waiting if not_accepted.is_none() => {
+            shown.accept_shown = Some(accept_shown);
+        }
+        RequestStateKind::Waiting => {}
+        RequestStateKind::Accepted => shown.footnote = ACCEPTED.to_string(),
+        RequestStateKind::Refused => shown.footnote = REFUSED.to_string(),
     }
     shown.not_accepted = not_accepted;
     Ok(shown)
@@ -443,19 +467,21 @@ pub(super) fn taken_with(request: &Request) -> Vec<(String, usize)> {
     others
 }
 
-/// The figures the lines of the requests say (`Activite-demandes`), read for every request listed at
-/// once: the batch of each recipe whose deletion is asked and the channels it is sold on, and the
-/// recipe of each component, which a merge repoints.
+/// The figures the lines of the requests waiting say (`Activite-demandes`), read for every request
+/// listed at once: the batch of each recipe whose deletion is asked and the channels it is sold on,
+/// and the recipes that name each article a merge merges. A decided request says none: what it
+/// would change against today means nothing once it is decided.
 pub(super) struct FiguresOfTheLines {
     batches: HashMap<Uuid, String>,
     channels: HashMap<Uuid, Vec<String>>,
-    recipes_of_components: HashMap<String, Uuid>,
+    /// The recipes one of whose components names each article a merge waiting merges, each once.
+    recipes_naming: HashMap<Uuid, Vec<Uuid>>,
 }
 
 impl FiguresOfTheLines {
     /// What the line of the deletion of a recipe says before the time it was asked: its batch and
     /// the channels it is sold on (`8 parts par fournée, vendue sur 2 canaux.`); none for another
-    /// object, or a recipe gone.
+    /// object, a recipe gone or a request decided.
     pub(super) fn of_a_deletion(&self, request: &Request) -> Option<String> {
         let Asked::Deletion { object } = &request.asks else {
             return None;
@@ -474,28 +500,23 @@ impl FiguresOfTheLines {
         })
     }
 
-    /// How many recipes a merge repoints: the recipes of the components its operation changed when
-    /// the request was checked, each once.
-    pub(super) fn recipes_repointed(&self, request: &Request) -> usize {
-        let mut recipes: Vec<Uuid> = Vec::new();
-        for object in request
-            .objects
-            .iter()
-            .filter(|object| object.kind == COMPONENT)
-        {
-            if let Some(recipe) = self.recipes_of_components.get(&object.id)
-                && !recipes.contains(recipe)
-            {
-                recipes.push(*recipe);
-            }
-        }
-        recipes.len()
+    /// How many recipes a merge waiting repoints: those one of whose components names the article
+    /// merged now, each once, as its preview counts them (`recipes_following`), which the inspector
+    /// says; none for another request or one decided.
+    pub(super) fn recipes_repointed(&self, request: &Request) -> Option<usize> {
+        let Asked::Merge {
+            merged_article_id, ..
+        } = &request.asks
+        else {
+            return None;
+        };
+        self.recipes_naming.get(merged_article_id).map(Vec::len)
     }
 }
 
-/// The figures of the lines of the requests, in as many reads whatever their number: the recipes
-/// with their components once when a recipe's deletion or a merge is among them, and the channels
-/// with their sales once when a recipe's deletion is.
+/// The figures of the lines of the requests waiting, in as many reads whatever their number: the
+/// recipes with their components once when a recipe's deletion or a merge waits, and the channels
+/// with their sales once when a recipe's deletion does.
 pub(super) async fn figures_of_the_lines<P, R, I, A, V, E>(
     costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
     requests: &[&Request],
@@ -505,22 +526,31 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let deleted: Vec<Uuid> = requests
-        .iter()
+    let waiting = || {
+        requests
+            .iter()
+            .filter(|request| request.state.kind() == RequestStateKind::Waiting)
+    };
+    let deleted: Vec<Uuid> = waiting()
         .filter_map(|request| match &request.asks {
             Asked::Deletion { object } if object.kind == RECIPE => Uuid::parse_str(&object.id).ok(),
             _ => None,
         })
         .collect();
-    let merges = requests
-        .iter()
-        .any(|request| matches!(request.asks, Asked::Merge { .. }));
+    let merged: Vec<Uuid> = waiting()
+        .filter_map(|request| match &request.asks {
+            Asked::Merge {
+                merged_article_id, ..
+            } => Some(*merged_article_id),
+            _ => None,
+        })
+        .collect();
     let mut figures = FiguresOfTheLines {
         batches: HashMap::new(),
         channels: HashMap::new(),
-        recipes_of_components: HashMap::new(),
+        recipes_naming: merged.iter().map(|id| (*id, Vec::new())).collect(),
     };
-    if deleted.is_empty() && !merges {
+    if deleted.is_empty() && merged.is_empty() {
         return Ok(figures);
     }
     let recipes = costs
@@ -534,11 +564,12 @@ where
         if deleted.contains(&id) {
             figures.batches.insert(id, batch_shown(recipe.r#yield()));
         }
-        if merges {
-            for component in recipe.components() {
-                figures
-                    .recipes_of_components
-                    .insert(component.id().to_string(), id);
+        for component in recipe.components() {
+            if let ComponentHeldContent::Ingredient { article_id, .. } = component.content()
+                && let Some(naming) = figures.recipes_naming.get_mut(&Uuid::from(*article_id))
+                && !naming.contains(&id)
+            {
+                naming.push(id);
             }
         }
     }
@@ -706,22 +737,28 @@ where
 }
 
 /// The recipes whose cost per unit changes, counted, and the one most hit: the one whose cost per
-/// unit changes the most in proportion of its cost before, the first given of equals.
+/// unit changes the most in proportion of its cost before, a cost from nothing above any
+/// proportion, the first given of equals.
 fn what_it_changes(costed: &CostsAtAnotherPrice) -> RequestSection {
     let recipes = changed(costed);
     let most_hit = recipes
         .iter()
         .copied()
-        .filter_map(|recipe| Some((recipe, proportion_changed(recipe)?)))
+        .map(|recipe| {
+            let change = HowMuchItChanges::of(
+                recipe.before.per_unit.amount(),
+                recipe.after.per_unit.amount(),
+            );
+            (recipe, change)
+        })
         .fold(
-            None::<(&RecipeAtAnotherPrice, comptoir_kernel::Ratio)>,
+            None::<(&RecipeAtAnotherPrice, HowMuchItChanges)>,
             |most, one| match most {
-                Some(most) if most.1.compare(&one.1) != Sign::Negative => Some(most),
+                Some(most) if !one.1.is_more_than(&most.1) => Some(most),
                 _ => Some(one),
             },
         )
-        .map(|(recipe, _)| recipe)
-        .or_else(|| recipes.first().copied());
+        .map(|(recipe, _)| recipe);
     let lines = most_hit
         .map(|recipe| RequestLine {
             label: recipe.name.clone(),
@@ -740,17 +777,37 @@ fn what_it_changes(costed: &CostsAtAnotherPrice) -> RequestSection {
     )
 }
 
-/// How much the cost per unit of a recipe changes in proportion of its cost before, whatever its
-/// way; none from a cost of nothing.
-fn proportion_changed(recipe: &RecipeAtAnotherPrice) -> Option<comptoir_kernel::Ratio> {
-    let before = recipe.before.per_unit.amount();
-    let difference = recipe.after.per_unit.amount().minus(before);
-    let magnitude = if difference.sign() == Sign::Negative {
-        Amount::zero().minus(&difference)
-    } else {
-        difference
-    };
-    magnitude.euros().divided_by(before.euros()).ok()
+/// How much a cost per unit changes, whatever its way: in proportion of its cost before, or from
+/// a cost of nothing, which no proportion measures and which is more than any.
+#[derive(Debug, Clone, PartialEq)]
+enum HowMuchItChanges {
+    InProportion(comptoir_kernel::Ratio),
+    FromNothing,
+}
+
+impl HowMuchItChanges {
+    fn of(before: &Amount, after: &Amount) -> Self {
+        let difference = after.minus(before);
+        let magnitude = if difference.sign() == Sign::Negative {
+            Amount::zero().minus(&difference)
+        } else {
+            difference
+        };
+        match magnitude.euros().divided_by(before.euros()) {
+            Ok(ratio) => Self::InProportion(ratio),
+            Err(_) => Self::FromNothing,
+        }
+    }
+
+    fn is_more_than(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::FromNothing, Self::InProportion(_)) => true,
+            (Self::InProportion(one), Self::InProportion(other)) => {
+                one.compare(other) == Sign::Positive
+            }
+            _ => false,
+        }
+    }
 }
 
 /// The recipe written whole of a request, read as its operation reads it, before it exists: its
@@ -779,8 +836,10 @@ where
         ids: purchasing.ids,
         actor: purchasing.actor,
     };
-    let Ok(read) = draft_read(&ports, &draft).await else {
-        return Ok(None);
+    let read = match draft_read(&ports, &draft).await {
+        Ok(read) => read,
+        Err(failure @ ErrorDto::Database { .. }) => return Err(failure),
+        Err(_) => return Ok(None),
     };
     let articles = list_articles(purchasing.unit)
         .await
@@ -874,24 +933,28 @@ where
         };
         lines.push(shown);
     }
-    let new_count = to_create
-        .lines
-        .iter()
-        .filter(
-            |line| matches!(line.of, DraftLineOf::Article(id) if new_ids.contains(&Uuid::from(id))),
-        )
-        .count();
+    let mut new_on_a_line: Vec<Uuid> = Vec::new();
+    for line in &to_create.lines {
+        if let DraftLineOf::Article(id) = line.of
+            && new_ids.contains(&Uuid::from(id))
+            && !new_on_a_line.contains(&Uuid::from(id))
+        {
+            new_on_a_line.push(Uuid::from(id));
+        }
+    }
+    let new_count = new_on_a_line.len();
     let mut components_meta = number(to_create.lines.len());
     if new_count > 0 {
         let new = counted(new_count, "nouvel article", "nouveaux articles");
         components_meta = format!("{components_meta}, dont {new}");
     }
     // A step whose appliance's name is one of the venue's uses it, as a step typed by hand does.
-    let steps: Vec<Step> = to_create
+    let defined: Vec<(&str, Step)> = to_create
         .steps
         .iter()
         .enumerate()
         .filter_map(|(at, content)| {
+            let text = content.text.as_str();
             let mut content = content.clone();
             if let Some(name) = &content.appliance {
                 let folded = folded_for_a_search(name);
@@ -906,8 +969,10 @@ where
                 position: i64::try_from(at).unwrap_or(i64::MAX) + 1,
             })
             .ok()
+            .map(|step| (text, step))
         })
         .collect();
+    let steps: Vec<Step> = defined.iter().map(|(_, step)| step.clone()).collect();
     let for_the_steps: Vec<recipes::Appliance> =
         appliances.iter().map(as_a_step_reads_it).collect();
     let totals: Vec<String> = step_totals_said(&steps, &for_the_steps)
@@ -915,20 +980,19 @@ where
         .map(|fact| format!("{} {}", fact.value, fact.said))
         .collect();
     let steps_meta = if totals.is_empty() {
-        number(to_create.steps.len())
+        number(defined.len())
     } else {
         format!(
             "{}, avec {}",
-            number(to_create.steps.len()),
+            number(defined.len()),
             joined_in_french(&totals)
         )
     };
-    let step_lines = to_create
-        .steps
+    let step_lines = defined
         .iter()
         .enumerate()
-        .map(|(at, step)| RequestLine {
-            label: format!("{}. {}", at + 1, step.text),
+        .map(|(at, (text, _))| RequestLine {
+            label: format!("{}. {text}", at + 1),
             detail: None,
             before: None,
             value: None,
@@ -963,8 +1027,26 @@ where
             variants: Vec::new(),
         })
         .collect();
-    let (cost, cost_shown) =
-        full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, labour).await?;
+    let mut tags = Vec::new();
+    if let Some(category) = category_of(purchasing, to_create).await? {
+        tags.push(category);
+    }
+    if let Ok(r#yield) = recipes::Yield::define(
+        yield_quantity.clone(),
+        to_create.recipe.r#yield.noun.as_deref(),
+    ) {
+        tags.push(batch_shown(&r#yield));
+    }
+    let mut sections = vec![
+        section("Composants", Some(components_meta), lines),
+        section("\u{C9}tapes", Some(steps_meta), step_lines),
+    ];
+    // A cost the domain cannot compute (a fault of the stores, never of the request) is left out.
+    let Some((cost, cost_shown)) =
+        full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, labour).await?
+    else {
+        return Ok(Some((tags, sections)));
+    };
     let total = cost.total(super::full_costs::labour_of(labour));
     let without_a_price: Vec<String> = total
         .missing
@@ -999,12 +1081,6 @@ where
             Some(format!("{} n'ont pas de prix.", joined_in_french(&names)))
         }
     };
-    let mut tags = Vec::new();
-    if let Ok(r#yield) =
-        recipes::Yield::define(yield_quantity, to_create.recipe.r#yield.noun.as_deref())
-    {
-        tags.push(batch_shown(&r#yield));
-    }
     let cost_section = RequestSection {
         title: "Co\u{FB}t de revient".to_string(),
         meta: cost_shown.is_incomplete.then(|| "incomplet".to_string()),
@@ -1015,23 +1091,36 @@ where
         }),
         note: if cost_shown.is_incomplete { note } else { None },
     };
-    Ok(Some((
-        tags,
-        vec![
-            section("Composants", Some(components_meta), lines),
-            section("\u{C9}tapes", Some(steps_meta), step_lines),
-            cost_section,
-        ],
-    )))
+    sections.push(cost_section);
+    Ok(Some((tags, sections)))
+}
+
+/// The name of the category a recipe written whole is put in: a new one, or one kept; none when
+/// it is in none.
+async fn category_of(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    to_create: &recipes::DraftToCreate,
+) -> Result<Option<String>, ErrorDto> {
+    if let Some(category) = &to_create.new_category {
+        return Ok(Some(category.name().value().to_string()));
+    }
+    let Some(id) = to_create.recipe.category_id else {
+        return Ok(None);
+    };
+    let categories = recipes::list_categories(purchasing.unit)
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(categories
+        .iter()
+        .find(|category| category.id() == id)
+        .map(|category| category.name().value().to_string()))
 }
 
 /// What a merge changes, as its preview says it, and the cost of each recipe that follows the
-/// article kept before and after it (`Activite-demande-fusion`).
-fn merge_sections(
-    merge: &crate::contract::ShownArticleMerge,
-    costs: &[RecipeAtAnotherPrice],
-    kept: String,
-) -> Vec<RequestSection> {
+/// article kept before and after it (`Activite-demande-fusion`). The recipes repointed are those
+/// that name the article merged now, as the line of the request counts them.
+fn merge_sections(previewed: &MergePreviewed, kept: String) -> Vec<RequestSection> {
+    let merge = &previewed.shown;
     let following: Vec<&str> = merge
         .recipes_following
         .iter()
@@ -1039,28 +1128,27 @@ fn merge_sections(
         .collect();
     let mut repointed = line("Recettes repoint\u{E9}es", number(following.len()));
     repointed.detail = (!following.is_empty()).then(|| following.join(", "));
-    let mut lines = vec![line("Devient", kept)];
-    lines.push(repointed);
-    lines.extend(
-        merge
-            .changes
-            .iter()
-            .filter(|change| change.label == "Offres reprises" || change.label == "Offre retenue")
-            .map(|change| RequestLine {
-                label: change.label.clone(),
-                detail: change.detail.clone(),
-                before: None,
-                value: change.value.clone(),
-                icon: None,
-                warns: false,
-            }),
-    );
+    let of_the_preview = |change: &ShownChange| RequestLine {
+        label: change.label.clone(),
+        detail: change.detail.clone(),
+        before: None,
+        value: change.value.clone(),
+        icon: None,
+        warns: false,
+    };
+    let lines = vec![
+        line("Devient", kept),
+        repointed,
+        of_the_preview(&previewed.offers_moved),
+        of_the_preview(&previewed.preferred_offer),
+    ];
     let ids: Vec<&str> = merge
         .recipes_following
         .iter()
         .map(|recipe| recipe.id.as_str())
         .collect();
-    let cost_lines = costs
+    let cost_lines = previewed
+        .costs
         .iter()
         .filter(|recipe| ids.contains(&recipe.recipe_id.to_string().as_str()))
         .map(|recipe| RequestLine {
@@ -1113,5 +1201,28 @@ pub mod tauri_commands {
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
         super::read_request_inner(&purchasing, &journal, &costs, labour, id).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use comptoir_kernel::Amount;
+
+    use super::HowMuchItChanges;
+
+    fn change(before: u32, after: u32) -> HowMuchItChanges {
+        HowMuchItChanges::of(&Amount::of_cents(before), &Amount::of_cents(after))
+    }
+
+    /// CPT-16.17: a cost per unit that was nothing is the most hit, above any proportion, and two
+    /// proportions rank by their size whatever their way.
+    #[test]
+    fn a_cost_from_nothing_is_more_hit_than_any_proportion() {
+        assert_eq!(change(0, 10), HowMuchItChanges::FromNothing);
+        assert!(change(0, 10).is_more_than(&change(100, 300)));
+        assert!(!change(100, 300).is_more_than(&change(0, 10)));
+        assert!(!change(0, 10).is_more_than(&change(0, 20)));
+        assert!(change(100, 300).is_more_than(&change(100, 110)));
+        assert!(change(100, 10).is_more_than(&change(100, 150)));
     }
 }

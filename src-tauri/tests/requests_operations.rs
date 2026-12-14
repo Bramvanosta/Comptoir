@@ -9,7 +9,9 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::{article_id, channel_id, offer_id, recipe_id, supplier_id};
+use comptoir_example_data::{
+    article_id, category_id, channel_id, offer_id, recipe_id, supplier_id,
+};
 use comptoir_lib::commands::{
     ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
     ask_request_inner, create_article_inner, create_recipe_inner, duplicate_recipe_inner,
@@ -959,6 +961,7 @@ fn almond_tart_of_six() -> Value {
             "name": "Tarte amandine exemple",
             "yield": { "value": "8", "unit": "piece" },
             "yieldNoun": "parts",
+            "categoryId": category_id::TARTES_ET_FLANS,
             "lines": [
                 line(json!({ "kind": "recipe", "id": recipe_id::PATE_SUCREE }), "250", "gram"),
                 line(article(article_id::BEURRE), "100", "gram"),
@@ -989,6 +992,7 @@ async fn ac3_a_recipe_written_whole_says_its_components_its_steps_and_its_cost()
     let shown = read(&set, &request).await;
 
     assert_eq!(shown.title, "Tarte amandine exemple");
+    assert_eq!(shown.tags, ["Tartes et flans", "8 parts"]);
     let components = section_of(&shown, "Composants");
     assert_eq!(components["meta"], "6, dont 2 nouveaux articles");
     for new in ["Poire au sirop", "Amandes effil\u{E9}es"] {
@@ -1219,5 +1223,105 @@ async fn ac5_the_lines_say_the_batch_the_channels_and_the_recipes_repointed() {
             "dans Beurre doux 82 %, 1 recette repoint\u{E9}e. Demand\u{E9} \u{E0} {}.",
             line.time
         )
+    );
+}
+
+/// CPT-16.17: a request decided says what was decided, never what it would change against today,
+/// and offers neither an acceptance nor a refusal: the six prices accepted, and a deletion refused.
+#[tokio::test]
+async fn a_request_decided_says_what_was_decided_without_its_figures() {
+    let set = UndoOnSqlite::new().await;
+    let prices = asked(&set, six_prices()).await.expect("asked");
+    let copy = with_a_copy(&set).await;
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &prices).await.expect("accepted");
+    refused(&set, &deletion).await.expect("refused");
+
+    let prices = json_of(read(&set, &prices).await);
+    let deletion = json_of(read(&set, &deletion).await);
+
+    assert_eq!(prices["state"], "accepted");
+    assert_eq!(prices["title"], "6 prix de Grossiste exemple");
+    assert_eq!(prices["sections"], json!([]));
+    assert_eq!(
+        prices["footnote"],
+        "Valid\u{E9}e : ce qu'elle a chang\u{E9} est dans le journal."
+    );
+    assert_eq!(prices["acceptShown"], Value::Null);
+    assert_eq!(prices["notAccepted"], Value::Null);
+    assert_eq!(deletion["state"], "refused");
+    assert_eq!(deletion["sections"], json!([]));
+    assert_eq!(deletion["footnote"], "Refus\u{E9}e : rien n'a chang\u{E9}.");
+    assert_eq!(deletion["acceptShown"], Value::Null);
+}
+
+/// CPT-16.17: the recipes a merge repoints are those that name the article merged now, the same
+/// for its line and its inspector: a recipe that takes the article after the asking is counted by
+/// both.
+#[tokio::test]
+async fn the_line_and_the_inspector_of_a_merge_count_the_same_recipes() {
+    let set = UndoOnSqlite::new().await;
+    let butter = butter_of_a_photo(&set).await;
+    let request = asked(&set, merge_of(butter)).await.expect("asked");
+    let creation = json!({
+        "name": "Galette exemple",
+        "yield": { "value": "6", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let galette = id_of(&created.expect("the recipe").id);
+    let component = json!({ "articleId": butter, "quantity": { "value": "50", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), galette, arguments(component))
+        .await
+        .expect("the component");
+
+    let line = listed(&set, json!({})).await.requests[0].clone();
+    let shown = read(&set, &request).await;
+
+    assert!(
+        line.detail_shown
+            .starts_with("dans Beurre doux 82 %, 2 recettes repoint\u{E9}es."),
+        "{}",
+        line.detail_shown
+    );
+    let changes = section_of(&shown, "Ce que la fusion change");
+    assert_eq!(
+        line_labelled(&changes, "Recettes repoint\u{E9}es")["value"],
+        "2"
+    );
+}
+
+/// CPT-16.17: a new article written on two lines is one new article, for the inspector and the
+/// line alike.
+#[tokio::test]
+async fn a_new_article_on_two_lines_is_counted_once() {
+    let set = UndoOnSqlite::new().await;
+    let line = |name: &str, grams: &str| json!({ "content": { "kind": "new_ingredient", "name": name, "unit": "gram" }, "quantity": { "value": grams, "unit": "gram" } });
+    let recipe = json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Compote exemple",
+            "yield": { "value": "1", "unit": "kilogram" },
+            "lines": [line("Poire au sirop", "300"), line("Poire au sirop", "200")],
+            "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+        },
+    });
+    let request = asked(&set, recipe).await.expect("asked");
+
+    let shown = read(&set, &request).await;
+    let listed = listed(&set, json!({})).await;
+
+    assert_eq!(
+        section_of(&shown, "Composants")["meta"],
+        "2, dont 1 nouvel article"
+    );
+    assert!(
+        listed.requests[0]
+            .detail_shown
+            .starts_with("2 composants dont 1 nouvel article, 1 \u{E9}tape."),
+        "{}",
+        listed.requests[0].detail_shown
     );
 }
