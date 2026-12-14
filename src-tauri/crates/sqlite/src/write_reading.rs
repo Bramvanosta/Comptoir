@@ -3,7 +3,7 @@
 //! kept, the entries of its time, its station and its actor that hold none, which the domain
 //! narrows to those whose recording numbers follow each other around it.
 
-use comptoir_journal::{JournalWrite, RecordedEntry, WriteReading};
+use comptoir_journal::{JournalWrite, RecordedEntry, WriteId, WriteReading};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -22,6 +22,13 @@ const OF_THE_WRITE: &str = concat!(
     "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
     "object_id, action, fields, source, write_id, undoes_write_id FROM change_entry ",
     "WHERE write_id = ? ORDER BY recording_number"
+);
+
+/// The entries of the writes of identifiers given as a JSON array, in the order of their recording.
+const OF_THE_WRITES: &str = concat!(
+    "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
+    "object_id, action, fields, source, write_id, undoes_write_id FROM change_entry ",
+    "WHERE write_id IN (SELECT value FROM json_each(?)) ORDER BY recording_number"
 );
 
 /// The entries written before writes were kept of a time, a station and an actor, in the order of
@@ -80,6 +87,29 @@ impl WriteReading for SqliteReadUnit {
                 Some(row) => write_of_the_row(stores.connection(), row).await.map(Some),
                 None => Ok(None),
             }
+        })
+        .await
+    }
+
+    async fn writes_of_the_ids(
+        &self,
+        writes: &[WriteId],
+    ) -> Result<Vec<JournalWrite>, sqlx::Error> {
+        if writes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = writes.iter().map(ToString::to_string).collect();
+        let ids = serde_json::to_string(&ids).expect("identifiers are written as JSON");
+        self.read(async |stores| {
+            let rows: Vec<EntryRow> = sqlx::query_as(OF_THE_WRITES)
+                .bind(ids)
+                .fetch_all(stores.connection())
+                .await?;
+            let journal = rows
+                .into_iter()
+                .map(recorded_of)
+                .collect::<Result<Vec<RecordedEntry>, _>>()?;
+            Ok(JournalWrite::of_the_ids(&journal))
         })
         .await
     }

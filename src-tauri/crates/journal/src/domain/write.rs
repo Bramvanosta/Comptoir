@@ -87,6 +87,25 @@ impl JournalWrite {
         Some(Self { id, entries })
     }
 
+    /// The writes of entries that each hold the identifier of their write, read in the order of
+    /// their recording: one per identifier, in the order of its first entry.
+    pub fn of_the_ids(journal: &[RecordedEntry]) -> Vec<Self> {
+        let mut writes: Vec<Self> = Vec::new();
+        for recorded in journal {
+            let Some(id) = recorded.entry.write() else {
+                continue;
+            };
+            match writes.iter_mut().find(|write| write.id == id) {
+                Some(write) => write.entries.push(recorded.clone()),
+                None => writes.push(Self {
+                    id,
+                    entries: vec![recorded.clone()],
+                }),
+            }
+        }
+        writes
+    }
+
     /// The writes of entries read latest first, as the journal is listed, the latest write first,
     /// each with its entries back in the order of their recording. An entry is of the write of the
     /// entry read just before it, the one recorded after it, when both hold one identifier of a

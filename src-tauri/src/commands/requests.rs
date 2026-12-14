@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use chrono::{DateTime, Utc};
-use comptoir_journal::{ChangeJournalReading, ListedChange, ObjectName, ValueAsked, WriteReading};
+use comptoir_journal::{
+    ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName, ValueAsked, WriteId,
+    WriteReading, read_listed_writes,
+};
 use comptoir_kernel::{Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
 use comptoir_requests::{
@@ -23,12 +26,13 @@ use super::input::{typed_amount, typed_date};
 use super::journal::actor_of;
 use super::journal_said::{names_shown, others_shown};
 use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
-use super::undo::{changed_since_said, listed_write};
+use super::undo::changed_since_said;
 use crate::contract::{
     ErrorDto, RequestAsked, RequestAsks, RequestQuery, RequestStateShown, ShownRequest,
     ShownRequests, sentence_of,
 };
 use crate::journal::JournalPorts;
+use crate::journal_to_read::OBJECT_NAMINGS;
 
 /// Asks a request for the assistant of the ports: what it asks read as the tools send it, its
 /// operation checked by its own rules in a unit that keeps nothing, then the request kept waiting.
@@ -144,7 +148,10 @@ pub(super) fn not_decided(
 
 /// The requests of the states the query gives, the waiting ones when it gives none, the latest
 /// asked first, each said as its line says it from the entry of its asking, and the count of the
-/// requests waiting, written as the toolbar says it.
+/// requests waiting, written as the toolbar says it. As many reads whatever the number of
+/// requests: the requests, the waiting ones when other states are asked, the writes of every
+/// asking with their names (one read, then one per level of names), and the articles of every
+/// offer the prices name (two).
 pub async fn list_requests_inner<R, J>(
     requests: &R,
     journal: &JournalPorts<'_, J>,
@@ -168,10 +175,47 @@ where
             .map_err(ErrorDto::database)?
             .len()
     };
-    let mut shown = Vec::with_capacity(listed.len());
+    let writes: Vec<WriteId> = listed.iter().map(|request| request.asked_in).collect();
+    let ports = ListChangesPorts {
+        journal: journal.journal,
+        namings: OBJECT_NAMINGS,
+        station_time: journal.station_time,
+    };
+    let mut askings: HashMap<WriteId, ListedChange> = read_listed_writes(ports, &writes)
+        .await
+        .map_err(ErrorDto::database)?
+        .into_iter()
+        .map(|asking| (asking.write, asking))
+        .collect();
+    let mut told = Vec::with_capacity(listed.len());
     for request in &listed {
-        shown.push(request_shown(journal, request).await?);
+        let Some(asking) = askings.remove(&request.asked_in) else {
+            return Err(ErrorDto::database(
+                "the write of an asking is not in the journal",
+            ));
+        };
+        let of_the_asking = told_of(&asking);
+        told.push((request, asking, of_the_asking));
     }
+    let mut offers: Vec<String> = Vec::new();
+    for (_, _, of_the_asking) in &told {
+        for offer in &of_the_asking.prices {
+            if !offers.contains(offer) {
+                offers.push(offer.clone());
+            }
+        }
+    }
+    let articles: HashMap<String, String> = offers
+        .iter()
+        .cloned()
+        .zip(articles_of_offers(journal, &offers).await?)
+        .collect();
+    let shown = told
+        .into_iter()
+        .map(|(request, asking, of_the_asking)| {
+            request_shown(journal, request, asking, &of_the_asking, &articles)
+        })
+        .collect();
     Ok(ShownRequests {
         count_shown: requests_to_validate_said(waiting),
         requests: shown,
@@ -199,39 +243,38 @@ pub fn requests_to_validate_said(count: usize) -> String {
     )
 }
 
-/// A request as its line says it, its names read from the entry of its asking as they were then.
-async fn request_shown<J>(
+/// What the entry of an asking says is asked.
+fn told_of(asking: &ListedChange) -> AskedTold {
+    AskedTold::of(|field| {
+        asking
+            .entry
+            .fields()
+            .iter()
+            .find(|change| change.name() == field)
+            .and_then(|change| change.after().cloned())
+    })
+}
+
+/// A request as its line says it, its names read from the entry of its asking as they were then,
+/// the articles of the offers of prices from `articles`.
+fn request_shown<J>(
     journal: &JournalPorts<'_, J>,
     request: &Request,
-) -> Result<ShownRequest, ErrorDto>
-where
-    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
-    <J as ChangeJournalReading>::Error: Display,
-{
-    let Some(asking) = listed_write(journal, request.asked_in).await? else {
-        return Err(ErrorDto::database(
-            "the write of an asking is not in the journal",
-        ));
-    };
+    asking: ListedChange,
+    told: &AskedTold,
+    articles: &HashMap<String, String>,
+) -> ShownRequest {
     let ListedChange {
-        entry,
         actor,
         object_names,
         at_the_station,
         ..
     } = asking;
-    let told = AskedTold::of(|field| {
-        entry
-            .fields()
-            .iter()
-            .find(|change| change.name() == field)
-            .and_then(|change| change.after().cloned())
-    });
-    let said = request_said(&told, &object_names);
-    let held = held_said(journal, request, &told, &object_names).await?;
+    let said = request_said(told, &object_names);
+    let held = held_said(journal.station_time, request, told, &object_names, articles);
     let asked_when = when_said(journal.station_time, request.asked_at);
     let asked = format!("Demand\u{E9} {asked_when}.");
-    Ok(ShownRequest {
+    ShownRequest {
         id: request.id.to_string(),
         state: match request.state.kind() {
             RequestStateKind::Waiting => RequestStateShown::Waiting,
@@ -255,7 +298,7 @@ where
         asked_at: request
             .asked_at
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
-    })
+    }
 }
 
 /// When an instant was at the venue, as a sentence says it beside today: `à 15:40`, `le 30 nov. à
@@ -423,17 +466,14 @@ fn deletion_said(kind: &str, names: &[ObjectName]) -> (&'static str, Option<&'st
 /// object, counted by kind (`5 composants, 3 étapes.`); the articles of the prices, three named
 /// and the others counted, and their day (`Sucre, Oeufs, Thé vert et 3 autres, à partir du 1er
 /// déc.`); the components, the new articles and the steps of a recipe; the article a merge keeps.
-async fn held_said<J>(
-    journal: &JournalPorts<'_, J>,
+fn held_said(
+    station_time: &dyn StationTime,
     request: &Request,
     told: &AskedTold,
     names: &[ObjectName],
-) -> Result<Option<String>, ErrorDto>
-where
-    J: ChangeJournalReading,
-    <J as ChangeJournalReading>::Error: Display,
-{
-    Ok(match &request.asks {
+    articles_of_the_offers: &HashMap<String, String>,
+) -> Option<String> {
+    match &request.asks {
         Asked::Deletion { object } => {
             let mut others: Vec<(String, u64)> = Vec::new();
             for other in request.objects.iter().filter(|other| *other != object) {
@@ -445,8 +485,17 @@ where
             others_shown(&others)
         }
         Asked::SupplierPrices { day, .. } => {
-            let articles = articles_of_offers(journal, &told.prices).await?;
-            let today = journal.station_time.today();
+            let articles: Vec<String> = told
+                .prices
+                .iter()
+                .map(|offer| {
+                    articles_of_the_offers
+                        .get(offer)
+                        .cloned()
+                        .unwrap_or_else(|| "sans nom".to_string())
+                })
+                .collect();
+            let today = station_time.today();
             let named = names_with_the_others(&articles);
             // A day said with its month shortened ends the sentence with its own full stop.
             let from = said_day_beside(day, &today);
@@ -480,7 +529,7 @@ where
                 .unwrap_or_else(|| "sans nom".to_string());
             Some(format!("dans {kept}."))
         }
-    })
+    }
 }
 
 /// The kind of a line of a recipe written whole that creates its article, as `DraftLineKept`
@@ -520,6 +569,9 @@ where
     J: ChangeJournalReading,
     <J as ChangeJournalReading>::Error: Display,
 {
+    if offers.is_empty() {
+        return Ok(Vec::new());
+    }
     let latest = |kind: &str, id: &str, field: &str| ValueAsked {
         object_kind: kind.to_string(),
         object_id: id.to_string(),

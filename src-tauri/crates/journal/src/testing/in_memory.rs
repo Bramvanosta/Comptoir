@@ -442,4 +442,22 @@ impl<S: Clone> WriteReading for InMemoryWriteUnit<S> {
             .find(|recorded| recorded.entry.id() == entry)
             .and_then(|recorded| JournalWrite::of_the_entry(recorded.recording_number, &journal)))
     }
+
+    async fn writes_of_the_ids(
+        &self,
+        writes: &[crate::WriteId],
+    ) -> Result<Vec<JournalWrite>, InMemoryFailure> {
+        let journal = self.journal.lock();
+        let held: Vec<RecordedEntry> = journal
+            .iter()
+            .filter(|recorded| {
+                recorded
+                    .entry
+                    .write()
+                    .is_some_and(|write| writes.contains(&write))
+            })
+            .cloned()
+            .collect();
+        Ok(JournalWrite::of_the_ids(&held))
+    }
 }

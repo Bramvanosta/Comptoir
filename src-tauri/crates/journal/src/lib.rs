@@ -18,7 +18,7 @@ pub use application::journal_reading::{
 };
 pub use application::list_changes::{
     CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, ListedEntry,
-    list_actors, list_changes, read_listed_write,
+    list_actors, list_changes, read_listed_write, read_listed_writes,
 };
 pub use application::undone_writes::{UndoneWrites, read_undone_writes};
 pub use application::write_reading::WriteReading;
