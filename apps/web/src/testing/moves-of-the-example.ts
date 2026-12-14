@@ -17,7 +17,12 @@ import {
   USES_OF_THE_BUTTER,
 } from "./articles-of-the-example.ts";
 import { answerCommand } from "./command-answers.ts";
-import { BUTTER, CARTON, SIDEBAR_OF_THE_EXAMPLE } from "./offer-comparison-of-the-example.ts";
+import {
+  BUTTER,
+  CARTON,
+  PRICES_OF_THE_CARTON,
+  SIDEBAR_OF_THE_EXAMPLE,
+} from "./offer-comparison-of-the-example.ts";
 import { aRecipe } from "./recipe-builder.ts";
 
 // Examples: the move of Grossiste exemple's carton of butter and the merge of two butters, on the
@@ -86,18 +91,27 @@ export const ARTICLES_WITH_BEURRE_DOUX: ShownArticles = {
   withoutPriceShown: "2",
 };
 
-/** The ingredients of Articles with "Beurre doux", as "Garder" lists them. */
+/** The ingredients but "Beurre doux", as "Garder" lists them for its merge. */
 export const INGREDIENTS_WITH_BEURRE_DOUX: ShownArticles = {
   ...ARTICLES_WITH_BEURRE_DOUX,
-  articles: ARTICLES_WITH_BEURRE_DOUX.articles.filter(({ type }) => type === "ingredient"),
-  keptShown: "13 articles",
+  articles: ARTICLES_WITH_BEURRE_DOUX.articles.filter(
+    ({ id, type }) => type === "ingredient" && id !== BEURRE_DOUX,
+  ),
+  keptShown: "12 articles",
 };
 
-/** What "beurre" finds among the articles: the two butters. */
+/** Every article but the butter, as "Vers l'article" lists them for the move of its carton. */
+const ARTICLES_BUT_THE_BUTTER: ShownArticles = {
+  ...ARTICLES_WITH_BEURRE_DOUX,
+  articles: ARTICLES_WITH_BEURRE_DOUX.articles.filter(({ id }) => id !== BUTTER),
+  keptShown: "17 articles",
+};
+
+/** What "beurre" finds among the articles but the butter: "Beurre doux". */
 const BUTTERS_FOUND: ShownArticles = {
   ...ARTICLES_WITH_BEURRE_DOUX,
-  articles: ARTICLES_WITH_BEURRE_DOUX.articles.filter(({ name }) => name.startsWith("Beurre")),
-  keptShown: "2 articles",
+  articles: [BEURRE_DOUX_WITHOUT_OFFER],
+  keptShown: "1 article",
 };
 
 /** Articles once the carton moved: "Beurre doux" priced by it, the butter with one offer left. */
@@ -190,12 +204,17 @@ export function answerTheMoveOfTheCarton(page: Page): void {
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_WITH_BEURRE_DOUX,
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "beurre", type: null }],
+    arguments: [{ search: "", type: null, without: BUTTER }],
+    answer: ARTICLES_BUT_THE_BUTTER,
+  });
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "beurre", type: null, without: BUTTER }],
     answer: BUTTERS_FOUND,
   });
   answerCommand(page, {
@@ -218,7 +237,7 @@ export function answerTheCartonMoved(page: Page): void {
 export function answerWhatTheMoveLeft(page: Page): void {
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_ONCE_MOVED,
   });
   answerCommand(page, {
@@ -332,7 +351,7 @@ export function answerTheMergeOfBeurreDoux(page: Page): void {
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: "ingredient" }],
+    arguments: [{ search: "", type: "ingredient", without: BEURRE_DOUX }],
     answer: INGREDIENTS_WITH_BEURRE_DOUX,
   });
   answerCommand(page, {
@@ -351,7 +370,7 @@ export function answerTheMerge(page: Page): void {
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_OF_THE_EXAMPLE,
   });
   answerCommand(page, {
@@ -370,7 +389,85 @@ export function answerTheMergeUndone(page: Page): void {
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_WITH_BEURRE_DOUX,
+  });
+}
+
+/** The offers of "Beurre doux" once the carton moved to it: the carton alone, its preferred offer. */
+const OFFERS_OF_BEURRE_DOUX_WITH_THE_CARTON: ShownOffers = {
+  ...OFFERS_OF_THE_BUTTER,
+  offers: OFFERS_OF_THE_BUTTER.offers
+    .filter(({ id }) => id === CARTON)
+    .map((offer) => ({ ...offer, isPreferred: true, difference: null })),
+  canBeCompared: false,
+};
+
+/**
+ * The merge of "Beurre doux", the carton moved to it, into the butter: both have a preferred
+ * offer, the core retains the butter's.
+ */
+const BEURRE_DOUX_WITH_THE_CARTON_INTO_THE_BUTTER: ShownArticleMerge = {
+  ...BEURRE_DOUX_INTO_THE_BUTTER,
+  changes: [
+    { label: "Offres reprises", detail: null, value: "Grossiste exemple, carton de 10 kg" },
+    { label: "Offre retenue", detail: "celle de Beurre doux 82 %", value: "Laiterie exemple" },
+  ],
+  offersMoved: [{ offerId: CARTON, shown: "Grossiste exemple, carton de 10 kg" }],
+  recipesFollowing: [],
+};
+
+/** The same merge, the carton chosen in "Offre retenue". */
+export const THE_CARTON_RETAINED_IN_THE_MERGE: ShownArticleMerge = {
+  ...BEURRE_DOUX_WITH_THE_CARTON_INTO_THE_BUTTER,
+  changes: [
+    { label: "Offres reprises", detail: null, value: "Grossiste exemple, carton de 10 kg" },
+    { label: "Offre retenue", detail: "celle de Beurre doux", value: "Grossiste exemple" },
+  ],
+  preferredOfferId: CARTON,
+};
+
+/**
+ * Answers the merge of "Beurre doux", the carton moved to it, into the butter (dumped once from
+ * `preview_article_merge_inner` on SQLite): its offers, the merge previewed with the core's
+ * preferred offer and with the carton, and the merge sent with the carton alone.
+ */
+export function answerTheMergeOfBeurreDouxWithTheCarton(page: Page): void {
+  answerTheMergeOfBeurreDoux(page);
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BEURRE_DOUX],
+    answer: OFFERS_OF_BEURRE_DOUX_WITH_THE_CARTON,
+  });
+  // The inspector of "Beurre doux" reads its preferred offer's prices, and no change of them.
+  answerCommand(page, {
+    command: "listPurchasePricesOfOffer",
+    arguments: [CARTON],
+    answer: PRICES_OF_THE_CARTON,
+  });
+  answerCommand(page, {
+    command: "readLastPriceChangeOfArticle",
+    arguments: [BEURRE_DOUX],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER],
+    answer: OFFERS_OF_THE_BUTTER_ONCE_MOVED,
+  });
+  answerCommand(page, {
+    command: "previewArticleMerge",
+    arguments: [BUTTER, BEURRE_DOUX, null],
+    answer: BEURRE_DOUX_WITH_THE_CARTON_INTO_THE_BUTTER,
+  });
+  answerCommand(page, {
+    command: "previewArticleMerge",
+    arguments: [BUTTER, BEURRE_DOUX, CARTON],
+    answer: THE_CARTON_RETAINED_IN_THE_MERGE,
+  });
+  answerCommand(page, {
+    command: "mergeArticles",
+    arguments: [BUTTER, BEURRE_DOUX, CARTON],
+    answer: THE_CARTON_RETAINED_IN_THE_MERGE,
   });
 }

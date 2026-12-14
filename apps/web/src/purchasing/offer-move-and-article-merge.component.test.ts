@@ -1,10 +1,17 @@
 import type { Page } from "@playwright/test";
+import { MenuItem } from "../shell/menu-items.ts";
 import { CUP } from "../testing/articles-of-the-example.ts";
-import { commandsCalledBy, failCommand } from "../testing/command-answers.ts";
+import {
+  answerCommandOnceReleased,
+  commandsCalledBy,
+  failCommand,
+} from "../testing/command-answers.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import {
   answerTheCartonMoved,
   answerTheMerge,
   answerTheMergeOfBeurreDoux,
+  answerTheMergeOfBeurreDouxWithTheCarton,
   answerTheMergeUndone,
   answerTheMoveOfTheCarton,
   answerWhatTheMoveLeft,
@@ -12,6 +19,7 @@ import {
   BEURRE_DOUX_INTO_THE_BUTTER,
   CARTON_TO_THE_CUP_REFUSED,
   OF_ANOTHER_TYPE,
+  THE_CARTON_RETAINED_IN_THE_MERGE,
 } from "../testing/moves-of-the-example.ts";
 import { BUTTER, CARTON } from "../testing/offer-comparison-of-the-example.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -85,8 +93,12 @@ async function choose(page: Page, field: string, typed: string, name: string): P
 }
 
 /** Opens "Beurre doux" in Articles, and the sheet of its merge from its menu. */
-async function openTheMerge(page: Page, state: string): Promise<void> {
-  answerTheMergeOfBeurreDoux(page);
+async function openTheMerge(
+  page: Page,
+  state: string,
+  answer: (page: Page) => void = answerTheMergeOfBeurreDoux,
+): Promise<void> {
+  answer(page);
   await openScreen(page, {
     screen: Screen.Article,
     state,
@@ -129,14 +141,18 @@ test("CPT-15.13 AC2: Beurre doux chosen in Vers l'article, the sheet says the ca
     "Carton de 10 kg à 89,00 €. Elle part avec son prix vers l'article que tu choisis.",
   );
   await expect(sheet.getByRole("button", { name: "Déplacer", exact: true })).toBeDisabled();
-  // The butter the offer is on is not among the articles found.
+  // The core leaves out the butter the offer is on, and counts what it found.
   await sheet.getByRole("button", { name: /^Vers l'article/u }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("17 articles");
   await page.getByRole("combobox", { name: "Chercher un article" }).fill("beurre");
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("1 article");
   await expect(page.getByRole("option")).toHaveCount(1);
   await page.getByRole("option", { name: /^Beurre doux/u }).click();
 
-  await expect(sheet.getByRole("button", { name: /^Vers l'article/u })).toHaveText("Beurre doux");
-  await expect(sheet).toContainText(
+  const chosen = sheet.getByRole("button", { name: /^Vers l'article/u });
+  await expect(chosen).toHaveText("Beurre doux");
+  // The core's note is said under the pop-up, which it describes.
+  await expect(chosen).toHaveAccessibleDescription(
     "Un article qui se dose en grammes, comme le conditionnement de l'offre : carton de 10 kg.",
   );
   expect(await changesOf(page, "Ce qui change")).toEqual([
@@ -178,8 +194,9 @@ test("CPT-15.13 AC4: Beurre doux 82 % kept, the merge sheet says the recipe that
   const sheet = sheetOf(page);
   await expect(sheet.getByRole("heading")).toHaveText("Fusionner Beurre doux");
   await expect(sheet.getByRole("button", { name: "Fusionner", exact: true })).toBeDisabled();
-  // "Garder" lists the ingredients, "Beurre doux" left out.
+  // "Garder" lists the ingredients, "Beurre doux" left out, as the core keeps and counts them.
   await sheet.getByRole("button", { name: /^Garder/u }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("12 articles");
   await expect(page.getByRole("option", { name: /^Beurre doux 82 %/u })).toBeVisible();
   await expect(page.getByRole("option", { name: /Gobelet/u })).toHaveCount(0);
   await expect(page.getByRole("option", { name: /^Beurre doux Ingrédient/u })).toHaveCount(0);
@@ -290,4 +307,89 @@ test("CPT-15.13 AC6: a merge the core refuses as it is sent, an article of anoth
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${BEURRE_DOUX}$`, "u"));
   await expect(banner(page)).toHaveCount(0);
   await checkScreen(page);
+});
+
+test("CPT-15.13 AC4: the carton chosen in Offre retenue, Fusionner waits for its preview and sends the merge with the carton, the choice kept in the pop-up", async ({
+  page,
+}) => {
+  await openTheMerge(page, "merge-offer-chosen", answerTheMergeOfBeurreDouxWithTheCarton);
+  await choose(page, "Garder", "", "Beurre doux 82 %");
+  const offer = sheetOf(page).getByRole("combobox", { name: "Offre retenue" });
+  await expect(offer).toHaveText(PLAQUE_NAMED);
+  answerTheMerge(page);
+  // The merge with the plaque, the choice before the carton, is refused: it must not be sent.
+  failCommand(page, {
+    command: "mergeArticles",
+    arguments: [BUTTER, BEURRE_DOUX, "30000000-0000-4000-8000-000000000001"],
+    refusal: OF_ANOTHER_TYPE,
+  });
+  const preview = answerCommandOnceReleased(page, {
+    command: "previewArticleMerge",
+    arguments: [BUTTER, BEURRE_DOUX, CARTON],
+    answer: THE_CARTON_RETAINED_IN_THE_MERGE,
+  });
+
+  await offer.click();
+  await page.getByRole("option", { name: CARTON_NAMED }).click();
+
+  // While the carton is previewed, the pop-up says it and Fusionner waits.
+  await expect.poll(() => preview.received.length).toBe(1);
+  await expect(offer).toHaveText(CARTON_NAMED);
+  const merge = sheetOf(page).getByRole("button", { name: "Fusionner", exact: true });
+  await expect(merge).toBeDisabled();
+  preview.release();
+  await preview.handedBack();
+  await expect(sheetOf(page)).toContainText("celle de Beurre doux");
+  await merge.click();
+
+  await expect(banner(page)).toContainText("Article fusionné dans Beurre doux 82 %");
+  expect(commandsCalledBy(page).filter((called) => called === "merge_articles")).toHaveLength(1);
+});
+
+test("CPT-15.13 AC4: the carton chosen, its preview refused, the sheet says why with Offre retenue kept on the carton and Fusionner disabled", async ({
+  page,
+}) => {
+  await openTheMerge(page, "merge-offer-refused", answerTheMergeOfBeurreDouxWithTheCarton);
+  await choose(page, "Garder", "", "Beurre doux 82 %");
+  failCommand(page, {
+    command: "previewArticleMerge",
+    arguments: [BUTTER, BEURRE_DOUX, CARTON],
+    refusal: OF_ANOTHER_TYPE,
+  });
+
+  const offer = sheetOf(page).getByRole("combobox", { name: "Offre retenue" });
+  await offer.click();
+  await page.getByRole("option", { name: CARTON_NAMED }).click();
+
+  await expect(sheetOf(page).getByRole("alert")).toHaveText(OF_ANOTHER_TYPE.message);
+  await expect(offer).toHaveText(CARTON_NAMED);
+  await expect(
+    sheetOf(page).getByRole("button", { name: "Fusionner", exact: true }),
+  ).toBeDisabled();
+});
+
+test("CPT-15.13: Supprimer (⌘⌫) of the menu Édition, while the merge sheet is open, asks no deletion of the article behind it, and asks it again once the sheet is closed", async ({
+  page,
+}) => {
+  await openTheMerge(page, "merge-delete");
+
+  await chooseInTheMenu(page, MenuItem.Delete);
+  // A call to the core after the item: what the item would have read is answered by then.
+  await sheetOf(page)
+    .getByRole("button", { name: /^Garder/u })
+    .click();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("12 articles");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(sheetOf(page)).toHaveCount(0);
+
+  // The sheet closed, the item deletes again: Beurre doux, in a recipe, is kept, as the sheet says.
+  await chooseInTheMenu(page, MenuItem.Delete);
+  await expect(page.getByRole("alertdialog")).toHaveCount(1);
+  // Only the one deletion asked once the sheet closed read what uses the article.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(banner(page)).toHaveCount(0);
 });

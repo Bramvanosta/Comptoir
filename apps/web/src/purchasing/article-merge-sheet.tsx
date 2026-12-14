@@ -27,12 +27,8 @@ async function preferredOf(articleId: string): Promise<ShownOffer | undefined> {
   return listed?.offers.find(({ isPreferred }) => isPreferred);
 }
 
-/** The merge into the article kept, as the core previews it, and the two preferred offers. */
-type Previewed = {
-  readonly shown: ShownArticleMerge;
-  /** The preferred offers of the article kept and of the article merged, when both have one. */
-  readonly both: readonly [ShownOffer, ShownOffer] | undefined;
-};
+/** The preferred offers of the article kept and of the article merged, when both have one. */
+type BothOffers = readonly [ShownOffer, ShownOffer];
 
 /**
  * The sheet "Fusionner …" (mockup `Article-fusionner`), opened from the menu "…" of an article:
@@ -40,8 +36,9 @@ type Previewed = {
  * of its type with their search, the note of the core under the article kept, "Offre retenue"
  * when both articles have one, and "Ce que la fusion change" as the core previews it, nothing
  * written, then what a recipe holding both keeps and where the merge is undone. "Fusionner" sends
- * the merge once an article is kept; a refusal of the core is said in the sheet with its
- * sentence, which stays open.
+ * the merge once an article is kept and its last choice previewed, with the preferred offer of
+ * that preview; a refusal of the core is said in the sheet with its sentence, which stays open,
+ * "Offre retenue" kept.
  */
 export function ArticleMergeSheet({
   article,
@@ -58,7 +55,11 @@ export function ArticleMergeSheet({
 }): ReactElement | null {
   const { t } = useTranslation();
   const [kept, setKept] = useState<ShownArticle | undefined>(undefined);
-  const [previewed, setPreviewed] = useState<Previewed | undefined>(undefined);
+  const [both, setBoth] = useState<BothOffers | undefined>(undefined);
+  // The preferred offer chosen in "Offre retenue", `null` for the core's choice.
+  const [chosenOffer, setChosenOffer] = useState<string | null>(null);
+  const [shown, setShown] = useState<ShownArticleMerge | undefined>(undefined);
+  const [isPreviewing, setIsPreviewing] = useState(false);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [isMerging, setIsMerging] = useState(false);
   // The latest request previewed: a preview that answers after a later one is dropped.
@@ -66,50 +67,60 @@ export function ArticleMergeSheet({
 
   function close(): void {
     setKept(undefined);
-    setPreviewed(undefined);
+    setBoth(undefined);
+    setChosenOffer(null);
+    setShown(undefined);
+    setIsPreviewing(false);
     setRefusal(undefined);
     latest.current += 1;
     onClose();
   }
 
-  /** Previews the merge into the article kept, the preferred offer chosen or the core's. */
-  async function preview(into: ShownArticle, preferredOfferId: string | null): Promise<void> {
+  /**
+   * Previews the merge into the article kept with the preferred offer chosen, or the core's; a
+   * new article kept reads the preferred offers of both. While it is asked, "Fusionner" waits;
+   * the newest choice wins.
+   */
+  async function preview(
+    into: ShownArticle,
+    preferredOfferId: string | null,
+    isNewlyKept: boolean,
+  ): Promise<void> {
     latest.current += 1;
     const asked = latest.current;
     setRefusal(undefined);
-    const [answer, ofTheKept, ofTheMerged] = await Promise.all([
+    setIsPreviewing(true);
+    const [answer, offers] = await Promise.all([
       sent(() =>
         answerOrError(desktopApi.previewArticleMerge(into.id, article.id, preferredOfferId)),
       ),
-      preferredOf(into.id),
-      preferredOf(article.id),
+      isNewlyKept ? Promise.all([preferredOf(into.id), preferredOf(article.id)]) : undefined,
     ]);
     if (asked !== latest.current) {
       return;
     }
+    setIsPreviewing(false);
+    if (offers !== undefined) {
+      const [ofTheKept, ofTheMerged] = offers;
+      setBoth(
+        ofTheKept === undefined || ofTheMerged === undefined ? undefined : [ofTheKept, ofTheMerged],
+      );
+    }
     if ("data" in answer) {
-      setPreviewed({
-        shown: answer.data,
-        both:
-          ofTheKept === undefined || ofTheMerged === undefined
-            ? undefined
-            : [ofTheKept, ofTheMerged],
-      });
+      setShown(answer.data);
     } else {
-      setPreviewed(undefined);
+      setShown(undefined);
       setRefusal(refusalOf(t, answer));
     }
   }
 
   async function merge(): Promise<void> {
-    if (kept === undefined || previewed === undefined) {
+    if (kept === undefined || shown === undefined || isPreviewing) {
       return;
     }
     setIsMerging(true);
     const merged = await sent(() =>
-      answerOrError(
-        desktopApi.mergeArticles(kept.id, article.id, previewed.shown.preferredOfferId),
-      ),
+      answerOrError(desktopApi.mergeArticles(kept.id, article.id, shown.preferredOfferId)),
     );
     setIsMerging(false);
     if ("data" in merged) {
@@ -123,14 +134,12 @@ export function ArticleMergeSheet({
   if (!isOpen) {
     return null;
   }
-  const shown = previewed?.shown;
-  const both = previewed?.both;
   return (
     <Sheet
       title={shown?.title ?? t("purchasing.article.merge.title", { name: article.name })}
       text={shown?.text ?? t("purchasing.article.merge.text", { name: article.name })}
       badge={badgeOfArticle(article)}
-      width={SheetWidth.Setting}
+      width={SheetWidth.Consequences}
       open
       onOpenChange={(open) => {
         if (!open) {
@@ -147,11 +156,13 @@ export function ArticleMergeSheet({
           hint={shown?.note}
           onChosen={(into) => {
             setKept(into);
-            setPreviewed(undefined);
-            void preview(into, null);
+            setBoth(undefined);
+            setChosenOffer(null);
+            setShown(undefined);
+            void preview(into, null, true);
           }}
         />
-        {kept === undefined || shown === undefined || both === undefined ? null : (
+        {kept === undefined || both === undefined ? null : (
           <Select
             label={t("purchasing.article.merge.preferredOffer")}
             options={both.map((offer) => ({
@@ -161,8 +172,11 @@ export function ArticleMergeSheet({
                 pack: offer.pack,
               }),
             }))}
-            value={shown.preferredOfferId ?? both[0].id}
-            onValueChange={(offerId) => void preview(kept, offerId)}
+            value={chosenOffer ?? shown?.preferredOfferId ?? both[0].id}
+            onValueChange={(offerId) => {
+              setChosenOffer(offerId);
+              void preview(kept, offerId, false);
+            }}
           />
         )}
         {refusal === undefined ? null : (
@@ -185,7 +199,7 @@ export function ArticleMergeSheet({
         <Button onClick={close}>{t("purchasing.article.cancel")}</Button>
         <Button
           variant={ButtonVariant.Primary}
-          disabled={shown === undefined}
+          disabled={shown === undefined || isPreviewing}
           busy={isMerging ? t("purchasing.article.merge.merging") : undefined}
           onClick={() => void merge()}
         >
