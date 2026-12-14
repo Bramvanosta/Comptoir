@@ -114,3 +114,44 @@ impl WriteReading for SqliteReadUnit {
         .await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::OF_THE_WRITES;
+    use crate::Database;
+
+    /// The writes of identifiers are read on the index of the entries by write, never by a scan of
+    /// the journal: the plan of the statement the reading ships.
+    #[tokio::test]
+    async fn the_writes_of_identifiers_are_read_on_the_index_of_the_entries_by_write() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {OF_THE_WRITES}"
+        )))
+        .bind("[]")
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+        let details: Vec<&str> = plan
+            .iter()
+            .map(|(_, _, _, detail)| detail.as_str())
+            .collect();
+
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.contains("change_entry_by_write")),
+            "{details:?}"
+        );
+        assert!(
+            !details
+                .iter()
+                .any(|detail| *detail == "SCAN change_entry"
+                    || detail.starts_with("SCAN change_entry ")),
+            "{details:?}"
+        );
+        database.close().await;
+    }
+}
