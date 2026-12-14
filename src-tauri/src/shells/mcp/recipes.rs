@@ -3,11 +3,11 @@
 //! misses; a recipe created and changed (its name, its yield, its category), a component and a
 //! step added and changed (a quantity, a loss, a note, the offer or the variant of its article an
 //! ingredient asks for, the text and the times of a step), a recipe duplicated and a step moved, a
-//! category created, changed and moved, never deleted (Q-209). Each tool converts its input and calls the same `*_inner` operation as the
-//! command of the application, on the Recipes the assistant writes (`ComptoirMcp::recipes`), so
-//! every write is journaled with the name its client declared. A quantity and a loss are taken as
-//! decimal texts and handed to the operation as they were given, which reads them as it reads what a
-//! person typed.
+//! category created, changed and moved, never deleted (Q-209). Each tool converts its input and
+//! calls the same `*_inner` operation as the command of the application, on the Recipes the
+//! assistant writes (`ComptoirMcp::recipes`), so every write is journaled with the name its client
+//! declared. A quantity and a loss are taken as decimal texts and handed to the operation as they
+//! were given, which reads them as it reads what a person typed.
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -725,12 +725,13 @@ impl ComptoirMcp {
             change_step_inner(&self.recipes().ports(), input.recipe_id, input.id, change).await,
         )
     }
+
     /// `duplicate_recipe_inner`.
     #[tool(
         name = "duplicate_recipe",
         input_schema = input_schema_of::<IdInput>(),
         title = "Duplicate a recipe",
-        description = "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+        description = "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, or ` (copie 2)` and so on when taken, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
         annotations(
             title = "Duplicate a recipe",
             read_only_hint = false,

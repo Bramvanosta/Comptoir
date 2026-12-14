@@ -1775,7 +1775,7 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "description": "Its name, such as `Four ventilé`, unique among the appliances whatever the case of its letters.",
+            "description": "Its name, such as `Four ventilé`, unique among the appliances whatever its accents and the case of its letters.",
             "type": "string"
           },
           "power": {
@@ -2633,7 +2633,7 @@
         "readOnlyHint": false,
         "title": "Duplicate a recipe"
       },
-      "description": "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+      "description": "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, or ` (copie 2)` and so on when taken, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -3551,7 +3551,7 @@
         "readOnlyHint": false,
         "title": "Rename an appliance"
       },
-      "description": "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
+      "description": "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever its accents and the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

@@ -14,11 +14,13 @@ mod mcp_support;
 
 use comptoir_example_data::example_data;
 use comptoir_lib::commands::{
-    list_appliances_inner, list_channels_inner, list_fixed_charges_inner,
+    correct_kwh_price_inner, list_appliances_inner, list_channels_inner, list_fixed_charges_inner,
     read_appliances_page_inner, read_full_cost_inner, read_kwh_price_inner,
     read_margins_of_product_inner, read_venue_inner, read_work_settings_inner,
 };
-use comptoir_lib::contract::{Labour, ProductKind, ShownChannelOfAProduct, SoldProduct};
+use comptoir_lib::contract::{
+    KwhPriceCorrection, Labour, ProductKind, ShownChannelOfAProduct, SoldProduct,
+};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::TARGET_MARGIN_RATE_MESSAGE;
 use full_costs_support::{id_of_example, written};
@@ -332,7 +334,20 @@ async fn cpt_16_15_the_corrections_and_the_renamings_through_the_tools_are_read_
     let kwh_price = read_kwh_price_inner(&ports).await.expect("the kWh");
     let charges = list_fixed_charges_inner(&ports).await.expect("the charges");
     let appliances = list_appliances_inner(&ports).await.expect("the appliances");
+    let unknown_by_the_operation = correct_kwh_price_inner(
+        &ports,
+        Uuid::nil(),
+        KwhPriceCorrection {
+            amount: "0,30".to_string(),
+        },
+    )
+    .await
+    .expect_err("an unknown value is refused");
     station.closed().await;
+    let unknown_by_the_operation_sentence = json_of(&unknown_by_the_operation)["message"]
+        .as_str()
+        .expect("a sentence")
+        .to_string();
 
     let corrected = |answer: &Value, id: Uuid| {
         answer["values"]
@@ -352,6 +367,8 @@ async fn cpt_16_15_the_corrections_and_the_renamings_through_the_tools_are_read_
         corrected_hours["productionHours"],
         json_of(&settings)["productionHours"]
     );
+    let kwh_read = corrected(&corrected_kwh, kwh);
+    assert_eq!(kwh_read["amount"], written("0,30 €"), "{kwh_read}");
     assert_eq!(corrected_kwh, json_of(&kwh_price));
     assert_eq!(renamed_charge, json_of(&charges));
     let charge_read = renamed_charge["charges"]
@@ -363,7 +380,15 @@ async fn cpt_16_15_the_corrections_and_the_renamings_through_the_tools_are_read_
         })
         .expect("the charge renamed");
     assert_eq!(charge_read["name"], "Charge exemple renomm\u{E9}e");
-    assert_eq!(charge_read["amounts"][0]["id"], amount.to_string());
+    let amount_read = charge_read["amounts"]
+        .as_array()
+        .and_then(|amounts| amounts.iter().find(|read| read["id"] == amount.to_string()))
+        .expect("the amount corrected");
+    assert_eq!(
+        (&amount_read["amount"], &amount_read["period"]),
+        (&json!(written("100,00 €")), &json!("month")),
+        "{amount_read}"
+    );
     assert_eq!(renamed_appliance["name"], "Appareil exemple renomm\u{E9}");
     assert!(
         json_of(&appliances)
@@ -377,13 +402,11 @@ async fn cpt_16_15_the_corrections_and_the_renamings_through_the_tools_are_read_
         (&json!("invalid_input"), &json!("amount")),
         "{refusal}"
     );
-    let (refusal, _) = refusal_of(&unknown);
-    assert!(
-        refusal["kind"]
-            .as_str()
-            .is_some_and(|kind| !kind.is_empty()),
-        "{refusal}"
-    );
+    // The refusal the operation of the command gives, its sentence the first text of the tool's.
+    let (refusal, sentence) = refusal_of(&unknown);
+    assert_eq!(refusal["kind"], "unknown_dated_value", "{refusal}");
+    assert_eq!(refusal, json_of(&unknown_by_the_operation));
+    assert_eq!(sentence, unknown_by_the_operation_sentence);
     let actors = actors_journaled(folder.path()).await;
     assert_eq!(actors.len(), written_by_the_tools);
     assert_eq!(actors[seeded..], vec![the_assistant(); 5]);

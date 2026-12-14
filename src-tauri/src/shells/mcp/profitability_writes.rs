@@ -2,15 +2,15 @@
 //! hours and the price of the kWh set from a day, and a value of their history corrected, its day
 //! kept (CPT-16.15); a fixed charge created and renamed, an amount added to it from a day and an
 //! amount corrected; an appliance created and renamed, its power and its utilisation changed, and
-//! a name without an appliance linked to one; a channel created and changed; a product sold on a channel, its
-//! price and its VAT rate changed, and a packaging added to it or its quantity changed. Each tool
-//! converts its input and calls the same `*_inner` operation as the command of the application, on
-//! the venue or the Recipes the assistant writes (`ComptoirMcp::venue`, `ComptoirMcp::recipes`), so
-//! every write is journaled with the name its client declared, and a value a rule refuses writes
-//! nothing and is answered as the refusal of the operation. An amount, a rate, a power or a number
-//! of hours is taken as the text a person types, which the operation reads as it reads what the
-//! window sends. A deletion or a removal is asked as a request to validate, by the tools of
-//! `deletions.rs` (CPT-16.3, Q-209).
+//! a name without an appliance linked to one; a channel created and changed; a product sold on a
+//! channel, its price and its VAT rate changed, and a packaging added to it or its quantity
+//! changed. Each tool converts its input and calls the same `*_inner` operation as the command of
+//! the application, on the venue or the Recipes the assistant writes (`ComptoirMcp::venue`,
+//! `ComptoirMcp::recipes`), so every write is journaled with the name its client declared, and a
+//! value a rule refuses writes nothing and is answered as the refusal of the operation. An amount,
+//! a rate, a power or a number of hours is taken as the text a person types, which the operation
+//! reads as it reads what the window sends. A deletion or a removal is asked as a request to
+//! validate, by the tools of `deletions.rs` (CPT-16.3, Q-209).
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -178,8 +178,8 @@ pub struct FixedChargeAmountInput {
 #[serde(deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ApplianceCreationInput {
-    /// Its name, such as `Four ventilé`, unique among the appliances whatever the case of its
-    /// letters.
+    /// Its name, such as `Four ventilé`, unique among the appliances whatever its accents and the
+    /// case of its letters.
     pub name: String,
     /// Its rated power in kilowatts, above zero, as a decimal text such as `3,5`.
     pub power: String,
@@ -1005,7 +1005,7 @@ impl ComptoirMcp {
         name = "rename_appliance",
         input_schema = input_schema_of::<RenamingInput>(),
         title = "Rename an appliance",
-        description = "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
+        description = "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever its accents and the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
         annotations(
             title = "Rename an appliance",
             read_only_hint = false,
