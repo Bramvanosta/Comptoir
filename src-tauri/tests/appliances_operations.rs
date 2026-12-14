@@ -590,6 +590,15 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
              vanille\" and 2 more."
         )
     );
+    assert_eq!(
+        refused["data"]["recipesShown"],
+        json!(
+            "\u{AB}\u{202F}Cookie chocolat noisette\u{202F}\u{BB}, \u{AB}\u{202F}Financier \
+             noisette\u{202F}\u{BB}, \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \
+             \u{AB}\u{202F}Paris-brest individuel\u{202F}\u{BB} et \u{AB}\u{202F}Tartelette \
+             citron meringu\u{E9}e\u{202F}\u{BB}"
+        )
+    );
     assert_eq!(on.entries().await, entries);
     assert_eq!(names_listed(&on).await, names);
 
