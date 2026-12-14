@@ -206,8 +206,14 @@ test("CPT-15.13 AC3: the carton moved to Beurre doux is its preferred offer, the
   await inspectorOf(page)
     .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 10 kg" })
     .click();
-  // The card is at the foot of the inspector, its menu partly under the window: chosen by keyboard.
-  await page.getByRole("menuitem", { name: "Déplacer vers un autre article…" }).press("Enter");
+  // The menu fits in the window, under the card at the foot of the inspector, wholly visible;
+  // Playwright would first scroll the content it is drawn over, which carries the card and the
+  // menu away: a press where the menu shows, as a person's.
+  const move = await page
+    .getByRole("menuitem", { name: "Déplacer vers un autre article…" })
+    .boundingBox();
+  expect(move).not.toBeNull();
+  await page.mouse.click((move?.x ?? 0) + 20, (move?.y ?? 0) + 10);
   await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(
     "Déplacer l'offre de Grossiste exemple",
   );
