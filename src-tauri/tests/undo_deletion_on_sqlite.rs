@@ -16,8 +16,9 @@ use comptoir_lib::commands::{
     create_variants_inner, delete_article_inner, delete_fixed_charge_inner, delete_offer_inner,
     delete_recipe_inner, delete_supplier_inner, delete_variant_inner, deletion_of,
     list_full_costs_inner, read_margins_of_product_inner, remove_component_inner,
-    remove_purchase_price_inner, remove_step_inner, stop_selling_inner,
-    undo_profitability_deletion_inner, undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
+    remove_fixed_charge_amount_inner, remove_packaging_inner, remove_purchase_price_inner,
+    remove_step_inner, stop_selling_inner, undo_profitability_deletion_inner,
+    undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use comptoir_lib::contract::{
     DeletedKind, DeletionToUndo, ErrorDto, Labour, ProductKind, ShownChannelOfAProduct,
@@ -728,4 +729,76 @@ async fn a_price_whose_offer_is_gone_since_stays_deleted_and_says_why() {
         ErrorDto::DeletionNotUndone { data, .. } if data.reason == UndoReason::Gone
     ));
     assert_eq!(set.rows().await, rows);
+}
+
+/// CPT-16.9: an amount of a fixed charge removed comes back through `undo_deletion`, a kind the
+/// banner of Profitability gained, the full costs as before.
+#[tokio::test]
+async fn an_amount_of_a_fixed_charge_removed_comes_back() {
+    let set = LoadedSet::new().await;
+    let (id, charge): (String, String) = sqlx::query_as(
+        "SELECT id, charge_id FROM fixed_charge_amount WHERE charge_id IN \
+             (SELECT charge_id FROM fixed_charge_amount GROUP BY charge_id HAVING count(*) > 1) \
+         ORDER BY date DESC, id LIMIT 1",
+    )
+    .fetch_one(set.database.pool())
+    .await
+    .expect("an amount of a charge that has several");
+    let (id, charge) = (
+        Uuid::parse_str(&id).expect("an identifier"),
+        Uuid::parse_str(&charge).expect("an identifier"),
+    );
+    let before = before(&set).await;
+
+    remove_fixed_charge_amount_inner(&set.venue.ports().await, charge, id)
+        .await
+        .expect("removed");
+
+    let kinds = undone_as_before(
+        &set,
+        &before,
+        DeletedKind::FixedChargeAmount,
+        "fixed-charge-amount",
+        id,
+    )
+    .await;
+    assert_eq!(kinds, ["fixed-charge-amount"]);
+}
+
+/// CPT-16.9: the packaging of a sale removed comes back through `undo_deletion`, a kind the
+/// banner of Profitability gained, at its place and with the margins as before.
+#[tokio::test]
+async fn a_packaging_removed_comes_back_with_the_margins() {
+    let set = LoadedSet::new().await;
+    let (id, channel, kind, product, article): (String, String, String, String, String) =
+        sqlx::query_as(
+            "SELECT p.id, s.channel_id, CASE WHEN s.recipe_id IS NULL THEN 'article' ELSE 'recipe' END, \
+                 coalesce(s.recipe_id, s.article_id), p.article_id \
+             FROM sale_packaging p JOIN sale s ON s.id = p.sale_id ORDER BY p.id LIMIT 1",
+        )
+        .fetch_one(set.database.pool())
+        .await
+        .expect("a packaging");
+    let product = SoldProduct {
+        kind: if kind == "recipe" {
+            ProductKind::Recipe
+        } else {
+            ProductKind::Article
+        },
+        id: Uuid::parse_str(&product).expect("an identifier"),
+    };
+    let id = Uuid::parse_str(&id).expect("an identifier");
+    let channel = Uuid::parse_str(&channel).expect("an identifier");
+    let article = Uuid::parse_str(&article).expect("an identifier");
+    let margins = set.margins_of(product).await;
+    let before = before(&set).await;
+
+    remove_packaging_inner(&set.venue.ports().await, channel, product, article)
+        .await
+        .expect("removed");
+
+    assert_ne!(set.margins_of(product).await, margins);
+    let kinds = undone_as_before(&set, &before, DeletedKind::Packaging, "sale-packaging", id).await;
+    assert_eq!(kinds, ["sale-packaging"]);
+    assert_eq!(set.margins_of(product).await, margins);
 }
