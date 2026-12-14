@@ -178,8 +178,9 @@ changes, and that a request is replaced, while a deletion is left to the import,
 every row. `entries_after` reads, on the unit's connection and from the number of the check on,
 the entries of the request's identifiers whatever their kinds (index `change_entry_by_object_id`),
 those of each kind of `OwnedBy` that name one of its objects or named identifiers (index
-`change_entry_by_kind`), and the undos of their writes and of those undos (index
-`change_entry_by_undone_write`): each a seek, never a scan of the journal, which a unit test of
+`change_entry_by_kind`), and those of every write an undo joins to theirs, whichever way and in
+turn, the undos of a write and the write an undo undoes, also about other objects (indexes
+`change_entry_by_undone_write` and `change_entry_by_write`): each a seek, never a scan of the journal, which a unit test of
 the adapter holds with `EXPLAIN QUERY PLAN`. The operation a request asks runs through the port
 `RequestedOperations`, inside the unit of the request, which the app crate is to compose from the
 use cases of the contexts (CPT-16.11). Asking (`ask_request`, an assistant only) runs the

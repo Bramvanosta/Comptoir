@@ -477,6 +477,57 @@ pub async fn reads_the_undo_of_a_change_since_and_the_objects_named_by_their_ide
     assert_eq!(after_the_undo_of_the_undo, Some(undo_of_the_undo));
 }
 
+/// The entries read after the asking hold the write an undo since undoes, even when that write is
+/// about other objects than the request's: an undo of it about an object of the request leaves
+/// nothing in effect about the request, and the undo of that undo is a change since, the write it
+/// puts back being about other objects.
+pub async fn reads_the_write_an_undo_since_undoes_even_when_it_is_about_other_objects<
+    H: RequestsHarness,
+>() {
+    let harness = harness::<H>().await;
+    let recipe = an_example_recipe();
+    let other = JournalObject {
+        kind: "recipe".to_string(),
+        id: "00000000-0000-4000-8000-000000000a02".to_string(),
+    };
+    let request = asked(&harness, a_request().build()).await;
+    let undoing = async |change: ObjectChange, undone: WriteId| {
+        let unit = harness.unit().run(
+            &Actor::Person,
+            async |_: &mut H::Stores, entries: &mut Entries| {
+                entries.undoing(undone);
+                entries.record(change);
+                Ok(Outcome::Commit(entries.write()))
+            },
+        );
+        let write = unit.await.unwrap_or_else(|e| panic!("the undo: {e}"));
+        write.unwrap_or_else(|| panic!("the entry of the undo"))
+    };
+    let read_after = async || {
+        let read = in_a_unit(
+            &harness,
+            a_change_of(&other, "example", "lu"),
+            async |stores: &mut H::Stores| {
+                stores
+                    .entries_after(request.asked_after, &request, &[])
+                    .await
+            },
+        );
+        let (later, _) = read.await;
+        request.changed_since(&later, &[])
+    };
+    let nothing = async |_: &mut H::Stores| Ok::<(), H::Error>(());
+
+    let (_, renamed) = in_a_unit(&harness, a_change_of(&other, "name", "après"), nothing).await;
+    let undo = undoing(a_change_of(&recipe, "name", "avant"), renamed).await;
+    let after_the_undo = read_after().await;
+    let undo_of_the_undo = undoing(a_change_of(&recipe, "name", "après"), undo).await;
+    let after_the_undo_of_the_undo = read_after().await.map(|later| later.write);
+
+    assert_eq!(after_the_undo, None);
+    assert_eq!(after_the_undo_of_the_undo, Some(undo_of_the_undo));
+}
+
 /// The tests of the cases of the suite, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -491,6 +542,7 @@ macro_rules! requests_contract {
             keeps_neither_a_request_nor_an_entry_when_the_work_fails_after_both,
             reads_the_entries_recorded_after_the_asking_about_its_objects,
             reads_the_undo_of_a_change_since_and_the_objects_named_by_their_identifier,
+            reads_the_write_an_undo_since_undoes_even_when_it_is_about_other_objects,
         );
     };
 }

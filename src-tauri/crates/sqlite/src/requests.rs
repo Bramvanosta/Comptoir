@@ -455,17 +455,23 @@ pub(crate) const NAMING_AN_OWNER_AFTER: &str = concat!(
     "OR json_extract(f.value, '$.after') IN (SELECT value FROM json_each(?4))))"
 );
 
-/// The entries recorded after a number (`?2`) of the undos of the writes of a JSON list (`?1`), and
-/// of the undos of those undos in turn: a seek on the index of the entries by the write they undo
-/// for each.
-pub(crate) const UNDOING_AFTER: &str = concat!(
-    "WITH RECURSIVE undone(write) AS (",
+/// The entries recorded after a number (`?2`) of the writes an undo joins to those of a JSON list
+/// (`?1`), whichever way: the undos of a write, the write an undo undoes, and in turn those of each
+/// write so joined, so that the use case nets every write with its undos as the journal holds them,
+/// also a write about other objects that an undo about the request's undoes. Each step a seek on
+/// the index of the entries by the write they undo or by their write, from the number on; a write
+/// recorded before writes were kept is never one of the entries after a request's check, which came
+/// after them.
+pub(crate) const JOINED_BY_UNDOS_AFTER: &str = concat!(
+    "WITH RECURSIVE joined(write) AS (",
     "SELECT value FROM json_each(?1) ",
-    "UNION SELECT u.write_id FROM change_entry AS u JOIN undone ON u.undoes_write_id = undone.write ",
-    "WHERE u.recording_number > ?2) ",
+    "UNION SELECT u.write_id FROM change_entry AS u JOIN joined ON u.undoes_write_id = joined.write ",
+    "WHERE u.recording_number > ?2 ",
+    "UNION SELECT d.undoes_write_id FROM change_entry AS d JOIN joined ON d.write_id = joined.write ",
+    "WHERE d.undoes_write_id IS NOT NULL AND d.recording_number > ?2) ",
     "SELECT ",
     entry_columns!(),
-    " FROM change_entry AS e WHERE e.undoes_write_id IN (SELECT write FROM undone) ",
+    " FROM change_entry AS e WHERE e.write_id IN (SELECT write FROM joined) ",
     "AND e.recording_number > ?2"
 );
 
@@ -481,8 +487,8 @@ impl LaterEntriesReading for SqliteStores {
 
     /// The entries after `after` of an object of one of the identifiers of the request, its
     /// objects', named and referenced, whatever their kinds; those of a kind of `owned` that name
-    /// one of its objects or named identifiers by their field; and those of the undos of their
-    /// writes, and of the undos of those undos. Each read on an index, from `after` on.
+    /// one of its objects or named identifiers by their field; and those of the writes an undo joins
+    /// to theirs, whichever way and in turn. Each read on an index, from `after` on.
     async fn entries_after(
         &mut self,
         after: i64,
@@ -523,12 +529,12 @@ impl LaterEntriesReading for SqliteStores {
             .collect();
         writes.sort_unstable();
         writes.dedup();
-        let undoing: Vec<EntryRow> = sqlx::query_as(UNDOING_AFTER)
+        let joined: Vec<EntryRow> = sqlx::query_as(JOINED_BY_UNDOS_AFTER)
             .bind(Value::from(writes).to_string())
             .bind(after)
             .fetch_all(self.connection())
             .await?;
-        rows.extend(undoing);
+        rows.extend(joined);
         rows.sort_by_key(|row| row.0);
         rows.dedup_by_key(|row| row.0);
         rows.into_iter().map(recorded_of).collect()
@@ -543,7 +549,7 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{NAMING_AN_OWNER_AFTER, OF_THE_IDS_AFTER, UNDOING_AFTER};
+    use super::{JOINED_BY_UNDOS_AFTER, NAMING_AN_OWNER_AFTER, OF_THE_IDS_AFTER};
     use crate::Database;
 
     /// The steps of the plan of `statement`, given the values of its parameters.
@@ -560,7 +566,7 @@ mod tests {
 
     /// Whether a step reads every row of the journal.
     fn scans_the_journal(step: &str) -> bool {
-        ["SCAN e", "SCAN u", "SCAN change_entry"]
+        ["SCAN e", "SCAN u", "SCAN d", "SCAN change_entry"]
             .iter()
             .any(|scan| step == *scan || step.starts_with(&format!("{scan} ")))
     }
@@ -578,12 +584,13 @@ mod tests {
             &["component", "7", "recipeId", ids],
         )
         .await;
-        let undoing = plan_of(&database, UNDOING_AFTER, &[ids, "7"]).await;
+        let joined = plan_of(&database, JOINED_BY_UNDOS_AFTER, &[ids, "7"]).await;
 
         for (plan, index) in [
             (&of_the_ids, "change_entry_by_object_id"),
             (&naming, "change_entry_by_kind"),
-            (&undoing, "change_entry_by_undone_write"),
+            (&joined, "change_entry_by_undone_write"),
+            (&joined, "change_entry_by_write"),
         ] {
             println!("{plan:#?}");
             assert!(
