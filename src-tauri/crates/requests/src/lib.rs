@@ -19,5 +19,5 @@ pub use application::use_cases::{
 };
 pub use domain::request::{
     Asked, AskedPrice, Decision, JournalObject, REQUEST_OBJECT_KIND, Request, RequestId,
-    RequestState, what_it_is_about,
+    RequestState, WhatItIsAbout, what_it_is_about,
 };

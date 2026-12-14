@@ -237,11 +237,17 @@ pub struct Request {
     /// deletion, and those its operation changed or deleted when it was checked (what a deletion
     /// takes with it, the offers a merge moves).
     pub objects: Vec<JournalObject>,
-    /// The identifiers of the objects the request is about whatever their kinds, each once: those
-    /// what it asks names (`Asked::named_ids`), and those the objects its operation created when it
-    /// was checked name by a field of an identifier (a price's offer, a component's article), the
-    /// objects it created left out, since their identifiers are made again at the acceptance.
+    /// The identifiers what it asks names (`Asked::named_ids`), each once: the objects of these
+    /// identifiers whatever their kinds, and those that name one of them as their owner (`OwnedBy`),
+    /// are what the request is about, as its `objects` are.
     pub named: Vec<String>,
+    /// The identifiers its operation named by a field of an identifier when it was checked, each
+    /// once, those it created left out since they are made again at the acceptance: the value of
+    /// such a field of an object it created (a recipe's category, a step's appliance) or the value
+    /// after of one it changed (a component switched to another article). Only an entry of the
+    /// object itself is about the request: another object put in the same category, or on the
+    /// same appliance, since is not.
+    pub referenced: Vec<String>,
     pub state: RequestState,
 }
 
@@ -334,20 +340,26 @@ impl Request {
     }
 
     /// Whether `entry` is about one of the objects of the request: an entry of one of `objects`,
-    /// an entry of an object of an identifier of `named`, whatever its kind, or one of a kind of
-    /// `owned` that names one of them by its field, before or after, such as a component added to
-    /// a recipe whose deletion is asked or a price added to an offer whose price is asked.
+    /// an entry of an object of an identifier of `named` or `referenced`, whatever its kind, or
+    /// one of a kind of `owned` that names one of `objects` or `named` by its field, before or
+    /// after, such as a component added to a recipe whose deletion is asked or a price added to an
+    /// offer whose price is asked. An object that names one of `referenced` is not: a recipe
+    /// created in the category of a recipe written whole is no change of that request.
     pub fn is_about(&self, entry: &ChangeEntry, owned: &[OwnedBy]) -> bool {
         let same = self
             .objects
             .iter()
             .any(|object| object.kind == entry.object_kind() && object.id == entry.object_id());
-        let named = self.named.iter().any(|id| id == entry.object_id());
+        let by_id = self
+            .named
+            .iter()
+            .chain(&self.referenced)
+            .any(|id| id == entry.object_id());
         let ids = self.objects.iter().map(|object| object.id.as_str());
         let owner = ids
             .chain(self.named.iter().map(String::as_str))
             .any(|id| names_as_its_owner(entry, id, owned));
-        same || named || owner
+        same || by_id || owner
     }
 }
 
@@ -369,12 +381,18 @@ fn names_as_its_owner(entry: &ChangeEntry, owner: &str, owned: &[OwnedBy]) -> bo
 /// A field that names an object by its identifier: `offerId`, `articleId`.
 const IDENTIFIER_FIELD_SUFFIX: &str = "Id";
 
+/// What a request is about (`Request`): its `objects`, its `named` and its `referenced`
+/// identifiers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WhatItIsAbout {
+    pub objects: Vec<JournalObject>,
+    pub named: Vec<String>,
+    pub referenced: Vec<String>,
+}
+
 /// What a request is about, read from what it asks and the entries its operation recorded when it
-/// was checked: its `objects` and its `named` identifiers (`Request`).
-pub fn what_it_is_about(
-    asks: &Asked,
-    written: &[ChangeEntry],
-) -> (Vec<JournalObject>, Vec<String>) {
+/// was checked.
+pub fn what_it_is_about(asks: &Asked, written: &[ChangeEntry]) -> WhatItIsAbout {
     let mut objects: Vec<JournalObject> = Vec::new();
     let mut keep = |kind: &str, id: &str| {
         if !objects
@@ -395,11 +413,11 @@ pub fn what_it_is_about(
         .filter(|entry| entry.action() == ChangeAction::Created)
         .map(ChangeEntry::object_id)
         .collect();
-    let mut named: Vec<String> = asks.named_ids();
+    let named: Vec<String> = asks.named_ids();
+    let mut referenced: Vec<String> = Vec::new();
     for entry in written {
         if entry.action() != ChangeAction::Created {
             keep(entry.object_kind(), entry.object_id());
-            continue;
         }
         let ids = entry
             .fields()
@@ -407,10 +425,15 @@ pub fn what_it_is_about(
             .filter(|field| field.name().ends_with(IDENTIFIER_FIELD_SUFFIX))
             .filter_map(|field| field.after().and_then(Value::as_str));
         for id in ids {
-            if !created.contains(&id) && !named.iter().any(|kept| kept == id) {
-                named.push(id.to_string());
+            let known = named.iter().chain(&referenced).any(|kept| kept == id);
+            if !created.contains(&id) && !known {
+                referenced.push(id.to_string());
             }
         }
     }
-    (objects, named)
+    WhatItIsAbout {
+        objects,
+        named,
+        referenced,
+    }
 }

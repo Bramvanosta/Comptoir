@@ -163,8 +163,8 @@ that journaled its asking (`asked_in`), the last entry of the journal when it wa
 (`asked_after`), what it asks as data (`Asked`: the deletion or removal of one object by its kind
 and identifier, the prices of offers of one supplier from one day, a recipe written whole as the
 JSON value its tool sends, the merge of two articles with the offer the kept article prefers when
-the assistant chose one), what it is about (`objects` by kind and identifier, `named` by
-identifier alone) and its state (waiting, accepted at a time with the write it made, refused at a
+the assistant chose one), what it is about (`objects` by kind and identifier, `named` and
+`referenced` by identifier alone) and its state (waiting, accepted at a time with the write it made, refused at a
 time). Its ports are `RequestRepository` (in a unit; `decide_request` keeps a decision only while
 the request waits), `RequestReading` (outside a unit, the waiting ones latest first) and
 `LaterEntriesReading` (inside a unit, the last recording number and the entries recorded after
@@ -177,16 +177,19 @@ rules of its operation, each context's refusal by its own rules, and refused at 
 refusal, nothing kept; otherwise a unit of its own keeps it waiting, journaled as a `request`
 created by the assistant. What it is about is read from that check (`what_it_is_about`): the
 object of a deletion and the objects the operation changed or deleted, by kind and identifier;
-the identifiers what it asks names (the supplier and each offer of prices, both articles of a
-merge and its preferred offer) and those the objects it created name by a field ending in `Id`
-(a price's `offerId`, a component's `articleId`), whatever their kinds, the objects it created
-left out since their identifiers are made again at the acceptance. Accepting (`accept_request`,
+the identifiers what it asks names (`named`: the supplier and each offer of prices, both
+articles of a merge and its preferred offer); and the identifiers the operation named by a field
+ending in `Id`, the value of an object it created or the value after of one it changed (a
+recipe's `categoryId`, a component switched to another `articleId`), whatever their kinds
+(`referenced`), the objects it created left out since their identifiers are made again at the
+acceptance. Accepting (`accept_request`,
 the person only) runs the operation and keeps the request accepted in one unit of the person, one
 write whose first entries are the operation's and whose last, the request's, holds `askedBy` and
 `askedAt`; it is refused, nothing written and the request still waiting, when an entry recorded
 after `asked_after`, read in the unit of the check so that a write between the check and the
-keeping counts, is about what it is about, or names one of its objects by a field of the
-`OwnedBy` the app crate gives, its write still in effect once each write is netted with its undo
+keeping counts, is of one of its objects, or names one of `objects` or `named` by a field of
+the `OwnedBy` the app crate gives (only the object itself of a `referenced` identifier counts,
+so a recipe created since in the same category does not), its write still in effect once each write is netted with its undo
 as `WriteToUndo::undoable` nets them (`changed_since`, `Request::changed_since`), or when the
 operation refuses; a request decided already is refused `no_longer_waiting`, so two acceptances,
 or an acceptance and a refusal, decide it once. Refusing (`refuse_request`, the person only)

@@ -71,6 +71,21 @@ impl FakeOperations {
         *self.refusal.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
     }
 
+    /// The creation of a recipe in the category, under an identifier made at each run, as a recipe
+    /// written whole creates it.
+    fn recipe_created_in(&self, category: Uuid) -> ObjectChange {
+        let made = self.prices_made.fetch_add(1, Ordering::Relaxed) + 1;
+        ObjectChange {
+            object_kind: RECIPE.to_string(),
+            object_id: uuid_of(0xe00 + u128::from(made)).to_string(),
+            action: ChangeAction::Created,
+            fields: vec![
+                FieldChange::created("name", json!("Tarte amandine exemple")),
+                FieldChange::created("categoryId", json!(category.to_string())),
+            ],
+        }
+    }
+
     /// The creation of a price of the offer, under an identifier made at each run, as a price
     /// added by the operation of the prices of a supplier.
     fn price_added(&self, offer: Uuid) -> ObjectChange {
@@ -127,6 +142,11 @@ impl RequestedOperations<Stores> for FakeOperations {
                 for price in prices {
                     entries.record(self.price_added(price.offer_id));
                 }
+                return Ok(Ok(()));
+            }
+            Asked::WholeRecipe { .. } => {
+                entries.record(self.recipe_created_in(category()));
+                entries.record(component_switched_to(almond_powder()));
                 return Ok(Ok(()));
             }
             _ => {
@@ -263,10 +283,20 @@ impl Station {
                 or_changing: None,
             },
         ];
+        self.accept_with(id, &owned)
+    }
+
+    /// Accepts it as the person, with the objects `owned` names by their owner.
+    fn accept_with(
+        &self,
+        id: RequestId,
+        owned: &[OwnedBy],
+    ) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
+        self.clock.set(time(DECIDED_AT));
         let ports = AcceptRequestPorts {
             writes: &self.unit,
             operations: &self.operations,
-            owned: &owned,
+            owned,
         };
         let request = DecideRequestRequest {
             request: id,
@@ -845,4 +875,94 @@ fn a_change_since_undone_leaves_the_request_to_accept() {
 
     assert!(accepted.is_ok(), "accepted: {accepted:?}");
     assert_eq!(station.recipes(), vec![SWEET_PASTRY]);
+}
+
+/// The example category of the tarts, an existing article, the almond powder, and a component of
+/// an existing recipe a recipe written whole switches to it.
+fn category() -> Uuid {
+    uuid_of(0xca1)
+}
+
+fn almond_powder() -> Uuid {
+    uuid_of(0xa02)
+}
+
+fn switched_component() -> Uuid {
+    uuid_of(0xc05)
+}
+
+fn component_switched_to(article: Uuid) -> ObjectChange {
+    ObjectChange {
+        object_kind: COMPONENT.to_string(),
+        object_id: switched_component().to_string(),
+        action: ChangeAction::Changed,
+        fields: vec![FieldChange::changed(
+            "articleId",
+            json!(uuid_of(0xa01).to_string()),
+            json!(article.to_string()),
+        )],
+    }
+}
+
+fn changed(kind: &str, id: Uuid) -> ObjectChange {
+    ObjectChange {
+        object_kind: kind.to_string(),
+        object_id: id.to_string(),
+        action: ChangeAction::Changed,
+        fields: vec![FieldChange::changed("name", json!("avant"), json!("après"))],
+    }
+}
+
+fn whole_recipe_asked(station: &Station) -> Request {
+    let asks = Asked::WholeRecipe {
+        recipe: json!({ "name": "Tarte amandine exemple", "categoryId": category().to_string() }),
+    };
+    let asked = station.ask_for(asks, &station.ids);
+    asked.unwrap_or_else(|r| panic!("the asking was refused: {}", r.message))
+}
+
+/// A recipe names its category by `categoryId`, as if a category owned its recipes.
+const IN_A_CATEGORY: OwnedBy = OwnedBy {
+    object_kind: RECIPE,
+    field: "categoryId",
+    or_changing: None,
+};
+
+#[test]
+fn a_recipe_written_whole_is_about_the_identifiers_its_check_named_not_what_shares_them() {
+    let station = Station::new();
+    let request = whole_recipe_asked(&station);
+    let other = station.operations.recipe_created_in(category());
+    station.later_write(other, |_| {});
+
+    let accepted = station.accept_with(request.id, &[IN_A_CATEGORY]);
+
+    assert_eq!(
+        request.referenced,
+        vec![category().to_string(), almond_powder().to_string()]
+    );
+    assert_eq!(
+        request.objects,
+        vec![JournalObject {
+            kind: COMPONENT.to_string(),
+            id: switched_component().to_string(),
+        }]
+    );
+    assert!(accepted.is_ok(), "accepted: {accepted:?}");
+}
+
+#[test]
+fn a_recipe_written_whole_whose_category_or_new_article_changed_since_is_stale() {
+    for (kind, id) in [("category", category()), ("article", almond_powder())] {
+        let station = Station::new();
+        let request = whole_recipe_asked(&station);
+        let write = station.later_write(changed(kind, id), |_| {});
+
+        let refused = outcome_of(station.accept_with(request.id, &[IN_A_CATEGORY]));
+
+        let RequestOutcome::ChangedSince(change) = refused else {
+            panic!("changed since for the {kind}: {refused:?}");
+        };
+        assert_eq!((change.write, change.object_kind.as_str()), (write, kind));
+    }
 }

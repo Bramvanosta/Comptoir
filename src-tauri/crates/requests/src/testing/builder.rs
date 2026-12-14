@@ -45,6 +45,7 @@ pub fn a_request() -> RequestBuilder {
             },
             objects: vec![an_example_recipe()],
             named: Vec::new(),
+            referenced: Vec::new(),
             state: RequestState::Waiting,
         },
     }
@@ -80,6 +81,12 @@ impl RequestBuilder {
         self.request.asks = asks;
         self.request.objects = objects;
         self.request.named = named;
+        self
+    }
+
+    /// The identifiers its operation named when it was checked.
+    pub fn referencing(mut self, referenced: Vec<String>) -> Self {
+        self.request.referenced = referenced;
         self
     }
 

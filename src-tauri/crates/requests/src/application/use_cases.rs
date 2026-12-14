@@ -81,7 +81,7 @@ where
         let about = |()| (after, what_it_is_about(&asks, entries.made()));
         Ok(Outcome::Undo(ran.map(about)))
     };
-    let (asked_after, (objects, named)) = match ports.writes.run(&actor, checked).await? {
+    let (asked_after, about) = match ports.writes.run(&actor, checked).await? {
         Ok(checked) => checked,
         Err(refusal) => return Ok(Err(of_the_operation(refusal))),
     };
@@ -96,8 +96,9 @@ where
             asked_in: WriteId::new(id.uuid()),
             asked_after,
             asks: asks.clone(),
-            objects: objects.clone(),
-            named: named.clone(),
+            objects: about.objects.clone(),
+            named: about.named.clone(),
+            referenced: about.referenced.clone(),
             state: RequestState::Waiting,
         };
         entries.record(request.asked());

@@ -226,6 +226,7 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
                 vec![an_example_recipe(), offer_object],
                 vec![offer.to_string(), "c-1".to_string()],
             )
+            .referencing(vec!["a-1".to_string()])
             .build(),
     ];
 
@@ -391,8 +392,9 @@ pub async fn reads_the_entries_recorded_after_the_asking_about_its_objects<H: Re
 }
 
 /// The entries read after the asking hold the undo of a change since, so that a change undone no
-/// longer makes the request stale, and the undo of that undo does again; and an object the request
-/// names by its identifier alone, whatever its kind, is one of its objects.
+/// longer makes the request stale, and the undo of that undo does again; an object the request
+/// names by its identifier alone, whatever its kind, is one of its objects, and an object that
+/// names it as its owner (a price of a named offer, by `offerId`) is about it too, until undone.
 pub async fn reads_the_undo_of_a_change_since_and_the_objects_named_by_their_identifier<
     H: RequestsHarness,
 >() {
@@ -423,20 +425,43 @@ pub async fn reads_the_undo_of_a_change_since_and_the_objects_named_by_their_ide
         let write = unit.await.unwrap_or_else(|e| panic!("the undo: {e}"));
         write.unwrap_or_else(|| panic!("the entry of the undo"))
     };
+    let owned = [OwnedBy {
+        object_kind: "purchase-price",
+        field: "offerId",
+        or_changing: None,
+    }];
     let read_after = async || {
         let read = in_a_unit(
             &harness,
             a_change_of(&an_example_recipe(), "example", "lu"),
             async |stores: &mut H::Stores| {
                 stores
-                    .entries_after(request.asked_after, &request, &[])
+                    .entries_after(request.asked_after, &request, &owned)
                     .await
             },
         );
         let (later, _) = read.await;
-        request.changed_since(&later, &[])
+        request.changed_since(&later, &owned)
     };
     let nothing = async |_: &mut H::Stores| Ok::<(), H::Error>(());
+    let price = |action: ChangeAction| {
+        let offer_id = json!(offer.id);
+        let field = match action {
+            ChangeAction::Created => FieldChange::created("offerId", offer_id),
+            _ => FieldChange::deleted("offerId", offer_id),
+        };
+        ObjectChange {
+            object_kind: "purchase-price".to_string(),
+            object_id: "00000000-0000-4000-8000-000000000d01".to_string(),
+            action,
+            fields: vec![field],
+        }
+    };
+
+    let (_, priced) = in_a_unit(&harness, price(ChangeAction::Created), nothing).await;
+    let after_the_price = read_after().await.map(|later| later.write);
+    undoing(price(ChangeAction::Deleted), priced).await;
+    let after_the_price_undone = read_after().await;
 
     let (_, changed) = in_a_unit(&harness, a_change_of(&offer, "name", "après"), nothing).await;
     let after_the_change = read_after().await.map(|later| later.write);
@@ -445,6 +470,8 @@ pub async fn reads_the_undo_of_a_change_since_and_the_objects_named_by_their_ide
     let undo_of_the_undo = undoing(a_change_of(&offer, "name", "après"), undo).await;
     let after_the_undo_of_the_undo = read_after().await.map(|later| later.write);
 
+    assert_eq!(after_the_price, Some(priced));
+    assert_eq!(after_the_price_undone, None);
     assert_eq!(after_the_change, Some(changed));
     assert_eq!(after_the_undo, None);
     assert_eq!(after_the_undo_of_the_undo, Some(undo_of_the_undo));
