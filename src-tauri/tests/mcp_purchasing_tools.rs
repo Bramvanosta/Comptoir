@@ -25,7 +25,7 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, DELETION_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
+    CLIENT_NAME, DELETION_TOOLS, IN_ONE_CALL_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
     RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed, entries_journaled,
     json_of, refusal_of, within, without_rounded,
 };
@@ -211,12 +211,13 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         })
         .collect();
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
-    // tests/mcp_profitability_reading_tools.rs, its writing tools, the guide and the tools of the
-    // deletions by tests/mcp_tool_schemas.rs.
+    // tests/mcp_profitability_reading_tools.rs, its writing tools, the guide, the tools of the
+    // deletions and those that write in one call by tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
         name != "guide"
             && !RECIPES_TOOLS.contains(&name.as_str())
             && !DELETION_TOOLS.contains(&name.as_str())
+            && !IN_ONE_CALL_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_WRITING_TOOLS
                 .iter()

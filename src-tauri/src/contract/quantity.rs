@@ -77,8 +77,8 @@ impl From<kernel::Dimension> for Dimension {
     }
 }
 
-/// A quantity as a person types it: a decimal text and its unit; written back as it was typed
-/// when a tool of the connector hands it to a request (CPT-16.12).
+/// A quantity as a person types it: a decimal text and its unit.
+// Written back as it was typed when a tool of the connector hands it to a request (CPT-16.12).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars", rename = "QuantityInput")]

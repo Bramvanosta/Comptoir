@@ -31,6 +31,12 @@
 - `create_variants` turns an article without variants into one with two, `add_variant`,
   `change_variant`, `choose_variant_for_article`.
 - `add_purchase_price` for a new price from a day, `correct_purchase_price` for a price typed wrong.
+- `add_supplier_prices` for the new prices of several offers of one supplier from one day, such as
+  a new price list: it does not add them at once but leaves one request to validate in Activité,
+  which adds every price once a person accepts it. The list is refused whole, at once, on the path
+  of the price refused (`prices.3.offerId`, `prices.3.amount`): an offer of another supplier, an
+  offer that has a price that day already. A single price goes through `add_purchase_price`,
+  applied at once.
 
 ## Moving an offer and merging two articles
 

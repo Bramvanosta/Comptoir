@@ -34,6 +34,16 @@ It lists each purchase price the cost uses with its `daysOld`.
 - `add_component` (an `articleId` or a `nestedRecipeId`), `change_component`.
 - `add_step`, `change_step`.
 
+## A recipe written whole
+
+- `create_whole_recipe` writes a whole recipe in one call: its name, its yield, its category or a
+  new one, its lines (an article, a nested recipe, or a new ingredient, created as an article
+  without an offer) and its steps. Prefer it to `create_recipe`, `add_component` and `add_step`
+  one by one. It does not create at once: it leaves one request to validate in Activité, which
+  creates the recipe whole once a person accepts it. A recipe the rules refuse is refused at once
+  on the path of its field (`lines.2.quantity.value`), and nothing is asked. Tell the person it
+  waits for them.
+
 ## Deleting
 
 - `delete_recipe`, `remove_component` and `remove_step` do not delete: each leaves a request to

@@ -434,6 +434,69 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to add the prices of a supplier"
+      },
+      "description": "Asks a person to add the new prices of offers of one supplier (`supplierId`) from one day (`day`) in one write: `prices`, at least one, each the identifier of an offer of that supplier (`offerId`) and the amount of its pack in euros, excluding tax (`amount`). For a single price, `add_purchase_price` applies it at once. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which adds every price, or refuses it. The prices are refused whole when one is, now on the path of its field: an amount that is no decimal on `prices.3.amount`, an offer none has, an offer of another supplier or an offer that has a price that day already on `prices.3.offerId`; nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "SupplierPriceInput": {
+            "additionalProperties": false,
+            "description": "A price of the prices of a supplier: its offer and the amount of its pack.",
+            "properties": {
+              "amount": {
+                "description": "The amount of the pack in euros, excluding tax, zero or more, as a decimal text such as `9,40`.",
+                "type": "string"
+              },
+              "offerId": {
+                "description": "The identifier of the offer, as `read_article` gives it.",
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "offerId",
+              "amount"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "The day every price applies from, `2025-11-12` for example: 2000-01-01 or later, tomorrow at the latest.",
+            "type": "string"
+          },
+          "prices": {
+            "description": "The prices, at least one, each of an offer of that supplier without a price that day.",
+            "items": {
+              "$ref": "#/$defs/SupplierPriceInput"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "supplierId": {
+            "description": "The identifier of the supplier, as `list_suppliers` gives it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplierId",
+          "day",
+          "prices"
+        ],
+        "type": "object"
+      },
+      "name": "add_supplier_prices",
+      "title": "Ask to add the prices of a supplier"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Add a variant to an article"
       },
       "description": "Adds a variant without offer to an article that has variants (`create_variants` gives an article its first two): its name, unique among the variants of the article whatever the case of its letters, and its own weights if it weighs otherwise than its article, each a mass above zero whose value is a decimal text. Answers the article as `read_article` reads it. Kept in the change journal with your name.",
@@ -1971,6 +2034,227 @@
       },
       "name": "create_variants",
       "title": "Create the variants of an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to create a whole recipe"
+      },
+      "description": "Asks a person to create a whole recipe in one write: its `name`, its `yield` with `yieldNoun` for pieces, its category (`categoryId`) or a new one (`newCategory`), its `lines` in their order, each an article, a nested recipe or a new ingredient (`{\"kind\": \"new_ingredient\", \"name\", \"unit\"}`, an article created without an offer, or the article of that name when one exists) with its `quantity` and `note`, and its `steps` in their order, each with its text, its times in whole minutes and its appliance by its name or its identifier. Prefer it to `create_recipe` then `add_component` and `add_step` one by one. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which creates it whole, or refuses it. A recipe the rules refuse is refused now on the path of its field (`lines.2.quantity.value`, `steps.1.text`), and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          },
+          "WholeRecipeContentInput": {
+            "description": "What a line of a recipe written whole is a quantity of: an article or a recipe by its identifier, or a new ingredient, an article created with the recipe, without an offer, under its name and in its unit; an article already named so, whatever the case of its letters, is taken instead, and two lines of one new name make one article.",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "An article, by its identifier as `list_articles` gives it.",
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "article",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A recipe nested in it, by its identifier as `list_recipes` gives it.",
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "recipe",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A new ingredient, by its name and the unit of its article.",
+                "properties": {
+                  "kind": {
+                    "const": "new_ingredient",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "$ref": "#/$defs/Unit"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "unit"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "WholeRecipeLineInput": {
+            "additionalProperties": false,
+            "description": "A line of a recipe written whole: what it is a quantity of, its quantity, its note.",
+            "properties": {
+              "content": {
+                "$ref": "#/$defs/WholeRecipeContentInput"
+              },
+              "note": {
+                "description": "A note of at most 120 characters.",
+                "type": "string"
+              },
+              "quantity": {
+                "$ref": "#/$defs/QuantityInput",
+                "description": "How much goes into the recipe, above zero: in the dimension of the article's unit, or of the nested recipe's yield."
+              }
+            },
+            "required": [
+              "content",
+              "quantity"
+            ],
+            "type": "object"
+          },
+          "WholeRecipeStepInput": {
+            "additionalProperties": false,
+            "description": "A step of a recipe written whole: its text, its times in whole minutes, and its appliance by its name or its identifier.",
+            "properties": {
+              "appliance": {
+                "description": "The appliance the step uses by its name, such as `four`, given with its time: the appliance of the venue of that name, whatever its accents and case, or else a name without an appliance. Left out when `applianceId` is given.",
+                "type": "string"
+              },
+              "applianceId": {
+                "description": "The identifier of the appliance of the venue the step uses, as a tool gave it, given with its time in the place of `appliance`.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "applianceTime": {
+                "description": "Whole minutes in the appliance, from 1 to 43200, given with the appliance.",
+                "format": "int32",
+                "maximum": 43200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "restingTime": {
+                "description": "Whole minutes of rest, from 1 to 43200.",
+                "format": "int32",
+                "maximum": 43200,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              },
+              "workingTime": {
+                "description": "Whole minutes of work, from 1 to 43200.",
+                "format": "int32",
+                "maximum": 43200,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "description": "The identifier of the category of the recipe, as `list_categories` gives it; left out for none, or with `newCategory`.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Its components, in their order.",
+            "items": {
+              "$ref": "#/$defs/WholeRecipeLineInput"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Its name, unique whatever the case of its letters.",
+            "type": "string"
+          },
+          "newCategory": {
+            "description": "The name of a new category created with the recipe, its colour and its icon chosen by its name; left out for none, or with `categoryId`, which wins when both are given.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "Its steps, in their order.",
+            "items": {
+              "$ref": "#/$defs/WholeRecipeStepInput"
+            },
+            "type": "array"
+          },
+          "yield": {
+            "$ref": "#/$defs/QuantityInput",
+            "description": "What a batch of the recipe yields, above zero: a mass, a volume or a number of pieces."
+          },
+          "yieldNoun": {
+            "description": "What a piece of a yield in pieces is called, such as `parts`; left out otherwise.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "yield",
+          "lines",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "name": "create_whole_recipe",
+      "title": "Ask to create a whole recipe"
     },
     {
       "annotations": {

@@ -99,6 +99,9 @@ pub const DELETION_TOOLS: [&str; 17] = [
     "stop_selling",
 ];
 
+/// The tools that write many objects in one call, each as one request to validate (CPT-16.12).
+pub const IN_ONE_CALL_TOOLS: [&str; 2] = ["add_supplier_prices", "create_whole_recipe"];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);
