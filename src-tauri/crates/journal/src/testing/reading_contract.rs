@@ -18,7 +18,7 @@ use crate::application::journal_reading::{
 };
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
-use crate::domain::change_entry::{ChangeEntry, FieldChange, RecordedEntry};
+use crate::domain::change_entry::{ASKED_OBJECT_KIND, ChangeEntry, FieldChange, RecordedEntry};
 use crate::domain::station::StationId;
 use crate::domain::write::{JournalWrite, WriteId};
 
@@ -923,6 +923,75 @@ pub async fn gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth
     assert_eq!(nothing, []);
 }
 
+/// CPT-16.11: an asking, an object of the kind asked created (`ChangeEntry::is_an_asking`), is left
+/// out of the latest writes, of those a search found, and of the actors and their counts: an
+/// assistant that only asked is no actor, and the askings of one that also changed the data are
+/// not among its writes. A request changed, its decision, is read as any write.
+pub async fn leaves_the_askings_out_of_the_writes_and_of_the_actors<H: JournalReadingHarness>() {
+    let asking_by = |last: u128, name: &str| {
+        a_change_entry()
+            .with_id(entry_id(last))
+            .by(&Actor::Assistant {
+                name: name.to_string(),
+            })
+            .of_object(ASKED_OBJECT_KIND, &entry_id(last + 0x100).to_string())
+            .creating([FieldChange::created("asks", json!("deletion"))])
+            .in_write(WriteId::new(entry_id(last)))
+            .build()
+    };
+    let decided = a_change_entry()
+        .with_id(entry_id(0x4f1))
+        .of_object(ASKED_OBJECT_KIND, &entry_id(0x5e2).to_string())
+        .changing([FieldChange::changed(
+            "state",
+            json!("waiting"),
+            json!("refused"),
+        )])
+        .in_write(WriteId::new(entry_id(0x4f1)))
+        .build();
+    let mut entries = three_writes_and_one_of_an_assistant();
+    entries.insert(2, asking_by(0x4e1, "Assistant exemple"));
+    entries.push(asking_by(0x4e2, "Assistant exemple"));
+    entries.push(asking_by(0x4e3, "Assistant qui demande"));
+    entries.push(decided);
+    let harness = H::holding(entries).await;
+    let every = WritesAsked {
+        count: 10,
+        before: None,
+        actor: None,
+        holding: None,
+    };
+
+    let read = writes(&harness, every).await;
+    let actors = harness
+        .reading()
+        .entry_actors()
+        .await
+        .unwrap_or_else(|e| panic!("the actors: {e}"));
+
+    assert_eq!(
+        ids_by_write(&read),
+        [
+            vec![entry_id(0x4f1)],
+            vec![entry_id(0x4d1), entry_id(0x4d2)],
+            vec![entry_id(0x4c1)],
+            vec![entry_id(0x4b1), entry_id(0x4b2), entry_id(0x4b3)],
+            vec![entry_id(0x4a1), entry_id(0x4a2)],
+        ]
+    );
+    let assistant = Actor::Assistant {
+        name: "Assistant exemple".to_string(),
+    };
+    let counted = |actor: ActorKey, write_count: u64| ActorWithItsWrites { actor, write_count };
+    assert_eq!(
+        actors,
+        [
+            counted(ActorKey::of(&Actor::Person, example_station()), 4),
+            counted(ActorKey::of(&assistant, example_station()), 1),
+        ]
+    );
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -968,6 +1037,7 @@ macro_rules! journal_reading_contract {
             ac3_gives_the_value_of_the_object_of_its_kind_alone_and_the_value_before_of_an_object_whose_deletion_is_its_only_entry,
             gives_each_entry_as_it_was_recorded_every_actor_action_and_value,
             gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth,
+            leaves_the_askings_out_of_the_writes_and_of_the_actors,
         );
     };
 }

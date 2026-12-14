@@ -1,0 +1,789 @@
+//! The requests to validate (CPT-16.11) as the application composes them on the example data set on
+//! SQLite: asked by `Assistant exemple` through `ask_request_inner`, each operation through the use
+//! case of its context, listed on top of Activité with their sentences and their count, accepted
+//! and refused by the person at the station, and said by the journal. The words are those of the
+//! mockups `Activite-demandes` and `Activite-demande-refusee`. Examples of a fictional pastry shop.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod undo_support;
+
+use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
+use comptoir_lib::commands::{
+    accept_request_inner, add_component_inner, add_offer_inner, ask_request_inner,
+    create_article_inner, create_recipe_inner, duplicate_recipe_inner, list_requests_inner,
+    list_shown_changes_inner, refuse_request_inner,
+};
+use comptoir_lib::contract::{ErrorDto, ShownJournalChange, ShownRequests};
+use serde_json::{Value, json};
+use support::{arguments, id_of, json_of};
+use undo_support::UndoOnSqlite;
+use uuid::Uuid;
+
+/// The example set with a copy of Pâte sucrée, `Pâte sucrée (copie)`: its identifier.
+async fn with_a_copy(set: &UndoOnSqlite) -> String {
+    duplicate_recipe_inner(&set.recipes.ports(), recipe_id::PATE_SUCREE)
+        .await
+        .expect("the copy")
+        .id
+}
+
+/// A request asked by `Assistant exemple`, as the tools send it: its identifier, or its refusal.
+async fn asked(set: &UndoOnSqlite, asks: Value) -> Result<String, ErrorDto> {
+    ask_request_inner(&set.assistant.ports().await, arguments(asks)).await
+}
+
+/// The requests the query asks, as Activité lists them.
+async fn listed(set: &UndoOnSqlite, query: Value) -> ShownRequests {
+    let journal = set.journal.ports().await.expect("the journal");
+    let purchasing = set.purchasing.ports().await;
+    list_requests_inner(purchasing.unit, &journal, arguments(query))
+        .await
+        .expect("the requests")
+}
+
+fn deletion_of(kind: &str, id: &str) -> Value {
+    json!({ "asks": "deletion", "objectKind": kind, "objectId": id })
+}
+
+/// Six prices of Grossiste exemple from 1 December 2026, none priced that day yet.
+fn six_prices() -> Value {
+    let price = |offer: uuid::Uuid, amount: &str| json!({ "offerId": offer, "amount": amount });
+    json!({
+        "asks": "supplierPrices",
+        "supplierId": supplier_id::GROSSISTE,
+        "day": "2026-12-01",
+        "prices": [
+            price(offer_id::SUCRE, "14,10"),
+            price(offer_id::OEUFS, "23,40"),
+            price(offer_id::THE_VERT, "31,00"),
+            price(offer_id::LIMONADE, "18,90"),
+            price(offer_id::CAFE, "27,50"),
+            price(offer_id::MATCHA, "42,00"),
+        ],
+    })
+}
+
+/// A recipe written whole: `Tarte amandine exemple`, four components, two of them new articles,
+/// and three steps.
+fn almond_tart() -> Value {
+    let line = |content: Value, value: &str, unit: &str| json!({ "content": content, "quantity": { "value": value, "unit": unit } });
+    let article = |id: uuid::Uuid| json!({ "kind": "article", "id": id });
+    let new = |name: &str| json!({ "kind": "new_ingredient", "name": name, "unit": "gram" });
+    json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Tarte amandine exemple",
+            "yield": { "value": "8", "unit": "piece" },
+            "yieldNoun": "parts",
+            "lines": [
+                line(json!({ "kind": "recipe", "id": recipe_id::PATE_SUCREE }), "250", "gram"),
+                line(article(article_id::BEURRE), "100", "gram"),
+                line(new("Poudre d'amande exemple"), "100", "gram"),
+                line(new("Amandes effil\u{E9}es exemple"), "30", "gram"),
+            ],
+            "steps": [
+                { "text": "Foncer le cercle.", "workingTime": "10" },
+                { "text": "Garnir de cr\u{E8}me d'amande.", "workingTime": "5" },
+                { "text": "Cuire \u{E0} 170 \u{B0}C.", "appliance": "Four exemple", "applianceTime": "30" },
+            ],
+        },
+    })
+}
+
+/// The three requests of AC1, asked in that order: their identifiers.
+async fn three_requests(set: &UndoOnSqlite, copy: &str) -> [String; 3] {
+    let deletion = asked(set, deletion_of("recipe", copy))
+        .await
+        .expect("asked");
+    let prices = asked(set, six_prices()).await.expect("asked");
+    let recipe = asked(set, almond_tart()).await.expect("asked");
+    [deletion, prices, recipe]
+}
+
+/// CPT-16.11 AC1: three requests asked are listed latest first, each with its sentence and its
+/// detail, and the count said.
+#[tokio::test]
+async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_their_count() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let [deletion, prices, recipe] = three_requests(&set, &copy).await;
+
+    let shown = json_of(listed(&set, json!({})).await);
+
+    assert_eq!(shown["countShown"], "3 demandes \u{E0} valider");
+    let lines = shown["requests"].as_array().expect("the requests");
+    let ids: Vec<&str> = lines
+        .iter()
+        .map(|line| line["id"].as_str().expect("an id"))
+        .collect();
+    assert_eq!(ids, [recipe.as_str(), prices.as_str(), deletion.as_str()]);
+    let said = |line: &Value| {
+        (
+            line["actor"]["nameShown"]
+                .as_str()
+                .expect("its actor")
+                .to_string(),
+            line["verbShown"].as_str().expect("its verb").to_string(),
+            line["objectShown"]
+                .as_str()
+                .expect("its object")
+                .to_string(),
+        )
+    };
+    assert_eq!(
+        lines.iter().map(said).collect::<Vec<_>>(),
+        [
+            (
+                "Assistant exemple",
+                "propose de cr\u{E9}er la recette",
+                "Tarte amandine exemple"
+            ),
+            (
+                "Assistant exemple",
+                "propose de changer 6 prix de",
+                "Grossiste exemple"
+            ),
+            (
+                "Assistant exemple",
+                "demande de supprimer la recette",
+                "P\u{E2}te sucr\u{E9}e (copie)"
+            ),
+        ]
+        .map(|(actor, verb, object)| (
+            actor.to_string(),
+            verb.to_string(),
+            object.to_string()
+        ))
+    );
+    let detail = |line: &Value| line["detailShown"].as_str().expect("a detail").to_string();
+    let time = |line: &Value| line["time"].as_str().expect("a time").to_string();
+    assert_eq!(
+        detail(&lines[0]),
+        format!(
+            "4 composants dont 2 nouveaux articles, 3 \u{E9}tapes. Demand\u{E9} \u{E0} {}.",
+            time(&lines[0])
+        )
+    );
+    assert_eq!(
+        detail(&lines[1]),
+        format!(
+            "Sucre semoule, oeufs entiers liquides, th\u{E9} vert en vrac et 3 autres, \u{E0} partir du 1er d\u{E9}c. Demand\u{E9} \u{E0} {}.",
+            time(&lines[1])
+        )
+    );
+    assert!(
+        detail(&lines[2]).ends_with(&format!("Demand\u{E9} \u{E0} {}.", time(&lines[2]))),
+        "{}",
+        detail(&lines[2])
+    );
+    assert!(lines.iter().all(|line| line["state"] == "waiting"));
+}
+
+/// A request whose operation its own rules refuse is refused at once with that refusal, as its
+/// command refuses it, and nothing is written: neither the operation nor the request.
+#[tokio::test]
+async fn a_request_its_operation_refuses_is_refused_at_once_and_writes_nothing() {
+    let set = UndoOnSqlite::new().await;
+    let entries_before = set.database.recorded().await.len();
+
+    // Pâte sucrée is used by recipes: its deletion is refused as the command refuses it.
+    let in_use = asked(
+        &set,
+        deletion_of("recipe", &recipe_id::PATE_SUCREE.to_string()),
+    )
+    .await
+    .expect_err("refused");
+    let mut carton = six_prices();
+    carton["prices"][2] = json!({ "offerId": offer_id::BEURRE_GROSSISTE, "amount": "91,00" });
+    let priced = asked(&set, carton).await.expect_err("refused");
+
+    assert_eq!(json_of(&in_use)["kind"], "recipe_in_use");
+    let priced = json_of(&priced);
+    assert_eq!(priced["kind"], "price_of_the_list_refused");
+    assert_eq!(priced["data"]["place"], 2);
+    assert_eq!(priced["data"]["reason"], "date_already_priced");
+    assert_eq!(
+        priced["data"]["said"],
+        "Le prix 3 de la liste est refus\u{E9}\u{A0}: son offre a d\u{E9}j\u{E0} un prix ce jour-l\u{E0}."
+    );
+    assert_eq!(set.database.recorded().await.len(), entries_before);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+}
+
+/// Only an assistant asks: the person at the station is refused, and an object of a kind no
+/// request deletes is refused on its field.
+#[tokio::test]
+async fn only_an_assistant_asks_and_only_a_kind_a_request_deletes() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+
+    let by_the_person = ask_request_inner(
+        &set.purchasing.ports().await,
+        arguments(deletion_of("recipe", &copy)),
+    )
+    .await
+    .expect_err("refused");
+    let of_a_request = asked(&set, deletion_of("request", &copy))
+        .await
+        .expect_err("refused");
+
+    assert_eq!(json_of(&by_the_person)["kind"], "not_an_assistant");
+    assert_eq!(json_of(&of_a_request)["data"]["field"], "objectKind");
+}
+
+/// The request accepted by the person at the station, as the command accepts it.
+async fn accepted(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+    let journal = set.journal.ports().await.expect("the journal");
+    accept_request_inner(&set.purchasing.ports().await, &journal, id_of(id)).await
+}
+
+/// The request refused by the person at the station, as the command refuses it.
+async fn refused(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+    refuse_request_inner(&set.purchasing.ports().await, id_of(id)).await
+}
+
+/// A number the database answers.
+async fn number(set: &UndoOnSqlite, statement: &'static str, bound: &str) -> i64 {
+    sqlx::query_scalar(statement)
+        .bind(bound)
+        .fetch_one(set.database.pool())
+        .await
+        .expect("a number")
+}
+
+const RECIPES_OF_THE_ID: &str = "SELECT count(*) FROM recipe WHERE id = ?";
+const ARTICLES_OF_THE_ID: &str = "SELECT count(*) FROM article WHERE id = ?";
+const PRICES_OF_THE_DAY: &str = "SELECT count(*) FROM purchase_price WHERE date = ?";
+
+/// Who, the verb, the object and the detail of a change, as the page says them.
+fn line_of(change: &ShownJournalChange) -> (String, String, String, Option<String>) {
+    let said = json_of(change);
+    (
+        said["actor"]["nameShown"]
+            .as_str()
+            .expect("an actor")
+            .to_string(),
+        said["verbShown"].as_str().unwrap_or_default().to_string(),
+        said["namesShown"]["name"]
+            .as_str()
+            .expect("a name")
+            .to_string(),
+        said["detailShown"].as_str().map(str::to_string),
+    )
+}
+
+/// CPT-16.11 AC2: the deletion accepted removes the copy in the write of the acceptance, the
+/// request leaves the list, and the journal's first change is the deletion by the person at the
+/// station, said with the assistant that asked it and when.
+#[tokio::test]
+async fn ac2_the_deletion_accepted_removes_the_copy_and_the_journal_says_who_asked() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let asked_at = listed(&set, json!({})).await.requests[0].time.clone();
+
+    accepted(&set, &request).await.expect("accepted");
+
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 0);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+    let accepted_too = listed(&set, json!({ "states": ["accepted"] })).await;
+    assert_eq!(accepted_too.requests[0].id, request);
+    let changes = set.changes().await;
+    let (actor, verb, object, detail) = line_of(&changes[0]);
+    assert_eq!(json_of(&changes[0])["said"], "recipe");
+    assert_eq!(json_of(&changes[0])["action"], "deleted");
+    assert_eq!((actor.as_str(), verb.as_str()), ("Ce poste", ""));
+    assert_eq!(object, "P\u{E2}te sucr\u{E9}e (copie)");
+    let detail = detail.expect("a detail");
+    assert!(
+        detail.starts_with(&format!(
+            "Demand\u{E9} par Assistant exemple \u{E0} {asked_at}."
+        )),
+        "{detail}"
+    );
+    assert!(!detail.contains("demande"), "{detail}");
+    // The asking is folded into the line of its acceptance.
+    assert!(
+        changes
+            .iter()
+            .all(|change| json_of(change)["said"] != "request")
+    );
+}
+
+/// CPT-16.11 AC2: a merge of "Beurre doux", made for the test, into Beurre doux 82 %, asked and
+/// accepted, leaves Beurre doux 82 % with the offers of both, "Beurre doux" gone.
+#[tokio::test]
+async fn ac2_a_merge_accepted_keeps_the_offers_of_both_in_the_article_kept() {
+    let set = UndoOnSqlite::new().await;
+    let ports = set.purchasing.ports().await;
+    let creation = json!({ "name": "Beurre doux", "type": "ingredient", "unit": "gram" });
+    let created = create_article_inner(&ports, arguments(creation)).await;
+    let merged = id_of(&created.expect("the article").id);
+    let motte = json!({
+        "supplierId": supplier_id::LAITERIE,
+        "packSize": { "value": "5", "unit": "kilogram" },
+        "packName": "motte",
+    });
+    let added = add_offer_inner(&ports, merged, arguments(motte)).await;
+    let motte = json_of(added.expect("the offer"))["id"]
+        .as_str()
+        .expect("an id")
+        .to_string();
+    let merge = json!({
+        "asks": "merge",
+        "mergedArticleId": merged,
+        "keptArticleId": article_id::BEURRE,
+    });
+    let request = asked(&set, merge).await.expect("asked");
+    let line = listed(&set, json!({})).await.requests[0].clone();
+
+    accepted(&set, &request).await.expect("accepted");
+
+    assert_eq!(
+        (line.verb_shown.as_str(), line.object_shown.as_str()),
+        ("propose de fusionner", "Beurre doux")
+    );
+    assert!(
+        line.detail_shown.starts_with("dans Beurre doux 82 %."),
+        "{}",
+        line.detail_shown
+    );
+    assert_eq!(
+        number(&set, ARTICLES_OF_THE_ID, &merged.to_string()).await,
+        0
+    );
+    let offers: Vec<String> = sqlx::query_scalar("SELECT id FROM offer WHERE article_id = ?")
+        .bind(article_id::BEURRE.to_string())
+        .fetch_all(set.database.pool())
+        .await
+        .expect("the offers");
+    for offer in [
+        offer_id::BEURRE_LAITERIE.to_string(),
+        offer_id::BEURRE_GROSSISTE.to_string(),
+        motte,
+    ] {
+        assert!(offers.contains(&offer), "{offer} among {offers:?}");
+    }
+}
+
+/// CPT-16.11 AC3: the deletion refused writes nothing but the decision, the journal's first change
+/// says the person refused it with who asked and when, and the count goes down.
+#[tokio::test]
+async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let [deletion, _, _] = three_requests(&set, &copy).await;
+    let asked_at = listed(&set, json!({})).await.requests[2].time.clone();
+
+    refused(&set, &deletion).await.expect("refused");
+
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "2 demandes \u{E0} valider"
+    );
+    let changes = set.changes().await;
+    assert_eq!(
+        line_of(&changes[0]),
+        (
+            "Ce poste".to_string(),
+            "a refus\u{E9} de supprimer".to_string(),
+            "P\u{E2}te sucr\u{E9}e (copie)".to_string(),
+            Some(format!(
+                "Demand\u{E9} par Assistant exemple \u{E0} {asked_at}. Rien n'a chang\u{E9}."
+            )),
+        )
+    );
+    assert_eq!(json_of(&changes[0])["said"], "request");
+    // The one refused is said by its refusal; the two still waiting show only under `À valider`,
+    // their askings no line of the day.
+    let requests: Vec<String> = changes
+        .iter()
+        .filter(|change| json_of(change)["said"] == "request")
+        .map(|change| line_of(change).1)
+        .collect();
+    assert_eq!(requests, ["a refus\u{E9} de supprimer"]);
+}
+
+/// CPT-16.11 AC4: the six prices accepted are each the price of their offer from 1 December 2026,
+/// in the one write of the acceptance.
+#[tokio::test]
+async fn ac4_the_six_prices_accepted_are_added_in_one_write() {
+    let set = UndoOnSqlite::new().await;
+    let priced_before = number(&set, PRICES_OF_THE_DAY, "2026-12-01").await;
+    let request = asked(&set, six_prices()).await.expect("asked");
+
+    accepted(&set, &request).await.expect("accepted");
+
+    assert_eq!(
+        number(&set, PRICES_OF_THE_DAY, "2026-12-01").await,
+        priced_before + 6
+    );
+    let recorded = set.database.recorded().await;
+    let last = recorded.last().expect("an entry").entry.write();
+    let of_the_write: Vec<&str> = recorded
+        .iter()
+        .filter(|recorded| recorded.entry.write() == last)
+        .map(|recorded| recorded.entry.object_kind())
+        .collect();
+    assert_eq!(
+        of_the_write,
+        [["purchase-price"; 6].as_slice(), &["request"]].concat()
+    );
+}
+
+/// Accepting twice: the second is refused as no longer waiting, said in French, and writes
+/// nothing; refusing an accepted request too.
+#[tokio::test]
+async fn a_request_decided_is_never_decided_again() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &request).await.expect("accepted");
+    let entries = set.database.recorded().await.len();
+
+    let twice = accepted(&set, &request).await.expect_err("refused");
+    let then_refused = refused(&set, &request).await.expect_err("refused");
+    let unknown = accepted(&set, &Uuid::nil().to_string())
+        .await
+        .expect_err("refused");
+
+    let twice = json_of(&twice);
+    assert_eq!(twice["kind"], "no_longer_waiting");
+    assert_eq!(
+        twice["data"]["said"],
+        "Cette demande a d\u{E9}j\u{E0} \u{E9}t\u{E9} valid\u{E9}e ou refus\u{E9}e."
+    );
+    assert_eq!(json_of(&then_refused)["kind"], "no_longer_waiting");
+    assert_eq!(json_of(&unknown)["kind"], "unknown_request");
+    assert_eq!(set.database.recorded().await.len(), entries);
+}
+
+/// Only the person decides: the assistant that asked is refused as no person.
+#[tokio::test]
+async fn only_the_person_decides() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let journal = set.journal.ports().await.expect("the journal");
+
+    let by_the_assistant =
+        accept_request_inner(&set.assistant.ports().await, &journal, id_of(&request))
+            .await
+            .expect_err("refused");
+
+    assert_eq!(json_of(&by_the_assistant)["kind"], "not_a_person");
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "1 demande \u{E0} valider"
+    );
+}
+
+/// An operation its own rules refuse at the acceptance, the copy nested in a recipe since, refuses
+/// the acceptance as its command refuses, writes nothing, and leaves the request waiting.
+#[tokio::test]
+async fn an_operation_refused_at_the_acceptance_writes_nothing_and_leaves_the_request_waiting() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let creation =
+        json!({ "name": "Tarte essai exemple", "yield": { "value": "1", "unit": "kilogram" } });
+    let tart = create_recipe_inner(&set.recipes.ports(), arguments(creation))
+        .await
+        .expect("the recipe");
+    let nested = json!({ "recipeId": copy, "quantity": { "value": "200", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&tart.id), arguments(nested))
+        .await
+        .expect("the copy nested");
+    let entries = set.database.recorded().await.len();
+
+    let refusal = accepted(&set, &request).await.expect_err("refused");
+
+    assert_eq!(json_of(&refusal)["kind"], "recipe_in_use");
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    let still = listed(&set, json!({})).await;
+    assert_eq!(
+        (still.requests[0].id.as_str(), still.count_shown.as_str()),
+        (request.as_str(), "1 demande \u{E0} valider")
+    );
+}
+
+/// A later change of the object of a request refuses its acceptance, said by the journal, writes
+/// nothing, and leaves the request waiting, which can still be refused.
+#[tokio::test]
+async fn a_change_since_the_asking_refuses_the_acceptance_and_the_request_can_still_be_refused() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let flour =
+        json!({ "articleId": article_id::FARINE, "quantity": { "value": "20", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&copy), arguments(flour))
+        .await
+        .expect("a component added to the copy");
+    let entries = set.database.recorded().await.len();
+
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
+
+    assert_eq!(refusal["kind"], "changed_since");
+    let said = refusal["data"]["said"].as_str().expect("a sentence");
+    assert!(
+        said.ends_with(
+            "a chang\u{E9} depuis, \u{E0} 12:00. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+        ),
+        "{said}"
+    );
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    refused(&set, &request).await.expect("still refused");
+}
+
+/// A refusal writes nothing but the decision: the copy, its components and its steps are kept.
+#[tokio::test]
+async fn a_refusal_writes_nothing_but_its_decision() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let before = set.database.recorded().await.len();
+
+    refused(&set, &request).await.expect("refused");
+
+    let recorded = set.database.recorded().await;
+    let written: Vec<(&str, &str)> = recorded[before..]
+        .iter()
+        .map(|recorded| (recorded.entry.object_kind(), recorded.entry.object_id()))
+        .collect();
+    assert_eq!(written, [("request", request.as_str())]);
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+}
+
+/// CPT-16.11 AC6: the write of an acceptance undone through `undo_write` brings the copy back,
+/// leaves the entries of the request in that write as they are, and the request stays accepted,
+/// never waiting again.
+#[tokio::test]
+async fn ac6_the_undo_of_an_acceptance_undoes_the_operation_and_leaves_the_request_accepted() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &request).await.expect("accepted");
+    let acceptance = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    set.undone(acceptance).await.expect("the acceptance undone");
+
+    assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    let recorded = set.database.recorded().await;
+    assert_eq!(recorded[..before.len()], before[..]);
+    let written: Vec<&str> = recorded[before.len()..]
+        .iter()
+        .map(|recorded| recorded.entry.object_kind())
+        .collect();
+    assert!(!written.is_empty());
+    assert!(!written.contains(&"request"), "{written:?}");
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+    let accepted_still = listed(&set, json!({ "states": ["accepted"] })).await;
+    assert_eq!(accepted_still.requests[0].id, request);
+    let again = json_of(accepted(&set, &request).await.expect_err("refused"));
+    assert_eq!(again["kind"], "no_longer_waiting");
+}
+
+/// A recipe written whole, accepted, is created with its new articles in the write of the
+/// acceptance, as a draft kept is created, the write told by the recipe and who asked it.
+#[tokio::test]
+async fn a_recipe_written_whole_accepted_is_created_with_its_new_articles() {
+    let set = UndoOnSqlite::new().await;
+    let request = asked(&set, almond_tart()).await.expect("asked");
+
+    accepted(&set, &request).await.expect("accepted");
+
+    let recipes = "SELECT count(*) FROM recipe WHERE name = ?";
+    let articles = "SELECT count(*) FROM article WHERE name = ?";
+    assert_eq!(number(&set, recipes, "Tarte amandine exemple").await, 1);
+    assert_eq!(number(&set, articles, "Poudre d'amande exemple").await, 1);
+    let told = json_of(&set.changes().await[0]);
+    assert_eq!(
+        (&told["said"], &told["action"]),
+        (&json!("recipe"), &json!("created"))
+    );
+    let detail = told["detailShown"].as_str().unwrap_or_default();
+    assert!(
+        detail.starts_with("Demand\u{E9} par Assistant exemple"),
+        "{detail}"
+    );
+}
+
+/// A page asked after a mark says as many changes added as it shows: an asking, which is no line
+/// of the day, is not counted.
+#[tokio::test]
+async fn a_next_page_counts_the_changes_it_shows_not_the_askings_it_leaves_out() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let ports = set.purchasing.ports().await;
+    for made in 0..50 {
+        let article = json!({ "name": format!("Article exemple {made}"), "type": "ingredient", "unit": "gram" });
+        create_article_inner(&ports, arguments(article))
+            .await
+            .expect("the article");
+    }
+    let journal = set.journal.ports().await.expect("the journal");
+    let first = list_shown_changes_inner(&journal, arguments(json!({})))
+        .await
+        .expect("the first page");
+    let next = first.next.expect("a mark");
+
+    let second = list_shown_changes_inner(&journal, arguments(json!({ "after": next })))
+        .await
+        .expect("the second page");
+
+    let shown: usize = second.days.iter().map(|day| day.changes.len()).sum();
+    assert!(shown > 0);
+    let plural = if shown == 1 {
+        "modification"
+    } else {
+        "modifications"
+    };
+    assert_eq!(
+        second.added_shown,
+        Some(format!("{shown} {plural} de plus."))
+    );
+    assert!(
+        second
+            .days
+            .iter()
+            .flat_map(|day| &day.changes)
+            .all(|change| json_of(change)["said"] != "request")
+    );
+}
+
+/// The write of an asking undone answers `not_undoable` with the sentence the core writes, and
+/// leaves the request waiting; the sheet of the undo reads the same refusal.
+#[tokio::test]
+async fn the_undo_of_an_asking_is_refused_and_the_request_still_waits() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let asking = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    let undone = json_of(set.undone(asking).await.expect_err("refused"));
+    let read = json_of(set.read_to_undo(asking).await.expect("the sheet"));
+
+    let said = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+    assert_eq!(undone["kind"], "write_not_undone");
+    assert_eq!(
+        (&undone["data"]["reason"], &undone["data"]["said"]),
+        (&json!("not_undoable"), &json!(said))
+    );
+    assert_eq!(
+        read["notUndone"],
+        json!({ "reason": "not_undoable", "said": said })
+    );
+    assert_eq!(set.database.recorded().await, before);
+    let waiting = listed(&set, json!({})).await;
+    assert_eq!(waiting.requests[0].id, request);
+}
+
+/// The write of a refusal undone answers `not_undoable` with the sentence the core writes, and the
+/// request stays refused.
+#[tokio::test]
+async fn the_undo_of_a_refusal_is_refused_and_the_request_stays_refused() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let request = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    refused(&set, &request).await.expect("refused");
+    let refusal = set.latest_write().await;
+    let before = set.database.recorded().await;
+
+    let undone = json_of(set.undone(refusal).await.expect_err("refused"));
+
+    assert_eq!(undone["kind"], "write_not_undone");
+    assert_eq!(undone["data"]["reason"], "not_undoable");
+    assert_eq!(
+        undone["data"]["said"],
+        "Un refus ne s'annule pas : la demande reste refus\u{E9}e."
+    );
+    assert_eq!(set.database.recorded().await, before);
+    let still = listed(&set, json!({ "states": ["refused"] })).await;
+    assert_eq!(still.requests[0].id, request);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "Aucune demande \u{E0} valider"
+    );
+}
+
+/// The asking of a request decided since, refused or accepted, undone answers `not_undoable` with
+/// the sentence of an asking, never that its decision changed it since, which does not undo either;
+/// the sheet of the undo says the same.
+#[tokio::test]
+async fn the_undo_of_the_asking_of_a_request_decided_since_is_refused_as_an_asking() {
+    let said = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+    for accept in [false, true] {
+        let set = UndoOnSqlite::new().await;
+        let copy = with_a_copy(&set).await;
+        let request = asked(&set, deletion_of("recipe", &copy))
+            .await
+            .expect("asked");
+        let asking = set.latest_write().await;
+        if accept {
+            accepted(&set, &request).await.expect("accepted");
+        } else {
+            refused(&set, &request).await.expect("refused");
+        }
+        let before = set.database.recorded().await;
+
+        let undone = json_of(set.undone(asking).await.expect_err("refused"));
+        let read = json_of(set.read_to_undo(asking).await.expect("the sheet"));
+
+        assert_eq!(
+            (
+                &undone["kind"],
+                &undone["data"]["reason"],
+                &undone["data"]["said"]
+            ),
+            (
+                &json!("write_not_undone"),
+                &json!("not_undoable"),
+                &json!(said)
+            ),
+            "accepted: {accept}"
+        );
+        assert_eq!(
+            read["notUndone"],
+            json!({ "reason": "not_undoable", "said": said }),
+            "accepted: {accept}"
+        );
+        assert_eq!(set.database.recorded().await, before);
+    }
+}

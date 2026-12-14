@@ -396,20 +396,25 @@ where
         sales: ports.sales,
     };
     let deleted = delete_recipe(delete_ports, request).await.map_err(failed)?;
-    deleted.map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            DeleteRecipeOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
-            DeleteRecipeOutcome::RecipeInUse { uses } => ErrorDto::RecipeInUse {
-                message,
-                data: uses_of(&uses),
-            },
-            DeleteRecipeOutcome::RecipeSold { channels } => ErrorDto::RecipeSold {
-                message,
-                data: channels_named(&channels),
-            },
-        }
-    })
+    deleted.map_err(recipe_not_deleted)
+}
+
+/// The refusal of the deletion of a recipe as the typed error.
+pub(super) fn recipe_not_deleted(
+    refusal: comptoir_kernel::Refusal<DeleteRecipeOutcome>,
+) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        DeleteRecipeOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
+        DeleteRecipeOutcome::RecipeInUse { uses } => ErrorDto::RecipeInUse {
+            message,
+            data: uses_of(&uses),
+        },
+        DeleteRecipeOutcome::RecipeSold { channels } => ErrorDto::RecipeSold {
+            message,
+            data: channels_named(&channels),
+        },
+    }
 }
 
 /// The channels a refusal of a recipe sold names, in the order the refusal gives them: each once,

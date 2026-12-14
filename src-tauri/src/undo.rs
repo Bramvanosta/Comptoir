@@ -9,9 +9,9 @@
 //! context reads the store of another: they meet here, through the ports the app crate gives them.
 
 use comptoir_journal::{
-    Actor, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome, UnitOfADeletion,
-    WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo, undo_refused,
-    unless_it_wrote_nothing,
+    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
+    UnitOfADeletion, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo,
+    undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
@@ -26,6 +26,7 @@ use comptoir_recipes::{
     COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome,
     undo_recipes_entries,
 };
+use comptoir_requests::REQUEST_OBJECT_KIND;
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 
 use crate::purchasing::{SqliteFailure, WhatUsesAnArticle};
@@ -45,6 +46,9 @@ pub enum UndoWriteOutcome {
     Recipes(UndoRecipesWriteOutcome),
     /// Profitability refuses its part: a channel that sells, a charge left without an amount.
     Profitability(UndoProfitabilityWriteOutcome),
+    /// The write holds a request alone, its asking or, `refusal`, its refusal: a request is
+    /// decided, never undone (CPT-16.11).
+    Request { refusal: bool },
 }
 
 /// The write a person undoes, by its identifier, and who undoes it, as the change journal names
@@ -67,7 +71,7 @@ const PINNED_ON_AN_OFFER_MOVED: OwnedBy = OwnedBy {
 
 /// What the deletion of an object deletes with it, in every context, and the pins of the offers
 /// moved: the later entries that are about the objects of a write (`WriteToUndo::concerns`).
-fn owned() -> Vec<OwnedBy> {
+pub(crate) fn owned() -> Vec<OwnedBy> {
     let of_each = PURCHASING_OWNED
         .iter()
         .chain(&RECIPES_OWNED)
@@ -222,6 +226,24 @@ async fn undone_across(
             message,
         )));
     };
+    // A request is decided, never undone: a write of a request alone, its asking or its refusal,
+    // is refused, before what changed since is read, so that the asking of a request decided
+    // since never points at its decision, which does not undo either; an acceptance, which also
+    // holds the entries of its operation, undoes the operation alone and leaves the request
+    // decided (CPT-16.11, decisions.md, "The requests to validate in the core").
+    let held = to_undo.write().entries();
+    if held
+        .iter()
+        .all(|recorded| recorded.entry.object_kind() == REQUEST_OBJECT_KIND)
+    {
+        let refusal = held
+            .iter()
+            .any(|recorded| recorded.entry.action() == ChangeAction::Changed);
+        return Ok(Outcome::Undo(Err(Refusal {
+            outcome: UndoWriteOutcome::Request { refusal },
+            message: format!("the write {write} holds a request alone, which is not undone"),
+        })));
+    }
     let undone = match to_undo.undoable() {
         Ok(undone) => undone,
         Err(refusal) => return Ok(undone_with(refusal)),
@@ -236,6 +258,10 @@ async fn undone_across(
     let unit = UnitOfADeletion::of(undone);
     let mut runs: Vec<(Context, Vec<ChangeEntry>)> = Vec::new();
     for entry in &written {
+        // The request an acceptance decided stays decided: its entries are left as they are.
+        if entry.object_kind() == REQUEST_OBJECT_KIND {
+            continue;
+        }
         let Some(context) = context_of(entry) else {
             let message = format!(
                 "no context keeps an object of the kind {}",

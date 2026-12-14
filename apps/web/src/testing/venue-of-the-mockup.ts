@@ -255,6 +255,7 @@ export function answerTheVenueScreen(
     recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown: "0", appliancesShown: "0" },
+    activity: { requestsShown: "0" },
   };
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebar });
   answerCommand(page, { command: "readVenue", arguments: [], answer: venue });

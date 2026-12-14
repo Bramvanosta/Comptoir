@@ -1009,3 +1009,87 @@ async fn cpt_16_9_ac2_an_undo_is_named_as_the_change_it_undoes() {
     assert_eq!(undone["actor"]["nameShown"], undo_support::ASSISTANT);
     assert_eq!(undone["undoneBy"], undo["write"]);
 }
+
+/// A request asked by the assistant, on the example set on SQLite: its identifier.
+async fn request_asked(set: &undo_support::UndoOnSqlite, asks: serde_json::Value) -> Uuid {
+    let asked = comptoir_lib::commands::ask_request_inner(
+        &set.assistant.ports().await,
+        support::arguments(asks),
+    )
+    .await
+    .expect("the request asked");
+    support::id_of(&asked)
+}
+
+/// CPT-16.11 AC2 and AC3: a request is named by what it asks of, as it was then: the removal of a
+/// component by its recipe, the prices by their supplier, in the line of its refusal said by the
+/// person at the station. An asking is no line of the day: `À valider` shows it while it waits.
+#[tokio::test]
+async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let component = comptoir_example_data::component_id(5, 1);
+    let removal = serde_json::json!({
+        "asks": "deletion",
+        "objectKind": "recipe-component",
+        "objectId": component,
+    });
+    let prices = serde_json::json!({
+        "asks": "supplierPrices",
+        "supplierId": comptoir_example_data::supplier_id::GROSSISTE,
+        "day": "2026-12-01",
+        "prices": [{ "offerId": comptoir_example_data::offer_id::SUCRE, "amount": "14,10" }],
+    });
+    let removal = request_asked(&set, removal).await;
+    let prices = request_asked(&set, prices).await;
+    let tart: String = sqlx::query_scalar("SELECT name FROM recipe WHERE id = ?")
+        .bind(comptoir_example_data::recipe_id::TARTELETTE.to_string())
+        .fetch_one(set.database.pool())
+        .await
+        .expect("the tart's name");
+
+    let asked = set.changes_as_json().await;
+    for request in [removal, prices] {
+        comptoir_lib::commands::refuse_request_inner(&set.purchasing.ports().await, request)
+            .await
+            .expect("the request refused");
+    }
+    let refused = set.changes_as_json().await;
+
+    let said = |change: &serde_json::Value| {
+        (
+            change["actor"]["nameShown"]
+                .as_str()
+                .expect("an actor")
+                .to_string(),
+            change["verbShown"].as_str().expect("a verb").to_string(),
+            change["namesShown"]["name"]
+                .as_str()
+                .expect("a name")
+                .to_string(),
+        )
+    };
+    let owned = |(actor, verb, name): (&str, &str, &str)| {
+        (actor.to_string(), verb.to_string(), name.to_string())
+    };
+    assert!(asked.iter().all(|change| change["said"] != "request"));
+    assert_eq!(
+        [said(&refused[0]), said(&refused[1])],
+        [
+            owned((
+                "Ce poste",
+                "a refus\u{E9} de changer 1 prix de",
+                "Grossiste exemple"
+            )),
+            owned((
+                "Ce poste",
+                "a refus\u{E9} de retirer un composant de",
+                &tart
+            )),
+        ]
+    );
+    let requests = refused
+        .iter()
+        .filter(|change| change["said"] == "request")
+        .count();
+    assert_eq!(requests, 2);
+}

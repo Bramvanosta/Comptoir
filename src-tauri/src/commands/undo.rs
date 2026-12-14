@@ -68,6 +68,7 @@ pub(crate) fn reason_of_a_write(outcome: &UndoWriteOutcome) -> UndoReason {
         UndoWriteOutcome::Purchasing(_)
         | UndoWriteOutcome::Recipes(_)
         | UndoWriteOutcome::Profitability(_) => UndoReason::RefusedSince,
+        UndoWriteOutcome::Request { .. } => UndoReason::NotUndoable,
     }
 }
 
@@ -142,7 +143,7 @@ where
 {
     match &refusal.outcome {
         UndoWriteOutcome::Undo(UndoOutcome::ChangedSince(later)) => {
-            changed_since_said(ports, later).await
+            changed_since_said(ports, later, UNDO_IT_FIRST).await
         }
         UndoWriteOutcome::Undo(UndoOutcome::NothingToUndo) => {
             let undone = read_undone_writes(ports.journal, &[write])
@@ -156,9 +157,17 @@ where
                 None => NO_SUCH_WRITE.to_string(),
             })
         }
+        UndoWriteOutcome::Request { refusal: false } => Ok(AN_ASKING_IS_DECIDED.to_string()),
+        UndoWriteOutcome::Request { refusal: true } => Ok(A_REFUSAL_STAYS.to_string()),
         outcome => Ok(reason_said(reason_of_a_write(outcome)).to_string()),
     }
 }
+
+/// What the asking of a request says when it is asked to undo.
+const AN_ASKING_IS_DECIDED: &str = "Une demande ne s'annule pas : elle s'accepte ou se refuse.";
+
+/// What the refusal of a request says when it is asked to undo.
+const A_REFUSAL_STAYS: &str = "Un refus ne s'annule pas : la demande reste refus\u{E9}e.";
 
 /// What a write that no undo undid says when nothing it did is left to undo.
 const NOTHING_LEFT: &str = "Ce qu'il a fait n'est plus l\u{E0}.";
@@ -177,7 +186,7 @@ pub struct UndoReadPorts<'a, J, P, R, I, A, V, E> {
 }
 
 /// A write of the journal, read with the names its objects had then.
-async fn listed_write<J>(
+pub(super) async fn listed_write<J>(
     ports: &JournalPorts<'_, J>,
     write: WriteId,
 ) -> Result<Option<ListedChange>, ErrorDto>
@@ -197,11 +206,16 @@ where
     .map_err(ErrorDto::database)
 }
 
-/// The sentence of a later change a write waits on: `Crème citron a changé depuis, à 15:02. Annule
-/// d'abord ce changement-là.`, the day said before the time when it is not today.
-async fn changed_since_said<J>(
+/// What a write waiting on a later change says after it.
+const UNDO_IT_FIRST: &str = "Annule d'abord ce changement-l\u{E0}.";
+
+/// The sentence of a later change a write or a request waits on, then what to do: `Crème citron a
+/// changé depuis, à 15:02. Annule d'abord ce changement-là.`, the day said before the time when it
+/// is not today.
+pub(super) async fn changed_since_said<J>(
     ports: &JournalPorts<'_, J>,
     later: &LaterChange,
+    then: &str,
 ) -> Result<String, ErrorDto>
 where
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
@@ -223,17 +237,8 @@ where
                 named_in_a_sentence(kind, &names_shown(kind, &listed.object_names))
             },
         );
-    let at = ports.station_time.at_the_station(later.happened_at);
-    let today = ports.station_time.today();
-    let time = at.time.format("%H:%M");
-    let when = if at.day == today {
-        format!("\u{E0} {time}")
-    } else {
-        format!("le {} \u{E0} {time}", said_day_beside(&at.day, &today))
-    };
-    Ok(format!(
-        "{named} a chang\u{E9} depuis, {when}. Annule d'abord ce changement-l\u{E0}."
-    ))
+    let when = super::requests::when_said(ports.station_time, later.happened_at);
+    Ok(format!("{named} a chang\u{E9} depuis, {when}. {then}"))
 }
 
 /// An object of the write as the inspector shows it, its values written as the detail writes them.

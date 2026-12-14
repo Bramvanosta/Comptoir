@@ -104,6 +104,7 @@ export function sidebarCounting(appliancesShown: string): Sidebar {
     recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown: "0", appliancesShown },
+    activity: { requestsShown: "0" },
   };
 }
 

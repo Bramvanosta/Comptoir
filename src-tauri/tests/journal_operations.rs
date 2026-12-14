@@ -1963,3 +1963,90 @@ async fn cpt_16_20_says_the_deletion_of_a_channel_and_of_an_appliance_named_by_t
         ]
     );
 }
+
+/// Askings of `Assistant exemple` on a day, from a minute: requests created, each a write of its
+/// own, which ask the person rather than change the data.
+fn askings_on(day: &str, first: u128, from: u32, count: u32) -> Vec<ChangeEntry> {
+    (0..count)
+        .map(|at| {
+            a_change_entry()
+                .with_id(entry_id(first + u128::from(at)))
+                .by(&assistant())
+                .at(time(&format!("{day}T07:{:02}:00Z", from + at)))
+                .of_object(
+                    "request",
+                    &entry_id(0xA00 + first + u128::from(at)).to_string(),
+                )
+                .creating([FieldChange::created("asks", json!("deletion"))])
+                .build()
+        })
+        .collect()
+}
+
+/// CPT-16.11: the journal's read leaves the askings out, so a page is fifty changes shown, its
+/// mark and the day it continues those of a change shown: askings recorded where a page would end
+/// neither shorten it nor make the next page continue a day it does not show.
+#[tokio::test]
+async fn cpt_16_11_askings_at_the_end_of_a_page_neither_shorten_it_nor_glue_the_next_day() {
+    let mut entries = entries_on("2026-03-01", 0x500, renames(5));
+    entries.extend(askings_on("2026-03-01", 0x520, 30, 3));
+    entries.extend(entries_on("2026-03-02", 0x540, renames(47)));
+    let journal = InMemory::holding(entries);
+
+    let first = journal.shown(json!({})).await;
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = journal.shown(json!({ "after": next })).await;
+
+    let days = |page: &Value| -> Vec<(Value, Value, usize)> {
+        page["days"]
+            .as_array()
+            .expect("the days")
+            .iter()
+            .map(|day| {
+                (
+                    day["headingShown"].clone(),
+                    day["continued"].clone(),
+                    day["changes"].as_array().expect("the changes").len(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        days(&first),
+        vec![
+            (json!("Aujourd'hui"), json!(false), 47),
+            (json!("Hier"), json!(false), 3)
+        ]
+    );
+    assert_eq!(
+        (days(&second), &second["addedShown"], &second["next"]),
+        (
+            vec![(json!("Hier"), json!(true), 2)],
+            &json!("2 modifications de plus."),
+            &Value::Null
+        )
+    );
+    for page in [&first, &second] {
+        assert!(every(page, "said").iter().all(|said| said != "request"));
+    }
+}
+
+/// CPT-16.11: an assistant that only asked has no chip, and the askings of one that also changed
+/// the data are not counted among its writes nor in the count of every write.
+#[tokio::test]
+async fn cpt_16_11_the_actors_leave_the_askings_out_of_their_chips_and_counts() {
+    let mut entries = three_changes();
+    entries.extend(askings_on("2026-03-02", 0x600, 10, 4));
+    let journal = InMemory::holding(entries);
+
+    let actors = as_json(list_actors_inner(&journal.ports()).await);
+
+    assert_eq!(
+        actors,
+        Ok(json!({ "actors": [
+            counted(system_actor(), "1", "grey"),
+            counted(assistant_actor(), "1", "blue"),
+            counted(person_actor(STATION, "Ce poste"), "1", "slate"),
+        ], "countShown": "3" }))
+    );
+}

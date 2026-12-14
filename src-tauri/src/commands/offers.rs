@@ -373,17 +373,20 @@ where
     let deleted = delete_offer(deletion_ports, request)
         .await
         .map_err(failed)?;
-    deleted.map_err(|refusal: Refusal<DeleteOfferOutcome>| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            DeleteOfferOutcome::OfferInUse { uses } => ErrorDto::OfferInUse {
-                message,
-                data: uses_of_an_article(&uses, &[]),
-            },
-            DeleteOfferOutcome::OfferIsPreferred => ErrorDto::OfferIsPreferred { message },
-            DeleteOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
-        }
-    })
+    deleted.map_err(offer_not_deleted)
+}
+
+/// The refusal of the deletion of an offer as the typed error.
+pub(super) fn offer_not_deleted(refusal: Refusal<DeleteOfferOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        DeleteOfferOutcome::OfferInUse { uses } => ErrorDto::OfferInUse {
+            message,
+            data: uses_of_an_article(&uses, &[]),
+        },
+        DeleteOfferOutcome::OfferIsPreferred => ErrorDto::OfferIsPreferred { message },
+        DeleteOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
+    }
 }
 
 /// The refusal of a pack size the domain refused with its message: one that is not above zero.

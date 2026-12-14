@@ -15,6 +15,7 @@ pub struct Sidebar {
     pub recipes: RecipesInTheSidebar,
     pub purchasing: PurchasingInTheSidebar,
     pub profitability: ProfitabilityInTheSidebar,
+    pub activity: ActivityInTheSidebar,
 }
 
 /// Under Recettes: "À regarder" with the number of the recipes to look at on the channel the
@@ -43,4 +44,12 @@ pub struct PurchasingInTheSidebar {
 pub struct ProfitabilityInTheSidebar {
     pub channels_shown: String,
     pub appliances_shown: String,
+}
+
+/// Beside Activité: the number of the requests of the assistant waiting for the person, written
+/// (`3`, `0` for none), the pill of the entry (CPT-16.11).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityInTheSidebar {
+    pub requests_shown: String,
 }

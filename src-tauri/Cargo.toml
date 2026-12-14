@@ -165,6 +165,9 @@ comptoir-profitability = { workspace = true }
 # The assistant: its key and the ports it is kept and checked through, which this crate adapts to
 # the Keychain and to Anthropic's API.
 comptoir-assistant = { workspace = true }
+# The requests an assistant asks the person to validate (CPT-16.11): their use cases, whose
+# operations this crate composes from the use cases of each context.
+comptoir-requests = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
 # The bytes of a photo dropped or pasted in the window, sent by the interface in base 64: the

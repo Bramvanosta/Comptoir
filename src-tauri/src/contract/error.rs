@@ -12,6 +12,7 @@ use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
     RecipeNameAlreadyUsed, RecipeUses, RecipeWouldContainItself, UsesAsAComponent,
 };
+use super::requests::{PriceOfTheListRefused, RequestNotDecided};
 use super::suppliers::{SupplierInUse, SupplierNameAlreadyUsed};
 use super::venue::{DateTaken, RefusedField};
 
@@ -244,6 +245,32 @@ pub enum ErrorDto {
     /// macOS did not do what the shell asked of it: show a folder in the Finder, put a text on the
     /// pasteboard.
     SystemRefused { message: String },
+    /// A price of the prices of a supplier is refused, at its place in the list: nothing of the
+    /// list is kept (CPT-16.11).
+    PriceOfTheListRefused {
+        message: String,
+        data: PriceOfTheListRefused,
+    },
+    /// Only an assistant asks a request: a person writes at once.
+    NotAnAssistant { message: String },
+    /// Only the person in the application accepts or refuses a request.
+    NotAPerson { message: String },
+    /// No request has the identifier.
+    UnknownRequest {
+        message: String,
+        data: RequestNotDecided,
+    },
+    /// The request is accepted or refused already: it keeps its decision.
+    NoLongerWaiting {
+        message: String,
+        data: RequestNotDecided,
+    },
+    /// A later write changed one of the objects of the request since it was asked: nothing is
+    /// written, the request still waits and can only be refused.
+    ChangedSince {
+        message: String,
+        data: RequestNotDecided,
+    },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

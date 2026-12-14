@@ -39,12 +39,17 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   channel: "name",
   sale: "channel",
   salePackaging: "channel",
+  request: "name",
   other: undefined,
 };
 
 /** What the actor did, after its name and before its object: `a créé l'article`; an undo, by
- * its `undoes`, `a annulé un changement de` its object, whatever its action. */
+ * its `undoes`, `a annulé un changement de` its object, whatever its action; a request, by the
+ * verb the core writes, `demande de supprimer la recette`, `a refusé de supprimer`. */
 export function saidVerb(t: TFunction, change: ShownJournalChange): string {
+  if (change.verbShown !== null || change.said === "request") {
+    return change.verbShown ?? "";
+  }
   if (change.undoes !== null) {
     return t("activity.undid");
   }

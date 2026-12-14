@@ -24,6 +24,10 @@ pub use application::add_offer::{AddOfferOutcome, AddOfferPorts, AddOfferRequest
 pub use application::add_purchase_price::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, add_purchase_price,
 };
+pub use application::add_purchase_prices::{
+    AddPurchasePricesOutcome, AddPurchasePricesPorts, AddPurchasePricesRequest, PriceOfTheList,
+    PriceOfTheListOutcome, add_purchase_prices,
+};
 pub use application::add_variant::{
     AddVariantOutcome, AddVariantPorts, AddVariantRequest, add_variant,
 };

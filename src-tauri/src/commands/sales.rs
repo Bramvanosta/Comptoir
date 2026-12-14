@@ -333,7 +333,7 @@ where
 
 /// The sale a write gives, or its refusal as the typed error, the product asked and the rate typed
 /// telling what is refused and why.
-fn written<E: Display>(
+pub(super) fn written<E: Display>(
     done: Result<Result<Sale, Refusal<SaleOutcome>>, WriteFailure<E>>,
     product: Product,
     vat_rate: Option<&Ratio>,

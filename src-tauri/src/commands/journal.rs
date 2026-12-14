@@ -16,6 +16,7 @@ use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
 use super::input::{LONGEST_NAME_READ, bounded};
 use super::journal_said::{detail_shown, names_shown, others_shown, said_of};
+use super::requests::{RequestLine, RequestsOfAPage};
 use crate::assistant_names::AssistantNames;
 use crate::contract::{
     ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
@@ -154,6 +155,7 @@ where
     let is_a_next_page = request.after.is_some();
     let page = page_of(ports, request).await?;
     let undone = undone_of(ports, &page).await?;
+    let requests = RequestsOfAPage::of(ports, &page.changes).await?;
     let count = page.changes.len();
     let added_shown = (is_a_next_page && count > 0).then(|| {
         let count = u64::try_from(count).expect("a page holds fifty changes at most");
@@ -165,7 +167,8 @@ where
     let mut days: Vec<(CalendarDay, ShownJournalDay)> = Vec::new();
     for listed in page.changes {
         let day = listed.at_the_station.day;
-        let change = shown_change_of(listed, ports.station, &ports.assistant_names, &undone);
+        let line = requests.line_of(&listed, ports.station_time);
+        let change = shown_change_of(listed, ports.station, &ports.assistant_names, &undone, line);
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -257,7 +260,11 @@ fn person_shown(station: StationId, this_station: StationId) -> String {
     format!("{ANOTHER_STATION} {}", &identifier[end..])
 }
 
-fn actor_of(actor: &ActorKey, this_station: StationId, names: &AssistantNames) -> JournalActor {
+pub(super) fn actor_of(
+    actor: &ActorKey,
+    this_station: StationId,
+    names: &AssistantNames,
+) -> JournalActor {
     let key = actor.to_string();
     match actor {
         ActorKey::Person { station } => JournalActor::Person {
@@ -300,6 +307,7 @@ fn shown_change_of(
     this_station: StationId,
     given: &AssistantNames,
     undone: &UndoneWrites,
+    request: Option<RequestLine>,
 ) -> ShownJournalChange {
     let ListedChange {
         write,
@@ -307,12 +315,33 @@ fn shown_change_of(
         actor,
         object_names,
         at_the_station,
-        others,
+        mut others,
         entries: _,
     } = listed;
     let kind = entry.object_kind();
-    let names = names_shown(kind, &object_names);
-    let detail = detail_shown(kind, entry.action(), entry.fields(), &names, &object_names);
+    let mut names = names_shown(kind, &object_names);
+    let mut detail = detail_shown(kind, entry.action(), entry.fields(), &names, &object_names);
+    let mut verb_shown = None;
+    match request {
+        Some(RequestLine::Said {
+            verb,
+            object,
+            detail: said,
+        }) => {
+            verb_shown = Some(verb);
+            names.name = object;
+            detail = said;
+        }
+        // The request an acceptance decides is said by who asked it, not counted among the others.
+        Some(RequestLine::Accepted { asked }) => {
+            others.retain(|(other, _)| other != comptoir_requests::REQUEST_OBJECT_KIND);
+            detail = Some(match detail {
+                Some(detail) => format!("{asked} {detail}"),
+                None => asked,
+            });
+        }
+        None => {}
+    }
     ShownJournalChange {
         id: entry.id().hyphenated().to_string(),
         write: write.to_string(),
@@ -329,6 +358,7 @@ fn shown_change_of(
             with_its_source(entry.source(), with_the_others(detail, &others)),
         ),
         names_shown: names,
+        verb_shown,
         undoes: entry.undoes().map(|undone| undone.to_string()),
         undone_by: undone.undone_by(write).map(|undo| undo.to_string()),
     }

@@ -13,8 +13,9 @@ use comptoir_kernel::{Amount, CalendarDay};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-/// The word of the glossary for a request, as the change journal names it.
-pub const REQUEST_OBJECT_KIND: &str = "request";
+/// The word of the glossary for a request, as the change journal names it: the kind the journal
+/// knows as asked, whose creation its pages leave out.
+pub const REQUEST_OBJECT_KIND: &str = comptoir_journal::ASKED_OBJECT_KIND;
 
 /// The identifier of a request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -187,6 +188,26 @@ pub enum RequestState {
     Refused { at: DateTime<Utc> },
 }
 
+/// Which of its states a request is in, without the time and the write of a decision: what the
+/// requests are listed by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RequestStateKind {
+    Waiting,
+    Accepted,
+    Refused,
+}
+
+impl RequestStateKind {
+    /// The word the journal and the store keep for the state.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Accepted => Decision::Accepted.word(),
+            Self::Refused => Decision::Refused.word(),
+        }
+    }
+}
+
 /// The decision a person takes on a waiting request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Decision {
@@ -205,13 +226,18 @@ impl Decision {
 }
 
 impl RequestState {
+    /// Which state it is, without the time and the write of its decision.
+    pub fn kind(&self) -> RequestStateKind {
+        match self {
+            Self::Waiting => RequestStateKind::Waiting,
+            Self::Accepted { .. } => RequestStateKind::Accepted,
+            Self::Refused { .. } => RequestStateKind::Refused,
+        }
+    }
+
     /// The word the journal keeps for the state.
     pub fn word(&self) -> &'static str {
-        match self {
-            Self::Waiting => "waiting",
-            Self::Accepted { .. } => Decision::Accepted.word(),
-            Self::Refused { .. } => Decision::Refused.word(),
-        }
+        self.kind().word()
     }
 }
 

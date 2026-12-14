@@ -189,6 +189,29 @@ where
     Ok(Some(listed(&ports, read, &mut names)))
 }
 
+/// The writes of these identifiers as a page lists them, with the names their objects had then:
+/// what lists the requests by the writes of their askings. The writes in one read, then one read
+/// per level of names for all of them, whatever their number; in the order of their first entry.
+pub async fn read_listed_writes<J>(
+    ports: ListChangesPorts<'_, J>,
+    writes: &[WriteId],
+) -> Result<Vec<ListedChange>, <J as ChangeJournalReading>::Error>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+{
+    let read = ports.journal.writes_of_the_ids(writes).await?;
+    let entries: Vec<RecordedEntry> = read
+        .iter()
+        .flat_map(|write| write.entries().iter().cloned())
+        .collect();
+    let names = names_at_their_entries(ports.journal, ports.namings, &entries).await?;
+    let mut names = names.into_iter();
+    Ok(read
+        .into_iter()
+        .map(|write| listed(&ports, write, &mut names))
+        .collect())
+}
+
 /// A write as it is listed, the names of its entries taken in their order from `names`.
 fn listed<J>(
     ports: &ListChangesPorts<'_, J>,

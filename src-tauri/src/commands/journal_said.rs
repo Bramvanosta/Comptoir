@@ -24,6 +24,7 @@ use comptoir_purchasing::{
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
 };
+use comptoir_requests::REQUEST_OBJECT_KIND;
 use serde_json::Value;
 
 use crate::contract::{JournalNamesShown, JournalSaid};
@@ -139,7 +140,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 19] = [
+static KINDS: [Kind; 20] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -337,6 +338,13 @@ static KINDS: [Kind; 19] = [
         )],
         named_by: None,
     },
+    // A request is said by the verb and the detail the core writes for it (CPT-16.11).
+    Kind {
+        kind: REQUEST_OBJECT_KIND,
+        said: JournalSaid::Request,
+        fields: &[],
+        named_by: None,
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -375,6 +383,7 @@ fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::Channel => ("canal", "canaux"),
         JournalSaid::Sale => ("vente", "ventes"),
         JournalSaid::SalePackaging => ("emballage", "emballages"),
+        JournalSaid::Request => ("demande", "demandes"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }

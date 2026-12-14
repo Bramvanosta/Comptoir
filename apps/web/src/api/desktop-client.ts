@@ -243,6 +243,12 @@ const KINDS_OF_THE_CORE = {
   article_not_packing: "article_not_packing",
   deletion_not_undone: "deletion_not_undone",
   write_not_undone: "write_not_undone",
+  price_of_the_list_refused: "price_of_the_list_refused",
+  not_an_assistant: "not_an_assistant",
+  not_a_person: "not_a_person",
+  unknown_request: "unknown_request",
+  no_longer_waiting: "no_longer_waiting",
+  changed_since: "changed_since",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

@@ -379,13 +379,16 @@ where
     let removed = remove_component(RemoveComponentPorts { writes: ports.unit }, request)
         .await
         .map_err(failed)?;
-    removed.map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            RemoveComponentOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
-            RemoveComponentOutcome::UnknownComponent => ErrorDto::UnknownComponent { message },
-        }
-    })
+    removed.map_err(component_not_removed)
+}
+
+/// The refusal of the removal of a component as the typed error.
+pub(super) fn component_not_removed(refusal: Refusal<RemoveComponentOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        RemoveComponentOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
+        RemoveComponentOutcome::UnknownComponent => ErrorDto::UnknownComponent { message },
+    }
 }
 
 /// Judges the quantity a person typed for a component before anything is written for it, as an

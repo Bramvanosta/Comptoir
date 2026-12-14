@@ -208,6 +208,10 @@ pub struct ShownJournalChange {
     pub said: JournalSaid,
     pub names_shown: JournalNamesShown,
     pub detail_shown: Option<String>,
+    /// The verb of a change of a request, written by the core, which the page says instead of
+    /// the catalog's: `demande de supprimer la recette`, `a refusé de supprimer`; `null` for any
+    /// other change (CPT-16.11).
+    pub verb_shown: Option<String>,
     /// The write this one undoes, when it is an undo: the page says it "a annulé un changement
     /// de" its object; `null` otherwise.
     pub undoes: Option<String>,
@@ -240,6 +244,8 @@ pub enum JournalSaid {
     Channel,
     Sale,
     SalePackaging,
+    /// A request of an assistant, its asking or its refusal, said by `verbShown` (CPT-16.11).
+    Request,
     Other,
 }
 

@@ -3,7 +3,7 @@ use std::future::Future;
 use comptoir_journal::{Actor, Entries, OwnedBy, RecordedEntry};
 use comptoir_kernel::Refusal;
 
-use crate::domain::request::{Asked, Request, RequestId, RequestState};
+use crate::domain::request::{Asked, Request, RequestId, RequestState, RequestStateKind};
 
 /// What deciding a request gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -31,6 +31,13 @@ pub trait RequestReading {
     /// The requests waiting, the latest asked first: by the time they were asked, then, for one
     /// time, the one kept last first.
     fn waiting_requests(&self) -> impl Future<Output = Result<Vec<Request>, Self::Error>>;
+
+    /// The requests in one of `states`, the latest asked first, as `waiting_requests` orders
+    /// them; none for no state.
+    fn requests_in(
+        &self,
+        states: &[RequestStateKind],
+    ) -> impl Future<Output = Result<Vec<Request>, Self::Error>>;
 
     /// The request of the identifier, whatever its state; none when no request has it.
     fn find_request(

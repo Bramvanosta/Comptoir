@@ -192,29 +192,32 @@ where
     let deleted = delete_appliance(deletion_ports, request)
         .await
         .map_err(ErrorDto::database)?;
-    deleted.map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            DeleteApplianceOutcome::ApplianceInUse { recipes } => ErrorDto::ApplianceInUse {
-                message,
-                data: RecipesUsingTheAppliance::of(
-                    recipes
-                        .into_iter()
-                        .map(|recipe| Named {
-                            id: recipe.id.to_string(),
-                            name: recipe.name,
-                        })
-                        .collect(),
-                ),
+    deleted.map_err(appliance_not_deleted)
+}
+
+/// The refusal of the deletion of an appliance as the typed error.
+pub(super) fn appliance_not_deleted(refusal: Refusal<DeleteApplianceOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        DeleteApplianceOutcome::ApplianceInUse { recipes } => ErrorDto::ApplianceInUse {
+            message,
+            data: RecipesUsingTheAppliance::of(
+                recipes
+                    .into_iter()
+                    .map(|recipe| Named {
+                        id: recipe.id.to_string(),
+                        name: recipe.name,
+                    })
+                    .collect(),
+            ),
+        },
+        DeleteApplianceOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+            message,
+            data: RefusedField {
+                field: "id".to_string(),
             },
-            DeleteApplianceOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
-                message,
-                data: RefusedField {
-                    field: "id".to_string(),
-                },
-            },
-        }
-    })
+        },
+    }
 }
 
 /// The appliance a write gives, or its refusal as the typed error, the name and the utilisation

@@ -34,6 +34,8 @@ mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod requested;
+mod requests;
 mod sales;
 mod search;
 mod settings_window;
@@ -148,6 +150,11 @@ pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
+};
+pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
+pub use requests::{
+    accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
+    requests_to_validate_said,
 };
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
@@ -299,6 +306,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             journal::tauri_commands::list_actors,
             undo::tauri_commands::read_write_to_undo,
             undo::tauri_commands::undo_write,
+            requests::tauri_commands::list_requests,
+            requests::tauri_commands::accept_request,
+            requests::tauri_commands::refuse_request,
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,

@@ -71,6 +71,7 @@ function answerTheSidebar(page: Page, suppliersShown: string): void {
       recipes: { toLookAtShown: "0", categories: [] },
       purchasing: { articlesShown: "15", suppliersShown },
       profitability: { channelsShown: "0", appliancesShown: "0" },
+      activity: { requestsShown: "0" },
     },
   });
 }

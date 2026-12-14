@@ -246,13 +246,16 @@ where
     let removed = remove_step(RemoveStepPorts { writes: ports.unit }, request)
         .await
         .map_err(failed)?;
-    removed.map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            RemoveStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
-            RemoveStepOutcome::UnknownStep => ErrorDto::UnknownStep { message },
-        }
-    })
+    removed.map_err(step_not_removed)
+}
+
+/// The refusal of the removal of a step as the typed error.
+pub(super) fn step_not_removed(refusal: comptoir_kernel::Refusal<RemoveStepOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        RemoveStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
+        RemoveStepOutcome::UnknownStep => ErrorDto::UnknownStep { message },
+    }
 }
 
 /// Adds a step to the recipe `recipe_id`, its text as it was typed, after the steps it has, and

@@ -6,7 +6,7 @@ use comptoir_journal::{ChangeRecorder, OwnedBy, RecordedEntry};
 
 use crate::{
     LaterEntriesReading, Request, RequestDecision, RequestId, RequestReading, RequestRepository,
-    RequestState,
+    RequestState, RequestStateKind,
 };
 
 /// The requests kept in memory, as the units committed them, in the order they were kept, and the
@@ -109,6 +109,21 @@ impl<B: Clone> RequestReading for InMemoryWriteUnit<InMemoryRequests<B>> {
             .collect();
         waiting.sort_by_key(|request| std::cmp::Reverse(request.asked_at));
         Ok(waiting)
+    }
+
+    async fn requests_in(
+        &self,
+        states: &[RequestStateKind],
+    ) -> Result<Vec<Request>, InMemoryFailure> {
+        let mut read: Vec<Request> = self
+            .stores()
+            .requests
+            .into_iter()
+            .rev()
+            .filter(|request| states.contains(&request.state.kind()))
+            .collect();
+        read.sort_by_key(|request| std::cmp::Reverse(request.asked_at));
+        Ok(read)
     }
 
     async fn find_request(&self, id: RequestId) -> Result<Option<Request>, InMemoryFailure> {

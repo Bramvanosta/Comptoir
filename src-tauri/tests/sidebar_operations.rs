@@ -16,10 +16,10 @@ use comptoir_journal::testing::at_once;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    ShownOn, add_offer_inner, add_purchase_price_inner, change_venue_inner, choose_channel_inner,
-    create_appliance_inner, create_category_inner, create_channel_inner, create_recipe_inner,
-    list_recipe_tiles_inner, read_sidebar_inner, read_station_preferences_inner,
-    recipes_counted_inner,
+    ShownOn, add_offer_inner, add_purchase_price_inner, ask_request_inner, change_venue_inner,
+    choose_channel_inner, create_appliance_inner, create_category_inner, create_channel_inner,
+    create_recipe_inner, list_recipe_tiles_inner, read_sidebar_inner,
+    read_station_preferences_inner, recipes_counted_inner,
 };
 use comptoir_lib::contract::{
     Labour, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
@@ -725,4 +725,60 @@ async fn recette_m2_2_on_commande_the_bar_of_the_entremets_says_its_cost_is_inco
             .as_str()
         )
     );
+}
+
+/// Purchasing of `Assistant exemple` on the database, as the connector writes and asks.
+async fn the_assistant(database: &Database, station: StationId) -> Purchasing {
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
+    Purchasing::on(
+        database,
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+        comptoir_journal::Actor::Assistant {
+            name: "Assistant exemple".to_string(),
+        },
+    )
+}
+
+/// CPT-16.11 AC1: three requests asked by the assistant, the sidebar answers 3 beside Activité,
+/// and 0 before any.
+#[tokio::test]
+async fn cpt_16_11_ac1_the_sidebar_counts_the_requests_waiting_beside_activite() {
+    let (database, station) = the_example_data_and_its_station().await;
+    let contexts = the_contexts(database.database(), station).await;
+    let assistant = the_assistant(database.database(), station).await;
+    let before = the_sidebar(&contexts).await;
+
+    for name in [
+        "Essai un exemple",
+        "Essai deux exemple",
+        "Essai trois exemple",
+    ] {
+        let creation = serde_json::from_value(json!({
+            "name": name,
+            "yield": { "value": "1", "unit": "kilogram" },
+        }))
+        .expect("a creation");
+        let recipe = create_recipe_inner(&contexts.recipes.ports(), creation)
+            .await
+            .expect("the recipe is created");
+        let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": recipe.id });
+        ask_request_inner(
+            &assistant.ports().await,
+            serde_json::from_value(asks).expect("a request"),
+        )
+        .await
+        .expect("the request is asked");
+    }
+    let after = the_sidebar(&contexts).await;
+
+    assert_eq!(before["activity"], json!({ "requestsShown": "0" }));
+    assert_eq!(after["activity"], json!({ "requestsShown": "3" }));
 }

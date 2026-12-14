@@ -3,7 +3,7 @@
 //! kept, the entries of its time, its station and its actor that hold none, which the domain
 //! narrows to those whose recording numbers follow each other around it.
 
-use comptoir_journal::{JournalWrite, RecordedEntry, WriteReading};
+use comptoir_journal::{JournalWrite, RecordedEntry, WriteId, WriteReading};
 use sqlx::SqliteConnection;
 use uuid::Uuid;
 
@@ -22,6 +22,13 @@ const OF_THE_WRITE: &str = concat!(
     "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
     "object_id, action, fields, source, write_id, undoes_write_id FROM change_entry ",
     "WHERE write_id = ? ORDER BY recording_number"
+);
+
+/// The entries of the writes of identifiers given as a JSON array, in the order of their recording.
+const OF_THE_WRITES: &str = concat!(
+    "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
+    "object_id, action, fields, source, write_id, undoes_write_id FROM change_entry ",
+    "WHERE write_id IN (SELECT value FROM json_each(?)) ORDER BY recording_number"
 );
 
 /// The entries written before writes were kept of a time, a station and an actor, in the order of
@@ -82,5 +89,69 @@ impl WriteReading for SqliteReadUnit {
             }
         })
         .await
+    }
+
+    async fn writes_of_the_ids(
+        &self,
+        writes: &[WriteId],
+    ) -> Result<Vec<JournalWrite>, sqlx::Error> {
+        if writes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids: Vec<String> = writes.iter().map(ToString::to_string).collect();
+        let ids = serde_json::to_string(&ids).expect("identifiers are written as JSON");
+        self.read(async |stores| {
+            let rows: Vec<EntryRow> = sqlx::query_as(OF_THE_WRITES)
+                .bind(ids)
+                .fetch_all(stores.connection())
+                .await?;
+            let journal = rows
+                .into_iter()
+                .map(recorded_of)
+                .collect::<Result<Vec<RecordedEntry>, _>>()?;
+            Ok(JournalWrite::of_the_ids(&journal))
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OF_THE_WRITES;
+    use crate::Database;
+
+    /// The writes of identifiers are read on the index of the entries by write, never by a scan of
+    /// the journal: the plan of the statement the reading ships.
+    #[tokio::test]
+    async fn the_writes_of_identifiers_are_read_on_the_index_of_the_entries_by_write() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {OF_THE_WRITES}"
+        )))
+        .bind("[]")
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+        let details: Vec<&str> = plan
+            .iter()
+            .map(|(_, _, _, detail)| detail.as_str())
+            .collect();
+
+        assert!(
+            details
+                .iter()
+                .any(|detail| detail.contains("change_entry_by_write")),
+            "{details:?}"
+        );
+        assert!(
+            !details
+                .iter()
+                .any(|detail| *detail == "SCAN change_entry"
+                    || detail.starts_with("SCAN change_entry ")),
+            "{details:?}"
+        );
+        database.close().await;
     }
 }

@@ -163,6 +163,57 @@ pub async fn an_entry_the_journal_does_not_hold_has_no_write<H: JournalWritesHar
     assert_eq!(write_of(&harness, 0x92).await, None);
 }
 
+/// CPT-16.11: the writes of identifiers, each whole with its entries in the order of their
+/// recording, in the order of their first entry whatever the order asked; an identifier of no write
+/// is skipped, and an entry written before writes were kept, which holds none, is never among them,
+/// even asked by the identifier its write is named by; none asked, none read.
+pub async fn the_writes_of_identifiers_in_the_order_of_their_first_entry<
+    H: JournalWritesHarness,
+>() {
+    let first = WriteId::new(entry_id(0xa1));
+    let second = WriteId::new(entry_id(0xc1));
+    let harness = H::holding(vec![
+        entry(0xa1).in_write(first).build(),
+        entry(0xb1).build(),
+        entry(0xc1).in_write(second).build(),
+        entry(0xa2).in_write(first).build(),
+        entry(0xc2).in_write(second).build(),
+    ])
+    .await;
+    let read = async |asked: &[WriteId]| {
+        harness
+            .reading()
+            .writes_of_the_ids(asked)
+            .await
+            .unwrap_or_else(|e| panic!("the writes: {e}"))
+    };
+    let told = |writes: Vec<JournalWrite>| -> Vec<(WriteId, Vec<Uuid>)> {
+        writes
+            .iter()
+            .map(|write| {
+                let ids = write.entries().iter().map(|r| r.entry.id()).collect();
+                (write.id(), ids)
+            })
+            .collect()
+    };
+
+    let asked = [
+        second,
+        WriteId::new(entry_id(0xf1)),
+        WriteId::new(entry_id(0xb1)),
+        first,
+    ];
+
+    assert_eq!(
+        told(read(&asked).await),
+        [
+            (first, vec![entry_id(0xa1), entry_id(0xa2)]),
+            (second, vec![entry_id(0xc1), entry_id(0xc2)]),
+        ]
+    );
+    assert_eq!(told(read(&[]).await), []);
+}
+
 /// The kind of the example objects of the cases of the write to undo.
 const PRICE: &str = "purchase-price";
 
@@ -367,6 +418,7 @@ macro_rules! journal_writes_contract {
             the_write_to_undo_holds_the_later_writes_of_its_objects,
             a_later_entry_naming_an_object_created_as_its_owner_is_about_it,
             a_later_entry_naming_an_object_whose_order_was_changed_is_about_it,
+            the_writes_of_identifiers_in_the_order_of_their_first_entry,
         );
     };
 }
