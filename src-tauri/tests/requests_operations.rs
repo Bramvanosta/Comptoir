@@ -617,3 +617,28 @@ async fn ac6_the_undo_of_an_acceptance_undoes_the_operation_and_leaves_the_reque
     let again = json_of(accepted(&set, &request).await.expect_err("refused"));
     assert_eq!(again["kind"], "no_longer_waiting");
 }
+
+/// A recipe written whole, accepted, is created with its new articles in the write of the
+/// acceptance, as a draft kept is created, the write told by the recipe and who asked it.
+#[tokio::test]
+async fn a_recipe_written_whole_accepted_is_created_with_its_new_articles() {
+    let set = UndoOnSqlite::new().await;
+    let request = asked(&set, almond_tart()).await.expect("asked");
+
+    accepted(&set, &request).await.expect("accepted");
+
+    let recipes = "SELECT count(*) FROM recipe WHERE name = ?";
+    let articles = "SELECT count(*) FROM article WHERE name = ?";
+    assert_eq!(number(&set, recipes, "Tarte amandine exemple").await, 1);
+    assert_eq!(number(&set, articles, "Poudre d'amande exemple").await, 1);
+    let told = json_of(&set.changes().await[0]);
+    assert_eq!(
+        (&told["said"], &told["action"]),
+        (&json!("recipe"), &json!("created"))
+    );
+    let detail = told["detailShown"].as_str().unwrap_or_default();
+    assert!(
+        detail.starts_with("Demand\u{E9} par Assistant exemple"),
+        "{detail}"
+    );
+}

@@ -1,0 +1,166 @@
+//! The requests to validate on SQLite as the wire carries them (CPT-16.11): a line of the list and
+//! the refusals, as JSON, with what the database keeps after each. Examples of a fictional pastry
+//! shop.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod undo_support;
+
+use comptoir_example_data::{offer_id, recipe_id, supplier_id};
+use comptoir_lib::commands::{
+    accept_request_inner, ask_request_inner, duplicate_recipe_inner, list_requests_inner,
+    refuse_request_inner,
+};
+use serde_json::{Value, json};
+use support::{arguments, id_of, json_of};
+use undo_support::UndoOnSqlite;
+
+async fn listed(set: &UndoOnSqlite, query: Value) -> Value {
+    let journal = set.journal.ports().await.expect("the journal");
+    let purchasing = set.purchasing.ports().await;
+    json_of(
+        list_requests_inner(purchasing.unit, &journal, arguments(query))
+            .await
+            .expect("the requests"),
+    )
+}
+
+async fn requests_kept(set: &UndoOnSqlite) -> Vec<(String, String)> {
+    sqlx::query_as("SELECT id, state FROM request ORDER BY position")
+        .fetch_all(set.database.pool())
+        .await
+        .expect("the requests kept")
+}
+
+/// CPT-16.11 AC1 and AC3: the line of a deletion asked, on the wire, then its refusal kept as
+/// refused, listed among the refused and no longer among those waiting.
+#[tokio::test]
+async fn ac1_ac3_a_line_on_the_wire_and_its_refusal_kept() {
+    let set = UndoOnSqlite::new().await;
+    let copy = duplicate_recipe_inner(&set.recipes.ports(), recipe_id::PATE_SUCREE)
+        .await
+        .expect("the copy")
+        .id;
+    let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": copy });
+    let request = ask_request_inner(&set.assistant.ports().await, arguments(asks))
+        .await
+        .expect("asked");
+
+    let waiting = listed(&set, json!({})).await;
+    refuse_request_inner(&set.purchasing.ports().await, id_of(&request))
+        .await
+        .expect("refused");
+    let refused = listed(&set, json!({ "states": ["refused"] })).await;
+
+    let line = &waiting["requests"][0];
+    let time = line["time"].as_str().expect("its time");
+    assert_eq!(
+        *line,
+        json!({
+            "id": request,
+            "state": "waiting",
+            "asks": "deletion",
+            "actor": line["actor"].clone(),
+            "verbShown": "demande de supprimer la recette",
+            "objectShown": "P\u{E2}te sucr\u{E9}e (copie)",
+            "detailShown": line["detailShown"].clone(),
+            "time": time,
+            "askedAt": line["askedAt"].clone(),
+        })
+    );
+    assert_eq!(line["actor"]["kind"], "assistant");
+    assert_eq!(line["actor"]["nameShown"], "Assistant exemple");
+    assert!(
+        line["detailShown"]
+            .as_str()
+            .expect("a detail")
+            .ends_with(&format!("Demand\u{E9} \u{E0} {time}.")),
+        "{}",
+        line["detailShown"]
+    );
+    assert_eq!(waiting["countShown"], "1 demande \u{E0} valider");
+    assert_eq!(refused["requests"][0]["state"], "refused");
+    assert_eq!(refused["countShown"], "Aucune demande \u{E0} valider");
+    assert_eq!(
+        requests_kept(&set).await,
+        [(request, "refused".to_string())]
+    );
+}
+
+/// CPT-16.11 AC2 and AC4: the prices accepted are kept with the request accepted; the carton of
+/// Beurre doux 82 % among prices of that day refuses on its place, on the wire, and keeps neither a
+/// price nor a request.
+#[tokio::test]
+async fn ac2_ac4_the_prices_accepted_are_kept_and_a_list_refused_keeps_nothing() {
+    let set = UndoOnSqlite::new().await;
+    let price = |offer: uuid::Uuid, amount: &str| json!({ "offerId": offer, "amount": amount });
+    let prices = |carton: bool| {
+        let mut prices = vec![
+            price(offer_id::SUCRE, "14,10"),
+            price(offer_id::OEUFS, "23,40"),
+        ];
+        if carton {
+            prices.push(price(offer_id::BEURRE_GROSSISTE, "91,00"));
+        }
+        json!({
+            "asks": "supplierPrices",
+            "supplierId": supplier_id::GROSSISTE,
+            "day": "2026-12-01",
+            "prices": prices,
+        })
+    };
+    let journal = set.journal.ports().await.expect("the journal");
+
+    let refusal = ask_request_inner(&set.assistant.ports().await, arguments(prices(true)))
+        .await
+        .expect_err("refused");
+    let request = ask_request_inner(&set.assistant.ports().await, arguments(prices(false)))
+        .await
+        .expect("asked");
+    accept_request_inner(&set.purchasing.ports().await, &journal, id_of(&request))
+        .await
+        .expect("accepted");
+
+    assert_eq!(
+        json_of(&refusal),
+        json!({
+            "kind": "price_of_the_list_refused",
+            "message": json_of(&refusal)["message"].clone(),
+            "data": {
+                "place": 2,
+                "offerId": offer_id::BEURRE_GROSSISTE.to_string(),
+                "reason": "date_already_priced",
+                "said": "Le prix 3 de la liste est refus\u{E9}\u{A0}: son offre a d\u{E9}j\u{E0} un prix ce jour-l\u{E0}.",
+            },
+        })
+    );
+    let kept: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT offer_id, amount_numerator, amount_denominator FROM purchase_price \
+         WHERE date = '2026-12-01' AND offer_id IN (?, ?) ORDER BY offer_id",
+    )
+    .bind(offer_id::SUCRE.to_string())
+    .bind(offer_id::OEUFS.to_string())
+    .fetch_all(set.database.pool())
+    .await
+    .expect("the prices kept");
+    let kept: Vec<(String, f64)> = kept
+        .into_iter()
+        .map(|(offer, numerator, denominator)| {
+            let euros = numerator.parse::<f64>().expect("a numerator")
+                / denominator.parse::<f64>().expect("a denominator");
+            (offer, euros)
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (offer_id::SUCRE.to_string(), 14.1),
+            (offer_id::OEUFS.to_string(), 23.4),
+        ]
+    );
+    assert_eq!(
+        requests_kept(&set).await,
+        [(request, "accepted".to_string())]
+    );
+}
