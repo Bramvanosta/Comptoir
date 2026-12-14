@@ -25,9 +25,9 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS,
-    actors_journaled, answered, called, client_on, closed, entries_journaled, json_of, refusal_of,
-    within, without_rounded,
+    CLIENT_NAME, DELETION_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
+    RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed, entries_journaled,
+    json_of, refusal_of, within, without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -211,11 +211,12 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         })
         .collect();
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
-    // tests/mcp_profitability_reading_tools.rs, its writing tools and the guide by
-    // tests/mcp_tool_schemas.rs.
+    // tests/mcp_profitability_reading_tools.rs, its writing tools, the guide and the tools of the
+    // deletions by tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
         name != "guide"
             && !RECIPES_TOOLS.contains(&name.as_str())
+            && !DELETION_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_WRITING_TOOLS
                 .iter()
@@ -227,14 +228,18 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         .map(|(name, read_only, destructive)| (name.to_string(), *read_only, *destructive))
         .collect();
     assert_eq!(listed, expected);
+    // The tools of the deletions ask them as requests (CPT-16.3): no other deletes.
     assert!(
-        tools.iter().all(|tool| !tool.name.contains("delete")
-            && !tool.name.contains("remove")
-            && !tool
-                .description
-                .as_deref()
-                .unwrap_or_default()
-                .contains("Deletes")),
+        tools
+            .iter()
+            .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref()))
+            .all(|tool| !tool.name.contains("delete")
+                && !tool.name.contains("remove")
+                && !tool
+                    .description
+                    .as_deref()
+                    .unwrap_or_default()
+                    .contains("Deletes")),
         "no tool deletes"
     );
     closed(client).await;

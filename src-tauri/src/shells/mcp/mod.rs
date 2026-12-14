@@ -8,6 +8,7 @@
 pub mod actor;
 pub mod answers;
 pub mod calls;
+mod deletions;
 pub mod guide;
 mod moves;
 pub mod opening;

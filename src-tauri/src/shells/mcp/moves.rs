@@ -16,11 +16,12 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::answers::{answer_of, input_of, input_schema_of, refused};
+use super::deletions::RequestWaiting;
 use super::profitability::{LabourInput, labour_of};
 use super::server::ComptoirMcp;
 use crate::commands::{
     ArticleMergeAsked, OfferMoveAsked, ask_request_inner, move_offer_inner,
-    preview_article_merge_inner, request_waiting_said,
+    preview_article_merge_inner,
 };
 use crate::contract::{ErrorDto, RequestAsked, ShownArticleMerge, present};
 use crate::profitability::{CostsPorts, FullCostsPorts};
@@ -69,10 +70,9 @@ pub struct ArticleMergeInput {
 /// A merge asked: the request that waits for a person, what the core says of it, and what the
 /// merge would change, as its preview reads it.
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct MergeAsked {
-    request_id: String,
-    said: String,
+    #[serde(flatten)]
+    waiting: RequestWaiting,
     merge: ShownArticleMerge,
 }
 
@@ -168,7 +168,7 @@ impl ComptoirMcp {
         name = "merge_articles",
         input_schema = input_schema_of::<ArticleMergeInput>(),
         title = "Ask to merge two articles",
-        description = "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
+        description = "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
         annotations(
             title = "Ask to merge two articles",
             read_only_hint = false,
@@ -197,8 +197,7 @@ impl ComptoirMcp {
         };
         let request_id = ask_request_inner(&self.purchasing().ports().await, asked).await;
         answer_of(request_id.map(|request_id| MergeAsked {
-            request_id,
-            said: request_waiting_said(),
+            waiting: RequestWaiting::of(request_id),
             merge,
         }))
     }

@@ -1974,6 +1974,141 @@
     },
     {
       "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete an article"
+      },
+      "description": "Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants. An article that has offers or that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_article",
+      "title": "Ask to delete an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete an offer"
+      },
+      "description": "Asks a person to delete an offer (`id`, as `read_article` gives it), with its purchase prices. The preferred offer of an article or a variant that has other offers is refused (`offer_is_preferred`), and an offer a recipe is pinned on (`offer_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_offer",
+      "title": "Ask to delete an offer"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a recipe"
+      },
+      "description": "Asks a person to delete a recipe (`id`, as `list_recipes` gives it), with its components and its steps. A recipe another recipe holds is refused (`recipe_in_use`), and one sold on a channel (`recipe_sold`), each naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_recipe",
+      "title": "Ask to delete a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a supplier"
+      },
+      "description": "Asks a person to delete a supplier (`id`, as `list_suppliers` gives it). A supplier that has offers is refused (`supplier_in_use`), naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_supplier",
+      "title": "Ask to delete a supplier"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a variant of an article"
+      },
+      "description": "Asks a person to delete a variant of an article (`id`, as `read_article` gives it). A variant that holds offers is refused (`variant_has_offers`), and one a recipe asks for (`variant_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_variant",
+      "title": "Ask to delete a variant of an article"
+    },
+    {
+      "annotations": {
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
@@ -2212,7 +2347,7 @@
         "readOnlyHint": false,
         "title": "Ask to merge two articles"
       },
-      "description": "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
+      "description": "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "LabourInput": {
@@ -2566,6 +2701,87 @@
       },
       "name": "read_venue",
       "title": "The venue and its settings"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a component of a recipe"
+      },
+      "description": "Asks a person to remove a component from its recipe (`id`, as `read_recipe` gives it). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_component",
+      "title": "Ask to remove a component of a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a purchase price"
+      },
+      "description": "Asks a person to remove a purchase price of an offer (`id`, as `list_purchase_prices_of_offer` gives it): the offer is then priced at the price before it, if any. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_purchase_price",
+      "title": "Ask to remove a purchase price"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a step of a recipe"
+      },
+      "description": "Asks a person to remove a step from its recipe (`id`, as `read_recipe` gives it); the steps after it move up. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_step",
+      "title": "Ask to remove a step of a recipe"
     },
     {
       "annotations": {

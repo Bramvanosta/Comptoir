@@ -10,6 +10,7 @@ use comptoir_example_data::example_data;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::venue::{
@@ -27,13 +28,14 @@ pub fn today() -> String {
 }
 
 /// The database of a folder with the three contexts composed on it as the person at the station
-/// reads and writes them, on the set's today: what the data of a test is written with, and what
-/// the operations of the commands are read with, to compare the tools to them.
+/// reads and writes them, and its journal, on the set's today: what the data of a test is written
+/// with, and what the operations of the commands are read with, to compare the tools to them.
 pub struct Station {
     pub database: Database,
     pub purchasing: Purchasing,
     pub recipes: Recipes,
     pub venue: VenueSettings,
+    pub journal: Journal,
 }
 
 impl Station {
@@ -64,18 +66,20 @@ impl Station {
             station,
             clock,
             ids(),
-            station_time,
+            Arc::clone(&station_time),
         );
+        let journal = Journal::on(&database, station, station_time);
         Self {
             database,
             purchasing,
             recipes,
             venue,
+            journal,
         }
     }
 
     pub async fn closed(self) {
-        drop((self.purchasing, self.recipes, self.venue));
+        drop((self.purchasing, self.recipes, self.venue, self.journal));
         self.database.close().await;
     }
 }

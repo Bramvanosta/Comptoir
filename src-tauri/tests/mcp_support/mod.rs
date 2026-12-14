@@ -77,6 +77,19 @@ pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 16] = [
     ("set_target_hourly_rate", false),
 ];
 
+/// The tools of the deletions and the removals, by name: each asks a request to validate
+/// (CPT-16.3).
+pub const DELETION_TOOLS: [&str; 8] = [
+    "delete_article",
+    "delete_offer",
+    "delete_recipe",
+    "delete_supplier",
+    "delete_variant",
+    "remove_component",
+    "remove_purchase_price",
+    "remove_step",
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

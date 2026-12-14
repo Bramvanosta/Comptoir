@@ -44,5 +44,14 @@
   nothing until a person accepts it there, and answers what the merge would change. Tell the
   person it waits for them.
 
+## Deleting
+
+- `delete_article`, `delete_variant`, `delete_offer`, `delete_supplier` and
+  `remove_purchase_price` do not delete: each leaves a request to validate in Activité, as
+  `merge_articles` does, and changes nothing until a person accepts it there. A deletion the rules
+  refuse is refused at once and nothing is asked: an article that has offers or that a recipe
+  holds, a variant that holds offers, the preferred offer of an article that has others, an offer a
+  recipe is pinned on, a supplier that has offers. Tell the person it waits for them.
+
 To price a new article: `create_article`, `create_supplier` if new, `add_offer`, then
 `add_purchase_price`. The first offer of an article becomes its preferred one.
