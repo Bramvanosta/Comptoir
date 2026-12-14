@@ -54,18 +54,11 @@ export const catalog = {
   },
   // The banner of a removal, written at once, whose "Annuler" brings the thing back from the
   // change journal (CPT-07.12, decisions.md, "A deletion written at once, undone from the
-  // journal"), and what is said when it could not come back.
+  // journal"), and what is said when it could not come back: the reason is the core's sentence.
   removal: {
     undo: "Annuler",
     close: "Fermer",
     notBack: "La suppression n'a pas été annulée. {{why}}",
-    whyNotBack: {
-      nothing_to_undo: "C'est déjà revenu.",
-      name_taken: "Son nom a été pris depuis.",
-      gone: "Ce dont il dépend a été supprimé depuis.",
-      place_taken: "Sa place a été prise depuis.",
-      unreadable: "Le journal des modifications ne permet pas de le rétablir.",
-    },
     unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
     failed: "Ce n'est pas de ton fait.",
   },
@@ -1525,6 +1518,9 @@ export const catalog = {
       assistant: "Assistant",
       system: "Système",
     },
+    // What an undo did, after its actor's name and before the name of its object, whatever its
+    // kind and its action (CPT-16.9).
+    undid: "a annulé un changement de",
     // What an actor did, after its name and before the name of its object, by kind of object and
     // action (`said-change.ts` gives the object).
     said: {

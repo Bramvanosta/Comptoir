@@ -24,6 +24,7 @@ pub mod merge_articles;
 pub mod move_offer;
 pub mod offer_ports;
 pub mod offer_writes;
+pub mod prices_undone;
 pub mod purchase_price_ports;
 pub mod purchase_price_writes;
 pub mod read_articles;

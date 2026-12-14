@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::application::deletion_reading::DeletionReading;
 use crate::application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
-    ValueAsked, WritesAsked,
+    UndoOfAWrite, ValueAsked, WritesAsked,
 };
 use crate::application::write_reading::WriteReading;
 use crate::application::write_to_undo_reading::WriteToUndoReading;
@@ -381,6 +381,34 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
                     .find_map(|recorded| value_held(&recorded.entry, &one.field))
             })
             .collect())
+    }
+
+    async fn undos_of(&self, writes: &[WriteId]) -> Result<Vec<UndoOfAWrite>, InMemoryFailure> {
+        let every: Vec<UndoOfAWrite> = {
+            let journal = self.journal.lock();
+            let mut every: Vec<UndoOfAWrite> = Vec::new();
+            for recorded in journal.iter() {
+                let (Some(undo), Some(undone)) = (recorded.entry.write(), recorded.entry.undoes())
+                else {
+                    continue;
+                };
+                let pair = UndoOfAWrite { undo, undone };
+                if !every.contains(&pair) {
+                    every.push(pair);
+                }
+            }
+            every
+        };
+        let mut reached: Vec<WriteId> = writes.to_vec();
+        let mut found: Vec<UndoOfAWrite> = Vec::new();
+        while let Some(pair) = every
+            .iter()
+            .find(|pair| reached.contains(&pair.undone) && !found.contains(pair))
+        {
+            found.push(*pair);
+            reached.push(pair.undo);
+        }
+        Ok(found)
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {

@@ -258,6 +258,13 @@ export const commands = {
 	listChanges: (query: JournalQuery, options?: InvokeOptions) => typedError<ShownJournalPage, ErrorDto>(__TAURI_INVOKE("list_changes", { query }, options)),
 	/**  Every actor of the change journal once, the latest to act first. */
 	listActors: (options?: InvokeOptions) => typedError<JournalActors, ErrorDto>(__TAURI_INVOKE("list_actors", undefined, options)),
+	/**
+	 *  A write of the journal as the inspector shows it before it is undone: whether it undoes and
+	 *  else why, what its undo brings back and the recipes it changes. Nothing is kept.
+	 */
+	readWriteToUndo: (write: string, options?: InvokeOptions) => typedError<ShownWriteToUndo, ErrorDto>(__TAURI_INVOKE("read_write_to_undo", { write }, options)),
+	/**  Undoes a write of the journal, in one unit, journaled as its undo. */
+	undoWrite: (write: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_write", { write }, options)),
 	/**  The settings of the assistant: `read_assistant_settings_inner` on the Keychain. */
 	readAssistantSettings: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("read_assistant_settings", undefined, options)),
 	/**  Saves the key typed: `save_assistant_key_inner` on the Keychain and Anthropic's API. */
@@ -982,11 +989,23 @@ export type DatedPriceOnItsPage = {
 /**  What kind of thing a deletion to undo removed: what a screen deletes behind its banner. */
 export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "supplier" | "recipe" | "component" | "step" | "fixed_charge" | 
 /**  The sale of a product on a channel, which stopping selling it removed. */
-"sale";
+"sale" | 
+/**  An amount of a fixed charge, removed alone. */
+"fixed_charge_amount" | 
+/**  A dated value of the target hourly rate, removed alone. */
+"target_hourly_rate" | 
+/**  A dated value of the production hours, removed alone. */
+"production_hours" | 
+/**  A dated value of the price of the kWh, removed alone. */
+"kwh_price" | 
+/**  A packaging of a product on a channel, removed alone. */
+"packaging";
 
-/**  The reason of a refused undo, which the screen says. */
+/**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
 	reason: UndoReason,
+	/**  `Son nom a été pris depuis.` */
+	said: string,
 };
 
 /**  The deletion "Annuler" undoes: the kind of what it removed and its identifier. */
@@ -1152,6 +1171,8 @@ export type ErrorDto =
 { kind: "unknown_article"; message: string } | 
 /**  The deletion was not undone, for the reason its data gives: what it removed stays deleted. */
 { kind: "deletion_not_undone"; message: string; data: DeletionNotUndone } | 
+/**  The write was not undone, for the reason its data gives: what it did stays as it is. */
+{ kind: "write_not_undone"; message: string; data: WriteNotUndone } | 
 /**  Another article has the name, whatever the case of its letters. */
 { kind: "article_name_already_used"; message: string; data: ArticleNameAlreadyUsed } | 
 /**  Something uses the article: it is kept. */
@@ -2514,6 +2535,19 @@ export type RecipeNameAlreadyUsed = {
 };
 
 /**
+ *  A recipe an undo changes: its name, and, for a write of prices, the unit its cost is per
+ *  (`par pièce`, `au moins, par pièce` when its cost misses something) with its cost per unit now
+ *  (`3,75 €`) and after the undo (`3,74 €`); `null` for a recipe named without a figure.
+ */
+export type RecipeOfAnUndo = {
+	recipeId: string,
+	name: string,
+	detail: string | null,
+	now: string | null,
+	after: string | null,
+};
+
+/**
  *  A recipe as its page shows it, every value written: its yield as its field holds it
  *  (`yieldValue`, `12`, `1,2`) in its unit, with the noun of a piece in pieces, `null` otherwise,
  *  its batch (`12 pièces`, `8 parts`, `1,2 kg`), its category, `null` when it is in none, how many
@@ -3093,6 +3127,16 @@ export type ShownJournalChange = {
 	said: JournalSaid,
 	namesShown: JournalNamesShown,
 	detailShown: string | null,
+	/**
+	 *  The write this one undoes, when it is an undo: the page says it "a annulé un changement
+	 *  de" its object; `null` otherwise.
+	 */
+	undoes: string | null,
+	/**
+	 *  The write that undid this one, while that undo is in effect: the page tags it "Annulé" and
+	 *  offers to bring it back; `null` for a write that stands.
+	 */
+	undoneBy: string | null,
 };
 
 /**
@@ -3192,6 +3236,18 @@ export type ShownNameWithoutAnAppliance = {
 	name: string,
 	nameShown: string,
 	steps: ShownStepHoldingAName[],
+};
+
+/**
+ *  An object of a write, as the inspector shows it: which sentences of the catalog name its kind
+ *  and what was done to it, the names they say, as the journal says them, and each value the write
+ *  changed, before and after it.
+ */
+export type ShownObjectOfAWrite = {
+	said: JournalSaid,
+	action: JournalAction,
+	namesShown: JournalNamesShown,
+	values: ShownValueOfAWrite[],
 };
 
 /**
@@ -3609,6 +3665,16 @@ daysOld: number }) & { reason?: never } |
 ({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
+ *  A value of an object, written, before and after the write: `prix`, `9,40 €`, `9,70 €`; `null`
+ *  on the side where it has none (an object created has nothing before).
+ */
+export type ShownValueOfAWrite = {
+	label: string,
+	before: string | null,
+	after: string | null,
+};
+
+/**
  *  A variant of an article as the page of its article shows it, every value written: its name,
  *  how many offers it has (`2 offres`, `1 offre`, `aucune offre`), whether it is the variant for the
  *  article, the one whose preferred offer is the article's, each weight it holds of its own, its
@@ -3677,6 +3743,25 @@ export type ShownWorkshopHourlyCost = {
 	productionHoursPerMonth: string | null,
 	explanation: string | null,
 	missing: string | null,
+};
+
+/**
+ *  A write of the journal read to undo, as the inspector and the sheet "Annuler ce changement ?"
+ *  show it: its objects, each with its values before and after the write, whether it undoes and
+ *  else why (`notUndone`), what its undo brings back, said whole (`said`: `Le prix de 9,70 € du
+ *  30 nov. est retiré : 9,40 € redevient le prix actuel de Beurre doux 82 %. 6 recettes changent
+ *  de coût.`, `null` when it does not undo), and the recipes it changes, counted (`6 recettes`):
+ *  for a write of purchase prices or of a preferred offer, those whose cost per unit changes, each
+ *  with it now and after the undo; for any other, those its objects reach, named without a figure.
+ *  Nothing is kept.
+ */
+export type ShownWriteToUndo = {
+	write: string,
+	objects: ShownObjectOfAWrite[],
+	notUndone: WriteNotUndoneShown | null,
+	said: string | null,
+	recipesShown: string,
+	recipes: RecipeOfAnUndo[],
 };
 
 /**
@@ -3970,11 +4055,14 @@ export type UnchangedPrices = {
 };
 
 /**
- *  Why the undo of a deletion is refused: nothing to undo (it is back already), its name taken
- *  since, what it belongs to or names gone since, its place taken since, or an entry of the
- *  journal that does not hold what it needs.
+ *  Why the undo of a deletion or of a write is refused: nothing to undo (it is back already, or
+ *  undone already), its name taken since, what it belongs to or names gone since, its place taken
+ *  since, an entry of the journal that does not hold what it needs, a later write that changed one
+ *  of its objects (`changed_since`, undone first), a write of the system (`not_undoable`), or the
+ *  rules of what it would write back, which what changed since no longer meets
+ *  (`refused_since`): an article used since, a recipe sold since.
  */
-export type UndoReason = "nothing_to_undo" | "name_taken" | "gone" | "place_taken" | "unreadable";
+export type UndoReason = "nothing_to_undo" | "name_taken" | "gone" | "place_taken" | "unreadable" | "changed_since" | "not_undoable" | "refused_since";
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";
@@ -4107,6 +4195,25 @@ export type VenueChange = {
 
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */
 export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
+
+/**
+ *  The reason of a refused undo of a write, and its sentence as the core writes it, which the
+ *  screen says.
+ */
+export type WriteNotUndone = {
+	reason: UndoReason,
+	/**  `Ce qu'il touche a été utilisé depuis : il ne s'annule plus.` */
+	said: string,
+};
+
+/**
+ *  Why a write does not undo, and the sentence that says it, written by the core:
+ *  `Crème citron a changé depuis, à 15:02. Annule d'abord ce changement-là.`
+ */
+export type WriteNotUndoneShown = {
+	reason: UndoReason,
+	said: string,
+};
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

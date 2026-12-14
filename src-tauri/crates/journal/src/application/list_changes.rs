@@ -2,6 +2,7 @@ use comptoir_kernel::{CalendarDay, StationTime, TimeAtTheStation, folded_for_a_s
 
 use super::journal_reading::{ActorWithItsWrites, ChangeJournalReading, WritesAsked};
 use super::names_of_objects::{NamesOfTheJournal, names_at_their_entries};
+use super::write_reading::WriteReading;
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeEntry, RecordedEntry};
 use crate::domain::object_naming::{ObjectName, ObjectNamings};
@@ -163,6 +164,29 @@ pub async fn list_changes<J: ChangeJournalReading>(
         yesterday: today.previous(),
         day_followed,
     })
+}
+
+/// One write of the journal as a page lists it, by its identifier, with the names its objects had
+/// then (CPT-16.9): what the inspector of a write reads before it is undone, and what names the
+/// object a later write changed. Nothing when the journal holds no write of that identifier. The
+/// write, then one read per level of names.
+pub async fn read_listed_write<J>(
+    ports: ListChangesPorts<'_, J>,
+    write: WriteId,
+) -> Result<Option<ListedChange>, <J as ChangeJournalReading>::Error>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+{
+    let Some(read) = ports.journal.write_of_the_entry(write.uuid()).await? else {
+        return Ok(None);
+    };
+    if read.id() != write {
+        return Ok(None);
+    }
+    let entries: Vec<RecordedEntry> = read.entries().to_vec();
+    let names = names_at_their_entries(ports.journal, ports.namings, &entries).await?;
+    let mut names = names.into_iter();
+    Ok(Some(listed(&ports, read, &mut names)))
 }
 
 /// A write as it is listed, the names of its entries taken in their order from `names`.

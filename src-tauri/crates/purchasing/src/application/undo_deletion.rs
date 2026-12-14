@@ -1,6 +1,6 @@
 use comptoir_journal::{
-    Actor, DeletionReading, Entries, Outcome, UndoOutcome, UnitOfADeletion, ValuesBefore,
-    WriteFailure, WriteUnit, nothing_to_undo, undo_refused,
+    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, UndoOutcome,
+    UnitOfADeletion, ValuesBefore, WriteFailure, WriteUnit, nothing_to_undo, undo_refused,
 };
 use comptoir_kernel::{Amount, Refusal, Unit};
 
@@ -38,8 +38,29 @@ pub enum DeletedPurchasingObject {
 }
 
 impl DeletedPurchasingObject {
+    /// Whether an entry of the write that deleted it is about it, or about what its deletion
+    /// removes with it: a variant of the article, a price of the offer. A write that holds any
+    /// other entry did more than delete it (a merge, a variant deleted beside a change of the
+    /// others): its banner undoes the whole write (CPT-16.9), as Profitability's does.
+    pub fn holds(self, entry: &ChangeEntry) -> bool {
+        let (kind, id) = self.journaled();
+        let removed_with_it = |owned_kind: &str, field: &str| {
+            entry.object_kind() == owned_kind
+                && entry.action() == ChangeAction::Deleted
+                && ValuesBefore::of_the_entry(entry)
+                    .text(field)
+                    .is_ok_and(|owner| owner == id)
+        };
+        (entry.object_kind() == kind && entry.object_id() == id)
+            || match self {
+                Self::Article(_) => removed_with_it(VARIANT_OBJECT_KIND, "articleId"),
+                Self::Offer(_) => removed_with_it(PURCHASE_PRICE_OBJECT_KIND, "offerId"),
+                _ => false,
+            }
+    }
+
     /// The kind and the identifier the change journal names it by.
-    fn journaled(self) -> (&'static str, String) {
+    pub fn journaled(self) -> (&'static str, String) {
         match self {
             Self::Article(id) => (ARTICLE_OBJECT_KIND, id.to_string()),
             Self::Variant(id) => (VARIANT_OBJECT_KIND, id.to_string()),
@@ -93,7 +114,11 @@ where
     ports.writes.run(&actor, work).await
 }
 
-pub(super) async fn undo_with_its_entries<S, E>(
+/// The work of the undo of a deletion of Purchasing inside a unit its caller runs: what the
+/// unit that deleted the object removed comes back, as `undo_purchasing_deletion` brings it back.
+/// The app crate runs it in the unit where it first reads whether the write that deleted it did
+/// more, and undoes that whole write instead (CPT-16.9).
+pub async fn undo_with_its_entries<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     object: DeletedPurchasingObject,

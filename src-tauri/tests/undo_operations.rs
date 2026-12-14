@@ -1,0 +1,424 @@
+//! The operations of the undo of a write (CPT-16.9), `read_write_to_undo_inner` and
+//! `undo_write_inner`, on the example data set on SQLite, composed as the application composes
+//! them: a write read to undo, with what its undo brings back, said, and the recipes whose cost it
+//! changes, then undone. The words are those of the mockups `Activite-annuler`, `Activite-annule`
+//! and `Activite-plus-annulable`. Examples of a fictional pastry shop.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod undo_support;
+
+use comptoir_lib::contract::{
+    ErrorDto, JournalAction, JournalSaid, ShownValueOfAWrite, UndoReason, WriteNotUndone,
+};
+use undo_support::UndoOnSqlite;
+
+/// A figure as the core writes it, its euro after a no-break space.
+fn euros(figure: &str) -> String {
+    format!("{figure}\u{A0}\u{20AC}")
+}
+
+/// CPT-16.9 AC1: the assistant's price of the butter read to undo, the sentence of the sheet, the
+/// price before and after it, and the six recipes that hold the butter with their cost per unit
+/// now and after, as the reads of the full cost answer them.
+#[tokio::test]
+async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_changes() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+    let entries_before = set.database.recorded().await.len();
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(read.write, write.to_string());
+    assert_eq!(read.not_undone, None);
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix de {} du 30 nov. est retir\u{E9} : {} redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                euros("9,70"),
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    let [price] = read.objects.as_slice() else {
+        panic!("one object: {:?}", read.objects);
+    };
+    assert_eq!(
+        (price.said, price.action, price.names_shown.article.as_str()),
+        (
+            JournalSaid::PurchasePrice,
+            JournalAction::Created,
+            "Beurre doux 82 %"
+        )
+    );
+    assert_eq!(price.names_shown.supplier, "Laiterie exemple");
+    assert_eq!(
+        price.values,
+        vec![ShownValueOfAWrite {
+            label: "Prix".to_string(),
+            before: Some(euros("9,40")),
+            after: Some(euros("9,70")),
+        }]
+    );
+    assert_eq!(read.recipes_shown, "6 recettes");
+    let mut names: Vec<&str> = read
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        vec![
+            "Cookie chocolat noisette",
+            "Cr\u{E8}me citron",
+            "Financier noisette",
+            "Paris-brest individuel",
+            "P\u{E2}te sucr\u{E9}e",
+            "Tartelette citron meringu\u{E9}e",
+        ]
+    );
+    let tart = read
+        .recipes
+        .iter()
+        .find(|recipe| recipe.name == "Tartelette citron meringu\u{E9}e")
+        .expect("the tart");
+    assert_eq!(tart.after.as_deref(), Some(euros("3,74").as_str()));
+    assert_eq!(tart.detail.as_deref(), Some("par pi\u{E8}ce"));
+    // Its costs now as the full cost of each recipe reads them now.
+    for recipe in &read.recipes {
+        let now = set.cost_per_unit_of(&recipe.recipe_id).await;
+        assert_eq!(recipe.now.as_deref(), Some(now.as_str()), "{}", recipe.name);
+    }
+    // Nothing is kept.
+    assert_eq!(set.database.recorded().await.len(), entries_before);
+}
+
+/// CPT-16.9 AC2: the write undone, the latest change of the journal is the undo, by this
+/// station, of a change of Beurre doux 82 %, and the assistant's change is marked undone by it.
+#[tokio::test]
+async fn cpt_16_9_ac2_the_write_undone_and_what_the_journal_says_of_it() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+
+    set.undone(write).await.expect("the write undone");
+
+    let changes = set.changes().await;
+    let (undo, undone) = (&changes[0], &changes[1]);
+    assert_eq!(
+        serde_json::to_value(&undo.actor).expect("the actor")["nameShown"],
+        "Ce poste"
+    );
+    assert_eq!(undo.undoes.as_deref(), Some(write.to_string().as_str()));
+    assert_eq!(undo.names_shown.article, "Beurre doux 82 %");
+    assert_eq!(undo.undone_by, None);
+    assert_eq!(undone.write, write.to_string());
+    assert_eq!(undone.undone_by.as_deref(), Some(undo.write.as_str()));
+    assert_eq!(
+        serde_json::to_value(&undone.actor).expect("the actor")["nameShown"],
+        "Assistant exemple"
+    );
+    // The butter's current price is 9,40 € again: the tart costs 3,74 € a piece.
+    let again = set.read_to_undo(write).await.expect("the write read again");
+    assert_eq!(
+        again.not_undone.map(|not| not.reason),
+        Some(UndoReason::NothingToUndo)
+    );
+    assert_eq!(again.said, None);
+}
+
+/// CPT-16.9 AC3: the tart's Crème citron changed twice, the first change does not undo and says
+/// at what time the second changed it.
+#[tokio::test]
+async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
+    let set = UndoOnSqlite::new().await;
+    let first = set.creme_citron_of_the_tart_at("650").await;
+    set.creme_citron_of_the_tart_at("700").await;
+    let second_time = set.changes().await[0].time.clone();
+
+    let read = set.read_to_undo(first).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::ChangedSince);
+    assert_eq!(
+        not_undone.said,
+        format!(
+            "Cr\u{E8}me citron a chang\u{E9} depuis, \u{E0} {second_time}. Annule d'abord ce changement-l\u{E0}."
+        )
+    );
+    assert_eq!(read.said, None);
+    let [component] = read.objects.as_slice() else {
+        panic!("one object: {:?}", read.objects);
+    };
+    assert_eq!(component.names_shown.component, "Cr\u{E8}me citron");
+    assert_eq!(component.values.len(), 1, "{:?}", component.values);
+    assert_eq!(
+        (
+            component.values[0].before.as_deref(),
+            component.values[0].after.as_deref()
+        ),
+        (Some("600 g"), Some("650 g"))
+    );
+    // Its recipes, reached without a figure: the tart, which no recipe holds.
+    assert_eq!(read.recipes_shown, "1 recette");
+    assert_eq!(read.recipes[0].name, "Tartelette citron meringu\u{E9}e");
+    assert_eq!(read.recipes[0].now, None);
+    // Undone, it is refused with the same reason.
+    let refused = set.undone(first).await.expect_err("refused");
+    assert!(
+        matches!(
+            refused,
+            ErrorDto::WriteNotUndone {
+                data: WriteNotUndone {
+                    reason: UndoReason::ChangedSince,
+                    ..
+                },
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
+/// A write no journal holds is refused, `nothing_to_undo`.
+#[tokio::test]
+async fn an_unknown_write_is_refused() {
+    let set = UndoOnSqlite::new().await;
+
+    let refused = set
+        .read_to_undo(uuid::Uuid::nil())
+        .await
+        .expect_err("refused");
+
+    assert!(
+        matches!(
+            refused,
+            ErrorDto::WriteNotUndone {
+                data: WriteNotUndone {
+                    reason: UndoReason::NothingToUndo,
+                    ..
+                },
+                ..
+            }
+        ),
+        "{refused:?}"
+    );
+}
+
+/// CPT-16.9: a price corrected, which journals its amount alone, read to undo: its amount comes
+/// back, and the six recipes are costed.
+#[tokio::test]
+async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipes_costed() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butters_price_corrected_to("9,60").await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix du 12 nov. revient \u{E0} {}. 6 recettes changent de co\u{FB}t.",
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(read.recipes.len(), 6);
+    assert!(
+        read.recipes
+            .iter()
+            .all(|recipe| recipe.now.is_some() && recipe.after.is_some())
+    );
+    assert_eq!(
+        read.objects[0].values,
+        vec![ShownValueOfAWrite {
+            label: "Prix".to_string(),
+            before: Some(euros("9,40")),
+            after: Some(euros("9,60")),
+        }]
+    );
+}
+
+/// CPT-16.9: a price removed read to undo comes back as the current price, the six recipes costed.
+#[tokio::test]
+async fn a_price_removed_read_to_undo_comes_back_as_the_current_price() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butters_price_removed().await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(
+        read.said.as_deref(),
+        Some(
+            format!(
+                "Le prix de {} du 12 nov. revient : il redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                euros("9,40")
+            )
+            .as_str()
+        )
+    );
+    assert!(read.recipes.iter().all(|recipe| recipe.now.is_some()));
+}
+
+/// CPT-16.9: the only price of an offer read to undo leaves it without a unit price, which no
+/// cost at another price can say: the recipes it reaches are named without a figure, and none is
+/// said to change its cost.
+#[tokio::test]
+async fn the_only_price_of_an_offer_read_to_undo_names_the_recipes_without_a_figure() {
+    let set = UndoOnSqlite::new().await;
+    let farine = comptoir_example_data::offer_id::FARINE;
+    set.price_removed(farine, "2026-11-03").await;
+    let write = set.price_added(farine, "2026-11-30", "24,00").await;
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let said = read.said.expect("it undoes");
+    assert!(said.contains("n'a plus de prix actuel"), "{said}");
+    assert!(said.ends_with("sont concern\u{E9}es."), "{said}");
+    assert!(!read.recipes.is_empty());
+    assert!(
+        read.recipes
+            .iter()
+            .all(|recipe| recipe.now.is_none() && recipe.after.is_none()),
+        "{:?}",
+        read.recipes
+    );
+}
+
+/// CPT-16.9: a write an undo undid says it is undone already.
+#[tokio::test]
+async fn a_write_undone_already_says_so() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+    set.undone(write).await.expect("undone");
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::NothingToUndo);
+    assert_eq!(
+        not_undone.said,
+        "Ce changement est d\u{E9}j\u{E0} annul\u{E9}."
+    );
+}
+
+/// CPT-16.9: a write no undo undid, what it did put back as it was outside the journal (an
+/// example made by the test, a row written back), has nothing left to undo and says so.
+#[tokio::test]
+async fn a_write_whose_doing_is_no_longer_there_says_so() {
+    let set = UndoOnSqlite::new().await;
+    let pool = set.database.pool();
+    let component = comptoir_example_data::component_id(5, 1).to_string();
+    let (numerator, denominator): (String, String) = sqlx::query_as(
+        "SELECT quantity_numerator, quantity_denominator FROM recipe_component WHERE id = ?",
+    )
+    .bind(&component)
+    .fetch_one(pool)
+    .await
+    .expect("the quantity");
+    let write = set.creme_citron_of_the_tart_at("650").await;
+    sqlx::query(
+        "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ? WHERE id = ?",
+    )
+    .bind(&numerator)
+    .bind(&denominator)
+    .bind(&component)
+    .execute(pool)
+    .await
+    .expect("the quantity put back");
+
+    let read = set.read_to_undo(write).await.expect("the write read");
+
+    let not_undone = read.not_undone.expect("it does not undo");
+    assert_eq!(not_undone.reason, UndoReason::NothingToUndo);
+    assert_eq!(not_undone.said, "Ce qu'il a fait n'est plus l\u{E0}.");
+}
+
+/// The reason and the sentence of a refusal of `undo_write`.
+fn refusal_of(refused: ErrorDto) -> (UndoReason, String) {
+    match refused {
+        ErrorDto::WriteNotUndone {
+            data: WriteNotUndone { reason, said },
+            ..
+        } => (reason, said),
+        other => panic!("not a write not undone: {other:?}"),
+    }
+}
+
+/// CPT-16.9: `undo_write` refused because what the write did was put back as it was outside the
+/// journal (an example made by the test, a row written back) says so, as the sheet does.
+#[tokio::test]
+async fn an_undo_whose_doing_is_no_longer_there_is_refused_saying_so() {
+    let set = UndoOnSqlite::new().await;
+    let pool = set.database.pool();
+    let component = comptoir_example_data::component_id(5, 1).to_string();
+    let (numerator, denominator): (String, String) = sqlx::query_as(
+        "SELECT quantity_numerator, quantity_denominator FROM recipe_component WHERE id = ?",
+    )
+    .bind(&component)
+    .fetch_one(pool)
+    .await
+    .expect("the quantity");
+    let write = set.creme_citron_of_the_tart_at("650").await;
+    sqlx::query(
+        "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ? WHERE id = ?",
+    )
+    .bind(&numerator)
+    .bind(&denominator)
+    .bind(&component)
+    .execute(pool)
+    .await
+    .expect("the quantity put back");
+
+    let refused = set.undone(write).await.expect_err("refused");
+
+    assert_eq!(
+        refusal_of(refused),
+        (
+            UndoReason::NothingToUndo,
+            "Ce qu'il a fait n'est plus l\u{E0}.".to_string()
+        )
+    );
+}
+
+/// CPT-16.9: `undo_write` refused `changed_since` names the later change and its time.
+#[tokio::test]
+async fn an_undo_changed_since_is_refused_naming_the_later_change() {
+    let set = UndoOnSqlite::new().await;
+    let first = set.creme_citron_of_the_tart_at("650").await;
+    set.creme_citron_of_the_tart_at("700").await;
+    let second_time = set.changes().await[0].time.clone();
+
+    let refused = set.undone(first).await.expect_err("refused");
+
+    assert_eq!(
+        refusal_of(refused),
+        (
+            UndoReason::ChangedSince,
+            format!(
+                "Cr\u{E8}me citron a chang\u{E9} depuis, \u{E0} {second_time}. Annule d'abord ce changement-l\u{E0}."
+            )
+        )
+    );
+}
+
+/// CPT-16.9: an identifier no write has is refused, read or undone, with a sentence of its own.
+#[tokio::test]
+async fn an_unknown_write_says_it_is_not_in_the_journal() {
+    let set = UndoOnSqlite::new().await;
+    let unknown = uuid::Uuid::nil();
+
+    let read = set.read_to_undo(unknown).await.expect_err("refused");
+    let undone = set.undone(unknown).await.expect_err("refused");
+
+    let expected = (
+        UndoReason::NothingToUndo,
+        "Ce changement n'est pas dans le journal.".to_string(),
+    );
+    assert_eq!(refusal_of(read), expected);
+    assert_eq!(refusal_of(undone), expected);
+}

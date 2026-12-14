@@ -90,7 +90,9 @@ reads the write of the last deletion of an object (`UnitOfADeletion`), and each 
 back what its values before hold, with the same identifiers, in a unit of its own that journals
 each row as created and names the deletion's write as the write it undoes (`Entries::undoing`);
 what holds since is refused with an `UndoOutcome` (`nothing_to_undo`, `name_taken`, `gone`,
-`place_taken`, `unreadable`). Any write of the journal is undone the same way (CPT-16.1,
+`place_taken`, `unreadable`), which the screens say by an `UndoReason` of the contract, with
+`changed_since`, `not_undoable` (also for `across_contexts`) and `refused_since` (a context's own
+rule no longer met) since CPT-16.9. Any write of the journal is undone the same way (CPT-16.1,
 decisions.md, "The undo of a write"): the port `WriteToUndoReading` reads, inside the unit, the
 write of an identifier and the later writes about its objects, each whole, an entry also being
 about an object the write created when it names it as its owner by a field of `OwnedBy` (a price
@@ -118,7 +120,8 @@ and an appliance, removed by the stores (`remove_channel`, `remove_appliance`, w
 of Recipes), what it changed changed back through the change of its kind (the `..._with_its_entry`
 work of each use case), then what it deleted restored in its order, a channel at its position
 (`restore_channel`). The undo of a deletion whose write did more than delete the object with what
-it carries undoes the whole write; an amount added since to a charge it created, a packaging to
+it carries undoes the whole write, in Profitability and, since CPT-16.9, in Purchasing through the
+app crate's `undo_purchasing_deletion` (a merge, a variant deleted beside a change of the others); an amount added since to a charge it created, a packaging to
 a sale, a sale to a channel and a step to an appliance are later changes (`OwnedBy` on `chargeId`,
 `saleId`, `channelId` and `applianceId`). The app crate undoes a write whatever the contexts its
 entries belong to with `undo_write` (`src-tauri/src/undo.rs`, CPT-16.18): it reads the write with
@@ -129,6 +132,22 @@ order and has each context undo its runs the latest first (`undo_purchasing_entr
 the reading of the write). A move or a merge takes its
 offers back as they were through `ArticleOffers::taken_back`, a merge's article restored first and
 its components pointed back by their identifiers (`RecipeRepository::point_component_at_article`).
+The operations and commands of the undo of a write are in `src-tauri/src/commands/undo.rs`
+(CPT-16.9): `read_write_to_undo` reads the write with the names its objects had then
+(`read_listed_write`), asks `whether_it_undoes` (the undo run in a write unit that ends in `Undo`,
+so that its answer is the one `undo_write` would give, each context's refusal included), then
+says what comes back: a write of prices through Purchasing's `read_prices_undone` (the prices of
+each offer now and after the undo, a correction's offer read from its price as it is now) and the
+costs at those prices, a choice of preferred offer through the cost of the offer made preferred
+again, else the recipes the write reaches, named without a figure; an offer left without a unit
+price names its recipes without a figure too. `undo_write` undoes it, a refusal answered
+`write_not_undone` with its `UndoReason` and the core's sentence (`reason_said`; the banners of
+a deletion show `DeletionNotUndone::said` the same way, the web keeps no text of a reason). The
+journal marks undos and undone writes: `ChangeJournalReading::undos_of` reads the undos of the
+writes of a page and of their undos (a recursive read on the index `change_entry_by_undone_write`,
+migration 0031), `UndoneWrites::undone_by` keeps the undo still in effect, and `ShownJournalChange`
+carries `undoes` (the page says `a annulé un changement de` its object) and `undoneBy`. A write
+that has nothing left to undo says whether an undo undid it or what it did is no longer there.
 In tests, `InMemoryJournal` is the journal an
 `InMemoryWriteUnit::on` records into and that `InMemoryPurchasing::reading`,
 `InMemoryRecipes::reading` and `InMemoryVenueSettings::reading` read inside the unit. The
@@ -1968,7 +1987,14 @@ application and the journeys' shell, `Purchasing::on(.., the assistant)` for the
 actor the application writes. A read whose answer must be one snapshot of several stores (a
 refusal that depends on it, as the uses of an article) is a reading port of its context,
 implemented by the app crate in one `SqliteReadUnit`, a deferred `BEGIN` that never takes the
-write lock and always rolls back, never in a write unit ending in `Undo`; a list read store by
+write lock and always rolls back, never in a write unit ending in `Undo`. One stated exception:
+`whether_it_undoes` (CPT-16.9) reads whether a write undoes by undoing it in a `SqliteWriteUnit`
+that ends in `Undo`, because only the undo itself answers exactly what `undo_write` would, each
+context's refusal by its own rules included, and no reading port repeats those rules. Its cost:
+the dry run begins `BEGIN IMMEDIATE` and holds the write lock while it runs, and, while another
+write runs, it waits the busy timeout (`BUSY_TIMEOUT`, 5 s) and then fails as a database error,
+which `read_write_to_undo` answers as `database` and the sheet shows as a read that failed, to try
+again; a list read store by
 store through the pool (the articles, the offers of an article, the prices of an offer) may
 see a write between its reads and is right again at the next read. What the types of the
 bindings refuse (an unknown key, a `null` where none is taken, a missing argument, an identifier

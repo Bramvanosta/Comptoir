@@ -4,7 +4,7 @@ use specta::Type;
 use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::ChannelsNamed;
-use super::deletions::DeletionNotUndone;
+use super::deletions::{DeletionNotUndone, WriteNotUndone};
 use super::moves::{ChannelsOfAField, PackNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
@@ -31,6 +31,11 @@ pub enum ErrorDto {
     DeletionNotUndone {
         message: String,
         data: DeletionNotUndone,
+    },
+    /// The write was not undone, for the reason its data gives: what it did stays as it is.
+    WriteNotUndone {
+        message: String,
+        data: WriteNotUndone,
     },
     /// Another article has the name, whatever the case of its letters.
     ArticleNameAlreadyUsed {

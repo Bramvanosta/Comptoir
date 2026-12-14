@@ -73,6 +73,17 @@ impl PurchasePriceReading for SqliteWriteUnit {
     ) -> Result<Vec<PurchasePrice>, sqlx::Error> {
         of_offer(self.pool(), offer_id).await
     }
+
+    async fn find_purchase_price(
+        &self,
+        id: PurchasePriceId,
+    ) -> Result<Option<PurchasePrice>, sqlx::Error> {
+        let row: Option<PriceRow> = sqlx::query_as(select_prices!("WHERE id = ?"))
+            .bind(id.to_string())
+            .fetch_optional(self.pool())
+            .await?;
+        row.map(price_of).transpose()
+    }
 }
 
 /// One statement whatever the number of offers and of their prices.

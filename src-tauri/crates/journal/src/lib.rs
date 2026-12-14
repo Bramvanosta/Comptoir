@@ -14,12 +14,13 @@ pub mod testing;
 pub use application::deletion_reading::DeletionReading;
 pub use application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
-    ValueAsked, WritesAsked,
+    UndoOfAWrite, ValueAsked, WritesAsked,
 };
 pub use application::list_changes::{
     CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, ListedEntry,
-    list_actors, list_changes,
+    list_actors, list_changes, read_listed_write,
 };
+pub use application::undone_writes::{UndoneWrites, read_undone_writes};
 pub use application::write_reading::WriteReading;
 pub use application::write_to_undo_reading::{WriteToUndoReading, unless_it_wrote_nothing};
 pub use application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};

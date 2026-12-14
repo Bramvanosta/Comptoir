@@ -43,6 +43,12 @@ pub trait PurchasePriceReading {
         &self,
         offer_id: OfferId,
     ) -> impl Future<Output = Result<Vec<PurchasePrice>, Self::Error>>;
+
+    /// The price that has the identifier, as it is now; nothing when no price has it.
+    fn find_purchase_price(
+        &self,
+        id: PurchasePriceId,
+    ) -> impl Future<Output = Result<Option<PurchasePrice>, Self::Error>>;
 }
 
 /// Every purchase price as a use case reads them outside any write unit, for the supplier report:

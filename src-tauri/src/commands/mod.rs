@@ -45,6 +45,7 @@ mod step_costs;
 mod steps;
 mod supplier_report;
 mod suppliers;
+mod undo;
 mod unit_prices;
 mod updates;
 mod variants;
@@ -177,6 +178,7 @@ pub use suppliers::{
     change_supplier_inner, create_supplier_inner, delete_supplier_inner,
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
 };
+pub use undo::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
 pub use unit_prices::read_unit_price_of_article_inner;
 pub use updates::{
     checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
@@ -294,6 +296,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             categories::tauri_commands::move_category,
             journal::tauri_commands::list_changes,
             journal::tauri_commands::list_actors,
+            undo::tauri_commands::read_write_to_undo,
+            undo::tauri_commands::undo_write,
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,

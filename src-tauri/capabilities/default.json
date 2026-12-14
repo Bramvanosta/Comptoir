@@ -17,6 +17,8 @@
     "allow-change-supplier",
     "allow-delete-supplier",
     "allow-undo-deletion",
+    "allow-read-write-to-undo",
+    "allow-undo-write",
     "allow-list-offers-of-article",
     "allow-add-offer",
     "allow-choose-preferred-offer",

@@ -9,7 +9,7 @@ use chrono::DateTime;
 use comptoir_journal::{
     Actor, ActorKey, ActorWithItsWrites, ChangeAction, ChangeEntry, ChangeJournalReading,
     EntriesAsked, EntryNamingValues, FieldChange, JournalWrite, NamingField, ObjectChange,
-    RecordedEntry, Source, StationId, ValueAsked, WriteId, WritesAsked,
+    RecordedEntry, Source, StationId, UndoOfAWrite, ValueAsked, WriteId, WritesAsked,
 };
 use serde_json::{Value, json};
 
@@ -196,6 +196,18 @@ const ENTRY_ACTORS: &str = concat!(
     "ON older.recording_number = newer.recording_number - 1 ",
     "GROUP BY newer.actor_kind, station, newer.actor_name ",
     "ORDER BY max(newer.recording_number) DESC"
+);
+
+/// The writes that undo one of the writes of a JSON list of identifiers (`?1`), and those that
+/// undo one of them, at any depth, each once with the write it undoes (CPT-16.9). An undo names
+/// the write it undoes on each of its entries, which always hold their own write (migration 0030).
+const UNDOS_OF: &str = concat!(
+    "WITH RECURSIVE undo(write_id, undoes_write_id) AS (",
+    "SELECT write_id, undoes_write_id FROM change_entry ",
+    "WHERE undoes_write_id IN (SELECT asked.value FROM json_each(?1) AS asked) ",
+    "UNION SELECT entry.write_id, entry.undoes_write_id FROM change_entry AS entry ",
+    "JOIN undo ON entry.undoes_write_id = undo.write_id) ",
+    "SELECT write_id, undoes_write_id FROM undo"
 );
 
 /// Every entry of the journal, in the order of its recording, for the database of a test.
@@ -480,6 +492,29 @@ impl ChangeJournalReading for SqliteReadUnit {
             }
         }
         Ok(entries)
+    }
+
+    async fn undos_of(&self, writes: &[WriteId]) -> Result<Vec<UndoOfAWrite>, sqlx::Error> {
+        let asked: Vec<Value> = writes
+            .iter()
+            .map(|write| Value::from(write.to_string()))
+            .collect();
+        let rows: Vec<(String, String)> = sqlx::query_as(UNDOS_OF)
+            .bind(Value::Array(asked).to_string())
+            .fetch_all(self.pool())
+            .await?;
+        rows.into_iter()
+            .map(|(undo, undone)| {
+                let read = |column: &str, write: &str| {
+                    write_of(column, Some(write))?
+                        .ok_or_else(|| sqlx::Error::Decode("an undo names no write".into()))
+                };
+                Ok(UndoOfAWrite {
+                    undo: read("write_id", &undo)?,
+                    undone: read("undoes_write_id", &undone)?,
+                })
+            })
+            .collect()
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, sqlx::Error> {

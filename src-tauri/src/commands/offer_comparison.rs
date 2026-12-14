@@ -73,7 +73,7 @@ fn toned(shown: &str, tone: Tone) -> Toned {
 }
 
 /// The recipes counted: `6 recettes`, `aucune recette`.
-fn recipes_counted(count: usize) -> String {
+pub(super) fn recipes_counted(count: usize) -> String {
     if count == 0 {
         NO_RECIPE.to_string()
     } else {
@@ -165,7 +165,7 @@ fn shown_compared_offer(
 /// reaches the article, some at an equal cost): those sold by the piece first, then the bases,
 /// each in the order Profitability gives them, as the mockups `Article-comparer-offres` and
 /// `Article-hausse` list them.
-fn changed(costs: &CostsAtAnotherPrice) -> Vec<&RecipeAtAnotherPrice> {
+pub(super) fn changed(costs: &CostsAtAnotherPrice) -> Vec<&RecipeAtAnotherPrice> {
     let (mut pieces, bases): (Vec<_>, Vec<_>) = costs
         .recipes
         .iter()
@@ -535,7 +535,7 @@ fn unit_price_before(unit_price: &ArticleUnitPrice) -> Option<UnitPrice> {
 
 /// The detail of the line of a recipe a change of price changed: `par pièce`, or `au moins, par
 /// pièce` when its cost misses something.
-fn detail_of(recipe: &RecipeAtAnotherPrice) -> String {
+pub(super) fn detail_of(recipe: &RecipeAtAnotherPrice) -> String {
     let per = shown_by_reference_unit(recipe.after.per_unit.unit());
     if recipe.after.is_complete() {
         per

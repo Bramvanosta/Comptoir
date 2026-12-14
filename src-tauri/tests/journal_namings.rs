@@ -3,6 +3,11 @@
 //! merged in the order they were recorded, then listed (CPT-09.4 AC3; the AC3 cases of the route
 //! tests of the journal). Examples of a fictional pastry shop.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod undo_support;
+
 use std::sync::Arc;
 
 use chrono::DateTime;
@@ -975,4 +980,32 @@ fn cpt_15_11_names_an_offer_moved_by_the_article_it_went_to_and_the_one_it_left_
             vec![vec![butter_named.clone()], vec![butter_named]],
         ]
     );
+}
+
+/// CPT-16.9 AC2: the assistant's price of the butter undone by the person at the station, the
+/// journal names the undo by this station, of a price of Beurre doux 82 % at Laiterie exemple,
+/// the write it undoes given, and that write marked undone by it.
+#[tokio::test]
+async fn cpt_16_9_ac2_an_undo_is_named_as_the_change_it_undoes() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+    set.undone(write).await.expect("the write undone");
+
+    let changes = set.changes_as_json().await;
+
+    let (undo, undone) = (&changes[0], &changes[1]);
+    assert_eq!(undo["actor"]["nameShown"], "Ce poste");
+    assert_eq!(undo["said"], "purchasePrice");
+    assert_eq!(undo["action"], "deleted");
+    assert_eq!(undo["namesShown"]["article"], "Beurre doux 82 %");
+    assert_eq!(undo["namesShown"]["supplier"], "Laiterie exemple");
+    assert_eq!(undo["undoes"], write.to_string());
+    assert_eq!(undo["undoneBy"], serde_json::Value::Null);
+    // Its detail, by the core: the price it took away, as the change it undoes said it.
+    assert_eq!(
+        undo["detailShown"],
+        "Laiterie exemple\u{202F}: 9,70\u{A0}\u{20AC}, \u{E0} partir du 30 nov. 2026."
+    );
+    assert_eq!(undone["actor"]["nameShown"], undo_support::ASSISTANT);
+    assert_eq!(undone["undoneBy"], undo["write"]);
 }

@@ -40,6 +40,7 @@ use crate::commands::{
     remove_step_on_its_page_inner, save_assistant_key_inner, set_old_price_after_inner,
     start_photo_reading_inner,
 };
+use crate::commands::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
 use crate::commands::{
     add_fixed_charge_amount_inner, add_variant_inner, change_variant_inner, change_venue_inner,
     check_fixed_charge_amount_inner, choose_variant_for_article_inner,
@@ -451,6 +452,30 @@ routes! { shell;
     "list_actors" () => answer(match shell.journal.ports().await {
         Ok(ports) => list_actors_inner(&ports).await,
         Err(failure) => Err(failure),
+    });
+    "read_write_to_undo" (write) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+            let venue = shell.venue.ports().await;
+            let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+            let ports = UndoReadPorts {
+                journal,
+                costs,
+                unit: purchasing.unit,
+                actor: purchasing.actor,
+                labour,
+            };
+            read_write_to_undo_inner(&ports, write).await
+        }
+        Err(failure) => Err(failure),
+    });
+    "undo_write" (write) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let purchasing = shell.purchasing.ports().await;
+            undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await
+        }
+        Err(error) => Err(error),
     });
     "read_assistant_settings" () => answer(read_assistant_settings_inner(&shell.keys).await);
     "save_assistant_key" (key) => {

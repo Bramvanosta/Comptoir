@@ -14,7 +14,7 @@ use super::change_entry_builder::a_change_entry;
 use super::contract::{changes_of_every_kind, example_station, time};
 use crate::application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
-    ValueAsked, WritesAsked,
+    UndoOfAWrite, ValueAsked, WritesAsked,
 };
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
@@ -861,6 +861,68 @@ pub async fn gives_each_entry_as_it_was_recorded_every_actor_action_and_value<
     assert_eq!(read, recorded);
 }
 
+/// CPT-16.9: "gives the undos of the writes asked, and the undos of those undos, each once with
+/// the write it undoes, and no other undo".
+pub async fn gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth<
+    H: JournalReadingHarness,
+>() {
+    let write = |first: u128| WriteId::new(entry_id(first));
+    let of_a_write = |first: u128, last: u128, undoes: Option<u128>| -> Vec<ChangeEntry> {
+        (first..=last)
+            .map(|id| {
+                let built = a_change_entry()
+                    .with_id(entry_id(id))
+                    .in_write(write(first));
+                match undoes {
+                    Some(undone) => built.undoing(write(undone)),
+                    None => built,
+                }
+                .build()
+            })
+            .collect()
+    };
+    // A price added (0x5a1), undone in a write of two entries (0x5b1), that undo undone (0x5c1);
+    // another write (0x5d1) undone (0x5e1), not asked.
+    let harness = H::holding(
+        [
+            of_a_write(0x5a1, 0x5a1, None),
+            of_a_write(0x5b1, 0x5b2, Some(0x5a1)),
+            of_a_write(0x5c1, 0x5c1, Some(0x5b1)),
+            of_a_write(0x5d1, 0x5d1, None),
+            of_a_write(0x5e1, 0x5e1, Some(0x5d1)),
+        ]
+        .concat(),
+    )
+    .await;
+
+    let mut read = harness
+        .reading()
+        .undos_of(&[write(0x5a1)])
+        .await
+        .unwrap_or_else(|e| panic!("the undos: {e}"));
+    read.sort_by_key(|pair| pair.undo.uuid());
+    let nothing = harness
+        .reading()
+        .undos_of(&[write(0x5c1)])
+        .await
+        .unwrap_or_else(|e| panic!("the undos: {e}"));
+
+    assert_eq!(
+        read,
+        [
+            UndoOfAWrite {
+                undo: write(0x5b1),
+                undone: write(0x5a1),
+            },
+            UndoOfAWrite {
+                undo: write(0x5c1),
+                undone: write(0x5b1),
+            },
+        ]
+    );
+    assert_eq!(nothing, []);
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -905,6 +967,7 @@ macro_rules! journal_reading_contract {
             ac3_gives_the_value_a_field_had_at_an_entry_from_the_latest_entry_of_its_object_up_to_it_that_holds_one_a_value_before_for_a_deletion_in_the_order_asked,
             ac3_gives_the_value_of_the_object_of_its_kind_alone_and_the_value_before_of_an_object_whose_deletion_is_its_only_entry,
             gives_each_entry_as_it_was_recorded_every_actor_action_and_value,
+            gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth,
         );
     };
 }

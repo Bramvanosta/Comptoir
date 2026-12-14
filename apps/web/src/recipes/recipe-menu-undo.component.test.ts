@@ -293,7 +293,11 @@ test("CPT-07.12 AC2: an undo the core refuses leaves the component removed and s
   failCommand(page, {
     command: "undoDeletion",
     arguments: [{ kind: "component", id: BUTTER_LINE.id }],
-    refusal: { kind: "deletion_not_undone", message: MESSAGE, data: { reason: "gone" } },
+    refusal: {
+      kind: "deletion_not_undone",
+      message: MESSAGE,
+      data: { reason: "gone", said: "Ce dont il dépend a été supprimé depuis." },
+    },
   });
 
   await binOfLine(page, "Beurre doux").click();

@@ -23,6 +23,8 @@ const COMMANDS: &[&str] = &[
     "change_supplier",
     "delete_supplier",
     "undo_deletion",
+    "read_write_to_undo",
+    "undo_write",
     "list_offers_of_article",
     "add_offer",
     "choose_preferred_offer",

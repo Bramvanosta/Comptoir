@@ -809,6 +809,128 @@ pub fn detail_shown(
     })
 }
 
+/// The label of a field the detail says by its value alone, as the inspector of a write shows it
+/// beside its values (CPT-16.9).
+fn label_in_the_inspector(said: JournalSaid, field: &str) -> &'static str {
+    match (said, field) {
+        (JournalSaid::PurchasePrice, AMOUNT) => "Prix",
+        (JournalSaid::TargetHourlyRate, AMOUNT) => "Taux horaire cible",
+        (JournalSaid::KwhPrice, AMOUNT) => "Prix du kWh",
+        (_, AMOUNT) => "Montant",
+        (_, DATE) => "Date",
+        (_, PERIOD) => "P\u{E9}riode",
+        (_, "type") => "Type",
+        (_, "unit") => "Dosage",
+        (_, "quantity") => "Quantit\u{E9}",
+        (_, "text") => "Texte",
+        (_, "hoursPerWeek") => "Heures par semaine",
+        (_, "weeksPerYear") => "Semaines par an",
+        _ => "Valeur",
+    }
+}
+
+/// One side of a value of a field, written as the detail writes it for an object created (the
+/// value after) or deleted (the value before), the fields of the entry giving what goes with it.
+fn one_side(
+    said: &SaidField,
+    value: Option<&Value>,
+    before: bool,
+    fields: &[FieldChange],
+    object_names: &[ObjectName],
+) -> Option<String> {
+    let value = value.cloned();
+    let (one, action) = if before {
+        (
+            FieldChange::with_values(said.name, value, None),
+            ChangeAction::Deleted,
+        )
+    } else {
+        (
+            FieldChange::with_values(said.name, None, value),
+            ChangeAction::Created,
+        )
+    };
+    match said.shape {
+        Shape::ApplianceOfAStep => appliance_of_a_step_said(&one, fields, action, object_names),
+        Shape::ArticleOfAnEntry => {
+            let id = one.before().or(one.after())?.as_str()?;
+            Some(said_name(object_names.iter().find(|named| {
+                named.kind == ARTICLE_OBJECT_KIND && named.id.eq_ignore_ascii_case(id)
+            })))
+        }
+        _ => values_said(said, &one, action, fields),
+    }
+}
+
+/// Each field an entry changed, as the inspector of a write shows it (CPT-16.9): its label, and
+/// its value before and after, each written as the detail writes it; nothing before for an object
+/// created, nothing after for one deleted. The fields the detail says nothing of are left out, as
+/// it leaves them out.
+pub fn values_shown(
+    kind: &str,
+    action: ChangeAction,
+    fields: &[FieldChange],
+    object_names: &[ObjectName],
+) -> Vec<(String, Option<String>, Option<String>)> {
+    let Some(kind) = kind_of(kind) else {
+        return Vec::new();
+    };
+    kind.fields
+        .iter()
+        .filter(|said| said.name != YIELD_NOUN && said.name != PERIOD)
+        .filter_map(|said| {
+            let field = told(fields, said.name)?;
+            let label = said
+                .label
+                .unwrap_or_else(|| label_in_the_inspector(kind.said, said.name))
+                .to_string();
+            let side = |before: bool| {
+                let value = if before {
+                    field.before()
+                } else {
+                    field.after()
+                };
+                one_side(said, value, before, fields, object_names)
+            };
+            let before = (action != ChangeAction::Created)
+                .then(|| side(true))
+                .flatten();
+            let after = (action != ChangeAction::Deleted)
+                .then(|| side(false))
+                .flatten();
+            (before.is_some() || after.is_some()).then_some((label, before, after))
+        })
+        .collect()
+}
+
+/// The object of a change as a sentence names it, from its names as the journal says them: itself
+/// by its name, a component by what it is (`Crème citron`), a price, an offer, a variant, a step,
+/// an amount, a sale and its packaging by what they belong to (`Le prix de Beurre doux 82 % chez
+/// Laiterie exemple`), a dated value of a setting by its day (CPT-16.9).
+pub fn named_in_a_sentence(kind: &str, names: &JournalNamesShown) -> String {
+    match said_of(kind) {
+        JournalSaid::Component => names.component.clone(),
+        JournalSaid::PurchasePrice => {
+            format!("Le prix de {} chez {}", names.article, names.supplier)
+        }
+        JournalSaid::Offer => format!("L'offre de {} pour {}", names.supplier, names.article),
+        JournalSaid::Variant => format!("Une variante de {}", names.article),
+        JournalSaid::Step => format!("Une \u{E9}tape de {}", names.recipe),
+        JournalSaid::FixedChargeAmount => format!("Un montant de {}", names.charge),
+        JournalSaid::TargetHourlyRate => format!("Le taux horaire cible du {}", names.name),
+        JournalSaid::ProductionHours => {
+            format!("La saisie des heures de production du {}", names.name)
+        }
+        JournalSaid::KwhPrice => format!("Le prix du kWh du {}", names.name),
+        JournalSaid::Sale => format!("La vente de {} sur {}", names.product, names.channel),
+        JournalSaid::SalePackaging => {
+            format!("L'emballage de {} sur {}", names.product, names.channel)
+        }
+        JournalSaid::Other => "Un objet".to_string(),
+        _ => names.name.clone(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::others_shown;

@@ -2581,6 +2581,31 @@ async fn shell_of_the_example_data_on(folder: &Path) -> (Arc<Shell>, SocketAddr)
     (shell, address)
 }
 
+/// The shell on the database of `folder` opened as the application opens it, its venue made in
+/// Paris, holding the example data, today the set's day.
+async fn shell_of_the_example_data_on_a_venue(folder: &Path) -> (Arc<Shell>, SocketAddr) {
+    let OpenedData { database, station } = data_opened_in(folder, "Europe/Paris").await;
+    let set = comptoir_example_data::example_data();
+    comptoir_lib::example_data::load_example_data(&database, station, &set)
+        .await
+        .expect("the set loaded");
+    let shell = Arc::new(
+        Shell::new(database, station, Some(set.today))
+            .await
+            .expect("the shell"),
+    );
+    let web = folder.join("web");
+    std::fs::create_dir_all(&web).expect("the web folder");
+    std::fs::write(web.join("index.html"), PAGE).expect("the page");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port of the loopback");
+    let address = listener.local_addr().expect("its address");
+    let router = journeys::router(Arc::clone(&shell), &web, address);
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (shell, address)
+}
+
 /// Every write of the journal the query asks, page after page, as the raw command answers them.
 async fn every_write_asked(shell: &Shell, query: Value) -> Vec<JournalChange> {
     let ports = shell.journal.ports().await.expect("the journal");
@@ -2687,5 +2712,59 @@ async fn cpt_16_19_ac1_the_journal_searched_over_the_loopback_answers_as_its_ope
     assert_eq!(
         kinds,
         ["article", "offer", "purchase-price", "recipe-component"].into()
+    );
+}
+
+/// CPT-16.9 AC5: on the example data, a price added to Beurre doux 82 %, its write read to undo
+/// and undone over the loopback answer as their operations do, and the undo asked again is refused
+/// with the same kind, message and reason.
+#[tokio::test]
+async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_lib::commands::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let offer = comptoir_example_data::offer_id::BEURRE_LAITERIE.to_string();
+    let added = invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": offer, "addition": { "date": "2026-11-30", "amount": "9,70" } }),
+    )
+    .await;
+    assert_eq!(added.status, 200, "{}", added.body);
+    let write = every_write_asked(&shell, json!({})).await[0].write.clone();
+    let write_id = uuid::Uuid::parse_str(&write).expect("an identifier");
+
+    let read = invoke(address, "read_write_to_undo", &json!({ "write": write })).await;
+
+    let journal = shell.journal.ports().await.expect("the journal");
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+    let venue = shell.venue.ports().await;
+    let ports = UndoReadPorts {
+        journal,
+        costs: FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue),
+        unit: purchasing.unit,
+        actor: purchasing.actor,
+        labour: ShownOn::kept_in(folder.path()).labour,
+    };
+    let read_by_the_operation = read_write_to_undo_inner(&ports, write_id).await;
+    assert_eq!(read.status, 200, "{}", read.body);
+    assert_eq!(read.json(), as_json(read_by_the_operation));
+    assert_eq!(read.json()["recipesShown"], "6 recettes");
+
+    let undone = invoke(address, "undo_write", &json!({ "write": write })).await;
+    let again = invoke(address, "undo_write", &json!({ "write": write })).await;
+
+    assert_eq!(undone.status, 200, "{}", undone.body);
+    assert_eq!(undone.json(), Value::Null);
+    let refused =
+        undo_write_inner(&ports.journal, purchasing.unit, purchasing.actor, write_id).await;
+    assert_eq!(again.status, 422);
+    assert_eq!(again.json(), as_json(refused));
+    assert_eq!(again.json()["kind"], "write_not_undone");
+    assert_eq!(again.json()["data"]["reason"], "nothing_to_undo");
+    assert_eq!(
+        again.json()["data"]["said"],
+        "Ce changement est d\u{E9}j\u{E0} annul\u{E9}."
     );
 }

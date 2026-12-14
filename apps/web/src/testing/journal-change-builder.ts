@@ -74,6 +74,8 @@ class ShownChangeBuilder {
     said: "article",
     namesShown: { ...UNNAMED, name: "Citron vert", article: "Citron vert" },
     detailShown: "Ingrédient, se dose en grammes.",
+    undoes: null,
+    undoneBy: null,
   };
 
   withId(id: string): this {
@@ -105,6 +107,12 @@ class ShownChangeBuilder {
   /** What changed, written whole as the core writes it, `null` when nothing is said. */
   withDetail(detailShown: string | null): this {
     this.#change = { ...this.#change, detailShown };
+    return this;
+  }
+
+  /** The write this one undoes, when it is an undo. */
+  undoing(write: string): this {
+    this.#change = { ...this.#change, undoes: write };
     return this;
   }
 
