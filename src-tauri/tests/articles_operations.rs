@@ -1711,6 +1711,8 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
         "recipesFollowing": tart,
         "recipesHoldingBoth": tart,
         "holdingBothSaid": "La recette \u{AB}\u{202F}Tarte exemple\u{202F}\u{BB} contient les deux articles\u{202F}: elle gardera deux lignes de Beurre doux 82 %.",
+        "note": "Du m\u{EA}me type, Ingr\u{E9}dient. Ses offres et ses prix restent les siens.",
+        "footnote": "La recette \u{AB}\u{202F}Tarte exemple\u{202F}\u{BB} contient les deux articles\u{202F}: elle gardera deux lignes de Beurre doux 82 %. La fusion s'annule depuis Activit\u{E9}.",
     });
     assert_eq!(json_of(previewed.expect("the preview")), expected);
     assert_eq!(entries_previewed, entries_before);
@@ -1900,4 +1902,33 @@ async fn cpt_15_11_the_merge_previewed_says_the_cost_of_each_recipe_that_follows
         .filter(|line| line["value"].is_string())
         .count();
     assert_eq!(following, Some(costed));
+}
+
+/// CPT-15.13 AC4: the sheet of a merge says under the article kept that it is of the same type and
+/// keeps its offers and prices, and under what changes, no recipe holding both articles, what such
+/// a recipe keeps and that the merge is undone from Activité.
+#[tokio::test]
+async fn cpt_15_13_ac4_the_merge_previewed_says_its_note_and_without_a_recipe_holding_both_its_footnote()
+ {
+    use comptoir_example_data::article_id;
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    set.recipe_holding("Recette exemple", &[beurre_doux]).await;
+
+    let previewed = set
+        .merge_previewed(article_id::BEURRE, beurre_doux, None)
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    assert_eq!(
+        previewed["note"],
+        json!("Du m\u{EA}me type, Ingr\u{E9}dient. Ses offres et ses prix restent les siens.")
+    );
+    assert_eq!(previewed["holdingBothSaid"], Value::Null);
+    assert_eq!(
+        previewed["footnote"],
+        json!(
+            "Une recette qui contient les deux garde ses deux lignes. La fusion s'annule depuis Activit\u{E9}."
+        )
+    );
 }

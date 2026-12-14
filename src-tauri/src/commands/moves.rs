@@ -32,7 +32,7 @@ use super::articles::uses_of_an_article;
 use super::full_costs::costs_at_another_price;
 use super::offer_comparison::per_unit_shown;
 use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sentence};
-use super::supplier_report::{WITHOUT_A_PRICE, pack_priced};
+use super::supplier_report::{WITHOUT_A_PRICE, pack_priced, type_said};
 use crate::contract::{
     ChannelsNamed, ChannelsOfAField, ErrorDto, InvalidInput, Labour, Named, OfferMovedShown,
     OfferWithItsUnitPrice, PackNotConverting, RefusedField, ShownArticleMerge, ShownChange,
@@ -51,6 +51,12 @@ const PREFERRED_OFFER_ID: &str = "preferredOfferId";
 
 /// What the value of a recipe whose material misses no article once the offer moved says.
 const NOW_COSTED: &str = "a maintenant un co\u{FB}t";
+
+/// What a recipe that holds both articles keeps, said under what a merge changes when none does.
+const HOLDING_BOTH: &str = "Une recette qui contient les deux garde ses deux lignes.";
+
+/// Where a merge is undone, said under what it changes.
+const UNDONE_FROM_ACTIVITE: &str = "La fusion s'annule depuis Activit\u{E9}.";
 
 /// What the offers moved or the preferred offer say when there is none.
 const NONE: &str = "aucune";
@@ -603,6 +609,10 @@ fn merge_shown(
             listed_in_french(&holding_both)
         )),
     };
+    let footnote = format!(
+        "{} {UNDONE_FROM_ACTIVITE}",
+        holding_both_said.as_deref().unwrap_or(HOLDING_BOTH)
+    );
     ShownArticleMerge {
         kept_article_id: merge.kept.id().to_string(),
         merged_article_id: merge.merged.id().to_string(),
@@ -623,6 +633,11 @@ fn merge_shown(
             .map(recipe_named)
             .collect(),
         holding_both_said,
+        note: format!(
+            "Du m\u{EA}me type, {}. Ses offres et ses prix restent les siens.",
+            type_said(merge.kept.article_type())
+        ),
+        footnote,
     }
 }
 

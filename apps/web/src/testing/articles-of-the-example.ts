@@ -468,7 +468,7 @@ const BUTTER_ON_ITS_PAGE: ArticleOnItsPage = {
 };
 
 /** The butter's two offers, the plaque preferred, as the inspector reads them. */
-const OFFERS_OF_THE_BUTTER: ShownOffers = {
+export const OFFERS_OF_THE_BUTTER: ShownOffers = {
   offers: [
     {
       id: "30000000-0000-4000-8000-000000000001",
@@ -551,7 +551,7 @@ const OFFERS_OF_THE_BUTTER: ShownOffers = {
 };
 
 /** What uses the butter: its two offers and six recipes. */
-const USES_OF_THE_BUTTER: ArticleUses = {
+export const USES_OF_THE_BUTTER: ArticleUses = {
   uses: [
     {
       kind: "offer",

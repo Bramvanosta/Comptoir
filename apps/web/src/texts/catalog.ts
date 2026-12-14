@@ -1161,6 +1161,45 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       // Opens the comparison of the offers of an article with two offers or more (CPT-15.1).
       compareOffers: "Comparer les offres",
+      // The choice of an article in the sheets of a move and of a merge (CPT-15.13): its pop-up,
+      // and the popover of the articles with their search.
+      choice: {
+        none: "Choisis un article",
+        named: "{{label}} : {{chosen}}",
+        popover: "{{label}}, les articles",
+        search: "Chercher un article",
+        articles: "Articles",
+        chosen: "choisi",
+        found_zero: "Aucun article de ce nom.",
+        found_one: "1 article.",
+        found_other: "{{count}} articles.",
+      },
+      // The move of an offer to another article, from its menu "…", and its sheet, titled before
+      // the core previews the move as the core then titles it.
+      move: {
+        open: "Déplacer vers un autre article…",
+        title: "Déplacer l'offre de {{supplier}}",
+        text: "{{pack}}. Elle part avec son prix vers l'article que tu choisis.",
+        textWithoutAPrice: "{{pack}}, sans prix. Elle part vers l'article que tu choisis.",
+        to: "Vers l'article",
+        changes: "Ce qui change",
+        move: "Déplacer",
+        moving: "Déplacement en cours…",
+        moved: "L'offre {{offer}} est déplacée vers {{article}}.",
+      },
+      // The merge of the article into another, from its menu "…", its sheet, titled before the core
+      // previews the merge as the core then titles it, and the banner of the article merged.
+      merge: {
+        open: "Fusionner avec un autre article…",
+        title: "Fusionner {{name}}",
+        text: "{{name}} disparaît : ses recettes et ses offres passent à l'article que tu gardes.",
+        keep: "Garder",
+        preferredOffer: "Offre retenue",
+        changes: "Ce que la fusion change",
+        merge: "Fusionner",
+        merging: "Fusion en cours…",
+        merged: "Article fusionné dans {{kept}} : {{name}}.",
+      },
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
       newOffer: "Nouvelle offre",

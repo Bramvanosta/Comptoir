@@ -62,6 +62,20 @@ function priceCell(
 }
 
 /**
+ * What an article is, under its name: its type, then how many variants it has, or how many offers
+ * when it has more than one, `Ingrédient, 2 offres`.
+ */
+export function kindOfArticle(t: TFunction, article: ShownArticle): string {
+  const type = t(TYPE_SHOWN[article.type].label);
+  // An article with variants says how many it has, rather than its offers.
+  const counted =
+    article.variantsShown ?? (article.offerCount > 1 ? article.offersShown : undefined);
+  return counted === undefined
+    ? type
+    : t("purchasing.articles.typeAndOffers", { type, offers: counted });
+}
+
+/**
  * The articles in Prune A's `Table`, those without a price first as the core orders them: each with
  * its icon, its name, its type and how many variants it has, or how many offers when it has more
  * than one, its preferred
@@ -82,14 +96,7 @@ export function ArticlesTable({
 }): ReactElement {
   const { t } = useTranslation();
   const rows = articles.map((article) => {
-    const type = t(TYPE_SHOWN[article.type].label);
-    // An article with variants says how many it has, rather than its offers.
-    const counted =
-      article.variantsShown ?? (article.offerCount > 1 ? article.offersShown : undefined);
-    const kind =
-      counted === undefined
-        ? type
-        : t("purchasing.articles.typeAndOffers", { type, offers: counted });
+    const kind = kindOfArticle(t, article);
     return {
       id: article.id,
       cells: [

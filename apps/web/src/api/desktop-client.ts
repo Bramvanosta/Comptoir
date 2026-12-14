@@ -49,6 +49,7 @@ import {
   type OfferAddition,
   type OfferChange,
   type OffersWithTheirUnitPrices,
+  type OfferWithItsUnitPrice,
   type OldPriceSetting,
   type PackagingChoice,
   type PackagingChosen,
@@ -74,9 +75,9 @@ import {
   type RecipeCostOnItsPage,
   type RecipeCreatedFromDraft,
   type RecipeCreation,
+  type RecipeOnItsPage,
   type RecipeTiles,
   type RecipeTilesFilter,
-  type RecipeOnItsPage,
   type RecipeUses,
   type SaleCreation,
   type ScreenAction,
@@ -84,6 +85,7 @@ import {
   type SellingPriceChange,
   type ShownAppliance,
   type ShownApplianceEnergy,
+  type ShownArticleMerge,
   type ShownArticles,
   type ShownChannel,
   type ShownChannels,
@@ -93,10 +95,11 @@ import {
   type ShownJournalPage,
   type ShownKwhPrice,
   type ShownMargin,
-  type ShownOffers,
-  type ShownPurchasePrices,
   type ShownOfferComparison,
+  type ShownOfferMove,
+  type ShownOffers,
   type ShownPriceChange,
+  type ShownPurchasePrices,
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownSale,
@@ -438,6 +441,40 @@ export const desktopApi = {
    */
   readLastPriceChangeOfArticle: (articleId: string): Promise<ShownPriceChange | null> =>
     answered(() => commands.readLastPriceChangeOfArticle(articleId)),
+  /**
+   * What moving an offer to an article, and to its variant when one is given, would change, every
+   * name, price and sentence written by the core, nothing written (CPT-15.11).
+   */
+  previewOfferMove: (
+    offerId: string,
+    articleId: string,
+    variantId: string | null,
+  ): Promise<ShownOfferMove> =>
+    answered(() => commands.previewOfferMove(offerId, articleId, variantId)),
+  /** Moves an offer to an article, and to its variant when one is given, its prices with it. */
+  moveOffer: (
+    offerId: string,
+    articleId: string,
+    variantId: string | null,
+  ): Promise<OfferWithItsUnitPrice> =>
+    answered(() => commands.moveOffer(offerId, articleId, variantId)),
+  /**
+   * What merging an article into the one kept would change, the preferred offer chosen or the
+   * core's (`null`), every name, cost and sentence written by the core, nothing written.
+   */
+  previewArticleMerge: (
+    keptArticleId: string,
+    mergedArticleId: string,
+    preferredOfferId: string | null,
+  ): Promise<ShownArticleMerge> =>
+    answered(() => commands.previewArticleMerge(keptArticleId, mergedArticleId, preferredOfferId)),
+  /** Merges an article into the one kept, which the change journal undoes as one write. */
+  mergeArticles: (
+    keptArticleId: string,
+    mergedArticleId: string,
+    preferredOfferId: string | null,
+  ): Promise<ShownArticleMerge> =>
+    answered(() => commands.mergeArticles(keptArticleId, mergedArticleId, preferredOfferId)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),

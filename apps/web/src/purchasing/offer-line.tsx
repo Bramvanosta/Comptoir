@@ -18,13 +18,13 @@ import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import type { Offer } from "./article-page.ts";
-import { isOld } from "./old-prices.ts";
 import { OfferTags, tagsOf } from "./offer-details.tsx";
 import { OfferEditForm } from "./offer-edit-form.tsx";
+import { isOld } from "./old-prices.ts";
 import { REASONS } from "./unit-price-reasons.ts";
 
 /** The entries of the menu "…" of an offer. */
-const Action = { Edit: "edit", Open: "open", Delete: "delete" } as const;
+const Action = { Edit: "edit", Open: "open", Move: "move", Delete: "delete" } as const;
 
 /** The pack and its current price, `Seau de 3 kg à 52,62 €`, or the pack alone without a price. */
 function packOf(t: TFunction, offer: Offer): string {
@@ -66,6 +66,8 @@ export type OfferLineProps = {
   readonly isChoosing: boolean;
   readonly onChoose: () => void;
   readonly onDelete: () => void;
+  /** Opens the sheet that moves the offer to another article. */
+  readonly onMove: () => void;
   /** The offer was changed: the offers are read again. */
   readonly onChanged: () => void;
   /** The page of its product did not open: why, said under the offers. */
@@ -77,12 +79,14 @@ export type OfferLineProps = {
 /**
  * An offer as a card of Prune A's `List` (mockup Offre-menu): on the line of its name, the pill
  * "Retenue" for the preferred offer, selected, and for the preferred offer of a variant, or the
- * button that makes another the preferred one, of its variant for an article with variants, then its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card,
- * "Ouvrir la page du produit" when it has a link, and "Supprimer l'offre", behind the banner that
- * brings it back. Below, on the whole width of the card: its pack and its current price, its unit
- * price on the right, or why it has none; the day of its price when it grew old (mockup
- * Prix-ancien-article); its difference to the preferred offer; its brand, range
- * and label as tags, then the link to the page of its product; its note in an inset.
+ * button that makes another the preferred one, of its variant for an article with variants, then
+ * its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card, "Ouvrir la
+ * page du produit" when it has a link, "Déplacer vers un autre article…" for an offer that is not
+ * the preferred one, which opens its sheet (CPT-15.13), and "Supprimer l'offre", behind the banner
+ * that brings it back. Below, on the whole width of the card: its pack and its current price, its
+ * unit price on the right, or why it has none; the day of its price when it grew old (mockup
+ * Prix-ancien-article); its difference to the preferred offer; its brand, range and label as tags,
+ * then the link to the page of its product; its note in an inset.
  */
 export function OfferLine({
   offer,
@@ -90,6 +94,7 @@ export function OfferLine({
   isChoosing,
   onChoose,
   onDelete,
+  onMove,
   onChanged,
   onNotOpened,
   ref,
@@ -120,7 +125,16 @@ export function OfferLine({
     ...(details.link === null
       ? []
       : [{ value: Action.Open, label: t("purchasing.article.openProductPage") }]),
-    { value: Action.Delete, label: t("purchasing.article.deleteOffer"), tone: MenuItemTone.Danger },
+    // The preferred offer stays on its article, which the core refuses to move while it has others.
+    ...(offer.isPreferred || offer.isPreferredInVariant
+      ? []
+      : [{ value: Action.Move, label: t("purchasing.article.move.open"), isSeparated: true }]),
+    {
+      value: Action.Delete,
+      label: t("purchasing.article.deleteOffer"),
+      tone: MenuItemTone.Danger,
+      isSeparated: true,
+    },
   ];
   const openThePage = async (): Promise<void> => {
     const opened = await sent(() => answerOrError(desktopApi.openProductPage(offer.id)));
@@ -164,6 +178,8 @@ export function OfferLine({
               setIsEditing(true);
             } else if (value === Action.Open) {
               void openThePage();
+            } else if (value === Action.Move) {
+              onMove();
             } else {
               onDelete();
             }

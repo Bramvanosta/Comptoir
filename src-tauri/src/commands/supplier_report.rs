@@ -201,7 +201,7 @@ fn reaching(recipes: &[RecipeToCost], article: &purchasing::Article) -> Vec<Reci
 }
 
 /// The type of an article as its line says it.
-fn type_said(article_type: ArticleType) -> &'static str {
+pub(super) fn type_said(article_type: ArticleType) -> &'static str {
     match article_type {
         ArticleType::Ingredient => "Ingr\u{E9}dient",
         ArticleType::Packaging => "Emballage",

@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useLocation, useNavigate, useSearchParams } from "react-router";
-import type { DeletionToUndo } from "../api/bindings.ts";
+import type { DeletionToUndo, ShownArticle } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
@@ -12,8 +12,9 @@ import { ArticleParameter, Path } from "../routes/paths.ts";
 import type { Article, Offer, Variant } from "./article-page.ts";
 import { NewVariant, VariantAddition, VariantHead } from "./article-variants.tsx";
 import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
-import { useOldPriceDays } from "./old-prices.ts";
 import { OfferLine } from "./offer-line.tsx";
+import { OfferMoveSheet } from "./offer-move-sheet.tsx";
+import { useOldPriceDays } from "./old-prices.ts";
 
 export type ArticleOffersProps = {
   readonly article: Article;
@@ -135,6 +136,8 @@ export function ArticleOffers({
   const headingId = useId();
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [choosing, setChoosing] = useState<string | undefined>(undefined);
+  // The offer whose sheet "Déplacer l'offre de …" is open.
+  const [moving, setMoving] = useState<Offer | undefined>(undefined);
   const oldAfter = useOldPriceDays();
   const [parameters, setParameters] = useSearchParams();
   // Where the form of a new offer is open: among the offers, in the variant of its identifier;
@@ -353,6 +356,24 @@ export function ArticleOffers({
     heading.current?.focus();
   }
 
+  /**
+   * Reads the offers again once one went to another article, and says so, the focus on the
+   * heading of the offers, which no longer hold it.
+   */
+  async function moved(offer: Offer, to: ShownArticle): Promise<void> {
+    setRefusal(undefined);
+    const readAgain = await onChanged();
+    heading.current?.focus();
+    if (readAgain === undefined) {
+      return;
+    }
+    const named = t("purchasing.articles.offer", {
+      supplier: offer.supplier.name,
+      pack: offer.pack,
+    });
+    onSaid(t("purchasing.article.move.moved", { offer: named, article: to.name }));
+  }
+
   const shown = offers.filter(({ id }) => !isHidden(id));
   const variantsShown = variants.filter(({ id }) => !isHidden(id));
   // "Comparer les offres" as the core rules it, unless the deletion of an offer is under way: the
@@ -369,6 +390,7 @@ export function ArticleOffers({
       isChoosing={choosing === offer.id}
       onChoose={() => choose(offer)}
       onDelete={() => remove(offer)}
+      onMove={() => setMoving(offer)}
       onChanged={() => {
         void changed(offer);
       }}
@@ -390,12 +412,25 @@ export function ArticleOffers({
       onCancel={cancelTheAddition}
     />
   );
-  const refused =
-    refusal === undefined ? null : (
-      <p className="article-page-refusal" role="alert">
-        {refusal}
-      </p>
-    );
+  const refused = (
+    <>
+      {refusal === undefined ? null : (
+        <p className="article-page-refusal" role="alert">
+          {refusal}
+        </p>
+      )}
+      <OfferMoveSheet
+        article={article}
+        offer={moving}
+        onMoved={(to) => {
+          if (moving !== undefined) {
+            void moved(moving, to);
+          }
+        }}
+        onClose={() => setMoving(undefined)}
+      />
+    </>
+  );
 
   if (variants.length > 0) {
     return (
