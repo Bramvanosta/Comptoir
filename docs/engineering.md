@@ -174,8 +174,8 @@ row of the table `request` (migration 0032, its indexes of the journal in 0033):
 adapter reads back field by field (`asked`), what it is about three JSON lists, its state with the
 time and the write of its decision, and a `position` for the order of those kept at one time;
 triggers refuse that a decided request changes, so it never waits again, that what a request asks
-changes, and that a request is replaced, while a deletion is left to the import, which replaces
-every row. `entries_after` reads, on the unit's connection and from the number of the check on,
+changes, that a request is removed, so none is kept again waiting, and that a request is replaced;
+the import drops them and creates them again inside its unit, as it does those of the journal. `entries_after` reads, on the unit's connection and from the number of the check on,
 the entries of the request's identifiers whatever their kinds (index `change_entry_by_object_id`),
 those of each kind of `OwnedBy` that name one of its objects or named identifiers (index
 `change_entry_by_kind`), and those of every write an undo joins to theirs, whichever way and in

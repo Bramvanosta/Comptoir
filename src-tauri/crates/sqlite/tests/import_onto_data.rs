@@ -1,7 +1,8 @@
 //! The import of an export onto a station that has data, on real SQLite files: the station holds
 //! the export's data under its own identifier, the entries with the stations that wrote them, and a
 //! copy of the database as it was is kept beside it, read back with what it held (AC2); an import
-//! failing after the deletions began leaves the data and the journal's triggers as they were
+//! failing after the deletions began leaves the data and the triggers of the journal and of the
+//! requests as they were
 //! (AC3), the failure injected by a trigger of the example that refuses an article, which only the
 //! insertions after every deletion meet.
 
@@ -295,11 +296,12 @@ async fn schema_differences(database: &Path, file: &Path) -> Vec<(String, String
     found
 }
 
-/// The triggers of the journal, by name, with their definitions.
-async fn journal_triggers(station: &TestDatabase) -> Vec<(String, String)> {
+/// The triggers of the tables kept for good, the journal and the requests, by name, with their
+/// definitions.
+async fn kept_triggers(station: &TestDatabase) -> Vec<(String, String)> {
     sqlx::query_as(
         "SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' \
-         AND tbl_name = 'change_entry' ORDER BY name",
+         AND tbl_name IN ('change_entry', 'request') ORDER BY name",
     )
     .fetch_all(station.pool())
     .await
@@ -340,8 +342,8 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
     let station = a_station_with_data().await;
     let elsewhere = TempDir::new().expect("a folder");
     let before = snapshot(station.database(), elsewhere.path()).await;
-    let triggers_before = journal_triggers(&station).await;
-    assert_eq!(triggers_before.len(), 3);
+    let triggers_before = kept_triggers(&station).await;
+    assert_eq!(triggers_before.len(), 7);
     // A process that shares the database, as the MCP server does, opened before the import.
     let shared = Database::open_current(station.folder(), &MIGRATIONS)
         .await
@@ -395,7 +397,7 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
         stations_of_the_entries(station.pool()).await,
         [exported.clone(), other, exported]
     );
-    assert_eq!(journal_triggers(&station).await, triggers_before);
+    assert_eq!(kept_triggers(&station).await, triggers_before);
     assert_the_journal_refuses_its_changes(&station).await;
     assert_eq!(read_before, ["Sucre exemple"]);
     let read_after: Vec<String> = sqlx::query_scalar(names)
@@ -475,7 +477,7 @@ async fn ac3_an_import_failing_after_the_deletions_leaves_the_data_and_the_trigg
     .expect("the trigger of the example");
     let elsewhere = TempDir::new().expect("a folder");
     let before = snapshot(station.database(), elsewhere.path()).await;
-    let triggers_before = journal_triggers(&station).await;
+    let triggers_before = kept_triggers(&station).await;
 
     let answer = replacing(&station, &export.file).await;
 
@@ -494,7 +496,7 @@ async fn ac3_an_import_failing_after_the_deletions_leaves_the_data_and_the_trigg
         schema_differences(station.database().path(), &before).await,
         Vec::new()
     );
-    assert_eq!(journal_triggers(&station).await, triggers_before);
+    assert_eq!(kept_triggers(&station).await, triggers_before);
     assert_the_journal_refuses_its_changes(&station).await;
 }
 
@@ -622,11 +624,9 @@ async fn a_station_with_data_that_never_made_its_identifier_is_refused() {
     assert_eq!(station.database().kept_station().await.expect("read"), None);
 }
 
-/// The import drops and creates again the triggers of the journal alone: a migration that adds a
-/// trigger on another table fails here, so that the import is taught it, rather than every import.
-/// The triggers of the requests refuse a change of a row and a row that would replace another,
-/// never a deletion nor an insertion into an empty table, which are all an import writes there
-/// (`a_station_with_decided_requests_takes_those_of_the_export`).
+/// The import drops and creates again the triggers of the tables kept for good, the journal and the
+/// requests, alone: a migration that adds a trigger on another table fails here, so that the
+/// import is taught it, rather than every import.
 #[tokio::test]
 async fn every_trigger_the_migrations_create_is_one_of_the_journal_or_of_the_requests() {
     let database = TestDatabase::new().await;
@@ -645,6 +645,7 @@ async fn every_trigger_the_migrations_create_is_one_of_the_journal_or_of_the_req
             on("change_entry", "change_entry_never_replaced"),
             on("request", "request_asked_never_changed"),
             on("request", "request_decided_never_changed"),
+            on("request", "request_never_removed"),
             on("request", "request_never_replaced"),
         ]
     );
@@ -665,8 +666,9 @@ async fn a_request_kept(unit: &SqliteWriteUnit, request: &Request) {
 }
 
 /// CPT-16.10: a station holding a request accepted and a request refused, which the table never
-/// lets change, takes those of the export, one waiting and one accepted, in their states: the
-/// import deletes the station's and inserts the file's, which its triggers refuse neither.
+/// lets change nor remove past the application, takes those of the export, one waiting and one
+/// accepted, in their states: the import drops the triggers of the requests, deletes the station's
+/// and inserts the file's, and creates the triggers again, which still refuse a removal after it.
 #[tokio::test]
 async fn a_station_with_decided_requests_takes_those_of_the_export() {
     let exported = the_exported_station().await;
@@ -707,6 +709,14 @@ async fn a_station_with_decided_requests_takes_those_of_the_export() {
         let request = a_request().with_id(a_request_id(number)).in_state(state);
         a_request_kept(&own, &request.build()).await;
     }
+    let removed = sqlx::query("DELETE FROM request")
+        .execute(station.pool())
+        .await
+        .expect_err("a removal past the application");
+    assert!(
+        removed.to_string().contains("A request is never removed."),
+        "{removed}"
+    );
 
     let answer = replacing(&station, &file).await;
 
@@ -724,6 +734,14 @@ async fn a_station_with_decided_requests_takes_those_of_the_export() {
     assert_eq!(
         own.waiting_requests().await.expect("the requests"),
         [waiting]
+    );
+    let removed = sqlx::query("DELETE FROM request")
+        .execute(station.pool())
+        .await
+        .expect_err("a removal after the import");
+    assert!(
+        removed.to_string().contains("A request is never removed."),
+        "{removed}"
     );
 }
 

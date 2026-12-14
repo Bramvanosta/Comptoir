@@ -150,8 +150,8 @@ fn refused_with(
 }
 
 /// AC2: a request accepted, set back to waiting past the application, is refused by the table, as
-/// is any other change of it; so is a change of what a waiting request asks, and a request that
-/// would replace another. The request reads as it was.
+/// is any other change of it, its removal, so that it is never kept again waiting, and a request
+/// that would replace it. The request reads as it was.
 #[tokio::test]
 async fn ac2_a_request_decided_set_back_to_waiting_past_the_application_is_refused_by_the_table() {
     let (harness, request) = a_deletion_asked().await;
@@ -180,6 +180,10 @@ async fn ac2_a_request_decided_set_back_to_waiting_past_the_application_is_refus
     .bind(&id)
     .execute(pool)
     .await;
+    let removed = sqlx::query("DELETE FROM request WHERE id = ?")
+        .bind(&id)
+        .execute(pool)
+        .await;
 
     assert_eq!(
         refused_with(back, "a request set back to waiting"),
@@ -192,6 +196,10 @@ async fn ac2_a_request_decided_set_back_to_waiting_past_the_application_is_refus
     assert_eq!(
         refused_with(replaced, "a request replaced"),
         "A request is never replaced."
+    );
+    assert_eq!(
+        refused_with(removed, "a request removed"),
+        "A request is never removed."
     );
     let read = harness
         .unit

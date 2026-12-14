@@ -23,10 +23,12 @@
 -- `VACUUM` may renumber the rowids of a table without an `INTEGER PRIMARY KEY`.
 --
 -- Its state is waiting, accepted at a time with the write its operation made (`decided_in`), or
--- refused at a time. A request is decided once: the triggers refuse that a request accepted or
--- refused is changed, so it never waits again, that what a waiting request asks is changed, and
--- that a request is replaced (`INSERT OR REPLACE`, which SQLite runs as a deletion the update's
--- trigger never sees). A deletion is left to the import, which replaces every row of the data.
+-- refused at a time. A request is decided once and never removed: the triggers refuse that a
+-- request accepted or refused is changed, so it never waits again, that what a waiting request asks
+-- is changed, that a request is removed, so that none is removed and kept again waiting, and that
+-- a request is replaced (`INSERT OR REPLACE`, which SQLite runs as a deletion without the trigger
+-- of a deletion). The import onto a station with data drops them and creates them again inside its
+-- unit, as it does those of the journal, since it replaces every row of the data.
 CREATE TABLE request (
   id TEXT PRIMARY KEY NOT NULL,
   position INTEGER NOT NULL CONSTRAINT request_position_unique UNIQUE,
@@ -108,6 +110,12 @@ BEFORE UPDATE OF id, position, asked_by, station_id, asked_at, asked_in, asked_a
   objects, named, referenced ON request
 BEGIN
   SELECT RAISE(ABORT, 'What a request asks is never changed.');
+END;
+
+CREATE TRIGGER request_never_removed
+BEFORE DELETE ON request
+BEGIN
+  SELECT RAISE(ABORT, 'A request is never removed.');
 END;
 
 CREATE TRIGGER request_never_replaced
