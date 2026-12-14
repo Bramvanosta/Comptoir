@@ -170,7 +170,7 @@ the request waits), `RequestReading` (outside a unit, the waiting ones latest fi
 `LaterEntriesReading` (inside a unit, the last recording number and the entries recorded after
 one), with the contract suite `requests_contract!`, run in memory by `tests/requests_in_memory.rs`
 and on SQLite by `comptoir-sqlite`'s `tests/requests.rs` (CPT-16.10). On SQLite a request is a
-row of the table `request` (migration 0032): what it asks is a word (`asks`) and a JSON object the
+row of the table `request` (migration 0032, its indexes of the journal in 0033): what it asks is a word (`asks`) and a JSON object the
 adapter reads back field by field (`asked`), what it is about three JSON lists, its state with the
 time and the write of its decision, and a `position` for the order of those kept at one time;
 triggers refuse that a decided request changes, so it never waits again, that what a request asks
