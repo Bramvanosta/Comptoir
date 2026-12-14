@@ -4,7 +4,8 @@
 //! unit of reads that span several stores, which reads the change journal too; the stores of
 //! Purchasing, Recipes and Profitability (the venue, the fixed charges, the settings of the work,
 //! the appliances, the price of the kWh, the channels and the sales on them with their packaging);
-//! the ledger of the readings by AI; the export of the data to a file, and its import.
+//! the ledger of the readings by AI; the requests to validate; the export of the data to a file,
+//! and its import.
 //!
 //! The database runs in WAL mode with foreign keys on and `synchronous` at `FULL`: in WAL mode the
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
@@ -33,6 +34,7 @@ mod purchasing;
 mod read_unit;
 mod readings;
 mod recipes;
+mod requests;
 mod rows;
 mod sales;
 mod station;

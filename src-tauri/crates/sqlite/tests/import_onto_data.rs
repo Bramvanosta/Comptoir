@@ -18,6 +18,8 @@ use comptoir_purchasing::testing::{a_supplier, an_article};
 use comptoir_purchasing::{ArticleRepository, SupplierRepository};
 use comptoir_recipes::RecipeRepository;
 use comptoir_recipes::testing::a_recipe;
+use comptoir_requests::testing::{a_request, a_request_id, a_write_id};
+use comptoir_requests::{Request, RequestReading, RequestRepository, RequestState};
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::{
     CheckedExport, DATABASE_FILE, Database, HeldCounts, ImportError, MIGRATIONS, Replaced,
@@ -622,8 +624,11 @@ async fn a_station_with_data_that_never_made_its_identifier_is_refused() {
 
 /// The import drops and creates again the triggers of the journal alone: a migration that adds a
 /// trigger on another table fails here, so that the import is taught it, rather than every import.
+/// The triggers of the requests refuse a change of a row and a row that would replace another,
+/// never a deletion nor an insertion into an empty table, which are all an import writes there
+/// (`a_station_with_decided_requests_takes_those_of_the_export`).
 #[tokio::test]
-async fn every_trigger_the_migrations_create_is_one_of_the_journal() {
+async fn every_trigger_the_migrations_create_is_one_of_the_journal_or_of_the_requests() {
     let database = TestDatabase::new().await;
     let tables: Vec<(String, String)> = sqlx::query_as(
         "SELECT name, tbl_name FROM sqlite_schema WHERE type = 'trigger' ORDER BY name",
@@ -631,14 +636,94 @@ async fn every_trigger_the_migrations_create_is_one_of_the_journal() {
     .fetch_all(database.pool())
     .await
     .expect("the triggers");
+    let on = |table: &str, name: &str| (name.to_string(), table.to_string());
     assert_eq!(
         tables,
         [
-            "change_entry_never_changed",
-            "change_entry_never_removed",
-            "change_entry_never_replaced",
+            on("change_entry", "change_entry_never_changed"),
+            on("change_entry", "change_entry_never_removed"),
+            on("change_entry", "change_entry_never_replaced"),
+            on("request", "request_asked_never_changed"),
+            on("request", "request_decided_never_changed"),
+            on("request", "request_never_replaced"),
         ]
-        .map(|name| (name.to_string(), "change_entry".to_string()))
+    );
+}
+
+/// Keeps a request in a unit of the station, journaled as asked.
+async fn a_request_kept(unit: &SqliteWriteUnit, request: &Request) {
+    unit.run(
+        &Actor::Person,
+        async |stores: &mut SqliteStores, entries: &mut Entries| {
+            entries.record(request.asked());
+            stores.add_request(request).await?;
+            Ok(Outcome::Commit(()))
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the unit: {e}"));
+}
+
+/// CPT-16.10: a station holding a request accepted and a request refused, which the table never
+/// lets change, takes those of the export, one waiting and one accepted, in their states: the
+/// import deletes the station's and inserts the file's, which its triggers refuse neither.
+#[tokio::test]
+async fn a_station_with_decided_requests_takes_those_of_the_export() {
+    let exported = the_exported_station().await;
+    let entries = TheseIds::new([example_id(0x2391), example_id(0x2392)]);
+    let here = unit_on(&exported, EXPORTED_STATION, Arc::new(entries));
+    let accepted = RequestState::Accepted {
+        at: time("2026-02-20T08:10:00Z"),
+        write: a_write_id(7),
+    };
+    let of_the_export = [
+        a_request().with_id(a_request_id(1)).build(),
+        a_request()
+            .with_id(a_request_id(2))
+            .in_state(accepted.clone())
+            .build(),
+    ];
+    for request in &of_the_export {
+        a_request_kept(&here, request).await;
+    }
+    let folder = TempDir::new().expect("a folder");
+    let file = folder.path().join("Comptoir 2026-02-21.comptoir");
+    exported
+        .database()
+        .export(
+            &file,
+            &FixedClock::at(time("2026-02-21T09:30:00Z")),
+            "1.2.3-exemple",
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the export: {e}"));
+    let station = a_station_with_data().await;
+    let entries = TheseIds::new([example_id(0x2393), example_id(0x2394)]);
+    let own = unit_on(&station, OWN_STATION, Arc::new(entries));
+    let refused = RequestState::Refused {
+        at: time("2026-02-20T08:20:00Z"),
+    };
+    for (number, state) in [(1, accepted), (3, refused)] {
+        let request = a_request().with_id(a_request_id(number)).in_state(state);
+        a_request_kept(&own, &request.build()).await;
+    }
+
+    let answer = replacing(&station, &file).await;
+
+    assert!(answer.is_ok(), "the import ended otherwise: {answer:?}");
+    let mut read = Vec::new();
+    for number in 1..=3 {
+        read.push(
+            own.find_request(a_request_id(number))
+                .await
+                .expect("a request"),
+        );
+    }
+    let [waiting, accepted] = of_the_export;
+    assert_eq!(read, [Some(waiting.clone()), Some(accepted), None]);
+    assert_eq!(
+        own.waiting_requests().await.expect("the requests"),
+        [waiting]
     );
 }
 

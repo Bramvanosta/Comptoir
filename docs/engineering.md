@@ -169,7 +169,18 @@ time). Its ports are `RequestRepository` (in a unit; `decide_request` keeps a de
 the request waits), `RequestReading` (outside a unit, the waiting ones latest first) and
 `LaterEntriesReading` (inside a unit, the last recording number and the entries recorded after
 one), with the contract suite `requests_contract!`, run in memory by `tests/requests_in_memory.rs`
-and to be run on SQLite by CPT-16.10. The operation a request asks runs through the port
+and on SQLite by `comptoir-sqlite`'s `tests/requests.rs` (CPT-16.10). On SQLite a request is a
+row of the table `request` (migration 0032): what it asks is a word (`asks`) and a JSON object the
+adapter reads back field by field (`asked`), what it is about three JSON lists, its state with the
+time and the write of its decision, and a `position` for the order of those kept at one time;
+triggers refuse that a decided request changes, so it never waits again, that what a request asks
+changes, and that a request is replaced, while a deletion is left to the import, which replaces
+every row. `entries_after` reads, on the unit's connection and from the number of the check on,
+the entries of the request's identifiers whatever their kinds (index `change_entry_by_object_id`),
+those of each kind of `OwnedBy` that name one of its objects or named identifiers (index
+`change_entry_by_kind`), and the undos of their writes and of those undos (index
+`change_entry_by_undone_write`): each a seek, never a scan of the journal, which a unit test of
+the adapter holds with `EXPLAIN QUERY PLAN`. The operation a request asks runs through the port
 `RequestedOperations`, inside the unit of the request, which the app crate is to compose from the
 use cases of the contexts (CPT-16.11). Asking (`ask_request`, an assistant only) runs the
 operation in a write unit that ends in `Undo`, so that a request is checked against exactly the

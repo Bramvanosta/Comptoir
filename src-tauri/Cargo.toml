@@ -28,6 +28,7 @@ comptoir-purchasing = { path = "crates/purchasing" }
 comptoir-recipes = { path = "crates/recipes" }
 comptoir-profitability = { path = "crates/profitability" }
 comptoir-assistant = { path = "crates/assistant" }
+comptoir-requests = { path = "crates/requests" }
 claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
@@ -295,6 +296,8 @@ comptoir-recipes = { workspace = true, features = ["test-support"] }
 comptoir-profitability = { workspace = true, features = ["test-support"] }
 # The key's store and its check in memory, for the operations of the assistant.
 comptoir-assistant = { workspace = true, features = ["test-support"] }
+# The builder of a request and its reading, for the requests carried by the export and the import.
+comptoir-requests = { workspace = true, features = ["test-support"] }
 # The example data set and its reference cases, read through the composed ports of the costs
 # (tests/costs_reference_cases.rs).
 comptoir-example-data = { path = "crates/example-data" }
