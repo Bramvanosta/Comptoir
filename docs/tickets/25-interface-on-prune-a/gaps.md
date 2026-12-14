@@ -1064,8 +1064,8 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-15.13-5
 - Ticket: CPT-15.13
-- Gap: The sheet of the merge is 580 points wide where the mockup draws it 600, and both sheets stand over the middle of the content, where the mockups draw them 436 points from the left of the window.
-- Followed: The widths of Prune A's `Sheet` the application has (`SheetWidth.Setting`, the nearest; the move's 560 is `SheetWidth.Sale`), and the place every sheet of the application takes.
+- Gap: Both sheets stand over the middle of the content, where the mockups draw them 436 points from the left of the window.
+- Followed: The place every sheet of the application takes. Their widths are the mockups': 560 for the move (`SheetWidth.Sale`), 600 for the merge (`SheetWidth.Consequences`, added for it at the review).
 - Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
 - Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
 
