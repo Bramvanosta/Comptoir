@@ -182,8 +182,15 @@ those of each kind of `OwnedBy` that name one of its objects or named identifier
 turn, the undos of a write and the write an undo undoes, also about other objects (indexes
 `change_entry_by_undone_write` and `change_entry_by_write`): each a seek, never a scan of the journal, which a unit test of
 the adapter holds with `EXPLAIN QUERY PLAN`. The operation a request asks runs through the port
-`RequestedOperations`, inside the unit of the request, which the app crate is to compose from the
-use cases of the contexts (CPT-16.11). Asking (`ask_request`, an assistant only) runs the
+`RequestedOperations`, inside the unit of the request, which the app crate composes from the use
+cases of the contexts (CPT-16.11, `src/commands/requested.rs`): `OperationsOfTheRequests` runs each
+operation through the use case of its context, the stores and the entries of the request's unit
+lent to it as a write unit of its own (`WithinTheUnit`), so that the operation and the request are
+one write and no context gains a second entry point; a refusal of the operation is the typed error
+its command answers, written by the same function as the command's (`article_not_deleted`,
+`merge_refused`, `draft_refused`, and the others). The kinds a deletion may ask are
+`DELETABLE_KINDS`; the prices of a supplier go through Purchasing's `add_purchase_prices`, a recipe
+written whole through the draft kept (`draft_created_in`). Asking (`ask_request`, an assistant only) runs the
 operation in a write unit that ends in `Undo`, so that a request is checked against exactly the
 rules of its operation, each context's refusal by its own rules, and refused at once with that
 refusal, nothing kept; otherwise a unit of its own keeps it waiting, journaled as a `request`
@@ -206,8 +213,26 @@ as `WriteToUndo::undoable` nets them (`changed_since`, `Request::changed_since`)
 operation refuses; a request decided already is refused `no_longer_waiting`, so two acceptances,
 or an acceptance and a refusal, decide it once. Refusing (`refuse_request`, the person only)
 writes its state and its entry alone. A unit reads what it keeps beside its entries from them:
-`Entries::time`, `station`, `write` and `made`. The undo of an acceptance's write is to leave the
-request accepted, its entry skipped (CPT-16.11).
+`Entries::time`, `station`, `write` and `made`. A request is decided, never undone (CPT-16.11,
+`src/undo.rs`): the undo of an acceptance's write undoes its operation and skips the entries of
+the request, which stays accepted; a write that holds a request alone, its asking or its refusal,
+is refused `not_undoable` (`UndoWriteOutcome::Request`), with a sentence of its own.
+
+The app crate's operations of the requests are in `src/commands/requests.rs` (CPT-16.11). Its
+commands are `list_requests` (the requests of the states asked, the waiting ones by default, the
+latest first, each with its sentences, `verbShown`, `objectShown` and `detailShown`, and the count
+`countShown`, "3 demandes à valider"), `accept_request` and `refuse_request`, for the person;
+`ask_request_inner`, which the tools of the connector call (CPT-16.3, CPT-16.12, CPT-15.14), has
+no command and no binding. `list_requests` asks as many statements whatever the number of
+requests (`tests/requests_read_statements.rs`): the writes of every asking in one read
+(`WriteReading::writes_of_the_ids`, `read_listed_writes`) named in one pass of
+`names_at_their_entries`, and the articles of every offer of prices in two. The sidebar counts the
+requests waiting beside Activité (`read_sidebar`, `activity.requestsShown`). The journal tells a
+change of a request by a verb the core writes (`ShownJournalChange.verbShown`, `null` for any other
+change) and the member `request` of `JournalSaid`; an asking is never a line of the day (a request
+waiting shows only under "À valider"), its decision says it: a refusal by its own line, "a refusé
+de supprimer", an acceptance by its operation, its detail opened by "Demandé par Assistant exemple
+à 15:40.", an example. The page leaves the askings out, so `addedShown` counts the lines it shows.
 
 Example data (CPT-05.5, CPT-05.8). One fictional set, the pastry shop of the mockups, lives in
 the crate `comptoir-example-data` (`src-tauri/crates/example-data/`), `example_data()`, as plain
@@ -380,7 +405,9 @@ the same unit, the latest first, each with its entry, before the entry of the of
 key of a price on its offer has no cascade. The commands are `list_purchase_prices_of_offer` (with
 `today`, which a screen takes its default date from, never from the clock of the window),
 `add_purchase_price`, `correct_purchase_price` and `remove_purchase_price`
-(`src/commands/purchase_prices.rs`); an unknown price is `unknown_purchase_price`. Journaled:
+(`src/commands/purchase_prices.rs`); `add_purchase_prices` (CPT-16.11), which no command calls but
+the prices of a request accepted, adds the prices of several offers of one supplier from one day in
+one unit, refused whole on the place of the price refused in the list (`price_of_the_list_refused`); an unknown price is `unknown_purchase_price`. Journaled:
 object kind `purchase-price`, fields `offerId`, `date`, `amount`.
 
 The unit price of an article is a pure function of the domain, `unit_price_of`
