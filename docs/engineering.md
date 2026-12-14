@@ -236,7 +236,8 @@ as many statements whatever the number of requests (`tests/requests_read_stateme
 writes of every asking in one read (`WriteReading::writes_of_the_ids`, `read_listed_writes`)
 named in one pass of `names_at_their_entries`, the articles of every offer of prices in two, and
 the figures of the lines of the requests waiting (CPT-16.17): the recipes with their components
-once, and the channels with their sales once. The sidebar counts the
+once, the channels with their sales once, and the articles once, which a recipe written whole
+does not create again. The sidebar counts the
 requests waiting beside Activité (`read_sidebar`, `activity.requestsShown`). The journal tells a
 change of a request by a verb the core writes (`ShownJournalChange.verbShown`, `null` for any other
 change) and the member `request` of `JournalSaid`; an asking is never a line of the day (a request

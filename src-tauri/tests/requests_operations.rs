@@ -1325,3 +1325,85 @@ async fn a_new_article_on_two_lines_is_counted_once() {
         listed.requests[0].detail_shown
     );
 }
+
+/// CPT-16.17: the line and the inspector of a recipe written whole count the articles its draft
+/// would create, by the draft's own key: two names that differ by an accent are two articles, and
+/// a name that an article created since bears is none.
+#[tokio::test]
+async fn the_line_and_the_inspector_count_the_articles_the_draft_would_create() {
+    let set = UndoOnSqlite::new().await;
+    let line = |name: &str| json!({ "content": { "kind": "new_ingredient", "name": name, "unit": "gram" }, "quantity": { "value": "100", "unit": "gram" } });
+    let recipe = json!({
+        "asks": "wholeRecipe",
+        "recipe": {
+            "name": "Compote exemple",
+            "yield": { "value": "1", "unit": "kilogram" },
+            "lines": [line("Cr\u{E8}me exemple"), line("Creme exemple"), line("Poire exemple")],
+            "steps": [{ "text": "Cuire.", "workingTime": "10" }],
+        },
+    });
+    let request = asked(&set, recipe).await.expect("asked");
+    let creation = json!({ "name": "Poire exemple", "type": "ingredient", "unit": "gram" });
+    create_article_inner(&set.purchasing.ports().await, arguments(creation))
+        .await
+        .expect("the article created since");
+
+    let shown = read(&set, &request).await;
+    let listed = listed(&set, json!({})).await;
+
+    assert_eq!(
+        section_of(&shown, "Composants")["meta"],
+        "3, dont 2 nouveaux articles"
+    );
+    assert!(
+        listed.requests[0]
+            .detail_shown
+            .starts_with("3 composants dont 2 nouveaux articles, 1 \u{E9}tape."),
+        "{}",
+        listed.requests[0].detail_shown
+    );
+}
+
+/// CPT-16.17: a request decided says none of the figures of today, even beside a request waiting
+/// on the same object, which says them: two deletions of a copy and two merges of an article, one
+/// of each refused.
+#[tokio::test]
+async fn a_line_decided_beside_one_waiting_on_the_same_object_says_no_figure() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let refused_deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let waiting_deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let refused_merge = asked(&set, merge_of(butter)).await.expect("asked");
+    let waiting_merge = asked(&set, merge_of(butter)).await.expect("asked");
+    refused(&set, &refused_deletion).await.expect("refused");
+    refused(&set, &refused_merge).await.expect("refused");
+
+    let listed = listed(&set, json!({ "states": ["waiting", "refused"] })).await;
+
+    let detail = |id: &str| {
+        listed
+            .requests
+            .iter()
+            .find(|line| line.id == id)
+            .expect("the line")
+            .detail_shown
+            .clone()
+    };
+    assert!(detail(&waiting_deletion).starts_with("1,2 kg par fourn\u{E9}e"));
+    assert!(
+        !detail(&refused_deletion).contains("par fourn\u{E9}e"),
+        "{}",
+        detail(&refused_deletion)
+    );
+    assert!(detail(&waiting_merge).starts_with("dans Beurre doux 82 %, 1 recette repoint\u{E9}e."));
+    assert!(
+        detail(&refused_merge).starts_with("dans Beurre doux 82 %. "),
+        "{}",
+        detail(&refused_merge)
+    );
+}

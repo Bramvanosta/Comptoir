@@ -167,6 +167,7 @@ where
     R::Error: Display,
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
     <J as ChangeJournalReading>::Error: Display,
+    P: comptoir_purchasing::ArticleReading<Error = E>,
     RR: RecipeReading<Error = E>,
     V: VenueReadings<E>,
     E: Display,
@@ -535,20 +536,8 @@ fn held_said(
             let counted = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
             let of = |field: &str| recipe.get(field).and_then(Value::as_array);
             let lines = of("lines").map_or(&[][..], Vec::as_slice);
-            // A new article on several lines is one article, as the draft makes it once.
-            let mut new: Vec<String> = Vec::new();
-            for line in lines {
-                if line.pointer("/content/kind").and_then(Value::as_str) != Some(NEW_INGREDIENT) {
-                    continue;
-                }
-                let name = line.pointer("/content/name").and_then(Value::as_str);
-                let folded = comptoir_kernel::folded_for_a_search(name.unwrap_or_default());
-                if !new.contains(&folded) {
-                    new.push(folded);
-                }
-            }
             let components = counted(lines.len());
-            let articles = counted(new.len());
+            let articles = counted(figures.new_articles(request).unwrap_or_default());
             let steps = counted(of("steps").map_or(0, Vec::len));
             let mut held = shown_count(components, "composant", "composants");
             if articles > 0 {
@@ -586,10 +575,6 @@ fn in_lower_case_first(name: &str) -> String {
         None => String::new(),
     }
 }
-
-/// The kind of a line of a recipe written whole that creates its article, as `DraftLineKept`
-/// writes it.
-const NEW_INGREDIENT: &str = "new_ingredient";
 
 /// How many names a list of names says before it counts the others.
 const NAMED_BEFORE_THE_OTHERS: usize = 3;

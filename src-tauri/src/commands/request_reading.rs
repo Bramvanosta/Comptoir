@@ -48,7 +48,9 @@ use super::journal_said::{counted_as, said_of};
 use super::moves::{ArticleMergeAsked, MergePreviewed, merge_previewed_with_its_costs};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use super::offers::shown_pack;
-use super::recipe_draft::{DraftCreationPorts, DraftRead, draft_read, with_its_first_letter};
+use super::recipe_draft::{
+    DraftCreationPorts, DraftRead, draft_read, key_of_a_new_article, with_its_first_letter,
+};
 use super::recipes::batch_shown;
 use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read};
 use super::requests::{ONLY_REFUSED, not_decided, request_said, told_of, when_said};
@@ -469,16 +471,68 @@ pub(super) fn taken_with(request: &Request) -> Vec<(String, usize)> {
 
 /// The figures the lines of the requests waiting say (`Activite-demandes`), read for every request
 /// listed at once: the batch of each recipe whose deletion is asked and the channels it is sold on,
-/// and the recipes that name each article a merge merges. A decided request says none: what it
-/// would change against today means nothing once it is decided.
+/// the recipes that name each article a merge merges, and the articles kept, which a recipe written
+/// whole does not create. A decided request says none: what it would change against today means
+/// nothing once it is decided.
 pub(super) struct FiguresOfTheLines {
     batches: HashMap<Uuid, String>,
     channels: HashMap<Uuid, Vec<String>>,
     /// The recipes one of whose components names each article a merge waiting merges, each once.
     recipes_naming: HashMap<Uuid, Vec<Uuid>>,
+    /// The names of the articles kept, as a draft folds them (`key_of_a_new_article`).
+    articles_kept: Vec<String>,
 }
 
+/// Whether a request waits: the figures of a line are those of a request waiting alone.
+fn is_waiting(request: &Request) -> bool {
+    request.state.kind() == RequestStateKind::Waiting
+}
+
+/// The names of the new articles of the lines of a recipe written whole, as the wire keeps them.
+pub(super) fn new_article_names(recipe: &serde_json::Value) -> Vec<&str> {
+    let lines = recipe
+        .get("lines")
+        .and_then(serde_json::Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    lines
+        .iter()
+        .filter(|line| {
+            line.pointer("/content/kind")
+                .and_then(serde_json::Value::as_str)
+                == Some(NEW_INGREDIENT)
+        })
+        .filter_map(|line| {
+            line.pointer("/content/name")
+                .and_then(serde_json::Value::as_str)
+        })
+        .collect()
+}
+
+/// The kind of a line of a recipe written whole that creates its article, as `DraftLineKept`
+/// writes it.
+const NEW_INGREDIENT: &str = "new_ingredient";
+
 impl FiguresOfTheLines {
+    /// How many articles a recipe written whole would create, as its draft makes them: each name
+    /// once by the draft's own key, and, for a request waiting, none whose name folds as an
+    /// article kept now, as the inspector counts them; none for another request.
+    pub(super) fn new_articles(&self, request: &Request) -> Option<usize> {
+        let Asked::WholeRecipe { recipe } = &request.asks else {
+            return None;
+        };
+        let mut new: Vec<String> = Vec::new();
+        for key in new_article_names(recipe)
+            .into_iter()
+            .filter_map(key_of_a_new_article)
+        {
+            if (is_waiting(request) && self.articles_kept.contains(&key)) || new.contains(&key) {
+                continue;
+            }
+            new.push(key);
+        }
+        Some(new.len())
+    }
+
     /// What the line of the deletion of a recipe says before the time it was asked: its batch and
     /// the channels it is sold on (`8 parts par fournée, vendue sur 2 canaux.`); none for another
     /// object, a recipe gone or a request decided.
@@ -486,7 +540,7 @@ impl FiguresOfTheLines {
         let Asked::Deletion { object } = &request.asks else {
             return None;
         };
-        if object.kind != RECIPE {
+        if object.kind != RECIPE || !is_waiting(request) {
             return None;
         }
         let id = Uuid::parse_str(&object.id).ok()?;
@@ -501,8 +555,9 @@ impl FiguresOfTheLines {
     }
 
     /// How many recipes a merge waiting repoints: those one of whose components names the article
-    /// merged now, each once, as its preview counts them (`recipes_following`), which the inspector
-    /// says; none for another request or one decided.
+    /// merged now, each once. The preview of the merge reads them on its side
+    /// (`recipes_following`), which the inspector says: two reads of the same recipes, which
+    /// agree. None for another request or one decided.
     pub(super) fn recipes_repointed(&self, request: &Request) -> Option<usize> {
         let Asked::Merge {
             merged_article_id, ..
@@ -510,18 +565,23 @@ impl FiguresOfTheLines {
         else {
             return None;
         };
+        if !is_waiting(request) {
+            return None;
+        }
         self.recipes_naming.get(merged_article_id).map(Vec::len)
     }
 }
 
 /// The figures of the lines of the requests waiting, in as many reads whatever their number: the
-/// recipes with their components once when a recipe's deletion or a merge waits, and the channels
-/// with their sales once when a recipe's deletion does.
+/// recipes with their components once when a recipe's deletion or a merge waits, the channels
+/// with their sales once when a recipe's deletion does, and the articles once when a recipe
+/// written whole with a new article does.
 pub(super) async fn figures_of_the_lines<P, R, I, A, V, E>(
     costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
     requests: &[&Request],
 ) -> Result<FiguresOfTheLines, ErrorDto>
 where
+    P: ArticleReading<Error = E>,
     R: RecipeReading<Error = E>,
     V: VenueReadings<E>,
     E: Display,
@@ -549,7 +609,19 @@ where
         batches: HashMap::new(),
         channels: HashMap::new(),
         recipes_naming: merged.iter().map(|id| (*id, Vec::new())).collect(),
+        articles_kept: Vec::new(),
     };
+    let creates_articles = waiting().any(|request| {
+        matches!(&request.asks, Asked::WholeRecipe { recipe } if !new_article_names(recipe).is_empty())
+    });
+    if creates_articles {
+        figures.articles_kept = list_articles(costs.costs.purchasing)
+            .await
+            .map_err(ErrorDto::database)?
+            .iter()
+            .map(|article| article.name().folded().to_string())
+            .collect();
+    }
     if deleted.is_empty() && merged.is_empty() {
         return Ok(figures);
     }
@@ -1118,7 +1190,8 @@ async fn category_of(
 
 /// What a merge changes, as its preview says it, and the cost of each recipe that follows the
 /// article kept before and after it (`Activite-demande-fusion`). The recipes repointed are those
-/// that name the article merged now, as the line of the request counts them.
+/// that name the article merged now, as the preview reads them; the line of the request reads
+/// them on its side, and the two agree.
 fn merge_sections(previewed: &MergePreviewed, kept: String) -> Vec<RequestSection> {
     let merge = &previewed.shown;
     let following: Vec<&str> = merge

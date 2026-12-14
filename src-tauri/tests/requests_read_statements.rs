@@ -2,7 +2,7 @@
 //! whatever the number of requests: the writes of their askings read at once and named in one
 //! pass, the articles of every offer of prices read at once, and the figures of their lines
 //! (CPT-16.17) read for every request at once, the recipes with their components and the channels
-//! with their sales. The statements are counted by `comptoir_sqlite::testing::statements`, this
+//! with their sales, and the articles kept, which a recipe written whole does not create. The statements are counted by `comptoir_sqlite::testing::statements`, this
 //! test alone in its binary. Examples of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
@@ -72,8 +72,17 @@ async fn merge_of_an_article(set: &UndoOnSqlite, name: &str) {
     .await;
 }
 
+/// A recipe written whole with a new article.
+fn recipe_of(name: &str) -> Value {
+    let new = json!({ "content": { "kind": "new_ingredient", "name": "Poire exemple", "unit": "gram" }, "quantity": { "value": "300", "unit": "gram" } });
+    json!({
+        "asks": "wholeRecipe",
+        "recipe": { "name": name, "yield": { "value": "1", "unit": "kilogram" }, "lines": [new], "steps": [] },
+    })
+}
+
 #[tokio::test]
-async fn the_requests_are_listed_in_as_many_statements_for_three_as_for_six() {
+async fn the_requests_are_listed_in_as_many_statements_for_four_as_for_eight() {
     let set = UndoOnSqlite::new().await;
     let listed = async || {
         let journal = set.journal.ports().await.expect("the journal");
@@ -93,14 +102,16 @@ async fn the_requests_are_listed_in_as_many_statements_for_three_as_for_six() {
     asked(&set, prices_of("2026-12-01")).await;
     deletion_of_a_copy(&set).await;
     merge_of_an_article(&set, "Beurre doux exemple").await;
+    asked(&set, recipe_of("Compote exemple")).await;
 
-    let (three, asked_for_three) = listed().await;
+    let (four, asked_for_four) = listed().await;
     asked(&set, prices_of("2026-11-28")).await;
     deletion_of_a_copy(&set).await;
     merge_of_an_article(&set, "Beurre demi-sel exemple").await;
-    let (six, asked_for_six) = listed().await;
+    asked(&set, recipe_of("Compote fine exemple")).await;
+    let (eight, asked_for_eight) = listed().await;
 
-    assert_eq!((three, six), (3, 6), "what was listed");
-    assert!(asked_for_three > 0, "the statements are counted");
-    assert_eq!(asked_for_six, asked_for_three, "the statements asked");
+    assert_eq!((four, eight), (4, 8), "what was listed");
+    assert!(asked_for_four > 0, "the statements are counted");
+    assert_eq!(asked_for_eight, asked_for_four, "the statements asked");
 }
