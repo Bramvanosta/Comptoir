@@ -30,8 +30,10 @@ use comptoir_lib::commands::{
     read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
+use comptoir_lib::commands::{
+    delete_appliance_inner, delete_channel_inner, list_channels_inner, read_channel_inner,
+};
 use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
-use comptoir_lib::commands::{list_channels_inner, read_channel_inner};
 use comptoir_lib::contract::{JournalChange, Labour};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -2767,4 +2769,74 @@ async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as
         again.json()["data"]["said"],
         "Ce changement est d\u{E9}j\u{E0} annul\u{E9}."
     );
+}
+
+/// CPT-16.20 AC5: the deletion of a channel and of an appliance asked over the loopback answers as
+/// its command does: Événement and the cooling cell deleted, `null`; Commande refused as
+/// `channel_sells` and Four ventilé as `appliance_in_use`, with the same message and data as the
+/// command, nothing written; and a channel and an appliance none has as unknown on `id`.
+#[tokio::test]
+async fn cpt_16_20_ac5_the_deletion_of_a_channel_and_of_an_appliance_over_the_loopback_answers_as_its_command_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let ports = shell.venue.ports().await;
+    let commande = comptoir_example_data::channel_id::COMMANDE;
+    let oven = comptoir_example_data::appliance_id::FOUR_VENTILE;
+    let none = uuid::Uuid::from_u128(9);
+
+    let deleted = [
+        invoke(
+            address,
+            "delete_channel",
+            &json!({ "id": comptoir_example_data::channel_id::EVENEMENT }),
+        )
+        .await,
+        invoke(
+            address,
+            "delete_appliance",
+            &json!({ "id": comptoir_example_data::appliance_id::CELLULE_DE_REFROIDISSEMENT }),
+        )
+        .await,
+    ];
+    let refused = [
+        (
+            invoke(address, "delete_channel", &json!({ "id": commande })).await,
+            as_json(delete_channel_inner(&ports, commande).await),
+        ),
+        (
+            invoke(address, "delete_appliance", &json!({ "id": oven })).await,
+            as_json(delete_appliance_inner(&ports, oven).await),
+        ),
+        (
+            invoke(address, "delete_channel", &json!({ "id": none })).await,
+            as_json(delete_channel_inner(&ports, none).await),
+        ),
+        (
+            invoke(address, "delete_appliance", &json!({ "id": none })).await,
+            as_json(delete_appliance_inner(&ports, none).await),
+        ),
+    ];
+
+    assert_eq!(
+        deleted.map(|answer| (answer.status, answer.json())),
+        [(200, Value::Null), (200, Value::Null)]
+    );
+    for (answer, operation) in &refused {
+        assert_eq!((answer.status, &answer.json()), (422, operation));
+    }
+    let kinds = refused.map(|(answer, _)| answer.json()["kind"].clone());
+    assert_eq!(
+        kinds,
+        [
+            json!("channel_sells"),
+            json!("appliance_in_use"),
+            json!("unknown_channel"),
+            json!("unknown_appliance"),
+        ]
+    );
+    let listed = as_json(list_channels_inner(&ports).await);
+    assert_eq!(listed["countShown"], json!("3 canaux de vente"));
+    let appliances = as_json(list_appliances_inner(&ports).await);
+    assert_eq!(appliances.as_array().map(Vec::len), Some(4));
 }

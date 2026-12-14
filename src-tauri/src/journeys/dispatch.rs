@@ -55,8 +55,8 @@ use crate::commands::{
 use crate::commands::{
     add_packaging_inner, change_channel_inner, change_packaging_quantity_inner,
     change_product_vat_rate_inner, change_selling_price_inner, choose_packaging_inner,
-    create_channel_inner, list_channels_inner, read_channel_inner, remove_packaging_inner,
-    sell_product_inner, stop_selling_inner,
+    create_channel_inner, delete_appliance_inner, delete_channel_inner, list_channels_inner,
+    read_channel_inner, remove_packaging_inner, sell_product_inner, stop_selling_inner,
 };
 use crate::commands::{
     change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
@@ -565,6 +565,9 @@ routes! { shell;
     "change_appliance" (id, change) => {
         answer(change_appliance_inner(&shell.venue.ports().await, id, change).await)
     };
+    "delete_appliance" (id) => {
+        answer(delete_appliance_inner(&shell.venue.ports().await, id).await)
+    };
     "check_appliance_energy" (check) => {
         answer(check_appliance_energy_inner(&shell.venue.ports().await, check).await)
     };
@@ -590,6 +593,7 @@ routes! { shell;
     "change_channel" (id, change) => {
         answer(change_channel_inner(&shell.venue.ports().await, id, change).await)
     };
+    "delete_channel" (id) => answer(delete_channel_inner(&shell.venue.ports().await, id).await);
     "sell_product" (channel_id, sale) => {
         answer(sell_product_inner(&shell.venue.ports().await, channel_id, sale).await)
     };

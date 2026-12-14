@@ -15,15 +15,24 @@ mod full_costs_support;
 mod support;
 
 use channels_support::{
-    as_json, the_answers_of_ac1, the_channel_refusals_of_ac2, the_channel_refusals_said,
+    as_json, refused, the_answers_of_ac1, the_channel_refusals_of_ac2, the_channel_refusals_said,
     the_flow_of_ac1, the_traiteur,
 };
+use comptoir_example_data::channel_id;
+use comptoir_journal::FieldChange;
 use comptoir_journal::{Actor, ChangeAction};
-use comptoir_lib::commands::{change_channel_inner, list_channels_inner, read_channel_inner};
-use comptoir_lib::contract::{ChannelChange, ChannelCreation, ErrorDto};
+use comptoir_lib::commands::{
+    DeletionOf, change_channel_inner, create_channel_inner, delete_channel_inner, deletion_of,
+    list_channels_inner, read_channel_inner, undo_profitability_deletion_inner,
+};
+use comptoir_lib::contract::{
+    ChannelChange, ChannelCreation, DeletedKind, DeletionToUndo, ErrorDto,
+};
 use full_costs_support::venue_of_the_set;
 use serde_json::{Value, json};
-use support::{FIRST_OF_DECEMBER, VenueInMemory, arguments, unreadable, without_ids};
+use support::{
+    FIRST_OF_DECEMBER, VenueInMemory, VenueOnSqlite, arguments, id_of, unreadable, without_ids,
+};
 
 /// AC1: "Traiteur" created by its name, "10 %", "0,15 €" and "35 %" typed as its default rate,
 /// its flat amount and its target, then read again, answers them as typed, and its two entries
@@ -197,4 +206,144 @@ async fn cpt_13_11_ac1_the_channels_of_the_example_data_come_in_their_order_with
     five.push("Traiteur".to_string());
     assert_eq!(after, (five, json!("5 canaux de vente")));
     assert_eq!(listed(&alone).await.1, json!("1 canal de vente"));
+}
+
+/// The deletion of a channel undone as the banner's "Annuler" asks it: by its kind and its
+/// identifier, given to Profitability.
+async fn undone_as_the_banner_asks(on: &VenueOnSqlite, id: uuid::Uuid) -> Result<(), ErrorDto> {
+    let deletion = DeletionToUndo {
+        kind: DeletedKind::Channel,
+        id,
+    };
+    let DeletionOf::Profitability(object) = deletion_of(deletion) else {
+        panic!("a channel is Profitability's");
+    };
+    undo_profitability_deletion_inner(&on.ports().await, object).await
+}
+
+/// CPT-16.20 AC1: "Traiteur", created for the test and selling nothing, is deleted: it is gone,
+/// its entry names the person and holds every field and its position, and the undo of that
+/// deletion, asked as the banner asks it, brings it back under its identifier.
+#[tokio::test]
+async fn cpt_16_20_ac1_a_channel_selling_nothing_is_deleted_with_every_field_and_comes_back_by_its_undo()
+ {
+    let on = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let ports = on.ports().await;
+    let created = create_channel_inner(&ports, arguments(json!({ "name": "Traiteur" })))
+        .await
+        .expect("the channel created");
+    let id = id_of(&created.id);
+    let before = as_json(list_channels_inner(&ports).await).expect("the channels");
+
+    let deleted = delete_channel_inner(&ports, id).await;
+
+    assert_eq!(deleted, Ok(()));
+    let listed = as_json(list_channels_inner(&ports).await).expect("the channels");
+    assert_eq!(listed["channels"], json!([]));
+    let deletion = on.latest_entries(1).await.remove(0).entry;
+    assert_eq!(
+        (
+            deletion.object_kind(),
+            deletion.object_id(),
+            deletion.action(),
+            deletion.actor()
+        ),
+        (
+            "channel",
+            id.to_string().as_str(),
+            ChangeAction::Deleted,
+            &Actor::Person
+        )
+    );
+    assert_eq!(
+        deletion.fields(),
+        [
+            FieldChange::deleted("name", json!("Traiteur")),
+            FieldChange::deleted("defaultVatRate", Value::Null),
+            FieldChange::deleted("flatAmountPerPiece", Value::Null),
+            FieldChange::deleted("targetMarginRate", Value::Null),
+            FieldChange::deleted("position", json!(1)),
+        ]
+    );
+
+    assert_eq!(undone_as_the_banner_asks(&on, id).await, Ok(()));
+
+    assert_eq!(
+        as_json(list_channels_inner(&ports).await).expect("the channels"),
+        before
+    );
+    let restore = on.latest_entries(1).await.remove(0).entry;
+    assert_eq!(restore.undoes(), deletion.write());
+    let again = as_json(undone_as_the_banner_asks(&on, id).await).expect_err("back already");
+    assert_eq!(refused(Err(again)).0, json!("deletion_not_undone"));
+}
+
+/// CPT-16.20 AC2: on the example data, Événement, which sells nothing, is deleted; Commande, which
+/// sells the tart, is refused as `channel_sells`, naming its products in the order of their names,
+/// and nothing is written: the channels and the journal stay as they were.
+#[tokio::test]
+async fn cpt_16_20_ac2_evenement_is_deleted_and_commande_refused_as_channel_sells_naming_its_products()
+ {
+    let on = VenueOnSqlite::of_the_example_data(FIRST_OF_DECEMBER).await;
+    let ports = on.ports().await;
+
+    let deleted = delete_channel_inner(&ports, channel_id::EVENEMENT).await;
+    let listed = as_json(list_channels_inner(&ports).await).expect("the channels");
+    let entries = on.entries().await;
+    let refused = as_json(delete_channel_inner(&ports, channel_id::COMMANDE).await)
+        .expect_err("Commande sells");
+
+    assert_eq!(deleted, Ok(()));
+    let names: Vec<Value> = listed["channels"]
+        .as_array()
+        .expect("the channels")
+        .iter()
+        .map(|channel| channel["name"].clone())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            json!("Salon de th\u{E9}"),
+            json!("Commande"),
+            json!("March\u{E9}")
+        ]
+    );
+    assert_eq!(refused["kind"], json!("channel_sells"));
+    assert_eq!(
+        refused["message"],
+        json!(
+            "The channel \"Commande\" cannot be deleted: it sells the recipe \"Entremets \
+             framboise pistache\", the recipe \"Flan vanille\", the article \"Limonade 33 cl\" \
+             and 2 more."
+        )
+    );
+    let products: Vec<(Value, Value)> = refused["data"]["products"]
+        .as_array()
+        .expect("the products")
+        .iter()
+        .map(|product| (product["kind"].clone(), product["name"].clone()))
+        .collect();
+    assert_eq!(
+        products,
+        [
+            (json!("recipe"), json!("Entremets framboise pistache")),
+            (json!("recipe"), json!("Flan vanille")),
+            (json!("article"), json!("Limonade 33 cl")),
+            (json!("recipe"), json!("Paris-brest individuel")),
+            (json!("recipe"), json!("Tartelette citron meringu\u{E9}e")),
+        ]
+    );
+    assert_eq!(
+        refused["data"]["productsShown"],
+        json!(
+            "\u{AB}\u{202F}Entremets framboise pistache\u{202F}\u{BB}, \u{AB}\u{202F}Flan vanille\u{202F}\u{BB}, \
+             \u{AB}\u{202F}Limonade 33 cl\u{202F}\u{BB}, \u{AB}\u{202F}Paris-brest individuel\u{202F}\u{BB} et \
+             \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}"
+        )
+    );
+    assert_eq!(on.entries().await, entries);
+    assert_eq!(
+        as_json(list_channels_inner(&ports).await).expect("the channels"),
+        listed
+    );
 }

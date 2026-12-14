@@ -1,7 +1,8 @@
 //! The operations of the appliances of the venue: list them in the order of their names; create an
 //! appliance, rename it, and change its power or its utilisation. Each write answers the appliance
 //! as it is after it. An appliance created or renamed links the steps of its name in its unit
-//! (CPT-11.9). No appliance is deleted in M2 (Q-1105).
+//! (CPT-11.9). An appliance no step uses is deleted, refused while steps use it, naming their
+//! recipes (CPT-16.20).
 
 use std::fmt::Display;
 
@@ -9,15 +10,16 @@ use comptoir_journal::{Entries, Outcome, WriteFailure};
 use comptoir_kernel::{Ratio, Refusal, Sign, shown_quantity_value};
 use comptoir_profitability::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceAddition, ApplianceDescription,
-    ApplianceOutcome, AppliancePorts, ChangeApplianceRequest, change_appliance,
-    create_appliance_in_a_unit, read_appliances, rename_appliance_in_a_unit,
+    ApplianceOutcome, AppliancePorts, ChangeApplianceRequest, DeleteApplianceOutcome,
+    DeleteAppliancePorts, DeleteApplianceRequest, RecipesUsingAnAppliance, change_appliance,
+    create_appliance_in_a_unit, delete_appliance, read_appliances, rename_appliance_in_a_unit,
 };
 use uuid::Uuid;
 
 use super::input::{name_refused, typed_number_in};
 use crate::contract::{
-    ApplianceChange, ApplianceCreation, ApplianceRenaming, ErrorDto, RefusedField, ShownAppliance,
-    TypedRefusal, sentence_of,
+    ApplianceChange, ApplianceCreation, ApplianceRenaming, ErrorDto, Named,
+    RecipesUsingTheAppliance, RefusedField, ShownAppliance, TypedRefusal, sentence_of,
 };
 use crate::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
 
@@ -168,6 +170,53 @@ where
     written(changed, "", utilisation.as_ref())
 }
 
+/// Deletes an appliance no step uses, journaled with the actor of the ports; one steps use is
+/// refused as `appliance_in_use`, naming their recipes, and one none has as unknown on `id`.
+pub async fn delete_appliance_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+    id: Uuid,
+) -> Result<(), ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    L: RecipesUsingAnAppliance<U::Stores, Error = E>,
+    E: Display,
+{
+    let request = DeleteApplianceRequest {
+        id: id.into(),
+        actor: ports.actor.clone(),
+    };
+    let deletion_ports = DeleteAppliancePorts {
+        writes: ports.unit,
+        recipes: ports.contexts,
+    };
+    let deleted = delete_appliance(deletion_ports, request)
+        .await
+        .map_err(ErrorDto::database)?;
+    deleted.map_err(|refusal| {
+        let message = sentence_of(&refusal.message);
+        match refusal.outcome {
+            DeleteApplianceOutcome::ApplianceInUse { recipes } => ErrorDto::ApplianceInUse {
+                message,
+                data: RecipesUsingTheAppliance::of(
+                    recipes
+                        .into_iter()
+                        .map(|recipe| Named {
+                            id: recipe.id.to_string(),
+                            name: recipe.name,
+                        })
+                        .collect(),
+                ),
+            },
+            DeleteApplianceOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+                message,
+                data: RefusedField {
+                    field: "id".to_string(),
+                },
+            },
+        }
+    })
+}
+
 /// The appliance a write gives, or its refusal as the typed error, the name and the utilisation
 /// typed telling why they are refused.
 fn written<E: Display>(
@@ -267,5 +316,15 @@ pub mod tauri_commands {
         change: ApplianceChange,
     ) -> Result<ShownAppliance, ErrorDto> {
         super::change_appliance_inner(&venue.ports().await, id, change).await
+    }
+
+    /// Deletes an appliance no step uses.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn delete_appliance(
+        venue: State<'_, VenueSettings>,
+        id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        super::delete_appliance_inner(&venue.ports().await, id).await
     }
 }

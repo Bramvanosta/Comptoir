@@ -8,14 +8,17 @@
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
+use comptoir_example_data::appliance_id;
 use comptoir_journal::Actor;
 use comptoir_journal::testing::contract::time;
 use comptoir_lib::commands::{
-    change_appliance_inner, check_appliance_energy_inner, correct_kwh_price_inner,
-    create_appliance_inner, list_appliances_inner, read_kwh_price_inner, remove_kwh_price_inner,
-    rename_appliance_inner, set_kwh_price_inner,
+    DeletionOf, change_appliance_inner, check_appliance_energy_inner, correct_kwh_price_inner,
+    create_appliance_inner, delete_appliance_inner, deletion_of, list_appliances_inner,
+    read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
+    undo_profitability_deletion_inner,
 };
 use comptoir_lib::contract::ErrorDto;
+use comptoir_lib::contract::{DeletedKind, DeletionToUndo};
 use comptoir_lib::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
 use serde_json::{Value, json};
 use support::{
@@ -533,4 +536,97 @@ async fn cpt_11_10_ac3_a_power_or_a_utilisation_refused_on_its_field_and_a_price
         ))
     );
     assert_eq!(as_json(list_appliances_inner(&ports).await), Ok(json!([])));
+}
+
+/// The names of the appliances listed, in their order.
+async fn names_listed(on: &VenueOnSqlite) -> Vec<Value> {
+    let listed = as_json(list_appliances_inner(&on.ports().await).await).expect("the appliances");
+    listed
+        .as_array()
+        .expect("the appliances")
+        .iter()
+        .map(|appliance| appliance["name"].clone())
+        .collect()
+}
+
+/// CPT-16.20 AC3: on the example data, Four ventilé, which steps of the tart and of four other
+/// recipes use, is refused as `appliance_in_use`, the recipes read from Recipes in the unit and
+/// named in the order of their names, nothing written; the cooling cell, which no step uses, is
+/// deleted, journaled with every field, and the undo of its deletion, asked as the banner asks it,
+/// brings it back under its identifier.
+#[tokio::test]
+async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_one_no_step_uses_is_deleted()
+ {
+    let on = VenueOnSqlite::of_the_example_data(FIRST_OF_DECEMBER).await;
+    let ports = on.ports().await;
+    let names = names_listed(&on).await;
+    let entries = on.entries().await;
+
+    let refused = as_json(delete_appliance_inner(&ports, appliance_id::FOUR_VENTILE).await)
+        .expect_err("steps use the oven");
+
+    assert_eq!(refused["kind"], json!("appliance_in_use"));
+    let recipes: Vec<Value> = refused["data"]["recipes"]
+        .as_array()
+        .expect("the recipes")
+        .iter()
+        .map(|recipe| recipe["name"].clone())
+        .collect();
+    assert_eq!(
+        recipes,
+        [
+            json!("Cookie chocolat noisette"),
+            json!("Financier noisette"),
+            json!("Flan vanille"),
+            json!("Paris-brest individuel"),
+            json!("Tartelette citron meringu\u{E9}e"),
+        ]
+    );
+    assert_eq!(
+        refused["message"],
+        json!(
+            "The appliance \"Four ventil\u{E9}\" cannot be deleted: it is used by the recipe \
+             \"Cookie chocolat noisette\", the recipe \"Financier noisette\", the recipe \"Flan \
+             vanille\" and 2 more."
+        )
+    );
+    assert_eq!(on.entries().await, entries);
+    assert_eq!(names_listed(&on).await, names);
+
+    let deleted = delete_appliance_inner(&ports, appliance_id::CELLULE_DE_REFROIDISSEMENT).await;
+
+    assert_eq!(deleted, Ok(()));
+    assert!(
+        !names_listed(&on)
+            .await
+            .contains(&json!("Cellule de refroidissement"))
+    );
+    let deletion = on.latest_entries(1).await.remove(0).entry;
+    let fields: Vec<&str> = deletion.fields().iter().map(|field| field.name()).collect();
+    assert_eq!(
+        (deletion.object_kind(), deletion.action(), fields),
+        (
+            "appliance",
+            comptoir_journal::ChangeAction::Deleted,
+            vec!["name", "power", "utilisation"]
+        )
+    );
+    let deletion = DeletionToUndo {
+        kind: DeletedKind::Appliance,
+        id: appliance_id::CELLULE_DE_REFROIDISSEMENT,
+    };
+    let DeletionOf::Profitability(object) = deletion_of(deletion) else {
+        panic!("an appliance is Profitability's");
+    };
+    assert_eq!(
+        undo_profitability_deletion_inner(&ports, object).await,
+        Ok(())
+    );
+    assert_eq!(names_listed(&on).await, names);
+    let unknown = as_json(delete_appliance_inner(&ports, uuid::Uuid::from_u128(9)).await)
+        .expect_err("none has it");
+    assert_eq!(
+        (unknown["kind"].clone(), unknown["data"].clone()),
+        (json!("unknown_appliance"), json!({ "field": "id" }))
+    );
 }

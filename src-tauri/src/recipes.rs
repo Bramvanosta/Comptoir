@@ -16,7 +16,9 @@ use std::sync::Arc;
 
 use comptoir_journal::{Actor, ChangeRecorder, Entries, Source, StationId, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator, Name, folded_for_a_search};
-use comptoir_profitability::ApplianceRepository as _;
+use comptoir_profitability::{
+    ApplianceRepository as _, RecipeUsingAnAppliance, RecipesUsingAnAppliance,
+};
 use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
 use comptoir_recipes::{
     Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, ArticleType,
@@ -329,8 +331,9 @@ where
 /// Recipes and Purchasing on SQLite as the operations of the venue's settings ask them inside their
 /// unit: the steps of the recipes that name an appliance, linked to it in the unit that creates or
 /// renames it (`link_steps_in_a_unit` of Recipes), the appliance read through the stores of that
-/// unit (`AppliancesOfProfitability`), which hold it already; and the products to sell, a recipe
-/// and an article read for a change in the unit that sells or packs them (`crate::sales`).
+/// unit (`AppliancesOfProfitability`), which hold it already; the recipes whose steps use an
+/// appliance, read in the unit that deletes it; and the products to sell, a recipe and an article
+/// read for a change in the unit that sells or packs them (`crate::sales`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RecipesAndPurchasing;
 
@@ -351,6 +354,38 @@ impl StepsNamingAnAppliance<SqliteStores> for RecipesAndPurchasing {
         linked
             .map(|_| ())
             .map_err(|refusal| SqliteFailure::Decode(refusal.message.into()))
+    }
+}
+
+/// The recipes whose steps use an appliance, read for a change in the unit that deletes it
+/// (CPT-16.20): every step that has an appliance, through the stores of Recipes in that unit, those
+/// of the appliance kept, each recipe once.
+impl RecipesUsingAnAppliance<SqliteStores> for RecipesAndPurchasing {
+    type Error = SqliteFailure;
+
+    async fn recipes_using_appliance(
+        &self,
+        stores: &mut SqliteStores,
+        id: comptoir_profitability::ApplianceId,
+    ) -> Result<Vec<RecipeUsingAnAppliance>, SqliteFailure> {
+        let id: ApplianceId = Uuid::from(id).into();
+        let steps = stores.steps_with_an_appliance_for_change().await?;
+        let mut recipes: Vec<RecipeUsingAnAppliance> = Vec::new();
+        for of_a_recipe in steps {
+            let uses_it = of_a_recipe
+                .step
+                .appliance()
+                .and_then(|used| used.appliance.appliance_id())
+                == Some(id);
+            let recipe = RecipeUsingAnAppliance {
+                id: Uuid::from(of_a_recipe.recipe.id).into(),
+                name: of_a_recipe.recipe.name,
+            };
+            if uses_it && !recipes.contains(&recipe) {
+                recipes.push(recipe);
+            }
+        }
+        Ok(recipes)
     }
 }
 
