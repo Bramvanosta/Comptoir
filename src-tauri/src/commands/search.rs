@@ -143,6 +143,7 @@ where
     let every_article = ArticleFilter {
         search: String::new(),
         article_type: None,
+        without: None,
     };
     let articles = list_shown_articles_inner(purchasing, every_article).await?;
     let articles_found = matching(

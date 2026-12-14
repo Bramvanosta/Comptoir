@@ -15,10 +15,10 @@ export const NO_FILTER: ArticleFilter = { search: "", type: ALL_TYPES };
 
 /**
  * The filter as the command of the articles takes it, the core keeping the articles: the text as
- * it was typed, and `null` for every type.
+ * it was typed, `null` for every type, and no article left out.
  */
 export function sentFilter({ search, type }: ArticleFilter): Bindings.ArticleFilter {
-  return { search, type: type === ALL_TYPES ? null : type };
+  return { search, type: type === ALL_TYPES ? null : type, without: null };
 }
 
 /** Whether the filter keeps fewer articles than every one: a text typed, or one type. */

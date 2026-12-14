@@ -334,14 +334,16 @@ async fn cpt_06_16_ac5_each_command_of_the_articles_and_the_suppliers_asked_over
             invoke(
                 address,
                 "list_articles",
-                &json!({ "filter": { "search": "farine", "type": "ingredient" } }),
+                &json!({ "filter": { "search": "farine", "type": "ingredient", "without": null } }),
             )
             .await,
             as_json(
                 list_shown_articles_inner(
                     &ports,
-                    serde_json::from_value(json!({ "search": "farine", "type": "ingredient" }))
-                        .expect("a filter"),
+                    serde_json::from_value(
+                        json!({ "search": "farine", "type": "ingredient", "without": null }),
+                    )
+                    .expect("a filter"),
                 )
                 .await,
             ),

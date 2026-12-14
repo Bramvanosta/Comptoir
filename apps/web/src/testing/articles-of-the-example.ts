@@ -1711,7 +1711,7 @@ const CUP_OFFER = "30000000-0000-4000-8000-000000000014";
 export function answerTheArticlesOfTheExample(page: Page): void {
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_OF_THE_EXAMPLE,
   });
   answerCommand(page, { command: "readSidebar", arguments: [], answer: SIDEBAR_OF_THE_EXAMPLE });

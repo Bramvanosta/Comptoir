@@ -437,7 +437,7 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: {
       articles: [flour],
       count: 1,

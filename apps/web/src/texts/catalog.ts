@@ -1170,9 +1170,6 @@ export const catalog = {
         search: "Chercher un article",
         articles: "Articles",
         chosen: "choisi",
-        found_zero: "Aucun article de ce nom.",
-        found_one: "1 article.",
-        found_other: "{{count}} articles.",
       },
       // The move of an offer to another article, from its menu "…", and its sheet, titled before
       // the core previews the move as the core then titles it.

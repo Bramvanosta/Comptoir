@@ -11,13 +11,13 @@ use comptoir_kernel::{
     shown_quantity, shown_quantity_value, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
-    self as purchasing, AddOfferOutcome, ArticleSales, ArticleUses as UsesPort, ArticleUsesReading,
-    ArticleWithItsUnitPrice, ArticlesKept, ChangeArticleOutcome, ChangeArticlePorts,
-    ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
-    CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts, DeleteArticleOutcome,
-    DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer, NoUnitPriceReason,
-    OfferDetails, OfferField, ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article,
-    create_article, create_article_with_an_offer, delete_article,
+    self as purchasing, AddOfferOutcome, ArticleId, ArticleSales, ArticleUses as UsesPort,
+    ArticleUsesReading, ArticleWithItsUnitPrice, ArticlesKept, ChangeArticleOutcome,
+    ChangeArticlePorts, ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts,
+    CreateArticleRequest, CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts,
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer,
+    NoUnitPriceReason, OfferDetails, OfferField, ReadArticleOutcome, ReadUnitPricePorts,
+    WeightField, change_article, create_article, create_article_with_an_offer, delete_article,
     list_articles_with_their_unit_prices, list_the_articles_kept, read_article, read_article_uses,
 };
 use uuid::Uuid;
@@ -78,7 +78,7 @@ where
         article_type: filter.article_type.map(Into::into),
     };
     let today = ports.station_time.today();
-    let list = list_the_articles_kept(
+    let mut list = list_the_articles_kept(
         ReadUnitPricePorts {
             articles: ports.unit,
             offers: ports.unit,
@@ -88,6 +88,11 @@ where
     )
     .await
     .map_err(ErrorDto::database)?;
+    // The article left out is not kept, nor counted among those kept; it stays among every one.
+    if let Some(without) = filter.without {
+        let without = ArticleId::from(without);
+        list.kept.retain(|listed| listed.article.id() != without);
+    }
     Ok(ShownArticles {
         articles: list
             .kept

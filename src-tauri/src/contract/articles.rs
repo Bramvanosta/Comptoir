@@ -144,7 +144,8 @@ pub struct Articles {
 
 /// What the list of the articles keeps: the articles whose name holds `search`, whatever its
 /// accents, its ligatures and the case of its letters, empty for every name, and of `type`, `null`
-/// for every type.
+/// for every type, without the article `without`, `null` for none (the article an offer moves
+/// from, or that is merged).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct ArticleFilter {
@@ -153,6 +154,10 @@ pub struct ArticleFilter {
     #[serde(rename = "type", deserialize_with = "Option::deserialize")]
     #[specta(type = Option<ArticleType>)]
     pub article_type: Option<ArticleType>,
+    // Given, `null` or an identifier: never left out.
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[specta(type = Option<Uuid>)]
+    pub without: Option<Uuid>,
 }
 
 /// The preferred offer of an article as its line in the list shows it: the name of its supplier,

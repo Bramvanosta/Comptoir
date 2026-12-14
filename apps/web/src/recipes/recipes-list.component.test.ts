@@ -1078,7 +1078,7 @@ test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the cat
   await expect.poll(() => started.length).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  failToReachCommand(page, { command: "listArticles", arguments: [{ search: "", type: null }] });
+  failToReachCommand(page, { command: "listArticles", arguments: [{ search: "", type: null, without: null }] });
   await page.getByRole("button", { name: "Commencer" }).click();
   await expect(page).toHaveURL(/\/achats$/u);
 });

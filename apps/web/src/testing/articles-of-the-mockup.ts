@@ -239,7 +239,7 @@ export function listing(
 ): void {
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search, type }],
+    arguments: [{ search, type, without: null }],
     answer: answerOf(articles, counts),
   });
   answerTheInspectorsOf(page, articles);

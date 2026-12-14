@@ -1,46 +1,35 @@
-import { Badge, BadgeSize, Popover, TriggerLook } from "@comptoir/ui";
+import { Badge, BadgeSize, Button, ButtonSize, Popover, TriggerLook } from "@comptoir/ui";
 import {
   type KeyboardEvent,
   type ReactElement,
   type RefObject,
-  useEffect,
   useId,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { ArticleType, ShownArticle } from "../api/bindings.ts";
+import type { ArticleType, ShownArticle, ShownArticles } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
+import { type AskedListing, useAskedListing } from "../listing/asked-listing.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { badgeOfArticle } from "./article-types.ts";
 import { kindOfArticle } from "./articles-table.tsx";
 
 /**
- * The articles whose name holds what was typed, as the core searches and orders them, of the type
- * given or of any, without the article the choice is made for; none until the core answered, and
- * the last answer kept while a later search is asked.
+ * The articles whose name holds what was typed, of the type given or of any, without the article
+ * the choice is made for, as the core keeps, orders and counts them (`useAskedListing`): asked at
+ * once when the popover opens, again once the typing rests, the last answer kept while asking and
+ * when the core fails.
  */
 function useArticlesFound(
-  search: string,
+  typed: string,
   type: ArticleType | null,
   without: string,
-): readonly ShownArticle[] {
-  const [found, setFound] = useState<readonly ShownArticle[]>([]);
-  useEffect(() => {
-    let isLatest = true;
-    desktopApi.listArticles({ search, type }).then(
-      (listed) => {
-        if (isLatest) {
-          setFound(listed.articles.filter(({ id }) => id !== without));
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      isLatest = false;
-    };
-  }, [search, type, without]);
-  return found;
+): AskedListing<ShownArticles> {
+  return useAskedListing(() => desktopApi.listArticles({ search: typed, type, without }), {
+    atOnce: `${type ?? ""} ${without}`,
+    resting: typed.trim(),
+  });
 }
 
 /**
@@ -65,7 +54,8 @@ function ArticleSearch({
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
   const [active, setActive] = useState<string | undefined>(undefined);
-  const found = useArticlesFound(typed, type, without);
+  const asked = useArticlesFound(typed, type, without);
+  const found = asked.listed?.articles ?? [];
   const id = useId();
   // Read from the composition's own events, never `isComposing`, which WebKit gets wrong (as
   // `ProposalField` does).
@@ -173,9 +163,19 @@ function ArticleSearch({
           );
         })}
       </div>
-      <p className="visually-hidden" aria-live="polite">
-        {t("purchasing.article.choice.found", { count: found.length })}
+      {/* There before the answer, so that what it then says is announced. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={asked.hasFailed ? undefined : "visually-hidden"}
+      >
+        {asked.hasFailed ? t("purchasing.articles.loadFailed") : asked.listed?.keptShown}
       </p>
+      {asked.hasFailed ? (
+        <Button size={ButtonSize.Small} onClick={asked.readAgain}>
+          {t("listing.retry")}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -208,6 +208,7 @@ export function ArticleChoice({
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  const hintId = useId();
   const shown = chosen?.name ?? t("purchasing.article.choice.none");
   return (
     <div className="ui-field article-choice">
@@ -221,6 +222,7 @@ export function ArticleChoice({
           label: shown,
           name: t("purchasing.article.choice.named", { label, chosen: shown }),
           ...(chosen === undefined ? {} : { icon: badgeOfArticle(chosen).icon }),
+          ...(hint === undefined ? {} : { describedBy: hintId }),
         }}
         label={t("purchasing.article.choice.popover", { label })}
         open={isOpen}
@@ -238,7 +240,11 @@ export function ArticleChoice({
           }}
         />
       </Popover>
-      {hint === undefined ? null : <span className="ui-hint">{hint}</span>}
+      {hint === undefined ? null : (
+        <span id={hintId} className="ui-hint">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

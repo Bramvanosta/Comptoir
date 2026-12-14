@@ -579,11 +579,13 @@ export type ArticleCreation = {
 /**
  *  What the list of the articles keeps: the articles whose name holds `search`, whatever its
  *  accents, its ligatures and the case of its letters, empty for every name, and of `type`, `null`
- *  for every type.
+ *  for every type, without the article `without`, `null` for none (the article an offer moves
+ *  from, or that is merged).
  */
 export type ArticleFilter = {
 	search: string,
 	type: ArticleType | null,
+	without: string | null,
 };
 
 /**
