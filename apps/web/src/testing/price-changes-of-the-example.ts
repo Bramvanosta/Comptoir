@@ -1447,7 +1447,7 @@ export function answerElevenEurosOnThePlaque(
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_AT_ELEVEN,
   });
   answerCommand(page, {
@@ -2153,7 +2153,7 @@ export function answerTheCartonRetained(
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: ARTICLES_THE_CARTON_RETAINED,
   });
   answerCommand(page, {

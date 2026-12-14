@@ -44,7 +44,7 @@ test("CPT-18.1 AC2: in the desktop runtime, a screen of Purchasing whose command
   // Purchasing calls the core since CPT-06.18: its command is refused as Tauri refuses one.
   failToReachCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
   });
   recipesNotReached(page);
   await openScreen(page, {

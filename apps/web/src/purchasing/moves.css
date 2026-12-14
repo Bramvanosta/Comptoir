@@ -1,0 +1,27 @@
+/* The sheets of the move of an offer and of the merge of two articles (`Article-deplacer-offre`,
+   `Article-fusionner`): the pop-up of the article chosen fills its field, the popover of its
+   search lists the articles as the rows of Prune A's `prop`, 380 wide with its padding. */
+.article-choice > .ui-select {
+  width: 100%;
+}
+
+.article-choice-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  width: 352px;
+  max-width: 100%;
+}
+
+.article-choice-search > .ui-proposal-list {
+  margin: 0 calc(0px - var(--space-6));
+}
+
+/* What the core refused, under the field, in the warning, as a refusal of the inspector is said. */
+.article-sheet-refusal {
+  margin: var(--space-12) 0 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-10);
+  background: var(--warn-soft);
+  color: var(--warn);
+}

@@ -158,3 +158,142 @@ test("CPT-15.12 AC1: the row of Laiterie exemple opens its page with its subtitl
   );
   await expect(laiterie).toHaveAttribute("aria-current", "true");
 });
+
+// CPT-15.13: "Beurre doux" made beside "Beurre doux 82 %", as CPT-15.4 does, on the example data.
+
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Inspecteur de l'article" });
+const articleRow = (page: Page, name: string) =>
+  mainOf(page)
+    .getByRole("table", { name: "Articles" })
+    .locator("tbody tr")
+    .filter({ has: page.getByText(name, { exact: true }) });
+const usesOf = (page: Page) =>
+  inspectorOf(page)
+    .locator(".article-inspector-section")
+    .filter({ has: page.getByRole("heading", { name: /^Sert dans/u }) });
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
+const nameOfTheArticle = (page: Page) =>
+  inspectorOf(page).getByRole("textbox", { name: "Nom de l'article" });
+
+/** Creates "Beurre doux", an ingredient in grams, from Articles. */
+async function createBeurreDoux(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Beurre doux");
+  await page.getByRole("button", { name: "Créer l'article" }).click();
+  await expect(nameOfTheArticle(page)).toHaveValue("Beurre doux");
+}
+
+/** Chooses the article in the pop-up of a sheet, by what its search finds. */
+async function chooseInTheSheet(page: Page, field: string, name: string): Promise<void> {
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: new RegExp(`^${field}`, "u") })
+    .click();
+  await page.getByRole("combobox", { name: "Chercher un article" }).fill(name);
+  await page
+    .getByRole("option", { name: new RegExp(`^${name}`, "u") })
+    .first()
+    .click();
+}
+
+test("CPT-15.13 AC3: the carton moved to Beurre doux is its preferred offer, the butter shows Laiterie exemple alone, and Activité says the offer went from Beurre doux 82 % to Beurre doux, as the core writes the example data", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats"));
+  await createBeurreDoux(page);
+  await articleRow(page, "Beurre doux 82 %").click();
+  await inspectorOf(page)
+    .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 10 kg" })
+    .click();
+  // The menu fits in the window, under the card at the foot of the inspector, wholly visible;
+  // Playwright would first scroll the content it is drawn over, which carries the card and the
+  // menu away: a press where the menu shows, as a person's.
+  const move = await page
+    .getByRole("menuitem", { name: "Déplacer vers un autre article…" })
+    .boundingBox();
+  expect(move).not.toBeNull();
+  await page.mouse.click((move?.x ?? 0) + 20, (move?.y ?? 0) + 10);
+  await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(
+    "Déplacer l'offre de Grossiste exemple",
+  );
+  await chooseInTheSheet(page, "Vers l'article", "Beurre doux");
+  await expect(page.getByRole("dialog")).toContainText("sans offre jusqu'ici");
+  await checkAndKeepScreen(page, { screen: "article", state: "offer-move-journey" });
+
+  await page.getByRole("dialog").getByRole("button", { name: "Déplacer", exact: true }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(inspectorOf(page).locator(".offer-card-name")).toHaveText(["Laiterie exemple"]);
+  await expect(articleRow(page, "Beurre doux")).toContainText("Grossiste exemple");
+  await articleRow(page, "Beurre doux").click();
+  await expect(nameOfTheArticle(page)).toHaveValue("Beurre doux");
+  const carton = inspectorOf(page).locator(".offer-card");
+  await expect(carton).toHaveCount(1);
+  await expect(carton).toContainText("Grossiste exemple");
+  await expect(carton.locator(".ui-rate")).toHaveText("Retenue");
+
+  await entry(page, "Activité").click();
+  const moved = mainOf(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Beurre doux 82 % devient Beurre doux" });
+  await expect(moved).toHaveCount(1);
+  await expect(moved).toContainText("Grossiste exemple");
+  await checkAndKeepScreen(page, { screen: "activity-list", state: "offer-moved-journey" });
+});
+
+test("CPT-15.13 AC5: Beurre doux merged into Beurre doux 82 % leaves Articles behind its banner, the butter opens with the recipe among its uses, and Annuler brings Beurre doux back with its recipe, as the core writes the example data", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats"));
+  await createBeurreDoux(page);
+  await entry(page, "Recettes").click();
+  // The list read, so that the sheet of the creation is not opened again under what is typed.
+  await expect(
+    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Nouvelle recette" }).click();
+  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Recette exemple");
+  await page.getByRole("textbox", { name: "Rendement", exact: true }).fill("10");
+  await page.getByRole("button", { name: "Créer la recette" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Recette exemple");
+  await page.getByRole("button", { name: /^Ajouter un article ou une recette/u }).click();
+  await page
+    .getByRole("combobox", { name: "Ajouter un article ou une recette" })
+    .fill("Beurre doux");
+  await page
+    .getByRole("listbox", { name: "Propositions" })
+    .getByRole("option", { name: /^Beurre doux(?!\s82)/u })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Quantité de Beurre doux à ajouter", exact: true })
+    .fill("100");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Quantité de Beurre doux", exact: true }),
+  ).toHaveValue("100");
+
+  await page.goto(exampleStation.address("/achats"));
+  await articleRow(page, "Beurre doux").click();
+  await expect(usesOf(page)).toContainText("Recette exemple");
+  await inspectorOf(page).getByRole("button", { name: "Autres actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Fusionner avec un autre article…" }).click();
+  await chooseInTheSheet(page, "Garder", "Beurre doux 82 %");
+  await expect(page.getByRole("dialog")).toContainText("Beurre doux devient Beurre doux 82 %");
+  await checkAndKeepScreen(page, { screen: "article", state: "merge-journey" });
+
+  await page.getByRole("dialog").getByRole("button", { name: "Fusionner", exact: true }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(banner(page)).toContainText("Article fusionné dans Beurre doux 82 % : Beurre doux.");
+  await expect(articleRow(page, "Beurre doux")).toHaveCount(0);
+  await expect(nameOfTheArticle(page)).toHaveValue("Beurre doux 82 %");
+  await expect(usesOf(page)).toContainText("Recette exemple");
+
+  await banner(page).getByRole("button", { name: "Annuler", exact: true }).click();
+
+  await expect(articleRow(page, "Beurre doux")).toHaveCount(1);
+  await expect(nameOfTheArticle(page)).toHaveValue("Beurre doux");
+  await expect(usesOf(page)).toContainText("Recette exemple");
+});

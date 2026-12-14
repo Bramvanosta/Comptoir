@@ -437,7 +437,7 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
   });
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: {
       articles: [flour],
       count: 1,
@@ -1706,6 +1706,7 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
   await expect(page.getByRole("menuitem")).toHaveText([
     "Modifier l'offre…",
     "Ouvrir la page du produit",
+    "Déplacer vers un autre article…",
     "Supprimer l'offre",
   ]);
   await keepScreen(page);
@@ -1713,7 +1714,11 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
   await page
     .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 5 kg" })
     .click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Modifier l'offre…", "Supprimer l'offre"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Modifier l'offre…",
+    "Déplacer vers un autre article…",
+    "Supprimer l'offre",
+  ]);
 });
 
 test("Recette rc.5 B: the page of the product opens from the menu and from the link of the card", async ({

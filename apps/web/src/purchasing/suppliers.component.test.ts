@@ -214,7 +214,7 @@ test("CPT-25.20 and CPT-25.22: Articles and Fournisseurs are the sub-entries of 
 }) => {
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: {
       articles: [],
       count: 0,

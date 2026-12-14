@@ -17,7 +17,7 @@ import {
 import { type ReactElement, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useNavigate } from "react-router";
-import type { ArticleUse, ErrorDto } from "../api/bindings.ts";
+import type { ArticleUse, ErrorDto, ShownArticle } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
@@ -25,13 +25,14 @@ import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
+import { ArticleMergeSheet } from "./article-merge-sheet.tsx";
 import type { Article } from "./article-page.ts";
 
 /** A read or a write that did not go through: refused, or not answered. */
 type Failed = { readonly failure: ErrorDto } | { readonly isUnreachable: true };
 
 /** The entries of the menu of an article. */
-const Action = { Delete: "delete" } as const;
+const Action = { Merge: "merge", Delete: "delete" } as const;
 
 /**
  * Why the article is kept, said in a sheet: the recipes that use it, each a link to its page, with
@@ -107,7 +108,8 @@ function DeletionRefused({
 }
 
 /**
- * The menu "…" of the inspector of an article (P-16): "Supprimer l'article" first asks the core
+ * The menu "…" of the inspector of an article (P-16): "Fusionner avec un autre article…" opens
+ * the sheet of the merge (CPT-15.13). "Supprimer l'article" first asks the core
  * what uses the article. One that recipes or offers use is kept, and a sheet says why; any other
  * is deleted at once behind the banner of its deletion and Articles opens on its first article,
  * "Annuler" bringing it back from the change journal.
@@ -124,6 +126,7 @@ export function ArticleMenu({
   const navigate = useNavigate();
   const { removeLater } = usePendingRemovals();
   const [kept, setKept] = useState<Kept | undefined>(undefined);
+  const [isMerging, setIsMerging] = useState(false);
 
   const notDone = (failed: Failed) =>
     "isUnreachable" in failed
@@ -171,8 +174,33 @@ export function ArticleMenu({
     navigate(Path.Purchasing, { replace: true });
   }
 
-  // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does.
-  useMenuItem(MenuItem.Delete, () => void remove());
+  /**
+   * The merge is written: the article merged leaves the list behind the banner of its deletion,
+   * whose "Annuler" brings it back from the change journal with what the merge moved, its page
+   * opened again; the article kept opens.
+   */
+  function merged(into: ShownArticle): void {
+    onSaid(undefined);
+    removeLater({
+      id: article.id,
+      message: t("purchasing.article.merge.merged", { name: article.name, kept: into.name }),
+      page: generatePath(Path.Article, { id: into.id }),
+      // The merge was written as the sheet sent it: the banner has nothing more to send.
+      send: () => Promise.resolve(undefined),
+      undo: async () => {
+        const said = await undoneOrSaid(t, { kind: "article", id: article.id });
+        if (said === undefined) {
+          navigate(generatePath(Path.Article, { id: article.id }), { replace: true });
+        }
+        return said;
+      },
+    });
+    navigate(generatePath(Path.Article, { id: into.id }), { replace: true });
+  }
+
+  // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does, but while a sheet
+  // is open over the article: the sheet of its merge, or the one that says why it stays.
+  useMenuItem(MenuItem.Delete, isMerging || kept !== undefined ? undefined : () => void remove());
 
   return (
     <>
@@ -183,12 +211,30 @@ export function ArticleMenu({
           isLabelHidden: true,
           variant: ButtonVariant.Plain,
         }}
-        items={[{ value: Action.Delete, label: t("purchasing.article.deleteArticle") }]}
-        onChoose={() => {
-          void remove();
+        items={[
+          { value: Action.Merge, label: t("purchasing.article.merge.open") },
+          {
+            value: Action.Delete,
+            label: t("purchasing.article.deleteArticle"),
+            shortcut: "⌘⌫",
+            isSeparated: true,
+          },
+        ]}
+        onChoose={(value) => {
+          if (value === Action.Merge) {
+            setIsMerging(true);
+          } else {
+            void remove();
+          }
         }}
       />
       <DeletionRefused article={article} kept={kept} onClose={() => setKept(undefined)} />
+      <ArticleMergeSheet
+        article={article}
+        isOpen={isMerging}
+        onMerged={merged}
+        onClose={() => setIsMerging(false)}
+      />
     </>
   );
 }

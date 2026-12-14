@@ -170,7 +170,7 @@ test("when the core fails to give the articles, the screen says so and asks agai
 }) => {
   failCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     refusal: { kind: "database", message: MESSAGE },
   });
   await openTheArticles(page, "failed");
@@ -279,7 +279,7 @@ test("CPT-23.4: the search is sent once the typing rests, and an answer to an ea
   listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
   const lemons = answerCommandOnceReleased(page, {
     command: "listArticles",
-    arguments: [{ search: "citron", type: null }],
+    arguments: [{ search: "citron", type: null, without: null }],
     answer: answerOf([LIME, LEMON], MOCKUP_COUNTS),
   });
   listing(page, [LIME], MOCKUP_COUNTS, { search: "citron v" });
@@ -336,7 +336,7 @@ test("CPT-23.4: a list the core fails to give after the first keeps the articles
   listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
   failToReachCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "citron", type: null }],
+    arguments: [{ search: "citron", type: null, without: null }],
   });
   await openTheArticles(page, "failed-again");
 

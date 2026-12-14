@@ -579,11 +579,13 @@ export type ArticleCreation = {
 /**
  *  What the list of the articles keeps: the articles whose name holds `search`, whatever its
  *  accents, its ligatures and the case of its letters, empty for every name, and of `type`, `null`
- *  for every type.
+ *  for every type, without the article `without`, `null` for none (the article an offer moves
+ *  from, or that is merged).
  */
 export type ArticleFilter = {
 	search: string,
 	type: ArticleType | null,
+	without: string | null,
 };
 
 /**
@@ -2862,7 +2864,10 @@ export type ShownArticle = {
  *  `Offre retenue`), the offers moved, the preferred offer of the
  *  article kept once merged (`null` when neither article has offers), the recipes that follow and
  *  those that hold both articles, which will hold the article kept on two lines, said in one
- *  sentence (`null` when none does).
+ *  sentence (`null` when none does). `note` is said under the article kept (`Du même type,
+ *  Ingrédient. Ses offres et ses prix restent les siens.`), `footnote` under what changes: the
+ *  sentence on the recipes that hold both, or what a recipe holding both keeps, then where the
+ *  merge is undone.
  */
 export type ShownArticleMerge = {
 	keptArticleId: string,
@@ -2875,6 +2880,8 @@ export type ShownArticleMerge = {
 	recipesFollowing: Named[],
 	recipesHoldingBoth: Named[],
 	holdingBothSaid: string | null,
+	note: string,
+	footnote: string,
 };
 
 /**

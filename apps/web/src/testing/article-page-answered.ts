@@ -192,7 +192,7 @@ export function answerTheArticle(
   const row = rowOf(held);
   answerCommand(page, {
     command: "listArticles",
-    arguments: [{ search: "", type: null }],
+    arguments: [{ search: "", type: null, without: null }],
     answer: {
       articles: [row],
       count: 1,

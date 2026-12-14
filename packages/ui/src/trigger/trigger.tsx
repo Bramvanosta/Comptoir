@@ -115,6 +115,8 @@ export type PopUpTrigger = {
   /** An icon before the entry: the flame of an appliance, the triangle of a warning. */
   readonly icon?: Icon;
   readonly isWarned?: boolean;
+  /** The identifier of what is said under it, its hint, as a field's control takes it. */
+  readonly describedBy?: string;
 };
 
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
@@ -131,6 +133,7 @@ export type Trigger =
 export type TriggerAttributes = {
   readonly className: string;
   readonly "aria-label"?: string;
+  readonly "aria-describedby"?: string;
   readonly "data-variant"?: ButtonVariant;
   readonly "data-size"?: ButtonSize | BadgeSize;
   readonly "data-colour"?: BadgeColour;
@@ -174,6 +177,7 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
     return {
       className: "ui-input ui-select ui-trigger",
       "aria-label": trigger.name,
+      ...(trigger.describedBy === undefined ? {} : { "aria-describedby": trigger.describedBy }),
       ...(trigger.isWarned === true ? { "data-warned": "" } : {}),
     };
   }

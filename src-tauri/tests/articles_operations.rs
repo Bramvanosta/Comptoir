@@ -995,7 +995,7 @@ async fn shown(station: &InMemory, filter: Value) -> Value {
 
 /// Every article, as the screen asks for it with no search and every type.
 fn no_filter() -> Value {
-    json!({ "search": "", "type": null })
+    json!({ "search": "", "type": null, "without": null })
 }
 
 /// The names of the articles of a list, in its order.
@@ -1010,13 +1010,20 @@ fn names_shown(list: &Value) -> Vec<String> {
 
 #[test]
 fn cpt_23_4_refuses_a_filter_without_its_search_or_its_type_or_with_a_property_it_does_not_know() {
-    assert!(unreadable::<ArticleFilter>(json!({ "type": null })));
-    assert!(unreadable::<ArticleFilter>(json!({ "search": "" })));
     assert!(unreadable::<ArticleFilter>(
-        json!({ "search": "", "type": "furniture" })
+        json!({ "type": null, "without": null })
     ));
     assert!(unreadable::<ArticleFilter>(
-        json!({ "search": "", "type": null, "unit": "gram" })
+        json!({ "search": "", "without": null })
+    ));
+    assert!(unreadable::<ArticleFilter>(
+        json!({ "search": "", "type": null })
+    ));
+    assert!(unreadable::<ArticleFilter>(
+        json!({ "search": "", "type": "furniture", "without": null })
+    ));
+    assert!(unreadable::<ArticleFilter>(
+        json!({ "search": "", "type": null, "without": null, "unit": "gram" })
     ));
 }
 
@@ -1078,8 +1085,7 @@ async fn cpt_23_4_ac2_keeps_the_articles_of_the_type_whose_name_holds_the_search
     ] {
         article_of(&station, name, article_type, "gram").await;
     }
-    let filter =
-        |search: &str, article_type: Value| json!({ "search": search, "type": article_type });
+    let filter = |search: &str, article_type: Value| json!({ "search": search, "type": article_type, "without": null });
 
     let creams = shown(&station, filter("CREME", Value::Null)).await;
     let ingredients = shown(&station, filter("crème", json!("ingredient"))).await;
@@ -1108,6 +1114,25 @@ async fn cpt_23_4_ac2_keeps_the_articles_of_the_type_whose_name_holds_the_search
     assert_eq!(ingredients["keptShown"], json!("1 article"));
     assert_eq!(none["count"], json!(5));
     assert_eq!(none["keptShown"], json!("0 article"));
+}
+
+#[tokio::test]
+async fn cpt_15_13_leaves_out_the_article_without_names_neither_kept_nor_counted_among_those_kept()
+{
+    let station = InMemory::new();
+    let butter = article_of(&station, "Beurre doux exemple", "ingredient", "gram").await;
+    article_of(&station, "Beurre demi-sel exemple", "ingredient", "gram").await;
+    article_of(&station, "Gobelet exemple", "packaging", "piece").await;
+
+    let found = shown(
+        &station,
+        json!({ "search": "beurre", "type": "ingredient", "without": butter }),
+    )
+    .await;
+
+    assert_eq!(names_shown(&found), ["Beurre demi-sel exemple"]);
+    assert_eq!(found["keptShown"], json!("1 article"));
+    assert_eq!(found["countShown"], json!("3 articles"));
 }
 
 #[tokio::test]
@@ -1403,7 +1428,7 @@ async fn cpt_25_7_ac2_an_article_created_without_an_icon_reads_with_the_one_its_
     let shown = json_of(
         list_shown_articles_inner(
             &station.ports(),
-            arguments(json!({ "search": "", "type": null })),
+            arguments(json!({ "search": "", "type": null, "without": null })),
         )
         .await
         .expect("the list shown"),
@@ -1711,6 +1736,8 @@ async fn cpt_15_11_ac3_the_merge_previewed_names_the_recipe_holding_both_and_eac
         "recipesFollowing": tart,
         "recipesHoldingBoth": tart,
         "holdingBothSaid": "La recette \u{AB}\u{202F}Tarte exemple\u{202F}\u{BB} contient les deux articles\u{202F}: elle gardera deux lignes de Beurre doux 82 %.",
+        "note": "Du m\u{EA}me type, Ingr\u{E9}dient. Ses offres et ses prix restent les siens.",
+        "footnote": "La recette \u{AB}\u{202F}Tarte exemple\u{202F}\u{BB} contient les deux articles\u{202F}: elle gardera deux lignes de Beurre doux 82 %. La fusion s'annule depuis Activit\u{E9}.",
     });
     assert_eq!(json_of(previewed.expect("the preview")), expected);
     assert_eq!(entries_previewed, entries_before);
@@ -1900,4 +1927,33 @@ async fn cpt_15_11_the_merge_previewed_says_the_cost_of_each_recipe_that_follows
         .filter(|line| line["value"].is_string())
         .count();
     assert_eq!(following, Some(costed));
+}
+
+/// CPT-15.13 AC4: the sheet of a merge says under the article kept that it is of the same type and
+/// keeps its offers and prices, and under what changes, no recipe holding both articles, what such
+/// a recipe keeps and that the merge is undone from Activité.
+#[tokio::test]
+async fn cpt_15_13_ac4_the_merge_previewed_says_its_note_and_without_a_recipe_holding_both_its_footnote()
+ {
+    use comptoir_example_data::article_id;
+    let set = moves_support::MovesOnSqlite::new().await;
+    let beurre_doux = set.beurre_doux().await;
+    set.recipe_holding("Recette exemple", &[beurre_doux]).await;
+
+    let previewed = set
+        .merge_previewed(article_id::BEURRE, beurre_doux, None)
+        .await;
+
+    let previewed = json_of(previewed.expect("the preview"));
+    assert_eq!(
+        previewed["note"],
+        json!("Du m\u{EA}me type, Ingr\u{E9}dient. Ses offres et ses prix restent les siens.")
+    );
+    assert_eq!(previewed["holdingBothSaid"], Value::Null);
+    assert_eq!(
+        previewed["footnote"],
+        json!(
+            "Une recette qui contient les deux garde ses deux lignes. La fusion s'annule depuis Activit\u{E9}."
+        )
+    );
 }

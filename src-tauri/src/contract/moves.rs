@@ -60,7 +60,10 @@ pub struct OfferMovedShown {
 /// `Offre retenue`), the offers moved, the preferred offer of the
 /// article kept once merged (`null` when neither article has offers), the recipes that follow and
 /// those that hold both articles, which will hold the article kept on two lines, said in one
-/// sentence (`null` when none does).
+/// sentence (`null` when none does). `note` is said under the article kept (`Du même type,
+/// Ingrédient. Ses offres et ses prix restent les siens.`), `footnote` under what changes: the
+/// sentence on the recipes that hold both, or what a recipe holding both keeps, then where the
+/// merge is undone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownArticleMerge {
@@ -74,6 +77,8 @@ pub struct ShownArticleMerge {
     pub recipes_following: Vec<Named>,
     pub recipes_holding_both: Vec<Named>,
     pub holding_both_said: Option<String>,
+    pub note: String,
+    pub footnote: String,
 }
 
 /// The pack of an offer that does not convert to the unit of an article: the field of the form

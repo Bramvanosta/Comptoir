@@ -435,7 +435,7 @@ fn cpt_15_11_ac4_the_bindings_carry_the_move_of_an_offer_and_the_merge_of_two_ar
         "mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE(\"merge_articles\", { keptArticleId, mergedArticleId, preferredOfferId }, options))",
         "export type ShownOfferMove = {\n\tofferId: string,\n\tarticleId: string,\n\ttitle: string,\n\ttext: string,\n\tnote: string,\n\tchanges: ShownChange[],\n\tbecomesPreferred: boolean,\n\tpreferredKeptOfferId: string | null,\n\trecipesCompleted: Named[],\n};",
         "\tofferId: string,\n\tshown: string,\n};",
-        "\tchanges: ShownChange[],\n\toffersMoved: OfferMovedShown[],\n\tpreferredOfferId: string | null,\n\trecipesFollowing: Named[],\n\trecipesHoldingBoth: Named[],\n\tholdingBothSaid: string | null,\n};",
+        "\tchanges: ShownChange[],\n\toffersMoved: OfferMovedShown[],\n\tpreferredOfferId: string | null,\n\trecipesFollowing: Named[],\n\trecipesHoldingBoth: Named[],\n\tholdingBothSaid: string | null,\n\tnote: string,\n\tfootnote: string,\n};",
         "{ kind: \"same_article\"; message: string; data: RefusedField }",
         "{ kind: \"preferred_offer_with_others\"; message: string; data: RefusedField }",
         "{ kind: \"pack_does_not_convert\"; message: string; data: PackNotConverting }",
