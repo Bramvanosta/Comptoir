@@ -1860,3 +1860,13 @@ Claude's calls, 2026-12-14, for CPT-15.14; Bram can reverse each.
 - The three tools are in a module of their own, `src-tauri/src/shells/mcp/moves.rs`, beside `purchasing.rs`, as the commands keep the move and the merge in `commands/moves.rs`.
 - `merge_articles` says `destructiveHint` true though it only creates a request, because what it asks deletes an article and changes every recipe that holds it.
 - The test of AC4 merges "Beurre doux 82 %" into "Beurre doux", the article made for the test, so that recipes would follow the article kept and "every recipe as it was" checks something; the ticket names the two articles without saying which is kept.
+
+### The tools of the deletions and the removals
+
+Claude's calls, 2026-12-14, for CPT-16.3; Bram can reverse each.
+
+- The seventeen tools are in a module of their own, `src-tauri/src/shells/mcp/deletions.rs`, and go through one path, `deletion_asked`, which asks `RequestAsked::Deletion` with the kind of the object as the journal names it; a tool is its declaration alone, and the end of every description is one shared text.
+- Every tool but two takes `id`, the identifier a reading tool gives (`list_articles`, `read_article`, `read_recipe`, `read_fixed_charges`, `read_venue`, ...). `stop_selling` and `remove_packaging` take the channel, the product and, for a packaging, its article, as their commands and `change_packaging_quantity` take them: no reading tool gives the identifier of a sale or of a packaging. The sale is read outside any unit (`sale_to_stop_inner`, `packaging_to_remove_inner` in `commands/sales.rs`), a product without a price there refused `product_not_sold` and an article that does not pack it `article_not_packing`, as the use cases refuse them; the request then names the sale or the packaging by its identifier.
+- Every tool that asks a request answers `{requestId, state, said}`, `state` `waiting`, so that the answer says the state AC2 asks for; `merge_articles` answers it too beside `merge`, one shape for every request asked.
+- The guide names each tool in the topic of its context under "Deleting", says in `conventions` that a deletion, a removal or a merge waits for the person on Activité, and `start` no longer says deletions are missing: what the tools do not do yet is deleting a category, duplicating a recipe and moving a step.
+- `destructiveHint` true and `idempotentHint` false for each, as the ticket asks: asked twice, a deletion leaves two requests.

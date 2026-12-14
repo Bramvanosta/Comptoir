@@ -7,12 +7,13 @@
 mod mcp_example_support;
 mod mcp_support;
 
-use comptoir_example_data::recipe_id;
-use comptoir_lib::commands::{duplicate_recipe_inner, request_waiting_said};
+use comptoir_example_data::{article_id, channel_id, recipe_id};
+use comptoir_lib::commands::{accept_request_inner, duplicate_recipe_inner, request_waiting_said};
+use comptoir_profitability::SaleReading;
 use comptoir_requests::{Asked, JournalObject, list_waiting_requests};
 use mcp_example_support::{Station, client_on, example_folder};
 use mcp_support::{CLIENT_NAME, answered, called, closed, entries_journaled, refusal_of};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::path::Path;
 
 /// The example set with a copy of Pâte sucrée, `Pâte sucrée (copie)`: its identifier.
@@ -108,4 +109,124 @@ async fn ac3_a_recipe_the_tart_holds_is_refused_in_use_naming_it_and_no_request_
     );
     assert!(waiting(folder.path()).await.is_empty());
     assert_eq!(entries_journaled(folder.path()).await, journaled);
+}
+
+/// The tart, Tartelette citron meringuée, as a product.
+fn the_tart() -> Value {
+    json!({ "kind": "recipe", "id": recipe_id::TARTELETTE })
+}
+
+/// The margin of the tart on Commande, as `read_full_cost` answers it.
+async fn margin_on_commande(client: &mcp_support::Client) -> Value {
+    let read = answered(
+        client,
+        "read_full_cost",
+        json!({ "id": recipe_id::TARTELETTE }),
+    )
+    .await;
+    let channels = read["channels"].as_array().expect("the channels");
+    let commande = channel_id::COMMANDE.to_string();
+    channels
+        .iter()
+        .find(|channel| channel["channelId"] == commande.as_str())
+        .unwrap_or_else(|| panic!("Commande: {read}"))["margin"]
+        .clone()
+}
+
+/// AC4: the tart taken off Commande by the assistant, then the request accepted in the
+/// application: `read_full_cost` answers `null` for Commande, which it did not before.
+#[tokio::test]
+async fn ac4_the_tart_taken_off_commande_once_accepted_has_no_margin_there() {
+    let folder = example_folder().await;
+    let client = client_on(folder.path()).await;
+
+    let answer = answered(
+        &client,
+        "stop_selling",
+        json!({ "channelId": channel_id::COMMANDE, "product": the_tart() }),
+    )
+    .await;
+    let asked = margin_on_commande(&client).await;
+    closed(client).await;
+    let station = Station::opened(folder.path()).await;
+    let journal = station.journal.ports().await.expect("the journal");
+    let request = answer["requestId"].as_str().expect("an identifier");
+    accept_request_inner(
+        &station.purchasing.ports().await,
+        &journal,
+        request.parse().expect("a UUID"),
+    )
+    .await
+    .expect("the request accepted");
+    drop(journal);
+    station.closed().await;
+    let client = client_on(folder.path()).await;
+    let accepted = margin_on_commande(&client).await;
+    closed(client).await;
+
+    assert!(!asked.is_null(), "still sold while it waits: {asked}");
+    assert_eq!(accepted, Value::Null);
+}
+
+/// A packaging of the tart on Commande asked off by the channel, the product and its article is
+/// asked by the identifier of the packaging; a product the channel does not sell and an article
+/// that does not pack it are refused as their commands refuse them, and nothing is asked.
+#[tokio::test]
+async fn a_packaging_is_asked_off_by_its_identifier_and_what_is_not_sold_or_packed_is_refused() {
+    let folder = example_folder().await;
+    let station = Station::opened(folder.path()).await;
+    let sales = station
+        .purchasing
+        .ports()
+        .await
+        .unit
+        .sales_on_channel(channel_id::COMMANDE.into())
+        .await
+        .expect("the sales");
+    station.closed().await;
+    let tart = sales
+        .iter()
+        .find(|sale| {
+            sale.product() == comptoir_profitability::Product::Recipe(recipe_id::TARTELETTE.into())
+        })
+        .expect("the tart on Commande");
+    let packaging = uuid::Uuid::from(tart.packaging()[0].id).to_string();
+    let client = client_on(folder.path()).await;
+
+    let not_sold = called(
+        &client,
+        "stop_selling",
+        json!({ "channelId": channel_id::COMMANDE, "product": { "kind": "recipe", "id": recipe_id::PATE_SUCREE } }),
+    )
+    .await;
+    let not_packing = called(
+        &client,
+        "remove_packaging",
+        json!({ "channelId": channel_id::COMMANDE, "product": the_tart(), "articleId": article_id::BEURRE }),
+    )
+    .await;
+    assert!(waiting(folder.path()).await.is_empty());
+    answered(
+        &client,
+        "remove_packaging",
+        json!({ "channelId": channel_id::COMMANDE, "product": the_tart(), "articleId": article_id::BOITE_A_TARTELETTE }),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(refusal_of(&not_sold).0["kind"], "product_not_sold");
+    assert_eq!(refusal_of(&not_packing).0["kind"], "article_not_packing");
+    let waiting = waiting(folder.path()).await;
+    let [request] = waiting.as_slice() else {
+        panic!("one request waits: {waiting:?}");
+    };
+    assert_eq!(
+        request.asks,
+        Asked::Deletion {
+            object: JournalObject {
+                kind: "sale-packaging".to_string(),
+                id: packaging,
+            },
+        }
+    );
 }

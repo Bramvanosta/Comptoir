@@ -160,8 +160,8 @@ pub use requests::{
 };
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
-    change_selling_price_inner, choose_packaging_inner, remove_packaging_inner, sell_product_inner,
-    stop_selling_inner,
+    change_selling_price_inner, choose_packaging_inner, packaging_to_remove_inner,
+    remove_packaging_inner, sale_to_stop_inner, sell_product_inner, stop_selling_inner,
 };
 pub use search::search_everything_inner;
 pub use settings_window::{

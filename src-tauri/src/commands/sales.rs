@@ -11,10 +11,10 @@ use comptoir_profitability::{
     AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest,
     ChangeSellingPriceRequest, ChoosePackagingRequest, PACKAGING_QUANTITY_MESSAGE, PackagingToAdd,
     Product, ProductsToSell, RemovePackagingRequest, RemoveProductVatRateRequest, Sale,
-    SaleOutcome, SalePorts, SellProductPorts, SellProductWithItsPackagingRequest,
+    SaleOutcome, SalePorts, SaleReading, SellProductPorts, SellProductWithItsPackagingRequest,
     SetProductVatRateRequest, StopSellingRequest, add_packaging, change_packaging_quantity,
-    change_selling_price, choose_packaging, remove_packaging, remove_product_vat_rate,
-    sell_product_with_its_packaging, set_product_vat_rate, stop_selling,
+    change_selling_price, choose_packaging, not_sold_message, remove_packaging,
+    remove_product_vat_rate, sell_product_with_its_packaging, set_product_vat_rate, stop_selling,
 };
 use uuid::Uuid;
 
@@ -221,6 +221,69 @@ where
     };
     let stopped = stop_selling(SalePorts { writes: ports.unit }, request).await;
     written(stopped, product, None)
+}
+
+/// The identifier of the sale of a product on a channel, read outside any unit, so that a tool of
+/// the connector asks it off as a request (CPT-16.3); refused as `stop_selling_inner` refuses a
+/// product that has no price there.
+pub async fn sale_to_stop_inner<R>(
+    sales: &R,
+    channel_id: Uuid,
+    product: SoldProduct,
+) -> Result<Uuid, ErrorDto>
+where
+    R: SaleReading,
+    R::Error: Display,
+{
+    let product = product_of(product);
+    let sale = sale_read(sales, channel_id, product).await?;
+    Ok(sale.id().into())
+}
+
+/// The identifier of the packaging of an article of a product on a channel, read outside any
+/// unit, so that a tool of the connector asks its removal as a request (CPT-16.3); refused as
+/// `remove_packaging_inner` refuses a product that has no price there or an article that does not
+/// pack it.
+pub async fn packaging_to_remove_inner<R>(
+    sales: &R,
+    channel_id: Uuid,
+    product: SoldProduct,
+    article_id: Uuid,
+) -> Result<Uuid, ErrorDto>
+where
+    R: SaleReading,
+    R::Error: Display,
+{
+    let product = product_of(product);
+    let sale = sale_read(sales, channel_id, product).await?;
+    match sale.without_packaging(article_id.into()) {
+        Ok((_, removed)) => Ok(removed.id.into()),
+        Err(refusal) => Err(refused(&refusal, product, None)),
+    }
+}
+
+/// The sale of the product on the channel as it is now, or the refusal of a product that has no
+/// price there.
+async fn sale_read<R>(sales: &R, channel_id: Uuid, product: Product) -> Result<Sale, ErrorDto>
+where
+    R: SaleReading,
+    R::Error: Display,
+{
+    let channel_id = channel_id.into();
+    let on_the_channel = sales
+        .sales_on_channel(channel_id)
+        .await
+        .map_err(ErrorDto::database)?;
+    on_the_channel
+        .into_iter()
+        .find(|sale| sale.product() == product)
+        .ok_or_else(|| {
+            let refusal = Refusal {
+                outcome: SaleOutcome::NotSold,
+                message: not_sold_message(channel_id, product),
+            };
+            refused(&refusal, product, None)
+        })
 }
 
 /// Adds an article as packaging of a product on a channel, after the packaging it has, journaled

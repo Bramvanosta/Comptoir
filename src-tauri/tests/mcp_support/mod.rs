@@ -79,15 +79,24 @@ pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 16] = [
 
 /// The tools of the deletions and the removals, by name: each asks a request to validate
 /// (CPT-16.3).
-pub const DELETION_TOOLS: [&str; 8] = [
+pub const DELETION_TOOLS: [&str; 17] = [
+    "delete_appliance",
     "delete_article",
+    "delete_channel",
+    "delete_fixed_charge",
     "delete_offer",
     "delete_recipe",
     "delete_supplier",
     "delete_variant",
     "remove_component",
+    "remove_fixed_charge_amount",
+    "remove_kwh_price",
+    "remove_packaging",
+    "remove_production_hours",
     "remove_purchase_price",
     "remove_step",
+    "remove_target_hourly_rate",
+    "stop_selling",
 ];
 
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above

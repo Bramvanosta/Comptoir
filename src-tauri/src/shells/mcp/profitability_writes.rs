@@ -8,8 +8,8 @@
 //! every write is journaled with the name its client declared, and a value a rule refuses writes
 //! nothing and is answered as the refusal of the operation. An amount, a rate, a power or a number
 //! of hours is taken as the text a person types, which the operation reads as it reads what the
-//! window sends. Nothing is deleted nor removed until M3 (Q-209): no tool takes a product off a
-//! channel, removes a packaging or a dated value.
+//! window sends. A deletion or a removal is asked as a request to validate, by the tools of
+//! `deletions.rs` (CPT-16.3, Q-209).
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;

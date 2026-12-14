@@ -1978,6 +1978,33 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to delete an appliance"
+      },
+      "description": "Asks a person to delete an appliance (`id`, as `read_appliances` gives it). An appliance a step uses is refused (`appliance_in_use`), naming the recipes. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_appliance",
+      "title": "Ask to delete an appliance"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to delete an article"
       },
       "description": "Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants. An article that has offers or that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
@@ -1998,6 +2025,60 @@
       },
       "name": "delete_article",
       "title": "Ask to delete an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a channel"
+      },
+      "description": "Asks a person to delete a channel (`id`, as `list_channels` gives it). A channel that still sells a product is refused (`channel_sells`), naming the products. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_channel",
+      "title": "Ask to delete a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to delete a fixed charge"
+      },
+      "description": "Asks a person to delete a fixed charge (`id`, as `read_fixed_charges` gives it), with its amounts: the hourly cost of the workshop no longer counts it. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_fixed_charge",
+      "title": "Ask to delete a fixed charge"
     },
     {
       "annotations": {
@@ -2735,6 +2816,154 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to remove an amount of a fixed charge"
+      },
+      "description": "Asks a person to remove an amount of a fixed charge (`id`, the identifier of the amount, as `read_fixed_charges` gives it): the amount before it holds again from its day. The only amount of a charge is refused: a charge keeps one at least, and is deleted instead (`delete_fixed_charge`). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_fixed_charge_amount",
+      "title": "Ask to remove an amount of a fixed charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a price of the kWh"
+      },
+      "description": "Asks a person to remove a price of the kWh of the history (`id`, the identifier of the value, as `read_venue` gives it): the value before it holds again from its day. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_kwh_price",
+      "title": "Ask to remove a price of the kWh"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a packaging of a product on a channel"
+      },
+      "description": "Asks a person to remove a packaging (`articleId`) of a product on a channel (`channelId`, `product`): its cost there no longer counts it. A product without a price on the channel (`product_not_sold`) and an article that does not pack it (`article_not_packing`) are refused. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article that packs it, as `read_products_of_channel` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "articleId"
+        ],
+        "type": "object"
+      },
+      "name": "remove_packaging",
+      "title": "Ask to remove a packaging of a product on a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove production hours"
+      },
+      "description": "Asks a person to remove production hours of the history (`id`, the identifier of the value, as `read_venue` gives it): the value before it holds again from its day. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_production_hours",
+      "title": "Ask to remove production hours"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Ask to remove a purchase price"
       },
       "description": "Asks a person to remove a purchase price of an offer (`id`, as `list_purchase_prices_of_offer` gives it): the offer is then priced at the price before it, if any. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
@@ -2782,6 +3011,33 @@
       },
       "name": "remove_step",
       "title": "Ask to remove a step of a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to remove a target hourly rate"
+      },
+      "description": "Asks a person to remove a target hourly rate of the history (`id`, the identifier of the value, as `read_venue` gives it): the value before it holds again from its day. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_target_hourly_rate",
+      "title": "Ask to remove a target hourly rate"
     },
     {
       "annotations": {
@@ -2977,6 +3233,67 @@
       },
       "name": "set_target_hourly_rate",
       "title": "Set the target hourly rate from a day"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask to take a product off a channel"
+      },
+      "description": "Asks a person to take a product off a channel it is sold on (`channelId`, `product`), with its price, its VAT rate of its own and its packaging there: its margin there is then `null`. A product without a price on the channel is refused (`product_not_sold`). Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`) and `said`, the sentence of the application saying a person validates it in Activité. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          }
+        },
+        "required": [
+          "channelId",
+          "product"
+        ],
+        "type": "object"
+      },
+      "name": "stop_selling",
+      "title": "Ask to take a product off a channel"
     }
   ]
 }

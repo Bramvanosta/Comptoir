@@ -73,10 +73,11 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**56 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**73 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
-the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, those of Recipes and of the
+the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
+in `src-tauri/src/shells/mcp/deletions.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
 settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
@@ -129,17 +130,21 @@ settings, its channels, the full cost and the margins) in
   `after`, and a mark beyond the end gives an empty last page. A list read between two pages may
   move by the objects written meanwhile.
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
-  tool deletes until M3 (Q-209). `destructiveHint` is false for a tool that only creates or adds,
-  true for one that changes an existing object, as the specification means it; `merge_articles`
-  says it true though it only creates a request, because what it asks deletes an article.
+  tool deletes (Q-209): a deletion is asked as a request to validate. `destructiveHint` is false
+  for a tool that only creates or adds, true for one that changes an existing object, as the
+  specification means it; `merge_articles` and the tools of the deletions say it true though they
+  only create a request, because what they ask deletes.
 - **Requests to validate.** A write that deletes or changes many objects at once is not applied
   by a tool: the tool asks it (`ask_request_inner`, CPT-16.11), which checks it by its own rules
   in a unit that keeps nothing, refuses it now as its command would, or keeps the request waiting
   in Activité, journaled with the assistant's name, until a person accepts it, which runs it
   (`accept_request`), or refuses it (Q-209, Q-416). Nothing of what it asks is written before.
-  The tool answers the identifier of the request, `requestId`, and `said`, the sentence of the
-  core saying a person validates it in Activité (`request_waiting_said`). `merge_articles` is the
-  first such tool (CPT-15.14); the deletions follow (CPT-16.3).
+  The tool answers the identifier of the request, `requestId`, its state, `state` (`waiting`),
+  and `said`, the sentence of the core saying a person validates it in Activité
+  (`request_waiting_said`). `merge_articles` is the first such tool (CPT-15.14); the seventeen
+  tools of the deletions and the removals follow (CPT-16.3), each through one path,
+  `deletion_asked`, which asks `{"asks": "deletion", "objectKind", "objectId"}`, the kind as the
+  journal names it (`DELETABLE_KINDS`).
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
   undoing it from the journal (decisions.md, "A deletion written at once, undone from the
   journal"): a read of a tool never sees what a screen deleted, and sees it again once
@@ -189,7 +194,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `add_purchase_price` | Add a purchase price | false | `add_purchase_price_inner` to `offerId`: `date` (`2025-11-12`, an example) and `amount` in euros, excluding tax. |
 | `correct_purchase_price` | Correct a purchase price | true | `correct_purchase_price_inner` of `id`: its `amount`. |
 | `move_offer` | Move an offer to another article | true | `move_offer_inner` of `offerId` to `articleId`, into `variantId` for an article with variants: applied at once, one change; answers the offer as the list of the offers of the article it went to answers it, with its unit price there. The preferred offer of an article or a variant with other offers (`preferred_offer_with_others`), an offer a recipe is pinned on (`offer_pinned`) and a pack that does not convert (`pack_does_not_convert`) are refused, in French on their field. |
-| `merge_articles` | Ask to merge two articles | true | `preview_article_merge_inner`, then `ask_request_inner` of the merge (`asks` `merge`, `mergedArticleId`, `keptArticleId`, `preferredOfferId`): writes nothing in Purchasing nor Recipes and leaves a request to validate, which `accept_request` runs through `merge_articles_inner` once a person accepts it in Activité. Answers `{"requestId", "said", "merge"}`, `merge` the preview as `preview_article_merge` reads it. A merge the domain refuses is refused now, and nothing is asked. |
+| `merge_articles` | Ask to merge two articles | true | `preview_article_merge_inner`, then `ask_request_inner` of the merge (`asks` `merge`, `mergedArticleId`, `keptArticleId`, `preferredOfferId`): writes nothing in Purchasing nor Recipes and leaves a request to validate, which `accept_request` runs through `merge_articles_inner` once a person accepts it in Activité. Answers `{"requestId", "state", "said", "merge"}`, `merge` the preview as `preview_article_merge` reads it. A merge the domain refuses is refused now, and nothing is asked. |
 | `create_recipe` | Create a recipe | false | `create_recipe_inner`: `name`, `yield` (`{"value": "<decimal>", "unit"}`), `yieldNoun` if any. |
 | `change_recipe` | Change a recipe | true | `change_recipe_inner` of `id`: the fields given change, `yield` given whole with `yieldNoun`, `categoryId` `null` takes the recipe out of its category; answers the recipe. |
 | `create_category` | Create a category of recipes | false | `create_category_inner`: `name`, `colour` (`amber`, `gold`, `copper`, `rose`, `lavender`, `green`, `blue`, `slate`), `icon`, the key of an icon of the catalogue; last of the order. |
@@ -215,13 +220,30 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `change_product_vat_rate` | Change the VAT rate of a product on a channel | true | `change_product_vat_rate_inner` of `product` on `channelId`: `vatRate`, an empty text taking the default of the channel again. |
 | `add_packaging` | Add a packaging to a product on a channel | false | `add_packaging_inner` to `product` on `channelId`: `articleId`, an article of the type packaging, and `quantityPerPiece`, after the packaging it has. |
 | `change_packaging_quantity` | Change the quantity of a packaging on a channel | true | `change_packaging_quantity_inner` of the packaging `articleId` of `product` on `channelId`: its `quantityPerPiece`. |
+| `delete_article` | Ask to delete an article | true | `ask_request_inner` of the deletion of the article `id` (`article`). |
+| `delete_variant` | Ask to delete a variant of an article | true | `ask_request_inner` of the deletion of the variant `id` (`variant`). |
+| `delete_offer` | Ask to delete an offer | true | `ask_request_inner` of the deletion of the offer `id` (`offer`), with its purchase prices. |
+| `delete_supplier` | Ask to delete a supplier | true | `ask_request_inner` of the deletion of the supplier `id` (`supplier`). |
+| `remove_purchase_price` | Ask to remove a purchase price | true | `ask_request_inner` of the removal of the purchase price `id` (`purchase-price`). |
+| `delete_recipe` | Ask to delete a recipe | true | `ask_request_inner` of the deletion of the recipe `id` (`recipe`), with its components and steps. |
+| `remove_component` | Ask to remove a component of a recipe | true | `ask_request_inner` of the removal of the component `id` (`recipe-component`). |
+| `remove_step` | Ask to remove a step of a recipe | true | `ask_request_inner` of the removal of the step `id` (`recipe-step`). |
+| `delete_fixed_charge` | Ask to delete a fixed charge | true | `ask_request_inner` of the deletion of the fixed charge `id`, with its amounts. |
+| `remove_fixed_charge_amount` | Ask to remove an amount of a fixed charge | true | `ask_request_inner` of the removal of the amount `id` of a fixed charge, its only amount refused. |
+| `delete_channel` | Ask to delete a channel | true | `ask_request_inner` of the deletion of the channel `id`, one that sells refused (`channel_sells`). |
+| `delete_appliance` | Ask to delete an appliance | true | `ask_request_inner` of the deletion of the appliance `id`, one a step uses refused (`appliance_in_use`). |
+| `remove_target_hourly_rate` | Ask to remove a target hourly rate | true | `ask_request_inner` of the removal of the value `id` of the target hourly rate, as `read_venue` gives it. |
+| `remove_production_hours` | Ask to remove production hours | true | `ask_request_inner` of the removal of the value `id` of the production hours. |
+| `remove_kwh_price` | Ask to remove a price of the kWh | true | `ask_request_inner` of the removal of the value `id` of the price of the kWh. |
+| `stop_selling` | Ask to take a product off a channel | true | `sale_to_stop_inner` reads the sale of `product` on `channelId` outside any unit (`product_not_sold` when it has no price there), then `ask_request_inner` of its deletion (`sale`). |
+| `remove_packaging` | Ask to remove a packaging of a product on a channel | true | `packaging_to_remove_inner` reads the packaging `articleId` of `product` on `channelId` outside any unit (`product_not_sold`, `article_not_packing`), then `ask_request_inner` of its removal (`sale-packaging`). |
 
-No tool deletes a recipe, a component, a step, a category or a variant, nor duplicates a recipe,
-nor moves a step: those wait for later tickets (Q-209). Of M2, no tool deletes a fixed charge,
-removes a dated value (a target hourly rate, production hours, an amount of a fixed charge, a
-price of the kWh), takes a product off a channel or removes a packaging (M3, CPT-16.3); a
-packaging is added or its quantity changed (`choose_packaging` of the window, which packs in one
-article alone and takes the others off, is not a tool). A dated value is set from a day and not
+No tool deletes a category, which neither the core nor a screen offers, duplicates a recipe or
+moves a step: those wait for later tickets. Every deletion and removal of the core is a tool that
+asks it (CPT-16.3); each answers `{"requestId", "state", "said"}`, or the refusal of its operation
+as its command refuses it, and keeps nothing else. A packaging is added, its quantity changed or
+asked off (`choose_packaging` of the window, which packs in one article alone and takes the
+others off, is not a tool: `add_packaging` and `remove_packaging` do it). A dated value is set from a day and not
 corrected, a fixed charge and an appliance are not renamed: the tools are those of the ticket,
 CPT-14.11. A setting of a channel and the VAT rate of its own of a product are emptied as a
 field is, as `change_supplier` empties a note. `add_component` takes an offer or a
