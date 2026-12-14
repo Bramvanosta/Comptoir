@@ -48,7 +48,6 @@ async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaq
         None,
     )
     .await;
-    drop((purchasing, recipes));
     station.closed().await;
 
     assert_eq!(answer, json_of(read.expect("the purchases")));
@@ -107,8 +106,6 @@ async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_
         SHOWN_ON,
     )
     .await;
-    drop(ports);
-    drop((purchasing, recipes, venue));
     station.closed().await;
 
     assert_eq!(answer, json_of(read.expect("the comparison")));
@@ -192,8 +189,6 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
             .await;
     let read_change =
         read_last_price_change_of_article_inner(&ports, article_id::BEURRE, Labour::Included).await;
-    drop(ports);
-    drop((purchasing, recipes, venue));
     station.closed().await;
 
     assert_eq!(report, json_of(read_report.expect("the report")));

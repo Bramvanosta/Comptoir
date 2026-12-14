@@ -138,7 +138,6 @@ async fn ac3_a_deletion_refused_in_the_application_reads_refused_by_the_person_w
     let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     let query = serde_json::from_value(json!({ "states": ["refused"] })).expect("a query");
     let listed = list_requests_inner(purchasing.unit, &journal, &costs, query).await;
-    drop(costs);
     drop((journal, purchasing, recipes, venue));
     station.closed().await;
 
