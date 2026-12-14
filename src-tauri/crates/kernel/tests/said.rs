@@ -2,9 +2,23 @@
 //! (`said-in-use.ts`), of the TypeScript kernel (removed in CPT-05.9).
 
 use comptoir_kernel::{
-    said_identifier, said_in_use, said_packaging_on, said_sold_and_packaging_on, said_sold_on,
-    said_used_by,
+    said_identifier, said_in_use, said_packaging_on, said_selling, said_sold_and_packaging_on,
+    said_sold_on, said_used_by,
 };
+
+#[test]
+fn the_refusal_that_names_what_a_channel_sells_names_three_products_then_counts_the_others() {
+    let refused = "the channel \"Commande\" cannot be deleted";
+
+    assert_eq!(
+        said_selling(refused, &["the recipe \"Tarte exemple\""]),
+        "the channel \"Commande\" cannot be deleted: it sells the recipe \"Tarte exemple\""
+    );
+    assert_eq!(
+        said_selling(refused, &["a", "b", "c", "d", "e"]),
+        "the channel \"Commande\" cannot be deleted: it sells a, b, c and 2 more"
+    );
+}
 
 #[test]
 fn the_refusal_that_names_where_an_article_is_sold_and_packaging_says_each_reason_it_has_once() {

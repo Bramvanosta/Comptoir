@@ -5,7 +5,9 @@ use comptoir_journal::{
 use comptoir_kernel::Refusal;
 
 use super::appliance_ports::ApplianceRepository;
+use super::appliances::{self, APPLIANCE_OBJECT_KIND};
 use super::channel_ports::ChannelRepository;
+use super::channels::{self, CHANNEL_OBJECT_KIND};
 use super::fixed_charge_ports::FixedChargeRepository;
 use super::fixed_charges::{
     FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND, restore_amount, restore_fixed_charge,
@@ -21,6 +23,8 @@ use super::work_setting_ports::WorkSettingRepository;
 use super::work_settings::{
     PRODUCTION_HOURS_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND, restore_dated,
 };
+use crate::domain::appliance::ApplianceId;
+use crate::domain::channel::ChannelId;
 use crate::domain::fixed_charge::{FixedChargeAmountId, FixedChargeId};
 use crate::domain::kwh_price::{KwhPrice, KwhPriceId};
 use crate::domain::sale::{PackagingId, SaleId};
@@ -31,7 +35,8 @@ use crate::domain::work_settings::{
 /// What of Profitability a person deleted and wants back, by its identifier: a fixed charge, or
 /// the sale of a product on a channel, which stopping selling it removed; an amount of a fixed
 /// charge, a dated value of the target hourly rate, of the production hours or of the price of the
-/// kWh, and a packaging of a product on a channel, each removed alone (CPT-16.8).
+/// kWh, and a packaging of a product on a channel, each removed alone (CPT-16.8); a channel and
+/// an appliance (CPT-16.20).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DeletedProfitabilityObject {
     FixedCharge(FixedChargeId),
@@ -41,6 +46,8 @@ pub enum DeletedProfitabilityObject {
     ProductionHours(ProductionHoursId),
     KwhPrice(KwhPriceId),
     Packaging(PackagingId),
+    Channel(ChannelId),
+    Appliance(ApplianceId),
 }
 
 impl DeletedProfitabilityObject {
@@ -72,6 +79,8 @@ impl DeletedProfitabilityObject {
             Self::ProductionHours(id) => (PRODUCTION_HOURS_OBJECT_KIND, id.to_string()),
             Self::KwhPrice(id) => (KWH_PRICE_OBJECT_KIND, id.to_string()),
             Self::Packaging(id) => (SALE_PACKAGING_OBJECT_KIND, id.to_string()),
+            Self::Channel(id) => (CHANNEL_OBJECT_KIND, id.to_string()),
+            Self::Appliance(id) => (APPLIANCE_OBJECT_KIND, id.to_string()),
         }
     }
 }
@@ -94,13 +103,16 @@ pub(super) type Undoing = Result<(), Refusal<UndoOutcome>>;
 
 /// Undoes the deletion of a fixed charge or of a sale from the change journal (decisions.md, "A
 /// deletion written at once, undone from the journal"), and the removal of an amount of a charge,
-/// of a dated value of a setting or of a packaging (CPT-16.8): what the unit that deleted it
+/// of a dated value of a setting or of a packaging (CPT-16.8), and the deletion of a channel or of
+/// an appliance (CPT-16.20): what the unit that deleted it
 /// removed comes back under its identifiers with the value every field had, a charge with its
 /// amounts and a sale with its packaging, and the creation of each is recorded in the change
 /// journal with the value of every field, all as one unit. The deletion is read inside the unit:
 /// it must be the latest entry of the object, or there is nothing to undo. A dated value or an
 /// amount comes back on its own date, refused as `place_taken` when that date has one since; a
-/// packaging after those its sale has, refused as `place_taken` when its article packs the sale
+/// channel back at its position, a channel or an appliance refused as `name_taken` when another
+/// has its name since; a packaging after those its sale has, refused as `place_taken` when its
+/// article packs the sale
 /// since, and as `gone` when its sale or its article is gone, or the article is no longer
 /// packaging. When the write that deleted it did more, a packaging chosen that removed the others,
 /// the whole write is undone, as `undo_profitability_write` undoes it.
@@ -188,6 +200,12 @@ where
         }
         DeletedProfitabilityObject::Packaging(_) => {
             restore_packaging(stores, entries, products, before).await?
+        }
+        DeletedProfitabilityObject::Channel(_) => {
+            channels::restore_with_its_entry(stores, entries, before).await?
+        }
+        DeletedProfitabilityObject::Appliance(_) => {
+            appliances::restore_with_its_entry(stores, entries, before).await?
         }
     };
     Ok(match restored {

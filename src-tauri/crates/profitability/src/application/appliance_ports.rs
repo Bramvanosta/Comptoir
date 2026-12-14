@@ -1,6 +1,30 @@
 use std::future::Future;
 
+use crate::domain::RecipeId;
 use crate::domain::appliance::{Appliance, ApplianceId};
+
+/// A recipe one of whose steps uses an appliance, by the name a person knows it by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecipeUsingAnAppliance {
+    pub id: RecipeId,
+    pub name: String,
+}
+
+/// The recipes whose steps use an appliance, as the unit that deletes it reads them, through the
+/// stores `S` of the unit. A port beside the stores, not one of them: Profitability never reads
+/// the steps, which are Recipes', and the app crate composes it from Recipes (CPT-16.20).
+pub trait RecipesUsingAnAppliance<S> {
+    type Error;
+
+    /// The recipes one step at least of which uses the appliance, as they are now, kept from any
+    /// change until the unit ends, each once, in no order that is promised: none when no step
+    /// uses it.
+    fn recipes_using_appliance(
+        &self,
+        stores: &mut S,
+        id: ApplianceId,
+    ) -> impl Future<Output = Result<Vec<RecipeUsingAnAppliance>, Self::Error>>;
+}
 
 /// What adding an appliance gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -47,8 +71,7 @@ pub trait ApplianceReading {
 
 /// The appliances as a use case writes them, a port of the stores of a write unit, where a write
 /// is kept with its entry in the change journal. Its methods name the appliance, so that one type
-/// of stores implements the ports of every object. No appliance is deleted in M2 (Q-1105), so
-/// the port has no removal.
+/// of stores implements the ports of every object.
 pub trait ApplianceRepository {
     type Error;
 
@@ -94,9 +117,9 @@ pub trait ApplianceRepository {
 
     /// Removes the appliance, and says whether it did: `false` when none has the identifier. The
     /// steps that use an appliance are Recipes', which this port does not read: a store that keeps
-    /// them beside the appliances fails on one a step uses, as an error. No person deletes an
-    /// appliance yet (Q-1105, CPT-16.20): an appliance is removed only by the undo of its
-    /// creation (CPT-16.8), which the journal refuses first for an appliance a step uses since.
+    /// them beside the appliances fails on one a step uses, as an error. Its deletion asks the
+    /// recipes that use it first (`RecipesUsingAnAppliance`, CPT-16.20), and the undo of its
+    /// creation (CPT-16.8) is refused first by the journal for an appliance a step uses since.
     fn remove_appliance(
         &mut self,
         id: ApplianceId,

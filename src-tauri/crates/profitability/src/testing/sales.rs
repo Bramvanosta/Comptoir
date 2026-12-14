@@ -163,6 +163,14 @@ impl SaleRepository for InMemoryChannels {
         Ok(self.channels_of_sales_where(|sale| sale.product() == product))
     }
 
+    async fn products_sold_on_for_change(
+        &mut self,
+        channel_id: ChannelId,
+    ) -> Result<Vec<Product>, InMemoryFailure> {
+        let sales = self.sales_where(|sale| sale.channel_id() == channel_id);
+        Ok(sales.iter().map(Sale::product).collect())
+    }
+
     async fn channels_packed_with_for_change(
         &mut self,
         article_id: ArticleId,

@@ -43,6 +43,13 @@ pub fn said_sold_on(refused: &str, channels: &[&str]) -> String {
     said_with(refused, "it is sold on", channels)
 }
 
+/// The message of a refusal that names the products a channel sells, after what is refused of
+/// it, `the channel "Commande" cannot be deleted`: each product as it is said, `the recipe "Tarte
+/// exemple"`, named as `said_in_use` names the uses.
+pub fn said_selling(refused: &str, products: &[&str]) -> String {
+    said_with(refused, "it sells", products)
+}
+
 /// The message of a refusal that names the channels an article packs a product on, after what is
 /// refused of it, `the article "Boîte exemple" cannot be deleted`: each channel as it is said,
 /// named as `said_in_use` names the uses.

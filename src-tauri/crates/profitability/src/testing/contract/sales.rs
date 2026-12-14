@@ -17,13 +17,14 @@ use super::{SalesHarness, recorder};
 use crate::testing::{a_channel, a_channel_id, a_packaging_id, a_sale, a_sale_id};
 use crate::{
     AddPackagingPorts, AddPackagingRequest, ArticleId, ArticleToSell, ArticleTypeToSell,
-    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelAddition, ChannelId,
-    ChannelReading, ChannelRemoval, ChannelRepository, Packaging, PackagingAddition, Product,
-    ProductToSell, ProductsToSell, RecipeId, RecipeToSell, RemovePackagingRequest,
+    CHANNEL_OBJECT_KIND, ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel,
+    ChannelAddition, ChannelId, ChannelReading, ChannelRemoval, ChannelRepository,
+    DeleteChannelOutcome, DeleteChannelPorts, DeleteChannelRequest, Packaging, PackagingAddition,
+    Product, ProductToSell, ProductsToSell, RecipeId, RecipeToSell, RemovePackagingRequest,
     SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, Sale, SaleAddition, SaleOutcome, SalePorts,
     SaleReading, SaleRepository, SellProductPorts, SellProductRequest, SetProductVatRateRequest,
     StopSellingRequest, add_packaging, change_packaging_quantity, change_selling_price,
-    remove_packaging, sell_product, set_product_vat_rate, stop_selling,
+    delete_channel, remove_packaging, sell_product, set_product_vat_rate, stop_selling,
 };
 
 type Written<T> = Result<T, Refusal<SaleOutcome>>;
@@ -762,6 +763,109 @@ pub async fn restores_channels_at_their_positions_unless_another_has_the_name<H:
     );
 }
 
+/// The products a channel sells are read inside a unit, each once: the tart and the lemonade on
+/// the market, none on a channel that sells nothing or that none has (CPT-16.20).
+pub async fn reads_the_products_sold_on_a_channel_each_once_inside_a_unit<H: SalesHarness>() {
+    let harness = harness::<H>().await;
+    the_three_sales(&harness).await;
+
+    let read = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.products_sold_on_for_change(market()).await?,
+            stores.products_sold_on_for_change(a_channel_id(9)).await?,
+        ))
+    })
+    .await;
+
+    let (mut on_the_market, on_none) = read;
+    on_the_market.sort_by_key(|product| product.kind_word());
+    assert_eq!(on_the_market, [the_lemonade(), the_tart()]);
+    assert_eq!(on_none, []);
+}
+
+/// A channel that sells nothing is deleted with its entry, which holds every field and its
+/// position; one that sells is refused as `channel_sells`, naming its products in the order of
+/// their names, and one none has as unknown, nothing written for either (CPT-16.20).
+pub async fn deletes_a_channel_that_sells_nothing_journaled_and_refuses_one_that_sells_naming_its_products<
+    H: SalesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let event = a_channel()
+        .with_id(a_channel_id(3))
+        .named("Événement")
+        .aiming_at(whole(40))
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_channel(&event).await
+    })
+    .await;
+    the_three_sales(&harness).await;
+    let from = harness.recorded().await.len();
+    let delete = async |id: ChannelId| {
+        let ports = DeleteChannelPorts {
+            writes: harness.unit(),
+            products: &products::<H>(),
+        };
+        let request = DeleteChannelRequest {
+            id,
+            actor: the_person(),
+        };
+        let deleted = delete_channel(ports, request).await;
+        deleted.unwrap_or_else(|e| panic!("the deletion: {e}"))
+    };
+
+    let refused = delete(market()).await.expect_err("the market sells");
+    let unknown = delete(a_channel_id(9)).await.expect_err("none has it");
+
+    assert_eq!(
+        refused.outcome,
+        DeleteChannelOutcome::ChannelSells {
+            products: vec![lemonade(), tart()]
+        }
+    );
+    assert_eq!(
+        refused.message,
+        "the channel \"Marché\" cannot be deleted: it sells the article \"Limonade exemple\", \
+         the recipe \"Tartelette citron exemple\""
+    );
+    assert_eq!(unknown.outcome, DeleteChannelOutcome::UnknownChannel);
+    assert_eq!(harness.recorded().await.len(), from);
+    assert_eq!(on(&harness, market()).await.len(), 2);
+
+    delete(a_channel_id(3))
+        .await
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let listed = harness.unit().list_channels().await;
+    let listed = listed.unwrap_or_else(|e| panic!("the channels: {e}"));
+    assert_eq!(
+        listed.iter().map(Channel::id).collect::<Vec<_>>(),
+        [tea_room(), market()]
+    );
+    assert_eq!(
+        journaled(&harness, from).await,
+        [(
+            CHANNEL_OBJECT_KIND.to_string(),
+            a_channel_id(3).to_string(),
+            ChangeAction::Deleted
+        )]
+    );
+    let recorded = harness.recorded().await;
+    assert_eq!(
+        recorded[from].entry.fields(),
+        [
+            FieldChange::deleted("name", json!("Événement")),
+            FieldChange::deleted("defaultVatRate", Value::Null),
+            FieldChange::deleted("flatAmountPerPiece", Value::Null),
+            FieldChange::deleted(
+                "targetMarginRate",
+                json!({ "numerator": "40", "denominator": "1" })
+            ),
+            FieldChange::deleted("position", json!(3)),
+        ]
+    );
+}
+
 /// A packaging is kept after those of its sale, even after one was removed, unless its article
 /// packs the sale already, answered as a value; a sale none has says so.
 pub async fn adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier<
@@ -1189,6 +1293,8 @@ macro_rules! sales_contract {
             reads_a_sale_and_the_sale_of_a_packaging_by_their_identifiers_inside_a_unit,
             removes_a_channel_unless_a_product_is_sold_on_it_and_says_when_none_has_its_identifier,
             restores_channels_at_their_positions_unless_another_has_the_name,
+            reads_the_products_sold_on_a_channel_each_once_inside_a_unit,
+            deletes_a_channel_that_sells_nothing_journaled_and_refuses_one_that_sells_naming_its_products,
             adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier,
             replaces_the_quantity_of_a_packaging_in_its_place_and_removes_one_keeping_the_others_in_their_order,
             keeps_neither_a_sale_nor_its_packaging_nor_an_entry_when_the_work_fails_after_them,

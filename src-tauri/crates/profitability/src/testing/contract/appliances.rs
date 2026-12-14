@@ -5,6 +5,8 @@ use comptoir_journal::testing::TheseIds;
 use comptoir_journal::{
     Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
 };
+use std::marker::PhantomData;
+
 use comptoir_kernel::{Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -13,10 +15,12 @@ use super::{AppliancesHarness, recorder};
 use crate::testing::{an_appliance, an_appliance_id};
 use crate::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, APPLIANCE_OBJECT_KIND, Appliance, ApplianceAddition,
-    ApplianceField, ApplianceOutcome, AppliancePorts, ApplianceReading, ApplianceRenaming,
-    ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest, CreateApplianceRequest,
-    POWER_NOT_ABOVE_ZERO_MESSAGE, RenameApplianceRequest, UTILISATION_MESSAGE, change_appliance,
-    create_appliance, read_appliances, rename_appliance,
+    ApplianceField, ApplianceId, ApplianceOutcome, AppliancePorts, ApplianceReading,
+    ApplianceRenaming, ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest,
+    CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
+    POWER_NOT_ABOVE_ZERO_MESSAGE, RecipeUsingAnAppliance, RecipesUsingAnAppliance,
+    RenameApplianceRequest, UTILISATION_MESSAGE, change_appliance, create_appliance,
+    delete_appliance, read_appliances, rename_appliance,
 };
 
 type Written<T> = Result<T, Refusal<ApplianceOutcome>>;
@@ -517,6 +521,103 @@ pub async fn refuses_a_power_not_above_zero_a_utilisation_out_of_bounds_and_a_na
     assert_eq!(harness.recorded().await.len(), recorded);
 }
 
+/// The recipes Recipes gives the deletion as their steps use an appliance, whatever the error of
+/// the stores: they read nothing of the stores, where the app crate's reads the steps.
+struct TheRecipes<E>(Vec<(ApplianceId, RecipeUsingAnAppliance)>, PhantomData<E>);
+
+impl<S, E> RecipesUsingAnAppliance<S> for TheRecipes<E> {
+    type Error = E;
+
+    async fn recipes_using_appliance(
+        &self,
+        _: &mut S,
+        id: ApplianceId,
+    ) -> Result<Vec<RecipeUsingAnAppliance>, E> {
+        Ok(self
+            .0
+            .iter()
+            .filter(|(appliance, _)| *appliance == id)
+            .map(|(_, recipe)| recipe.clone())
+            .collect())
+    }
+}
+
+/// An appliance no step uses is deleted with its entry, which holds every field; one steps use is
+/// refused as `appliance_in_use`, naming their recipes in the order of their names, and one none
+/// has as unknown, nothing written for either (CPT-16.20).
+pub async fn deletes_an_appliance_no_step_uses_journaled_and_refuses_one_steps_use_naming_their_recipes<
+    H: AppliancesHarness,
+>() {
+    let harness = harness::<H>().await;
+    accepted(created(&harness, 1, "Four ventilé", (whole(6), Some(whole(60)))).await);
+    accepted(created(&harness, 2, "Cellule exemple", (Ratio::of(6, 5), None)).await);
+    let recipe = |number: u128, name: &str| RecipeUsingAnAppliance {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0e00 + number).into(),
+        name: name.to_string(),
+    };
+    let (tart, flan) = (
+        recipe(1, "Tartelette citron exemple"),
+        recipe(2, "Flan exemple"),
+    );
+    let recipes = TheRecipes::<H::Error>(
+        vec![
+            (an_appliance_id(1), tart.clone()),
+            (an_appliance_id(1), flan.clone()),
+        ],
+        PhantomData,
+    );
+    let kept = appliances(&harness).await;
+    let from = harness.recorded().await.len();
+    let delete = async |number: u16| {
+        let ports = DeleteAppliancePorts {
+            writes: harness.unit(),
+            recipes: &recipes,
+        };
+        let request = DeleteApplianceRequest {
+            id: an_appliance_id(number),
+            actor: the_person(),
+        };
+        let deleted = delete_appliance(ports, request).await;
+        deleted.unwrap_or_else(|e| panic!("the deletion: {e}"))
+    };
+
+    let refused = delete(1).await.expect_err("steps use the oven");
+    let unknown = delete(9).await.expect_err("none has it");
+
+    assert_eq!(
+        refused.outcome,
+        DeleteApplianceOutcome::ApplianceInUse {
+            recipes: vec![flan, tart]
+        }
+    );
+    assert_eq!(
+        refused.message,
+        "the appliance \"Four ventilé\" cannot be deleted: it is used by the recipe \"Flan \
+         exemple\", the recipe \"Tartelette citron exemple\""
+    );
+    assert_eq!(unknown.outcome, DeleteApplianceOutcome::UnknownAppliance);
+    assert_eq!(appliances(&harness).await, kept);
+    assert_eq!(harness.recorded().await.len(), from);
+
+    delete(2)
+        .await
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(appliances(&harness).await, kept[..1]);
+    assert_eq!(
+        journaled(&harness).await[from..],
+        [appliance_entry(
+            2,
+            ChangeAction::Deleted,
+            vec![
+                FieldChange::deleted("name", json!("Cellule exemple")),
+                FieldChange::deleted("power", ratio("6", "5")),
+                FieldChange::deleted("utilisation", ratio("100", "1")),
+            ]
+        )]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `appliances_contract!(Harness, #[test]
 /// with at_once)` or `appliances_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -533,6 +634,7 @@ macro_rules! appliances_contract {
             creates_an_appliance_at_full_utilisation_journaled_with_every_field,
             renames_and_changes_an_appliance_journaled_before_and_after_and_records_nothing_for_what_it_had,
             refuses_a_power_not_above_zero_a_utilisation_out_of_bounds_and_a_name_taken_on_their_fields,
+            deletes_an_appliance_no_step_uses_journaled_and_refuses_one_steps_use_naming_their_recipes,
         );
     };
 }

@@ -1,4 +1,4 @@
-use comptoir_kernel::{Amount, Dimension, Ratio, Refusal, Sign, Unit};
+use comptoir_kernel::{Amount, Dimension, Ratio, Refusal, Sign, Unit, in_french_order};
 
 use super::channel::ChannelId;
 use super::{ArticleId, RecipeId};
@@ -90,6 +90,20 @@ impl ArticleToSell {
 pub enum ProductToSell {
     Recipe(RecipeToSell),
     Article(ArticleToSell),
+}
+
+/// The products in the order a refusal names them: by their names in the order of French, two
+/// that compare the same by their kinds and their identifiers.
+pub fn products_in_the_order_of_their_names(
+    mut products: Vec<ProductToSell>,
+) -> Vec<ProductToSell> {
+    products.sort_by(|first, second| {
+        std::cmp::Ordering::from(in_french_order(first.name(), second.name())).then_with(|| {
+            let (first, second) = (first.product(), second.product());
+            (first.kind_word(), first.said_id()).cmp(&(second.kind_word(), second.said_id()))
+        })
+    });
+    products
 }
 
 impl ProductToSell {

@@ -101,6 +101,14 @@ pub trait SaleRepository {
         product: Product,
     ) -> impl Future<Output = Result<Vec<Channel>, Self::Error>>;
 
+    /// The products that have a price on the channel, as they are now, kept from any other change
+    /// until the unit ends, each once, in no order that is promised: none when it sells nothing,
+    /// or none has the identifier. What the deletion of a channel that sells names (CPT-16.20).
+    fn products_sold_on_for_change(
+        &mut self,
+        channel_id: ChannelId,
+    ) -> impl Future<Output = Result<Vec<Product>, Self::Error>>;
+
     /// The channels the article packs a product on, as they are now, kept from any other change
     /// until the unit ends, each once, in no order that is promised: none when it packs nothing.
     /// Purchasing asks it, through the app crate, before it deletes the article or changes its

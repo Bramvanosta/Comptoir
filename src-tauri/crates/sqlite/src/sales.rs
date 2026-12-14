@@ -295,6 +295,15 @@ impl SaleRepository for SqliteStores {
         channels_selling(self.connection(), product).await
     }
 
+    /// Read under the write lock of the unit, with the sales of the channel.
+    async fn products_sold_on_for_change(
+        &mut self,
+        channel_id: ChannelId,
+    ) -> Result<Vec<Product>, sqlx::Error> {
+        let sales = sales_on(self.connection(), channel_id).await?;
+        Ok(sales.iter().map(Sale::product).collect())
+    }
+
     async fn channels_packed_with_for_change(
         &mut self,
         article_id: ArticleId,

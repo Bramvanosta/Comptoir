@@ -343,6 +343,13 @@ impl SaleRepository for InMemoryVenueSettings {
         self.channels.channels_selling_for_change(product).await
     }
 
+    async fn products_sold_on_for_change(
+        &mut self,
+        channel_id: ChannelId,
+    ) -> Result<Vec<Product>, InMemoryFailure> {
+        self.channels.products_sold_on_for_change(channel_id).await
+    }
+
     async fn channels_packed_with_for_change(
         &mut self,
         article_id: ArticleId,

@@ -17,7 +17,8 @@
 //! charges per month of that day divided by the production hours of the month of that day, exact,
 //! with its two parts, read through its use case, or the production hours missing that day. The
 //! appliances of the venue: each a name, a rated power in kW and a utilisation in percent, 100 %
-//! until it is known; created, renamed and changed through their use cases, never deleted in M2,
+//! until it is known; created, renamed, changed and deleted while no step uses it through their use
+//! cases, the recipes whose steps use it read through a port the app crate composes from Recipes,
 //! each write journaled as `appliance`. The price of the kWh excluding tax, dated with its
 //! history as the settings of the work are; set from a day, corrected, removed and read on a day
 //! through its use cases, each write journaled as `kwh-price`. The working time of the reference
@@ -33,7 +34,7 @@
 //! way of selling: a name, and its default VAT rate, its flat amount per piece excluding tax and
 //! its target margin rate, each none until it is typed, the default rate not used at a venue not
 //! subject to VAT; created by their name, changed through their use cases, read in the order they
-//! were created, never deleted in M2, each write journaled as `channel`. The sales: a product, a
+//! were created, deleted while they sell nothing, each write journaled as `channel`. The sales: a product, a
 //! recipe whose yield is a number of pieces or an article dosed in pieces that is not packaging,
 //! sold on a channel at a price including tax, with its VAT rate of its own and its packaging
 //! there; sold, its price changed and taken off a channel through their use cases, each write
@@ -79,11 +80,13 @@ pub mod testing;
 
 pub use application::appliance_ports::{
     ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+    RecipeUsingAnAppliance, RecipesUsingAnAppliance,
 };
 pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
-    create_appliance_in_a_unit, read_appliances, rename_appliance, rename_appliance_in_a_unit,
+    CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
+    RenameApplianceRequest, change_appliance, create_appliance, create_appliance_in_a_unit,
+    delete_appliance, read_appliances, rename_appliance, rename_appliance_in_a_unit,
 };
 pub use application::channel_full_costs::{
     ChannelFullCostPorts, FullCostsToSellPorts, read_full_costs_of_product,
@@ -94,7 +97,8 @@ pub use application::channel_ports::{
 };
 pub use application::channels::{
     CHANNEL_OBJECT_KIND, ChangeChannelRequest, ChannelPorts, ChannelWithIdsPorts,
-    CreateChannelRequest, change_channel, create_channel, read_channels,
+    CreateChannelRequest, DeleteChannelOutcome, DeleteChannelPorts, DeleteChannelRequest,
+    change_channel, create_channel, delete_channel, read_channels,
 };
 pub use application::copy_sales::copy_sales_in_a_unit;
 pub use application::costs_at_another_price::{
