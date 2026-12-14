@@ -755,6 +755,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "comptoir-requests"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "comptoir-journal",
+ "comptoir-kernel",
+ "comptoir-requests",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "comptoir-sqlite"
 version = "0.0.0"
 dependencies = [
