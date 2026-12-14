@@ -95,7 +95,7 @@ pub trait RequestedOperations<S> {
     type Outcome;
 
     /// Runs the operation of `asked` for `actor`, its writes through `stores` and each of its
-    /// changes recorded in `entries`, or gives its refusal, having written nothing of it.
+    /// changes recorded in `entries`, or gives its refusal, after which the unit keeps nothing.
     fn run(
         &self,
         stores: &mut S,
