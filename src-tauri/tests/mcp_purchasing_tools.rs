@@ -3,6 +3,8 @@
 //! actor, what they refuse, and their pages. The data a test starts from is written before the
 //! binary starts, by the person at the station, through the operations the commands call.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod mcp_example_support;
 mod mcp_support;
 
 use std::path::Path;
@@ -187,6 +189,10 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         ("list_articles", true, false),
         ("list_purchase_prices_of_offer", true, false),
         ("list_suppliers", true, false),
+        // It asks a merge, which a person validates (CPT-15.14).
+        ("merge_articles", false, true),
+        ("move_offer", false, true),
+        ("preview_article_merge", true, false),
         ("read_article", true, false),
     ];
     let mut listed: Vec<(String, bool, bool)> = tools
@@ -1146,5 +1152,241 @@ async fn an_assistant_gives_an_article_variants_their_offers_and_chooses_the_var
             .iter()
             .all(|actor| actor == &("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
         "{actors:?}"
+    );
+}
+
+/// The actor of every write of the tools: the assistant, under the name its client declared.
+fn the_assistant() -> (String, Option<String>) {
+    ("assistant".to_string(), Some(CLIENT_NAME.to_string()))
+}
+
+/// "Beurre doux", an ingredient counted in grams, created through the tools on the example data
+/// set, and Grossiste exemple's carton of "Beurre doux 82 %" moved onto it: the answers of both.
+async fn the_carton_moved_onto_beurre_doux(client: &mcp_support::Client) -> (Value, Value) {
+    use comptoir_example_data::offer_id;
+    let article = answered(
+        client,
+        "create_article",
+        json!({"name": "Beurre doux", "type": "ingredient", "unit": "gram"}),
+    )
+    .await;
+    let moved = answered(
+        client,
+        "move_offer",
+        json!({"offerId": offer_id::BEURRE_GROSSISTE, "articleId": article["id"]}),
+    )
+    .await;
+    (article, moved)
+}
+
+/// The offers of each article, as the operations read them.
+async fn offers_of(station: &mcp_example_support::Station, articles: &[Uuid]) -> Vec<Value> {
+    let ports = station.purchasing.ports().await;
+    let mut offers = Vec::new();
+    for article in articles {
+        let listed = list_offers_and_variants_of_article_inner(&ports, *article)
+            .await
+            .expect("its offers");
+        offers.push(json_of(listed));
+    }
+    offers
+}
+
+/// Every recipe with its components and its steps, as the operations read them.
+async fn every_recipe(station: &mcp_example_support::Station) -> Vec<Value> {
+    use comptoir_lib::commands::{list_recipes_inner, read_recipe_inner};
+    let ports = station.recipes.ports();
+    let listed = list_recipes_inner(&ports).await.expect("the recipes");
+    let mut recipes = Vec::new();
+    for recipe in listed.recipes {
+        let read = read_recipe_inner(&ports, id_of(&recipe.id)).await;
+        recipes.push(json_of(read.expect("the recipe")));
+    }
+    recipes
+}
+
+/// CPT-15.14 AC2: Grossiste exemple's carton moved by the assistant onto "Beurre doux", created
+/// through the tools, is read there by the operations, and the journal names the assistant with
+/// its client's name.
+#[tokio::test]
+async fn cpt_15_14_ac2_the_carton_moved_onto_beurre_doux_by_the_assistant_is_read_there_and_journaled_with_its_name()
+ {
+    use comptoir_example_data::{article_id, offer_id};
+    let folder = mcp_example_support::example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let client = mcp_example_support::client_on(folder.path()).await;
+
+    let (article, moved) = the_carton_moved_onto_beurre_doux(&client).await;
+    closed(client).await;
+
+    let beurre_doux = id_of(article["id"].as_str().expect("an id"));
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let [there, left]: [Value; 2] = offers_of(&station, &[beurre_doux, article_id::BEURRE])
+        .await
+        .try_into()
+        .expect("two articles");
+    station.closed().await;
+    assert_eq!(moved["id"], json!(offer_id::BEURRE_GROSSISTE));
+    assert_eq!(moved["supplier"]["name"], "Grossiste exemple");
+    // The first offer of an article becomes its preferred one.
+    assert_eq!(moved["isPreferred"], true);
+    let there = there["offers"].as_array().expect("the offers");
+    assert_eq!(there.len(), 1, "{there:?}");
+    assert_eq!(without_rounded(moved), there[0]);
+    let left: Vec<&Value> = left["offers"]
+        .as_array()
+        .expect("the offers")
+        .iter()
+        .map(|offer| &offer["id"])
+        .collect();
+    assert_eq!(left, [&json!(offer_id::BEURRE_LAITERIE)]);
+    let actors = actors_journaled(folder.path()).await;
+    assert!(actors.len() > seeded, "{actors:?}");
+    assert!(
+        actors[seeded..]
+            .iter()
+            .all(|actor| *actor == the_assistant()),
+        "{actors:?}"
+    );
+    let entries = entries_journaled(folder.path()).await;
+    assert_eq!(
+        entries[seeded..].last(),
+        Some(&("offer".to_string(), "changed".to_string())),
+        "{entries:?}"
+    );
+}
+
+/// CPT-15.14 AC3: the plaque, preferred offer of "Beurre doux 82 %" which has the carton besides,
+/// is not moved: nothing is written and the refusal names the rule by its kind and its sentence.
+#[tokio::test]
+async fn cpt_15_14_ac3_a_move_the_domain_refuses_writes_nothing_and_names_the_rule() {
+    use comptoir_example_data::{article_id, offer_id};
+    let folder = mcp_example_support::example_folder().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Beurre doux", "type": "ingredient", "unit": "gram"}),
+    )
+    .await;
+    let before = (
+        entries_journaled(folder.path()).await,
+        answered(&client, "read_article", json!({"id": article_id::BEURRE})).await,
+        answered(&client, "read_article", json!({"id": article["id"]})).await,
+    );
+
+    let answer = called(
+        &client,
+        "move_offer",
+        json!({"offerId": offer_id::BEURRE_LAITERIE, "articleId": article["id"]}),
+    )
+    .await;
+    let after = (
+        entries_journaled(folder.path()).await,
+        answered(&client, "read_article", json!({"id": article_id::BEURRE})).await,
+        answered(&client, "read_article", json!({"id": article["id"]})).await,
+    );
+    closed(client).await;
+
+    let (refusal, message) = refusal_of(&answer);
+    assert_eq!(refusal["kind"], "preferred_offer_with_others", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "isPreferred", "{refusal}");
+    assert!(
+        message.starts_with("L'offre retenue ne peut pas \u{EA}tre d\u{E9}plac\u{E9}e"),
+        "{message}"
+    );
+    assert_eq!(after, before);
+}
+
+/// CPT-15.14 AC4: "Beurre doux 82 %" merged by the assistant into "Beurre doux", which holds the
+/// carton: both articles and every recipe are as they were, one request to validate waits for
+/// the merge, the answer gives its preview as the operation reads it, and says a person validates
+/// it in Activité.
+#[tokio::test]
+async fn cpt_15_14_ac4_a_merge_asked_by_the_assistant_changes_nothing_and_waits_in_activite_with_its_preview()
+ {
+    use comptoir_example_data::article_id;
+    use comptoir_lib::commands::{
+        ArticleMergeAsked, preview_article_merge_inner, request_waiting_said,
+    };
+    use comptoir_lib::contract::Labour;
+    use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
+    use comptoir_requests::{Asked, list_waiting_requests};
+    let folder = mcp_example_support::example_folder().await;
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let (article, _) = the_carton_moved_onto_beurre_doux(&client).await;
+    let beurre_doux = id_of(article["id"].as_str().expect("an id"));
+    let both = [beurre_doux, article_id::BEURRE];
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let before = (
+        offers_of(&station, &both).await,
+        every_recipe(&station).await,
+    );
+    station.closed().await;
+    let journaled = entries_journaled(folder.path()).await.len();
+
+    let answer = answered(
+        &client,
+        "merge_articles",
+        json!({"keptArticleId": beurre_doux, "mergedArticleId": article_id::BEURRE}),
+    )
+    .await;
+    closed(client).await;
+
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let after = (
+        offers_of(&station, &both).await,
+        every_recipe(&station).await,
+    );
+    let waiting = list_waiting_requests(station.purchasing.ports().await.unit)
+        .await
+        .expect("the requests");
+    let preview = {
+        let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
+        let venue = station.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let asked = ArticleMergeAsked {
+            kept_article_id: beurre_doux,
+            merged_article_id: article_id::BEURRE,
+            preferred_offer_id: None,
+        };
+        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included)
+            .await
+            .expect("the preview")
+    };
+    station.closed().await;
+    assert_eq!(after, before);
+    // What the call journaled is the asking of the request alone.
+    let entries = entries_journaled(folder.path()).await;
+    assert!(entries.len() > journaled, "{entries:?}");
+    assert!(
+        entries[journaled..]
+            .iter()
+            .all(|(kind, _)| kind == "request"),
+        "{entries:?}"
+    );
+    let [request] = waiting.as_slice() else {
+        panic!("one request waits: {waiting:?}");
+    };
+    assert_eq!(answer["requestId"], request.id.to_string());
+    assert_eq!(request.asked_by, CLIENT_NAME);
+    assert_eq!(
+        request.asks,
+        Asked::Merge {
+            merged_article_id: article_id::BEURRE,
+            kept_article_id: beurre_doux,
+            preferred_offer_id: None,
+        }
+    );
+    assert_eq!(without_rounded(answer["merge"].clone()), json_of(&preview));
+    // The recipes that hold "Beurre doux 82 %" would follow "Beurre doux".
+    assert!(!preview.recipes_following.is_empty(), "{preview:?}");
+    assert_eq!(answer["said"], request_waiting_said());
+    assert!(
+        answer["said"]
+            .as_str()
+            .expect("a sentence")
+            .contains("une personne la valide dans Activit\u{E9}"),
+        "{answer}"
     );
 }

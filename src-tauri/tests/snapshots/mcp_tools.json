@@ -2210,6 +2210,58 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to merge two articles"
+      },
+      "description": "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "keptArticleId": {
+            "description": "The identifier of the article kept, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate in their costs once merged, `left_out` leaves it out; left out of the call, it is `included`."
+          },
+          "mergedArticleId": {
+            "description": "The identifier of the article merged into it, which would disappear, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "preferredOfferId": {
+            "description": "The identifier of the offer, of either article, the article kept prefers after the merge; left out for its own preferred offer, or the merged article's when it has none.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keptArticleId",
+          "mergedArticleId"
+        ],
+        "type": "object"
+      },
+      "name": "merge_articles",
+      "title": "Ask to merge two articles"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Move a category of recipes"
       },
       "description": "Moves a category of recipes to a place of their order, from 1, the first, to the number of categories; the others keep their order around it. Answers every category in the new order. Kept in the change journal with your name.",
@@ -2237,6 +2289,96 @@
       },
       "name": "move_category",
       "title": "Move a category of recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Move an offer to another article"
+      },
+      "description": "Moves an offer to another article (`articleId`), into one of its variants when it has variants (`variantId`, required then), with its purchase prices, its supplier and its details: applied at once, one change. The offer becomes the preferred one of an article that had none; the preferred offer of an article or a variant that has other offers is not moved until another is chosen, an offer a recipe is pinned on is not moved, and its pack must convert to the unit of the article. Answers the offer as `read_article` lists it on the article it went to, with its unit price there. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article it goes to, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offerId": {
+            "description": "The identifier of the offer, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "variantId": {
+            "description": "The identifier of the variant of that article it goes into, as `read_article` gives it: required when the article has variants, left out when it has none.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offerId",
+          "articleId"
+        ],
+        "type": "object"
+      },
+      "name": "move_offer",
+      "title": "Move an offer to another article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What merging two articles would change"
+      },
+      "description": "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, with labour or without it (`labour`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "keptArticleId": {
+            "description": "The identifier of the article kept, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate in their costs once merged, `left_out` leaves it out; left out of the call, it is `included`."
+          },
+          "mergedArticleId": {
+            "description": "The identifier of the article merged into it, which would disappear, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "preferredOfferId": {
+            "description": "The identifier of the offer, of either article, the article kept prefers after the merge; left out for its own preferred offer, or the merged article's when it has none.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keptArticleId",
+          "mergedArticleId"
+        ],
+        "type": "object"
+      },
+      "name": "preview_article_merge",
+      "title": "What merging two articles would change"
     },
     {
       "annotations": {

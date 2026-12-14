@@ -42,7 +42,7 @@ pub enum LabourInput {
 }
 
 /// The labour asked, counted when it is left out.
-fn labour_of(asked: Option<LabourInput>) -> Labour {
+pub(super) fn labour_of(asked: Option<LabourInput>) -> Labour {
     match asked {
         None | Some(LabourInput::Included) => Labour::Included,
         Some(LabourInput::LeftOut) => Labour::LeftOut,
