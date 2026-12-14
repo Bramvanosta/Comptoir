@@ -190,7 +190,7 @@ fn prices_of_grossiste(prices: &[(Uuid, &str)]) -> Value {
         .iter()
         .map(|(offer, amount)| json!({ "offerId": offer, "amount": amount }))
         .collect();
-    json!({ "supplierId": supplier_id::GROSSISTE, "day": "2026-12-01", "prices": prices })
+    json!({ "supplierId": supplier_id::GROSSISTE, "date": "2026-12-01", "prices": prices })
 }
 
 /// The price of the offer dated 1 December 2026, as `list_purchase_prices_of_offer` answers it.
@@ -246,7 +246,8 @@ async fn ac3_six_prices_of_a_supplier_wait_as_one_request_and_once_accepted_appl
 }
 
 /// AC4: the carton of butter at Grossiste exemple added seventh, an offer priced on 1 December
-/// 2026 already: refused on `prices.6.offerId`, the price of that day taken, no request kept.
+/// 2026 already: refused `price_of_the_list_refused` on `prices.6.offerId`, the price of that day
+/// taken, said by the window's sentence counting from 1, no request kept.
 #[tokio::test]
 async fn ac4_an_offer_priced_that_day_refuses_the_list_on_its_path_and_nothing_is_asked() {
     let folder = example_folder().await;
@@ -259,12 +260,65 @@ async fn ac4_an_offer_priced_that_day_refuses_the_list_on_its_path_and_nothing_i
     closed(client).await;
 
     let (refusal, message) = refusal_of(&answer);
-    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["kind"], "price_of_the_list_refused", "{refusal}");
     assert_eq!(refusal["data"]["field"], "prices.6.offerId", "{refusal}");
+    assert_eq!(refusal["data"]["place"], 6, "{refusal}");
+    assert_eq!(
+        refusal["data"]["reason"], "date_already_priced",
+        "{refusal}"
+    );
+    assert_eq!(
+        refusal["data"]["offerId"],
+        offer_id::BEURRE_GROSSISTE.to_string()
+    );
+    assert_eq!(
+        refusal["data"]["said"],
+        "Le prix 7 de la liste est refus\u{E9}\u{A0}: son offre a d\u{E9}j\u{E0} un prix ce jour-l\u{E0}."
+    );
     assert!(
         message.contains("already has a purchase price dated 2026-12-01"),
         "{message}"
     );
+    assert!(waiting(folder.path()).await.is_empty());
+    assert_eq!(entries_journaled(folder.path()).await, journaled);
+}
+
+/// An offer given twice in the list is refused on the path of its second price, said as given
+/// twice, not as a price of that day; a day that is none is refused on `date`, the field the tool
+/// takes. Nothing is asked.
+#[tokio::test]
+async fn an_offer_given_twice_and_a_day_that_is_none_are_refused_on_their_fields() {
+    let folder = example_folder().await;
+    let journaled = entries_journaled(folder.path()).await;
+    let client = client_on(folder.path()).await;
+
+    let twice = called(
+        &client,
+        "add_supplier_prices",
+        prices_of_grossiste(&[
+            (offer_id::SUCRE, "14,10"),
+            (offer_id::OEUFS, "23,40"),
+            (offer_id::SUCRE, "14,20"),
+        ]),
+    )
+    .await;
+    let mut no_day = prices_of_grossiste(&SIX_PRICES);
+    no_day["date"] = json!("le jour de la livraison");
+    let no_day = called(&client, "add_supplier_prices", no_day).await;
+    closed(client).await;
+
+    let (refusal, message) = refusal_of(&twice);
+    assert_eq!(refusal["kind"], "price_of_the_list_refused", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "prices.2.offerId", "{refusal}");
+    assert_eq!(refusal["data"]["reason"], "offer_given_twice", "{refusal}");
+    assert_eq!(
+        refusal["data"]["said"],
+        "Le prix 3 de la liste est refus\u{E9}\u{A0}: son offre a d\u{E9}j\u{E0} un prix plus haut dans la liste."
+    );
+    assert!(message.contains("given twice"), "{message}");
+    let (refusal, _) = refusal_of(&no_day);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "date", "{refusal}");
     assert!(waiting(folder.path()).await.is_empty());
     assert_eq!(entries_journaled(folder.path()).await, journaled);
 }

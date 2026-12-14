@@ -17,7 +17,9 @@ use uuid::Uuid;
 
 use super::answers::{QuantityInput, answer_of, input_of, input_schema_of, refused};
 use super::server::ComptoirMcp;
-use crate::contract::{AskedPriceTyped, ErrorDto, RequestAsked, Unit, present};
+use crate::contract::{
+    AskedPriceTyped, ErrorDto, PriceOfTheListReason, RequestAsked, Unit, present,
+};
 
 /// A recipe written whole, as a draft is created: its name, its yield, its category or a new one,
 /// its lines and its steps, in their order.
@@ -176,8 +178,9 @@ pub struct SupplierPricesInput {
     pub supplier_id: Uuid,
     /// The day every price applies from, `2025-11-12` for example: 2000-01-01 or later, tomorrow
     /// at the latest.
-    pub day: String,
-    /// The prices, at least one, each of an offer of that supplier without a price that day.
+    pub date: String,
+    /// The prices, at least one, each of an offer of that supplier without a price that day, each
+    /// offer once.
     #[schemars(length(min = 1))]
     pub prices: Vec<SupplierPriceInput>,
 }
@@ -195,14 +198,22 @@ pub struct SupplierPriceInput {
     pub amount: String,
 }
 
-/// A price of the list refused by its operation, as the tool answers it: `invalid_input` on the
-/// path of its offer (`prices.6.offerId`), with the message of the core, which says why (an offer
-/// none has, an offer of another supplier, an offer that has a price that day). Any other refusal
-/// is answered as it is.
-fn on_the_path_of_its_offer(refusal: ErrorDto) -> ErrorDto {
+/// A refusal of the prices of a supplier as the tool answers it, on the fields it takes: an offer
+/// of another supplier is `invalid_input` on the path of its offer (`prices.6.offerId`), with the
+/// message of the core; a day refused is refused on `date`, the name of the field of every dated
+/// input of the tools. Any other refusal is answered as the command answers it, a price refused
+/// `price_of_the_list_refused` with its reason, the path of its offer and the sentence of the
+/// window. A path counts the prices from 0, the message and the sentence from 1.
+fn on_the_fields_of_the_tool(refusal: ErrorDto) -> ErrorDto {
     match refusal {
-        ErrorDto::PriceOfTheListRefused { message, data } => {
-            ErrorDto::invalid_input(format!("prices.{}.offerId", data.place), &message)
+        ErrorDto::PriceOfTheListRefused { message, data }
+            if data.reason == PriceOfTheListReason::OfferOfAnotherSupplier =>
+        {
+            ErrorDto::invalid_input(data.field, &message)
+        }
+        ErrorDto::InvalidInput { message, mut data } if data.field == "day" => {
+            data.field = "date".to_string();
+            ErrorDto::InvalidInput { message, data }
         }
         other => other,
     }
@@ -254,7 +265,7 @@ impl ComptoirMcp {
         name = "add_supplier_prices",
         input_schema = input_schema_of::<SupplierPricesInput>(),
         title = "Ask to add the prices of a supplier",
-        description = "Asks a person to add the new prices of offers of one supplier (`supplierId`) from one day (`day`) in one write: `prices`, at least one, each the identifier of an offer of that supplier (`offerId`) and the amount of its pack in euros, excluding tax (`amount`). For a single price, `add_purchase_price` applies it at once. Changes nothing now: it leaves a request to validate, which waits in Activit\u{E9} until a person accepts it, which adds every price, or refuses it. The prices are refused whole when one is, now on the path of its field: an amount that is no decimal on `prices.3.amount`, an offer none has, an offer of another supplier or an offer that has a price that day already on `prices.3.offerId`; nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activit\u{E9}, and `request`, what the person will be asked: the request as Activit\u{E9} lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
+        description = "Asks a person to add the new prices of offers of one supplier (`supplierId`) from one day (`date`, `2025-11-12` for example) in one write: `prices`, at least one, each the identifier of an offer of that supplier (`offerId`) and the amount of its pack in euros, excluding tax (`amount`). For a single price, `add_purchase_price` applies it at once. Changes nothing now: it leaves a request to validate, which waits in Activit\u{E9} until a person accepts it, which adds every price, or refuses it. The prices are refused whole when one is, now, and nothing is asked: an amount that is no decimal `invalid_input` on `prices.3.amount`, an offer of another supplier `invalid_input` on `prices.3.offerId`; an offer none has, an offer that has a price that day already or an offer given twice in the list `price_of_the_list_refused`, its `data` saying `field` (`prices.3.offerId`), `reason` (`unknown_offer`, `date_already_priced`, `offer_given_twice`) and `said`, the sentence of the application. A path counts the prices from 0, a message and a sentence from 1: `prices.3` is the fourth price, the price 4 of the list. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activit\u{E9}, and `request`, what the person will be asked: the request as Activit\u{E9} lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
         annotations(
             title = "Ask to add the prices of a supplier",
             read_only_hint = false,
@@ -273,7 +284,7 @@ impl ComptoirMcp {
         };
         let asked = RequestAsked::SupplierPrices {
             supplier_id: input.supplier_id,
-            day: input.day,
+            day: input.date,
             prices: input
                 .prices
                 .into_iter()
@@ -286,7 +297,7 @@ impl ComptoirMcp {
         answer_of(
             self.request_asked(asked)
                 .await
-                .map_err(on_the_path_of_its_offer),
+                .map_err(on_the_fields_of_the_tool),
         )
     }
 }

@@ -33,10 +33,12 @@
 - `add_purchase_price` for a new price from a day, `correct_purchase_price` for a price typed wrong.
 - `add_supplier_prices` for the new prices of several offers of one supplier from one day, such as
   a new price list: it does not add them at once but leaves one request to validate in Activité,
-  which adds every price once a person accepts it. The list is refused whole, at once, on the path
-  of the price refused (`prices.3.offerId`, `prices.3.amount`): an offer of another supplier, an
-  offer that has a price that day already. A single price goes through `add_purchase_price`,
-  applied at once.
+  which adds every price once a person accepts it. The list is refused whole, at once, naming the
+  path of the price refused (`prices.3.offerId`, `prices.3.amount`): an amount that is no
+  decimal, an offer of another supplier, an offer none has, an offer that has a price that day
+  already, an offer given twice in the list. A path counts the prices from 0, a message and a
+  sentence from 1: `prices.3` is the price 4 of the list. A single price goes through
+  `add_purchase_price`, applied at once.
 
 ## Moving an offer and merging two articles
 
