@@ -743,9 +743,10 @@ pub mod tauri_commands {
 }
 
 /// What the journal says of the requests a page of it holds: the values of each request as the
-/// journal holds them now, read in one read. An asking is never a line of the day: a request
-/// waiting shows only under `À valider`, and one decided is said by its decision's line, a refusal
-/// or an acceptance, with the assistant that asked.
+/// journal holds them now, read in one read. An asking is never a line of the day, the journal's
+/// read leaves it out (`ChangeEntry::is_an_asking`): a request waiting shows only under `À
+/// valider`, and one decided is said by its decision's line, a refusal or an acceptance, with the
+/// assistant that asked.
 pub(super) struct RequestsOfAPage {
     values: HashMap<(String, &'static str), Value>,
 }
@@ -763,8 +764,6 @@ const FIELDS_READ: [&str; 6] = [
 /// A change of the journal as the page says it when a request is part of it: the verb, the object
 /// and the detail of an asking or a refusal; for an acceptance, the detail opened by who asked.
 pub(super) enum RequestLine {
-    /// The asking of a request: `À valider` shows it while it waits, its decision's line after.
-    Folded,
     /// A refusal.
     Said {
         verb: String,
@@ -841,8 +840,9 @@ impl RequestsOfAPage {
     ) -> Option<RequestLine> {
         let entry = &change.entry;
         if entry.object_kind() == comptoir_requests::REQUEST_OBJECT_KIND {
-            if entry.action() == comptoir_journal::ChangeAction::Created {
-                return Some(RequestLine::Folded);
+            if entry.is_an_asking() {
+                // The journal's read leaves an asking out; none reaches a page.
+                return None;
             }
             let id = entry.object_id();
             let told = AskedTold::of(|field| {

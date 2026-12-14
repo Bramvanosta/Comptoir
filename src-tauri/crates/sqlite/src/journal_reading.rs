@@ -89,6 +89,21 @@ macro_rules! of_the_actor {
     };
 }
 
+/// Whether the entry `entry` is no asking (`ChangeEntry::is_an_asking`): the pages, the search and
+/// the actors of the journal leave the askings out (CPT-16.11). `'request'` is the journal's
+/// `ASKED_OBJECT_KIND`, which a unit test holds.
+macro_rules! not_an_asking {
+    ($entry:literal) => {
+        concat!(
+            "NOT (",
+            $entry,
+            ".object_kind = 'request' AND ",
+            $entry,
+            ".action = 'created')"
+        )
+    };
+}
+
 /// Whether the entry `entry` is one of those a search found, a JSON list of recording numbers in
 /// `?6`, every entry when `?6` is null: one or zero. The list is read once into an index of its
 /// own, not once per entry.
@@ -119,6 +134,8 @@ const LATEST_WRITES: &str = concat!(
     found!("entry"),
     ", 0 FROM change_entry AS entry WHERE recording_number < ?1 AND ",
     of_the_actor!("entry"),
+    " AND ",
+    not_an_asking!("entry"),
     " ORDER BY recording_number DESC LIMIT 1) ",
     "UNION ALL ",
     "SELECT older.recording_number, older.write_id, older.happened_at, older.station_id, ",
@@ -137,6 +154,8 @@ const LATEST_WRITES: &str = concat!(
     "SELECT entry.recording_number FROM change_entry AS entry ",
     "WHERE entry.recording_number < walk.recording_number AND ",
     of_the_actor!("entry"),
+    " AND ",
+    not_an_asking!("entry"),
     " ORDER BY entry.recording_number DESC LIMIT 1) ",
     "WHERE walk.kept < ?5) ",
     "SELECT entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
@@ -194,7 +213,9 @@ const ENTRY_ACTORS: &str = concat!(
     starts_a_write!("older", "newer"),
     ") FROM change_entry AS newer LEFT JOIN change_entry AS older ",
     "ON older.recording_number = newer.recording_number - 1 ",
-    "GROUP BY newer.actor_kind, station, newer.actor_name ",
+    "WHERE ",
+    not_an_asking!("newer"),
+    " GROUP BY newer.actor_kind, station, newer.actor_name ",
     "ORDER BY max(newer.recording_number) DESC"
 );
 
@@ -537,6 +558,14 @@ impl ChangeJournalReading for SqliteReadUnit {
 mod tests {
     use super::{LATEST_WRITES, NAMING_VALUES, VALUES_AT};
     use crate::Database;
+
+    /// The statements leave out the askings by the kind the journal knows as asked, written in
+    /// them as a literal.
+    #[test]
+    fn an_asking_is_left_out_by_the_kind_the_journal_knows_as_asked() {
+        assert_eq!(comptoir_journal::ASKED_OBJECT_KIND, "request");
+        assert!(LATEST_WRITES.contains("object_kind = 'request' AND entry.action = 'created'"));
+    }
 
     /// The latest writes are read by walking the journal back on its rowid, one entry at a time,
     /// never by a scan of the journal: the plan of the statement the reading ships.

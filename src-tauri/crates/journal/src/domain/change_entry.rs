@@ -7,6 +7,11 @@ use super::actor::Actor;
 use super::station::StationId;
 use super::write::WriteId;
 
+/// The kind of the objects an assistant asks the person to validate, as the journal names them:
+/// the word of the glossary for a request (CPT-16.10). Its creation is an asking
+/// (`ChangeEntry::is_an_asking`).
+pub const ASKED_OBJECT_KIND: &str = "request";
+
 /// What happened to an object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChangeAction {
@@ -397,6 +402,14 @@ impl ChangeEntry {
 
     pub fn happened_at(&self) -> DateTime<Utc> {
         self.happened_at
+    }
+
+    /// Whether the entry is an asking: an object of the kind `ASKED_OBJECT_KIND` created, which
+    /// asks the person to change the data rather than changes it. The pages of the journal, its
+    /// search and the count of its actors leave it out; the decision on it is the change they say
+    /// (CPT-16.11).
+    pub fn is_an_asking(&self) -> bool {
+        self.object_kind() == ASKED_OBJECT_KIND && self.action() == ChangeAction::Created
     }
 
     pub fn object_kind(&self) -> &str {

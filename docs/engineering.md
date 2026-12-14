@@ -232,7 +232,11 @@ change of a request by a verb the core writes (`ShownJournalChange.verbShown`, `
 change) and the member `request` of `JournalSaid`; an asking is never a line of the day (a request
 waiting shows only under "À valider"), its decision says it: a refusal by its own line, "a refusé
 de supprimer", an acceptance by its operation, its detail opened by "Demandé par Assistant exemple
-à 15:40.", an example. The page leaves the askings out, so `addedShown` counts the lines it shows.
+à 15:40.", an example. The journal's read leaves the askings out (`ChangeEntry::is_an_asking`, the journal's
+`ASKED_OBJECT_KIND` created): `latest_writes` walks past them and `entry_actors` counts none, in
+memory and on SQLite, so the pages, their marks and the day they continue, the search and the
+actors' chips all read the same writes (the contract case
+`leaves_the_askings_out_of_the_writes_and_of_the_actors`).
 
 Example data (CPT-05.5, CPT-05.8). One fictional set, the pastry shop of the mockups, lives in
 the crate `comptoir-example-data` (`src-tauri/crates/example-data/`), `example_data()`, as plain

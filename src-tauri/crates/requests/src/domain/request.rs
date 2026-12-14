@@ -13,8 +13,9 @@ use comptoir_kernel::{Amount, CalendarDay};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-/// The word of the glossary for a request, as the change journal names it.
-pub const REQUEST_OBJECT_KIND: &str = "request";
+/// The word of the glossary for a request, as the change journal names it: the kind the journal
+/// knows as asked, whose creation its pages leave out.
+pub const REQUEST_OBJECT_KIND: &str = comptoir_journal::ASKED_OBJECT_KIND;
 
 /// The identifier of a request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

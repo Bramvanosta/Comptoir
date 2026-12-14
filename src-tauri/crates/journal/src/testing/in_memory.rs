@@ -307,6 +307,7 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
                     .is_none_or(|before| recorded.recording_number < before)
             })
             .filter(|recorded| asked.actor.is_none_or(|actor| actor.made(&recorded.entry)))
+            .filter(|recorded| !recorded.entry.is_an_asking())
             .cloned()
             .collect();
         let mut writes: Vec<JournalWrite> = JournalWrite::of_the_latest(read)
@@ -412,7 +413,14 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
     }
 
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
-        let latest_first: Vec<RecordedEntry> = self.journal.lock().iter().rev().cloned().collect();
+        let latest_first: Vec<RecordedEntry> = self
+            .journal
+            .lock()
+            .iter()
+            .rev()
+            .filter(|recorded| !recorded.entry.is_an_asking())
+            .cloned()
+            .collect();
         let mut actors: Vec<ActorWithItsWrites> = Vec::new();
         for write in JournalWrite::of_the_latest(latest_first) {
             let actor = ActorKey::of_entry(&write.entries()[0].entry);
