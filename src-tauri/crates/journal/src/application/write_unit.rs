@@ -182,9 +182,7 @@ impl Entries {
         if self.refusal.is_some() {
             return None;
         }
-        let happened_at = *self
-            .happened_at
-            .get_or_insert_with(|| self.recorder.clock.now());
+        let happened_at = self.time();
         match ChangeEntry::of(
             self.recorder.ids.new_id(),
             &self.actor,
@@ -210,6 +208,35 @@ impl Entries {
         self.undoes = Some(undone);
     }
 
+    /// The station the entries are recorded on.
+    pub fn station(&self) -> StationId {
+        self.station
+    }
+
+    /// The time of the entries of the unit: read from the clock once, by the first entry or by
+    /// this call, whichever comes first, so that what the work keeps beside its entries, such as
+    /// the time a request is decided (CPT-16.2), is their time.
+    pub fn time(&mut self) -> DateTime<Utc> {
+        *self
+            .happened_at
+            .get_or_insert_with(|| self.recorder.clock.now())
+    }
+
+    /// The write of the entries recorded so far: that of the lead, or of the first when the work
+    /// named none; none before the first. What a work keeps beside its entries as the write it
+    /// made, once it records no other lead.
+    pub fn write(&self) -> Option<WriteId> {
+        self.lead
+            .or_else(|| self.made.first().map(|first| WriteId::new(first.id())))
+    }
+
+    /// The entries recorded so far, in the order of their recording, each as it was made: what a
+    /// work reads of what it wrote, such as the objects a request is about (CPT-16.2). Their write
+    /// is given when the unit ends (`into_entries`).
+    pub fn made(&self) -> &[ChangeEntry] {
+        &self.made
+    }
+
     /// Whether the work has recorded no entry yet, none refused: an entry that could not be made
     /// keeps its own refusal, which the unit gives when the work ends.
     pub fn is_empty(&self) -> bool {
@@ -222,9 +249,7 @@ impl Entries {
         if let Some(refusal) = self.refusal {
             return Err(refusal);
         }
-        let write = self
-            .lead
-            .or_else(|| self.made.first().map(|first| WriteId::new(first.id())));
+        let write = self.write();
         Ok(self
             .made
             .into_iter()

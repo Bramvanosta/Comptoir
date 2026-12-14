@@ -1,0 +1,33 @@
+# The requests to validate: a write an assistant asks, which waits until a person accepts or
+# refuses it in the application (Q-209, Q-416). A context: pure, no shell, no I/O and no other
+# context (see tests/dependency_rules.rs), and none of the wire formats only the app crate lists
+# (specta, schemars); a recipe written whole is kept as the JSON value its tool sent, which its
+# operation reads. The operation a request asks is run through a port the app crate composes, and
+# the adapters of its store are crates of their own.
+[package]
+name = "comptoir-requests"
+description = "The requests of an assistant that wait for a person to accept or refuse them"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+comptoir-journal = { workspace = true }
+# The time a request was asked and decided, written in RFC 3339 in its entries.
+chrono = { workspace = true, features = ["alloc"] }
+uuid = { workspace = true }
+# A recipe written whole, as the tool that asks it sends it, and the values of the entries.
+serde_json = { workspace = true }
+
+[features]
+# The requests kept in memory, the builder of a request and the contract every adapter of their
+# ports passes: for tests only.
+test-support = ["comptoir-journal/test-support"]
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-requests = { path = ".", features = ["test-support"] }
+# The write unit in memory, the clock and the identifiers a test fixes.
+comptoir-journal = { workspace = true, features = ["test-support"] }
