@@ -243,7 +243,10 @@ impl ComptoirMcp {
             Ok(recipe) => recipe,
             Err(error) => return Err(ErrorData::internal_error(error.to_string(), None)),
         };
-        answer_of(self.request_asked(RequestAsked::WholeRecipe { recipe }).await)
+        answer_of(
+            self.request_asked(RequestAsked::WholeRecipe { recipe })
+                .await,
+        )
     }
 
     /// `ask_request_inner` of the prices of a supplier.

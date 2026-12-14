@@ -108,14 +108,18 @@ async fn ac2_a_recipe_sent_whole_waits_as_one_request_and_once_accepted_is_read_
         answer["request"]["objectShown"], "Tarte amandine exemple",
         "{answer}"
     );
-    let detail = answer["request"]["detailShown"].as_str().unwrap_or_default();
+    let detail = answer["request"]["detailShown"]
+        .as_str()
+        .unwrap_or_default();
     assert!(
         detail.starts_with("6 composants dont 2 nouveaux articles, 4 \u{E9}tapes."),
         "{answer}"
     );
     let entries = entries_journaled(folder.path()).await;
     assert!(
-        entries[journaled..].iter().all(|(kind, _)| kind == "request"),
+        entries[journaled..]
+            .iter()
+            .all(|(kind, _)| kind == "request"),
         "{entries:?}"
     );
 
@@ -130,9 +134,16 @@ async fn ac2_a_recipe_sent_whole_waits_as_one_request_and_once_accepted_is_read_
     closed(client).await;
 
     let recipe = &read["recipe"];
-    assert_eq!(recipe["components"].as_array().map(Vec::len), Some(6), "{read}");
+    assert_eq!(
+        recipe["components"].as_array().map(Vec::len),
+        Some(6),
+        "{read}"
+    );
     assert_eq!(recipe["steps"].as_array().map(Vec::len), Some(4), "{read}");
-    assert_eq!(recipe["categoryId"], category_id::TARTES_ET_FLANS.to_string());
+    assert_eq!(
+        recipe["categoryId"],
+        category_id::TARTES_ET_FLANS.to_string()
+    );
     for name in ["Poire au sirop exemple", "Amandes effil\u{E9}es exemple"] {
         let article = named(&articles, "articles", name)
             .unwrap_or_else(|| panic!("{name} created: {articles}"));
@@ -155,7 +166,10 @@ async fn a_recipe_refused_is_refused_on_the_path_of_its_field_and_nothing_is_ask
 
     let (refusal, _) = refusal_of(&answer);
     assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
-    assert_eq!(refusal["data"]["field"], "lines.2.quantity.value", "{refusal}");
+    assert_eq!(
+        refusal["data"]["field"], "lines.2.quantity.value",
+        "{refusal}"
+    );
     assert!(waiting(folder.path()).await.is_empty());
     assert_eq!(entries_journaled(folder.path()).await, journaled);
 }

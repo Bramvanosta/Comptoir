@@ -25,9 +25,9 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, DELETION_TOOLS, IN_ONE_CALL_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
-    RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed, entries_journaled,
-    json_of, refusal_of, within, without_rounded,
+    CLIENT_NAME, DELETION_TOOLS, IN_ONE_CALL_TOOLS, PROFITABILITY_READING_TOOLS,
+    PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS, actors_journaled, answered, called, client_on,
+    closed, entries_journaled, json_of, refusal_of, within, without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
