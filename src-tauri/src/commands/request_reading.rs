@@ -443,6 +443,109 @@ pub(super) fn taken_with(request: &Request) -> Vec<(String, usize)> {
     others
 }
 
+/// The figures the lines of the requests say (`Activite-demandes`), read for every request listed at
+/// once: the batch of each recipe whose deletion is asked and the channels it is sold on, and the
+/// recipe of each component, which a merge repoints.
+pub(super) struct FiguresOfTheLines {
+    batches: HashMap<Uuid, String>,
+    channels: HashMap<Uuid, Vec<String>>,
+    recipes_of_components: HashMap<String, Uuid>,
+}
+
+impl FiguresOfTheLines {
+    /// What the line of the deletion of a recipe says before the time it was asked: its batch and
+    /// the channels it is sold on (`8 parts par fournée, vendue sur 2 canaux.`); none for another
+    /// object, or a recipe gone.
+    pub(super) fn of_a_deletion(&self, request: &Request) -> Option<String> {
+        let Asked::Deletion { object } = &request.asks else {
+            return None;
+        };
+        if object.kind != RECIPE {
+            return None;
+        }
+        let id = Uuid::parse_str(&object.id).ok()?;
+        let batch = self.batches.get(&id)?;
+        let sold_on = self.channels.get(&id).map_or(0, Vec::len);
+        Some(if sold_on == 0 {
+            format!("{batch} par fourn\u{E9}e, sur aucun canal.")
+        } else {
+            let channels = counted(sold_on, "canal", "canaux");
+            format!("{batch} par fourn\u{E9}e, vendue sur {channels}.")
+        })
+    }
+
+    /// How many recipes a merge repoints: the recipes of the components its operation changed when
+    /// the request was checked, each once.
+    pub(super) fn recipes_repointed(&self, request: &Request) -> usize {
+        let mut recipes: Vec<Uuid> = Vec::new();
+        for object in request
+            .objects
+            .iter()
+            .filter(|object| object.kind == COMPONENT)
+        {
+            if let Some(recipe) = self.recipes_of_components.get(&object.id)
+                && !recipes.contains(recipe)
+            {
+                recipes.push(*recipe);
+            }
+        }
+        recipes.len()
+    }
+}
+
+/// The figures of the lines of the requests, in as many reads whatever their number: the recipes
+/// with their components once when a recipe's deletion or a merge is among them, and the channels
+/// with their sales once when a recipe's deletion is.
+pub(super) async fn figures_of_the_lines<P, R, I, A, V, E>(
+    costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    requests: &[&Request],
+) -> Result<FiguresOfTheLines, ErrorDto>
+where
+    R: RecipeReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let deleted: Vec<Uuid> = requests
+        .iter()
+        .filter_map(|request| match &request.asks {
+            Asked::Deletion { object } if object.kind == RECIPE => Uuid::parse_str(&object.id).ok(),
+            _ => None,
+        })
+        .collect();
+    let merges = requests
+        .iter()
+        .any(|request| matches!(request.asks, Asked::Merge { .. }));
+    let mut figures = FiguresOfTheLines {
+        batches: HashMap::new(),
+        channels: HashMap::new(),
+        recipes_of_components: HashMap::new(),
+    };
+    if deleted.is_empty() && !merges {
+        return Ok(figures);
+    }
+    let recipes = costs
+        .costs
+        .recipes
+        .list_recipes_with_components()
+        .await
+        .map_err(ErrorDto::database)?;
+    for recipe in &recipes {
+        let id = Uuid::from(recipe.id());
+        if deleted.contains(&id) {
+            figures.batches.insert(id, batch_shown(recipe.r#yield()));
+        }
+        if merges {
+            for component in recipe.components() {
+                figures
+                    .recipes_of_components
+                    .insert(component.id().to_string(), id);
+            }
+        }
+    }
+    figures.channels = channels_selling(costs, &deleted).await?;
+    Ok(figures)
+}
+
 /// The names of the channels each recipe given is sold on, in the order the channels were
 /// created: as many reads whatever the number of recipes, the channels, then the sales of each.
 pub(super) async fn channels_selling<P, R, I, A, V, E>(

@@ -7,10 +7,10 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::{offer_id, recipe_id, supplier_id};
+use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
-    accept_request_inner, ask_request_inner, duplicate_recipe_inner, list_requests_inner,
-    read_request_inner, refuse_request_inner,
+    accept_request_inner, add_component_inner, ask_request_inner, create_article_inner,
+    duplicate_recipe_inner, list_requests_inner, read_request_inner, refuse_request_inner,
 };
 use comptoir_lib::contract::Labour;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -20,9 +20,11 @@ use undo_support::UndoOnSqlite;
 
 async fn listed(set: &UndoOnSqlite, query: Value) -> Value {
     let journal = set.journal.ports().await.expect("the journal");
-    let purchasing = set.purchasing.ports().await;
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     json_of(
-        list_requests_inner(purchasing.unit, &journal, arguments(query))
+        list_requests_inner(purchasing.unit, &journal, &costs, arguments(query))
             .await
             .expect("the requests"),
     )
@@ -282,4 +284,40 @@ async fn cpt_16_17_ac2_ac3_prices_and_a_recipe_on_the_wire() {
     assert_eq!(cost["figure"]["unit"], "par kg");
     assert_eq!(cost["note"], "Poire au sirop n'a pas de prix.");
     assert_eq!(recipe["sections"][0]["meta"], "1, dont 1 nouvel article");
+}
+
+/// CPT-16.17 AC5: the line of a merge on the wire says the recipes it repoints before the time it
+/// was asked.
+#[tokio::test]
+async fn cpt_16_17_ac5_the_line_of_a_merge_on_the_wire() {
+    let set = UndoOnSqlite::new().await;
+    let ports = set.purchasing.ports().await;
+    let creation = json!({ "name": "Beurre doux", "type": "ingredient", "unit": "gram" });
+    let created = create_article_inner(&ports, arguments(creation)).await;
+    let butter = id_of(&created.expect("the article").id);
+    let copy = duplicate_recipe_inner(&set.recipes.ports(), recipe_id::PATE_SUCREE)
+        .await
+        .expect("the copy")
+        .id;
+    let component = json!({ "articleId": butter, "quantity": { "value": "10", "unit": "gram" } });
+    add_component_inner(&set.recipes.ports(), id_of(&copy), arguments(component))
+        .await
+        .expect("the component");
+    let merge =
+        json!({ "asks": "merge", "mergedArticleId": butter, "keptArticleId": article_id::BEURRE });
+    ask_request_inner(&set.assistant.ports().await, arguments(merge))
+        .await
+        .expect("asked");
+
+    let listed = listed(&set, json!({})).await;
+
+    let line = &listed["requests"][0];
+    assert_eq!(line["asks"], "merge");
+    assert_eq!(
+        line["detailShown"],
+        format!(
+            "dans Beurre doux 82 %, 1 recette repoint\u{E9}e. Demand\u{E9} \u{E0} {}.",
+            line["time"].as_str().expect("its time")
+        )
+    );
 }

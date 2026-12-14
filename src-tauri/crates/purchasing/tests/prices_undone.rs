@@ -21,7 +21,8 @@ use comptoir_purchasing::{
     AddPurchasePricePorts, AddPurchasePriceRequest, CorrectPurchasePricePorts,
     CorrectPurchasePriceRequest, LastPriceChangePorts, OfferId, OfferPricesNowAndAfter,
     PurchasePrice, PurchasePriceReading, RemovePurchasePricePorts, RemovePurchasePriceRequest,
-    add_purchase_price, correct_purchase_price, read_prices_undone, remove_purchase_price,
+    add_purchase_price, correct_purchase_price, read_prices_added, read_prices_undone,
+    remove_purchase_price,
 };
 use support::the_example_data;
 
@@ -237,4 +238,42 @@ fn the_entries_of_a_price_added_and_a_price_corrected_are_undone_the_latest_firs
         .find(|after| after.id() == price.id())
         .expect("the price of the 12th");
     assert_eq!(the_12th.amount(), &Amount::of_cents(940));
+}
+
+/// CPT-16.17: a price asked for a day is read beside the prices kept, nothing written: the offer's
+/// price on that day now and the one it would have, the prices of other days kept as they are.
+#[test]
+fn a_price_asked_for_a_day_is_read_beside_the_prices_kept() {
+    let given = Given::new();
+    let entries = given.unit.recorded().len();
+    let ports = LastPriceChangePorts {
+        articles: &given.unit,
+        offers: &given.unit,
+        prices: &given.unit,
+        station_time: &given.station_time,
+    };
+    let first = day("2026-12-01");
+
+    let read = at_once(read_prices_added(
+        ports,
+        &[(plaque_of_butter(), Amount::of_cents(990))],
+        first,
+    ))
+    .expect("the read")
+    .expect("prices");
+
+    let [offer] = read.as_slice() else {
+        panic!("one offer: {read:?}");
+    };
+    assert_eq!(amount_of(offer.now_on(&first)), Some(Amount::of_cents(940)));
+    assert_eq!(
+        amount_of(offer.after_on(&first)),
+        Some(Amount::of_cents(990))
+    );
+    assert_eq!(offer.after.len(), offer.now.len() + 1);
+    assert_eq!(
+        amount_of(offer.after_on(&today())),
+        Some(Amount::of_cents(940))
+    );
+    assert_eq!(given.unit.recorded().len(), entries);
 }

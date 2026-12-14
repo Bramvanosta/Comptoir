@@ -22,6 +22,7 @@
     "allow-list-requests",
     "allow-accept-request",
     "allow-refuse-request",
+    "allow-read-request",
     "allow-list-offers-of-article",
     "allow-add-offer",
     "allow-choose-preferred-offer",

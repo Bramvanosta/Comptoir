@@ -482,18 +482,10 @@ routes! { shell;
     });
     "list_requests" (query) => answer(match shell.journal.ports().await {
         Ok(journal) => {
-            let purchasing = shell.purchasing.ports().await;
-            list_requests_inner(purchasing.unit, &journal, query).await
-        }
-        Err(error) => Err(error),
-    });
-    "read_request" (id) => answer(match shell.journal.ports().await {
-        Ok(journal) => {
             let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
             let venue = shell.venue.ports().await;
             let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
-            read_request_inner(&purchasing, &journal, &costs, labour, id).await
+            list_requests_inner(purchasing.unit, &journal, &costs, query).await
         }
         Err(error) => Err(error),
     });
@@ -504,6 +496,16 @@ routes! { shell;
     "refuse_request" (id) => {
         answer(refuse_request_inner(&shell.purchasing.ports().await, id).await)
     };
+    "read_request" (id) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+            let venue = shell.venue.ports().await;
+            let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+            read_request_inner(&purchasing, &journal, &costs, labour, id).await
+        }
+        Err(error) => Err(error),
+    });
     "read_assistant_settings" () => answer(read_assistant_settings_inner(&shell.keys).await);
     "save_assistant_key" (key) => {
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)

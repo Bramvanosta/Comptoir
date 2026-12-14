@@ -9,12 +9,12 @@ mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
+use comptoir_example_data::{article_id, channel_id, offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
     ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
     ask_request_inner, create_article_inner, create_recipe_inner, duplicate_recipe_inner,
     list_full_costs_inner, list_requests_inner, list_shown_changes_inner,
-    preview_article_merge_inner, read_request_inner, refuse_request_inner,
+    preview_article_merge_inner, read_request_inner, refuse_request_inner, sell_product_inner,
 };
 use comptoir_lib::contract::{
     ErrorDto, Labour, ShownJournalChange, ShownRequestToDecide, ShownRequests,
@@ -41,8 +41,10 @@ async fn asked(set: &UndoOnSqlite, asks: Value) -> Result<String, ErrorDto> {
 /// The requests the query asks, as Activité lists them.
 async fn listed(set: &UndoOnSqlite, query: Value) -> ShownRequests {
     let journal = set.journal.ports().await.expect("the journal");
-    let purchasing = set.purchasing.ports().await;
-    list_requests_inner(purchasing.unit, &journal, arguments(query))
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    list_requests_inner(purchasing.unit, &journal, &costs, arguments(query))
         .await
         .expect("the requests")
 }
@@ -1137,4 +1139,85 @@ async fn ac4_a_merge_says_what_its_preview_says_and_the_cost_of_the_recipe_repoi
     assert_eq!(cost["detail"], "par pi\u{E8}ce");
     assert_eq!(shown.accept_shown.as_deref(), Some("Fusionner"));
     assert_eq!(shown.footnote, "Valid\u{E9}e, la fusion s'annule ici.");
+}
+
+/// CPT-16.17 AC5: the line of the deletion of the copy says its batch and the channels it is sold
+/// on before the time it was asked, and the line of the merge the recipes it repoints, as
+/// `Activite-demandes` writes them; the copy sold since on two channels says them.
+#[tokio::test]
+async fn ac5_the_lines_say_the_batch_the_channels_and_the_recipes_repointed() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let merge = asked(&set, merge_of(butter)).await.expect("asked");
+    // A recipe in pieces, which a channel sells, made for the test and sold after it was asked.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let sold = asked(&set, deletion_of("recipe", &tartlets))
+        .await
+        .expect("asked");
+
+    let before_the_sales = listed(&set, json!({})).await;
+    for channel in [channel_id::SALON_DE_THE, channel_id::COMMANDE] {
+        let sale = json!({
+            "product": { "kind": "recipe", "id": tartlets },
+            "price": "4,50",
+            "vatRate": "",
+            "packaging": [],
+        });
+        sell_product_inner(&set.venue.ports().await, channel, arguments(sale))
+            .await
+            .expect("the copy sold");
+    }
+    let after_the_sales = listed(&set, json!({})).await;
+
+    let line_of = |listed: &ShownRequests, id: &str| {
+        listed
+            .requests
+            .iter()
+            .find(|line| line.id == id)
+            .expect("the line")
+            .clone()
+    };
+    let line = line_of(&before_the_sales, &deletion);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "1,2 kg par fourn\u{E9}e, sur aucun canal. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let line = line_of(&before_the_sales, &sold);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "8 parts par fourn\u{E9}e, sur aucun canal. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let batch = "8 parts";
+    let line = line_of(&after_the_sales, &sold);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "{batch} par fourn\u{E9}e, vendue sur 2 canaux. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
+    let line = line_of(&before_the_sales, &merge);
+    assert_eq!(
+        line.detail_shown,
+        format!(
+            "dans Beurre doux 82 %, 1 recette repoint\u{E9}e. Demand\u{E9} \u{E0} {}.",
+            line.time
+        )
+    );
 }

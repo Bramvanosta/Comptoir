@@ -2892,9 +2892,14 @@ async fn cpt_16_11_ac5_the_commands_of_the_requests_asked_over_the_loopback_answ
     }
     let journal = shell.journal.ports().await.expect("the journal");
     let listed_by_the_operation = || async {
-        let purchasing = shell.purchasing.ports().await;
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let costs = comptoir_lib::profitability::FullCostsPorts::of(
+            comptoir_lib::profitability::CostsPorts::of(&purchasing, &recipes),
+            &venue,
+        );
         let query = serde_json::from_value(json!({})).expect("a query");
-        as_json(list_requests_inner(purchasing.unit, &journal, query).await)
+        as_json(list_requests_inner(purchasing.unit, &journal, &costs, query).await)
     };
 
     let listed = invoke(address, "list_requests", &json!({ "query": {} })).await;
