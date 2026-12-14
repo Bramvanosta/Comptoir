@@ -24,31 +24,34 @@ use support::arguments;
 use undo_support::UndoOnSqlite;
 use uuid::Uuid;
 
-/// CPT-16.9 AC1: the costs after the undo the sheet announced are those the butter's prices give
-/// once it is undone: the last change of its price is 9,10 € to 9,40 € again, and each recipe
-/// costs what the sheet said it would.
+/// CPT-16.9 AC1: the costs the sheet announces are those the full cost of each recipe reads: its
+/// cost now before the undo, and its cost after once the write is really undone.
 #[tokio::test]
 async fn cpt_16_9_ac1_the_costs_announced_are_those_after_the_undo() {
     let set = UndoOnSqlite::new().await;
     let write = set.butter_at_9_70_by_the_assistant().await;
     let read = set.read_to_undo(write).await.expect("the write read");
+    assert_eq!(read.recipes.len(), 6);
+    let mut before = Vec::new();
+    for recipe in &read.recipes {
+        before.push(set.cost_per_unit_of(&recipe.recipe_id).await);
+    }
 
     set.undone(write).await.expect("the write undone");
 
-    let last = set.the_butters_last_change().await.expect("a last change");
-    for recipe in &read.recipes {
-        let now = last
-            .recipes
-            .iter()
-            .find(|changed| changed.recipe_id == recipe.recipe_id)
-            .unwrap_or_else(|| panic!("{} changed by the price", recipe.name));
+    let mut moved = 0;
+    for (recipe, now) in read.recipes.iter().zip(before) {
+        let after = set.cost_per_unit_of(&recipe.recipe_id).await;
         assert_eq!(
-            recipe.after.as_deref(),
-            Some(now.after.as_str()),
+            (recipe.now.as_deref(), recipe.after.as_deref()),
+            (Some(now.as_str()), Some(after.as_str())),
             "{}",
             recipe.name
         );
+        moved += usize::from(now != after);
     }
+    // The figures shown move, though a cost that moves by less than a cent may show the same.
+    assert!(moved > 0);
 }
 
 /// CPT-16.9 AC3: the first change of the tart's Crème citron undone is refused as

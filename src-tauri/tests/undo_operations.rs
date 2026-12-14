@@ -88,21 +88,10 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
         .expect("the tart");
     assert_eq!(tart.after.as_deref(), Some(euros("3,74").as_str()));
     assert_eq!(tart.detail.as_deref(), Some("par pi\u{E8}ce"));
-    // As the reads of the full cost answer them: the last change of the butter's price is the
-    // assistant's, its costs before it those after the undo, its costs now those now.
-    let last = set.the_butters_last_change().await.expect("a last change");
+    // Its costs now as the full cost of each recipe reads them now.
     for recipe in &read.recipes {
-        let changed = last
-            .recipes
-            .iter()
-            .find(|changed| changed.recipe_id == recipe.recipe_id)
-            .unwrap_or_else(|| panic!("{} changed by the price", recipe.name));
-        assert_eq!(
-            (recipe.now.as_deref(), recipe.after.as_deref()),
-            (Some(changed.after.as_str()), Some(changed.before.as_str())),
-            "{}",
-            recipe.name
-        );
+        let now = set.cost_per_unit_of(&recipe.recipe_id).await;
+        assert_eq!(recipe.now.as_deref(), Some(now.as_str()), "{}", recipe.name);
     }
     // Nothing is kept.
     assert_eq!(set.database.recorded().await.len(), entries_before);

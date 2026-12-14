@@ -12,12 +12,10 @@ use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     UndoReadPorts, add_purchase_price_inner, change_component_inner, correct_purchase_price_inner,
-    list_shown_changes_inner, read_last_price_change_of_article_inner, read_write_to_undo_inner,
+    list_shown_changes_inner, read_full_cost_inner, read_write_to_undo_inner,
     remove_purchase_price_inner, undo_write_inner,
 };
-use comptoir_lib::contract::{
-    ErrorDto, Labour, ShownJournalChange, ShownPriceChange, ShownWriteToUndo,
-};
+use comptoir_lib::contract::{ErrorDto, Labour, ShownJournalChange, ShownWriteToUndo};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -231,18 +229,17 @@ impl UndoOnSqlite {
         undo_write_inner(purchasing.unit, purchasing.actor, write).await
     }
 
-    /// The last change of the butter's price, as Article-hausse reads it (CPT-15.9).
-    pub async fn the_butters_last_change(&self) -> Option<ShownPriceChange> {
+    /// The full cost of the recipe per unit, labour included, as its panel reads it now: the
+    /// figure a sheet's `now` and `after` are compared with.
+    pub async fn cost_per_unit_of(&self, recipe: &str) -> String {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_last_price_change_of_article_inner(
-            &ports,
-            comptoir_example_data::article_id::BEURRE,
-            Labour::Included,
-        )
-        .await
-        .expect("the last change")
+        let id = Uuid::parse_str(recipe).expect("an identifier");
+        read_full_cost_inner(&ports, id, Labour::Included)
+            .await
+            .expect("the full cost")
+            .cost_shown
     }
 
     /// The changes Activité shows, the latest first.
