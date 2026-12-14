@@ -1461,8 +1461,10 @@ exact ratios; `share_of_its_power` gives the utilisation as a share. The use cas
 (`application/appliances.rs`) create an appliance, rename it and change its power and its
 utilisation (`change_appliance`, a field not given keeping its value), each in one unit that reads
 the appliance for a change first (`ApplianceRepository`), and read the appliances in the order of
-their names (`ApplianceReading`). No appliance is deleted in M2 (Q-1105). Each refusal is an
-`ApplianceOutcome` with its field. Journaled: object kind `appliance`, fields `name`, `power` and
+their names (`ApplianceReading`). Since CPT-16.20 `delete_appliance` deletes an appliance no step
+uses, in one unit and one entry holding every field; one a step uses is refused as
+`appliance_in_use`, naming the recipes whose steps use it, which a port beside the stores gives
+(`RecipesUsingAnAppliance`, below). Each refusal is an `ApplianceOutcome` with its field. Journaled: object kind `appliance`, fields `name`, `power` and
 `utilisation`, the two numbers in the exact wire form of a ratio. The price of the kWh
 (`domain/kwh_price.rs`, `KwhPrice`) is a third dated setting of the venue (`WorkSetting::KwhPrice`),
 an amount excluding tax above zero with its history (`History<KwhPrice>`), the price of a day the
@@ -1583,7 +1585,11 @@ same write unit: Profitability gives `create_appliance_in_a_unit` and `rename_ap
 Recipes gives `link_steps_in_a_unit`, and the operations of `src/commands/appliances.rs` run both
 through a port of the venue's ports (`StepsNamingAnAppliance`, `src/venue.rs`; `StepsOfRecipes` on
 SQLite, a double in memory), as Purchasing asks what uses an article. A write of a step that fails
-undoes the appliance with it. `link_name_to_appliance` links a name without an appliance to an
+undoes the appliance with it. The deletion of an appliance asks Recipes the other way, through a
+port of Profitability (`RecipesUsingAnAppliance`) that `RecipesAndPurchasing` fulfils from the
+steps of Recipes inside the unit (CPT-16.20); and an undo of Recipes that would put a step back on
+an appliance deleted since asks Recipes' `Appliances` port inside its unit and is refused as `gone`.
+`link_name_to_appliance` links a name without an appliance to an
 appliance and answers the steps linked; the step commands and tools take an appliance by its
 identifier (`applianceId`) or by a name (`appliance`), and every step answered carries both.
 
@@ -1625,8 +1631,11 @@ name or any setting (`change_channel`, a `ChannelChange` whose field not given k
 whose setting given as none is emptied), each in one unit that reads the channel for a change
 first (`ChannelRepository`, whose `replace_channel` writes the name and the settings at once), and
 read the channels in the order they were created (`ChannelReading`, which promises that order, the
-store keeping it). No channel is deleted in M2 (Q-1105). Each refusal is a `ChannelOutcome` with
-its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
+store keeping it). Since CPT-16.20 `delete_channel` deletes a channel that sells nothing, in one
+unit and one entry holding every field and its position (`remove_channel`); one that sells is
+refused as `channel_sells`, naming its products, read in the unit through the sales store
+(`SaleRepository::products_sold_on_for_change`) and named through `ProductsToSell`. Each refusal
+is a `ChannelOutcome` with its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
 `flatAmountPerPiece` and `targetMarginRate`, the three numbers in the exact wire form of a ratio
 or `null`. Their contract suite (`channels_contract!`) runs in memory and on SQLite (CPT-13.7);
 their operations and commands are in the app crate since CPT-13.8.
@@ -1637,7 +1646,8 @@ its identifier), its price of a piece including tax, above zero, its VAT rate of
 packaging (`Packaging`, an article and a quantity per piece above zero), the last two given by
 CPT-13.3 and CPT-13.4. Profitability reads what it sells in its own words through a port beside
 the stores (`ProductsToSell<S>` in a unit, `ProductToSellReading` outside any): a recipe's name
-and the unit of its yield, an article's name, type and unit; `ProductToSell::may_be_sold` refuses
+and the unit of its yield, an article's name, type and unit, which the refusal of the deletion of a
+channel that sells names too; `ProductToSell::may_be_sold` refuses
 a yield or an article of a mass or a volume and packaging (Q-1102). The use cases
 (`application/sales.rs`) sell a product (`sell_product`), change its price
 (`change_selling_price`) and stop selling it (`stop_selling`, which journals each packaging, then
