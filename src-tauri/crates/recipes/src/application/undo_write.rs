@@ -7,6 +7,7 @@ use comptoir_kernel::Refusal;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::appliance_ports::Appliances;
 use super::category_ports::CategoryRepository;
 use super::category_writes::{
     CATEGORY_OBJECT_KIND, category_changed, category_created, category_deleted,
@@ -26,7 +27,9 @@ use super::recipe_writes::{
 use super::remove_component::{self, RemoveComponentOutcome};
 use super::remove_step::{self, RemoveStepOutcome};
 use super::sale_ports::RecipeSales;
-use super::undo_deletion::{self, DeletedRecipesObject, gone, unreadable};
+use super::undo_deletion::{
+    self, Asked, DeletedRecipesObject, gone, refusal_of_an_appliance_gone, unreadable,
+};
 use crate::domain::category::{
     Category, CategoryChange, CategoryDescription, CategoryField, CategoryId,
 };
@@ -67,12 +70,13 @@ pub enum UndoRecipesWriteOutcome {
 }
 
 /// What undoing a write of Recipes goes through: the write unit, the articles of Purchasing a
-/// component asks for, and where a recipe is sold, each
-/// asked through the stores of the unit.
-pub struct UndoRecipesWritePorts<'a, U, I, C> {
+/// component asks for, where a recipe is sold, and the appliances of Profitability a step uses,
+/// each asked through the stores of the unit.
+pub struct UndoRecipesWritePorts<'a, U, I, C, A> {
     pub writes: &'a U,
     pub ingredients: &'a I,
     pub sales: &'a C,
+    pub appliances: &'a A,
 }
 
 /// The write a person undoes, by its identifier, and who undoes it, as the change journal names
@@ -135,16 +139,16 @@ pub const RECIPES_KINDS: [&str; 4] = [
 /// that change or `name_taken`: the name, the yield, the category and the icon of a recipe, the
 /// quantity, the note, the loss, the offer pinned, the variant and whether it is on demand of a
 /// component, the text, the times and the appliance of a step, its appliance written back as it
-/// was held (by its identifier or as a name, never looked up anew), the name, the colour and the
-/// icon of a category. The steps of a recipe whose order a move changed take their order back, a
-/// step added or removed since being a later change (`changed_since`); a category a move moved
-/// goes back to its place.
+/// was held (by its identifier or as a name, never looked up anew), refused as `gone` when the
+/// appliance it held is deleted since (CPT-16.20), the name, the colour and the icon of a category.
+/// The steps of a recipe whose order a move changed take their order back, a step added or removed
+/// since being a later change (`changed_since`); a category a move moved goes back to its place.
 ///
 /// A write that holds an object of another context, or that points components at another
 /// article (a merge), is not undone here (`across_contexts`): its undo goes across the contexts
 /// (CPT-16.18).
-pub async fn undo_recipes_write<U, I, C>(
-    ports: UndoRecipesWritePorts<'_, U, I, C>,
+pub async fn undo_recipes_write<U, I, C, A>(
+    ports: UndoRecipesWritePorts<'_, U, I, C, A>,
     request: UndoRecipesWriteRequest,
 ) -> Result<Undoing, WriteFailure<U::Error>>
 where
@@ -155,11 +159,13 @@ where
         + WriteToUndoReading<Error = U::Error>,
     I: Ingredients<U::Stores, Error = U::Error>,
     C: RecipeSales<U::Stores, Error = U::Error>,
+    A: Appliances<U::Stores, Error = U::Error>,
 {
     let UndoRecipesWriteRequest { write, actor } = request;
     let through = Through {
         ingredients: ports.ingredients,
         sales: ports.sales,
+        appliances: ports.appliances,
         actor: &actor,
     };
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
@@ -170,9 +176,10 @@ where
 }
 
 /// The ports the work asks beside the stores, and who undoes, whom a change names.
-struct Through<'a, I, C> {
+struct Through<'a, I, C, A> {
     ingredients: &'a I,
     sales: &'a C,
+    appliances: &'a A,
     actor: &'a Actor,
 }
 
@@ -249,10 +256,10 @@ fn points_a_component(entry: &ChangeEntry) -> bool {
 
 /// The work of the unit: reads the write and whether it undoes, then undoes it, its entries
 /// recorded as the undo of it.
-async fn undo_with_their_entries<S, I, C, E>(
+async fn undo_with_their_entries<S, I, C, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    through: &Through<'_, I, C>,
+    through: &Through<'_, I, C, A>,
     write: WriteId,
 ) -> Result<Outcome<Undoing>, E>
 where
@@ -262,6 +269,7 @@ where
         + WriteToUndoReading<Error = E>,
     I: Ingredients<S, Error = E>,
     C: RecipeSales<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     let Some(to_undo) = stores.write_to_undo(write, &RECIPES_OWNED).await? else {
         let message = format!("no write has the identifier {write}");
@@ -304,10 +312,10 @@ where
 /// Each is undone as `undo_recipes_write` says, a component a merge pointed at another article
 /// pointed at the article it named again, by its identifier, every other field of it kept. Whether
 /// the write undoes is not read here: the caller read it.
-pub async fn undo_recipes_entries<S, I, C, E>(
+pub async fn undo_recipes_entries<S, I, C, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    (ingredients, sales): (&I, &C),
+    (ingredients, sales, appliances): (&I, &C, &A),
     actor: &Actor,
     written: &[ChangeEntry],
 ) -> Result<Outcome<Undoing>, E>
@@ -315,32 +323,36 @@ where
     S: RecipeRepository<Error = E> + CategoryRepository<Error = E> + DeletionReading<Error = E>,
     I: Ingredients<S, Error = E>,
     C: RecipeSales<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     let through = Through {
         ingredients,
         sales,
+        appliances,
         actor,
     };
     entries_undone(stores, entries, &through, written).await
 }
 
 /// The entries of the write undone, each as `undo_recipes_write` says.
-async fn entries_undone<S, I, C, E>(
+async fn entries_undone<S, I, C, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    through: &Through<'_, I, C>,
+    through: &Through<'_, I, C, A>,
     written: &[ChangeEntry],
 ) -> Result<Outcome<Undoing>, E>
 where
     S: RecipeRepository<Error = E> + CategoryRepository<Error = E> + DeletionReading<Error = E>,
     I: Ingredients<S, Error = E>,
     C: RecipeSales<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     if written
         .iter()
         .any(|entry| entry.action() == ChangeAction::Deleted)
     {
-        return undo_the_deletions(stores, entries, through.ingredients, written).await;
+        let asked = (through.ingredients, through.appliances);
+        return undo_the_deletions(stores, entries, asked, written).await;
     }
     let created_a_category = written.iter().any(|entry| {
         entry.object_kind() == CATEGORY_OBJECT_KIND && entry.action() == ChangeAction::Created
@@ -395,15 +407,16 @@ fn id_of(entry: &ChangeEntry) -> Result<Uuid, Refusal<UndoOutcome>> {
 /// the categories first, each at its place, then the recipes with the components and the steps
 /// deleted with them, then the components and the steps deleted alone, each step at its position.
 /// The places of the categories the deletion of a category moved follow from bringing it back.
-async fn undo_the_deletions<S, I, E>(
+async fn undo_the_deletions<S, I, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    ingredients: &I,
+    asked: Asked<'_, I, A>,
     written: &[ChangeEntry],
 ) -> Result<Outcome<Undoing>, E>
 where
     S: RecipeRepository<Error = E> + CategoryRepository<Error = E> + DeletionReading<Error = E>,
     I: Ingredients<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     let deleted_a_category = written.iter().any(|entry| {
         entry.object_kind() == CATEGORY_OBJECT_KIND && entry.action() == ChangeAction::Deleted
@@ -464,8 +477,7 @@ where
             .map(|(_, id)| DeletedRecipesObject::Step(id.into())),
     );
     for object in objects {
-        let undone =
-            undo_deletion::undo_with_its_entries(stores, entries, ingredients, object).await?;
+        let undone = undo_deletion::undo_with_its_entries(stores, entries, asked, object).await?;
         let undone = kept(undone, UndoRecipesWriteOutcome::Undo);
         if let Outcome::Undo(refusal) = undone {
             return Ok(Outcome::Undo(refusal));
@@ -684,16 +696,17 @@ async fn move_the_category_back<S: CategoryRepository>(
 
 /// What an entry changed takes the value each field had before, through the use case of its
 /// change.
-async fn change_back<S, I, C, E>(
+async fn change_back<S, I, C, A, E>(
     stores: &mut S,
     entries: &mut Entries,
-    through: &Through<'_, I, C>,
+    through: &Through<'_, I, C, A>,
     entry: &ChangeEntry,
 ) -> Result<Outcome<Undoing>, E>
 where
     S: RecipeRepository<Error = E> + CategoryRepository<Error = E>,
     I: Ingredients<S, Error = E>,
     C: RecipeSales<S, Error = E>,
+    A: Appliances<S, Error = E>,
 {
     let id = read_or_refuse!(id_of(entry));
     let before = ValuesBefore::of_the_entry(entry);
@@ -857,6 +870,14 @@ where
             } else {
                 (None, None)
             };
+            // An appliance deleted since a step was changed off it does not come back on it
+            // (CPT-16.20): the undo is refused as `gone`, read inside the unit.
+            let restored = appliance_id.flatten();
+            let gone_since =
+                refusal_of_an_appliance_gone(stores, through.appliances, restored).await?;
+            if let Some(refusal) = gone_since {
+                return Ok(undone_with(refusal));
+            }
             let change = StepChange {
                 text: Some(if holds(entry, "text") {
                     read_or_refuse!(before.text("text")).to_string()

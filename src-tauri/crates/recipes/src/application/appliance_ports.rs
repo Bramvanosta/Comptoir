@@ -7,8 +7,9 @@ use crate::domain::appliance::{Appliance, ApplianceId};
 /// The appliances of the venue as a step asks for them when it is written, read through the
 /// stores `S` of the write unit. A port beside the stores, not one of them, as the port of the
 /// ingredients is: Profitability keeps the appliances and the app crate composes the two (CPT-11.9),
-/// so that Recipes never names Profitability. No appliance is deleted (Q-1105), so a step never
-/// lacks the appliance it holds.
+/// so that Recipes never names Profitability. An appliance is deleted only once no step uses it
+/// (CPT-16.20), so a step never lacks the appliance it holds: the undo of a write or of a deletion
+/// that would put a step back on an appliance deleted since asks it here, and is refused as `gone`.
 pub trait Appliances<S> {
     type Error;
 
@@ -36,8 +37,8 @@ pub trait ApplianceReading {
 
     /// The appliances the steps of a recipe use, each once with its name now, in no order that is
     /// promised, all in one read so that an adapter reads them as they are at one time. It fails
-    /// when an identifier has no appliance: no appliance is deleted, so only a store kept
-    /// corrupted meets it.
+    /// when an identifier has no appliance: an appliance a step uses is never deleted, so only a
+    /// store kept corrupted meets it.
     fn appliances_of_steps(
         &self,
         ids: &[ApplianceId],

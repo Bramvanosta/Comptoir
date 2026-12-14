@@ -13,14 +13,17 @@ mod undo_support;
 
 use comptoir_example_data::article_id;
 use comptoir_lib::commands::{
-    create_article_inner, create_variants_inner, delete_article_inner,
-    undo_purchasing_deletion_inner,
+    add_step_inner, change_step_inner, create_appliance_inner, create_article_inner,
+    create_recipe_inner, create_variants_inner, delete_appliance_inner, delete_article_inner,
+    delete_recipe_inner, remove_step_inner, undo_purchasing_deletion_inner,
+    undo_recipes_deletion_inner,
 };
 use comptoir_lib::contract::{DeletionNotUndone, ErrorDto, UndoReason, WriteNotUndone};
 use comptoir_purchasing::DeletedPurchasingObject;
+use comptoir_recipes::DeletedRecipesObject;
 use moves_support::MovesOnSqlite;
 use serde_json::json;
-use support::arguments;
+use support::{arguments, id_of, json_of};
 use undo_support::UndoOnSqlite;
 use uuid::Uuid;
 
@@ -180,4 +183,138 @@ async fn the_banner_of_an_article_with_its_variants_undoes_its_deletion() {
             .await
             .expect("a count");
     assert_eq!(count, 2);
+}
+
+/// A recipe created for the case with one step on an example oven created for it too: the
+/// recipe, the step and the oven.
+async fn a_step_on_an_example_oven(set: &UndoOnSqlite) -> (Uuid, Uuid, Uuid) {
+    let venue = set.venue.ports().await;
+    let creation = json!({ "name": "Four exemple", "power": "3 kW", "utilisation": "50 %" });
+    let oven = create_appliance_inner(&venue, arguments(creation)).await;
+    let oven = id_of(
+        json_of(oven.expect("the oven"))["id"]
+            .as_str()
+            .expect("an id"),
+    );
+    let creation = json!({
+        "name": "G\u{E2}teau exemple",
+        "yield": { "value": "1", "unit": "kilogram" },
+    });
+    let recipe = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let recipe = id_of(&recipe.expect("the recipe").id);
+    let addition = json!({ "text": "Cuire.", "applianceId": oven, "applianceTime": 25 });
+    let step = add_step_inner(&set.recipes.ports(), recipe, arguments(addition)).await;
+    let step = id_of(
+        json_of(step.expect("the step"))["id"]
+            .as_str()
+            .expect("an id"),
+    );
+    (recipe, step, oven)
+}
+
+/// The oven deleted, no step using it any more, as Profitability deletes an appliance.
+async fn the_oven_deleted(set: &UndoOnSqlite, oven: Uuid) {
+    delete_appliance_inner(&set.venue.ports().await, oven)
+        .await
+        .expect("the oven deleted");
+}
+
+/// The count of the rows of a table that have the identifier.
+async fn rows_of(set: &UndoOnSqlite, table: &str, id: Uuid) -> i64 {
+    let query = format!("SELECT count(*) FROM {table} WHERE id = ?");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(id.to_string())
+        .fetch_one(set.database.pool())
+        .await
+        .expect("the count")
+}
+
+fn refused_as_gone(refused: &ErrorDto) -> bool {
+    match refused {
+        ErrorDto::WriteNotUndone { data, .. } => data.reason == UndoReason::Gone,
+        ErrorDto::DeletionNotUndone { data, .. } => data.reason == UndoReason::Gone,
+        _ => false,
+    }
+}
+
+/// CPT-16.20: a step on an appliance removed, then the appliance deleted: neither the banner nor
+/// the undo of the write puts the step back on an appliance that is no more; both are refused as
+/// `gone`, nothing written.
+#[tokio::test]
+async fn cpt_16_20_a_step_removed_does_not_come_back_on_an_appliance_deleted_since() {
+    let set = UndoOnSqlite::new().await;
+    let (recipe, step, oven) = a_step_on_an_example_oven(&set).await;
+    remove_step_inner(&set.recipes.ports(), recipe, step)
+        .await
+        .expect("the step removed");
+    let removal = set.latest_write().await;
+    the_oven_deleted(&set, oven).await;
+    let entries = set.database.recorded().await.len();
+
+    let by_the_banner = undo_recipes_deletion_inner(
+        &set.recipes.ports(),
+        DeletedRecipesObject::Step(step.into()),
+    )
+    .await
+    .expect_err("refused");
+    let by_the_write = set.undone(removal).await.expect_err("refused");
+
+    assert!(refused_as_gone(&by_the_banner), "{by_the_banner:?}");
+    assert!(refused_as_gone(&by_the_write), "{by_the_write:?}");
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(rows_of(&set, "recipe_step", step).await, 0);
+}
+
+/// CPT-16.20: a step changed off an appliance, then the appliance deleted: the change undone is
+/// refused as `gone`, the step left without an appliance.
+#[tokio::test]
+async fn cpt_16_20_a_step_changed_off_an_appliance_deleted_since_does_not_go_back_on_it() {
+    let set = UndoOnSqlite::new().await;
+    let (recipe, step, oven) = a_step_on_an_example_oven(&set).await;
+    let change = json!({ "appliance": null, "applianceTime": null });
+    change_step_inner(&set.recipes.ports(), recipe, step, arguments(change))
+        .await
+        .expect("the step changed");
+    let change = set.latest_write().await;
+    the_oven_deleted(&set, oven).await;
+    let entries = set.database.recorded().await.len();
+
+    let refused = set.undone(change).await.expect_err("refused");
+
+    assert!(refused_as_gone(&refused), "{refused:?}");
+    assert_eq!(set.database.recorded().await.len(), entries);
+    let used: Option<String> =
+        sqlx::query_scalar("SELECT appliance_id FROM recipe_step WHERE id = ?")
+            .bind(step.to_string())
+            .fetch_one(set.database.pool())
+            .await
+            .expect("the step");
+    assert_eq!(used, None);
+}
+
+/// CPT-16.20: a recipe deleted with a step on an appliance, then the appliance deleted: the whole
+/// recipe does not come back, by the banner or by the undo of the write, both refused as `gone`.
+#[tokio::test]
+async fn cpt_16_20_a_recipe_deleted_does_not_come_back_with_a_step_on_an_appliance_deleted_since() {
+    let set = UndoOnSqlite::new().await;
+    let (recipe, _, oven) = a_step_on_an_example_oven(&set).await;
+    delete_recipe_inner(&set.recipes.ports(), recipe)
+        .await
+        .expect("the recipe deleted");
+    let deletion = set.latest_write().await;
+    the_oven_deleted(&set, oven).await;
+    let entries = set.database.recorded().await.len();
+
+    let by_the_banner = undo_recipes_deletion_inner(
+        &set.recipes.ports(),
+        DeletedRecipesObject::Recipe(recipe.into()),
+    )
+    .await
+    .expect_err("refused");
+    let by_the_write = set.undone(deletion).await.expect_err("refused");
+
+    assert!(refused_as_gone(&by_the_banner), "{by_the_banner:?}");
+    assert!(refused_as_gone(&by_the_write), "{by_the_write:?}");
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(rows_of(&set, "recipe", recipe).await, 0);
 }

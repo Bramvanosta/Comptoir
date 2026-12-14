@@ -229,8 +229,8 @@ fn in_profitability(id: ApplianceId) -> comptoir_profitability::ApplianceId {
 }
 
 /// The appliances of the venue the ids name, each once, from every appliance of Profitability; or
-/// the failure of the first asked that none answers, which only a store kept corrupted meets: no
-/// appliance is deleted (Q-1105).
+/// the failure of the first asked that none answers, which only a store kept corrupted meets: an
+/// appliance a step uses is not deleted (CPT-16.20).
 fn appliances_named_by<E>(
     ids: &[ApplianceId],
     every_one: &[comptoir_profitability::Appliance],

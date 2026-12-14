@@ -29,7 +29,7 @@ use comptoir_recipes::{
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 
 use crate::purchasing::{SqliteFailure, WhatUsesAnArticle};
-use crate::recipes::{IngredientsOfPurchasing, RecipesAndPurchasing};
+use crate::recipes::{AppliancesOfProfitability, IngredientsOfPurchasing, RecipesAndPurchasing};
 use crate::sales::SalesOfProfitability;
 
 /// Why the undo of a write is refused: a refusal of the undo, or the refusal of a context, by its
@@ -263,7 +263,8 @@ async fn undone_across(
                 )
             }
             Context::Recipes => {
-                let ports = (&IngredientsOfPurchasing, &SalesOfProfitability);
+                let appliances = AppliancesOfProfitability::new(&());
+                let ports = (&IngredientsOfPurchasing, &SalesOfProfitability, &appliances);
                 part(
                     undo_recipes_entries(stores, entries, ports, actor, run).await?,
                     |outcome| match outcome {

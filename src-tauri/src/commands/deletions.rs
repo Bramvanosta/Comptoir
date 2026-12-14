@@ -13,8 +13,8 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::DeletedPurchasingObject;
 use comptoir_recipes::{
-    DeletedRecipesObject, Ingredients, UndoRecipesDeletionPorts, UndoRecipesDeletionRequest,
-    undo_recipes_deletion,
+    Appliances, DeletedRecipesObject, Ingredients, UndoRecipesDeletionPorts,
+    UndoRecipesDeletionRequest, undo_recipes_deletion,
 };
 
 use comptoir_sqlite::SqliteWriteUnit;
@@ -104,6 +104,7 @@ where
     U: RecipesUnit<E>,
     U::Stores: DeletionReading<Error = E>,
     I: Ingredients<U::Stores, Error = E>,
+    A: Appliances<U::Stores, Error = E>,
     E: Display,
 {
     let request = UndoRecipesDeletionRequest {
@@ -113,6 +114,7 @@ where
     let undo_ports = UndoRecipesDeletionPorts {
         writes: ports.unit,
         ingredients: ports.ingredients,
+        appliances: &ports.appliances,
     };
     answered(undo_recipes_deletion(undo_ports, request).await)
 }

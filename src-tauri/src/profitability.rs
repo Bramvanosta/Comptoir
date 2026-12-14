@@ -7,7 +7,8 @@
 //! two contexts are not one transaction: a rename between them shows the later name. The
 //! appliances its steps use, with their power and their utilisation, are read from Profitability's
 //! own store after the recipes (CPT-11.4), in one read, and only when a step uses one: an appliance
-//! a step read names was kept before, and none is deleted (Q-1105), so every one is found.
+//! a step read names was kept before, and one a step uses is not deleted (CPT-16.20), so every
+//! one is found.
 //!
 //! The full costs and the margins (CPT-14.12) read the same recipes and articles, the settings of
 //! the venue, its channels, its sales and the venue itself from Profitability's own stores outside
