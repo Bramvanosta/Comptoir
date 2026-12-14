@@ -32,7 +32,7 @@ pub const NEWER_SCHEMA: i64 = 99_999_999_999_999;
 pub const CLIENT_NAME: &str = "Assistant exemple";
 
 /// The tools of Recipes and of the material cost, by name.
-pub const RECIPES_TOOLS: [&str; 12] = [
+pub const RECIPES_TOOLS: [&str; 14] = [
     "add_component",
     "add_step",
     "change_category",
@@ -41,9 +41,11 @@ pub const RECIPES_TOOLS: [&str; 12] = [
     "change_step",
     "create_category",
     "create_recipe",
+    "duplicate_recipe",
     "list_categories",
     "list_recipes",
     "move_category",
+    "move_step",
     "read_recipe",
 ];
 
@@ -57,8 +59,9 @@ pub const PROFITABILITY_READING_TOOLS: [&str; 6] = [
     "read_venue",
 ];
 
-/// The writing tools of M2, by name, with whether each changes an existing object (CPT-14.11).
-pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 16] = [
+/// The writing tools of M2, by name, with whether each changes an existing object (CPT-14.11), the
+/// corrections of a dated value and the renamings among them (CPT-16.15).
+pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 22] = [
     ("add_fixed_charge_amount", false),
     ("add_packaging", false),
     ("change_appliance", true),
@@ -67,10 +70,16 @@ pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 16] = [
     ("change_product_vat_rate", true),
     ("change_selling_price", true),
     ("change_venue", true),
+    ("correct_fixed_charge_amount", true),
+    ("correct_kwh_price", true),
+    ("correct_production_hours", true),
+    ("correct_target_hourly_rate", true),
     ("create_appliance", false),
     ("create_channel", false),
     ("create_fixed_charge", false),
     ("link_name_to_appliance", true),
+    ("rename_appliance", true),
+    ("rename_fixed_charge", true),
     ("sell_product", false),
     ("set_kwh_price", false),
     ("set_production_hours", false),

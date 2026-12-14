@@ -1582,6 +1582,127 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Correct an amount of a fixed charge"
+      },
+      "description": "Corrects an amount of a fixed charge (`id` among the amounts of `chargeId`, as `read_fixed_charges` gives them), typed wrong: its amount in euros excluding tax and its period, a month or a year (`period`), its day kept. To change the charge from a new day, use `add_fixed_charge_amount`. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ChargePeriod": {
+            "description": "What an amount of a fixed charge is typed for: a month or a year.",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, zero or more, as a decimal text such as `100,00`.",
+            "type": "string"
+          },
+          "chargeId": {
+            "description": "The identifier of the fixed charge, as `read_fixed_charges` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the amount, as `read_fixed_charges` gave it among the amounts of the charge.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/$defs/ChargePeriod"
+          }
+        },
+        "required": [
+          "chargeId",
+          "id",
+          "amount",
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "correct_fixed_charge_amount",
+      "title": "Correct an amount of a fixed charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Correct a price of the kWh"
+      },
+      "description": "Corrects the amount of a value of the history of the price of the kWh (`id`, as `read_venue` gives it), typed wrong: its day is kept. To change the price from a new day, use `set_kwh_price`. Answers the price of the kWh as `read_venue` gives it in `kwhPrice`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, above zero, as a decimal text such as `21,00`.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the value of the history, as `read_venue` gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "correct_kwh_price",
+      "title": "Correct a price of the kWh"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Correct production hours"
+      },
+      "description": "Corrects a value of the history of the production hours (`id`, as `read_venue` gives it), typed wrong: the hours a week and the weeks worked a year, its day kept. To change them from a new day, use `set_production_hours`. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "hoursPerWeek": {
+            "description": "The hours worked in the workshop a week, above zero and 168 at most, as a decimal text such as `37,5`.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the value of the history, as `read_venue` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "weeksPerYear": {
+            "description": "The weeks worked a year, a whole number from 1 to 52, as a text such as `46`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hoursPerWeek",
+          "weeksPerYear"
+        ],
+        "type": "object"
+      },
+      "name": "correct_production_hours",
+      "title": "Correct production hours"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Correct a purchase price"
       },
       "description": "Corrects the amount of a purchase price, in euros, excluding tax, as a decimal text; its date and its offer do not change. Answers the purchase price. Kept in the change journal with your name.",
@@ -1607,6 +1728,38 @@
       },
       "name": "correct_purchase_price",
       "title": "Correct a purchase price"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Correct a target hourly rate"
+      },
+      "description": "Corrects the amount of a value of the history of the target hourly rate (`id`, as `read_venue` gives it), typed wrong: its day is kept, and labour from that day until the next value follows. To change the rate from a new day, use `set_target_hourly_rate`. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, above zero, as a decimal text such as `21,00`.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the value of the history, as `read_venue` gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "correct_target_hourly_rate",
+      "title": "Correct a target hourly rate"
     },
     {
       "annotations": {
@@ -2475,6 +2628,33 @@
     {
       "annotations": {
         "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Duplicate a recipe"
+      },
+      "description": "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "duplicate_recipe",
+      "title": "Duplicate a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
@@ -2827,6 +3007,46 @@
       },
       "name": "move_offer",
       "title": "Move an offer to another article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Move a step of a recipe"
+      },
+      "description": "Moves a step of a recipe to a place of its method, from 1, the first, to the number of its steps; the others keep their order around it. Answers every step of the recipe in the new order. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the step, as `read_recipe` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "description": "Its place, from 1, the first, to the number of steps of the recipe.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "recipeId": {
+            "description": "The identifier of the recipe, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipeId",
+          "id",
+          "position"
+        ],
+        "type": "object"
+      },
+      "name": "move_step",
+      "title": "Move a step of a recipe"
     },
     {
       "annotations": {
@@ -3322,6 +3542,70 @@
       },
       "name": "remove_target_hourly_rate",
       "title": "Ask to remove a target hourly rate"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Rename an appliance"
+      },
+      "description": "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as `read_fixed_charges` or `read_appliances` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name, unique among the objects of its kind, as a creation takes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "rename_appliance",
+      "title": "Rename an appliance"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Rename a fixed charge"
+      },
+      "description": "Renames a fixed charge (`id`, as `read_fixed_charges` gives it), its new name unique among the fixed charges whatever its accents and the case of its letters; its amounts are kept. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as `read_fixed_charges` or `read_appliances` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name, unique among the objects of its kind, as a creation takes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "rename_fixed_charge",
+      "title": "Rename a fixed charge"
     },
     {
       "annotations": {

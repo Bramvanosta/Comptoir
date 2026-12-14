@@ -40,9 +40,9 @@ or channel of the same name.
 
 ## What the tools do not do yet
 
-No tool deletes a category, duplicates a recipe or moves a step: when the person needs one of
-those, say they make it in the application. A dated value is not corrected: set a new one from a
-day, or ask its removal.
+No tool deletes a category: when the person needs it, say they make it in the application. A
+dated value typed wrong is corrected on its own day (`correct_target_hourly_rate`, for example); a
+value that changes from a new day is set from that day.
 
 A deletion, a removal or a merge of two articles (`merge_articles`) is not applied by a tool: it
 waits in Activité for a person to validate it (see `conventions`), as a recipe written whole

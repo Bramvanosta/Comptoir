@@ -73,7 +73,7 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**75 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**83 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
 the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
@@ -207,15 +207,23 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text, and either `offerId`, the offer of its article it is pinned on and costed at alone, or `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (never both, never for a nested recipe), in one creation journaled. |
 | `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either), and for an ingredient `offerId`, the offer of its article it is pinned on and costed at alone, and `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (`null` goes back to the preferred offer, or to any variant); `onDemand`, `true` to offer the component on demand, out of the cost, `false` to count it again. |
 | `create_whole_recipe` | Ask to create a whole recipe | false | `ask_request_inner` of a recipe written whole (`asks` `wholeRecipe`), its input that of a draft created (`DraftCreation`, CPT-24.6): `name`, `yield`, `yieldNoun`, `categoryId` or `newCategory`, `lines`, each `{"content", "quantity", "note"}`, `content` an article, a recipe or a new ingredient (`{"kind": "new_ingredient", "name", "unit"}`), and `steps`, their times whole minutes as `add_step` takes them, written as the draft takes them. Writes nothing and leaves a request to validate, which `accept_request` runs as the creation from a draft, in one unit journaled as the assistant's, without the source `photo`: the new category, the new articles without an offer, the recipe, its components and its steps. Answers `{"requestId", "state", "said", "request"}`. A recipe the rules refuse is refused now, `invalid_input` on the path of its field (`lines.2.quantity.value`, `steps.1.text`), or `recipe_name_already_used`, and nothing is asked. |
+| `duplicate_recipe` | Duplicate a recipe | false | `duplicate_recipe_inner` of `id`: a copy named after it with `(copie)`, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, VAT rates of its own and packaging (Q-1107), applied at once; answers the copy as `read_recipe` reads it, without its cost. |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
+| `move_step` | Move a step of a recipe | true | `move_step_inner` of `id` in `recipeId` to `position`, from 1; answers every step of the recipe in the new order. |
 | `change_venue` | Change the venue | true | `change_venue_inner`: the fields given change, `name` (never emptied), `timeZone` (an IANA name), `subjectToVat`; answers the venue. |
 | `set_target_hourly_rate` | Set the target hourly rate from a day | false | `set_target_hourly_rate_inner`: `date` (`2026-12-01`, an example, or as typed in French) and `amount` in euros, a new value of its history; answers the settings of the work. |
 | `set_production_hours` | Set the production hours from a day | false | `set_production_hours_inner`: `date`, `hoursPerWeek` and `weeksPerYear`, a new value of their history; answers the settings of the work. |
 | `set_kwh_price` | Set the price of the kWh from a day | false | `set_kwh_price_inner`: `date` and `amount` in euros, excluding tax, a new value of its history; answers the price of the kWh. |
+| `correct_target_hourly_rate` | Correct a target hourly rate | true | `correct_target_hourly_rate_inner` of the value `id` of its history, as `read_venue` gives it: its `amount`, its day kept; answers the settings of the work. |
+| `correct_production_hours` | Correct production hours | true | `correct_production_hours_inner` of the value `id` of their history: `hoursPerWeek` and `weeksPerYear`, its day kept; answers the settings of the work. |
+| `correct_kwh_price` | Correct a price of the kWh | true | `correct_kwh_price_inner` of the value `id` of its history: its `amount`, its day kept; answers the price of the kWh. |
 | `create_fixed_charge` | Create a fixed charge | false | `create_fixed_charge_inner`: `name`, and its first `amount` in euros excluding tax for a `period` (`month`, `year`) from a `date`; answers the fixed charges. |
+| `rename_fixed_charge` | Rename a fixed charge | true | `rename_fixed_charge_inner` of `id`: its `name`, its amounts kept; answers the fixed charges. |
 | `add_fixed_charge_amount` | Add an amount to a fixed charge | false | `add_fixed_charge_amount_inner` to `chargeId`: `amount`, `period` and `date`, one amount per day; answers the fixed charges. |
+| `correct_fixed_charge_amount` | Correct an amount of a fixed charge | true | `correct_fixed_charge_amount_inner` of the amount `id` of `chargeId`: its `amount` and its `period`, its day kept; answers the fixed charges. |
 | `create_appliance` | Create an appliance | false | `create_appliance_inner`: `name`, `power` in kilowatts, `utilisation` in percent, 100 % when left out; the steps that hold its name without an appliance use it, in the same write. |
+| `rename_appliance` | Rename an appliance | true | `rename_appliance_inner` of `id`: its `name`; the steps that hold the new name without an appliance use it, in the same write. Answers the appliance. |
 | `change_appliance` | Change an appliance | true | `change_appliance_inner` of `id`: the fields given change, `power`, `utilisation`. |
 | `link_name_to_appliance` | Link a name without an appliance | true | `link_name_to_appliance_inner`: every step that holds `name` without an appliance, whatever its accents and case, uses `applianceId`; answers the appliance by its name and the steps linked. |
 | `create_channel` | Create a channel | false | `create_channel_inner`: `name`, after every channel. |
@@ -243,15 +251,15 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `stop_selling` | Ask to take a product off a channel | true | `ask_request_inner` of the deletion of the sale of `product` on `channelId`, read first outside any unit by `sale_to_stop_inner`, journal kind `sale`; refused `product_not_sold`. |
 | `remove_packaging` | Ask to remove a packaging of a product on a channel | true | `ask_request_inner` of the removal of the packaging `articleId` of `product` on `channelId`, read first outside any unit by `packaging_to_remove_inner`, journal kind `sale-packaging`; refused `product_not_sold`, `article_not_packing`. |
 
-No tool deletes a category, which neither the core nor a screen offers, duplicates a recipe or
-moves a step: those wait for later tickets. Every deletion and removal of the core is a tool that
-asks it (CPT-16.3); each answers `{"requestId", "state", "said", "request"}`, `request` the line of
-the request as `list_requests` gives it, or the refusal of its operation as its command refuses it,
-and keeps nothing else. A packaging is added, its quantity changed or asked off (`choose_packaging`
-of the window, which packs in one article alone and takes the others off, is not a tool:
-`add_packaging` and `remove_packaging` do it). A dated value is set from a day and not corrected, a
-fixed charge and an appliance are not renamed: the tools are those of the ticket, CPT-14.11. A
-setting of a channel and the VAT rate of its own of a product are emptied as a field is, as
+No tool deletes a category, which neither the core nor a screen offers. A recipe is duplicated, a
+step moved, a dated value corrected on its own day, a fixed charge and an appliance renamed since
+CPT-16.15, each applied at once as the window applies it: none deletes nor changes many objects
+the person did not name (Q-209). Every deletion and removal of the core is a tool that asks it
+(CPT-16.3); each answers `{"requestId", "state", "said", "request"}`, `request` the line of the
+request as `list_requests` gives it, or the refusal of its operation as its command refuses it, and
+keeps nothing else. A packaging is added, its quantity changed or asked off (`choose_packaging` of
+the window, which packs in one article alone and takes the others off, is not a tool:
+`add_packaging` and `remove_packaging` do it). A setting of a channel and the VAT rate of its own of a product are emptied as a field is, as
 `change_supplier` empties a note. `add_component` takes an offer or a variant as `change_component`
 does, so that a line pinned or asking for a variant is created in one entry of the journal, not
 added then changed. The variants of an article (decisions.md, the variants of an article, J) are

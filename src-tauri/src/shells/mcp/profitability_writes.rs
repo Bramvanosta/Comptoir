@@ -1,7 +1,8 @@
 //! The writing tools of M2 (CPT-14.11): the venue changed; the target hourly rate, the production
-//! hours and the price of the kWh set from a day; a fixed charge created and an amount added to it
-//! from a day; an appliance created and its power and its utilisation changed, and a name without
-//! an appliance linked to one; a channel created and changed; a product sold on a channel, its
+//! hours and the price of the kWh set from a day, and a value of their history corrected, its day
+//! kept (CPT-16.15); a fixed charge created and renamed, an amount added to it from a day and an
+//! amount corrected; an appliance created and renamed, its power and its utilisation changed, and
+//! a name without an appliance linked to one; a channel created and changed; a product sold on a channel, its
 //! price and its VAT rate changed, and a packaging added to it or its quantity changed. Each tool
 //! converts its input and calls the same `*_inner` operation as the command of the application, on
 //! the venue or the Recipes the assistant writes (`ComptoirMcp::venue`, `ComptoirMcp::recipes`), so
@@ -24,15 +25,20 @@ use super::server::ComptoirMcp;
 use crate::commands::{
     add_fixed_charge_amount_inner, add_packaging_inner, change_appliance_inner,
     change_channel_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
-    change_selling_price_inner, change_venue_inner, create_appliance_inner, create_channel_inner,
-    create_fixed_charge_inner, link_name_to_appliance_inner, sell_product_inner,
-    set_kwh_price_inner, set_production_hours_inner, set_target_hourly_rate_inner,
+    change_selling_price_inner, change_venue_inner, correct_fixed_charge_amount_inner,
+    correct_kwh_price_inner, correct_production_hours_inner, correct_target_hourly_rate_inner,
+    create_appliance_inner, create_channel_inner, create_fixed_charge_inner,
+    link_name_to_appliance_inner, rename_appliance_inner, rename_fixed_charge_inner,
+    sell_product_inner, set_kwh_price_inner, set_production_hours_inner,
+    set_target_hourly_rate_inner,
 };
 use crate::contract::{
-    ApplianceChange, ApplianceCreation, ChannelChange, ChannelCreation, ChargePeriod,
-    FixedChargeAmountAddition, FixedChargeCreation, HoursSetting, KwhPriceSetting, NameLinking,
-    PackagingQuantityChange, ProductKind, ProductVatRateChange, RateSetting, SaleCreation,
-    SellingPriceChange, SoldProduct, TypedPackaging, VenueChange, present,
+    ApplianceChange, ApplianceCreation, ApplianceRenaming, ChannelChange, ChannelCreation,
+    ChargePeriod, FixedChargeAmountAddition, FixedChargeCreation, FixedChargeRenaming,
+    HoursCorrection, HoursSetting, KwhPriceCorrection, KwhPriceSetting, NameLinking,
+    PackagingQuantityChange, ProductKind, ProductVatRateChange, RateCorrection, RateSetting,
+    SaleCreation, SellingPriceChange, SoldProduct, TypedChargeAmount, TypedPackaging, VenueChange,
+    present,
 };
 
 /// A change of the venue: only the fields given change.
@@ -78,6 +84,63 @@ pub struct ProductionHoursInput {
     pub hours_per_week: String,
     /// The weeks worked a year, a whole number from 1 to 52, as a text such as `46`.
     pub weeks_per_year: String,
+}
+
+/// The amount in euros of a value of a history corrected, its day kept: a target hourly rate, or a
+/// price of the kWh.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct AmountCorrectionInput {
+    /// The identifier of the value of the history, as `read_venue` gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// The amount in euros, excluding tax, above zero, as a decimal text such as `21,00`.
+    pub amount: String,
+}
+
+/// Production hours of the history corrected, their day kept.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ProductionHoursCorrectionInput {
+    /// The identifier of the value of the history, as `read_venue` gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// The hours worked in the workshop a week, above zero and 168 at most, as a decimal text such
+    /// as `37,5`.
+    pub hours_per_week: String,
+    /// The weeks worked a year, a whole number from 1 to 52, as a text such as `46`.
+    pub weeks_per_year: String,
+}
+
+/// A fixed charge or an appliance renamed.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct RenamingInput {
+    /// The identifier, as `read_fixed_charges` or `read_appliances` gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// Its new name, unique among the objects of its kind, as a creation takes it.
+    pub name: String,
+}
+
+/// An amount of a fixed charge corrected, its day kept.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct FixedChargeAmountCorrectionInput {
+    /// The identifier of the fixed charge, as `read_fixed_charges` gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub charge_id: Uuid,
+    /// The identifier of the amount, as `read_fixed_charges` gave it among the amounts of the
+    /// charge.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// The amount in euros, excluding tax, zero or more, as a decimal text such as `100,00`.
+    pub amount: String,
+    pub period: ChargePeriod,
 }
 
 /// A new fixed charge with its first amount.
@@ -790,5 +853,176 @@ impl ComptoirMcp {
         let (channel, product, article) =
             (input.channel_id, input.product.into(), input.article_id);
         answer_of(change_packaging_quantity_inner(&ports, channel, product, article, change).await)
+    }
+
+    /// `correct_target_hourly_rate_inner`.
+    #[tool(
+        name = "correct_target_hourly_rate",
+        input_schema = input_schema_of::<AmountCorrectionInput>(),
+        title = "Correct a target hourly rate",
+        description = "Corrects the amount of a value of the history of the target hourly rate (`id`, as `read_venue` gives it), typed wrong: its day is kept, and labour from that day until the next value follows. To change the rate from a new day, use `set_target_hourly_rate`. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+        annotations(
+            title = "Correct a target hourly rate",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn correct_target_hourly_rate(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: AmountCorrectionInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let correction = RateCorrection {
+            amount: input.amount,
+        };
+        let ports = self.venue().ports().await;
+        answer_of(correct_target_hourly_rate_inner(&ports, input.id, correction).await)
+    }
+
+    /// `correct_production_hours_inner`.
+    #[tool(
+        name = "correct_production_hours",
+        input_schema = input_schema_of::<ProductionHoursCorrectionInput>(),
+        title = "Correct production hours",
+        description = "Corrects a value of the history of the production hours (`id`, as `read_venue` gives it), typed wrong: the hours a week and the weeks worked a year, its day kept. To change them from a new day, use `set_production_hours`. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+        annotations(
+            title = "Correct production hours",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn correct_production_hours(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: ProductionHoursCorrectionInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let correction = HoursCorrection {
+            hours_per_week: input.hours_per_week,
+            weeks_per_year: input.weeks_per_year,
+        };
+        let ports = self.venue().ports().await;
+        answer_of(correct_production_hours_inner(&ports, input.id, correction).await)
+    }
+
+    /// `correct_kwh_price_inner`.
+    #[tool(
+        name = "correct_kwh_price",
+        input_schema = input_schema_of::<AmountCorrectionInput>(),
+        title = "Correct a price of the kWh",
+        description = "Corrects the amount of a value of the history of the price of the kWh (`id`, as `read_venue` gives it), typed wrong: its day is kept. To change the price from a new day, use `set_kwh_price`. Answers the price of the kWh as `read_venue` gives it in `kwhPrice`, without `exact`. Kept in the change journal with your name.",
+        annotations(
+            title = "Correct a price of the kWh",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn correct_kwh_price(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: AmountCorrectionInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let correction = KwhPriceCorrection {
+            amount: input.amount,
+        };
+        answer_of(correct_kwh_price_inner(&self.venue().ports().await, input.id, correction).await)
+    }
+
+    /// `correct_fixed_charge_amount_inner`.
+    #[tool(
+        name = "correct_fixed_charge_amount",
+        input_schema = input_schema_of::<FixedChargeAmountCorrectionInput>(),
+        title = "Correct an amount of a fixed charge",
+        description = "Corrects an amount of a fixed charge (`id` among the amounts of `chargeId`, as `read_fixed_charges` gives them), typed wrong: its amount in euros excluding tax and its period, a month or a year (`period`), its day kept. To change the charge from a new day, use `add_fixed_charge_amount`. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+        annotations(
+            title = "Correct an amount of a fixed charge",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn correct_fixed_charge_amount(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: FixedChargeAmountCorrectionInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let correction = TypedChargeAmount {
+            amount: input.amount,
+            period: input.period,
+        };
+        let ports = self.venue().ports().await;
+        answer_of(
+            correct_fixed_charge_amount_inner(&ports, input.charge_id, input.id, correction).await,
+        )
+    }
+
+    /// `rename_fixed_charge_inner`.
+    #[tool(
+        name = "rename_fixed_charge",
+        input_schema = input_schema_of::<RenamingInput>(),
+        title = "Rename a fixed charge",
+        description = "Renames a fixed charge (`id`, as `read_fixed_charges` gives it), its new name unique among the fixed charges whatever its accents and the case of its letters; its amounts are kept. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+        annotations(
+            title = "Rename a fixed charge",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn rename_fixed_charge(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: RenamingInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let renaming = FixedChargeRenaming { name: input.name };
+        answer_of(rename_fixed_charge_inner(&self.venue().ports().await, input.id, renaming).await)
+    }
+
+    /// `rename_appliance_inner`.
+    #[tool(
+        name = "rename_appliance",
+        input_schema = input_schema_of::<RenamingInput>(),
+        title = "Rename an appliance",
+        description = "Renames an appliance (`id`, as `read_appliances` gives it), its new name unique among the appliances whatever the case of its letters; the steps that use it keep it, and every step that holds the new name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
+        annotations(
+            title = "Rename an appliance",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn rename_appliance(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: RenamingInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let renaming = ApplianceRenaming { name: input.name };
+        answer_of(rename_appliance_inner(&self.venue().ports().await, input.id, renaming).await)
     }
 }

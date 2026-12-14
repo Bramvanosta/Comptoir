@@ -3,11 +3,14 @@
 //! what they refuse, and what they are listed as. The data a test starts from is written before
 //! the binary starts, by the person at the station, through the operations the commands call.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod mcp_example_support;
 mod mcp_support;
 
 use std::path::Path;
 use std::sync::Arc;
 
+use comptoir_example_data::recipe_id;
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, add_step_inner,
@@ -716,9 +719,11 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
         ("change_step", false, true),
         ("create_category", false, false),
         ("create_recipe", false, false),
+        ("duplicate_recipe", false, false),
         ("list_categories", true, false),
         ("list_recipes", true, false),
         ("move_category", false, true),
+        ("move_step", false, true),
         ("read_recipe", true, false),
     ];
     assert_eq!(expected.map(|(name, _, _)| name), RECIPES_TOOLS);
@@ -758,7 +763,6 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
             .filter(|tool| !DELETION_TOOLS.contains(&tool.name.as_ref()))
             .all(|tool| !tool.name.contains("delete")
                 && !tool.name.contains("remove")
-                && !tool.name.contains("duplicate")
                 && !tool
                     .description
                     .as_deref()
@@ -1517,5 +1521,100 @@ async fn cpt_11_9_ac3_ac4_a_step_takes_its_appliance_by_its_identifier_or_by_a_n
             .iter()
             .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
         "{written:?}"
+    );
+}
+
+/// The actor of every write of the tools: the assistant, under the name its client declared.
+fn the_assistant() -> (String, Option<String>) {
+    ("assistant".to_string(), Some(CLIENT_NAME.to_string()))
+}
+
+/// The recipe as the operation of the commands reads it, on the example data.
+async fn read_on_the_example(folder: &Path, id: Uuid) -> Value {
+    let station = mcp_example_support::Station::opened(folder).await;
+    let read = read_recipe_inner(&station.recipes.ports(), id)
+        .await
+        .expect("the recipe is read");
+    station.closed().await;
+    json_of(read)
+}
+
+/// The identifiers of the steps of a recipe read, in their order.
+fn step_ids(recipe: &Value) -> Vec<Value> {
+    recipe["steps"]
+        .as_array()
+        .expect("the steps")
+        .iter()
+        .map(|step| step["id"].clone())
+        .collect()
+}
+
+/// CPT-16.15 AC2: "Pâte sucrée" of the example data duplicated through `duplicate_recipe` is read,
+/// by the tool and by the operation of the commands, as "Pâte sucrée (copie)" with its 4
+/// components and its 2 steps, every entry of the call journaled with the assistant as its actor.
+#[tokio::test]
+async fn cpt_16_15_ac2_pate_sucree_duplicated_by_the_assistant_is_read_with_its_components_and_steps_journaled_as_the_assistant()
+ {
+    let folder = mcp_example_support::example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let client = mcp_example_support::client_on(folder.path()).await;
+
+    let copy = answered(
+        &client,
+        "duplicate_recipe",
+        json!({"id": recipe_id::PATE_SUCREE}),
+    )
+    .await;
+    let copy_id = id_of(copy["id"].as_str().expect("an identifier"));
+    let read = answered(&client, "read_recipe", json!({"id": copy_id})).await;
+    closed(client).await;
+    let operation = read_on_the_example(folder.path(), copy_id).await;
+
+    assert_ne!(copy_id, recipe_id::PATE_SUCREE);
+    for recipe in [&copy, &read["recipe"], &operation] {
+        assert_eq!(recipe["name"], "P\u{E2}te sucr\u{E9}e (copie)", "{recipe}");
+        assert_eq!(recipe["components"].as_array().map(Vec::len), Some(4));
+        assert_eq!(recipe["steps"].as_array().map(Vec::len), Some(2));
+    }
+    assert_eq!(without_rounded(read["recipe"].clone()), operation);
+    let written = actors_journaled(folder.path()).await[seeded..].to_vec();
+    assert!(!written.is_empty(), "the copy is journaled");
+    assert!(
+        written.iter().all(|actor| *actor == the_assistant()),
+        "{written:?}"
+    );
+}
+
+/// CPT-16.15 AC3: the tart's second step moved to the first place through `move_step` is answered
+/// first by `read_recipe`, the first after it and the others in their order, by the tool and by
+/// the operation of the commands, journaled with the assistant as its actor.
+#[tokio::test]
+async fn cpt_16_15_ac3_the_tarts_second_step_moved_first_is_read_first_and_the_others_follow() {
+    let folder = mcp_example_support::example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let before = step_ids(&read_on_the_example(folder.path(), recipe_id::TARTELETTE).await);
+    let client = mcp_example_support::client_on(folder.path()).await;
+
+    let moved = answered(
+        &client,
+        "move_step",
+        json!({"recipeId": recipe_id::TARTELETTE, "id": before[1], "position": 1}),
+    )
+    .await;
+    let read = answered(&client, "read_recipe", json!({"id": recipe_id::TARTELETTE})).await;
+    closed(client).await;
+
+    assert!(before.len() > 2, "the tart has more than two steps");
+    let mut expected = before.clone();
+    expected.swap(0, 1);
+    assert_eq!(step_ids(&read["recipe"]), expected);
+    assert_eq!(step_ids(&moved), expected);
+    assert_eq!(
+        step_ids(&read_on_the_example(folder.path(), recipe_id::TARTELETTE).await),
+        expected
+    );
+    assert_eq!(
+        actors_journaled(folder.path()).await[seeded..],
+        [the_assistant()]
     );
 }
