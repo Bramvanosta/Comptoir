@@ -10,7 +10,7 @@ use comptoir_journal::{
     ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName, ValueAsked, WriteId,
     WriteReading, read_listed_writes,
 };
-use comptoir_kernel::{Refusal, StationTime, said_day_beside, shown_count};
+use comptoir_kernel::{BEFORE_A_COLON, Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
 use comptoir_recipes::RecipeReading;
 use comptoir_requests::{
@@ -60,6 +60,14 @@ pub async fn ask_request_inner(
         Ok(request) => Ok(request.id.to_string()),
         Err(refusal) => Err(not_decided(refusal, None)),
     }
+}
+
+/// What a tool of the connector answers beside a request it asked: nothing changed yet, the
+/// request waiting for a person in Activité, who accepts or refuses it.
+pub fn request_waiting_said() -> String {
+    format!(
+        "Rien n'est encore chang\u{E9}{BEFORE_A_COLON} la demande attend qu'une personne la valide dans Activit\u{E9}."
+    )
 }
 
 /// What the tools send, read: a deletion of a kind a request deletes, the day of the prices

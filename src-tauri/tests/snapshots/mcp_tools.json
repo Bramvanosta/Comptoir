@@ -2210,6 +2210,58 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Ask to merge two articles"
+      },
+      "description": "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId` (its own when left out), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "keptArticleId": {
+            "description": "The identifier of the article kept, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate in their costs once merged, `left_out` leaves it out; left out of the call, it is `included`."
+          },
+          "mergedArticleId": {
+            "description": "The identifier of the article merged into it, which would disappear, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "preferredOfferId": {
+            "description": "The identifier of the offer, of either article, the article kept prefers after the merge; left out for its own preferred offer, or the merged article's when it has none.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keptArticleId",
+          "mergedArticleId"
+        ],
+        "type": "object"
+      },
+      "name": "merge_articles",
+      "title": "Ask to merge two articles"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Move a category of recipes"
       },
       "description": "Moves a category of recipes to a place of their order, from 1, the first, to the number of categories; the others keep their order around it. Answers every category in the new order. Kept in the change journal with your name.",

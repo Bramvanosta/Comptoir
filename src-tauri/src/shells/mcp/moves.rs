@@ -12,16 +12,17 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, JsonObject};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::answers::{answer_of, input_of, input_schema_of, refused};
 use super::profitability::{LabourInput, labour_of};
 use super::server::ComptoirMcp;
 use crate::commands::{
-    ArticleMergeAsked, OfferMoveAsked, move_offer_inner, preview_article_merge_inner,
+    ArticleMergeAsked, OfferMoveAsked, ask_request_inner, move_offer_inner,
+    preview_article_merge_inner, request_waiting_said,
 };
-use crate::contract::{ErrorDto, ShownArticleMerge, present};
+use crate::contract::{ErrorDto, RequestAsked, ShownArticleMerge, present};
 use crate::profitability::{CostsPorts, FullCostsPorts};
 
 /// The move of an offer to another article.
@@ -63,6 +64,16 @@ pub struct ArticleMergeInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "LabourInput")]
     pub labour: Option<LabourInput>,
+}
+
+/// A merge asked: the request that waits for a person, what the core says of it, and what the
+/// merge would change, as its preview reads it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MergeAsked {
+    request_id: String,
+    said: String,
+    merge: ShownArticleMerge,
 }
 
 impl ArticleMergeInput {
@@ -150,5 +161,45 @@ impl ComptoirMcp {
             Err(refusal) => return refused(&refusal),
         };
         answer_of(self.merge_previewed(&input).await)
+    }
+
+    /// `preview_article_merge_inner`, then `ask_request_inner` of the merge.
+    #[tool(
+        name = "merge_articles",
+        input_schema = input_schema_of::<ArticleMergeInput>(),
+        title = "Ask to merge two articles",
+        description = "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId` (its own when left out), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `said`, the sentence of the application saying a person validates it in Activité, and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
+        annotations(
+            title = "Ask to merge two articles",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn merge_articles(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: ArticleMergeInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        // The preview is read first, outside any write: a merge it refuses asks nothing.
+        let merge = match self.merge_previewed(&input).await {
+            Ok(merge) => merge,
+            Err(refusal) => return refused(&refusal),
+        };
+        let asked = RequestAsked::Merge {
+            merged_article_id: input.merged_article_id,
+            kept_article_id: input.kept_article_id,
+            preferred_offer_id: input.preferred_offer_id,
+        };
+        let request_id = ask_request_inner(&self.purchasing().ports().await, asked).await;
+        answer_of(request_id.map(|request_id| MergeAsked {
+            request_id,
+            said: request_waiting_said(),
+            merge,
+        }))
     }
 }

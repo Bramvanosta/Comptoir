@@ -32,13 +32,17 @@
   `change_variant`, `choose_variant_for_article`.
 - `add_purchase_price` for a new price from a day, `correct_purchase_price` for a price typed wrong.
 
-## Moving an offer
+## Moving an offer and merging two articles
 
 - `move_offer` moves an offer, with its prices, to another article (into one of its variants when
   it has some), applied at once. The preferred offer of an article that has other offers is not
   moved until another is chosen, nor an offer a recipe is pinned on.
 - `preview_article_merge` reads what merging an article into another would change: the recipes
   that follow it with their cost once merged, the offers moved, the offer kept as preferred.
+- `merge_articles` does not merge: a merge deletes the article merged and changes every recipe
+  that holds it, so it waits for a person. It leaves a request to validate in Activité, changes
+  nothing until a person accepts it there, and answers what the merge would change. Tell the
+  person it waits for them.
 
 To price a new article: `create_article`, `create_supplier` if new, `add_offer`, then
 `add_purchase_price`. The first offer of an article becomes its preferred one.

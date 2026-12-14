@@ -306,6 +306,7 @@ fn cpt_15_14_ac1_the_move_and_the_merge_change_an_object_and_the_preview_is_read
     // (name, read only, destructive, idempotent)
     let expected = [
         ("move_offer", false, true, false),
+        ("merge_articles", false, true, false),
         ("preview_article_merge", true, false, true),
     ];
     for tools in listed_and_committed() {
@@ -325,4 +326,23 @@ fn cpt_15_14_ac1_the_move_and_the_merge_change_an_object_and_the_preview_is_read
             assert_eq!(annotations["openWorldHint"], false, "{name}");
         }
     }
+}
+
+/// CPT-15.14 AC5: the three tools of the move and the merge are named in the topic `purchasing`,
+/// which says a merge waits for a person, and `start` says it among what the tools do not do yet.
+#[test]
+fn cpt_15_14_ac5_the_move_and_the_merge_are_named_in_purchasing_and_start_says_a_merge_waits() {
+    let purchasing = Topic::Purchasing.text();
+    let named = quoted_in(&purchasing);
+    for tool in ["move_offer", "preview_article_merge", "merge_articles"] {
+        assert!(named.contains(tool), "{tool} in purchasing");
+    }
+    assert!(purchasing.contains("waits for a person"), "{purchasing}");
+    let start = Topic::Start.text();
+    let not_yet = start
+        .split("## What the tools do not do yet")
+        .nth(1)
+        .expect("what the tools do not do yet");
+    assert!(not_yet.contains("`merge_articles`"), "{not_yet}");
+    assert!(not_yet.contains("Activit\u{E9}"), "{not_yet}");
 }

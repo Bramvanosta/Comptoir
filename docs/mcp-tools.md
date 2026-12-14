@@ -73,9 +73,10 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**53 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**56 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
-tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, those of Recipes and of the
+tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
+the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
 settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
@@ -128,7 +129,15 @@ settings, its channels, the full cost and the margins) in
   `after`, and a mark beyond the end gives an empty last page. A list read between two pages may
   move by the objects written meanwhile.
 - **Writes.** Every write is journaled as the assistant, with the name its client declared. No
-  tool deletes until M3 (Q-209). `destructiveHint` is false for a tool that only creates or adds,
+  tool deletes until M3 (Q-209).
+- **Requests to validate.** A write that deletes or changes many objects at once is not applied
+  by a tool: the tool asks it (`ask_request_inner`, CPT-16.11), which checks it by its own rules
+  in a unit that keeps nothing, refuses it now as its command would, or keeps the request waiting
+  in Activité, journaled with the assistant's name, until a person accepts it, which runs it
+  (`accept_request`), or refuses it (Q-209, Q-416). Nothing of what it asks is written before.
+  The tool answers the identifier of the request, `requestId`, and `said`, the sentence of the
+  core saying a person validates it in Activité (`request_waiting_said`). `merge_articles` is the
+  first such tool (CPT-15.14); the deletions follow (CPT-16.3). `destructiveHint` is false for a tool that only creates or adds,
   true for one that changes an existing object, as the specification means it.
 - **Deletions of the window.** A deletion asked on a screen is written at once, its banner
   undoing it from the journal (decisions.md, "A deletion written at once, undone from the
@@ -150,6 +159,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `read_article` | An article and its offers | `read_article_inner`, `read_unit_price_of_article_inner` and `list_offers_and_variants_of_article_inner` of one article (`id`): `{"article", "unitPrice", "offers", "variants"}`, each offer with its `details` (brand, range, label, link, note), its `variantId` and `isPreferredInVariant`, each variant with its name, `offerCount`, `isForTheArticle`, its own weights and the unit price at its preferred offer; `variants` is empty for an article without variants. |
 | `list_purchase_prices_of_offer` | Purchase prices of an offer | `list_purchase_prices_of_offer_inner` of one offer (`offerId`), by page: `{"prices", "currentPriceId", "today", "next"}`, each price with its `daysOld`. |
 | `list_suppliers` | Suppliers | `list_suppliers_inner`, by page: `{"suppliers", "next"}`. |
+| `preview_article_merge` | What merging two articles would change | `preview_article_merge_inner` of `mergedArticleId` into `keptArticleId`, with `preferredOfferId` if chosen and `labour`: the merge as the sheet `Article-fusionner` shows it, each recipe that follows with its cost per unit once merged, the offers moved, the offer kept as preferred, the recipes that hold both, every sentence written by the core. A merge the domain would refuse is refused as `merge_articles` refuses it. |
 | `list_recipes` | Recipes | `list_recipes_inner`, by page: `{"recipes", "next"}`, each recipe with its yield and its category, without its components. |
 | `list_categories` | Categories of recipes | `list_categories_inner`, by page: `{"categories", "next"}`, in their order. |
 | `read_recipe` | A recipe and its material cost | `read_recipe_inner` and `read_recipe_cost_and_its_prices_inner` of one recipe (`id`): `{"recipe", "cost", "prices"}`, the recipe with its components (an ingredient with the offer it is pinned on, `offerId`, and the variant it asks for, `variantId`, each `null` for none), its steps and their totals, its category, its material cost at today's unit prices, each line, the total, the cost per unit and what it misses with every path to it, and each purchase price the cost is costed at, its `componentId`, its article, the nested recipes it is reached `through`, its `date` and `daysOld`. |
@@ -177,6 +187,8 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `choose_variant_for_article` | Choose the variant for an article | true | `choose_variant_for_article_inner` of `id`, a variant with an offer: its preferred offer becomes the article's. Answers its article as `read_article` reads it. |
 | `add_purchase_price` | Add a purchase price | false | `add_purchase_price_inner` to `offerId`: `date` (`2025-11-12`, an example) and `amount` in euros, excluding tax. |
 | `correct_purchase_price` | Correct a purchase price | true | `correct_purchase_price_inner` of `id`: its `amount`. |
+| `move_offer` | Move an offer to another article | true | `move_offer_inner` of `offerId` to `articleId`, into `variantId` for an article with variants: applied at once, one change; answers the offer as the list of the offers of the article it went to answers it, with its unit price there. The preferred offer of an article or a variant with other offers (`preferred_offer_with_others`), an offer a recipe is pinned on (`offer_pinned`) and a pack that does not convert (`pack_does_not_convert`) are refused, in French on their field. |
+| `merge_articles` | Ask to merge two articles | true | `preview_article_merge_inner`, then `ask_request_inner` of the merge (`asks` `merge`, `mergedArticleId`, `keptArticleId`, `preferredOfferId`): writes nothing in Purchasing nor Recipes and leaves a request to validate, which `accept_request` runs through `merge_articles_inner` once a person accepts it in Activité. Answers `{"requestId", "said", "merge"}`, `merge` the preview as `preview_article_merge` reads it. A merge the domain refuses is refused now, and nothing is asked. |
 | `create_recipe` | Create a recipe | false | `create_recipe_inner`: `name`, `yield` (`{"value": "<decimal>", "unit"}`), `yieldNoun` if any. |
 | `change_recipe` | Change a recipe | true | `change_recipe_inner` of `id`: the fields given change, `yield` given whole with `yieldNoun`, `categoryId` `null` takes the recipe out of its category; answers the recipe. |
 | `create_category` | Create a category of recipes | false | `create_category_inner`: `name`, `colour` (`amber`, `gold`, `copper`, `rose`, `lavender`, `green`, `blue`, `slate`), `icon`, the key of an icon of the catalogue; last of the order. |
