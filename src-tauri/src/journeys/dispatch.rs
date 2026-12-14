@@ -41,6 +41,7 @@ use crate::commands::{
     start_photo_reading_inner,
 };
 use crate::commands::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
+use crate::commands::{accept_request_inner, list_requests_inner, refuse_request_inner};
 use crate::commands::{
     add_fixed_charge_amount_inner, add_variant_inner, change_variant_inner, change_venue_inner,
     check_fixed_charge_amount_inner, choose_variant_for_article_inner,
@@ -477,6 +478,20 @@ routes! { shell;
         }
         Err(error) => Err(error),
     });
+    "list_requests" (query) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let purchasing = shell.purchasing.ports().await;
+            list_requests_inner(purchasing.unit, &journal, query).await
+        }
+        Err(error) => Err(error),
+    });
+    "accept_request" (id) => answer(match shell.journal.ports().await {
+        Ok(journal) => accept_request_inner(&shell.purchasing.ports().await, &journal, id).await,
+        Err(error) => Err(error),
+    });
+    "refuse_request" (id) => {
+        answer(refuse_request_inner(&shell.purchasing.ports().await, id).await)
+    };
     "read_assistant_settings" () => answer(read_assistant_settings_inner(&shell.keys).await);
     "save_assistant_key" (key) => {
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)

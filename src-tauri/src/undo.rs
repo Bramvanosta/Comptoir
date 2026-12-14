@@ -67,7 +67,7 @@ const PINNED_ON_AN_OFFER_MOVED: OwnedBy = OwnedBy {
 
 /// What the deletion of an object deletes with it, in every context, and the pins of the offers
 /// moved: the later entries that are about the objects of a write (`WriteToUndo::concerns`).
-fn owned() -> Vec<OwnedBy> {
+pub(crate) fn owned() -> Vec<OwnedBy> {
     let of_each = PURCHASING_OWNED
         .iter()
         .chain(&RECIPES_OWNED)

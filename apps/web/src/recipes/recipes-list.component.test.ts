@@ -94,6 +94,7 @@ function answerTheSidebar(page: Page, recipes: Sidebar["recipes"]): void {
       recipes,
       purchasing: { articlesShown: "0", suppliersShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
+      activity: { requestsShown: "0" },
     },
   });
 }
@@ -692,6 +693,7 @@ function answerTheCategory(page: Page, categoryId: string, tiles: RecipeTiles): 
       recipes: SIDEBAR_OF_THE_DRINKS,
       purchasing: { articlesShown: "0", suppliersShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
+      activity: { requestsShown: "0" },
     },
   });
   answerCommand(page, {

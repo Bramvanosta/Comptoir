@@ -33,6 +33,7 @@ describe("the command of the journal", () => {
       | "said"
       | "namesShown"
       | "detailShown"
+      | "verbShown"
       | "undoes"
       | "undoneBy"
     >();

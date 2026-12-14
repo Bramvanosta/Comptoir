@@ -1,0 +1,90 @@
+import { describe, expectTypeOf, it } from "vitest";
+import type {
+  ActivityInTheSidebar,
+  commands,
+  ErrorDto,
+  JournalActor,
+  JournalSaid,
+  PriceOfTheListReason,
+  PriceOfTheListRefused,
+  RequestAsks,
+  RequestNotDecided,
+  RequestQuery,
+  RequestStateShown,
+  ShownJournalChange,
+  ShownRequest,
+  ShownRequests,
+  Sidebar,
+} from "./bindings.ts";
+
+// CPT-16.11 AC5: the requests to validate, generated from the core. A screen lists them by their
+// states, shows what the core writes of each, and accepts or refuses one by its identifier; each
+// refusal is a member of the typed error with the sentence the core writes.
+
+/** What a command answers when it does not fail. */
+type Answer<Command extends (...args: never[]) => Promise<unknown>> = Extract<
+  Awaited<ReturnType<Command>>,
+  { status: "ok" }
+>["data"];
+
+/** What a command answers when it fails. */
+type Failure<Command extends (...args: never[]) => Promise<unknown>> = Extract<
+  Awaited<ReturnType<Command>>,
+  { status: "error" }
+>["error"];
+
+/** The data of a kind of the typed error. */
+type DataOf<Kind extends ErrorDto["kind"]> =
+  Extract<ErrorDto, { kind: Kind }> extends {
+    data: infer Data;
+  }
+    ? Data
+    : never;
+
+describe("the commands of the requests to validate", () => {
+  it("CPT-16.11 AC5: the requests are listed by their states, each line and the count written", () => {
+    expectTypeOf<Parameters<typeof commands.listRequests>[0]>().toEqualTypeOf<RequestQuery>();
+    expectTypeOf<RequestQuery["states"]>().toEqualTypeOf<RequestStateShown[] | undefined>();
+    expectTypeOf<Answer<typeof commands.listRequests>>().toEqualTypeOf<ShownRequests>();
+    expectTypeOf<Failure<typeof commands.listRequests>>().toEqualTypeOf<ErrorDto>();
+    expectTypeOf<ShownRequests["countShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequests["requests"][number]>().toEqualTypeOf<ShownRequest>();
+    expectTypeOf<ShownRequest["actor"]>().toEqualTypeOf<JournalActor>();
+    expectTypeOf<ShownRequest["asks"]>().toEqualTypeOf<RequestAsks>();
+    expectTypeOf<ShownRequest["verbShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequest["objectShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequest["detailShown"]>().toEqualTypeOf<string>();
+  });
+
+  it("CPT-16.11 AC5: a request is accepted or refused by its identifier, nothing answered", () => {
+    expectTypeOf<Parameters<typeof commands.acceptRequest>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.acceptRequest>>().toEqualTypeOf<null>();
+    expectTypeOf<Failure<typeof commands.acceptRequest>>().toEqualTypeOf<ErrorDto>();
+    expectTypeOf<Parameters<typeof commands.refuseRequest>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.refuseRequest>>().toEqualTypeOf<null>();
+  });
+
+  it("CPT-16.11 AC5: each refusal is a member of the typed error, said by the core", () => {
+    expectTypeOf<DataOf<"unknown_request">>().toEqualTypeOf<RequestNotDecided>();
+    expectTypeOf<DataOf<"no_longer_waiting">>().toEqualTypeOf<RequestNotDecided>();
+    expectTypeOf<DataOf<"changed_since">>().toEqualTypeOf<RequestNotDecided>();
+    expectTypeOf<RequestNotDecided["said"]>().toEqualTypeOf<string>();
+    expectTypeOf<DataOf<"price_of_the_list_refused">>().toEqualTypeOf<PriceOfTheListRefused>();
+    expectTypeOf<PriceOfTheListRefused["reason"]>().toEqualTypeOf<PriceOfTheListReason>();
+    expectTypeOf<Extract<ErrorDto, { kind: "not_an_assistant" }>>().toEqualTypeOf<{
+      kind: "not_an_assistant";
+      message: string;
+    }>();
+    expectTypeOf<Extract<ErrorDto, { kind: "not_a_person" }>>().toEqualTypeOf<{
+      kind: "not_a_person";
+      message: string;
+    }>();
+  });
+
+  it("CPT-16.11 AC1: the sidebar counts the requests waiting, the journal says a request", () => {
+    expectTypeOf<Sidebar["activity"]>().toEqualTypeOf<ActivityInTheSidebar>();
+    expectTypeOf<ActivityInTheSidebar["requestsShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<JournalSaid, "request">>().toEqualTypeOf<"request">();
+    expectTypeOf<ShownJournalChange["verbShown"]>().toEqualTypeOf<string | null>();
+  });
+});

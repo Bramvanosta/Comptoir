@@ -152,7 +152,10 @@ pub use recipes::{
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 pub use requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
-pub use requests::{ask_request_inner, list_requests_inner, requests_to_validate_said};
+pub use requests::{
+    accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
+    requests_to_validate_said,
+};
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
     change_selling_price_inner, choose_packaging_inner, remove_packaging_inner, sell_product_inner,
@@ -303,6 +306,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             journal::tauri_commands::list_actors,
             undo::tauri_commands::read_write_to_undo,
             undo::tauri_commands::undo_write,
+            requests::tauri_commands::list_requests,
+            requests::tauri_commands::accept_request,
+            requests::tauri_commands::refuse_request,
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,

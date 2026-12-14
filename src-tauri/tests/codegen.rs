@@ -484,3 +484,47 @@ fn cpt_16_20_ac5_the_bindings_carry_the_deletion_of_a_channel_and_of_an_applianc
         );
     }
 }
+
+/// CPT-16.11 AC5: the bindings carry the list, the acceptance and the refusal of the requests with
+/// their arguments and their answers typed, each refusal of a request and of the prices of a
+/// supplier a member of the typed error with its data, the count beside Activité in the sidebar,
+/// and the verb of a change of a request in the journal.
+#[test]
+fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "listRequests: (query: RequestQuery, options?: InvokeOptions) => typedError<ShownRequests, ErrorDto>(__TAURI_INVOKE(\"list_requests\", { query }, options))",
+        "acceptRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"accept_request\", { id }, options))",
+        "refuseRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"refuse_request\", { id }, options))",
+        "{ kind: \"price_of_the_list_refused\"; message: string; data: PriceOfTheListRefused }",
+        "{ kind: \"not_an_assistant\"; message: string }",
+        "{ kind: \"not_a_person\"; message: string }",
+        "{ kind: \"unknown_request\"; message: string; data: RequestNotDecided }",
+        "{ kind: \"no_longer_waiting\"; message: string; data: RequestNotDecided }",
+        "{ kind: \"changed_since\"; message: string; data: RequestNotDecided }",
+        "export type RequestQuery = {\n\tstates?: RequestStateShown[],\n};",
+        "export type RequestStateShown = \"waiting\" | \"accepted\" | \"refused\";",
+        "export type RequestAsks = \"deletion\" | \"supplierPrices\" | \"wholeRecipe\" | \"merge\";",
+        "export type ShownRequests = {\n\tcountShown: string,\n\trequests: ShownRequest[],\n};",
+        "export type ShownRequest = {\n\tid: string,\n\tstate: RequestStateShown,\n\tasks: RequestAsks,\n\tactor: JournalActor,\n\tverbShown: string,\n\tobjectShown: string,\n\tdetailShown: string,\n\ttime: string,\n\taskedAt: string,\n};",
+        "export type RequestNotDecided = {\n\tsaid: string,\n};",
+        "export type PriceOfTheListRefused = {\n\tplace: number,\n\tofferId: string,\n\treason: PriceOfTheListReason,\n\tsaid: string,\n};",
+        "export type ActivityInTheSidebar = {\n\trequestsShown: string,\n};",
+        "\tactivity: ActivityInTheSidebar,\n",
+        "\tverbShown: string | null,\n",
+        "\"request\" | \"other\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+    assert!(
+        !bindings.contains("askRequest"),
+        "no window asks a request: the tools of the connector do"
+    );
+}

@@ -597,6 +597,7 @@ export function sidebarCountingChannels(channelsShown: string): Sidebar {
     recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown, appliancesShown: "4" },
+    activity: { requestsShown: "0" },
   };
 }
 

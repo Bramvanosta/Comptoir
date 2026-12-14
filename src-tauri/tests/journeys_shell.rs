@@ -2842,3 +2842,80 @@ async fn cpt_16_20_ac5_the_deletion_of_a_channel_and_of_an_appliance_over_the_lo
     let appliances = as_json(list_appliances_inner(&ports).await);
     assert_eq!(appliances.as_array().map(Vec::len), Some(4));
 }
+
+/// CPT-16.11 AC5: the commands of the requests asked over the loopback answer as their operations
+/// do: the list with its count and its lines, a request refused (`null`), refused again as no
+/// longer waiting with the same message and data as the command, and one accepted (`null`), the
+/// count then said.
+#[tokio::test]
+async fn cpt_16_11_ac5_the_commands_of_the_requests_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    use comptoir_lib::commands::{
+        accept_request_inner, ask_request_inner, list_requests_inner, refuse_request_inner,
+    };
+    use comptoir_lib::purchasing::Purchasing;
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let station = shell
+        .database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let assistant = Purchasing::on(
+        &shell.database,
+        station,
+        Arc::clone(&shell.clock),
+        Arc::new(UuidV7Generator),
+        Arc::clone(&shell.station_time),
+        comptoir_journal::Actor::Assistant {
+            name: "Assistant exemple".to_string(),
+        },
+    );
+    let mut asked = Vec::new();
+    for name in ["Essai un exemple", "Essai deux exemple"] {
+        let creation = serde_json::from_value(json!({
+            "name": name,
+            "yield": { "value": "1", "unit": "kilogram" },
+        }))
+        .expect("a creation");
+        let recipe = create_recipe_inner(&shell.recipes.ports(), creation)
+            .await
+            .expect("the recipe");
+        let asks = json!({ "asks": "deletion", "objectKind": "recipe", "objectId": recipe.id });
+        let request = ask_request_inner(
+            &assistant.ports().await,
+            serde_json::from_value(asks).expect("a request"),
+        )
+        .await
+        .expect("the request asked");
+        asked.push(request);
+    }
+    let journal = shell.journal.ports().await.expect("the journal");
+    let listed_by_the_operation = || async {
+        let purchasing = shell.purchasing.ports().await;
+        let query = serde_json::from_value(json!({})).expect("a query");
+        as_json(list_requests_inner(purchasing.unit, &journal, query).await)
+    };
+
+    let listed = invoke(address, "list_requests", &json!({ "query": {} })).await;
+    assert_eq!(listed.status, 200, "{}", listed.body);
+    assert_eq!(listed.json(), listed_by_the_operation().await);
+    assert_eq!(listed.json()["countShown"], "2 demandes \u{E0} valider");
+
+    let refused = invoke(address, "refuse_request", &json!({ "id": asked[0] })).await;
+    let again = invoke(address, "refuse_request", &json!({ "id": asked[0] })).await;
+    let accepted = invoke(address, "accept_request", &json!({ "id": asked[1] })).await;
+
+    assert_eq!((refused.status, refused.json()), (200, Value::Null));
+    let id = uuid::Uuid::parse_str(&asked[0]).expect("an identifier");
+    let refused_by_the_operation = refuse_request_inner(&shell.purchasing.ports().await, id).await;
+    assert_eq!(again.status, 422);
+    assert_eq!(again.json(), as_json(refused_by_the_operation));
+    assert_eq!(again.json()["kind"], "no_longer_waiting");
+    assert_eq!((accepted.status, accepted.json()), (200, Value::Null));
+    let id = uuid::Uuid::parse_str(&asked[1]).expect("an identifier");
+    let accepted_again = accept_request_inner(&shell.purchasing.ports().await, &journal, id).await;
+    assert_eq!(as_json(accepted_again)["kind"], "no_longer_waiting");
+    let listed = invoke(address, "list_requests", &json!({ "query": {} })).await;
+    assert_eq!(listed.json()["countShown"], "Aucune demande \u{E0} valider");
+}

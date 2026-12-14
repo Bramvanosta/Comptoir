@@ -10,17 +10,20 @@ use comptoir_journal::{ChangeJournalReading, ListedChange, ObjectName, ValueAske
 use comptoir_kernel::{Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
 use comptoir_requests::{
-    AskRequestPorts, AskRequestRequest, Asked, AskedPrice, JournalObject, Request, RequestOutcome,
-    RequestReading, RequestStateKind, ask_request, list_requests, list_waiting_requests,
+    AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
+    DecideRequestRequest, JournalObject, Request, RequestId, RequestOutcome, RequestReading,
+    RequestStateKind, accept_request, ask_request, list_requests, list_waiting_requests,
+    refuse_request,
 };
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::articles::failed;
 use super::input::{typed_amount, typed_date};
 use super::journal::actor_of;
 use super::journal_said::{names_shown, others_shown};
 use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
-use super::undo::listed_write;
+use super::undo::{changed_since_said, listed_write};
 use crate::contract::{
     ErrorDto, RequestAsked, RequestAsks, RequestQuery, RequestStateShown, ShownRequest,
     ShownRequests, sentence_of,
@@ -269,18 +272,14 @@ pub(super) fn when_said(station_time: &dyn StationTime, instant: DateTime<Utc>) 
 }
 
 /// What the entry of an asking says is asked, read from its fields: what it asks, the kind of the
-/// object of a deletion, the number of the prices, their day, and the name of a recipe written
+/// object of a deletion, the offers of the prices, and the name of a recipe written
 /// whole.
 pub(super) struct AskedTold {
     pub(super) asks: String,
     pub(super) object_kind: Option<String>,
     pub(super) prices: Vec<String>,
-    pub(super) day: Option<String>,
     pub(super) recipe_name: Option<String>,
 }
-
-/// The fields of the entry of an asking the sentences of a request read.
-pub(super) const TOLD_FIELDS: [&str; 5] = ["asks", "objectKind", "prices", "day", "recipe"];
 
 impl AskedTold {
     /// What is asked, from the value each field of the asking has.
@@ -307,7 +306,6 @@ impl AskedTold {
             asks: text("asks").unwrap_or_default(),
             object_kind: text("objectKind"),
             prices,
-            day: text("day"),
             recipe_name,
         }
     }
@@ -326,13 +324,19 @@ pub(super) struct RequestSaid {
 /// article merged.
 pub(super) fn request_said(told: &AskedTold, names: &[ObjectName]) -> RequestSaid {
     let said = |verb: &str, infinitive: String, noun: Option<&str>, object: String| {
+        // "de" elided before a vowel, as French writes it: "demande d'arrêter de vendre".
+        let of = if infinitive.starts_with(['a', 'e', 'i', 'o', 'u', '\u{E9}']) {
+            format!("d'{infinitive}")
+        } else {
+            format!("de {infinitive}")
+        };
         let asked = match noun {
-            Some(noun) => format!("{verb} de {infinitive} {noun}"),
-            None => format!("{verb} de {infinitive}"),
+            Some(noun) => format!("{verb} {of} {noun}"),
+            None => format!("{verb} {of}"),
         };
         RequestSaid {
             asked,
-            refused: format!("a refus\u{E9} de {infinitive}"),
+            refused: format!("a refus\u{E9} {of}"),
             object,
         }
     };
@@ -555,4 +559,354 @@ where
                 .unwrap_or_else(|| "sans nom".to_string())
         })
         .collect())
+}
+
+/// What a request that a later change made stale says after the change.
+const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
+
+/// Accepts the waiting request that has the identifier, for the person of the ports: its operation
+/// runs through the use case of its context, in the same unit as the request accepted, so that
+/// both are kept or neither. Refused, with nothing written and the request still waiting, when a
+/// later write changed one of its objects since it was asked, said by the journal (`Pâte sucrée
+/// (copie) a changé depuis, à 15:42. La demande ne peut plus qu'être refusée.`), or when its
+/// operation refuses, as its command refuses; refused when it is decided already or unknown.
+pub async fn accept_request_inner<J>(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    journal: &JournalPorts<'_, J>,
+    id: Uuid,
+) -> Result<(), ErrorDto>
+where
+    J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let operations = OperationsOfTheRequests { purchasing };
+    let owned = crate::undo::owned();
+    let ports = AcceptRequestPorts {
+        writes: purchasing.unit,
+        operations: &operations,
+        owned: &owned,
+    };
+    let request = DecideRequestRequest {
+        request: RequestId::from(id),
+        actor: purchasing.actor.clone(),
+    };
+    let Err(refusal) = accept_request(ports, request).await.map_err(failed)? else {
+        return Ok(());
+    };
+    let changed = match &refusal.outcome {
+        RequestOutcome::ChangedSince(later) => {
+            Some(changed_since_said(journal, later, ONLY_REFUSED).await?)
+        }
+        _ => None,
+    };
+    Err(not_decided(refusal, changed))
+}
+
+/// Refuses the waiting request that has the identifier, for the person of the ports: nothing is
+/// written but its state. Refused when it is decided already or unknown.
+pub async fn refuse_request_inner(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    id: Uuid,
+) -> Result<(), ErrorDto> {
+    let request = DecideRequestRequest {
+        request: RequestId::from(id),
+        actor: purchasing.actor.clone(),
+    };
+    match refuse_request::<_, ErrorDto>(purchasing.unit, request)
+        .await
+        .map_err(failed)?
+    {
+        Ok(_) => Ok(()),
+        Err(refusal) => Err(not_decided(refusal, None)),
+    }
+}
+
+/// The Tauri commands of the requests, each its operation on the database of the application; no
+/// window asks a request.
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use tauri::State;
+    use uuid::Uuid;
+
+    use crate::contract::{ErrorDto, RequestQuery, ShownRequests};
+    use crate::journal::Journal;
+    use crate::purchasing::Purchasing;
+
+    /// The requests of the states asked, the waiting ones when none is, the latest asked first,
+    /// each as its line says it, and the count of those waiting.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_requests(
+        journal: State<'_, Journal>,
+        purchasing: State<'_, Purchasing>,
+        query: RequestQuery,
+    ) -> Result<ShownRequests, ErrorDto> {
+        let journal = journal.ports().await?;
+        let purchasing = purchasing.ports().await;
+        super::list_requests_inner(purchasing.unit, &journal, query).await
+    }
+
+    /// Accepts a waiting request: its operation and the request accepted, in one unit.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn accept_request(
+        journal: State<'_, Journal>,
+        purchasing: State<'_, Purchasing>,
+        id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        let journal = journal.ports().await?;
+        super::accept_request_inner(&purchasing.ports().await, &journal, id).await
+    }
+
+    /// Refuses a waiting request: nothing changes but its state.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn refuse_request(
+        purchasing: State<'_, Purchasing>,
+        id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        super::refuse_request_inner(&purchasing.ports().await, id).await
+    }
+}
+
+/// What the journal says of the requests a page of it holds: the values of each request as the
+/// journal holds them now, read in one read; by them an asking decided since is folded into its
+/// decision's line, and a refusal and an acceptance are said with the assistant that asked.
+pub(super) struct RequestsOfAPage {
+    values: HashMap<(String, &'static str), Value>,
+}
+
+/// The fields of a request the journal's lines read: those of its asking, and its state now.
+const FIELDS_READ: [&str; 7] = [
+    "state",
+    "asks",
+    "objectKind",
+    "prices",
+    "recipe",
+    "askedBy",
+    "askedAt",
+];
+
+/// A change of the journal as the page says it when a request is part of it: the verb, the object
+/// and the detail of an asking or a refusal; for an acceptance, the detail opened by who asked.
+pub(super) enum RequestLine {
+    /// The asking of a request decided since: its decision's line says it.
+    Folded,
+    /// An asking waiting, or a refusal.
+    Said {
+        verb: String,
+        object: String,
+        detail: Option<String>,
+    },
+    /// The write of an acceptance, told by its operation: `Demandé par Assistant exemple à 15:40.`
+    Accepted { asked: String },
+}
+
+impl RequestsOfAPage {
+    /// The requests of the changes, each read once.
+    pub(super) async fn of<J>(
+        journal: &JournalPorts<'_, J>,
+        changes: &[ListedChange],
+    ) -> Result<Self, ErrorDto>
+    where
+        J: ChangeJournalReading,
+        <J as ChangeJournalReading>::Error: Display,
+    {
+        let mut ids: Vec<String> = Vec::new();
+        for change in changes {
+            let told = std::iter::once(&change.entry);
+            let all = change.entries.iter().map(|listed| &listed.entry);
+            for entry in told.chain(all) {
+                let id = entry.object_id().to_string();
+                if entry.object_kind() == comptoir_requests::REQUEST_OBJECT_KIND
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
+                }
+            }
+        }
+        let keys: Vec<(String, &'static str)> = ids
+            .iter()
+            .flat_map(|id| FIELDS_READ.iter().map(move |field| (id.clone(), *field)))
+            .collect();
+        if keys.is_empty() {
+            return Ok(Self {
+                values: HashMap::new(),
+            });
+        }
+        let asked: Vec<ValueAsked> = keys
+            .iter()
+            .map(|(id, field)| ValueAsked {
+                object_kind: comptoir_requests::REQUEST_OBJECT_KIND.to_string(),
+                object_id: id.clone(),
+                field: (*field).to_string(),
+                at_or_before: i64::MAX,
+            })
+            .collect();
+        let read = journal
+            .journal
+            .entry_values_at(&asked)
+            .await
+            .map_err(ErrorDto::database)?;
+        let values = keys
+            .into_iter()
+            .zip(read)
+            .filter_map(|(key, value)| value.map(|value| (key, value)))
+            .collect();
+        Ok(Self { values })
+    }
+
+    fn value(&self, id: &str, field: &'static str) -> Option<Value> {
+        self.values.get(&(id.to_string(), field)).cloned()
+    }
+
+    /// What the page says of a change a request is part of; nothing for any other.
+    pub(super) fn line_of(
+        &self,
+        change: &ListedChange,
+        station_time: &dyn StationTime,
+    ) -> Option<RequestLine> {
+        let entry = &change.entry;
+        if entry.object_kind() == comptoir_requests::REQUEST_OBJECT_KIND {
+            let id = entry.object_id();
+            let told = AskedTold::of(|field| {
+                FIELDS_READ
+                    .iter()
+                    .find(|read| **read == field)
+                    .and_then(|read| self.value(id, read))
+            });
+            let said = request_said(&told, &change.object_names);
+            let state = self.value(id, "state");
+            return Some(match entry.action() {
+                comptoir_journal::ChangeAction::Created
+                    if state.as_ref().and_then(Value::as_str) != Some("waiting") =>
+                {
+                    RequestLine::Folded
+                }
+                comptoir_journal::ChangeAction::Created => RequestLine::Said {
+                    verb: said.asked,
+                    object: said.object,
+                    detail: None,
+                },
+                _ => RequestLine::Said {
+                    verb: said.refused,
+                    object: said.object,
+                    detail: Some(format!(
+                        "{} Rien n'a chang\u{E9}.",
+                        self.asked_by(id, station_time)
+                    )),
+                },
+            });
+        }
+        let decision = change.entries.iter().find(|listed| {
+            listed.entry.object_kind() == comptoir_requests::REQUEST_OBJECT_KIND
+                && listed.entry.action() == comptoir_journal::ChangeAction::Changed
+        })?;
+        Some(RequestLine::Accepted {
+            asked: self.asked_by(decision.entry.object_id(), station_time),
+        })
+    }
+
+    /// Who asked the request and when, as the line of its decision says it: `Demandé par
+    /// Assistant exemple à 15:40.`
+    fn asked_by(&self, id: &str, station_time: &dyn StationTime) -> String {
+        let by = self.value(id, "askedBy");
+        let by = by
+            .as_ref()
+            .and_then(Value::as_str)
+            .unwrap_or("un assistant");
+        let at = self
+            .value(id, "askedAt")
+            .and_then(|at| at.as_str().and_then(|at| at.parse::<DateTime<Utc>>().ok()));
+        match at {
+            Some(at) => format!("Demand\u{E9} par {by} {}.", when_said(station_time, at)),
+            None => format!("Demand\u{E9} par {by}."),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use comptoir_journal::ObjectName;
+
+    use super::{AskedTold, names_with_the_others, request_said};
+
+    fn named(kind: &str, name: &str) -> ObjectName {
+        ObjectName {
+            kind: kind.to_string(),
+            id: format!("{kind}-1"),
+            name: Some(name.to_string()),
+        }
+    }
+
+    fn deletion_of(kind: &str) -> AskedTold {
+        AskedTold {
+            asks: "deletion".to_string(),
+            object_kind: Some(kind.to_string()),
+            prices: Vec::new(),
+            recipe_name: None,
+        }
+    }
+
+    /// The sale of a recipe on a channel is said by both, "de" elided before the vowel of its
+    /// verb, in the asking and in the refusal.
+    #[test]
+    fn a_sale_is_said_by_its_product_and_its_channel_de_elided() {
+        let names = [
+            named("channel", "Salon de th\u{E9}"),
+            named("recipe", "Financier exemple"),
+        ];
+
+        let said = request_said(&deletion_of("sale"), &names);
+
+        assert_eq!(said.asked, "demande d'arr\u{EA}ter de vendre");
+        assert_eq!(said.refused, "a refus\u{E9} d'arr\u{EA}ter de vendre");
+        assert_eq!(said.object, "Financier exemple sur Salon de th\u{E9}");
+    }
+
+    /// A kind with a name of its own says its noun when asked, not when refused; a component is
+    /// said by its recipe.
+    #[test]
+    fn the_noun_of_a_kind_is_said_when_asked_and_left_out_when_refused() {
+        let recipe = request_said(&deletion_of("recipe"), &[named("recipe", "Flan exemple")]);
+        let component = request_said(
+            &deletion_of("recipe-component"),
+            &[
+                named("recipe", "Flan exemple"),
+                named("article", "Lait exemple"),
+            ],
+        );
+
+        assert_eq!(
+            (recipe.asked.as_str(), recipe.refused.as_str()),
+            (
+                "demande de supprimer la recette",
+                "a refus\u{E9} de supprimer"
+            )
+        );
+        assert_eq!(
+            (component.asked.as_str(), component.object.as_str()),
+            ("demande de retirer un composant de", "Flan exemple")
+        );
+    }
+
+    /// Three names are said, the others counted.
+    #[test]
+    fn names_past_the_third_are_counted() {
+        let names = |count: usize| {
+            (1..=count)
+                .map(|place| format!("Article {place}"))
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(names_with_the_others(&names(2)), "Article 1 et Article 2");
+        assert_eq!(
+            names_with_the_others(&names(3)),
+            "Article 1, Article 2 et Article 3"
+        );
+        assert_eq!(
+            names_with_the_others(&names(4)),
+            "Article 1, Article 2, Article 3 et 1 autre"
+        );
+    }
 }

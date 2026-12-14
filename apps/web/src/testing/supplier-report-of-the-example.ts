@@ -21,6 +21,7 @@ export const SIDEBAR_OF_THE_REPORT: Sidebar = {
   recipes: { toLookAtShown: "0", categories: [] },
   purchasing: { articlesShown: "15", suppliersShown: "6" },
   profitability: { channelsShown: "4", appliancesShown: "4" },
+  activity: { requestsShown: "0" },
 };
 
 /**

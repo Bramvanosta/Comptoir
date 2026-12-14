@@ -265,6 +265,15 @@ export const commands = {
 	readWriteToUndo: (write: string, options?: InvokeOptions) => typedError<ShownWriteToUndo, ErrorDto>(__TAURI_INVOKE("read_write_to_undo", { write }, options)),
 	/**  Undoes a write of the journal, in one unit, journaled as its undo. */
 	undoWrite: (write: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_write", { write }, options)),
+	/**
+	 *  The requests of the states asked, the waiting ones when none is, the latest asked first,
+	 *  each as its line says it, and the count of those waiting.
+	 */
+	listRequests: (query: RequestQuery, options?: InvokeOptions) => typedError<ShownRequests, ErrorDto>(__TAURI_INVOKE("list_requests", { query }, options)),
+	/**  Accepts a waiting request: its operation and the request accepted, in one unit. */
+	acceptRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("accept_request", { id }, options)),
+	/**  Refuses a waiting request: nothing changes but its state. */
+	refuseRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("refuse_request", { id }, options)),
 	/**  The settings of the assistant: `read_assistant_settings_inner` on the Keychain. */
 	readAssistantSettings: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("read_assistant_settings", undefined, options)),
 	/**  Saves the key typed: `save_assistant_key_inner` on the Keychain and Anthropic's API. */
@@ -423,6 +432,14 @@ export type About = {
 	version: string,
 	/**  The identifier of the station, a UUID in lower case with its hyphens. */
 	station: string,
+};
+
+/**
+ *  Beside Activité: the number of the requests of the assistant waiting for the person, written
+ *  (`3`, `0` for none), the pill of the entry (CPT-16.11).
+ */
+export type ActivityInTheSidebar = {
+	requestsShown: string,
 };
 
 /**
@@ -1373,7 +1390,25 @@ export type ErrorDto =
  *  macOS did not do what the shell asked of it: show a folder in the Finder, put a text on the
  *  pasteboard.
  */
-{ kind: "system_refused"; message: string };
+{ kind: "system_refused"; message: string } | 
+/**
+ *  A price of the prices of a supplier is refused, at its place in the list: nothing of the
+ *  list is kept (CPT-16.11).
+ */
+{ kind: "price_of_the_list_refused"; message: string; data: PriceOfTheListRefused } | 
+/**  Only an assistant asks a request: a person writes at once. */
+{ kind: "not_an_assistant"; message: string } | 
+/**  Only the person in the application accepts or refuses a request. */
+{ kind: "not_a_person"; message: string } | 
+/**  No request has the identifier. */
+{ kind: "unknown_request"; message: string; data: RequestNotDecided } | 
+/**  The request is accepted or refused already: it keeps its decision. */
+{ kind: "no_longer_waiting"; message: string; data: RequestNotDecided } | 
+/**
+ *  A later write changed one of the objects of the request since it was asked: nothing is
+ *  written, the request still waits and can only be refused.
+ */
+{ kind: "changed_since"; message: string; data: RequestNotDecided };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -1720,7 +1755,9 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "channel" | "sale" | "salePackaging" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "channel" | "sale" | "salePackaging" | 
+/**  A request of an assistant, its asking or its refusal, said by `verbShown` (CPT-16.11). */
+"request" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -2142,6 +2179,24 @@ export type PriceCurve = {
 	name: string,
 	label: string,
 	prices: ShownPurchasePrices,
+};
+
+/**
+ *  Why a price of the prices of a supplier refuses the whole list: an offer none has, an offer of
+ *  another supplier, an offer that has a price that day already or twice in the list.
+ */
+export type PriceOfTheListReason = "unknown_offer" | "offer_of_another_supplier" | "date_already_priced";
+
+/**
+ *  The price that refuses the prices of a supplier: its place in the list, counted from 0, its
+ *  offer, why, and the sentence the screen says (`Le prix 3 de la liste est refusé : son offre a
+ *  déjà un prix ce jour-là.`). Nothing of the list is kept.
+ */
+export type PriceOfTheListRefused = {
+	place: number,
+	offerId: string,
+	reason: PriceOfTheListReason,
+	said: string,
 };
 
 /**  Where a price stands in time: past, the current price, or waiting for its day. */
@@ -2732,6 +2787,26 @@ export type ReportDayChoice = {
 	isDefault: boolean,
 };
 
+/**  What a request asks, by its kind. */
+export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge";
+
+/**
+ *  Why a request is not accepted or refused, as the screen says it, written by the core: `Cette
+ *  demande a déjà été validée ou refusée.`, `Pâte sucrée (copie) a changé depuis, à 15:42. La
+ *  demande ne peut plus qu'être refusée.`
+ */
+export type RequestNotDecided = {
+	said: string,
+};
+
+/**  The requests a list asks: those of the states given, the waiting ones when it gives none. */
+export type RequestQuery = {
+	states?: RequestStateShown[],
+};
+
+/**  Where a request is: waiting for the person, accepted or refused. */
+export type RequestStateShown = "waiting" | "accepted" | "refused";
+
 /**
  *  A group of results, in the order the search answers them; the categories found are in the
  *  group of the recipes, after them, as Prune A draws them.
@@ -3181,6 +3256,12 @@ export type ShownJournalChange = {
 	namesShown: JournalNamesShown,
 	detailShown: string | null,
 	/**
+	 *  The verb of a change of a request, written by the core, which the page says instead of
+	 *  the catalog's: `demande de supprimer la recette`, `a refusé de supprimer`; `null` for any
+	 *  other change (CPT-16.11).
+	 */
+	verbShown: string | null,
+	/**
 	 *  The write this one undoes, when it is an undo: the page says it "a annulé un changement
 	 *  de" its object; `null` otherwise.
 	 */
@@ -3598,6 +3679,35 @@ export type ShownRecipeTile = {
 };
 
 /**
+ *  A request as its line says it: the assistant that asked it, the verb of what it asks
+ *  (`demande de supprimer la recette`, `propose de changer 6 prix de`), its object
+ *  (`Tarte fine aux pommes`, `Grossiste exemple`), and what it holds with the time it was asked
+ *  (`5 composants, 4 étapes. Demandé à 15:40.`); its state, what it asks, its time at the station
+ *  and its instant.
+ */
+export type ShownRequest = {
+	id: string,
+	state: RequestStateShown,
+	asks: RequestAsks,
+	actor: JournalActor,
+	verbShown: string,
+	objectShown: string,
+	detailShown: string,
+	time: string,
+	askedAt: string,
+};
+
+/**
+ *  The requests listed, the latest asked first, and the count of those waiting written as the
+ *  toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
+ *  valider`).
+ */
+export type ShownRequests = {
+	countShown: string,
+	requests: ShownRequest[],
+};
+
+/**
  *  The sale of a product on a channel, as a write answers it: its channel and its product, its
  *  price including tax written (`3,50 €`) and as its field holds it (`3,50`), its VAT rate of its
  *  own written (`10 %`) and as its field holds it (`10`), `null` when it takes the default of the
@@ -3826,6 +3936,7 @@ export type Sidebar = {
 	recipes: RecipesInTheSidebar,
 	purchasing: PurchasingInTheSidebar,
 	profitability: ProfitabilityInTheSidebar,
+	activity: ActivityInTheSidebar,
 };
 
 /**  A product sold on a channel, by its kind and the identifier of its recipe or its article. */
