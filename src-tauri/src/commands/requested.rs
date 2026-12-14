@@ -607,6 +607,7 @@ fn prices_refused(refusal: Refusal<AddPurchasePricesOutcome>) -> ErrorDto {
                     PriceOfTheListReason::OfferOfAnotherSupplier
                 }
                 PriceOfTheListOutcome::DateAlreadyPriced => PriceOfTheListReason::DateAlreadyPriced,
+                PriceOfTheListOutcome::OfferGivenTwice => PriceOfTheListReason::OfferGivenTwice,
             };
             let why = match reason {
                 PriceOfTheListReason::UnknownOffer => "son offre n'existe pas",
@@ -616,11 +617,15 @@ fn prices_refused(refusal: Refusal<AddPurchasePricesOutcome>) -> ErrorDto {
                 PriceOfTheListReason::DateAlreadyPriced => {
                     "son offre a d\u{E9}j\u{E0} un prix ce jour-l\u{E0}"
                 }
+                PriceOfTheListReason::OfferGivenTwice => {
+                    "son offre a d\u{E9}j\u{E0} un prix plus haut dans la liste"
+                }
             };
             ErrorDto::PriceOfTheListRefused {
                 message: crate::contract::sentence_of(&refusal.message),
                 data: PriceOfTheListRefused {
                     place: u32::try_from(place).unwrap_or(u32::MAX),
+                    field: format!("prices.{place}.offerId"),
                     offer_id: Uuid::from(offer_id).to_string(),
                     reason,
                     said: format!(
