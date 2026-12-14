@@ -169,7 +169,7 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
     assert_eq!(
         detail(&lines[1]),
         format!(
-            "Sucre semoule, Oeufs entiers liquides, Th\u{E9} vert en vrac et 3 autres, \u{E0} partir du 1er d\u{E9}c. Demand\u{E9} \u{E0} {}.",
+            "Sucre semoule, oeufs entiers liquides, th\u{E9} vert en vrac et 3 autres, \u{E0} partir du 1er d\u{E9}c. Demand\u{E9} \u{E0} {}.",
             time(&lines[1])
         )
     );

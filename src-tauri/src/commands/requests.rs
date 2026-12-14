@@ -464,7 +464,7 @@ fn deletion_said(kind: &str, names: &[ObjectName]) -> (&'static str, Option<&'st
 
 /// What a request holds, said before the time it was asked: what a deletion deletes with its
 /// object, counted by kind (`5 composants, 3 étapes.`); the articles of the prices, three named
-/// and the others counted, and their day (`Sucre, Oeufs, Thé vert et 3 autres, à partir du 1er
+/// and the others counted, and their day (`Sucre, oeufs, thé vert et 3 autres, à partir du 1er
 /// déc.`); the components, the new articles and the steps of a recipe; the article a merge keeps.
 fn held_said(
     station_time: &dyn StationTime,
@@ -532,6 +532,15 @@ fn held_said(
     }
 }
 
+/// A name with its first letter in lower case, as a sentence says it after another.
+fn in_lower_case_first(name: &str) -> String {
+    let mut letters = name.chars();
+    match letters.next() {
+        Some(first) => first.to_lowercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
 /// The kind of a line of a recipe written whole that creates its article, as `DraftLineKept`
 /// writes it.
 const NEW_INGREDIENT: &str = "new_ingredient";
@@ -539,9 +548,21 @@ const NEW_INGREDIENT: &str = "new_ingredient";
 /// How many names a list of names says before it counts the others.
 const NAMED_BEFORE_THE_OTHERS: usize = 3;
 
-/// Names said in a sentence, the first three, then the others counted: `Sucre, Oeufs, Thé vert et
-/// 3 autres`, `Sucre et Oeufs`.
+/// Names said in a sentence, the first three, then the others counted, the names after the first
+/// in lower case, as `Activite-demandes` writes them: `Sucre semoule, oeufs entiers liquides, thé
+/// vert en vrac et 3 autres`, `Sucre et oeufs`.
 fn names_with_the_others(names: &[String]) -> String {
+    let names: Vec<String> = names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| {
+            if at == 0 {
+                name.clone()
+            } else {
+                in_lower_case_first(name)
+            }
+        })
+        .collect();
     match names.len() {
         0 => "aucun article".to_string(),
         1 => names[0].clone(),
@@ -932,7 +953,7 @@ mod tests {
         );
     }
 
-    /// Three names are said, the others counted.
+    /// Three names are said, the others counted, the names after the first in lower case.
     #[test]
     fn names_past_the_third_are_counted() {
         let names = |count: usize| {
@@ -941,14 +962,22 @@ mod tests {
                 .collect::<Vec<_>>()
         };
 
-        assert_eq!(names_with_the_others(&names(2)), "Article 1 et Article 2");
+        assert_eq!(names_with_the_others(&names(2)), "Article 1 et article 2");
         assert_eq!(
             names_with_the_others(&names(3)),
-            "Article 1, Article 2 et Article 3"
+            "Article 1, article 2 et article 3"
         );
         assert_eq!(
             names_with_the_others(&names(4)),
-            "Article 1, Article 2, Article 3 et 1 autre"
+            "Article 1, article 2, article 3 et 1 autre"
+        );
+        let accented = [
+            "\u{C9}chalote exemple".to_string(),
+            "\u{C9}pinard exemple".to_string(),
+        ];
+        assert_eq!(
+            names_with_the_others(&accented),
+            "\u{C9}chalote exemple et \u{E9}pinard exemple"
         );
     }
 }
