@@ -42,8 +42,13 @@ its history: it never rewrites the past.
 
 - `change_venue`: its name, its time zone, whether it is subject to VAT.
 - `set_target_hourly_rate`, `set_production_hours`, `set_kwh_price`.
-- `create_fixed_charge`, `add_fixed_charge_amount` (for a month or a year, from a day).
-- `create_appliance`, `change_appliance` (power in kilowatts, utilisation in percent),
+- `correct_target_hourly_rate`, `correct_production_hours`, `correct_kwh_price`: a value of the
+  history typed wrong, by the identifier `read_venue` gives it, corrected on its own day. A value
+  that changes from a new day is set, not corrected.
+- `create_fixed_charge`, `rename_fixed_charge`, `add_fixed_charge_amount` (for a month or a year,
+  from a day), `correct_fixed_charge_amount` (an amount typed wrong, its day kept).
+- `create_appliance`, `rename_appliance`, `change_appliance` (power in kilowatts, utilisation in
+  percent),
   `link_name_to_appliance` (every step holding that name without an appliance uses it).
 - `create_channel`, `change_channel` (default VAT rate, flat amount per piece, target margin rate).
 - `sell_product` (a recipe or an article resold as it is, its price including tax, its own VAT rate

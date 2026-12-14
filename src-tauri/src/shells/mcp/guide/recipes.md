@@ -29,10 +29,12 @@ It lists each purchase price the cost uses with its `daysOld`.
 
 ## Writing
 
-- `create_recipe`, `change_recipe`.
+- `create_recipe`, `change_recipe`, `duplicate_recipe` (a copy named after it with `(copie)`,
+  or `(copie 2)` and so on when taken, with its components, its steps and its sales, the original
+  unchanged).
 - `create_category`, `change_category`, `move_category`.
 - `add_component` (an `articleId` or a `nestedRecipeId`), `change_component`.
-- `add_step`, `change_step`.
+- `add_step`, `change_step`, `move_step` (to a place of the method, from 1).
 
 ## A recipe written whole
 

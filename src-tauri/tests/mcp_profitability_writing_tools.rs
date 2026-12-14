@@ -12,11 +12,15 @@ mod full_costs_support;
 mod mcp_example_support;
 mod mcp_support;
 
+use comptoir_example_data::example_data;
 use comptoir_lib::commands::{
-    list_appliances_inner, list_channels_inner, read_appliances_page_inner, read_full_cost_inner,
+    correct_kwh_price_inner, list_appliances_inner, list_channels_inner, list_fixed_charges_inner,
+    read_appliances_page_inner, read_full_cost_inner, read_kwh_price_inner,
     read_margins_of_product_inner, read_venue_inner, read_work_settings_inner,
 };
-use comptoir_lib::contract::{Labour, ProductKind, ShownChannelOfAProduct, SoldProduct};
+use comptoir_lib::contract::{
+    KwhPriceCorrection, Labour, ProductKind, ShownChannelOfAProduct, SoldProduct,
+};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::TARGET_MARGIN_RATE_MESSAGE;
 use full_costs_support::{id_of_example, written};
@@ -208,6 +212,204 @@ async fn cpt_14_11_ac4_a_target_hourly_rate_of_21_from_today_sent_through_the_to
         actors_journaled(folder.path()).await[seeded..],
         [the_assistant()]
     );
+}
+
+/// CPT-16.15 AC4: the target hourly rate of 20,00 € from 1 November 2026 of the example data,
+/// corrected to 21,00 € through `correct_target_hourly_rate`, keeps its day and makes the tart's
+/// full cost 3,84 € a piece on the set's today, read by the tool and by the operation of the
+/// commands, journaled with the assistant as its actor.
+#[tokio::test]
+async fn cpt_16_15_ac4_the_target_hourly_rate_of_1_november_corrected_to_21_makes_the_tart_cost_3_84_a_piece()
+ {
+    let folder = example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let rate = example_data()
+        .target_hourly_rates
+        .iter()
+        .find(|rate| rate.date.to_string() == "2026-11-01")
+        .map(|rate| rate.id)
+        .expect("the rate of 1 November");
+    let client = client_on(folder.path()).await;
+
+    let settings = answered(
+        &client,
+        "correct_target_hourly_rate",
+        json!({"id": rate, "amount": "21,00"}),
+    )
+    .await;
+    let read = answered(
+        &client,
+        "read_full_cost",
+        json!({"id": id_of_example(TART)}),
+    )
+    .await;
+    closed(client).await;
+    let station = Station::opened(folder.path()).await;
+    let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
+    let venue = station.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let full_cost = read_full_cost_inner(&ports, id_of_example(TART), Labour::Included)
+        .await
+        .expect("the full cost");
+    station.closed().await;
+
+    let corrected = &settings["targetHourlyRate"]["values"][0];
+    assert_eq!(corrected["id"], json!(rate.to_string()), "{settings}");
+    assert_eq!(corrected["amount"], written("21,00 €"));
+    assert_eq!(corrected["standing"], "current");
+    assert_eq!(full_cost.cost_shown, written("3,84 €"));
+    assert_eq!(read["fullCost"]["costShown"], written("3,84 €"));
+    assert_eq!(
+        actors_journaled(folder.path()).await[seeded..],
+        [the_assistant()]
+    );
+}
+
+/// CPT-16.15: the production hours, a price of the kWh and an amount of a fixed charge corrected,
+/// a fixed charge and an appliance renamed through the tools answer what the operations of the
+/// commands read afterwards, each journaled with the assistant as its actor; a correction a rule
+/// refuses and one of an unknown value write nothing and answer their refusal.
+#[tokio::test]
+async fn cpt_16_15_the_corrections_and_the_renamings_through_the_tools_are_read_by_the_operations()
+{
+    let set = example_data();
+    let hours = set.production_hours.last().expect("production hours").id;
+    let kwh = set.kwh_prices.last().expect("a price of the kWh").id;
+    let charge = set.fixed_charges.first().expect("a fixed charge");
+    let amount = charge.amounts.first().expect("an amount").id;
+    let appliance = set.appliances.first().expect("an appliance").id;
+    let folder = example_folder().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let client = client_on(folder.path()).await;
+
+    let corrected_hours = answered(
+        &client,
+        "correct_production_hours",
+        json!({"id": hours, "hoursPerWeek": "35", "weeksPerYear": "46"}),
+    )
+    .await;
+    let corrected_kwh = answered(
+        &client,
+        "correct_kwh_price",
+        json!({"id": kwh, "amount": "0,30"}),
+    )
+    .await;
+    answered(
+        &client,
+        "correct_fixed_charge_amount",
+        json!({"chargeId": charge.id, "id": amount, "amount": "100,00", "period": "month"}),
+    )
+    .await;
+    let renamed_charge = answered(
+        &client,
+        "rename_fixed_charge",
+        json!({"id": charge.id, "name": "Charge exemple renomm\u{E9}e"}),
+    )
+    .await;
+    let renamed_appliance = answered(
+        &client,
+        "rename_appliance",
+        json!({"id": appliance, "name": "Appareil exemple renomm\u{E9}"}),
+    )
+    .await;
+    let written_by_the_tools = actors_journaled(folder.path()).await.len();
+    let not_a_number = called(
+        &client,
+        "correct_target_hourly_rate",
+        json!({"id": hours, "amount": "abc"}),
+    )
+    .await;
+    let unknown = called(
+        &client,
+        "correct_kwh_price",
+        json!({"id": Uuid::nil(), "amount": "0,30"}),
+    )
+    .await;
+    closed(client).await;
+    let station = Station::opened(folder.path()).await;
+    let ports = station.venue.ports().await;
+    let settings = read_work_settings_inner(&ports)
+        .await
+        .expect("the settings");
+    let kwh_price = read_kwh_price_inner(&ports).await.expect("the kWh");
+    let charges = list_fixed_charges_inner(&ports).await.expect("the charges");
+    let appliances = list_appliances_inner(&ports).await.expect("the appliances");
+    let unknown_by_the_operation = correct_kwh_price_inner(
+        &ports,
+        Uuid::nil(),
+        KwhPriceCorrection {
+            amount: "0,30".to_string(),
+        },
+    )
+    .await
+    .expect_err("an unknown value is refused");
+    station.closed().await;
+    let unknown_by_the_operation_sentence = json_of(&unknown_by_the_operation)["message"]
+        .as_str()
+        .expect("a sentence")
+        .to_string();
+
+    let corrected = |answer: &Value, id: Uuid| {
+        answer["values"]
+            .as_array()
+            .and_then(|values| values.iter().find(|value| value["id"] == id.to_string()))
+            .cloned()
+            .unwrap_or_else(|| panic!("the value {id}: {answer}"))
+    };
+    let hours_read = corrected(&corrected_hours["productionHours"], hours);
+    assert_eq!(
+        (&hours_read["hoursPerWeek"], &hours_read["weeksPerYear"]),
+        (&json!("35"), &json!("46"))
+    );
+    // The amount of a charge corrected after it changes the hourly cost of the workshop, not the
+    // hours.
+    assert_eq!(
+        corrected_hours["productionHours"],
+        json_of(&settings)["productionHours"]
+    );
+    let kwh_read = corrected(&corrected_kwh, kwh);
+    assert_eq!(kwh_read["amount"], written("0,30 €"), "{kwh_read}");
+    assert_eq!(corrected_kwh, json_of(&kwh_price));
+    assert_eq!(renamed_charge, json_of(&charges));
+    let charge_read = renamed_charge["charges"]
+        .as_array()
+        .and_then(|charges| {
+            charges
+                .iter()
+                .find(|read| read["id"] == charge.id.to_string())
+        })
+        .expect("the charge renamed");
+    assert_eq!(charge_read["name"], "Charge exemple renomm\u{E9}e");
+    let amount_read = charge_read["amounts"]
+        .as_array()
+        .and_then(|amounts| amounts.iter().find(|read| read["id"] == amount.to_string()))
+        .expect("the amount corrected");
+    assert_eq!(
+        (&amount_read["amount"], &amount_read["period"]),
+        (&json!(written("100,00 €")), &json!("month")),
+        "{amount_read}"
+    );
+    assert_eq!(renamed_appliance["name"], "Appareil exemple renomm\u{E9}");
+    assert!(
+        json_of(&appliances)
+            .as_array()
+            .expect("the appliances")
+            .contains(&renamed_appliance)
+    );
+    let (refusal, _) = refusal_of(&not_a_number);
+    assert_eq!(
+        (&refusal["kind"], &refusal["data"]["field"]),
+        (&json!("invalid_input"), &json!("amount")),
+        "{refusal}"
+    );
+    // The refusal the operation of the command gives, its sentence the first text of the tool's.
+    let (refusal, sentence) = refusal_of(&unknown);
+    assert_eq!(refusal["kind"], "unknown_dated_value", "{refusal}");
+    assert_eq!(refusal, json_of(&unknown_by_the_operation));
+    assert_eq!(sentence, unknown_by_the_operation_sentence);
+    let actors = actors_journaled(folder.path()).await;
+    assert_eq!(actors.len(), written_by_the_tools);
+    assert_eq!(actors[seeded..], vec![the_assistant(); 5]);
 }
 
 /// The identifier a tool answered in `id`, as a UUID.

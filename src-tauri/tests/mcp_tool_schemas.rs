@@ -420,3 +420,55 @@ fn cpt_16_12_ac1_the_tools_in_one_call_only_create_and_are_named_in_the_guide() 
     assert!(said.contains("A recipe is best written whole"), "{start}");
     assert!(quoted_in(&start).contains("create_whole_recipe"), "{start}");
 }
+
+/// CPT-16.15 AC1: the other operations of the connector have a title, `readOnlyHint` false,
+/// `destructiveHint` false for `duplicate_recipe` and true for the others, in the tools listed
+/// and in the committed snapshot; the guide names each in the topic of its domain, and `start` no
+/// longer says the tools do not duplicate, move a step or correct a dated value.
+#[test]
+fn cpt_16_15_ac1_the_other_operations_have_a_title_say_whether_they_change_an_object_and_are_named_in_the_guide()
+ {
+    // (name, destructive, topic)
+    let expected = [
+        ("duplicate_recipe", false, Topic::Recipes),
+        ("move_step", true, Topic::Recipes),
+        ("correct_target_hourly_rate", true, Topic::Profitability),
+        ("correct_production_hours", true, Topic::Profitability),
+        ("correct_kwh_price", true, Topic::Profitability),
+        ("correct_fixed_charge_amount", true, Topic::Profitability),
+        ("rename_fixed_charge", true, Topic::Profitability),
+        ("rename_appliance", true, Topic::Profitability),
+    ];
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for (name, destructive, _) in &expected {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == *name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            assert_eq!(annotations["destructiveHint"], *destructive, "{name}");
+            assert_eq!(annotations["idempotentHint"], false, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    for (name, _, topic) in &expected {
+        assert!(
+            quoted_in(&topic.text()).contains(*name),
+            "{name} in its topic"
+        );
+    }
+    let start = Topic::Start.text();
+    let not_yet = start
+        .split("## What the tools do not do yet")
+        .nth(1)
+        .expect("what the tools do not do yet");
+    let said = not_yet.split_whitespace().collect::<Vec<_>>().join(" ");
+    for gone in ["duplicates a recipe", "moves a step", "is not corrected"] {
+        assert!(!said.contains(gone), "{gone}: {not_yet}");
+    }
+}

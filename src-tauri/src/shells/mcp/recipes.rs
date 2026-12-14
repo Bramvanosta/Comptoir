@@ -2,12 +2,12 @@
 //! recipe read with its components, its steps, its category and its material cost with what it
 //! misses; a recipe created and changed (its name, its yield, its category), a component and a
 //! step added and changed (a quantity, a loss, a note, the offer or the variant of its article an
-//! ingredient asks for, the text and the times of a step), a category created, changed and moved,
-//! never deleted (Q-209). Each tool converts its input and calls the same `*_inner` operation as the
-//! command of the application, on the Recipes the assistant writes (`ComptoirMcp::recipes`), so
-//! every write is journaled with the name its client declared. A quantity and a loss are taken as
-//! decimal texts and handed to the operation as they were given, which reads them as it reads what a
-//! person typed.
+//! ingredient asks for, the text and the times of a step), a recipe duplicated and a step moved, a
+//! category created, changed and moved, never deleted (Q-209). Each tool converts its input and
+//! calls the same `*_inner` operation as the command of the application, on the Recipes the
+//! assistant writes (`ComptoirMcp::recipes`), so every write is journaled with the name its client
+//! declared. A quantity and a loss are taken as decimal texts and handed to the operation as they
+//! were given, which reads them as it reads what a person typed.
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -24,13 +24,13 @@ use super::server::ComptoirMcp;
 use crate::commands::{
     add_component_inner, add_step_inner, change_category_inner, change_component_inner,
     change_recipe_inner, change_step_inner, create_category_inner, create_recipe_inner,
-    list_categories_inner, list_recipes_inner, move_category_inner,
-    read_recipe_cost_and_its_prices_inner, read_recipe_inner,
+    duplicate_recipe_inner, list_categories_inner, list_recipes_inner, move_category_inner,
+    move_step_inner, read_recipe_cost_and_its_prices_inner, read_recipe_inner,
 };
 use crate::contract::{
     Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove, ComponentAddition,
     ComponentChange, DatedPrice, ListedRecipe, Recipe, RecipeChange, RecipeCost, RecipeCreation,
-    StepAddition, StepChange, given, present,
+    StepAddition, StepChange, StepMove, given, present,
 };
 use crate::profitability::CostsPorts;
 
@@ -293,6 +293,22 @@ pub struct StepChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<i32>", range(min = 1, max = 43200))]
     pub resting_time: Option<Option<i32>>,
+}
+
+/// A step moved to a place of the method of its recipe.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct StepMoveInput {
+    /// The identifier of the recipe, as a tool gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub recipe_id: Uuid,
+    /// The identifier of the step, as `read_recipe` gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// Its place, from 1, the first, to the number of steps of the recipe.
+    #[schemars(range(min = 1))]
+    pub position: i32,
 }
 
 /// A page of the recipes.
@@ -707,6 +723,61 @@ impl ComptoirMcp {
         };
         answer_of(
             change_step_inner(&self.recipes().ports(), input.recipe_id, input.id, change).await,
+        )
+    }
+
+    /// `duplicate_recipe_inner`.
+    #[tool(
+        name = "duplicate_recipe",
+        input_schema = input_schema_of::<IdInput>(),
+        title = "Duplicate a recipe",
+        description = "Makes a copy of a recipe (`id`, as `list_recipes` gives it), named after it with ` (copie)`, or ` (copie 2)` and so on when taken, in its category, with its yield, its components and its steps, sold wherever the original is at the same prices, with the same VAT rates of its own and the same packaging; the original is unchanged. Answers the copy as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+        annotations(
+            title = "Duplicate a recipe",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn duplicate_recipe(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: IdInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        answer_of(duplicate_recipe_inner(&self.recipes().ports(), input.id).await)
+    }
+
+    /// `move_step_inner`.
+    #[tool(
+        name = "move_step",
+        input_schema = input_schema_of::<StepMoveInput>(),
+        title = "Move a step of a recipe",
+        description = "Moves a step of a recipe to a place of its method, from 1, the first, to the number of its steps; the others keep their order around it. Answers every step of the recipe in the new order. Kept in the change journal with your name.",
+        annotations(
+            title = "Move a step of a recipe",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn move_step(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: StepMoveInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let movement = StepMove {
+            position: input.position,
+        };
+        answer_of(
+            move_step_inner(&self.recipes().ports(), input.recipe_id, input.id, movement).await,
         )
     }
 }
