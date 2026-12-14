@@ -5,6 +5,7 @@
 //! says to a person on its standard error, which the client keeps in its logs. See
 //! `docs/mcp-tools.md`.
 
+mod activity;
 pub mod actor;
 pub mod answers;
 pub mod calls;
@@ -18,6 +19,7 @@ mod profitability_writes;
 mod purchasing;
 mod recipes;
 pub mod server;
+mod supplier_report;
 
 use std::time::Duration;
 

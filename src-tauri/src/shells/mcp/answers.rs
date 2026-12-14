@@ -218,24 +218,36 @@ pub fn page_of<T>(
     objects: Vec<T>,
     after: Option<&str>,
 ) -> Result<(Vec<T>, Option<String>), ErrorDto> {
-    let skipped = match after {
-        Some(mark) => mark_of(mark).ok_or_else(|| {
-            ErrorDto::invalid_input(
-                "after",
-                "the mark of the next page is the one a page gave as its next",
-            )
-        })?,
-        None => 0,
-    };
+    let skipped = skipped_of(after)?;
     let total = objects.len();
     let page: Vec<T> = objects
         .into_iter()
         .skip(skipped)
         .take(OBJECTS_PER_PAGE)
         .collect();
-    let read = skipped.saturating_add(page.len());
-    let next = (read < total).then(|| read.to_string());
+    let next = next_of(skipped, page.len(), total);
     Ok((page, next))
+}
+
+/// How many objects come before the page whose mark is `after`, none for the first page: a
+/// malformed mark is refused on `after`.
+pub fn skipped_of(after: Option<&str>) -> Result<usize, ErrorDto> {
+    match after {
+        Some(mark) => mark_of(mark).ok_or_else(|| {
+            ErrorDto::invalid_input(
+                "after",
+                "the mark of the next page is the one a page gave as its next",
+            )
+        }),
+        None => Ok(0),
+    }
+}
+
+/// The mark of the page after one of `count` objects that `skipped` objects came before, in a list
+/// of `total`: `None` on the last.
+pub fn next_of(skipped: usize, count: usize, total: usize) -> Option<String> {
+    let read = skipped.saturating_add(count);
+    (read < total).then(|| read.to_string())
 }
 
 /// The number of objects a mark gives: a whole number above zero in base ten, without a sign or a

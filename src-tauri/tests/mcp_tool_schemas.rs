@@ -13,7 +13,8 @@ use std::path::Path;
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{
-    DELETION_TOOLS, IN_ONE_CALL_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
+    DELETION_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, PROFITABILITY_READING_TOOLS,
+    PROFITABILITY_WRITING_TOOLS,
 };
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
@@ -470,5 +471,40 @@ fn cpt_16_15_ac1_the_other_operations_have_a_title_say_whether_they_change_an_ob
     let said = not_yet.split_whitespace().collect::<Vec<_>>().join(" ");
     for gone in ["duplicates a recipe", "moves a step", "is not corrected"] {
         assert!(!said.contains(gone), "{gone}: {not_yet}");
+    }
+}
+
+/// CPT-16.5 AC1: each reading tool of M3 has a title, `readOnlyHint` true, `destructiveHint` false
+/// and `idempotentHint` true, in the tools listed and in the committed snapshot; the guide names
+/// each, those of the journal and the requests in `conventions`, those of the supplier report in
+/// `purchasing`.
+#[test]
+fn cpt_16_5_ac1_the_reading_tools_of_m3_are_read_only_idempotent_and_named_in_the_guide() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for (name, _) in M3_READING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], true, "{name}");
+            assert_eq!(annotations["destructiveHint"], false, "{name}");
+            assert_eq!(annotations["idempotentHint"], true, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    for (name, topic) in M3_READING_TOOLS {
+        let topic = match topic {
+            "conventions" => Topic::Conventions,
+            _ => Topic::Purchasing,
+        };
+        assert!(
+            quoted_in(&topic.text()).contains(name),
+            "{name} in its topic"
+        );
     }
 }

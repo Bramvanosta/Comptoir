@@ -50,3 +50,12 @@ which waits for the person on Activité until they accept it, which applies what
 refuse it. It answers `requestId`, `state` (`waiting`), `said`, the sentence to tell the
 person, and `request`, what the person will be asked, as Activité lists it. One the rules refuse
 is refused at once, as any write, and nothing is asked.
+
+## Reading the journal and the requests
+
+- `list_changes`: the changes of the journal, one per write, the latest first, of one actor when
+  given its key (`actor.key` of a change). A change undone has `undoneBy`; an undo has `undoes`.
+  To tell what you wrote, read your own changes: the person may have undone one since.
+- `list_requests`: the requests asked, waiting, accepted or refused, with who decided each and
+  when. A request is never decided by a tool: read it again to learn what became of it, and do
+  not ask the same request twice while one waits.
