@@ -78,8 +78,8 @@ import {
   type RecipeOnItsPage,
   type RecipeTiles,
   type RecipeTilesFilter,
-  type RequestQuery,
   type RecipeUses,
+  type RequestQuery,
   type SaleCreation,
   type ScreenAction,
   type SearchResults,
@@ -99,11 +99,11 @@ import {
   type ShownOfferComparison,
   type ShownOfferMove,
   type ShownOffers,
-  type ShownRequests,
   type ShownPriceChange,
   type ShownPurchasePrices,
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
+  type ShownRequests,
   type ShownSale,
   type ShownSupplierReport,
   type ShownSuppliers,
@@ -251,6 +251,7 @@ const KINDS_OF_THE_CORE = {
   unknown_request: "unknown_request",
   no_longer_waiting: "no_longer_waiting",
   changed_since: "changed_since",
+  operation_refused: "operation_refused",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

@@ -5,6 +5,7 @@ import type {
   ErrorDto,
   JournalActor,
   JournalSaid,
+  OperationNotAccepted,
   PriceOfTheListReason,
   PriceOfTheListRefused,
   RequestAsks,
@@ -76,14 +77,14 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<RequestNotDecided["said"]>().toEqualTypeOf<string>();
     expectTypeOf<DataOf<"price_of_the_list_refused">>().toEqualTypeOf<PriceOfTheListRefused>();
     expectTypeOf<PriceOfTheListRefused["reason"]>().toEqualTypeOf<PriceOfTheListReason>();
-    expectTypeOf<Extract<ErrorDto, { kind: "not_an_assistant" }>>().toEqualTypeOf<{
-      kind: "not_an_assistant";
-      message: string;
-    }>();
-    expectTypeOf<Extract<ErrorDto, { kind: "not_a_person" }>>().toEqualTypeOf<{
-      kind: "not_a_person";
-      message: string;
-    }>();
+    expectTypeOf<DataOf<"not_an_assistant">>().toEqualTypeOf<RequestNotDecided>();
+    expectTypeOf<DataOf<"not_a_person">>().toEqualTypeOf<RequestNotDecided>();
+  });
+
+  it("CPT-16.4: an operation refused at the acceptance is said by the core, its refusal beside", () => {
+    expectTypeOf<DataOf<"operation_refused">>().toEqualTypeOf<OperationNotAccepted>();
+    expectTypeOf<OperationNotAccepted["said"]>().toEqualTypeOf<string>();
+    expectTypeOf<OperationNotAccepted["refused"]>().toEqualTypeOf<ErrorDto>();
   });
 
   it("CPT-16.11 AC1: the sidebar counts the requests waiting, the journal says a request", () => {

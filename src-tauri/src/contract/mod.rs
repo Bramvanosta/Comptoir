@@ -156,10 +156,10 @@ pub use recipes::{
     StepTotals, Steps, UsesAsAComponent,
 };
 pub use requests::{
-    AskedPriceTyped, PageOfRequests, PriceOfTheListReason, PriceOfTheListRefused, RequestAsked,
-    RequestAsks, RequestDecided, RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided,
-    RequestPageAsked, RequestQuery, RequestSection, RequestStateShown, RequestWithItsDecision,
-    ShownRequest, ShownRequestToDecide, ShownRequests,
+    AskedPriceTyped, OperationNotAccepted, PageOfRequests, PriceOfTheListReason,
+    PriceOfTheListRefused, RequestAsked, RequestAsks, RequestDecided, RequestFigure, RequestLine,
+    RequestNotAccepted, RequestNotDecided, RequestPageAsked, RequestQuery, RequestSection,
+    RequestStateShown, RequestWithItsDecision, ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};

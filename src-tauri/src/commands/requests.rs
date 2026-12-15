@@ -139,8 +139,14 @@ pub(super) fn not_decided(
         said: said.to_string(),
     };
     match refusal.outcome {
-        RequestOutcome::NotAnAssistant => ErrorDto::NotAnAssistant { message },
-        RequestOutcome::NotAPerson => ErrorDto::NotAPerson { message },
+        RequestOutcome::NotAnAssistant => ErrorDto::NotAnAssistant {
+            message,
+            data: said("Seul un assistant demande\u{A0}: une personne modifie elle-m\u{EA}me."),
+        },
+        RequestOutcome::NotAPerson => ErrorDto::NotAPerson {
+            message,
+            data: said("Seule une personne valide ou refuse une demande."),
+        },
         RequestOutcome::UnknownRequest => ErrorDto::UnknownRequest {
             message,
             data: said("Cette demande n'existe pas."),
@@ -157,6 +163,50 @@ pub(super) fn not_decided(
             })),
         },
         RequestOutcome::Operation(refused) => refused,
+    }
+}
+
+/// What `accept_request` and `refuse_request` refuse with, each refusal said in French: the
+/// refusal of the operation too, which `not_decided` gives as its command refuses, kept beside
+/// what the screen says of it.
+fn decision_refused(
+    refusal: Refusal<RequestOutcome<ErrorDto>>,
+    changed: Option<String>,
+) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match not_decided(refusal, changed) {
+        refused @ (ErrorDto::NotAnAssistant { .. }
+        | ErrorDto::NotAPerson { .. }
+        | ErrorDto::UnknownRequest { .. }
+        | ErrorDto::NoLongerWaiting { .. }
+        | ErrorDto::ChangedSince { .. }) => refused,
+        refused => ErrorDto::OperationRefused {
+            message,
+            data: crate::contract::OperationNotAccepted {
+                said: format!("{} {ONLY_REFUSED}", operation_refused_said(&refused)),
+                refused: Box::new(refused),
+            },
+        },
+    }
+}
+
+/// Why the operation of a request refuses at its acceptance, as the screen says it: what keeps a
+/// recipe or an article from its deletion, named; any other refusal, in one sentence.
+fn operation_refused_said(refused: &ErrorDto) -> String {
+    match refused {
+        ErrorDto::RecipeSold { data, .. } => format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est vendue sur {}.",
+            data.channels_shown
+        ),
+        ErrorDto::RecipeInUse { data, .. } => format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est utilis\u{E9}e dans {}.",
+            data.uses_shown
+        ),
+        ErrorDto::ArticleSold { data, .. } => format!(
+            "Cet article ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu sur {}.",
+            data.channels_shown
+        ),
+        _ => "Son op\u{E9}ration est refus\u{E9}e maintenant.".to_string(),
     }
 }
 
@@ -883,7 +933,7 @@ where
         }
         _ => None,
     };
-    Err(not_decided(refusal, changed))
+    Err(decision_refused(refusal, changed))
 }
 
 /// Refuses the waiting request that has the identifier, for the person of the ports: nothing is
@@ -901,7 +951,7 @@ pub async fn refuse_request_inner(
         .map_err(failed)?
     {
         Ok(_) => Ok(()),
-        Err(refusal) => Err(not_decided(refusal, None)),
+        Err(refusal) => Err(decision_refused(refusal, None)),
     }
 }
 

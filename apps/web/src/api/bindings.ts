@@ -1402,9 +1402,9 @@ export type ErrorDto =
  */
 { kind: "price_of_the_list_refused"; message: string; data: PriceOfTheListRefused } | 
 /**  Only an assistant asks a request: a person writes at once. */
-{ kind: "not_an_assistant"; message: string } | 
+{ kind: "not_an_assistant"; message: string; data: RequestNotDecided } | 
 /**  Only the person in the application accepts or refuses a request. */
-{ kind: "not_a_person"; message: string } | 
+{ kind: "not_a_person"; message: string; data: RequestNotDecided } | 
 /**  No request has the identifier. */
 { kind: "unknown_request"; message: string; data: RequestNotDecided } | 
 /**  The request is accepted or refused already: it keeps its decision. */
@@ -1413,7 +1413,12 @@ export type ErrorDto =
  *  A later write changed one of the objects of the request since it was asked: nothing is
  *  written, the request still waits and can only be refused.
  */
-{ kind: "changed_since"; message: string; data: RequestNotDecided };
+{ kind: "changed_since"; message: string; data: RequestNotDecided } | 
+/**
+ *  The operation of the request refuses at its acceptance, as its command refuses: nothing is
+ *  written, the request still waits.
+ */
+{ kind: "operation_refused"; message: string; data: OperationNotAccepted };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -2100,6 +2105,16 @@ export type OffersWithTheirUnitPrices = {
  */
 export type OldPriceSetting = {
 	days: number,
+};
+
+/**
+ *  The refusal of the operation of a request at its acceptance, as its command refuses it, and
+ *  what the screen says of it, written by the core: `Cette recette ne peut pas être supprimée tant
+ *  qu'elle est vendue sur « Commande » et « Marché ». La demande ne peut plus qu'être refusée.`
+ */
+export type OperationNotAccepted = {
+	said: string,
+	refused: ErrorDto,
 };
 
 /**  The word of an article whose pack does not convert to its unit. */

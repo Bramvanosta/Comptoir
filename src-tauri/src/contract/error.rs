@@ -12,7 +12,7 @@ use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
     RecipeNameAlreadyUsed, RecipeUses, RecipeWouldContainItself, UsesAsAComponent,
 };
-use super::requests::{PriceOfTheListRefused, RequestNotDecided};
+use super::requests::{OperationNotAccepted, PriceOfTheListRefused, RequestNotDecided};
 use super::suppliers::{SupplierInUse, SupplierNameAlreadyUsed};
 use super::venue::{DateTaken, RefusedField};
 
@@ -252,9 +252,15 @@ pub enum ErrorDto {
         data: PriceOfTheListRefused,
     },
     /// Only an assistant asks a request: a person writes at once.
-    NotAnAssistant { message: String },
+    NotAnAssistant {
+        message: String,
+        data: RequestNotDecided,
+    },
     /// Only the person in the application accepts or refuses a request.
-    NotAPerson { message: String },
+    NotAPerson {
+        message: String,
+        data: RequestNotDecided,
+    },
     /// No request has the identifier.
     UnknownRequest {
         message: String,
@@ -270,6 +276,12 @@ pub enum ErrorDto {
     ChangedSince {
         message: String,
         data: RequestNotDecided,
+    },
+    /// The operation of the request refuses at its acceptance, as its command refuses: nothing is
+    /// written, the request still waits.
+    OperationRefused {
+        message: String,
+        data: OperationNotAccepted,
     },
 }
 

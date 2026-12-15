@@ -160,6 +160,16 @@ pub struct RequestNotDecided {
     pub said: String,
 }
 
+/// The refusal of the operation of a request at its acceptance, as its command refuses it, and
+/// what the screen says of it, written by the core: `Cette recette ne peut pas être supprimée tant
+/// qu'elle est vendue sur « Commande » et « Marché ». La demande ne peut plus qu'être refusée.`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationNotAccepted {
+    pub said: String,
+    pub refused: Box<super::ErrorDto>,
+}
+
 /// Why a price of the prices of a supplier refuses the whole list: an offer none has, an offer of
 /// another supplier, an offer that has a price that day already, an offer given twice in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]

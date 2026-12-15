@@ -498,6 +498,10 @@ async fn only_the_person_decides() {
 
     assert_eq!(json_of(&by_the_assistant)["kind"], "not_a_person");
     assert_eq!(
+        json_of(&by_the_assistant)["data"]["said"],
+        "Seule une personne valide ou refuse une demande."
+    );
+    assert_eq!(
         listed(&set, json!({})).await.count_shown,
         "1 demande \u{E0} valider"
     );
@@ -523,15 +527,78 @@ async fn an_operation_refused_at_the_acceptance_writes_nothing_and_leaves_the_re
         .expect("the copy nested");
     let entries = set.database.recorded().await.len();
 
-    let refusal = accepted(&set, &request).await.expect_err("refused");
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
 
-    assert_eq!(json_of(&refusal)["kind"], "recipe_in_use");
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "recipe_in_use");
+    let uses = refusal["data"]["refused"]["data"]["usesShown"]
+        .as_str()
+        .expect("the recipes");
+    assert!(uses.contains("Tarte essai exemple"));
+    assert_eq!(
+        refusal["data"]["said"],
+        format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est utilis\u{E9}e dans {uses}. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+        )
+    );
     assert_eq!(set.database.recorded().await.len(), entries);
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
     let still = listed(&set, json!({})).await;
     assert_eq!(
         (still.requests[0].id.as_str(), still.count_shown.as_str()),
         (request.as_str(), "1 demande \u{E0} valider")
+    );
+}
+
+/// CPT-16.4: a recipe sold since it was asked refuses the acceptance of its deletion, said in
+/// French with the channels that sell it, the refusal of its command kept beside; nothing is
+/// written and the request still waits.
+#[tokio::test]
+async fn a_recipe_sold_since_the_asking_refuses_the_acceptance_said_in_french() {
+    let set = UndoOnSqlite::new().await;
+    // A recipe in pieces, which a channel sells, made for the test and sold after it was asked.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let request = asked(&set, deletion_of("recipe", &tartlets))
+        .await
+        .expect("asked");
+    let sale = json!({
+        "product": { "kind": "recipe", "id": tartlets },
+        "price": "4,50",
+        "vatRate": "",
+        "packaging": [],
+    });
+    sell_product_inner(
+        &set.venue.ports().await,
+        channel_id::COMMANDE,
+        arguments(sale),
+    )
+    .await
+    .expect("the recipe sold");
+    let entries = set.database.recorded().await.len();
+
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
+
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "recipe_sold");
+    let channels = refusal["data"]["refused"]["data"]["channelsShown"]
+        .as_str()
+        .expect("the channels");
+    assert_eq!(
+        refusal["data"]["said"],
+        format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est vendue sur {channels}. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+        )
+    );
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "1 demande \u{E0} valider"
     );
 }
 
