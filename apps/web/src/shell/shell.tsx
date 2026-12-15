@@ -23,6 +23,7 @@ import { useAskedListing } from "../listing/asked-listing.ts";
 import { StationPreferencesProvider } from "../profitability/station-preferences.tsx";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
+import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
 import { UpdateCard, useReadyUpdate } from "../updates/update-card.tsx";
@@ -31,6 +32,7 @@ import { MenuItemsProvider, useMenuItem } from "./menu-events.tsx";
 import { MenuItem } from "./menu-items.ts";
 import { areaAt, entriesWithAScreen, isSplitAt } from "./navigation.ts";
 import { ScreenHistoryProvider } from "./screen-history.tsx";
+import { ReadTheSidebarAgain } from "./sidebar-read.ts";
 import { GiveSubEntries, type SubEntriesOfAnArea } from "./sidebar-sub-entries.tsx";
 import "./shell.css";
 
@@ -63,14 +65,28 @@ function ItemsOfEveryScreen(): null {
   return null;
 }
 
+// What the core writes of a count of nothing: the entry then shows no pill.
+const NONE = "0";
+
 /**
- * The name of the venue, as the read of the sidebar gives it: none until it is read, while the
- * venue has none, and when the read fails. Read once the frame shows, and again each time the
- * database changes, so that a name typed on Établissement follows.
+ * What the frame shows of the read of the sidebar: the name of the venue, none until it is read,
+ * while the venue has none, and when the read fails; and the pill of Activité, the number of the
+ * requests waiting as the core writes it, none at zero. Read once the frame shows, again each time
+ * the database changes, so that a name typed on Établissement and a request the assistant asks
+ * follow, and at once when a screen asks (`readAgain`).
  */
-function useVenueName(): string | undefined {
+function useSidebarOfTheFrame(): {
+  readonly venue: string | undefined;
+  readonly waiting: string | undefined;
+  readonly readAgain: () => void;
+} {
   const sidebar = useAskedListing(() => desktopApi.readSidebar());
-  return sidebar.listed?.venueName ?? undefined;
+  const waiting = sidebar.listed?.activity.requestsShown;
+  return {
+    venue: sidebar.listed?.venueName ?? undefined,
+    waiting: waiting === NONE ? undefined : waiting,
+    readAgain: sidebar.readAgain,
+  };
 }
 
 /** Whether a right click on this element keeps WebKit's menu: in a field, to cut, copy or paste. */
@@ -112,7 +128,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * toolbar on top, with the layer of what opens over it last. The sidebar comes first in the page,
  * as it does to the eye, so a link before it takes the keyboard straight to the screen. The entry
  * of the area of the screen is current, with the sub-entries its screen gives (the categories of
- * the list of recipes), the one the screen shows current in its place. A screen is shown in a
+ * the list of recipes), the one the screen shows current in its place; Activité carries the pill
+ * of the requests waiting, which a screen may read again at once. A screen is shown in a
  * `Content`, but one that lays out its own, its content beside its inspector. The banner of a removal not
  * sent yet lies over the bottom of the screen, whichever screen it was asked on. "Aller à…" (⌘K)
  * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
@@ -128,7 +145,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   const isSplit = children === undefined && isSplitAt(screens, pathname);
   const content = useRef<HTMLElement>(null);
   const ready = useReadyUpdate();
-  const venue = useVenueName();
+  const { venue, waiting, readAgain } = useSidebarOfTheFrame();
   const [given, setGiven] = useState<SubEntriesOfAnArea | undefined>(undefined);
   const subEntries = given !== undefined && given.area === current ? given : undefined;
   const entries: readonly SidebarEntry[] = entriesWithAScreen(screens).map((entry) => ({
@@ -137,6 +154,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
     href: entry.path,
     icon: entry.icon,
     ...(entry.area === subEntries?.area ? { subEntries: subEntries.subEntries } : {}),
+    ...(entry.area === Area.Activity && waiting !== undefined ? { pill: waiting } : {}),
   }));
 
   useNoWebKitMenu();
@@ -172,7 +190,9 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
                 <OverlayLayer>
                   <PendingRemovalsBanner content={content}>
                     <GiveSubEntries.Provider value={setGiven}>
-                      {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
+                      <ReadTheSidebarAgain.Provider value={readAgain}>
+                        {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
+                      </ReadTheSidebarAgain.Provider>
                     </GiveSubEntries.Provider>
                   </PendingRemovalsBanner>
                   <GoTo />

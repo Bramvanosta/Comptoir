@@ -4,30 +4,32 @@ import {
   Button,
   EmptyState,
   EventRow,
-  type FilterChip,
-  FilterChips,
   HistoryIcon,
-  type Icon,
   List,
+  SearchFieldWidth,
   Section,
   SectionHeader,
+  Segmented,
+  Text,
+  TextSize,
+  TextTone,
   UserIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useId, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ActorHue, JournalActors, ShownJournalDay } from "../api/bindings.ts";
-import { ListingStatus, useListing } from "../listing/listing.ts";
+import type { JournalActors, ShownJournalDay, ShownRequests } from "../api/bindings.ts";
+import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import {
-  type JournalActor,
-  type ShownJournalChange,
-  saidActor,
-  saidObject,
-  saidVerb,
-} from "./said-change.ts";
+import { useReadTheSidebarAgain } from "../shell/sidebar-read.ts";
+import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
+import { Decision, RequestsToValidate } from "./requests-to-validate.tsx";
+import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
 import {
   askForActors,
+  askForRequests,
+  type Changes,
   ChangesStatus,
   EVERY_ACTOR,
   type MoreChanges,
@@ -35,30 +37,6 @@ import {
   useActivity,
 } from "./use-activity.ts";
 import "./activity.css";
-
-/** The icon of an actor: the person at a station, an assistant, or the system. */
-const ICON_OF: Readonly<Record<JournalActor["kind"], Icon>> = {
-  person: UserIcon,
-  assistant: BotIcon,
-  system: HistoryIcon,
-};
-
-/** The hue of a badge as the core gives it for an actor (CPT-25.11, P-20). */
-const COLOUR_OF: Readonly<Record<ActorHue, BadgeColour>> = {
-  slate: BadgeColour.Slate,
-  blue: BadgeColour.Blue,
-  grey: BadgeColour.Grey,
-};
-
-/**
- * The hue of the badge of an actor on the line of a change, which the core gives its chip: the
- * person of every station `slate`, an assistant `blue`, the system `grey`.
- */
-const HUE_OF_A_KIND: Readonly<Record<JournalActor["kind"], ActorHue>> = {
-  person: "slate",
-  assistant: "blue",
-  system: "grey",
-};
 
 /** One change: the badge of its actor, who did what to what, what changed, and the time at the venue. */
 function ChangeLine({
@@ -74,7 +52,7 @@ function ChangeLine({
     <EventRow
       id={elementId}
       badge={{
-        colour: COLOUR_OF[HUE_OF_A_KIND[kind]],
+        colour: COLOUR_OF[kind],
         icon: ICON_OF[kind],
         label: t(`activity.actorKind.${kind}`),
       }}
@@ -144,68 +122,11 @@ function NoChange(): ReactElement {
   );
 }
 
-/** Tout and a chip per actor, each with its count and an actor's badge in the hue of its kind. */
-function ActorChips({
-  actors,
-  chip,
-  onChange,
-}: {
-  readonly actors: JournalActors;
-  readonly chip: string;
-  readonly onChange: (chip: string) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const chips: FilterChip[] = [
-    { value: EVERY_ACTOR, label: t("activity.all"), count: actors.countShown },
-    ...actors.actors.map(({ actor, countShown, hue }) => ({
-      value: actor.key,
-      label: saidActor(actor),
-      count: countShown,
-      badge: { colour: COLOUR_OF[hue], icon: ICON_OF[actor.kind] },
-    })),
-  ];
-  return (
-    <FilterChips label={t("activity.chips")} chips={chips} value={chip} onValueChange={onChange} />
-  );
-}
-
-/** The changes read, by day, and the button that reads the next ones while there are. */
-function ReadDays({
-  read,
-  more,
-  onMore,
-}: {
-  readonly read: ReadChanges;
-  readonly more: MoreChanges;
-  readonly onMore: () => void;
-}): ReactElement {
-  const prefix = useId();
-  const idOf = (change: ShownJournalChange) => `${prefix}${change.id}`;
-  const firstAdded = more.added?.firstId;
-  useEffect(() => {
-    if (firstAdded !== undefined) {
-      document.getElementById(`${prefix}${firstAdded}`)?.focus();
-    }
-  }, [firstAdded, prefix]);
-  return (
-    <>
-      <div>
-        {read.days.map((day) => (
-          // A day may come twice, apart, when entries recorded at once took their numbers out of
-          // the order of their times: its first change, unique, names its section.
-          <DaySection key={day.changes[0]?.id ?? day.headingShown} day={day} idOf={idOf} />
-        ))}
-      </div>
-      {read.next === null ? null : <MoreButton more={more} onMore={onMore} />}
-    </>
-  );
-}
-
 /**
- * The screen once the actors are read: the toolbar, then the chips and the changes of the chip
- * chosen; with no change at all, the empty state and no chip.
+ * The controls of the toolbar: "Qui", Tout then each actor the core lists, in its order, without a
+ * count, and "Chercher" (⌘F), which searches the names of the journal.
  */
-function ActivityOfActors({
+function WhoAndSearch({
   actors,
   activity,
 }: {
@@ -213,65 +134,282 @@ function ActivityOfActors({
   readonly activity: ReturnType<typeof useActivity>;
 }): ReactElement {
   const { t } = useTranslation();
-  const { chip, choose, changes, more, readMore, tryAgain } = activity;
-  const isEmpty =
-    changes.status === ChangesStatus.Listed &&
-    changes.read.days.length === 0 &&
-    chip === EVERY_ACTOR;
-  const added = more.added?.shown ?? "";
+  const options = [
+    { value: EVERY_ACTOR, label: t("activity.all") },
+    ...actors.actors.map(({ actor }) => ({ value: actor.key, label: saidActor(actor) })),
+  ];
   return (
     <>
-      <ScreenToolbar
-        title={t("activity.title")}
-        subtitle={isEmpty ? t("activity.noneSubtitle") : t("activity.subtitle")}
+      <Segmented
+        label={t("activity.who")}
+        options={options}
+        value={activity.actor}
+        onValueChange={activity.choose}
       />
-      <div className="activity">
-        {actors.actors.length === 0 ? null : (
-          <ActorChips actors={actors} chip={chip} onChange={choose} />
-        )}
-        {/* There before a reading, so that what it then says is announced; heard, not shown: the
-            changes added show themselves, and the focus goes to the first. */}
-        <p className="visually-hidden" role="status" aria-live="polite">
-          {added}
-        </p>
-        {isEmpty ? <NoChange /> : null}
-        {changes.status === ChangesStatus.Failed ? (
-          <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />
-        ) : null}
-        {changes.status === ChangesStatus.Listed ? (
-          <ReadDays read={changes.read} more={more} onMore={readMore} />
-        ) : null}
-      </div>
-    </>
-  );
-}
-
-function Activity({ onRetry }: { readonly onRetry: () => void }): ReactElement {
-  const { t } = useTranslation();
-  // The actors and the first changes are asked at once.
-  const actors = useListing(askForActors);
-  const activity = useActivity();
-  if (actors.status === ListingStatus.Listed) {
-    return <ActivityOfActors actors={actors.listed} activity={activity} />;
-  }
-  return (
-    <>
-      <ScreenToolbar title={t("activity.title")} subtitle={t("activity.subtitle")} />
-      {actors.status === ListingStatus.Failed ? (
-        <ListingFailure message={t("activity.loadFailed")} onRetry={onRetry} />
-      ) : null}
+      <ScreenSearchField
+        label={t("activity.search")}
+        value={activity.typed}
+        onValueChange={activity.type}
+        shortcut="⌘F"
+        width={SearchFieldWidth.Narrow}
+      />
     </>
   );
 }
 
 /**
- * The screen Activité: the journal of changes, read only, the latest first, grouped by the day at
- * the venue, each change with the badge of its actor, who did what, what changed and the time;
- * chips with their counts keep the changes of one actor, and a button at the end reads the next
- * fifty.
+ * The changes read, by day, and the button that reads the next ones while there are; the first
+ * change the last reading of the next ones added takes the focus once it shows.
+ */
+function ReadDays({
+  read,
+  more,
+  toFocus,
+  idOf,
+  onMore,
+}: {
+  readonly read: ReadChanges;
+  readonly more: MoreChanges;
+  readonly toFocus: string | undefined;
+  readonly idOf: (id: string) => string;
+  readonly onMore: () => void;
+}): ReactElement {
+  useEffect(() => {
+    if (toFocus !== undefined) {
+      document.getElementById(idOf(toFocus))?.focus();
+    }
+  }, [toFocus, idOf]);
+  return (
+    <>
+      <div>
+        {read.days.map((day) => (
+          // A day may come twice, apart, when entries recorded at once took their numbers out of
+          // the order of their times: its first change, unique, names its section.
+          <DaySection
+            key={day.changes[0]?.id ?? day.headingShown}
+            day={day}
+            idOf={(change) => idOf(change.id)}
+          />
+        ))}
+      </div>
+      {read.next === null ? null : <MoreButton more={more} onMore={onMore} />}
+    </>
+  );
+}
+
+/** The days of the journal, what a search found none of, or that it could not be read. */
+function Journal({
+  activity,
+  hasNoChange,
+  idOf,
+}: {
+  readonly activity: ReturnType<typeof useActivity>;
+  readonly hasNoChange: boolean;
+  readonly idOf: (id: string) => string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const { changes, more, readMore, tryAgain, toFocus, isFiltered } = activity;
+  if (changes.status === ChangesStatus.Failed) {
+    return <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />;
+  }
+  if (changes.status !== ChangesStatus.Listed) {
+    return null;
+  }
+  if (changes.read.days.length === 0) {
+    if (hasNoChange) {
+      return null;
+    }
+    return isFiltered ? (
+      <Text tone={TextTone.Muted} size={TextSize.Small}>
+        {t("activity.noMatch")}
+      </Text>
+    ) : null;
+  }
+  return (
+    <ReadDays read={changes.read} more={more} toFocus={toFocus} idOf={idOf} onMore={readMore} />
+  );
+}
+
+/**
+ * A request decided, until the focus has moved after it: the request and its answer, the write
+ * that journaled the decision, the request listed after it (else before it) when it was decided,
+ * and how many reads of the journal had been answered then.
+ */
+type AfterADecision = {
+  readonly id: string;
+  readonly decision: Decision;
+  readonly written: string;
+  readonly nextId: string | undefined;
+  readonly settledBefore: number;
+};
+
+/** The first change the journal shows, once it is listed. */
+function firstChange(changes: Changes): ShownJournalChange | undefined {
+  return changes.status === ChangesStatus.Listed ? changes.read.days[0]?.changes[0] : undefined;
+}
+
+/** Gives the focus to an element, made focusable by script alone when it is not already. */
+function focusOn(element: HTMLElement): void {
+  if (!element.hasAttribute("tabindex")) {
+    element.setAttribute("tabindex", "-1");
+  }
+  element.focus();
+}
+
+/**
+ * The screen Activité: the requests to validate on top, then the journal of changes, the latest
+ * first, grouped by the day at the venue, each change with the badge of its actor, who did what,
+ * what changed and the time. The toolbar says how many requests wait, as the core writes it, else
+ * what the journal is, or that it is empty; it holds "Qui", which keeps the changes of one actor,
+ * and "Chercher" (⌘F), which keeps those that name what is typed; a button at the end reads the
+ * next fifty. With no change and no request, the empty state. The requests, the actors and the
+ * journal are read again once the database changed; once a request is answered, the requests, the
+ * actors and the pill of the sidebar are read again at once, and the journal too once the request
+ * is decided. Once both are read, and while the focus is still on the decided row, in "À valider"
+ * or nowhere, it goes to the line of the decision when it heads the journal (its write the one
+ * the core answered), else to the same answer of the request listed after it (else before it),
+ * else to "À valider", else to the first day of the journal, else to the screen.
  */
 export function ActivityScreen(): ReactElement {
-  // Each try mounts the screen again, which asks the API again.
-  const [tries, setTries] = useState(0);
-  return <Activity key={tries} onRetry={() => setTries((count) => count + 1)} />;
+  const { t } = useTranslation();
+  // The actors, the requests and the first changes are asked at once.
+  const actors = useAskedListing(askForActors);
+  const requests = useAskedListing<ShownRequests>(askForRequests);
+  const activity = useActivity();
+  const readTheSidebarAgain = useReadTheSidebarAgain();
+  const prefix = useId();
+  const changeIdOf = useCallback((id: string) => `${prefix}change-${id}`, [prefix]);
+  const requestIdOf = useCallback((id: string) => `${prefix}request-${id}`, [prefix]);
+  const screen = useRef<HTMLDivElement>(null);
+  const requestsPart = useRef<HTMLDivElement>(null);
+  const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
+  const listedActors = actors.listed;
+  const waiting = requests.listed?.requests ?? [];
+  // What an answer reads once the core answered it, which may be renders after it was given.
+  const now = useRef({ waiting, settled: activity.settled });
+  now.current = { waiting, settled: activity.settled };
+  const hasNoChange =
+    listedActors !== undefined &&
+    listedActors.actors.length === 0 &&
+    activity.changes.status === ChangesStatus.Listed &&
+    activity.changes.read.days.length === 0 &&
+    !activity.isFiltered;
+  const added = activity.more.added?.shown ?? "";
+
+  function answered(id: string, decision: Decision, written: string | undefined): void {
+    requests.readAgain();
+    actors.readAgain();
+    readTheSidebarAgain();
+    if (written === undefined) {
+      return;
+    }
+    const listed = now.current.waiting;
+    const place = listed.findIndex((request) => request.id === id);
+    setAfterADecision({
+      id,
+      decision,
+      written,
+      nextId: place === -1 ? undefined : (listed[place + 1] ?? listed[place - 1])?.id,
+      settledBefore: now.current.settled,
+    });
+    activity.readAgain();
+  }
+
+  // Once the journal is read again and the requests no longer hold the one decided, or could not
+  // be read again, the focus moves, unless the person took it elsewhere: to the line of the
+  // decision when it heads the journal, else to a place that stays whatever "Qui" and "Chercher"
+  // keep and whatever failed to be read.
+  const isJournalRead =
+    afterADecision !== undefined && activity.settled > afterADecision.settledBefore;
+  const areRequestsRead =
+    afterADecision !== undefined &&
+    !requests.isAsking &&
+    (requests.hasFailed || !waiting.some((request) => request.id === afterADecision.id));
+  useEffect(() => {
+    if (afterADecision === undefined || !isJournalRead || !areRequestsRead) {
+      return;
+    }
+    setAfterADecision(undefined);
+    const focused = document.activeElement;
+    const isFocusLeft =
+      focused === null ||
+      focused === document.body ||
+      requestsPart.current?.contains(focused) === true;
+    if (!isFocusLeft) {
+      return;
+    }
+    const first = firstChange(activity.changes);
+    const line =
+      first?.write === afterADecision.written
+        ? document.getElementById(changeIdOf(first.id))
+        : null;
+    const answers =
+      afterADecision.nextId === undefined
+        ? undefined
+        : document.getElementById(requestIdOf(afterADecision.nextId))?.querySelectorAll("button");
+    const sameAnswer = answers?.[afterADecision.decision === Decision.Refuse ? 0 : 1];
+    const toValidate = requestsPart.current?.querySelector<HTMLElement>(".ui-section-title");
+    const firstDay = [
+      ...(screen.current?.querySelectorAll<HTMLElement>(".ui-section-title") ?? []),
+    ].find((heading) => requestsPart.current?.contains(heading) !== true);
+    const target = line ?? sameAnswer ?? toValidate ?? firstDay ?? screen.current;
+    if (target !== null) {
+      focusOn(target);
+    }
+  }, [afterADecision, isJournalRead, areRequestsRead, activity.changes, changeIdOf, requestIdOf]);
+
+  const subtitle =
+    requests.listed === undefined
+      ? undefined
+      : waiting.length > 0
+        ? requests.listed.countShown
+        : hasNoChange
+          ? t("activity.noneSubtitle")
+          : listedActors !== undefined && listedActors.actors.length > 0
+            ? t("activity.subtitle")
+            : undefined;
+
+  return (
+    <>
+      <ScreenToolbar title={t("activity.title")} subtitle={subtitle}>
+        {listedActors === undefined || listedActors.actors.length === 0 ? null : (
+          <WhoAndSearch actors={listedActors} activity={activity} />
+        )}
+      </ScreenToolbar>
+      {listedActors === undefined && actors.hasFailed ? (
+        <ListingFailure message={t("activity.loadFailed")} onRetry={actors.readAgain} />
+      ) : (
+        <div ref={screen} className="activity">
+          {requests.listed === undefined && requests.hasFailed ? (
+            <ListingFailure
+              message={t("activity.requests.loadFailed")}
+              onRetry={requests.readAgain}
+            />
+          ) : null}
+          {waiting.length === 0 || requests.listed === undefined ? null : (
+            <div ref={requestsPart}>
+              <RequestsToValidate
+                listed={requests.listed}
+                elementIdOf={requestIdOf}
+                onDecided={answered}
+              />
+            </div>
+          )}
+          {/* There before a reading, so that what it then says is announced; heard, not shown: the
+              changes added show themselves, and the focus goes to the first. */}
+          <p className="visually-hidden" role="status" aria-live="polite">
+            {added}
+          </p>
+          {/* Nothing changed and no request waits: said once the requests are read, never beside
+              a failure to read them. */}
+          {hasNoChange && requests.listed !== undefined && waiting.length === 0 ? (
+            <NoChange />
+          ) : null}
+          {listedActors === undefined ? null : (
+            <Journal activity={activity} hasNoChange={hasNoChange} idOf={changeIdOf} />
+          )}
+        </div>
+      )}
+    </>
+  );
 }

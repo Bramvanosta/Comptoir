@@ -9,6 +9,7 @@ import {
   EmptyState,
   Menu,
   PlusIcon,
+  SearchFieldWidth,
   Section,
   SectionHeader,
   ToolbarSeparator,
@@ -350,7 +351,7 @@ function ListedRecipes({
             value={search}
             onValueChange={onSearch}
             shortcut="⌘F"
-            isWide
+            width={SearchFieldWidth.Wide}
           />
         )}
         <NewRecipeButton creation={creation} />

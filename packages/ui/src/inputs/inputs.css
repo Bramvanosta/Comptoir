@@ -9,8 +9,12 @@
   color: var(--muted);
 }
 
-.ui-search[data-wide] {
+.ui-search[data-width="wide"] {
   width: 232px;
+}
+
+.ui-search[data-width="narrow"] {
+  width: 160px;
 }
 
 .ui-search-input {

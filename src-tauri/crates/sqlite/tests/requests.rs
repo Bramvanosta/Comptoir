@@ -132,7 +132,9 @@ async fn accept_through<
         actor: Actor::Person,
     };
     let accepted = accept_request(ports, decided).await.expect("the unit");
-    accepted.map_err(|refusal| refusal.outcome)
+    accepted
+        .map(|decided| decided.request)
+        .map_err(|refusal| refusal.outcome)
 }
 
 /// The message of a refusal of SQLite, or a panic naming what was let through.

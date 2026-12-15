@@ -80,13 +80,14 @@ pub struct RequestQuery {
     pub states: Vec<RequestStateShown>,
 }
 
-/// The requests listed, the latest asked first, and the count of those waiting written as the
+/// The requests listed, the latest asked first, the count of those waiting written as the
 /// toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
-/// valider`).
+/// valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRequests {
     pub count_shown: String,
+    pub waiting_shown: String,
     pub requests: Vec<ShownRequest>,
 }
 
@@ -157,6 +158,24 @@ pub struct RequestDecided {
 #[serde(rename_all = "camelCase")]
 pub struct RequestNotDecided {
     pub said: String,
+}
+
+/// A request accepted or refused: the write that journaled its decision, whose line of the journal
+/// has it as its `write` (`ShownJournalChange`), so that a screen tells that line from the others.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestDecisionWritten {
+    pub write: String,
+}
+
+/// The refusal of the operation of a request at its acceptance, as its command refuses it, and
+/// what the screen says of it, written by the core: `Cette recette ne peut pas être supprimée tant
+/// qu'elle est vendue sur « Commande » et « Marché ». La demande ne peut plus qu'être refusée.`
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationNotAccepted {
+    pub said: String,
+    pub refused: Box<super::ErrorDto>,
 }
 
 /// Why a price of the prices of a supplier refuses the whole list: an offer none has, an offer of

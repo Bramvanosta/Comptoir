@@ -19,7 +19,8 @@ use comptoir_lib::commands::{
     preview_article_merge_inner, read_request_inner, refuse_request_inner, sell_product_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, ShownJournalChange, ShownRequestToDecide, ShownRequests,
+    ErrorDto, Labour, RequestDecisionWritten, ShownJournalChange, ShownRequestToDecide,
+    ShownRequests,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use serde_json::{Value, json};
@@ -121,6 +122,7 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
     let shown = json_of(listed(&set, json!({})).await);
 
     assert_eq!(shown["countShown"], "3 demandes \u{E0} valider");
+    assert_eq!(shown["waitingShown"], "3");
     let lines = shown["requests"].as_array().expect("the requests");
     let ids: Vec<&str> = lines
         .iter()
@@ -245,13 +247,13 @@ async fn only_an_assistant_asks_and_only_a_kind_a_request_deletes() {
 }
 
 /// The request accepted by the person at the station, as the command accepts it.
-async fn accepted(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+async fn accepted(set: &UndoOnSqlite, id: &str) -> Result<RequestDecisionWritten, ErrorDto> {
     let journal = set.journal.ports().await.expect("the journal");
     accept_request_inner(&set.purchasing.ports().await, &journal, id_of(id)).await
 }
 
 /// The request refused by the person at the station, as the command refuses it.
-async fn refused(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+async fn refused(set: &UndoOnSqlite, id: &str) -> Result<RequestDecisionWritten, ErrorDto> {
     refuse_request_inner(&set.purchasing.ports().await, id_of(id)).await
 }
 
@@ -297,7 +299,7 @@ async fn ac2_the_deletion_accepted_removes_the_copy_and_the_journal_says_who_ask
         .expect("asked");
     let asked_at = listed(&set, json!({})).await.requests[0].time.clone();
 
-    accepted(&set, &request).await.expect("accepted");
+    let written = accepted(&set, &request).await.expect("accepted");
 
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 0);
     assert_eq!(
@@ -308,6 +310,8 @@ async fn ac2_the_deletion_accepted_removes_the_copy_and_the_journal_says_who_ask
     assert_eq!(accepted_too.requests[0].id, request);
     let changes = set.changes().await;
     let (actor, verb, object, detail) = line_of(&changes[0]);
+    // CPT-16.4: the acceptance answers the write of its line, which the screen focuses.
+    assert_eq!(changes[0].write, written.write);
     assert_eq!(json_of(&changes[0])["said"], "recipe");
     assert_eq!(json_of(&changes[0])["action"], "deleted");
     assert_eq!((actor.as_str(), verb.as_str()), ("Ce poste", ""));
@@ -393,12 +397,13 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
     let [deletion, _, _] = three_requests(&set, &copy).await;
     let asked_at = listed(&set, json!({})).await.requests[2].time.clone();
 
-    refused(&set, &deletion).await.expect("refused");
+    let written = refused(&set, &deletion).await.expect("refused");
 
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    let still = listed(&set, json!({})).await;
     assert_eq!(
-        listed(&set, json!({})).await.count_shown,
-        "2 demandes \u{E0} valider"
+        (still.count_shown.as_str(), still.waiting_shown.as_str()),
+        ("2 demandes \u{E0} valider", "2")
     );
     let changes = set.changes().await;
     assert_eq!(
@@ -413,6 +418,8 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
         )
     );
     assert_eq!(json_of(&changes[0])["said"], "request");
+    // CPT-16.4: the refusal answers the write of its line, which the screen focuses.
+    assert_eq!(changes[0].write, written.write);
     // The one refused is said by its refusal; the two still waiting show only under `À valider`,
     // their askings no line of the day.
     let requests: Vec<String> = changes
@@ -496,6 +503,10 @@ async fn only_the_person_decides() {
 
     assert_eq!(json_of(&by_the_assistant)["kind"], "not_a_person");
     assert_eq!(
+        json_of(&by_the_assistant)["data"]["said"],
+        "Seule une personne valide ou refuse une demande."
+    );
+    assert_eq!(
         listed(&set, json!({})).await.count_shown,
         "1 demande \u{E0} valider"
     );
@@ -521,15 +532,153 @@ async fn an_operation_refused_at_the_acceptance_writes_nothing_and_leaves_the_re
         .expect("the copy nested");
     let entries = set.database.recorded().await.len();
 
-    let refusal = accepted(&set, &request).await.expect_err("refused");
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
 
-    assert_eq!(json_of(&refusal)["kind"], "recipe_in_use");
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "recipe_in_use");
+    let uses = refusal["data"]["refused"]["data"]["usesShown"]
+        .as_str()
+        .expect("the recipes");
+    assert!(uses.contains("Tarte essai exemple"));
+    assert_eq!(
+        refusal["data"]["said"],
+        format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est utilis\u{E9}e dans {uses}. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+        )
+    );
     assert_eq!(set.database.recorded().await.len(), entries);
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
     let still = listed(&set, json!({})).await;
     assert_eq!(
         (still.requests[0].id.as_str(), still.count_shown.as_str()),
         (request.as_str(), "1 demande \u{E0} valider")
+    );
+}
+
+/// CPT-16.4: a recipe sold since it was asked refuses the acceptance of its deletion, said in
+/// French with the channels that sell it, the refusal of its command kept beside; nothing is
+/// written and the request still waits.
+#[tokio::test]
+async fn a_recipe_sold_since_the_asking_refuses_the_acceptance_said_in_french() {
+    let set = UndoOnSqlite::new().await;
+    // A recipe in pieces, which a channel sells, made for the test and sold after it was asked.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let request = asked(&set, deletion_of("recipe", &tartlets))
+        .await
+        .expect("asked");
+    let sale = json!({
+        "product": { "kind": "recipe", "id": tartlets },
+        "price": "4,50",
+        "vatRate": "",
+        "packaging": [],
+    });
+    sell_product_inner(
+        &set.venue.ports().await,
+        channel_id::COMMANDE,
+        arguments(sale),
+    )
+    .await
+    .expect("the recipe sold");
+    let inspector = json_of(
+        read(&set, &request)
+            .await
+            .not_accepted
+            .expect("not accepted"),
+    );
+    let entries = set.database.recorded().await.len();
+
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
+
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "recipe_sold");
+    // The inspector says the same sentence before the person answers.
+    assert_eq!(inspector["refused"]["kind"], "recipe_sold");
+    assert_eq!(inspector["said"], refusal["data"]["said"]);
+    let channels = refusal["data"]["refused"]["data"]["channelsShown"]
+        .as_str()
+        .expect("the channels");
+    assert_eq!(
+        refusal["data"]["said"],
+        format!(
+            "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est vendue sur {channels}. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+        )
+    );
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "1 demande \u{E0} valider"
+    );
+}
+
+/// CPT-16.4: an operation that refuses on what its arguments name, a sale no longer there, is
+/// refused as the operation's (`operation_refused`), its `invalid_input` kept beside, and not as
+/// an answer that was not sent; the inspector says it before the person answers.
+#[tokio::test]
+async fn a_sale_no_longer_there_refuses_the_acceptance_as_its_operation() {
+    let set = UndoOnSqlite::new().await;
+    // A recipe made for the test and sold, whose sale is asked off, then gone from the database
+    // with no entry, as no write of the journal says it.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let sale = json!({
+        "product": { "kind": "recipe", "id": tartlets },
+        "price": "4,50",
+        "vatRate": "",
+        "packaging": [],
+    });
+    let sold = sell_product_inner(
+        &set.venue.ports().await,
+        channel_id::COMMANDE,
+        arguments(sale),
+    )
+    .await
+    .expect("the recipe sold");
+    let request = asked(&set, deletion_of("sale", &sold.id))
+        .await
+        .expect("asked");
+    sqlx::query("DELETE FROM sale WHERE id = ?")
+        .bind(&sold.id)
+        .execute(set.database.pool())
+        .await
+        .expect("the sale gone");
+    let inspector = json_of(
+        read(&set, &request)
+            .await
+            .not_accepted
+            .expect("not accepted"),
+    );
+    let entries = set.database.recorded().await.len();
+
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
+
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "invalid_input");
+    assert_eq!(refusal["data"]["refused"]["data"]["field"], "id");
+    assert_eq!(inspector["refused"], refusal["data"]["refused"]);
+    // The inspector says what the acceptance would do, the row what it did.
+    assert_eq!(
+        inspector["said"],
+        "Son op\u{E9}ration serait refus\u{E9}e maintenant. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+    );
+    assert_eq!(
+        refusal["data"]["said"],
+        "Son op\u{E9}ration est refus\u{E9}e maintenant. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+    );
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "1 demande \u{E0} valider"
     );
 }
 

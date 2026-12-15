@@ -1537,17 +1537,32 @@ export const catalog = {
   },
   activity: {
     title: "Activité",
+    // The subtitle when no request waits: changes listed, or none (CPT-16.4); with requests
+    // waiting, their count as the core writes it.
     subtitle: "Ce qui a changé, du plus récent au plus ancien",
-    chips: "Auteur",
-    all: "Tout",
-    none: "Rien n'a encore changé",
     noneSubtitle: "Aucune modification",
+    who: "Qui",
+    all: "Tout",
+    search: "Chercher",
+    noMatch: "Aucune modification ne correspond.",
+    none: "Rien n'a encore changé",
     noneExplanation:
       "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
     loadFailed: "L'activité n'a pas pu être chargée.",
     more: "Voir les modifications plus anciennes",
     loadingMore: "Chargement en cours…",
     moreFailed: "Les modifications suivantes n'ont pas pu être chargées. Réessaie.",
+    // The requests of an assistant to validate, on top of the journal (CPT-16.4): every word of a
+    // request and its count are the core's.
+    requests: {
+      title: "À valider",
+      refuse: "Refuser",
+      accept: "Valider",
+      refusing: "Refus en cours…",
+      accepting: "Validation en cours…",
+      notSent: "La réponse n'a pas pu être envoyée. Réessaie.",
+      loadFailed: "Les demandes à valider n'ont pas pu être chargées.",
+    },
     // What an actor is, said by its badge on the line of a change.
     actorKind: {
       person: "Poste",

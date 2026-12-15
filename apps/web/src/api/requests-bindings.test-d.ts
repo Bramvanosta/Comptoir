@@ -5,9 +5,11 @@ import type {
   ErrorDto,
   JournalActor,
   JournalSaid,
+  OperationNotAccepted,
   PriceOfTheListReason,
   PriceOfTheListRefused,
   RequestAsks,
+  RequestDecisionWritten,
   RequestFigure,
   RequestLine,
   RequestNotAccepted,
@@ -61,12 +63,13 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<ShownRequest["detailShown"]>().toEqualTypeOf<string>();
   });
 
-  it("CPT-16.11 AC5: a request is accepted or refused by its identifier, nothing answered", () => {
+  it("CPT-16.11 AC5 and CPT-16.4: a request is accepted or refused by its identifier, the write of the decision answered", () => {
     expectTypeOf<Parameters<typeof commands.acceptRequest>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Answer<typeof commands.acceptRequest>>().toEqualTypeOf<null>();
+    expectTypeOf<Answer<typeof commands.acceptRequest>>().toEqualTypeOf<RequestDecisionWritten>();
     expectTypeOf<Failure<typeof commands.acceptRequest>>().toEqualTypeOf<ErrorDto>();
     expectTypeOf<Parameters<typeof commands.refuseRequest>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Answer<typeof commands.refuseRequest>>().toEqualTypeOf<null>();
+    expectTypeOf<Answer<typeof commands.refuseRequest>>().toEqualTypeOf<RequestDecisionWritten>();
+    expectTypeOf<RequestDecisionWritten["write"]>().toEqualTypeOf<string>();
   });
 
   it("CPT-16.11 AC5: each refusal is a member of the typed error, said by the core", () => {
@@ -76,14 +79,14 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<RequestNotDecided["said"]>().toEqualTypeOf<string>();
     expectTypeOf<DataOf<"price_of_the_list_refused">>().toEqualTypeOf<PriceOfTheListRefused>();
     expectTypeOf<PriceOfTheListRefused["reason"]>().toEqualTypeOf<PriceOfTheListReason>();
-    expectTypeOf<Extract<ErrorDto, { kind: "not_an_assistant" }>>().toEqualTypeOf<{
-      kind: "not_an_assistant";
-      message: string;
-    }>();
-    expectTypeOf<Extract<ErrorDto, { kind: "not_a_person" }>>().toEqualTypeOf<{
-      kind: "not_a_person";
-      message: string;
-    }>();
+    expectTypeOf<DataOf<"not_an_assistant">>().toEqualTypeOf<RequestNotDecided>();
+    expectTypeOf<DataOf<"not_a_person">>().toEqualTypeOf<RequestNotDecided>();
+  });
+
+  it("CPT-16.4: an operation refused at the acceptance is said by the core, its refusal beside", () => {
+    expectTypeOf<DataOf<"operation_refused">>().toEqualTypeOf<OperationNotAccepted>();
+    expectTypeOf<OperationNotAccepted["said"]>().toEqualTypeOf<string>();
+    expectTypeOf<OperationNotAccepted["refused"]>().toEqualTypeOf<ErrorDto>();
   });
 
   it("CPT-16.11 AC1: the sidebar counts the requests waiting, the journal says a request", () => {

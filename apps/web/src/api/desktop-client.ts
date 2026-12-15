@@ -79,6 +79,8 @@ import {
   type RecipeTiles,
   type RecipeTilesFilter,
   type RecipeUses,
+  type RequestDecisionWritten,
+  type RequestQuery,
   type SaleCreation,
   type ScreenAction,
   type SearchResults,
@@ -102,6 +104,7 @@ import {
   type ShownPurchasePrices,
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
+  type ShownRequests,
   type ShownSale,
   type ShownSupplierReport,
   type ShownSuppliers,
@@ -249,6 +252,7 @@ const KINDS_OF_THE_CORE = {
   unknown_request: "unknown_request",
   no_longer_waiting: "no_longer_waiting",
   changed_since: "changed_since",
+  operation_refused: "operation_refused",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -369,6 +373,21 @@ export const desktopApi = {
     answered(() => commands.listChanges(query)),
   /** Every actor of the change journal once, the latest to act first. */
   listActors: (): Promise<JournalActors> => answered(() => commands.listActors()),
+  /**
+   * The requests of the states the query asks, the waiting ones when it asks none, the latest
+   * asked first, each as its line says it, and the count of those waiting, written by the core.
+   */
+  listRequests: (query: RequestQuery): Promise<ShownRequests> =>
+    answered(() => commands.listRequests(query)),
+  /**
+   * Accepts a waiting request: its operation and the request accepted, in one write, which it
+   * answers.
+   */
+  acceptRequest: (id: string): Promise<RequestDecisionWritten> =>
+    answered(() => commands.acceptRequest(id)),
+  /** Refuses a waiting request: nothing changes but its state; answers the write of the refusal. */
+  refuseRequest: (id: string): Promise<RequestDecisionWritten> =>
+    answered(() => commands.refuseRequest(id)),
   /** The settings of the assistant: whether a photo may be read, and the ending of the key kept. */
   readAssistantSettings: (): Promise<AssistantSettings> =>
     answered(() => commands.readAssistantSettings()),
