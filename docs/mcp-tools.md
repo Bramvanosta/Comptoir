@@ -73,7 +73,7 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**83 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**89 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
 the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
@@ -82,7 +82,9 @@ call in `src-tauri/src/shells/mcp/in_one_call.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
 settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
-`src-tauri/src/shells/mcp/profitability_writes.rs`, what they take and answer in
+`src-tauri/src/shells/mcp/profitability_writes.rs`, the reading tools of the supplier report in
+`src-tauri/src/shells/mcp/supplier_report.rs`, those of the journal and the requests in
+`src-tauri/src/shells/mcp/activity.rs`, what they take and answer in
 `src-tauri/src/shells/mcp/answers.rs`.
 
 - **Numbers.** An amount, a quantity, the loss of an ingredient, a rate in percent, a power in
@@ -104,6 +106,23 @@ settings, its channels, the full cost and the margins) in
   margins are read with labour or without it (`labour`: `included`, left out of the call, or
   `left_out`), as the switch of Réglages, Général, says it in the application; the preference of the station is
   not read.
+- **The figures of M3.** The reading tools of the supplier report (CPT-16.5) call the operations
+  of its screens (CPT-15.8, CPT-15.9) in their `*_with_exact_inner` form and answer what the
+  screen shows, every figure and sentence written by the core, with `exact` beside as the figures
+  of M2: the amounts of each pack and the unit prices in euros, the differences and the changes in
+  percent, the costs per unit of the recipes before and after and their rate, each offer, price
+  and recipe by its identifier, every figure computed once by the operation. The recipes under
+  their target are counted on the channel asked (`channelId`), the first created when it is left
+  out, as the operation picks it, a channel none has refused `unknown_channel` on `channelId` as
+  the tools of M2 refuse it, and with labour or without it (`labour`) as the figures of M2; the
+  channel and the labour the station keeps are not read.
+- **The journal and the requests.** `list_changes` answers `list_changes_inner`, the page the
+  journal's own reading gives, so its mark is the journal's (`next`, a recording number), not a
+  count of objects. `list_requests` answers `list_requests_of_a_page_inner`: the requests of the
+  states asked, every state when none is, where the window asks the waiting ones; each line as
+  `list_requests_inner` says it, with `decided`, who decided it and when, read from the latest entry
+  of the request in the journal (`ChangeJournalReading::latest_entries_of_the_objects`, one read for
+  the page).
 - **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
   today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
   `currentPrice` beside its `date`, on each purchase price of `list_purchase_prices_of_offer` and
@@ -178,6 +197,12 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `list_channels` | Channels | `list_channels_with_exact_inner`, by page: `{"channels", "countShown", "next"}`, each channel with its default VAT rate, its flat amount per piece and its target margin rate, and its `exact` beside it. |
 | `read_products_of_channel` | Products of a channel and their margins | `read_products_sold_on_channel_with_exact_inner` of `channelId`, with `labour`: what the channel sells, those to look at first, each with its margin on one piece, its rate, its state and the note of its minimum price, and its `exact` beside it, `minimumPrice` among them. |
 | `read_full_cost` | Full cost and margins of a recipe | `read_full_cost_with_exact_inner` and `read_margins_of_product_with_exact_inner` of one recipe (`id`), with `labour`: `{"fullCost", "channels"}`, its full cost broken down into its four parts with what it misses, and every channel with its target and the margin of one piece there, `null` where it is not sold. |
+| `read_supplier_report` | Supplier report | `read_supplier_report_inner` since a day (`since`, the report's default when left out), its articles kept by `search`, on `channelId` with `labour`: the report as its screen shows it, what is bought from each supplier, the articles cheaper elsewhere and the prices changed with the recipes they reach. |
+| `read_purchases_of_supplier` | Purchases of a supplier | `read_purchases_of_supplier_inner` of `supplierId` since a day (`since`): its offers with their prices and changes, and the curve of each offer whose price moved, or what is said when none did. |
+| `compare_offers_of_article` | Offers of an article compared | `compare_offers_of_article_inner` of `articleId`, the offer selected `offerId` (the cheapest other one when left out), on `channelId` with `labour`: the offers of its variant compared with the preferred one, and what retaining the one selected would change (`ifChosen`). |
+| `read_last_price_change_of_article` | Last price change of an article | `read_last_price_change_of_article_inner` of `articleId`, with `labour`: `{"priceChange"}`, what the last change of the price of its preferred offer did to its recipes and their margins, `null` when there is none to tell. |
+| `list_changes` | Change journal | `list_changes_inner`, by page (`after`), of one actor when `actor` gives its key: `{"today", "yesterday", "changes", "next"}`, one change per write, the latest first, each with its actor, its time, its object, its fields before and after, every entry of its write, `undoes` and `undoneBy`. |
+| `list_requests` | Requests to validate | `list_requests_of_a_page_inner` of `states` (`waiting`, `accepted`, `refused`; every state when left out), by page (`after`): `{"requests", "countShown", "next"}`, each request as Activité lists it with `decided` (the person at a station as `actor`, `day`, `time`, `decidedAt`), `null` while it waits. |
 
 ### Write
 

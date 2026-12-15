@@ -22,6 +22,24 @@
 - `list_purchase_prices_of_offer`: the price history of one offer.
 - `list_suppliers`: the suppliers.
 
+## The supplier report
+
+What the application's supplier report shows, each figure and sentence as it writes them, since a
+day (`since`, the first day of the month two months before today's when left out):
+
+- `read_supplier_report`: what is bought from each supplier, the articles cheaper at another
+  supplier, and the prices changed since the day with the recipes they reach and those under their
+  target on a channel. To answer which prices rose, start there.
+- `read_purchases_of_supplier`: what is bought from one supplier, and the prices of each offer
+  since the day, with their changes.
+- `compare_offers_of_article`: the offers of an article compared with its preferred one, and what
+  retaining another would change to the recipes. `choose_preferred_offer` retains it.
+- `read_last_price_change_of_article`: what the last change of the price of an article did to the
+  costs and the margins of its recipes.
+
+Each answers `exact` beside, the amounts in euros and the changes in percent as exact numbers, each
+offer and each recipe by its identifier. A `channelId` none has is refused.
+
 ## Writing
 
 - `create_article`, `change_article`.

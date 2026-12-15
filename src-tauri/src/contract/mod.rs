@@ -86,9 +86,12 @@ pub use costs::{
 pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason, WriteNotUndone};
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exact::{
-    ExactAppliance, ExactAppliances, ExactChannel, ExactChannelOfAProduct, ExactDatedAmount,
-    ExactFixedCharge, ExactFixedChargeAmount, ExactFixedCharges, ExactFullCost, ExactFullCostPart,
-    ExactKwhPrice, ExactMargin, ExactProductionHours, ExactWorkSettings, ExactWorkshopHourlyCost,
+    ExactAppliance, ExactAppliances, ExactChangedPrice, ExactChannel, ExactChannelOfAProduct,
+    ExactCheaperElsewhere, ExactComparedOffer, ExactCurvePrice, ExactDatedAmount, ExactFixedCharge,
+    ExactFixedChargeAmount, ExactFixedCharges, ExactFullCost, ExactFullCostPart, ExactIfChosen,
+    ExactKwhPrice, ExactMargin, ExactOfferBought, ExactOfferComparison, ExactPriceChange,
+    ExactPriceCurve, ExactProductionHours, ExactPurchasesOfSupplier, ExactRecipeCostChanged,
+    ExactSupplierReport, ExactWorkSettings, ExactWorkshopHourlyCost,
     ProductsSoldOnChannelWithExact, WithExact,
 };
 pub use exports::LastExportShown;
@@ -153,9 +156,10 @@ pub use recipes::{
     StepTotals, Steps, UsesAsAComponent,
 };
 pub use requests::{
-    AskedPriceTyped, PriceOfTheListReason, PriceOfTheListRefused, RequestAsked, RequestAsks,
-    RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided, RequestQuery,
-    RequestSection, RequestStateShown, ShownRequest, ShownRequestToDecide, ShownRequests,
+    AskedPriceTyped, PageOfRequests, PriceOfTheListReason, PriceOfTheListRefused, RequestAsked,
+    RequestAsks, RequestDecided, RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided,
+    RequestPageAsked, RequestQuery, RequestSection, RequestStateShown, RequestWithItsDecision,
+    ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};

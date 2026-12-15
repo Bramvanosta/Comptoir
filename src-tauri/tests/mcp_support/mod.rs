@@ -111,6 +111,16 @@ pub const DELETION_TOOLS: [&str; 17] = [
 /// The tools that write many objects in one call, each as one request to validate (CPT-16.12).
 pub const IN_ONE_CALL_TOOLS: [&str; 2] = ["add_supplier_prices", "create_whole_recipe"];
 
+/// The reading tools of M3, each with the topic of the guide that names it (CPT-16.5).
+pub const M3_READING_TOOLS: [(&str, &str); 6] = [
+    ("list_changes", "conventions"),
+    ("list_requests", "conventions"),
+    ("read_supplier_report", "purchasing"),
+    ("read_purchases_of_supplier", "purchasing"),
+    ("compare_offers_of_article", "purchasing"),
+    ("read_last_price_change_of_article", "purchasing"),
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

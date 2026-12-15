@@ -109,6 +109,47 @@ pub struct ShownRequest {
     pub asked_at: String,
 }
 
+/// Which requests a page of them asks (CPT-16.5), as a tool of the connector reads them: those of
+/// the states given, the waiting ones when it gives none, as the window asks them; how many come
+/// before the page, and how many it holds at most.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequestPageAsked {
+    pub states: Vec<RequestStateShown>,
+    pub skipped: usize,
+    pub count: usize,
+}
+
+/// A page of the requests (CPT-16.5): each as its line says it with its decision, the count of the
+/// requests waiting written as the toolbar says it, and how many requests the states asked hold
+/// across every page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageOfRequests {
+    pub count_shown: String,
+    pub requests: Vec<RequestWithItsDecision>,
+    pub total: usize,
+}
+
+/// A request as its line says it, and who decided it and when, `null` while it waits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestWithItsDecision {
+    #[serde(flatten)]
+    pub request: ShownRequest,
+    pub decided: Option<RequestDecided>,
+}
+
+/// Who decided a request, a person at a station, its day and its time at the station (`15:42`) and
+/// its instant, in UTC.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestDecided {
+    pub actor: JournalActor,
+    pub day: String,
+    pub time: String,
+    pub decided_at: String,
+}
+
 /// Why a request is not accepted or refused, as the screen says it, written by the core: `Cette
 /// demande a déjà été validée ou refusée.`, `Pâte sucrée (copie) a changé depuis, à 15:42. La
 /// demande ne peut plus qu'être refusée.`

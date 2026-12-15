@@ -231,6 +231,18 @@ const UNDOS_OF: &str = concat!(
     "SELECT write_id, undoes_write_id FROM undo"
 );
 
+/// The latest entry of each object of a kind (`?1`) among the identifiers of a JSON list (`?2`):
+/// for each, its recording number read on the index of the entries by object, then its row by it.
+const LATEST_OF_THE_OBJECTS: &str = concat!(
+    "SELECT entry.recording_number, entry.id, entry.happened_at, entry.station_id, ",
+    "entry.actor_kind, entry.actor_name, entry.object_kind, entry.object_id, entry.action, ",
+    "entry.fields, entry.source, entry.write_id, entry.undoes_write_id ",
+    "FROM json_each(?2) AS asked JOIN change_entry AS entry ON entry.recording_number = (",
+    "SELECT latest.recording_number FROM change_entry AS latest ",
+    "WHERE latest.object_kind = ?1 AND latest.object_id = asked.value ",
+    "ORDER BY latest.recording_number DESC LIMIT 1)"
+);
+
 /// Every entry of the journal, in the order of its recording, for the database of a test.
 #[cfg(feature = "test-support")]
 pub(crate) const ALL_ENTRIES: &str = concat!(
@@ -538,6 +550,23 @@ impl ChangeJournalReading for SqliteReadUnit {
             .collect()
     }
 
+    async fn latest_entries_of_the_objects(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+    ) -> Result<Vec<RecordedEntry>, sqlx::Error> {
+        if object_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = serde_json::to_string(object_ids).expect("identifiers are written as JSON");
+        let rows: Vec<EntryRow> = sqlx::query_as(LATEST_OF_THE_OBJECTS)
+            .bind(object_kind)
+            .bind(ids)
+            .fetch_all(self.pool())
+            .await?;
+        rows.into_iter().map(recorded_of).collect()
+    }
+
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, sqlx::Error> {
         let rows: Vec<(String, Option<String>, Option<String>, i64)> =
             sqlx::query_as(ENTRY_ACTORS).fetch_all(self.pool()).await?;
@@ -556,7 +585,7 @@ impl ChangeJournalReading for SqliteReadUnit {
 
 #[cfg(test)]
 mod tests {
-    use super::{LATEST_WRITES, NAMING_VALUES, VALUES_AT};
+    use super::{LATEST_OF_THE_OBJECTS, LATEST_WRITES, NAMING_VALUES, VALUES_AT};
     use crate::Database;
 
     /// The statements leave out the askings by the kind the journal knows as asked, written in
@@ -681,6 +710,34 @@ mod tests {
                 "SEARCH entry USING INDEX change_entry_by_object (object_kind=? AND object_id=? AND recording_number<?)",
                 "SCAN told VIRTUAL TABLE INDEX 1:",
                 "USE TEMP B-TREE FOR ORDER BY",
+            ]
+        );
+    }
+
+    /// The latest entry of each object asked is found on the index of the entries by object,
+    /// then read by its recording number: never by a scan of the journal (CPT-16.5).
+    #[tokio::test]
+    async fn the_latest_entries_of_objects_are_read_on_the_index_of_the_entries_by_object() {
+        let folder = tempfile::TempDir::with_prefix("comptoir-test-").expect("a folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {LATEST_OF_THE_OBJECTS}"
+        )))
+        .bind("request")
+        .bind("[]")
+        .fetch_all(database.pool())
+        .await
+        .expect("the plan");
+
+        let details: Vec<String> = plan.into_iter().map(|(_, _, _, detail)| detail).collect();
+        assert_eq!(
+            details,
+            [
+                "SCAN asked VIRTUAL TABLE INDEX 1:",
+                "SEARCH entry USING INTEGER PRIMARY KEY (rowid=?)",
+                "CORRELATED SCALAR SUBQUERY 1",
+                "SEARCH latest USING COVERING INDEX change_entry_by_object (object_kind=? AND object_id=?)",
             ]
         );
     }

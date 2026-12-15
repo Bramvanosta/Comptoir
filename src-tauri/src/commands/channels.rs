@@ -12,10 +12,10 @@ use comptoir_kernel::{
     shown_count, shown_quantity_value,
 };
 use comptoir_profitability::{
-    ChangeChannelRequest, Channel, ChannelId, ChannelOutcome, ChannelPorts, ChannelWithIdsPorts,
-    CreateChannelRequest, DeleteChannelOutcome, DeleteChannelPorts, DeleteChannelRequest, Product,
-    ProductsToSell, change_channel, create_channel, delete_channel, read_channels,
-    unknown_channel_message,
+    ChangeChannelRequest, Channel, ChannelId, ChannelOutcome, ChannelPorts, ChannelReading,
+    ChannelWithIdsPorts, CreateChannelRequest, DeleteChannelOutcome, DeleteChannelPorts,
+    DeleteChannelRequest, Product, ProductsToSell, change_channel, create_channel, delete_channel,
+    read_channels, unknown_channel_message,
 };
 use uuid::Uuid;
 
@@ -308,6 +308,26 @@ pub(super) fn rate_refused(field: &str, typed: Option<&Ratio>, message: &str) ->
         TypedRefusal::NotBelowAHundred
     };
     ErrorDto::refused_as_typed(field, reason, message)
+}
+
+/// A channel a call asks a reading by (`channelId`), refused on that field when none has it
+/// (CPT-16.5): where the station falls back on the first channel, a call that names one is told it
+/// is unknown. Nothing is read when none is asked.
+pub async fn channel_asked_inner<C>(channels: &C, channel_id: Option<Uuid>) -> Result<(), ErrorDto>
+where
+    C: ChannelReading,
+    C::Error: Display,
+{
+    let Some(channel_id) = channel_id else {
+        return Ok(());
+    };
+    let channels = read_channels(channels).await.map_err(ErrorDto::database)?;
+    let id = ChannelId::from(channel_id);
+    if channels.iter().any(|channel| channel.id() == id) {
+        Ok(())
+    } else {
+        Err(unknown_channel("channelId", &unknown_channel_message(id)))
+    }
 }
 
 /// The refusal of a channel none has, on the field it was given by.

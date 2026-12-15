@@ -992,6 +992,62 @@ pub async fn leaves_the_askings_out_of_the_writes_and_of_the_actors<H: JournalRe
     );
 }
 
+/// CPT-16.5: "gives the latest entry of each object of the kind asked, whatever the other
+/// objects and kinds hold after it, and none for an object without an entry".
+pub async fn gives_the_latest_entry_of_each_object_asked_of_its_kind_alone<
+    H: JournalReadingHarness,
+>() {
+    let object = |last: u128| entry_id(last + 0x100).to_string();
+    let of = |last: u128, kind: &str, of_object: u128| {
+        a_change_entry()
+            .with_id(entry_id(last))
+            .of_object(kind, &object(of_object))
+            .in_write(WriteId::new(entry_id(last)))
+            .build()
+    };
+    let decided = a_change_entry()
+        .with_id(entry_id(0x6a3))
+        .on(other_station())
+        .of_object(ASKED_OBJECT_KIND, &object(0x6a1))
+        .changing([FieldChange::changed(
+            "state",
+            json!("waiting"),
+            json!("refused"),
+        )])
+        .in_write(WriteId::new(entry_id(0x6a3)))
+        .build();
+    // Two requests asked (0x6a1, 0x6a2), the first refused on another station (0x6a3), then an
+    // object of another kind under the identifier of the first (0x6a4).
+    let harness = H::holding(vec![
+        of(0x6a1, ASKED_OBJECT_KIND, 0x6a1),
+        of(0x6a2, ASKED_OBJECT_KIND, 0x6a2),
+        decided.clone(),
+        of(0x6a4, "recipe", 0x6a1),
+    ])
+    .await;
+
+    let mut read = harness
+        .reading()
+        .latest_entries_of_the_objects(
+            ASKED_OBJECT_KIND,
+            &[object(0x6a1), object(0x6a2), object(0x6a9)],
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+    read.sort_by_key(|recorded| recorded.recording_number);
+    let none = harness
+        .reading()
+        .latest_entries_of_the_objects(ASKED_OBJECT_KIND, &[])
+        .await
+        .unwrap_or_else(|e| panic!("the latest entries: {e}"));
+
+    assert_eq!(
+        entries_of(read),
+        [of(0x6a2, ASKED_OBJECT_KIND, 0x6a2), decided]
+    );
+    assert_eq!(none, []);
+}
+
 /// The tests of the cases of the contract, for a harness, in one of two forms: `async` tests under
 /// an attribute that runs them (`#[tokio::test] async`), or tests that run each case with a
 /// function (`#[test] with at_once`).
@@ -1038,6 +1094,7 @@ macro_rules! journal_reading_contract {
             gives_each_entry_as_it_was_recorded_every_actor_action_and_value,
             gives_the_undos_of_the_writes_asked_and_of_their_undos_at_any_depth,
             leaves_the_askings_out_of_the_writes_and_of_the_actors,
+            gives_the_latest_entry_of_each_object_asked_of_its_kind_alone,
         );
     };
 }

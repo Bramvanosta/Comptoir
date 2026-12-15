@@ -210,6 +210,16 @@ impl ChangeJournalReading for Opened {
         self.unit.undos_of(writes).await
     }
 
+    async fn latest_entries_of_the_objects(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        self.unit
+            .latest_entries_of_the_objects(object_kind, object_ids)
+            .await
+    }
+
     async fn entry_actors(&self) -> Result<Vec<ActorWithItsWrites>, InMemoryFailure> {
         self.reads.borrow_mut().actors += 1;
         self.unit.entry_actors().await

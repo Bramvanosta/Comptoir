@@ -124,4 +124,13 @@ pub trait ChangeJournalReading {
     /// Every actor of the journal once, with the number of its writes, the one whose latest entry
     /// was recorded last first: what the journal can be filtered by.
     fn entry_actors(&self) -> impl Future<Output = Result<Vec<ActorWithItsWrites>, Self::Error>>;
+
+    /// The latest entry of each object of a kind among these identifiers, each with its recording
+    /// number, in one read whatever their number, in no order that is promised; none for an
+    /// object the journal holds no entry of: who decided a request, and when (CPT-16.5).
+    fn latest_entries_of_the_objects(
+        &self,
+        object_kind: &str,
+        object_ids: &[String],
+    ) -> impl Future<Output = Result<Vec<RecordedEntry>, Self::Error>>;
 }

@@ -1578,6 +1578,57 @@
     },
     {
       "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Offers of an article compared"
+      },
+      "description": "The offers of one article (`articleId`) compared with its preferred one, today at the venue, as the application shows them: those of the variant of the offer selected (`offerId`, the cheapest other offer when left out), the preferred one first, each with its supplier, its pack, what the article costs per unit from it since its day and its difference with the preferred one (`offers`); and, for an offer selected that is not the preferred one, what retaining it would change (`ifChosen`): the recipes whose cost per unit changes, their rate on the channel asked (`channelId`), with labour or without it (`labour`), and the sentence of the application. Every figure and sentence is written as the application shows it, and `exact` gives each offer by `offerId` in the same order (`offers`: the amount of its pack and the unit price it gives, its difference per unit with the preferred one in euros and in percent) and each recipe of `ifChosen` by `recipeId` (its cost per unit before and after, in euros, and its rate on the channel, in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A channel none has is refused (`unknown_channel` on `channelId`), then an unknown article (`unknown_article`), then an offer that is not one of its offers (`unknown_offer`). `choose_preferred_offer` retains an offer. Read only.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "channelId": {
+            "description": "The identifier of the channel the rates of the recipes are read on, as `list_channels` gives it; left out, the first channel created. A channel none has is refused.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          },
+          "offerId": {
+            "description": "The identifier of the offer of the article selected, compared with its preferred one; left out, the cheapest offer that is not the preferred one.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "articleId"
+        ],
+        "type": "object"
+      },
+      "name": "compare_offers_of_article",
+      "title": "Offers of an article compared"
+    },
+    {
+      "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
@@ -2778,6 +2829,39 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Change journal"
+      },
+      "description": "The changes kept in the change journal, one per write, the latest first, fifty a page, of one actor when `actor` gives its key, as Activité lists them; `today` and `yesterday` are the days at the station. Each change with its write (`write`), its instant (`happenedAt`, in UTC) and its day and time at the station, its actor (`actor`: `kind` `person`, `assistant` or `system`, its `key`, its `nameShown`), its action (`created`, `changed`, `deleted`), its object with the names it had then (`object`), its fields with their values before and after (`fields`), every entry of its write (`entries`), the write it undoes when it is an undo (`undoes`), and the write that undid it, `null` for a write that stands (`undoneBy`). A request asked waits in `list_requests` and is not a change; its decision is. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "The key of an actor, as a change gives it in `actor.key`, for its changes alone. Left out, or null, for the changes of every actor.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "description": "The mark of the next page, as the previous page gave it in `next`. Left out, or null, for the first page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_changes",
+      "title": "Change journal"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Channels"
       },
       "description": "The channels the venue sells on, in the order they were created, fifty a page, each with its name, its default VAT rate, its flat amount per piece and its target margin rate, each `null` until typed; `countShown` says how many there are. Every figure is written as the application shows it (`10 %`, `0,15 €`), and `exact` gives it as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. `read_products_of_channel` reads what a channel sells. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
@@ -2857,6 +2941,53 @@
       },
       "name": "list_recipes",
       "title": "Recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Requests to validate"
+      },
+      "description": "The requests the assistants asked (a deletion, a removal, a merge of two articles, a recipe written whole, the prices of a supplier), of the states asked (`states`: `waiting`, `accepted`, `refused`; every state when left out), the latest asked first, fifty a page, each as Activité lists it: its `id`, its `state`, what it `asks` (`deletion`, `supplierPrices`, `wholeRecipe`, `merge`), the assistant that asked it (`actor`), the sentences of its line (`verbShown`, `objectShown`, `detailShown`), its time at the station and its instant (`time`, `askedAt`); and who decided it and when (`decided`: the person at a station as `actor`, `day` and `time` at the station, `decidedAt` in UTC), `null` while it waits. `countShown` says how many wait, as the application says it. A request accepted is applied; one refused wrote nothing. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
+      "inputSchema": {
+        "$defs": {
+          "RequestStateInput": {
+            "description": "A state of a request.",
+            "enum": [
+              "waiting",
+              "accepted",
+              "refused"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The mark of the next page, as the previous page gave it in `next`. Left out, or null, for the first page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "states": {
+            "description": "The states of the requests listed: `waiting`, `accepted`, `refused`. Left out, null or empty, every state.",
+            "items": {
+              "$ref": "#/$defs/RequestStateInput"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_requests",
+      "title": "Requests to validate"
     },
     {
       "annotations": {
@@ -3208,6 +3339,47 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Last price change of an article"
+      },
+      "description": "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, with labour or without it (`labour`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          }
+        },
+        "required": [
+          "articleId"
+        ],
+        "type": "object"
+      },
+      "name": "read_last_price_change_of_article",
+      "title": "Last price change of an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Products of a channel and their margins"
       },
       "description": "What a channel sells (`channelId`), today at the venue, with labour or without it (`labour`): those to look at first (under the target of the channel, their cost incomplete, or without a VAT rate, `isToLookAt`), then the others, each product with its name, its packaging, and its margin on one piece (`margin`): its price including tax, its VAT rate, its price excluding tax, its cost before the channel, its packaging, the flat amount of the channel, its full cost on the channel, its margin and its rate (`au plus` when the cost is incomplete), its `state` (`reached`, `under`, `incomplete`, `no_target`, `no_vat_rate`), the note of its minimum price and what its cost misses. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, with the minimum price including tax that reaches the target (`minimumPrice`). Read only.",
@@ -3249,6 +3421,37 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Purchases of a supplier"
+      },
+      "description": "What is bought from one supplier (`supplierId`) since a day (`since`), today at the venue, as the application shows it: its subtitle; each of its offers (`offers`) with its article, its pack, its price now and per unit, the day of that price, its change since the day and how many recipes reach its article; and the curve of each offer with more than one price since the day (`curves`, each price with its `day`, its `amount` and its change from the one before), or what is said when no price moved (`unchanged`). Every figure and sentence is written as the application shows it, and `exact` gives, by `offerId` in the same order, each offer (`offers`: the amount of its pack today and the unit price it gives, in euros, and its change since the day in percent) and each curve (`curves`: each price by its `id`, the amount of its pack and the figure drawn, in euros) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then an unknown supplier (`unknown_supplier`). Read only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "description": "The first day read, `2026-09-01` (an example) or as a person types it; left out, the first day of the month two months before today's, as the report opens it.",
+            "type": "string"
+          },
+          "supplierId": {
+            "description": "The identifier of the supplier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplierId"
+        ],
+        "type": "object"
+      },
+      "name": "read_purchases_of_supplier",
+      "title": "Purchases of a supplier"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "A recipe and its material cost"
       },
       "description": "One recipe (`recipe`): its yield, its category, its components in their order (`kind` `ingredient` with its article, its quantity, its note, its loss in percent, the offer of its article it is pinned on (`offerId`, null for the preferred one) and the variant it asks for (`variantId`, null for any), or `recipe` with the recipe it nests), its steps in their order with their times in minutes and their totals (`stepTotals`). And its material cost at today's unit prices (`cost`): one line per component, its cost or `outcome` `missing`, the `total` of the batch in euros excluding tax and `perUnit` for one unit of its yield; `missing` lists each article without a price or a conversion with its `reason` and every path of recipes that leads to it, and when it is not empty the total is an at least. Each line names its component by `componentId`, the `id` of a component of `recipe`. And each purchase price the cost is costed at (`prices`), in the order of the lines: the `componentId` of its line, its article, the nested recipes it is reached `through`, its `date` and `daysOld`, how many days before today that date is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a value under 0,005 reads 0,00 beside its exact ratio. Read only.",
@@ -3269,6 +3472,52 @@
       },
       "name": "read_recipe",
       "title": "A recipe and its material cost"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Supplier report"
+      },
+      "description": "The supplier report as the application shows it, today at the venue, since a day (`since`): the day read and the days it may start from (`since`, `choices`), its subtitle; what is bought from each supplier (`suppliers`: its offers preferred, its other offers, its prices changed and its latest price, each said); the articles cheaper at another supplier than at their preferred offer (`cheaperElsewhere`); and the prices changed since the day (`changedPrices`), each with its article, its supplier, its pack, its price now and before, its change, and the recipes that reach its article with those under their target on the channel asked (`channelId`), with labour or without it (`labour`). Every figure and sentence is written as the application shows it (`9,40 €`, `+3,3 %`), and `exact` gives, by `offerId` in the same order, each article cheaper elsewhere (`cheaperElsewhere`: the unit price of its preferred offer and of the cheapest, their difference, in euros, and that difference in percent) and each price changed (`changedPrices`: the amount of its pack now and before and the unit price each gives, in euros, and its change in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then a channel none has (`unknown_channel` on `channelId`). `read_purchases_of_supplier` reads one supplier, `compare_offers_of_article` one article. Read only.",
+      "inputSchema": {
+        "$defs": {
+          "LabourInput": {
+            "description": "Whether the figures count labour, as the labour switch of the application says it.",
+            "enum": [
+              "included",
+              "left_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "The identifier of the channel the recipes under their target are counted on, as `list_channels` gives it; left out, the first channel created. A channel none has is refused.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "labour": {
+            "$ref": "#/$defs/LabourInput",
+            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          },
+          "search": {
+            "description": "A text the name of an article holds, which keeps the articles cheaper elsewhere and the prices changed of those articles alone; left out, every article.",
+            "type": "string"
+          },
+          "since": {
+            "description": "The first day of the report, `2026-09-01` (an example) or as a person types it; left out, the first day of the month two months before today's, as the application opens it.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "read_supplier_report",
+      "title": "Supplier report"
     },
     {
       "annotations": {

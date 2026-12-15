@@ -11,8 +11,9 @@ of each recipe and its margin on each channel. `about` gives the version and thi
 Call `guide` with `topic` set to one of them:
 
 - `conventions`: the rules every tool follows (numbers, dates and ages, pages, identifiers,
-  refusals, the change journal). Read it before your first write.
-- `purchasing`: articles, suppliers, offers, variants and purchase prices.
+  refusals, the change journal), and how to read the journal and the requests. Read it before your
+  first write.
+- `purchasing`: articles, suppliers, offers, variants and purchase prices, and the supplier report.
 - `recipes`: recipes, categories, components, steps, and the material cost.
 - `profitability`: the venue and its settings, fixed charges, appliances, channels, selling prices,
   the full cost and the margins.
