@@ -80,6 +80,8 @@ export const Screen = {
   ProfitabilityVenue: { name: "profitability-venue", path: Path.Venue },
   ProfitabilityAppliances: { name: "profitability-appliances", path: Path.Appliances },
   ActivityList: { name: "activity-list", path: Path.Activity },
+  // Activité with the requests to validate (CPT-16.4), its screenshots named as the evidence.
+  Activity: { name: "activity", path: Path.Activity },
   // The window Réglages (CPT-25.28), each pane under its own name.
   SettingsGeneral: { name: "settings-general", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsData: { name: "settings-data", path: Path.Settings, window: SETTINGS_WINDOW },

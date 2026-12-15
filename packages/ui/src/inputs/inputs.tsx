@@ -3,6 +3,13 @@ import { Button, ButtonSize, ButtonVariant } from "../button/button.tsx";
 import { MinusIcon, PlusIcon, SearchIcon } from "../icons.tsx";
 import { Kbd } from "../marks/marks.tsx";
 
+/**
+ * How wide a search field is: 220 points, as most toolbars draw it, 232 as the toolbar of Recettes
+ * draws it in M2, or 160 beside a segmented control, as the toolbar of Activité draws it in M3.
+ */
+export const SearchFieldWidth = { Medium: "medium", Wide: "wide", Narrow: "narrow" } as const;
+export type SearchFieldWidth = (typeof SearchFieldWidth)[keyof typeof SearchFieldWidth];
+
 export type SearchFieldProps = {
   /** What is searched, its accessible name and its placeholder: "Chercher une recette". */
   readonly label: string;
@@ -13,8 +20,7 @@ export type SearchFieldProps = {
   readonly shortcut?: string;
   /** The field, for a screen that brings the focus to it, as its keys do. */
   readonly ref?: Ref<HTMLInputElement>;
-  /** 232 points wide, as the toolbar of Recettes draws it in M2, where it is 220 elsewhere. */
-  readonly isWide?: boolean;
+  readonly width?: SearchFieldWidth;
   /**
    * The list the field drives while it keeps the focus (the pattern of a combobox): its id, the id
    * of its highlighted option, and the keys that move and choose it.
@@ -35,13 +41,13 @@ export function SearchField({
   shortcut,
   ref,
   listbox,
-  isWide = false,
+  width = SearchFieldWidth.Medium,
 }: SearchFieldProps): ReactElement {
   return (
     <span
       className="ui-search"
       data-shortcut={shortcut === undefined ? undefined : ""}
-      data-wide={isWide ? "" : undefined}
+      data-width={width === SearchFieldWidth.Medium ? undefined : width}
     >
       <SearchIcon />
       <input

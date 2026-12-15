@@ -1,0 +1,367 @@
+import type { Page } from "@playwright/test";
+import type {
+  JournalActors,
+  JournalQuery,
+  ShownJournalChange,
+  ShownJournalPage,
+  ShownRequest,
+  ShownRequests,
+  Sidebar,
+} from "../api/bindings.ts";
+import { MenuItem } from "../shell/menu-items.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failCommand,
+} from "../testing/command-answers.ts";
+import {
+  anAssistantActor,
+  aPersonActor,
+  aShownChange,
+  THIS_STATION,
+} from "../testing/journal-change-builder.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples, on the fictional pastry shop of the example data: the three requests of CPT-16.11,
+// asked by "Assistant exemple" (the deletion of "Pâte sucrée (copie)", six prices of Grossiste
+// exemple from 1 December and the recipe "Tarte amandine exemple" written whole), every word and
+// figure of a request, a change, a count and a refusal given as the core writes them
+// (`src-tauri/tests/requests_operations.rs` asserts the same texts on the core's side, the times
+// of the asking aside, which are the mockup's here): the page writes none of them.
+const NARROW = " ";
+const ASSISTANT = anAssistantActor("Assistant exemple");
+const THIS_PERSON = aPersonActor(THIS_STATION, "Ce poste");
+
+const DELETION_ID = "00000000-0000-4000-8000-0000000d0001";
+const PRICES_ID = "00000000-0000-4000-8000-0000000d0002";
+const RECIPE_ID = "00000000-0000-4000-8000-0000000d0003";
+
+const aRequest = (
+  id: string,
+  asks: ShownRequest["asks"],
+  [verbShown, objectShown, detailShown]: readonly [string, string, string],
+  time: string,
+): ShownRequest => ({
+  id,
+  state: "waiting",
+  asks,
+  actor: ASSISTANT,
+  verbShown,
+  objectShown,
+  detailShown,
+  time,
+  askedAt: `2026-12-02T${time}:00.000Z`,
+});
+
+const DELETION = aRequest(
+  DELETION_ID,
+  "deletion",
+  [
+    "demande de supprimer la recette",
+    "Pâte sucrée (copie)",
+    "1,2 kg par fournée, sur aucun canal. Demandé à 15:40.",
+  ],
+  "15:40",
+);
+const PRICES = aRequest(
+  PRICES_ID,
+  "supplierPrices",
+  [
+    "propose de changer 6 prix de",
+    "Grossiste exemple",
+    "Sucre semoule, oeufs entiers liquides, thé vert en vrac et 3 autres, à partir du 1er déc. Demandé à 15:52.",
+  ],
+  "15:52",
+);
+const RECIPE = aRequest(
+  RECIPE_ID,
+  "wholeRecipe",
+  [
+    "propose de créer la recette",
+    "Tarte amandine exemple",
+    "4 composants dont 2 nouveaux articles, 3 étapes. Demandé à 16:05.",
+  ],
+  "16:05",
+);
+
+/** The requests waiting as the core lists them, the latest asked first, and their counts. */
+const waiting = (requests: readonly ShownRequest[], countShown: string): ShownRequests => ({
+  countShown,
+  waitingShown: String(requests.length),
+  requests: [...requests],
+});
+const THREE = waiting([RECIPE, PRICES, DELETION], "3 demandes à valider");
+const TWO = waiting([RECIPE, PRICES], "2 demandes à valider");
+
+const change = (number: number) =>
+  aShownChange().withId(`00000000-0000-4000-8000-00000000e${String(number).padStart(3, "0")}`);
+
+// The changes of the day of the mockup `Activite-demandes`, said as the core says them since
+// CPT-16.16 (G-16.16-1, G-16.16-3): a single price is applied at once and sits in the journal
+// (Q-209).
+const FLOUR_PRICE = change(1)
+  .by(ASSISTANT)
+  .at("14:20")
+  .saying("purchasePrice", "created", { article: "Farine T55", supplier: "Minoterie exemple" })
+  .withDetail(`Minoterie exemple${NARROW}: 0,98\u00a0€, à partir du 1er déc. 2026.`)
+  .build();
+const BUTTER_PRICE = change(2)
+  .by(ASSISTANT)
+  .at("14:12")
+  .saying("purchasePrice", "created", { article: "Beurre doux 82 %", supplier: "Laiterie exemple" })
+  .withDetail(`Laiterie exemple${NARROW}: 9,40\u00a0€, à partir du 2 déc. 2026.`)
+  .build();
+const RECIPE_CREATED = change(3)
+  .by(ASSISTANT)
+  .at("14:10")
+  .saying("recipe", "created", { name: "Financier noisette" })
+  .withDetail(`Rendement${NARROW}: 24 financiers. 8 composants, 5 étapes.`)
+  .build();
+const COMPONENT_CHANGED = change(4)
+  .by(THIS_PERSON)
+  .at("11:32")
+  .saying("component", "changed", {
+    recipe: "Tartelette citron meringuée",
+    component: "Crème citron",
+  })
+  .withDetail(`Crème citron${NARROW}: 550 g devient 600 g.`)
+  .build();
+// The refusal of the deletion, the first change of the day once it is decided.
+const REFUSAL: ShownJournalChange = {
+  ...change(5)
+    .by(THIS_PERSON)
+    .at("15:44")
+    .saying("request", "changed", { name: "Pâte sucrée (copie)" })
+    .withDetail("Demandé par Assistant exemple à 15:40. Rien n'a changé.")
+    .build(),
+  verbShown: "a refusé de supprimer",
+};
+
+const today = (changes: readonly ShownJournalChange[]): ShownJournalPage => ({
+  days: [{ headingShown: "Aujourd'hui", continued: false, changes: [...changes] }],
+  next: null,
+  addedShown: null,
+});
+const OF_THE_DAY = [FLOUR_PRICE, BUTTER_PRICE, RECIPE_CREATED, COMPONENT_CHANGED];
+
+const ACTORS: JournalActors = {
+  actors: [
+    { actor: ASSISTANT, countShown: "3", hue: "blue" },
+    { actor: THIS_PERSON, countShown: "1", hue: "slate" },
+  ],
+  countShown: "4",
+};
+
+/** The sidebar, the pill of Activité saying the requests waiting as the core writes it. */
+const sidebarSaying = (requestsShown: string): Sidebar => ({
+  venueName: "Pâtisserie exemple",
+  recipes: { toLookAtShown: "0", categories: [] },
+  purchasing: { articlesShown: "17", suppliersShown: "4" },
+  profitability: { channelsShown: "2", appliancesShown: "2" },
+  activity: { requestsShown },
+});
+
+const answerTheSidebar = (page: Page, requestsShown: string) =>
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: sidebarSaying(requestsShown),
+  });
+const answerTheRequests = (page: Page, answer: ShownRequests) =>
+  answerCommand(page, { command: "listRequests", arguments: [{}], answer });
+const answerTheChanges = (page: Page, query: JournalQuery, answer: ShownJournalPage) =>
+  answerCommand(page, { command: "listChanges", arguments: [query], answer });
+
+async function openWithThreeRequests(page: Page, state: string): Promise<void> {
+  answerCommand(page, { command: "listActors", arguments: [], answer: ACTORS });
+  answerTheRequests(page, THREE);
+  answerTheChanges(page, {}, today(OF_THE_DAY));
+  answerTheSidebar(page, "3");
+  await openScreen(page, { screen: Screen.Activity, state });
+}
+
+const toValidate = (page: Page) => page.getByRole("list", { name: "À valider", exact: true });
+const requestRows = (page: Page) => toValidate(page).getByRole("listitem");
+const rowSaying = (page: Page, text: string) => requestRows(page).filter({ hasText: text });
+const dayLines = (page: Page) =>
+  page.getByRole("list", { name: "Aujourd'hui", exact: true }).getByRole("listitem");
+const activityLink = (page: Page) =>
+  page.getByRole("navigation").getByRole("link", { name: /^Activité/u });
+const who = (page: Page) => page.getByRole("radiogroup", { name: "Qui" });
+
+/** What a line says, as text: its sentence, then its detail, the spaces that never break as spaces. */
+const said = (lines: ReturnType<typeof requestRows>) =>
+  lines.evaluateAll((items) =>
+    items.map((item) =>
+      [item.querySelector("b"), item.querySelector("small")].map((part) =>
+        part?.textContent?.replace(/[  ]/gu, " ").trim(),
+      ),
+    ),
+  );
+
+test("CPT-16.4 AC1: the three requests show under À valider, 3, above Aujourd'hui, each with its sentence, its detail, Refuser and Valider; the toolbar says 3 demandes à valider and the pill of Activité 3", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "requests");
+
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["À valider", "Aujourd'hui"]);
+  await expect(page.locator(".ui-section-header").first()).toHaveText("À valider3");
+  expect(await said(requestRows(page))).toEqual([
+    [
+      "Assistant exemple propose de créer la recette Tarte amandine exemple",
+      "4 composants dont 2 nouveaux articles, 3 étapes. Demandé à 16:05.",
+    ],
+    [
+      "Assistant exemple propose de changer 6 prix de Grossiste exemple",
+      "Sucre semoule, oeufs entiers liquides, thé vert en vrac et 3 autres, à partir du 1er déc. Demandé à 15:52.",
+    ],
+    [
+      "Assistant exemple demande de supprimer la recette Pâte sucrée (copie)",
+      "1,2 kg par fournée, sur aucun canal. Demandé à 15:40.",
+    ],
+  ]);
+  for (const row of await requestRows(page).all()) {
+    await expect(row.getByRole("button")).toHaveText(["Refuser", "Valider"]);
+    await expect(row.getByRole("img")).toHaveAccessibleName("Assistant");
+  }
+  // Each answer is described by the sentence of its request, which tells the three apart.
+  await expect(
+    rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Valider" }),
+  ).toHaveAccessibleDescription(
+    "Assistant exemple demande de supprimer la recette Pâte sucrée (copie)",
+  );
+  await expect(page.getByText("3 demandes à valider")).toBeVisible();
+  await expect(activityLink(page)).toHaveText("Activité3");
+  await expect(dayLines(page)).toHaveCount(4);
+  await keepScreen(page);
+});
+
+test("CPT-16.4 AC2: Refuser on the deletion, once the core answers, takes it out of À valider, the counts read 2, and the day's first line says Ce poste a refusé de supprimer Pâte sucrée (copie)", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-refused");
+  const refused = answerCommandOnceReleased(page, {
+    command: "refuseRequest",
+    arguments: [DELETION_ID],
+    answer: null,
+  });
+
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refuser" }).click();
+  await expect.poll(() => refused.received.length).toBe(1);
+  // Under way, the answer says so and the others wait.
+  await expect(
+    rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refus en cours…" }),
+  ).toBeVisible();
+  await expect(
+    rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Valider" }),
+  ).toBeDisabled();
+  // What the core answers once the request is refused.
+  answerTheRequests(page, TWO);
+  answerTheChanges(page, {}, today([REFUSAL, ...OF_THE_DAY]));
+  answerTheSidebar(page, "2");
+  refused.release();
+
+  await expect(requestRows(page)).toHaveCount(2);
+  await expect(rowSaying(page, "Pâte sucrée (copie)")).toHaveCount(0);
+  await expect(page.locator(".ui-section-header").first()).toHaveText("À valider2");
+  await expect(page.getByText("2 demandes à valider")).toBeVisible();
+  await expect(activityLink(page)).toHaveText("Activité2");
+  expect((await said(dayLines(page)))[0]).toEqual([
+    "Ce poste a refusé de supprimer Pâte sucrée (copie)",
+    "Demandé par Assistant exemple à 15:40. Rien n'a changé.",
+  ]);
+  await expect(dayLines(page).first().getByRole("img")).toHaveAccessibleName("Poste");
+  // The focus the row had goes to the line of the decision.
+  await expect(dayLines(page).first()).toBeFocused();
+  expect(refused.received).toHaveLength(1);
+  await keepScreen(page);
+});
+
+test("CPT-16.4 AC3: Valider on a request the core refuses as changed since keeps it, its row saying why as the core writes it", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-changed-since");
+  const changedSince =
+    "Pâte sucrée (copie) a changé depuis, à 15:42. La demande ne peut plus qu'être refusée.";
+  const asked = failCommand(page, {
+    command: "acceptRequest",
+    arguments: [DELETION_ID],
+    refusal: {
+      kind: "changed_since",
+      message: "A later write changed an object of the request.",
+      data: { said: changedSince },
+    },
+  });
+
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Valider" }).click();
+
+  await expect(rowSaying(page, "Pâte sucrée (copie)").getByRole("alert")).toHaveText(changedSince);
+  expect(asked).toHaveLength(1);
+  await expect(requestRows(page)).toHaveCount(3);
+  await expect(page.getByText("3 demandes à valider")).toBeVisible();
+  await expect(rowSaying(page, "Pâte sucrée (copie)").getByRole("button")).toHaveText([
+    "Refuser",
+    "Valider",
+  ]);
+  // The journal is not read again: nothing was written.
+  await expect(dayLines(page)).toHaveCount(4);
+  await checkScreen(page);
+});
+
+test("CPT-16.4 AC4: with Assistant exemple chosen in Qui and beurre typed in Chercher, only the assistant's writes about the butter show, and Rechercher (⌘F) brings the focus to the field", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "who-and-search");
+  const ofTheAssistant = answerTheChanges(
+    page,
+    { actor: ASSISTANT.key },
+    today([FLOUR_PRICE, BUTTER_PRICE, RECIPE_CREATED]),
+  );
+  const aboutTheButter = answerTheChanges(
+    page,
+    { actor: ASSISTANT.key, search: "beurre" },
+    today([BUTTER_PRICE]),
+  );
+  await expect(who(page).getByRole("radio")).toHaveText(["Tout", "Assistant exemple", "Ce poste"]);
+  const field = page.getByRole("searchbox", { name: "Chercher" });
+
+  await chooseInTheMenu(page, MenuItem.Search);
+  await expect(field).toBeFocused();
+  await who(page).getByRole("radio", { name: "Assistant exemple" }).click();
+  await expect(dayLines(page)).toHaveCount(3);
+  await field.fill("beurre");
+
+  await expect(dayLines(page)).toHaveCount(1);
+  expect((await said(dayLines(page)))[0]?.[0]).toBe(
+    "Assistant exemple a ajouté un prix à Beurre doux 82 %",
+  );
+  expect(ofTheAssistant).toHaveLength(1);
+  expect(aboutTheButter).toHaveLength(1);
+  // The requests stay on top, whatever the journal keeps.
+  await expect(requestRows(page)).toHaveCount(3);
+  await checkScreen(page);
+});
+
+test("CPT-16.4: a search that names no change says so", async ({ page }) => {
+  await openWithThreeRequests(page, "search-none");
+  answerTheChanges(page, { search: "pistache" }, { days: [], next: null, addedShown: null });
+  await page.getByRole("searchbox", { name: "Chercher" }).fill("pistache");
+
+  await expect(page.getByText("Aucune modification ne correspond.")).toBeVisible();
+  await expect(dayLines(page)).toHaveCount(0);
+});
+
+test("CPT-16.4: with no request waiting, neither À valider nor the pill shows, and the toolbar says so", async ({
+  page,
+}) => {
+  answerCommand(page, { command: "listActors", arguments: [], answer: ACTORS });
+  answerTheRequests(page, waiting([], "Aucune demande à valider"));
+  answerTheChanges(page, {}, today(OF_THE_DAY));
+  answerTheSidebar(page, "0");
+  await openScreen(page, { screen: Screen.Activity, state: "no-request" });
+
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Aujourd'hui"]);
+  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
+  await expect(activityLink(page)).toHaveText("Activité");
+});

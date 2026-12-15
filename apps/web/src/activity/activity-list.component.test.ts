@@ -121,6 +121,9 @@ function counted(
   };
 }
 
+/** No request waits, as the core says it. */
+const NO_REQUEST = { countShown: "Aucune demande à valider", waitingShown: "0", requests: [] };
+
 async function openTheActivity(
   page: Page,
   state: string,
@@ -132,6 +135,7 @@ async function openTheActivity(
   const { actors = ACTORS_OF_THE_MOCKUP, journal = OF_THE_MOCKUP } = given;
   const answer = "countShown" in actors ? actors : counted(actors);
   answerCommand(page, { command: "listActors", arguments: [], answer });
+  answerCommand(page, { command: "listRequests", arguments: [{}], answer: NO_REQUEST });
   const asked = answerTheChanges(page, EVERY, journal);
   await openScreen(page, { screen: Screen.ActivityList, state });
   return asked;
@@ -141,20 +145,13 @@ const dayNamed = (page: Page, heading: string) =>
   page.getByRole("list", { name: heading, exact: true });
 const lines = (page: Page) => page.getByRole("main").getByRole("listitem");
 const lineSaying = (page: Page, text: string) => lines(page).filter({ hasText: text });
-const chips = (page: Page) => page.getByRole("radio");
-/** The chip of an actor, named by its label then its count. */
-const chip = (page: Page, name: string) =>
-  page.getByRole("radio", { name: new RegExp(`^${name}\\s?\\d+$`, "u") });
+/** "Qui", in the toolbar: Tout, then each actor the core lists, without a count (CPT-16.4). */
+const who = (page: Page) => page.getByRole("radiogroup", { name: "Qui" });
+const chip = (page: Page, name: string) => who(page).getByRole("radio", { name, exact: true });
 const MORE = "Voir les modifications plus anciennes";
 
-/** What each chip says: its label, and its count as the core writes it. */
-const chipsSaid = (page: Page) =>
-  chips(page).evaluateAll((radios) =>
-    radios.map((radio) => {
-      const count = radio.querySelector("small")?.textContent ?? "";
-      return [radio.textContent?.slice(0, -count.length || undefined), count];
-    }),
-  );
+/** What "Qui" offers, each actor by its name. */
+const chipsSaid = (page: Page) => who(page).getByRole("radio").allTextContents();
 
 /** What each line says, as text: who did what to what, what changed, and the time. */
 const linesSaid = (page: Page) =>
@@ -170,7 +167,7 @@ const linesSaid = (page: Page) =>
     ]),
   );
 
-test("CPT-09.3 AC1 and CPT-25.22 AC3: the changes of today and of yesterday show under Aujourd'hui and Hier as in the mockup, each actor with its badge and no account said, each chip with its count", async ({
+test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yesterday show under Aujourd'hui and Hier as in the mockup, each actor with its badge and no account said, each actor in Qui without a count", async ({
   page,
 }) => {
   await openTheActivity(page, "default", {
@@ -178,7 +175,7 @@ test("CPT-09.3 AC1 and CPT-25.22 AC3: the changes of today and of yesterday show
   });
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Activité");
-  await expect(page.getByText("Ce qui a changé, du plus récent au plus ancien")).toBeVisible();
+  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
   await expect(page.getByRole("link", { name: "Activité" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -222,26 +219,22 @@ test("CPT-09.3 AC1 and CPT-25.22 AC3: the changes of today and of yesterday show
   for (const [place, kind] of kinds.entries()) {
     await expect(lines(page).nth(place).getByRole("img")).toHaveAccessibleName(kind);
   }
-  await expect(page.getByRole("radiogroup").getByRole("img")).toHaveCount(0);
+  // "Qui" names each actor, in the order of the core, without a count or a badge, as Bram
+  // decided on 2026-12-07.
+  await expect(who(page).getByRole("img")).toHaveCount(0);
   await expect(chip(page, "Tout")).toBeChecked();
   expect(await chipsSaid(page)).toEqual([
-    ["Tout", "9"],
-    ["Assistant exemple", "2"],
-    ["Ce poste", "5"],
-    ["Autre poste 00b2", "2"],
+    "Tout",
+    "Assistant exemple",
+    "Ce poste",
+    "Autre poste 00b2",
   ]);
-  // Every station has the hue slate, the assistant its own; Tout has no badge.
-  const chipColours = await page
-    .getByRole("radiogroup")
-    .locator(".ui-badge")
-    .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
-  expect(chipColours).toEqual(["blue", "slate", "slate"]);
   await expect(page.getByRole("main")).not.toContainText("Pour ");
   await expect(page.getByRole("main")).not.toContainText("@");
   await keepScreen(page);
 });
 
-test("CPT-09.6 AC2: the person at this station, the person of each other station, an assistant and the system each say their name with their badge, one chip per station", async ({
+test("CPT-09.6 AC2: the person at this station, the person of each other station, an assistant and the system each say their name with their badge, one actor of Qui per station", async ({
   page,
 }) => {
   const thirdStation = aPersonActor("01930000-0000-7000-8000-0000000000b3", "Autre poste 00b3");
@@ -277,19 +270,18 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
     await expect(lines(page).nth(place).getByRole("img")).toHaveAccessibleName(kind);
   }
   expect(await chipsSaid(page)).toEqual([
-    ["Tout", "5"],
-    ["Import", "1"],
-    ["Autre poste 00b3", "1"],
-    ["Autre poste 00b2", "1"],
-    ["Assistant exemple", "1"],
-    ["Ce poste", "1"],
+    "Tout",
+    "Import",
+    "Autre poste 00b3",
+    "Autre poste 00b2",
+    "Assistant exemple",
+    "Ce poste",
   ]);
-  // Every station has the hue slate (P-20), the system grey.
-  const chipColours = await page
-    .getByRole("radiogroup")
+  // Every station has the hue slate on its lines (P-20), the system grey.
+  const colours = await lines(page)
     .locator(".ui-badge")
     .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
-  expect(chipColours).toEqual(["grey", "slate", "slate", "blue", "slate"]);
+  expect(colours).toEqual(["grey", "slate", "slate", "blue", "slate"]);
   await expect(page.getByRole("main")).not.toContainText("Pour ");
 });
 
@@ -303,10 +295,7 @@ test("Recette rc.5, entry 34: an assistant a client of Claude declared is said C
   });
 
   expect((await linesSaid(page))[0]?.[0]).toBe("Claude a créé l'article Citron vert");
-  expect(await chipsSaid(page)).toEqual([
-    ["Tout", "1"],
-    ["Claude", "1"],
-  ]);
+  expect(await chipsSaid(page)).toEqual(["Tout", "Claude"]);
   await expect(page.getByRole("main")).not.toContainText("local-agent-mode");
 });
 
@@ -586,13 +575,14 @@ test("CPT-09.3 AC4 and CPT-25.22 AC4: with no change, the screen says that nothi
   await openTheActivity(page, "empty", { actors: [], journal: pageOf([]) });
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Rien n'a encore changé");
-  await expect(page.getByText("Aucune modification")).toBeVisible();
+  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
   await expect(
     page.getByText(
       "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
     ),
   ).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(lines(page)).toHaveCount(0);
   await keepScreen(page);
 });
@@ -605,6 +595,7 @@ test("when the journal cannot be read, the screen says so, and a new try reads i
     arguments: [],
     answer: counted(ACTORS_OF_THE_MOCKUP),
   });
+  answerCommand(page, { command: "listRequests", arguments: [{}], answer: NO_REQUEST });
   failToReachCommand(page, { command: "listChanges", arguments: [EVERY] });
   await openScreen(page, { screen: Screen.ActivityList, state: "failed" });
   await expect(page.getByRole("alert")).toHaveText("L'activité n'a pas pu être chargée.");

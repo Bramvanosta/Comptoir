@@ -221,6 +221,11 @@ test("CPT-25.27 AC2: the list of recipes says Rechercher applies and brings the 
     arguments: [{}],
     answer: { days: [], next: null, addedShown: null },
   });
+  answerCommand(page, {
+    command: "listRequests",
+    arguments: [{}],
+    answer: { countShown: "Aucune demande à valider", waitingShown: "0", requests: [] },
+  });
   const none = answerTheItemsApplying(page, []);
   await chooseInTheMenu(page, MenuItem.Activity);
   await expect(page).toHaveURL(/\/activite$/u);

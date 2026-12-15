@@ -4,30 +4,31 @@ import {
   Button,
   EmptyState,
   EventRow,
-  type FilterChip,
-  FilterChips,
   HistoryIcon,
-  type Icon,
   List,
+  SearchFieldWidth,
   Section,
   SectionHeader,
+  Segmented,
+  Text,
+  TextSize,
+  TextTone,
   UserIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useId, useState } from "react";
+import { type ReactElement, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { ActorHue, JournalActors, ShownJournalDay } from "../api/bindings.ts";
-import { ListingStatus, useListing } from "../listing/listing.ts";
+import type { JournalActors, ShownJournalDay, ShownRequests } from "../api/bindings.ts";
+import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import {
-  type JournalActor,
-  type ShownJournalChange,
-  saidActor,
-  saidObject,
-  saidVerb,
-} from "./said-change.ts";
+import { useReadTheSidebarAgain } from "../shell/sidebar-read.ts";
+import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
+import { RequestsToValidate } from "./requests-to-validate.tsx";
+import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
 import {
   askForActors,
+  askForRequests,
   ChangesStatus,
   EVERY_ACTOR,
   type MoreChanges,
@@ -35,30 +36,6 @@ import {
   useActivity,
 } from "./use-activity.ts";
 import "./activity.css";
-
-/** The icon of an actor: the person at a station, an assistant, or the system. */
-const ICON_OF: Readonly<Record<JournalActor["kind"], Icon>> = {
-  person: UserIcon,
-  assistant: BotIcon,
-  system: HistoryIcon,
-};
-
-/** The hue of a badge as the core gives it for an actor (CPT-25.11, P-20). */
-const COLOUR_OF: Readonly<Record<ActorHue, BadgeColour>> = {
-  slate: BadgeColour.Slate,
-  blue: BadgeColour.Blue,
-  grey: BadgeColour.Grey,
-};
-
-/**
- * The hue of the badge of an actor on the line of a change, which the core gives its chip: the
- * person of every station `slate`, an assistant `blue`, the system `grey`.
- */
-const HUE_OF_A_KIND: Readonly<Record<JournalActor["kind"], ActorHue>> = {
-  person: "slate",
-  assistant: "blue",
-  system: "grey",
-};
 
 /** One change: the badge of its actor, who did what to what, what changed, and the time at the venue. */
 function ChangeLine({
@@ -74,7 +51,7 @@ function ChangeLine({
     <EventRow
       id={elementId}
       badge={{
-        colour: COLOUR_OF[HUE_OF_A_KIND[kind]],
+        colour: COLOUR_OF[kind],
         icon: ICON_OF[kind],
         label: t(`activity.actorKind.${kind}`),
       }}
@@ -144,49 +121,63 @@ function NoChange(): ReactElement {
   );
 }
 
-/** Tout and a chip per actor, each with its count and an actor's badge in the hue of its kind. */
-function ActorChips({
+/**
+ * The controls of the toolbar: "Qui", Tout then each actor the core lists, in its order, without a
+ * count, and "Chercher" (⌘F), which searches the names of the journal.
+ */
+function WhoAndSearch({
   actors,
-  chip,
-  onChange,
+  activity,
 }: {
   readonly actors: JournalActors;
-  readonly chip: string;
-  readonly onChange: (chip: string) => void;
+  readonly activity: ReturnType<typeof useActivity>;
 }): ReactElement {
   const { t } = useTranslation();
-  const chips: FilterChip[] = [
-    { value: EVERY_ACTOR, label: t("activity.all"), count: actors.countShown },
-    ...actors.actors.map(({ actor, countShown, hue }) => ({
-      value: actor.key,
-      label: saidActor(actor),
-      count: countShown,
-      badge: { colour: COLOUR_OF[hue], icon: ICON_OF[actor.kind] },
-    })),
+  const options = [
+    { value: EVERY_ACTOR, label: t("activity.all") },
+    ...actors.actors.map(({ actor }) => ({ value: actor.key, label: saidActor(actor) })),
   ];
   return (
-    <FilterChips label={t("activity.chips")} chips={chips} value={chip} onValueChange={onChange} />
+    <>
+      <Segmented
+        label={t("activity.who")}
+        options={options}
+        value={activity.chip}
+        onValueChange={activity.choose}
+      />
+      <ScreenSearchField
+        label={t("activity.search")}
+        value={activity.typed}
+        onValueChange={activity.type}
+        shortcut="⌘F"
+        width={SearchFieldWidth.Narrow}
+      />
+    </>
   );
 }
 
-/** The changes read, by day, and the button that reads the next ones while there are. */
+/**
+ * The changes read, by day, and the button that reads the next ones while there are; the change
+ * the reading says takes the focus once it shows.
+ */
 function ReadDays({
   read,
   more,
+  toFocus,
   onMore,
 }: {
   readonly read: ReadChanges;
   readonly more: MoreChanges;
+  readonly toFocus: string | undefined;
   readonly onMore: () => void;
 }): ReactElement {
   const prefix = useId();
   const idOf = (change: ShownJournalChange) => `${prefix}${change.id}`;
-  const firstAdded = more.added?.firstId;
   useEffect(() => {
-    if (firstAdded !== undefined) {
-      document.getElementById(`${prefix}${firstAdded}`)?.focus();
+    if (toFocus !== undefined) {
+      document.getElementById(`${prefix}${toFocus}`)?.focus();
     }
-  }, [firstAdded, prefix]);
+  }, [toFocus, prefix]);
   return (
     <>
       <div>
@@ -201,77 +192,103 @@ function ReadDays({
   );
 }
 
-/**
- * The screen once the actors are read: the toolbar, then the chips and the changes of the chip
- * chosen; with no change at all, the empty state and no chip.
- */
-function ActivityOfActors({
-  actors,
+/** The days of the journal, what a search found none of, or that it could not be read. */
+function Journal({
   activity,
+  hasNoChange,
 }: {
-  readonly actors: JournalActors;
   readonly activity: ReturnType<typeof useActivity>;
-}): ReactElement {
+  readonly hasNoChange: boolean;
+}): ReactElement | null {
   const { t } = useTranslation();
-  const { chip, choose, changes, more, readMore, tryAgain } = activity;
-  const isEmpty =
-    changes.status === ChangesStatus.Listed &&
-    changes.read.days.length === 0 &&
-    chip === EVERY_ACTOR;
-  const added = more.added?.shown ?? "";
-  return (
-    <>
-      <ScreenToolbar
-        title={t("activity.title")}
-        subtitle={isEmpty ? t("activity.noneSubtitle") : t("activity.subtitle")}
-      />
-      <div className="activity">
-        {actors.actors.length === 0 ? null : (
-          <ActorChips actors={actors} chip={chip} onChange={choose} />
-        )}
-        {/* There before a reading, so that what it then says is announced; heard, not shown: the
-            changes added show themselves, and the focus goes to the first. */}
-        <p className="visually-hidden" role="status" aria-live="polite">
-          {added}
-        </p>
-        {isEmpty ? <NoChange /> : null}
-        {changes.status === ChangesStatus.Failed ? (
-          <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />
-        ) : null}
-        {changes.status === ChangesStatus.Listed ? (
-          <ReadDays read={changes.read} more={more} onMore={readMore} />
-        ) : null}
-      </div>
-    </>
-  );
-}
-
-function Activity({ onRetry }: { readonly onRetry: () => void }): ReactElement {
-  const { t } = useTranslation();
-  // The actors and the first changes are asked at once.
-  const actors = useListing(askForActors);
-  const activity = useActivity();
-  if (actors.status === ListingStatus.Listed) {
-    return <ActivityOfActors actors={actors.listed} activity={activity} />;
+  const { changes, more, readMore, tryAgain, toFocus, isFiltered } = activity;
+  if (changes.status === ChangesStatus.Failed) {
+    return <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />;
   }
-  return (
-    <>
-      <ScreenToolbar title={t("activity.title")} subtitle={t("activity.subtitle")} />
-      {actors.status === ListingStatus.Failed ? (
-        <ListingFailure message={t("activity.loadFailed")} onRetry={onRetry} />
-      ) : null}
-    </>
-  );
+  if (changes.status !== ChangesStatus.Listed) {
+    return null;
+  }
+  if (changes.read.days.length === 0) {
+    if (hasNoChange) {
+      return null;
+    }
+    return isFiltered ? (
+      <Text tone={TextTone.Muted} size={TextSize.Small}>
+        {t("activity.noMatch")}
+      </Text>
+    ) : null;
+  }
+  return <ReadDays read={changes.read} more={more} toFocus={toFocus} onMore={readMore} />;
 }
 
 /**
- * The screen Activité: the journal of changes, read only, the latest first, grouped by the day at
- * the venue, each change with the badge of its actor, who did what, what changed and the time;
- * chips with their counts keep the changes of one actor, and a button at the end reads the next
- * fifty.
+ * The screen Activité: the requests to validate on top, then the journal of changes, the latest
+ * first, grouped by the day at the venue, each change with the badge of its actor, who did what,
+ * what changed and the time. The toolbar says how many requests wait, as the core writes it, and
+ * holds "Qui", which keeps the changes of one actor, and "Chercher" (⌘F), which keeps those that
+ * name what is typed; a button at the end reads the next fifty. With no change and no request, the
+ * empty state. The requests and the actors are read again once the database changed; once a
+ * request is decided, the requests, the actors, the journal and the pill of the sidebar are read
+ * again at once.
  */
 export function ActivityScreen(): ReactElement {
-  // Each try mounts the screen again, which asks the API again.
-  const [tries, setTries] = useState(0);
-  return <Activity key={tries} onRetry={() => setTries((count) => count + 1)} />;
+  const { t } = useTranslation();
+  // The actors, the requests and the first changes are asked at once.
+  const actors = useAskedListing(askForActors);
+  const requests = useAskedListing<ShownRequests>(askForRequests);
+  const activity = useActivity();
+  const readTheSidebarAgain = useReadTheSidebarAgain();
+  const listedActors = actors.listed;
+  const waiting = requests.listed?.requests ?? [];
+  const hasNoChange =
+    listedActors !== undefined &&
+    listedActors.actors.length === 0 &&
+    activity.changes.status === ChangesStatus.Listed &&
+    activity.changes.read.days.length === 0 &&
+    !activity.isFiltered;
+  const added = activity.more.added?.shown ?? "";
+
+  function afterADecision(isDecided: boolean): void {
+    requests.readAgain();
+    actors.readAgain();
+    readTheSidebarAgain();
+    if (isDecided) {
+      // The line of the decision heads the journal: it takes the focus the row it leaves had.
+      activity.readAgain();
+    }
+  }
+
+  return (
+    <>
+      <ScreenToolbar title={t("activity.title")} subtitle={requests.listed?.countShown}>
+        {listedActors === undefined || listedActors.actors.length === 0 ? null : (
+          <WhoAndSearch actors={listedActors} activity={activity} />
+        )}
+      </ScreenToolbar>
+      {listedActors === undefined && actors.hasFailed ? (
+        <ListingFailure message={t("activity.loadFailed")} onRetry={actors.readAgain} />
+      ) : (
+        <div className="activity">
+          {requests.listed === undefined && requests.hasFailed ? (
+            <ListingFailure
+              message={t("activity.requests.loadFailed")}
+              onRetry={requests.readAgain}
+            />
+          ) : null}
+          {waiting.length === 0 || requests.listed === undefined ? null : (
+            <RequestsToValidate listed={requests.listed} onDecided={afterADecision} />
+          )}
+          {/* There before a reading, so that what it then says is announced; heard, not shown: the
+              changes added show themselves, and the focus goes to the first. */}
+          <p className="visually-hidden" role="status" aria-live="polite">
+            {added}
+          </p>
+          {hasNoChange && waiting.length === 0 ? <NoChange /> : null}
+          {listedActors === undefined ? null : (
+            <Journal activity={activity} hasNoChange={hasNoChange} />
+          )}
+        </div>
+      )}
+    </>
+  );
 }
