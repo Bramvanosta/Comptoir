@@ -7,8 +7,8 @@ use std::fmt::Display;
 
 use chrono::{DateTime, Utc};
 use comptoir_journal::{
-    ActorKey, ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName, ValueAsked,
-    WriteId, WriteReading, read_listed_writes,
+    ActorKey, ChangeAction, ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName,
+    ValueAsked, WriteId, WriteReading, read_listed_writes,
 };
 use comptoir_kernel::{BEFORE_A_COLON, Refusal, StationTime, said_day_beside, shown_count};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
@@ -161,7 +161,7 @@ pub(super) fn not_decided(
 /// The requests of the states the query gives, the waiting ones when it gives none, the latest
 /// asked first, each said as its line says it from the entry of its asking, and the count of the
 /// requests waiting, written as the toolbar says it. As many reads whatever the number of
-/// requests: the requests, the waiting ones when other states are asked, the writes of every
+/// requests: the requests, the waiting ones when the states asked leave them out, the writes of every
 /// asking with their names (one read, then one per level of names), the articles of every
 /// offer the prices name (two), and the figures of the lines (CPT-16.17): the recipes with their
 /// components once, the channels with their sales once.
@@ -181,18 +181,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let states: Vec<RequestStateKind> = query.states.iter().map(|state| kind_of(*state)).collect();
-    let listed = list_requests(requests, &states)
-        .await
-        .map_err(ErrorDto::database)?;
-    let waiting = if states.is_empty() {
-        listed.len()
-    } else {
-        list_waiting_requests(requests)
-            .await
-            .map_err(ErrorDto::database)?
-            .len()
-    };
+    let (listed, waiting) = requests_and_waiting(requests, &query.states).await?;
     let shown = requests_shown(journal, costs, &listed).await?;
     Ok(ShownRequests {
         count_shown: requests_to_validate_said(waiting),
@@ -223,18 +212,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let states: Vec<RequestStateKind> = asked.states.iter().map(|state| kind_of(*state)).collect();
-    let listed = list_requests(requests, &states)
-        .await
-        .map_err(ErrorDto::database)?;
-    let waiting = if states.is_empty() {
-        listed.len()
-    } else {
-        list_waiting_requests(requests)
-            .await
-            .map_err(ErrorDto::database)?
-            .len()
-    };
+    let (listed, waiting) = requests_and_waiting(requests, &asked.states).await?;
     let total = listed.len();
     let page: Vec<Request> = listed
         .into_iter()
@@ -254,9 +232,36 @@ where
     })
 }
 
+/// The requests of the states asked, the waiting ones when none is, the latest asked first, and
+/// how many requests wait: counted among those listed when the waiting ones are among them, read
+/// apart otherwise. One read, two when the states asked leave out the waiting ones.
+async fn requests_and_waiting<R>(
+    requests: &R,
+    states: &[RequestStateShown],
+) -> Result<(Vec<Request>, usize), ErrorDto>
+where
+    R: RequestReading,
+    R::Error: Display,
+{
+    let kinds: Vec<RequestStateKind> = states.iter().map(|state| kind_of(*state)).collect();
+    let listed = list_requests(requests, &kinds)
+        .await
+        .map_err(ErrorDto::database)?;
+    let waiting = if kinds.is_empty() || kinds.contains(&RequestStateKind::Waiting) {
+        listed.iter().filter(|request| request.is_waiting()).count()
+    } else {
+        list_waiting_requests(requests)
+            .await
+            .map_err(ErrorDto::database)?
+            .len()
+    };
+    Ok((listed, waiting))
+}
+
 /// Who decided each request and when, in their order, `None` for one waiting: the person of the
-/// entry of its decision, the latest entry of a request, read in one read for the requests
-/// decided, none when every request waits; its time, that of the request.
+/// entry of its decision, the latest entry of a request, a change, read in one read for the
+/// requests decided, none when every request waits; its time, that of the request. A latest entry
+/// that is not a change, or none, is a broken journal: a database error.
 async fn decisions_of<J>(
     journal: &JournalPorts<'_, J>,
     requests: &[Request],
@@ -289,7 +294,10 @@ where
             let id = request.id.to_string();
             let entry = entries
                 .iter()
-                .find(|recorded| recorded.entry.object_id() == id)
+                .find(|recorded| {
+                    recorded.entry.object_id() == id
+                        && recorded.entry.action() == ChangeAction::Changed
+                })
                 .ok_or_else(|| {
                     ErrorDto::database("the decision of a request is not in the journal")
                 })?;
