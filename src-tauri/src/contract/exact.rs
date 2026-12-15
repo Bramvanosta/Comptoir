@@ -195,8 +195,9 @@ pub struct ExactSupplierReport {
 }
 
 /// An article cheaper elsewhere, by the offer cheapest: the unit price of its preferred offer and
-/// of the cheapest, their difference, in euros for the reference quantity, and that difference in
-/// percent of the preferred unit price, `null` against a preferred unit price of zero.
+/// of the cheapest, how much less the cheapest costs, in euros for the reference quantity, and
+/// that difference in percent of the preferred unit price, `null` against a preferred unit price of
+/// zero.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExactCheaperElsewhere {

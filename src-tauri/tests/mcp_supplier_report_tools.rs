@@ -8,7 +8,7 @@
 mod mcp_example_support;
 mod mcp_support;
 
-use comptoir_example_data::{article_id, offer_id, supplier_id};
+use comptoir_example_data::{article_id, offer_id, recipe_id, supplier_id};
 use comptoir_lib::commands::{
     ShownOn, compare_offers_of_article_with_exact_inner,
     read_last_price_change_of_article_with_exact_inner,
@@ -106,6 +106,7 @@ async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaq
         .unwrap_or_else(|| panic!("the exact plaque: {answer}"));
     assert_eq!(rounded(&plaque["amount"]), "9,40");
     assert_eq!(rounded(&plaque["unitPrice"]), "9,40");
+    assert_eq!(rounded(&plaque["changePercent"]), "5,03");
 }
 
 /// AC5: the offers of Beurre doux 82 % compared, the carton of Grossiste exemple selected: its two
@@ -196,6 +197,24 @@ async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_
         exact,
         [("9,40", "9,40", None), ("89,00", "8,90", Some("-0,50"))]
     );
+    assert_eq!(
+        rounded(&answer["exact"]["offers"][1]["differencePercent"]),
+        "-5,32"
+    );
+    let tart = answer["exact"]["ifChosen"]["recipes"]
+        .as_array()
+        .expect("the exact recipes")
+        .iter()
+        .find(|recipe| recipe["recipeId"] == recipe_id::TARTELETTE.to_string())
+        .unwrap_or_else(|| panic!("the exact tart: {answer}"));
+    assert_eq!(
+        (
+            rounded(&tart["before"]),
+            rounded(&tart["after"]),
+            rounded(&tart["rate"])
+        ),
+        ("3,74", "3,73", "40,54")
+    );
 }
 
 /// The supplier report and the last change of the butter's price answer what the operations of
@@ -250,6 +269,31 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
     .await;
     station.closed().await;
 
+    let cheaper = &report["exact"]["cheaperElsewhere"][0];
+    assert_eq!(cheaper["offerId"], offer_id::BEURRE_GROSSISTE.to_string());
+    assert_eq!(
+        (
+            rounded(&cheaper["preferredUnitPrice"]),
+            rounded(&cheaper["cheapestUnitPrice"]),
+            rounded(&cheaper["difference"]),
+            rounded(&cheaper["differencePercent"])
+        ),
+        ("9,40", "8,90", "0,50", "5,32")
+    );
+    let butter = report["exact"]["changedPrices"]
+        .as_array()
+        .expect("the exact prices changed")
+        .iter()
+        .find(|changed| changed["offerId"] == offer_id::BEURRE_LAITERIE.to_string())
+        .unwrap_or_else(|| panic!("the butter changed: {report}"));
+    assert_eq!(
+        (
+            rounded(&butter["amountBefore"]),
+            rounded(&butter["amount"]),
+            rounded(&butter["changePercent"])
+        ),
+        ("8,95", "9,40", "5,03")
+    );
     assert_eq!(
         without_rounded(report),
         json_of(read_report.expect("the report"))
@@ -261,7 +305,25 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
     let read_change = read_change
         .expect("the change")
         .expect("a change of the butter");
-    assert_eq!(rounded(&change["priceChange"]["exact"]["amount"]), "9,40");
+    let exact = &change["priceChange"]["exact"];
+    assert_eq!(
+        (rounded(&exact["amountBefore"]), rounded(&exact["amount"])),
+        ("9,10", "9,40")
+    );
+    let paris_brest = exact["recipes"]
+        .as_array()
+        .expect("the exact recipes")
+        .iter()
+        .find(|recipe| recipe["recipeId"] == recipe_id::PARIS_BREST.to_string())
+        .unwrap_or_else(|| panic!("the exact paris-brest: {change}"));
+    assert_eq!(
+        (
+            rounded(&paris_brest["before"]),
+            rounded(&paris_brest["after"]),
+            paris_brest["rate"].clone()
+        ),
+        ("2,86", "2,88", Value::Null)
+    );
     assert_eq!(
         without_rounded(change),
         json!({ "priceChange": json_of(read_change) })
@@ -270,13 +332,20 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
 }
 
 /// A channel none has is refused on `channelId` by the tools that read on a channel, where the
-/// station falls back on the first channel.
+/// station falls back on the first channel, with its sentence; a day after today is refused before
+/// it, as the description of `read_supplier_report` says.
 #[tokio::test]
-async fn a_channel_none_has_is_refused_on_channel_id() {
+async fn a_channel_none_has_is_refused_on_channel_id_after_a_day_after_today() {
     let folder = example_folder().await;
     let client = client_on(folder.path()).await;
     let none = uuid::Uuid::nil();
 
+    let both = called(
+        &client,
+        "read_supplier_report",
+        json!({ "since": "2099-01-01", "channelId": none }),
+    )
+    .await;
     let refused = [
         called(
             &client,
@@ -294,8 +363,14 @@ async fn a_channel_none_has_is_refused_on_channel_id() {
     closed(client).await;
 
     for answer in refused {
-        let (refusal, _) = refusal_of(&answer);
+        let (refusal, message) = refusal_of(&answer);
         assert_eq!(refusal["kind"], "unknown_channel", "{refusal}");
         assert_eq!(refusal["data"]["field"], "channelId", "{refusal}");
+        assert_eq!(
+            message,
+            "No channel has the identifier 00000000-0000-0000-0000-000000000000."
+        );
     }
+    let (refusal, _) = refusal_of(&both);
+    assert_eq!(refusal["kind"], "report_day_after_today", "{refusal}");
 }

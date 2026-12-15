@@ -127,7 +127,7 @@ impl ComptoirMcp {
 
 #[tool_router(router = supplier_report_router)]
 impl ComptoirMcp {
-    /// `read_supplier_report_with_exact_inner`, the channel asked checked first.
+    /// `read_supplier_report_with_exact_inner`, then the channel asked checked.
     #[tool(
         name = "read_supplier_report",
         input_schema = input_schema_of::<SupplierReportInput>(),
@@ -157,9 +157,14 @@ impl ComptoirMcp {
         let venue = self.venue().ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let search = input.search.unwrap_or_default();
+        // The day is checked by the operation, before the channel: a day after today is refused
+        // first, as the description says.
         let read = async {
+            let report =
+                read_supplier_report_with_exact_inner(&ports, input.since, search, shown_on)
+                    .await?;
             channel_asked_inner(ports.venue, input.channel_id).await?;
-            read_supplier_report_with_exact_inner(&ports, input.since, search, shown_on).await
+            Ok(report)
         };
         answer_of(read.await)
     }
