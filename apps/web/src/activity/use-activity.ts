@@ -92,7 +92,6 @@ function followedBy(
   ];
 }
 
-/**
 /** How many changes the days hold. */
 function countOf(days: readonly ShownJournalDay[]): number {
   return days.reduce((count, day) => count + day.changes.length, 0);
@@ -100,12 +99,18 @@ function countOf(days: readonly ShownJournalDay[]): number {
 
 /**
  * The first changes asked, page after page until they hold at least `depth` changes or the last
- * is read: a read again keeps as many changes as were shown.
+ * is read: a read again keeps as many changes as were shown. A read whose number is no longer the
+ * latest (`reading`) asks for no further page: what it gives is dropped.
  */
-async function pagesTo(asked: Asked, depth: number): Promise<ReadChanges> {
+async function pagesTo(
+  asked: Asked,
+  depth: number,
+  number: number,
+  reading: { readonly current: number },
+): Promise<ReadChanges> {
   const first = await askForPage(asked);
   let read: ReadChanges = { days: first.days, next: first.next };
-  while (read.next !== null && countOf(read.days) < depth) {
+  while (read.next !== null && countOf(read.days) < depth && number === reading.current) {
     const page = await askForPage(asked, read.next);
     read = { days: followedBy(read.days, page.days), next: page.next };
   }
@@ -223,7 +228,7 @@ export function useActivity() {
         }
       }
     };
-    pagesTo(asked, depth).then(settle, () => settle(undefined));
+    pagesTo(asked, depth, current, reading).then(settle, () => settle(undefined));
   }, [asked, readNext]);
 
   // What is typed is searched once the typing rests, trimmed: spaces alone search nothing.

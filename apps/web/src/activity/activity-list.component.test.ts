@@ -666,3 +666,26 @@ test("CPT-16.4: a read again of the journal that fails keeps the changes shown",
   await expect(lines(page)).toHaveCount(5);
   await expect(page.getByText("L'activité n'a pas pu être chargée.")).toHaveCount(0);
 });
+
+test("CPT-16.4: a read again dropped for a later one asks for no further page", async ({
+  page,
+}) => {
+  await openTheActivity(page, "read-again-dropped", { journal: FIRST_PAGE });
+  const second = answerTheChanges(page, { after: "p2" }, SECOND_PAGE);
+  const third = answerTheChanges(page, { after: "p3" }, THIRD_PAGE);
+  await page.getByRole("button", { name: MORE }).click();
+  await expect(lines(page)).toHaveCount(3);
+  await page.getByRole("button", { name: MORE }).click();
+  await expect(lines(page)).toHaveCount(5);
+  const again = holdTheChanges(page, EVERY, FIRST_PAGE);
+
+  await theDatabaseChanged(page);
+  await expect.poll(() => again.received.length).toBe(1);
+  await theDatabaseChanged(page);
+  await expect.poll(() => again.received.length).toBe(2);
+  again.release();
+
+  await expect.poll(() => third.length).toBe(2);
+  expect(second).toHaveLength(2);
+  await expect(lines(page)).toHaveCount(5);
+});
