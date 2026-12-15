@@ -244,7 +244,7 @@ test("CPT-16.4 AC2: Refuser on the deletion, once the core answers, takes it out
   const refused = answerCommandOnceReleased(page, {
     command: "refuseRequest",
     arguments: [DELETION_ID],
-    answer: null,
+    answer: { write: REFUSAL.write },
   });
 
   await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refuser" }).click();
@@ -413,7 +413,7 @@ test("CPT-16.4: a request decided keeps both its answers disabled until the requ
   const accepted = answerCommand(page, {
     command: "acceptRequest",
     arguments: [DELETION_ID],
-    answer: null,
+    answer: { write: "00000000-0000-4000-8000-00000000e009" },
   });
   // The requests cannot be read again: the deletion stays listed.
   failCommand(page, {
@@ -445,7 +445,11 @@ test("CPT-16.4: with Assistant exemple chosen in Qui, the line of a refusal does
   answerTheChanges(page, { actor: ASSISTANT.key }, today([FLOUR_PRICE, BUTTER_PRICE]));
   await who(page).getByRole("radio", { name: "Assistant exemple" }).click();
   await expect(dayLines(page)).toHaveCount(2);
-  answerCommand(page, { command: "refuseRequest", arguments: [DELETION_ID], answer: null });
+  answerCommand(page, {
+    command: "refuseRequest",
+    arguments: [DELETION_ID],
+    answer: { write: REFUSAL.write },
+  });
   // What the core answers once the request is refused: the journal of the assistant alone.
   answerTheRequests(page, TWO);
   const readAgain = answerTheChanges(
@@ -464,4 +468,92 @@ test("CPT-16.4: with Assistant exemple chosen in Qui, the line of a refusal does
     rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Refuser" }),
   ).toBeFocused();
   await expect(who(page).getByRole("radio", { name: "Assistant exemple" })).toBeChecked();
+});
+
+// The acceptance of the deletion, the first change of the day once it is decided: the line of the
+// recipe deleted, told by the operation's kind.
+const ACCEPTANCE = change(6)
+  .by(THIS_PERSON)
+  .at("15:45")
+  .saying("recipe", "deleted", { name: "Pâte sucrée (copie)" })
+  .withDetail("Demandé par Assistant exemple à 15:40.")
+  .build();
+
+test("CPT-16.4: Valider on the deletion, once the core answers, gives the focus to the line of the acceptance, which the write the core answered names", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-accepted");
+  answerCommand(page, {
+    command: "acceptRequest",
+    arguments: [DELETION_ID],
+    answer: { write: ACCEPTANCE.write },
+  });
+  answerTheRequests(page, TWO);
+  answerTheChanges(page, {}, today([ACCEPTANCE, ...OF_THE_DAY]));
+  answerTheSidebar(page, "2");
+
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Valider" }).click();
+
+  await expect(requestRows(page)).toHaveCount(2);
+  expect((await said(dayLines(page)))[0]?.[0]).toBe(
+    "Ce poste a supprimé la recette Pâte sucrée (copie)",
+  );
+  await expect(dayLines(page).first()).toBeFocused();
+});
+
+test("CPT-16.4: the focus the person moved to Chercher while the core decided stays there", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-refused-focus-kept");
+  const refused = answerCommandOnceReleased(page, {
+    command: "refuseRequest",
+    arguments: [DELETION_ID],
+    answer: { write: REFUSAL.write },
+  });
+  answerTheRequests(page, TWO);
+  answerTheChanges(page, {}, today([REFUSAL, ...OF_THE_DAY]));
+  answerTheSidebar(page, "2");
+  const field = page.getByRole("searchbox", { name: "Chercher" });
+
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refuser" }).click();
+  await expect.poll(() => refused.received.length).toBe(1);
+  await field.focus();
+  refused.release();
+
+  await expect(requestRows(page)).toHaveCount(2);
+  await expect(dayLines(page).first()).toContainText("a refusé de supprimer");
+  await expect(field).toBeFocused();
+});
+
+const NO_ACTOR: JournalActors = { actors: [], countShown: "0" };
+const EMPTY_JOURNAL: ShownJournalPage = { days: [], next: null, addedShown: null };
+
+test("CPT-16.4: with nothing changed, the empty state waits for the requests to be read, and never shows beside a failure to read them", async ({
+  page,
+}) => {
+  answerCommand(page, { command: "listActors", arguments: [], answer: NO_ACTOR });
+  answerTheChanges(page, {}, EMPTY_JOURNAL);
+  answerTheSidebar(page, "0");
+  const requests = answerCommandOnceReleased(page, {
+    command: "listRequests",
+    arguments: [{}],
+    answer: waiting([], "Aucune demande à valider"),
+  });
+  await openScreen(page, { screen: Screen.Activity, state: "nothing-changed" });
+  const nothing = page.getByRole("heading", { name: "Rien n'a encore changé" });
+
+  await expect.poll(() => requests.received.length).toBe(1);
+  await expect(nothing).toHaveCount(0);
+  requests.release();
+  await expect(nothing).toBeVisible();
+  await expect(page.getByText("Aucune modification", { exact: true })).toBeVisible();
+
+  failCommand(page, {
+    command: "listRequests",
+    arguments: [{}],
+    refusal: { kind: "database", message: "Les données n'ont pas pu être lues ou écrites." },
+  });
+  await page.reload();
+  await expect(page.getByText("Les demandes à valider n'ont pas pu être chargées.")).toBeVisible();
+  await expect(nothing).toHaveCount(0);
 });

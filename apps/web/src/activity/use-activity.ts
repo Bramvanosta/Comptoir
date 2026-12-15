@@ -93,15 +93,37 @@ function followedBy(
 }
 
 /**
+/** How many changes the days hold. */
+function countOf(days: readonly ShownJournalDay[]): number {
+  return days.reduce((count, day) => count + day.changes.length, 0);
+}
+
+/**
+ * The first changes asked, page after page until they hold at least `depth` changes or the last
+ * is read: a read again keeps as many changes as were shown.
+ */
+async function pagesTo(asked: Asked, depth: number): Promise<ReadChanges> {
+  const first = await askForPage(asked);
+  let read: ReadChanges = { days: first.days, next: first.next };
+  while (read.next !== null && countOf(read.days) < depth) {
+    const page = await askForPage(asked, read.next);
+    read = { days: followedBy(read.days, page.days), next: page.next };
+  }
+  return read;
+}
+
+/**
  * The changes of the actor chosen in "Qui" that name what is searched, the latest first, read
  * fifty at a time from the core, which says what asks for the next ones. What is typed is searched
  * once the typing rests (`REST_BEFORE_ASKING`). A read answered after a later one was asked
  * (another actor chosen or another text searched meanwhile, or the next changes of an earlier
  * choice) is dropped, so what shows is always the actor chosen and the text searched. Once the
  * database changed or the window takes the focus again (`useDataChanged`), and after a request
- * decided (`readAgain`), the first page is read again for the same actor and the same search,
- * what shows kept meanwhile and kept when that read fails; `settled` counts the reads of a first
- * page answered, failed ones included.
+ * decided (`readAgain`), the changes are read again for the same actor and the same search, as
+ * many as are shown, page after page, what shows kept meanwhile and kept when that read fails. A
+ * read again waits for the next changes being read, and the next changes asked during a read again
+ * are read after it: neither is lost. `settled` counts the reads from the first page answered,
+ * failed ones included.
  */
 export function useActivity() {
   // A new object for each actor chosen, each text searched, each new try and each read again,
@@ -118,38 +140,91 @@ export function useActivity() {
   const [settled, setSettled] = useState(0);
   // The first of the changes the last reading of the next ones added, which takes the focus.
   const [toFocus, setToFocus] = useState<string | undefined>(undefined);
-  // Grows with each reading of a first page: a read answered for an earlier one is not shown.
+  // Grows with each reading from the first page: a read answered for an earlier one is not shown.
   const reading = useRef(0);
+  // The changes shown, which a read again counts and the next changes follow.
+  const shown = useRef(changes);
+  shown.current = changes;
+  // Whether the next changes are being read, a read again is under way, a read again waits for
+  // the next changes, and the next changes wait for a read again.
+  const isReadingMore = useRef(false);
+  const isReadingAgain = useRef(false);
+  const readsAgainAfter = useRef(false);
+  const readsMoreAfter = useRef(false);
+
+  const readNext = useCallback(async (read: ReadChanges, filter: Asked): Promise<void> => {
+    const { next } = read;
+    if (next === null) {
+      setMore(NO_MORE);
+      return;
+    }
+    const current = reading.current;
+    isReadingMore.current = true;
+    setMore({ isLoading: true, hasFailed: false });
+    const page = await askForPage(filter, next).catch(() => undefined);
+    isReadingMore.current = false;
+    if (current === reading.current) {
+      if (page === undefined) {
+        setMore({ isLoading: false, hasFailed: true });
+      } else {
+        setChanges({
+          status: ChangesStatus.Listed,
+          read: { days: followedBy(read.days, page.days), next: page.next },
+        });
+        const first = page.days[0]?.changes[0];
+        setMore(
+          first === undefined || page.addedShown === null
+            ? NO_MORE
+            : { ...NO_MORE, added: { shown: page.addedShown, firstId: first.id } },
+        );
+        setToFocus(first?.id);
+      }
+    }
+    if (readsAgainAfter.current) {
+      readsAgainAfter.current = false;
+      setAsked((last) => ({ ...last, isQuiet: true }));
+    }
+  }, []);
 
   useEffect(() => {
     reading.current += 1;
     const current = reading.current;
-    setMore(NO_MORE);
-    setToFocus(undefined);
     if (!asked.isQuiet) {
+      readsMoreAfter.current = false;
+      readsAgainAfter.current = false;
+      setMore(NO_MORE);
+      setToFocus(undefined);
       setChanges({ status: ChangesStatus.Loading });
     }
-    const settle = (shown: (last: Changes) => Changes) => {
-      if (current === reading.current) {
-        setChanges(shown);
-        setSettled((count) => count + 1);
+    const before = shown.current;
+    const depth =
+      asked.isQuiet && before.status === ChangesStatus.Listed ? countOf(before.read.days) : 0;
+    isReadingAgain.current = asked.isQuiet;
+    const settle = (read: ReadChanges | undefined) => {
+      if (current !== reading.current) {
+        return;
+      }
+      isReadingAgain.current = false;
+      if (read !== undefined) {
+        setChanges({ status: ChangesStatus.Listed, read });
+      } else if (!(asked.isQuiet && shown.current.status === ChangesStatus.Listed)) {
+        // A read again that fails keeps the changes shown; with none shown, it says the failure.
+        setChanges({ status: ChangesStatus.Failed });
+      }
+      setSettled((count) => count + 1);
+      if (readsMoreAfter.current) {
+        readsMoreAfter.current = false;
+        const now =
+          read ?? (shown.current.status === ChangesStatus.Listed ? shown.current.read : undefined);
+        if (now !== undefined) {
+          void readNext(now, asked);
+        } else {
+          setMore(NO_MORE);
+        }
       }
     };
-    askForPage(asked).then(
-      (page) =>
-        settle(() => ({
-          status: ChangesStatus.Listed,
-          read: { days: page.days, next: page.next },
-        })),
-      // A read again that fails keeps the changes shown; with none shown, it says the failure.
-      () =>
-        settle((last) =>
-          asked.isQuiet && last.status === ChangesStatus.Listed
-            ? last
-            : { status: ChangesStatus.Failed },
-        ),
-    );
-  }, [asked]);
+    pagesTo(asked, depth).then(settle, () => settle(undefined));
+  }, [asked, readNext]);
 
   // What is typed is searched once the typing rests, trimmed: spaces alone search nothing.
   useEffect(() => {
@@ -162,36 +237,31 @@ export function useActivity() {
     return () => clearTimeout(rest);
   }, [typed]);
 
-  const readAgain = useCallback(() => setAsked((last) => ({ ...last, isQuiet: true })), []);
+  const readAgain = useCallback(() => {
+    if (isReadingMore.current) {
+      readsAgainAfter.current = true;
+      return;
+    }
+    // A read asked before this one is dropped from now on, not once it is asked: the reads
+    // `settled` counts after this are this one's.
+    reading.current += 1;
+    setAsked((last) => ({ ...last, isQuiet: true }));
+  }, []);
   useDataChanged(readAgain);
 
-  const readMore = useCallback(async () => {
-    if (changes.status !== ChangesStatus.Listed || changes.read.next === null || more.isLoading) {
+  const readMore = useCallback(() => {
+    const now = shown.current;
+    if (now.status !== ChangesStatus.Listed || now.read.next === null || isReadingMore.current) {
       return;
     }
-    const current = reading.current;
-    const { read } = changes;
-    setMore({ isLoading: true, hasFailed: false });
-    const page = await askForPage({ actor, search }, read.next ?? undefined).catch(() => undefined);
-    if (current !== reading.current) {
+    if (isReadingAgain.current) {
+      // Asked during a read again: read once it is answered, after the changes it gives.
+      readsMoreAfter.current = true;
+      setMore({ isLoading: true, hasFailed: false });
       return;
     }
-    if (page === undefined) {
-      setMore({ isLoading: false, hasFailed: true });
-      return;
-    }
-    setChanges({
-      status: ChangesStatus.Listed,
-      read: { days: followedBy(read.days, page.days), next: page.next },
-    });
-    const first = page.days[0]?.changes[0];
-    setMore(
-      first === undefined || page.addedShown === null
-        ? NO_MORE
-        : { ...NO_MORE, added: { shown: page.addedShown, firstId: first.id } },
-    );
-    setToFocus(first?.id);
-  }, [changes, actor, search, more.isLoading]);
+    void readNext(now.read, { actor, search });
+  }, [actor, search, readNext]);
 
   const choose = useCallback(
     (chosen: string) => setAsked((last) => ({ ...last, actor: chosen, isQuiet: false })),

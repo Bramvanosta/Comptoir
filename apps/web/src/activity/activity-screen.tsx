@@ -231,15 +231,15 @@ function Journal({
 }
 
 /**
- * A request decided, until the focus has moved after it: the request and its answer, the request
- * listed after it (else before it), the first change shown when it was decided, and how many
- * reads of the journal had been answered then.
+ * A request decided, until the focus has moved after it: the request and its answer, the write
+ * that journaled the decision, the request listed after it (else before it) when it was decided,
+ * and how many reads of the journal had been answered then.
  */
 type AfterADecision = {
   readonly id: string;
   readonly decision: Decision;
+  readonly written: string;
   readonly nextId: string | undefined;
-  readonly firstBefore: string | undefined;
   readonly settledBefore: number;
 };
 
@@ -265,9 +265,10 @@ function focusOn(element: HTMLElement): void {
  * next fifty. With no change and no request, the empty state. The requests, the actors and the
  * journal are read again once the database changed; once a request is answered, the requests, the
  * actors and the pill of the sidebar are read again at once, and the journal too once the request
- * is decided. Once both are read, the focus goes to the line of the decision when it heads the
- * journal, else to the same answer of the request listed after it (else before it), else to "À
- * valider", else to the first day of the journal, else to the screen.
+ * is decided. Once both are read, and while the focus is still on the decided row, in "À valider"
+ * or nowhere, it goes to the line of the decision when it heads the journal (its write the one
+ * the core answered), else to the same answer of the request listed after it (else before it),
+ * else to "À valider", else to the first day of the journal, else to the screen.
  */
 export function ActivityScreen(): ReactElement {
   const { t } = useTranslation();
@@ -284,6 +285,9 @@ export function ActivityScreen(): ReactElement {
   const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
   const listedActors = actors.listed;
   const waiting = requests.listed?.requests ?? [];
+  // What an answer reads once the core answered it, which may be renders after it was given.
+  const now = useRef({ waiting, settled: activity.settled });
+  now.current = { waiting, settled: activity.settled };
   const hasNoChange =
     listedActors !== undefined &&
     listedActors.actors.length === 0 &&
@@ -292,27 +296,29 @@ export function ActivityScreen(): ReactElement {
     !activity.isFiltered;
   const added = activity.more.added?.shown ?? "";
 
-  function answered(id: string, decision: Decision, isDecided: boolean): void {
+  function answered(id: string, decision: Decision, written: string | undefined): void {
     requests.readAgain();
     actors.readAgain();
     readTheSidebarAgain();
-    if (!isDecided) {
+    if (written === undefined) {
       return;
     }
-    const place = waiting.findIndex((request) => request.id === id);
+    const listed = now.current.waiting;
+    const place = listed.findIndex((request) => request.id === id);
     setAfterADecision({
       id,
       decision,
-      nextId: (waiting[place + 1] ?? waiting[place - 1])?.id,
-      firstBefore: firstChange(activity.changes)?.id,
-      settledBefore: activity.settled,
+      written,
+      nextId: place === -1 ? undefined : (listed[place + 1] ?? listed[place - 1])?.id,
+      settledBefore: now.current.settled,
     });
     activity.readAgain();
   }
 
   // Once the journal is read again and the requests no longer hold the one decided, or could not
-  // be read again, the focus moves: to the line of the decision when it heads the journal, else
-  // to a place that stays whatever "Qui" and "Chercher" keep and whatever failed to be read.
+  // be read again, the focus moves, unless the person took it elsewhere: to the line of the
+  // decision when it heads the journal, else to a place that stays whatever "Qui" and "Chercher"
+  // keep and whatever failed to be read.
   const isJournalRead =
     afterADecision !== undefined && activity.settled > afterADecision.settledBefore;
   const areRequestsRead =
@@ -324,13 +330,19 @@ export function ActivityScreen(): ReactElement {
       return;
     }
     setAfterADecision(undefined);
+    const focused = document.activeElement;
+    const isFocusLeft =
+      focused === null ||
+      focused === document.body ||
+      requestsPart.current?.contains(focused) === true;
+    if (!isFocusLeft) {
+      return;
+    }
     const first = firstChange(activity.changes);
-    const isTheDecision =
-      first !== undefined &&
-      first.id !== afterADecision.firstBefore &&
-      first.said === "request" &&
-      first.actor.kind === "person";
-    const line = isTheDecision ? document.getElementById(changeIdOf(first.id)) : null;
+    const line =
+      first?.write === afterADecision.written
+        ? document.getElementById(changeIdOf(first.id))
+        : null;
     const answers =
       afterADecision.nextId === undefined
         ? undefined

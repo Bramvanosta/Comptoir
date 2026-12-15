@@ -10,6 +10,7 @@ import type {
 import {
   answerCommand,
   answerCommandOnceReleased,
+  callsHandedBackTo,
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import {
@@ -605,4 +606,63 @@ test("when the journal cannot be read, the screen says so, and a new try reads i
   await page.getByRole("button", { name: "Réessayer" }).click();
 
   await expect(lines(page)).toHaveCount(5);
+});
+
+/** The database changed, as the shell tells the window (`DATA_CHANGED_EVENT`). */
+const theDatabaseChanged = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
+
+/** Three pages of the journal, read one after the other by the button. */
+const FIRST_PAGE = pageOf([dayOf("Aujourd'hui", [PRICE_ADDED, RECIPE_CREATED])], "p2");
+const SECOND_PAGE = pageOf([dayOf("Aujourd'hui", [COMPONENT_CHANGED], true)], "p3");
+const THIRD_PAGE = pageOf([dayOf("Hier", [ARTICLE_CREATED, STEP_DELETED])]);
+
+test("CPT-16.4: once the database changed, the journal is read again as deep as it was shown, its three pages kept", async ({
+  page,
+}) => {
+  const first = await openTheActivity(page, "read-again-deep", { journal: FIRST_PAGE });
+  const second = answerTheChanges(page, { after: "p2" }, SECOND_PAGE);
+  const third = answerTheChanges(page, { after: "p3" }, THIRD_PAGE);
+  await page.getByRole("button", { name: MORE }).click();
+  await expect(lines(page)).toHaveCount(3);
+  await page.getByRole("button", { name: MORE }).click();
+  await expect(lines(page)).toHaveCount(5);
+
+  await theDatabaseChanged(page);
+
+  await expect.poll(() => third.length).toBe(2);
+  expect(first).toHaveLength(2);
+  expect(second).toHaveLength(2);
+  await expect(lines(page)).toHaveCount(5);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Aujourd'hui", "Hier"]);
+});
+
+test("CPT-16.4: the next changes asked while the journal is read again are read once it is answered, not lost", async ({
+  page,
+}) => {
+  await openTheActivity(page, "read-again-and-more", { journal: FIRST_PAGE });
+  const again = holdTheChanges(page, EVERY, FIRST_PAGE);
+  const second = answerTheChanges(page, { after: "p2" }, SECOND_PAGE);
+
+  await theDatabaseChanged(page);
+  await expect.poll(() => again.received.length).toBe(1);
+  await page.getByRole("button", { name: MORE }).click();
+  again.release();
+
+  await expect(lines(page)).toHaveCount(3);
+  expect(second).toHaveLength(1);
+});
+
+test("CPT-16.4: a read again of the journal that fails keeps the changes shown", async ({
+  page,
+}) => {
+  await openTheActivity(page, "read-again-failed");
+  await expect(lines(page)).toHaveCount(5);
+  failToReachCommand(page, { command: "listChanges", arguments: [EVERY] });
+
+  await theDatabaseChanged(page);
+
+  await expect.poll(() => callsHandedBackTo(page, "list_changes")).toBe(2);
+  await expect(lines(page)).toHaveCount(5);
+  await expect(page.getByText("L'activité n'a pas pu être chargée.")).toHaveCount(0);
 });

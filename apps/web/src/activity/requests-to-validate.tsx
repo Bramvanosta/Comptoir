@@ -106,7 +106,8 @@ type Refusal = { readonly said: string; readonly isAgain: boolean };
  * "À valider" and its count, then the requests waiting, the latest asked first, as the core lists
  * them, in a list drawn with the raspberry border. "Valider" accepts a request and "Refuser"
  * refuses it, one answer at a time; then `onDecided` reads again what the answer changed, given
- * the request, the answer and whether the core decided it. A request decided keeps its answers
+ * the request, the answer and, once the core decided it, the write that journaled the decision,
+ * which names its line of the journal. A request decided keeps its answers
  * disabled while the requests listed hold it, after a read again that failed too. A refusal of
  * the core is said on the row, which stays while the request waits, and said again when the same
  * refusal comes again. `elementIdOf` gives the identifier of the row of a request.
@@ -118,7 +119,7 @@ export function RequestsToValidate({
 }: {
   readonly listed: ShownRequests;
   readonly elementIdOf: (id: string) => string;
-  readonly onDecided: (id: string, decision: Decision, isDecided: boolean) => void;
+  readonly onDecided: (id: string, decision: Decision, written: string | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [deciding, setDeciding] = useState<Deciding | undefined>(undefined);
@@ -151,7 +152,7 @@ export function RequestsToValidate({
       setDecided((kept) => new Set(kept).add(id));
     }
     setDeciding(undefined);
-    onDecided(id, decision, refusal === undefined);
+    onDecided(id, decision, "data" in outcome ? outcome.data.write : undefined);
   }
 
   const title = t("activity.requests.title");
