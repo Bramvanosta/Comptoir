@@ -10,7 +10,9 @@ use comptoir_journal::{
     ActorKey, ChangeAction, ChangeJournalReading, ListChangesPorts, ListedChange, ObjectName,
     ValueAsked, WriteId, WriteReading, read_listed_writes,
 };
-use comptoir_kernel::{BEFORE_A_COLON, Refusal, StationTime, said_day_beside, shown_count};
+use comptoir_kernel::{
+    BEFORE_A_COLON, Refusal, StationTime, said_day_beside, shown_count, shown_number,
+};
 use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJECT_KIND};
 use comptoir_recipes::RecipeReading;
 use comptoir_requests::{
@@ -183,8 +185,11 @@ where
 {
     let (listed, waiting) = requests_and_waiting(requests, &query.states).await?;
     let shown = requests_shown(journal, costs, &listed).await?;
+    let waiting_count =
+        u64::try_from(waiting).expect("requests are asked one by one: far fewer than 2^64");
     Ok(ShownRequests {
         count_shown: requests_to_validate_said(waiting),
+        waiting_shown: shown_number(waiting_count),
         requests: shown,
     })
 }

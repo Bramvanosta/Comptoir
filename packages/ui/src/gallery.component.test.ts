@@ -226,6 +226,10 @@ function criterionOf(view: View): string {
   if (view.component === "channel-card") {
     return "CPT-14.7 AC1";
   }
+  // A request to validate, its two answers, and an answer refused said under its detail (CPT-16.4).
+  if (view.component === "request-row") {
+    return "CPT-16.4 AC1";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

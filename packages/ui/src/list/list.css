@@ -1,4 +1,4 @@
-/* Prune A's `List`, its rows (`ListRow`, `ListAddRow`, `ListFormRow`, `EventRow`), `Text`,
+/* Prune A's `List`, its rows (`ListRow`, `ListAddRow`, `ListFormRow`, `EventRow`, `RequestRow`), `Text`,
    `Lines` and `Callout`. The gaps between the parts of a row are margins: Safari 13.1 has no gap
    in a flex container. */
 .ui-list {
@@ -185,6 +185,37 @@
   letter-spacing: var(--figure-m-tracking);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A request to validate (`RequestRow`): 16 points above and under, its detail 4 points under its
+   sentence on lines of 18, why an answer was refused in the tone of a warning, then its answers
+   12 points under, 8 apart. */
+.ui-row[data-request] {
+  padding-top: var(--space-16);
+  padding-bottom: var(--space-16);
+}
+
+.ui-row[data-request] > .ui-row-text > small {
+  margin-top: var(--space-4);
+  line-height: 18px;
+}
+
+.ui-row-refusal {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--warn);
+  font-size: var(--caption-size);
+  line-height: 18px;
+  word-break: break-word;
+}
+
+.ui-row-answers {
+  display: flex;
+  margin-top: var(--space-12);
+}
+
+.ui-row-answers > * + * {
+  margin-left: var(--space-8);
 }
 
 .ui-row-time {

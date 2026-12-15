@@ -80,13 +80,14 @@ pub struct RequestQuery {
     pub states: Vec<RequestStateShown>,
 }
 
-/// The requests listed, the latest asked first, and the count of those waiting written as the
+/// The requests listed, the latest asked first, the count of those waiting written as the
 /// toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
-/// valider`).
+/// valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRequests {
     pub count_shown: String,
+    pub waiting_shown: String,
     pub requests: Vec<ShownRequest>,
 }
 

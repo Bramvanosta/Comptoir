@@ -121,6 +121,7 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
     let shown = json_of(listed(&set, json!({})).await);
 
     assert_eq!(shown["countShown"], "3 demandes \u{E0} valider");
+    assert_eq!(shown["waitingShown"], "3");
     let lines = shown["requests"].as_array().expect("the requests");
     let ids: Vec<&str> = lines
         .iter()
@@ -396,9 +397,10 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
     refused(&set, &deletion).await.expect("refused");
 
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
+    let still = listed(&set, json!({})).await;
     assert_eq!(
-        listed(&set, json!({})).await.count_shown,
-        "2 demandes \u{E0} valider"
+        (still.count_shown.as_str(), still.waiting_shown.as_str()),
+        ("2 demandes \u{E0} valider", "2")
     );
     let changes = set.changes().await;
     assert_eq!(

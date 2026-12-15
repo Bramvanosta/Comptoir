@@ -3771,12 +3771,13 @@ export type ShownRequestToDecide = {
 };
 
 /**
- *  The requests listed, the latest asked first, and the count of those waiting written as the
+ *  The requests listed, the latest asked first, the count of those waiting written as the
  *  toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
- *  valider`).
+ *  valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
  */
 export type ShownRequests = {
 	countShown: string,
+	waitingShown: string,
 	requests: ShownRequest[],
 };
 

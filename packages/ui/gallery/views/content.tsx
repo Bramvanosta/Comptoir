@@ -52,6 +52,7 @@ import {
   Rate,
   RateTone,
   RecipeCard,
+  RequestRow,
   RowTone,
   SearchIcon,
   ShoppingBagIcon,
@@ -623,6 +624,36 @@ export const CONTENT_VIEWS: readonly View[] = [
             detail="8,90 € le kg, depuis le 12 sept."
             time="11:02"
             isSelected
+          />
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "request-row",
+    state: "rows",
+    render: () => (
+      <div className="content">
+        <List label="À valider" isAccent>
+          <RequestRow
+            badge={{ colour: BadgeColour.Blue, icon: BotIcon }}
+            actor="Assistant exemple"
+            verb="demande de supprimer la recette"
+            object="Tarte fine aux pommes"
+            detail="8 parts par fournée, vendue sur 2 canaux. Demandé à 15:40."
+            refuse={{ label: "Refuser", onPress: nothing }}
+            accept={{ label: "Valider", onPress: nothing }}
+          />
+          <RequestRow
+            badge={{ colour: BadgeColour.Blue, icon: BotIcon }}
+            actor="Assistant exemple"
+            verb="propose de changer 6 prix de"
+            object="Grossiste exemple"
+            detail="Sucre semoule, oeufs entiers liquides, poudre d'amande et 3 autres, à partir du 1er déc. Demandé à 15:52."
+            refusal="Sucre semoule a changé depuis, à 15:58. La demande ne peut plus qu'être refusée."
+            refuse={{ label: "Refuser", onPress: nothing }}
+            accept={{ label: "Valider", onPress: nothing }}
           />
         </List>
       </div>

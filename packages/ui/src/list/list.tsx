@@ -1,5 +1,6 @@
-import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
+import { type MouseEvent, type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
+import { Button, ButtonSize, ButtonVariant } from "../button/button.tsx";
 import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
 import { Kbd, type Swatch } from "../marks/marks.tsx";
 
@@ -321,6 +322,102 @@ export function EventRow({
           {time}
         </time>
       )}
+    </li>
+  );
+}
+
+/** An answer to a request: its words, what it does, and what it says while it is under way. */
+export type RequestAnswer = {
+  readonly label: string;
+  readonly onPress: () => void;
+  /** What the answer is doing while the core decides, as "Validation en cours…": it is then busy. */
+  readonly busy?: string | undefined;
+  readonly isDisabled?: boolean;
+};
+
+export type RequestRowProps = {
+  readonly badge: RowBadge;
+  /** Who asks, what and about what: "Assistant exemple" "demande de supprimer la recette" "Tarte". */
+  readonly actor: string;
+  readonly verb: string;
+  readonly object: string;
+  /** What it holds and when it was asked, on as many lines as it needs. */
+  readonly detail: ReactNode;
+  /** Why its last answer was refused, said under the detail and announced. */
+  readonly refusal?: string | undefined;
+  /** Its two answers, the refusal first, each described by the sentence of the request. */
+  readonly refuse: RequestAnswer;
+  readonly accept: RequestAnswer;
+};
+
+/** One answer of a request, a small button described by the sentence of its request. */
+function RequestAnswerButton({
+  answer,
+  variant,
+  describedBy,
+}: {
+  readonly answer: RequestAnswer;
+  readonly variant: ButtonVariant;
+  readonly describedBy: string;
+}): ReactElement {
+  return (
+    <Button
+      variant={variant}
+      size={ButtonSize.Small}
+      busy={answer.busy}
+      disabled={answer.isDisabled === true}
+      onClick={answer.onPress}
+      aria-describedby={describedBy}
+    >
+      {answer.label}
+    </Button>
+  );
+}
+
+/**
+ * Prune A's `RequestRow`: a request that waits on the person, the badge of who asks it, "who asks
+ * what", its whole detail on as many lines as it needs, then its two answers, the refusal first.
+ * Put it in a `List` with `isAccent`. A refusal of an answer is said under the detail.
+ */
+export function RequestRow({
+  badge,
+  actor,
+  verb,
+  object,
+  detail,
+  refusal,
+  refuse,
+  accept,
+}: RequestRowProps): ReactElement {
+  const sentence = useId();
+  return (
+    <li className="ui-row" data-top="" data-request="">
+      <RowBadgeShown badge={badge} />
+      <span className="ui-row-text" data-wrapped="">
+        <b id={sentence}>
+          {actor}
+          <em> {verb} </em>
+          {object}
+        </b>
+        <small>{detail}</small>
+        {refusal === undefined ? null : (
+          <span className="ui-row-refusal" role="alert">
+            {refusal}
+          </span>
+        )}
+        <span className="ui-row-answers">
+          <RequestAnswerButton
+            answer={refuse}
+            variant={ButtonVariant.Secondary}
+            describedBy={sentence}
+          />
+          <RequestAnswerButton
+            answer={accept}
+            variant={ButtonVariant.Primary}
+            describedBy={sentence}
+          />
+        </span>
+      </span>
     </li>
   );
 }

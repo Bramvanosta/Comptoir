@@ -78,6 +78,7 @@ import {
   type RecipeOnItsPage,
   type RecipeTiles,
   type RecipeTilesFilter,
+  type RequestQuery,
   type RecipeUses,
   type SaleCreation,
   type ScreenAction,
@@ -98,6 +99,7 @@ import {
   type ShownOfferComparison,
   type ShownOfferMove,
   type ShownOffers,
+  type ShownRequests,
   type ShownPriceChange,
   type ShownPurchasePrices,
   type ShownPurchasesOfSupplier,
@@ -369,6 +371,16 @@ export const desktopApi = {
     answered(() => commands.listChanges(query)),
   /** Every actor of the change journal once, the latest to act first. */
   listActors: (): Promise<JournalActors> => answered(() => commands.listActors()),
+  /**
+   * The requests of the states the query asks, the waiting ones when it asks none, the latest
+   * asked first, each as its line says it, and the count of those waiting, written by the core.
+   */
+  listRequests: (query: RequestQuery): Promise<ShownRequests> =>
+    answered(() => commands.listRequests(query)),
+  /** Accepts a waiting request: its operation and the request accepted, in one write. */
+  acceptRequest: (id: string): Promise<null> => answered(() => commands.acceptRequest(id)),
+  /** Refuses a waiting request: nothing changes but its state. */
+  refuseRequest: (id: string): Promise<null> => answered(() => commands.refuseRequest(id)),
   /** The settings of the assistant: whether a photo may be read, and the ending of the key kept. */
   readAssistantSettings: (): Promise<AssistantSettings> =>
     answered(() => commands.readAssistantSettings()),
