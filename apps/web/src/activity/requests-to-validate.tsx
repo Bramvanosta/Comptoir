@@ -8,24 +8,28 @@ import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
 import { saidActor } from "./said-change.ts";
 
 /** The two answers to a request. */
-const Decision = { Accept: "accept", Refuse: "refuse" } as const;
-type Decision = (typeof Decision)[keyof typeof Decision];
+export const Decision = { Accept: "accept", Refuse: "refuse" } as const;
+export type Decision = (typeof Decision)[keyof typeof Decision];
 
 /** The answer under way: which request, and which answer. */
 type Deciding = { readonly id: string; readonly decision: Decision };
 
 /**
- * Why the core refused an answer, as it writes it: the sentence of a request that is unknown,
- * decided already or changed since (`said`), the sentence of its operation's refusal otherwise.
+ * Why the core refused an answer, as it writes it (`said`): a request unknown, decided already or
+ * changed since, an answer the core takes from a person only, or an operation its own rules refuse
+ * now. Any other failure is not a refusal of the answer: the row says it was not sent.
  */
-function refusalSaid(error: ErrorDto): string {
+function refusalSaid(error: ErrorDto): string | undefined {
   switch (error.kind) {
     case "unknown_request":
     case "no_longer_waiting":
     case "changed_since":
+    case "not_an_assistant":
+    case "not_a_person":
+    case "operation_refused":
       return error.data.said;
     default:
-      return error.message;
+      return undefined;
   }
 }
 
@@ -41,27 +45,36 @@ function decide(id: string, decision: Decision) {
 /** One request, its sentence and its detail as the core writes them, and its two answers. */
 function RequestLine({
   request,
+  elementId,
   deciding,
+  isDecided,
   refusal,
   onDecide,
 }: {
   readonly request: ShownRequest;
+  readonly elementId: string;
   readonly deciding: Deciding | undefined;
+  readonly isDecided: boolean;
   readonly refusal: string | undefined;
   readonly onDecide: (decision: Decision) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const { kind } = request.actor;
   const isThisOne = deciding?.id === request.id;
-  const answer = (decision: Decision, label: string, busy: string) => ({
-    label,
-    onPress: () => onDecide(decision),
-    busy: isThisOne && deciding.decision === decision ? busy : undefined,
-    // One answer at a time: the other ones wait for it.
-    isDisabled: deciding !== undefined && !(isThisOne && deciding.decision === decision),
-  });
+  const answer = (decision: Decision, label: string, busy: string) => {
+    const isUnderWay = isThisOne && deciding.decision === decision;
+    return {
+      label,
+      onPress: () => onDecide(decision),
+      busy: isUnderWay ? busy : undefined,
+      // One answer at a time: the other ones wait for it. A request decided keeps both its
+      // answers disabled while the requests listed hold it.
+      isDisabled: isDecided || (deciding !== undefined && !isUnderWay),
+    };
+  };
   return (
     <RequestRow
+      id={elementId}
       badge={{
         colour: COLOUR_OF[kind],
         icon: ICON_OF[kind],
@@ -86,24 +99,33 @@ function RequestLine({
   );
 }
 
+/** Why the last answer to a request was refused, and whether it is said again. */
+type Refusal = { readonly said: string; readonly isAgain: boolean };
+
 /**
  * "À valider" and its count, then the requests waiting, the latest asked first, as the core lists
  * them, in a list drawn with the raspberry border. "Valider" accepts a request and "Refuser"
- * refuses it, one answer at a time; then `onDecided` reads again what the answer changed, saying
- * whether the core decided it. A refusal of the core is said on the row, which stays while the
- * request waits.
+ * refuses it, one answer at a time; then `onDecided` reads again what the answer changed, given
+ * the request, the answer and whether the core decided it. A request decided keeps its answers
+ * disabled while the requests listed hold it, after a read again that failed too. A refusal of
+ * the core is said on the row, which stays while the request waits, and said again when the same
+ * refusal comes again. `elementIdOf` gives the identifier of the row of a request.
  */
 export function RequestsToValidate({
   listed,
+  elementIdOf,
   onDecided,
 }: {
   readonly listed: ShownRequests;
-  readonly onDecided: (isDecided: boolean) => void;
+  readonly elementIdOf: (id: string) => string;
+  readonly onDecided: (id: string, decision: Decision, isDecided: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [deciding, setDeciding] = useState<Deciding | undefined>(undefined);
+  // The requests the core decided, which the requests listed may still hold.
+  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
   // Why the last answer to each request was refused, by its identifier.
-  const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>({});
+  const [refusals, setRefusals] = useState<Readonly<Record<string, Refusal>>>({});
 
   async function answer(id: string, decision: Decision): Promise<void> {
     setDeciding({ id, decision });
@@ -111,15 +133,25 @@ export function RequestsToValidate({
     const refusal =
       "data" in outcome
         ? undefined
-        : "failure" in outcome
-          ? refusalSaid(outcome.failure)
-          : t("activity.requests.notSent");
-    setRefusals((said) => {
-      const { [id]: _, ...others } = said;
-      return refusal === undefined ? others : { ...others, [id]: refusal };
+        : (("failure" in outcome ? refusalSaid(outcome.failure) : undefined) ??
+          t("activity.requests.notSent"));
+    setRefusals((kept) => {
+      const { [id]: last, ...others } = kept;
+      if (refusal === undefined) {
+        return others;
+      }
+      // The same refusal again ends on a no-break space every other time, so that the alert
+      // changes and a screen reader says it again.
+      return {
+        ...others,
+        [id]: { said: refusal, isAgain: last?.said === refusal && !last.isAgain },
+      };
     });
+    if (refusal === undefined) {
+      setDecided((kept) => new Set(kept).add(id));
+    }
     setDeciding(undefined);
-    onDecided(refusal === undefined);
+    onDecided(id, decision, refusal === undefined);
   }
 
   const title = t("activity.requests.title");
@@ -127,15 +159,22 @@ export function RequestsToValidate({
     <Section>
       <SectionHeader title={title} meta={listed.waitingShown} />
       <List label={title} isAccent>
-        {listed.requests.map((request) => (
-          <RequestLine
-            key={request.id}
-            request={request}
-            deciding={deciding}
-            refusal={refusals[request.id]}
-            onDecide={(decision) => void answer(request.id, decision)}
-          />
-        ))}
+        {listed.requests.map((request) => {
+          const refusal = refusals[request.id];
+          return (
+            <RequestLine
+              key={request.id}
+              request={request}
+              elementId={elementIdOf(request.id)}
+              deciding={deciding}
+              isDecided={decided.has(request.id)}
+              refusal={
+                refusal === undefined ? undefined : `${refusal.said}${refusal.isAgain ? " " : ""}`
+              }
+              onDecide={(decision) => void answer(request.id, decision)}
+            />
+          );
+        })}
       </List>
     </Section>
   );

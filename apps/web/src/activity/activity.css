@@ -1,6 +1,6 @@
-/* The screen Activité on Prune A (CPT-25.22): the chips, the days, then the button that reads
-   more, 32 points apart as Prune A's `Content` sets its parts, in a grid of one column, whose gap
-   Safari 13.1 has. */
+/* The screen Activité on Prune A (CPT-25.22): the requests to validate, the days, then the button
+   that reads more, 32 points apart as Prune A's `Content` sets its parts, in a grid of one column,
+   whose gap Safari 13.1 has. */
 .activity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -362,6 +362,106 @@ test("CPT-16.4: with no request waiting, neither À valider nor the pill shows, 
   await openScreen(page, { screen: Screen.Activity, state: "no-request" });
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Aujourd'hui"]);
-  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
+  // With no request waiting, the subtitle says the journal (CPT-09.3).
+  await expect(page.getByText("Ce qui a changé, du plus récent au plus ancien")).toBeVisible();
+  await expect(page.getByText("Aucune demande à valider")).toHaveCount(0);
   await expect(activityLink(page)).toHaveText("Activité");
+});
+
+test("CPT-16.4: Valider on the deletion of a recipe sold since says, on its row, the sentence the core writes, never its message, and says it again when it comes again", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-sold");
+  const sold =
+    "Cette recette ne peut pas être supprimée tant qu'elle est vendue sur \u00AB\u202FCommande\u202F\u00BB. La demande ne peut plus qu'être refusée.";
+  const asked = failCommand(page, {
+    command: "acceptRequest",
+    arguments: [DELETION_ID],
+    refusal: {
+      kind: "operation_refused",
+      message: 'the recipe "Pâte sucrée (copie)" cannot be deleted: it is sold on "Commande".',
+      data: {
+        said: sold,
+        refused: {
+          kind: "recipe_sold",
+          message: 'the recipe "Pâte sucrée (copie)" cannot be deleted: it is sold on "Commande".',
+          data: {
+            channels: [{ id: "00000000-0000-4000-8000-0000000c0001", name: "Commande" }],
+            channelsShown: "\u00AB\u202FCommande\u202F\u00BB",
+          },
+        },
+      },
+    },
+  });
+  const row = rowSaying(page, "Pâte sucrée (copie)");
+
+  await row.getByRole("button", { name: "Valider" }).click();
+  await expect(row.getByRole("alert")).toHaveText(sold);
+  await expect(row).not.toContainText("cannot be deleted");
+  await row.getByRole("button", { name: "Valider" }).click();
+
+  // The same refusal again changes the alert, so that it is announced again.
+  await expect.poll(() => asked.length).toBe(2);
+  await expect.poll(() => row.getByRole("alert").textContent()).toBe(`${sold}\u00A0`);
+  await expect(requestRows(page)).toHaveCount(3);
+});
+
+test("CPT-16.4: a request decided keeps both its answers disabled until the requests read again no longer hold it, and while that read fails, so a second press is never sent", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-decided-twice");
+  const accepted = answerCommand(page, {
+    command: "acceptRequest",
+    arguments: [DELETION_ID],
+    answer: null,
+  });
+  // The requests cannot be read again: the deletion stays listed.
+  failCommand(page, {
+    command: "listRequests",
+    arguments: [{}],
+    refusal: { kind: "database", message: "Les données n'ont pas pu être lues ou écrites." },
+  });
+  answerTheChanges(page, {}, today(OF_THE_DAY));
+  const row = rowSaying(page, "Pâte sucrée (copie)");
+
+  await row.getByRole("button", { name: "Valider" }).click();
+
+  await expect.poll(() => accepted.length).toBe(1);
+  await expect(row.getByRole("button", { name: "Valider" })).toBeDisabled();
+  await expect(row.getByRole("button", { name: "Refuser" })).toBeDisabled();
+  await row.getByRole("button", { name: "Valider" }).click({ force: true });
+  await expect(row.getByRole("alert")).toHaveCount(0);
+  expect(accepted).toHaveLength(1);
+  // The other requests can still be answered.
+  await expect(
+    rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Valider" }),
+  ).toBeEnabled();
+});
+
+test("CPT-16.4: with Assistant exemple chosen in Qui, the line of a refusal does not show, so the focus goes to the same answer of the request left beside it", async ({
+  page,
+}) => {
+  await openWithThreeRequests(page, "request-refused-filtered");
+  answerTheChanges(page, { actor: ASSISTANT.key }, today([FLOUR_PRICE, BUTTER_PRICE]));
+  await who(page).getByRole("radio", { name: "Assistant exemple" }).click();
+  await expect(dayLines(page)).toHaveCount(2);
+  answerCommand(page, { command: "refuseRequest", arguments: [DELETION_ID], answer: null });
+  // What the core answers once the request is refused: the journal of the assistant alone.
+  answerTheRequests(page, TWO);
+  const readAgain = answerTheChanges(
+    page,
+    { actor: ASSISTANT.key },
+    today([FLOUR_PRICE, BUTTER_PRICE]),
+  );
+  answerTheSidebar(page, "2");
+
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refuser" }).click();
+
+  await expect(requestRows(page)).toHaveCount(2);
+  await expect.poll(() => readAgain.length).toBeGreaterThan(0);
+  // The deletion was listed last: the request before it takes the focus, on the same answer.
+  await expect(
+    rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Refuser" }),
+  ).toBeFocused();
+  await expect(who(page).getByRole("radio", { name: "Assistant exemple" })).toBeChecked();
 });

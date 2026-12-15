@@ -147,11 +147,12 @@ const lines = (page: Page) => page.getByRole("main").getByRole("listitem");
 const lineSaying = (page: Page, text: string) => lines(page).filter({ hasText: text });
 /** "Qui", in the toolbar: Tout, then each actor the core lists, without a count (CPT-16.4). */
 const who = (page: Page) => page.getByRole("radiogroup", { name: "Qui" });
-const chip = (page: Page, name: string) => who(page).getByRole("radio", { name, exact: true });
+const actorInWho = (page: Page, name: string) =>
+  who(page).getByRole("radio", { name, exact: true });
 const MORE = "Voir les modifications plus anciennes";
 
 /** What "Qui" offers, each actor by its name. */
-const chipsSaid = (page: Page) => who(page).getByRole("radio").allTextContents();
+const whoSaid = (page: Page) => who(page).getByRole("radio").allTextContents();
 
 /** What each line says, as text: who did what to what, what changed, and the time. */
 const linesSaid = (page: Page) =>
@@ -175,7 +176,7 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
   });
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Activité");
-  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
+  await expect(page.getByText("Ce qui a changé, du plus récent au plus ancien")).toBeVisible();
   await expect(page.getByRole("link", { name: "Activité" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -214,7 +215,7 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
     .locator(".ui-badge")
     .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
   expect(colours).toEqual(["blue", "blue", "slate", "slate", "slate"]);
-  // It says what the actor is to assistive technology, which the chips leave to their text.
+  // It says what the actor is to assistive technology, which "Qui" leaves to its text.
   const kinds = ["Assistant", "Assistant", "Poste", "Poste", "Poste"];
   for (const [place, kind] of kinds.entries()) {
     await expect(lines(page).nth(place).getByRole("img")).toHaveAccessibleName(kind);
@@ -222,8 +223,8 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
   // "Qui" names each actor, in the order of the core, without a count or a badge, as Bram
   // decided on 2026-12-07.
   await expect(who(page).getByRole("img")).toHaveCount(0);
-  await expect(chip(page, "Tout")).toBeChecked();
-  expect(await chipsSaid(page)).toEqual([
+  await expect(actorInWho(page, "Tout")).toBeChecked();
+  expect(await whoSaid(page)).toEqual([
     "Tout",
     "Assistant exemple",
     "Ce poste",
@@ -269,7 +270,7 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   for (const [place, kind] of kinds.entries()) {
     await expect(lines(page).nth(place).getByRole("img")).toHaveAccessibleName(kind);
   }
-  expect(await chipsSaid(page)).toEqual([
+  expect(await whoSaid(page)).toEqual([
     "Tout",
     "Import",
     "Autre poste 00b3",
@@ -295,7 +296,7 @@ test("Recette rc.5, entry 34: an assistant a client of Claude declared is said C
   });
 
   expect((await linesSaid(page))[0]?.[0]).toBe("Claude a créé l'article Citron vert");
-  expect(await chipsSaid(page)).toEqual(["Tout", "Claude"]);
+  expect(await whoSaid(page)).toEqual(["Tout", "Claude"]);
   await expect(page.getByRole("main")).not.toContainText("local-agent-mode");
 });
 
@@ -358,14 +359,14 @@ test("CPT-09.3 AC2: choosing an actor's chip shows only its changes, and a read 
     pageOf([dayOf("Aujourd'hui", [PRICE_ADDED, RECIPE_CREATED])]),
   );
 
-  await chip(page, "Assistant exemple").click();
+  await actorInWho(page, "Assistant exemple").click();
   await expect.poll(() => held.received.length).toBe(1);
   const ofTheOtherStation = answerTheChanges(
     page,
     { actor: OTHER_PERSON.key },
     pageOf([dayOf("Hier", [ARTICLE_CREATED, STEP_DELETED])]),
   );
-  await chip(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Autre poste 00b2").click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Hier"]);
   held.release();
   await held.handedBack();
@@ -373,7 +374,7 @@ test("CPT-09.3 AC2: choosing an actor's chip shows only its changes, and a read 
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
 
   // The other station's changes stay, the assistant's answered after them dropped.
-  await expect(chip(page, "Autre poste 00b2")).toBeChecked();
+  await expect(actorInWho(page, "Autre poste 00b2")).toBeChecked();
   await expect(lines(page)).toHaveCount(2);
   await expect(lineSaying(page, "Autre poste 00b2")).toHaveCount(2);
   expect(ofTheOtherStation).toHaveLength(1);
@@ -435,7 +436,7 @@ test("CPT-09.3 AC3: the next changes asked before another chip is chosen are dro
     pageOf([dayOf("Hier", [ARTICLE_CREATED, STEP_DELETED])]),
   );
 
-  await chip(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Autre poste 00b2").click();
   await expect(lines(page)).toHaveCount(2);
   held.release();
   await held.handedBack();
@@ -458,7 +459,7 @@ test("CPT-09.3 AC3: the next changes of an actor are read for that actor, and a 
     { actor: OTHER_PERSON.key },
     pageOf([dayOf("Hier", [ARTICLE_CREATED])], "77"),
   );
-  await chip(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Autre poste 00b2").click();
   await expect(lines(page)).toHaveCount(1);
   const nextOfTheOtherStation = { actor: OTHER_PERSON.key, after: "77" };
   failToReachCommand(page, { command: "listChanges", arguments: [nextOfTheOtherStation] });
@@ -575,7 +576,7 @@ test("CPT-09.3 AC4 and CPT-25.22 AC4: with no change, the screen says that nothi
   await openTheActivity(page, "empty", { actors: [], journal: pageOf([]) });
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Rien n'a encore changé");
-  await expect(page.getByText("Aucune demande à valider")).toBeVisible();
+  await expect(page.getByText("Aucune modification", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
       "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",

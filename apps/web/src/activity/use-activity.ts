@@ -7,12 +7,13 @@ import type {
   ShownRequests,
 } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
+import { useDataChanged } from "../data/data-changed.ts";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 
-/** The chip that keeps every actor: no key of an actor is this word, each having a prefix. */
+/** The choice of "Qui" that keeps every actor: no key of an actor is this word, each having a prefix. */
 export const EVERY_ACTOR = "all";
 
-/** Where the changes of the chosen chip are. */
+/** Where the changes of the actor chosen are. */
 export const ChangesStatus = {
   Loading: "loading",
   Listed: "listed",
@@ -20,7 +21,7 @@ export const ChangesStatus = {
 } as const;
 export type ChangesStatus = (typeof ChangesStatus)[keyof typeof ChangesStatus];
 
-/** The changes read so far for one chip, by their day, as the core groups and writes them. */
+/** The changes read so far for one actor, by their day, as the core groups and writes them. */
 export type ReadChanges = {
   readonly days: readonly ShownJournalDay[];
   /** What asks for the next ones, `null` once the last is read. */
@@ -42,16 +43,16 @@ export type MoreChanges = {
 
 const NO_MORE: MoreChanges = { isLoading: false, hasFailed: false };
 
-/** What the changes are read for: the actor chosen, and the text searched, trimmed. */
-type Asked = { readonly chip: string; readonly search: string };
+/** What the changes are read for: the actor chosen in "Qui", and the text searched, trimmed. */
+type Asked = { readonly actor: string; readonly search: string };
 
 /**
- * A page of the changes of the chip that name what is searched, after the mark given; rejects
- * when the core failed.
+ * A page of the changes of the actor chosen that name what is searched, after the mark given;
+ * rejects when the core failed.
  */
-function askForPage({ chip, search }: Asked, after?: string): Promise<ShownJournalPage> {
+function askForPage({ actor, search }: Asked, after?: string): Promise<ShownJournalPage> {
   const query: JournalQuery = {
-    ...(chip === EVERY_ACTOR ? {} : { actor: chip }),
+    ...(actor === EVERY_ACTOR ? {} : { actor }),
     ...(search === "" ? {} : { search }),
     ...(after === undefined ? {} : { after }),
   };
@@ -92,29 +93,32 @@ function followedBy(
 }
 
 /**
- * The changes of the chip chosen that name what is searched, the latest first, read fifty at a
- * time from the core, which says what asks for the next ones. What is typed is searched once the
- * typing rests (`REST_BEFORE_ASKING`). A read answered after a later one was asked (another chip
- * chosen or another text searched meanwhile, or the next changes of an earlier chip) is dropped,
- * so what shows is always the chip chosen and the text searched. Read again from the first page,
- * the first change can take the focus once it shows (`readAgain`), as after a request decided.
+ * The changes of the actor chosen in "Qui" that name what is searched, the latest first, read
+ * fifty at a time from the core, which says what asks for the next ones. What is typed is searched
+ * once the typing rests (`REST_BEFORE_ASKING`). A read answered after a later one was asked
+ * (another actor chosen or another text searched meanwhile, or the next changes of an earlier
+ * choice) is dropped, so what shows is always the actor chosen and the text searched. Once the
+ * database changed or the window takes the focus again (`useDataChanged`), and after a request
+ * decided (`readAgain`), the first page is read again for the same actor and the same search,
+ * what shows kept meanwhile and kept when that read fails; `settled` counts the reads of a first
+ * page answered, failed ones included.
  */
 export function useActivity() {
-  // A new object for each chip chosen, each text searched and each new try, which the reading
-  // follows; and whether the first change takes the focus once read.
-  const [asked, setAsked] = useState<Asked & { readonly focusesFirst: boolean }>({
-    chip: EVERY_ACTOR,
+  // A new object for each actor chosen, each text searched, each new try and each read again,
+  // which the reading follows; a read again keeps what shows until it is answered.
+  const [asked, setAsked] = useState<Asked & { readonly isQuiet: boolean }>({
+    actor: EVERY_ACTOR,
     search: "",
-    focusesFirst: false,
+    isQuiet: false,
   });
-  const { chip, search } = asked;
+  const { actor, search } = asked;
   const [typed, setTyped] = useState("");
   const [changes, setChanges] = useState<Changes>({ status: ChangesStatus.Loading });
   const [more, setMore] = useState<MoreChanges>(NO_MORE);
-  // The change that takes the focus once it shows: the first of those a reading added, or the
-  // first of all after a read that asks it.
+  const [settled, setSettled] = useState(0);
+  // The first of the changes the last reading of the next ones added, which takes the focus.
   const [toFocus, setToFocus] = useState<string | undefined>(undefined);
-  // Grows with each reading of a chip: a read answered for an earlier one is not shown.
+  // Grows with each reading of a first page: a read answered for an earlier one is not shown.
   const reading = useRef(0);
 
   useEffect(() => {
@@ -122,21 +126,28 @@ export function useActivity() {
     const current = reading.current;
     setMore(NO_MORE);
     setToFocus(undefined);
-    if (!asked.focusesFirst) {
+    if (!asked.isQuiet) {
       setChanges({ status: ChangesStatus.Loading });
     }
-    const settle = (settled: Changes) => {
+    const settle = (shown: (last: Changes) => Changes) => {
       if (current === reading.current) {
-        setChanges(settled);
-        if (asked.focusesFirst && settled.status === ChangesStatus.Listed) {
-          setToFocus(settled.read.days[0]?.changes[0]?.id);
-        }
+        setChanges(shown);
+        setSettled((count) => count + 1);
       }
     };
     askForPage(asked).then(
       (page) =>
-        settle({ status: ChangesStatus.Listed, read: { days: page.days, next: page.next } }),
-      () => settle({ status: ChangesStatus.Failed }),
+        settle(() => ({
+          status: ChangesStatus.Listed,
+          read: { days: page.days, next: page.next },
+        })),
+      // A read again that fails keeps the changes shown; with none shown, it says the failure.
+      () =>
+        settle((last) =>
+          asked.isQuiet && last.status === ChangesStatus.Listed
+            ? last
+            : { status: ChangesStatus.Failed },
+        ),
     );
   }, [asked]);
 
@@ -145,11 +156,14 @@ export function useActivity() {
     const rest = setTimeout(() => {
       const trimmed = typed.trim();
       setAsked((last) =>
-        last.search === trimmed ? last : { ...last, search: trimmed, focusesFirst: false },
+        last.search === trimmed ? last : { ...last, search: trimmed, isQuiet: false },
       );
     }, REST_BEFORE_ASKING);
     return () => clearTimeout(rest);
   }, [typed]);
+
+  const readAgain = useCallback(() => setAsked((last) => ({ ...last, isQuiet: true })), []);
+  useDataChanged(readAgain);
 
   const readMore = useCallback(async () => {
     if (changes.status !== ChangesStatus.Listed || changes.read.next === null || more.isLoading) {
@@ -158,7 +172,7 @@ export function useActivity() {
     const current = reading.current;
     const { read } = changes;
     setMore({ isLoading: true, hasFailed: false });
-    const page = await askForPage({ chip, search }, read.next ?? undefined).catch(() => undefined);
+    const page = await askForPage({ actor, search }, read.next ?? undefined).catch(() => undefined);
     if (current !== reading.current) {
       return;
     }
@@ -177,17 +191,16 @@ export function useActivity() {
         : { ...NO_MORE, added: { shown: page.addedShown, firstId: first.id } },
     );
     setToFocus(first?.id);
-  }, [changes, chip, search, more.isLoading]);
+  }, [changes, actor, search, more.isLoading]);
 
   const choose = useCallback(
-    (chosen: string) => setAsked((last) => ({ ...last, chip: chosen, focusesFirst: false })),
+    (chosen: string) => setAsked((last) => ({ ...last, actor: chosen, isQuiet: false })),
     [],
   );
-  const tryAgain = useCallback(() => setAsked((last) => ({ ...last, focusesFirst: false })), []);
-  const readAgain = useCallback(() => setAsked((last) => ({ ...last, focusesFirst: true })), []);
-  const isFiltered = chip !== EVERY_ACTOR || search !== "";
+  const tryAgain = useCallback(() => setAsked((last) => ({ ...last, isQuiet: false })), []);
+  const isFiltered = actor !== EVERY_ACTOR || search !== "";
   return {
-    chip,
+    actor,
     choose,
     typed,
     type: setTyped,
@@ -197,6 +210,7 @@ export function useActivity() {
     readMore,
     tryAgain,
     readAgain,
+    settled,
     toFocus,
   };
 }

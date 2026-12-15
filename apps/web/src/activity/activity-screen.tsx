@@ -15,7 +15,7 @@ import {
   TextTone,
   UserIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useId } from "react";
+import { type ReactElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { JournalActors, ShownJournalDay, ShownRequests } from "../api/bindings.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
@@ -24,11 +24,12 @@ import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useReadTheSidebarAgain } from "../shell/sidebar-read.ts";
 import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
-import { RequestsToValidate } from "./requests-to-validate.tsx";
+import { Decision, RequestsToValidate } from "./requests-to-validate.tsx";
 import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
 import {
   askForActors,
   askForRequests,
+  type Changes,
   ChangesStatus,
   EVERY_ACTOR,
   type MoreChanges,
@@ -142,7 +143,7 @@ function WhoAndSearch({
       <Segmented
         label={t("activity.who")}
         options={options}
-        value={activity.chip}
+        value={activity.actor}
         onValueChange={activity.choose}
       />
       <ScreenSearchField
@@ -157,34 +158,38 @@ function WhoAndSearch({
 }
 
 /**
- * The changes read, by day, and the button that reads the next ones while there are; the change
- * the reading says takes the focus once it shows.
+ * The changes read, by day, and the button that reads the next ones while there are; the first
+ * change the last reading of the next ones added takes the focus once it shows.
  */
 function ReadDays({
   read,
   more,
   toFocus,
+  idOf,
   onMore,
 }: {
   readonly read: ReadChanges;
   readonly more: MoreChanges;
   readonly toFocus: string | undefined;
+  readonly idOf: (id: string) => string;
   readonly onMore: () => void;
 }): ReactElement {
-  const prefix = useId();
-  const idOf = (change: ShownJournalChange) => `${prefix}${change.id}`;
   useEffect(() => {
     if (toFocus !== undefined) {
-      document.getElementById(`${prefix}${toFocus}`)?.focus();
+      document.getElementById(idOf(toFocus))?.focus();
     }
-  }, [toFocus, prefix]);
+  }, [toFocus, idOf]);
   return (
     <>
       <div>
         {read.days.map((day) => (
           // A day may come twice, apart, when entries recorded at once took their numbers out of
           // the order of their times: its first change, unique, names its section.
-          <DaySection key={day.changes[0]?.id ?? day.headingShown} day={day} idOf={idOf} />
+          <DaySection
+            key={day.changes[0]?.id ?? day.headingShown}
+            day={day}
+            idOf={(change) => idOf(change.id)}
+          />
         ))}
       </div>
       {read.next === null ? null : <MoreButton more={more} onMore={onMore} />}
@@ -196,9 +201,11 @@ function ReadDays({
 function Journal({
   activity,
   hasNoChange,
+  idOf,
 }: {
   readonly activity: ReturnType<typeof useActivity>;
   readonly hasNoChange: boolean;
+  readonly idOf: (id: string) => string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const { changes, more, readMore, tryAgain, toFocus, isFiltered } = activity;
@@ -218,18 +225,49 @@ function Journal({
       </Text>
     ) : null;
   }
-  return <ReadDays read={changes.read} more={more} toFocus={toFocus} onMore={readMore} />;
+  return (
+    <ReadDays read={changes.read} more={more} toFocus={toFocus} idOf={idOf} onMore={readMore} />
+  );
+}
+
+/**
+ * A request decided, until the focus has moved after it: the request and its answer, the request
+ * listed after it (else before it), the first change shown when it was decided, and how many
+ * reads of the journal had been answered then.
+ */
+type AfterADecision = {
+  readonly id: string;
+  readonly decision: Decision;
+  readonly nextId: string | undefined;
+  readonly firstBefore: string | undefined;
+  readonly settledBefore: number;
+};
+
+/** The first change the journal shows, once it is listed. */
+function firstChange(changes: Changes): ShownJournalChange | undefined {
+  return changes.status === ChangesStatus.Listed ? changes.read.days[0]?.changes[0] : undefined;
+}
+
+/** Gives the focus to an element, made focusable by script alone when it is not already. */
+function focusOn(element: HTMLElement): void {
+  if (!element.hasAttribute("tabindex")) {
+    element.setAttribute("tabindex", "-1");
+  }
+  element.focus();
 }
 
 /**
  * The screen Activité: the requests to validate on top, then the journal of changes, the latest
  * first, grouped by the day at the venue, each change with the badge of its actor, who did what,
- * what changed and the time. The toolbar says how many requests wait, as the core writes it, and
- * holds "Qui", which keeps the changes of one actor, and "Chercher" (⌘F), which keeps those that
- * name what is typed; a button at the end reads the next fifty. With no change and no request, the
- * empty state. The requests and the actors are read again once the database changed; once a
- * request is decided, the requests, the actors, the journal and the pill of the sidebar are read
- * again at once.
+ * what changed and the time. The toolbar says how many requests wait, as the core writes it, else
+ * what the journal is, or that it is empty; it holds "Qui", which keeps the changes of one actor,
+ * and "Chercher" (⌘F), which keeps those that name what is typed; a button at the end reads the
+ * next fifty. With no change and no request, the empty state. The requests, the actors and the
+ * journal are read again once the database changed; once a request is answered, the requests, the
+ * actors and the pill of the sidebar are read again at once, and the journal too once the request
+ * is decided. Once both are read, the focus goes to the line of the decision when it heads the
+ * journal, else to the same answer of the request listed after it (else before it), else to "À
+ * valider", else to the first day of the journal, else to the screen.
  */
 export function ActivityScreen(): ReactElement {
   const { t } = useTranslation();
@@ -238,6 +276,12 @@ export function ActivityScreen(): ReactElement {
   const requests = useAskedListing<ShownRequests>(askForRequests);
   const activity = useActivity();
   const readTheSidebarAgain = useReadTheSidebarAgain();
+  const prefix = useId();
+  const changeIdOf = useCallback((id: string) => `${prefix}change-${id}`, [prefix]);
+  const requestIdOf = useCallback((id: string) => `${prefix}request-${id}`, [prefix]);
+  const screen = useRef<HTMLDivElement>(null);
+  const requestsPart = useRef<HTMLDivElement>(null);
+  const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
   const listedActors = actors.listed;
   const waiting = requests.listed?.requests ?? [];
   const hasNoChange =
@@ -248,19 +292,74 @@ export function ActivityScreen(): ReactElement {
     !activity.isFiltered;
   const added = activity.more.added?.shown ?? "";
 
-  function afterADecision(isDecided: boolean): void {
+  function answered(id: string, decision: Decision, isDecided: boolean): void {
     requests.readAgain();
     actors.readAgain();
     readTheSidebarAgain();
-    if (isDecided) {
-      // The line of the decision heads the journal: it takes the focus the row it leaves had.
-      activity.readAgain();
+    if (!isDecided) {
+      return;
     }
+    const place = waiting.findIndex((request) => request.id === id);
+    setAfterADecision({
+      id,
+      decision,
+      nextId: (waiting[place + 1] ?? waiting[place - 1])?.id,
+      firstBefore: firstChange(activity.changes)?.id,
+      settledBefore: activity.settled,
+    });
+    activity.readAgain();
   }
+
+  // Once the journal is read again and the requests no longer hold the one decided, or could not
+  // be read again, the focus moves: to the line of the decision when it heads the journal, else
+  // to a place that stays whatever "Qui" and "Chercher" keep and whatever failed to be read.
+  const isJournalRead =
+    afterADecision !== undefined && activity.settled > afterADecision.settledBefore;
+  const areRequestsRead =
+    afterADecision !== undefined &&
+    !requests.isAsking &&
+    (requests.hasFailed || !waiting.some((request) => request.id === afterADecision.id));
+  useEffect(() => {
+    if (afterADecision === undefined || !isJournalRead || !areRequestsRead) {
+      return;
+    }
+    setAfterADecision(undefined);
+    const first = firstChange(activity.changes);
+    const isTheDecision =
+      first !== undefined &&
+      first.id !== afterADecision.firstBefore &&
+      first.said === "request" &&
+      first.actor.kind === "person";
+    const line = isTheDecision ? document.getElementById(changeIdOf(first.id)) : null;
+    const answers =
+      afterADecision.nextId === undefined
+        ? undefined
+        : document.getElementById(requestIdOf(afterADecision.nextId))?.querySelectorAll("button");
+    const sameAnswer = answers?.[afterADecision.decision === Decision.Refuse ? 0 : 1];
+    const toValidate = requestsPart.current?.querySelector<HTMLElement>(".ui-section-title");
+    const firstDay = [
+      ...(screen.current?.querySelectorAll<HTMLElement>(".ui-section-title") ?? []),
+    ].find((heading) => requestsPart.current?.contains(heading) !== true);
+    const target = line ?? sameAnswer ?? toValidate ?? firstDay ?? screen.current;
+    if (target !== null) {
+      focusOn(target);
+    }
+  }, [afterADecision, isJournalRead, areRequestsRead, activity.changes, changeIdOf, requestIdOf]);
+
+  const subtitle =
+    requests.listed === undefined
+      ? undefined
+      : waiting.length > 0
+        ? requests.listed.countShown
+        : hasNoChange
+          ? t("activity.noneSubtitle")
+          : listedActors !== undefined && listedActors.actors.length > 0
+            ? t("activity.subtitle")
+            : undefined;
 
   return (
     <>
-      <ScreenToolbar title={t("activity.title")} subtitle={requests.listed?.countShown}>
+      <ScreenToolbar title={t("activity.title")} subtitle={subtitle}>
         {listedActors === undefined || listedActors.actors.length === 0 ? null : (
           <WhoAndSearch actors={listedActors} activity={activity} />
         )}
@@ -268,7 +367,7 @@ export function ActivityScreen(): ReactElement {
       {listedActors === undefined && actors.hasFailed ? (
         <ListingFailure message={t("activity.loadFailed")} onRetry={actors.readAgain} />
       ) : (
-        <div className="activity">
+        <div ref={screen} className="activity">
           {requests.listed === undefined && requests.hasFailed ? (
             <ListingFailure
               message={t("activity.requests.loadFailed")}
@@ -276,16 +375,26 @@ export function ActivityScreen(): ReactElement {
             />
           ) : null}
           {waiting.length === 0 || requests.listed === undefined ? null : (
-            <RequestsToValidate listed={requests.listed} onDecided={afterADecision} />
+            <div ref={requestsPart}>
+              <RequestsToValidate
+                listed={requests.listed}
+                elementIdOf={requestIdOf}
+                onDecided={answered}
+              />
+            </div>
           )}
           {/* There before a reading, so that what it then says is announced; heard, not shown: the
               changes added show themselves, and the focus goes to the first. */}
           <p className="visually-hidden" role="status" aria-live="polite">
             {added}
           </p>
-          {hasNoChange && waiting.length === 0 ? <NoChange /> : null}
+          {/* Nothing changed and no request waits: said once the requests are read, never beside
+              a failure to read them. */}
+          {hasNoChange && requests.listed !== undefined && waiting.length === 0 ? (
+            <NoChange />
+          ) : null}
           {listedActors === undefined ? null : (
-            <Journal activity={activity} hasNoChange={hasNoChange} />
+            <Journal activity={activity} hasNoChange={hasNoChange} idOf={changeIdOf} />
           )}
         </div>
       )}

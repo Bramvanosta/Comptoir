@@ -336,6 +336,8 @@ export type RequestAnswer = {
 };
 
 export type RequestRowProps = {
+  /** The identifier of the row, by which a screen finds its answers to give them the focus. */
+  readonly id?: string;
   readonly badge: RowBadge;
   /** Who asks, what and about what: "Assistant exemple" "demande de supprimer la recette" "Tarte". */
   readonly actor: string;
@@ -343,7 +345,10 @@ export type RequestRowProps = {
   readonly object: string;
   /** What it holds and when it was asked, on as many lines as it needs. */
   readonly detail: ReactNode;
-  /** Why its last answer was refused, said under the detail and announced. */
+  /**
+   * Why its last answer was refused, said under the detail and announced. An alert is announced
+   * when its text changes: the same refusal given again ends on a no-break space every other time.
+   */
   readonly refusal?: string | undefined;
   /** Its two answers, the refusal first, each described by the sentence of the request. */
   readonly refuse: RequestAnswer;
@@ -380,6 +385,7 @@ function RequestAnswerButton({
  * Put it in a `List` with `isAccent`. A refusal of an answer is said under the detail.
  */
 export function RequestRow({
+  id,
   badge,
   actor,
   verb,
@@ -391,7 +397,7 @@ export function RequestRow({
 }: RequestRowProps): ReactElement {
   const sentence = useId();
   return (
-    <li className="ui-row" data-top="" data-request="">
+    <li id={id} className="ui-row" data-top="" data-request="">
       <RowBadgeShown badge={badge} />
       <span className="ui-row-text" data-wrapped="">
         <b id={sentence}>

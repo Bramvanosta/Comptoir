@@ -20,6 +20,7 @@ export type SearchFieldProps = {
   readonly shortcut?: string;
   /** The field, for a screen that brings the focus to it, as its keys do. */
   readonly ref?: Ref<HTMLInputElement>;
+  /** How wide the field is: 220 points by default, 232 or 160 where a screen's mockup says so. */
   readonly width?: SearchFieldWidth;
   /**
    * The list the field drives while it keeps the focus (the pattern of a combobox): its id, the id

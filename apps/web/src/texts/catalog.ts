@@ -1537,6 +1537,10 @@ export const catalog = {
   },
   activity: {
     title: "Activité",
+    // The subtitle when no request waits: changes listed, or none (CPT-16.4); with requests
+    // waiting, their count as the core writes it.
+    subtitle: "Ce qui a changé, du plus récent au plus ancien",
+    noneSubtitle: "Aucune modification",
     who: "Qui",
     all: "Tout",
     search: "Chercher",
