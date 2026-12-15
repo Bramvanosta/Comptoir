@@ -34,9 +34,11 @@ use super::purchase_prices::{PriceToShow, shown_purchase_prices};
 use super::recipe_list::channel_shown_id;
 use super::sidebar::ShownOn;
 use crate::contract::{
-    ChangedPriceShown, CheaperElsewhereShown, ErrorDto, OfferBoughtShown, PriceCurve,
-    PriceStanding, ReportDayChoice, ShownPurchasesOfSupplier, ShownSupplierReport,
-    SupplierInTheReport, Tone, Toned, UnchangedPrices, sentence_of,
+    ChangedPriceShown, CheaperElsewhereShown, ErrorDto, ExactChangedPrice, ExactCheaperElsewhere,
+    ExactCurvePrice, ExactOfferBought, ExactPriceCurve, ExactPurchasesOfSupplier,
+    ExactSupplierReport, OfferBoughtShown, PriceCurve, PriceStanding, Ratio as ExactRatio,
+    ReportDayChoice, ShownPurchasesOfSupplier, ShownSupplierReport, SupplierInTheReport, Tone,
+    Toned, UnchangedPrices, WithExact, sentence_of,
 };
 use crate::profitability::{CostsPorts, FullCostsPorts, VenueReadings};
 
@@ -181,9 +183,9 @@ fn figure_of(unit_price: &ArticleUnitPrice, price: &purchasing::PurchasePrice) -
 /// difference in the unit of the figure (`+3,20 €`); a fall in the good tone.
 fn change_shown(change: &PriceChange, before: &Amount, current: &Amount) -> Toned {
     let rises = change.current.amount().compare(change.before.amount()) == Sign::Positive;
-    let written = change.relative.as_ref().map_or_else(
+    let written = change_percent(change).map_or_else(
         || shown_unit_price_amount(&current.minus(before)),
-        |relative| shown_percentage(&relative.times(&Exact::from(PERCENT))),
+        |percent| shown_percentage(&percent),
     );
     Toned {
         shown: if rises {
@@ -193,6 +195,38 @@ fn change_shown(change: &PriceChange, before: &Amount, current: &Amount) -> Tone
         },
         tone: if rises { Tone::Plain } else { Tone::Good },
     }
+}
+
+/// The change of a price in percent of the price before, the figure its line writes; none from a
+/// price of zero.
+fn change_percent(change: &PriceChange) -> Option<Exact> {
+    change
+        .relative
+        .as_ref()
+        .map(|relative| relative.times(&Exact::from(PERCENT)))
+}
+
+/// A share of the preferred unit price in percent: what a difference with it writes; none against
+/// a preferred unit price of zero.
+pub(super) fn percent_of_the_preferred(difference: &Amount, preferred: &Amount) -> Option<Exact> {
+    difference
+        .euros()
+        .divided_by(preferred.euros())
+        .ok()
+        .map(|share| share.times(&Exact::from(PERCENT)))
+}
+
+/// An amount in euros, exact.
+pub(super) fn euros_of(amount: &Amount) -> ExactRatio {
+    ExactRatio::of(amount.euros())
+}
+
+/// The unit price a price gives, exact, none when the pack does not convert.
+pub(super) fn unit_price_of(unit_price: &ArticleUnitPrice) -> Option<ExactRatio> {
+    unit_price
+        .as_ref()
+        .ok()
+        .map(|priced| euros_of(&priced.amount))
 }
 
 /// The recipes that reach the article, at any depth, counted.
@@ -282,14 +316,10 @@ fn supplier_in_the_report(bought: &BoughtFromSupplier, today: &CalendarDay) -> S
 /// An article cheaper elsewhere, as "Moins cher ailleurs" says it.
 fn cheaper_elsewhere_shown(cheaper: &CheaperElsewhere) -> CheaperElsewhereShown {
     let cheapest = &cheaper.cheapest_unit_price;
-    let less = cheaper
-        .difference
-        .euros()
-        .divided_by(cheaper.preferred_unit_price.amount.euros())
-        .ok()
+    let less = percent_of_the_preferred(&cheaper.difference, &cheaper.preferred_unit_price.amount)
         .map_or_else(
             || shown_unit_price_amount(&cheaper.difference),
-            |share| shown_percentage(&share.times(&Exact::from(PERCENT))),
+            |percent| shown_percentage(&percent),
         );
     CheaperElsewhereShown {
         article_id: cheaper.article.id().to_string(),
@@ -302,6 +332,33 @@ fn cheaper_elsewhere_shown(cheaper: &CheaperElsewhere) -> CheaperElsewhereShown 
             shown_pack(cheaper.cheapest.offer.pack()),
             shown_amount_per_reference_unit(&cheapest.amount, cheapest.per.unit()),
         ),
+    }
+}
+
+/// An article cheaper elsewhere, exact.
+fn exact_cheaper_elsewhere(cheaper: &CheaperElsewhere) -> ExactCheaperElsewhere {
+    ExactCheaperElsewhere {
+        offer_id: cheaper.cheapest.offer.id().to_string(),
+        preferred_unit_price: euros_of(&cheaper.preferred_unit_price.amount),
+        cheapest_unit_price: euros_of(&cheaper.cheapest_unit_price.amount),
+        difference: euros_of(&cheaper.difference),
+        difference_percent: percent_of_the_preferred(
+            &cheaper.difference,
+            &cheaper.preferred_unit_price.amount,
+        )
+        .map(|percent| ExactRatio::of(&percent)),
+    }
+}
+
+/// An offer whose price changed, exact.
+fn exact_changed_price(changed: &ChangedPrice) -> ExactChangedPrice {
+    ExactChangedPrice {
+        offer_id: changed.offer.id().to_string(),
+        amount: euros_of(changed.change.current.amount()),
+        amount_before: euros_of(changed.change.before.amount()),
+        unit_price: unit_price_of(&changed.current_unit_price),
+        unit_price_before: unit_price_of(&changed.unit_price_before),
+        change_percent: change_percent(&changed.change).map(|percent| ExactRatio::of(&percent)),
     }
 }
 
@@ -454,6 +511,32 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    Ok(
+        read_supplier_report_with_exact_inner(ports, since, search, shown_on)
+            .await?
+            .shown,
+    )
+}
+
+/// The supplier report as `read_supplier_report_inner` reads it, with the exact amounts of its
+/// articles cheaper elsewhere and of its prices changed beside it, in the same order (CPT-16.5).
+pub async fn read_supplier_report_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    since: Option<String>,
+    search: String,
+    shown_on: ShownOn,
+) -> Result<WithExact<ShownSupplierReport, ExactSupplierReport>, ErrorDto>
+where
+    P: ArticleReading<Error = E>
+        + OfferReading<Error = E>
+        + SupplierReading<Error = E>
+        + EveryPurchasePrice<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let costs = &ports.costs;
     let today = costs.station_time.today();
     let since = day_asked(since.as_deref(), &today)?;
@@ -485,16 +568,26 @@ where
             under_their_target(ports, shown_on).await?,
         )
     };
-    let cheaper: Vec<CheaperElsewhereShown> = report
+    let cheaper_kept: Vec<&CheaperElsewhere> = report
         .cheaper_elsewhere
         .iter()
         .filter(|one| holds_the_search(one.article.name().value(), &search))
-        .map(cheaper_elsewhere_shown)
         .collect();
+    let cheaper: Vec<CheaperElsewhereShown> = cheaper_kept
+        .iter()
+        .map(|one| cheaper_elsewhere_shown(one))
+        .collect();
+    let exact = ExactSupplierReport {
+        cheaper_elsewhere: cheaper_kept
+            .iter()
+            .map(|one| exact_cheaper_elsewhere(one))
+            .collect(),
+        changed_prices: changed.iter().map(|one| exact_changed_price(one)).collect(),
+    };
     let mut suppliers: Vec<&BoughtFromSupplier> = report.suppliers.iter().collect();
     suppliers.sort_by(|first, second| in_the_order_of_the_report(first, second));
     let preferred: usize = suppliers.iter().map(|one| one.preferred_offer_count).sum();
-    Ok(ShownSupplierReport {
+    let shown = ShownSupplierReport {
         since: report.since.to_string(),
         since_shown: since_shown(&report.since),
         choices: days_offered(&report.today),
@@ -514,7 +607,8 @@ where
                 changed_price_shown(one, recipes_shown(&reaching, &under), &report.today)
             })
             .collect(),
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// An offer of one supplier, as its line in "Ce qui s'achète ici" shows it.
@@ -589,7 +683,11 @@ fn first_figure(bought: &OfferBought) -> Option<Amount> {
 
 /// The curve of the prices of an offer since the day, its last price current, as the price
 /// history of an article sends it; none for an offer with one price or none since the day.
-fn curve_of(bought: &OfferBought, since: &CalendarDay, today: &CalendarDay) -> Option<PriceCurve> {
+fn curve_of(
+    bought: &OfferBought,
+    since: &CalendarDay,
+    today: &CalendarDay,
+) -> Option<(PriceCurve, ExactPriceCurve)> {
     let [.., last] = bought.prices_since.as_slice() else {
         return None;
     };
@@ -600,7 +698,7 @@ fn curve_of(bought: &OfferBought, since: &CalendarDay, today: &CalendarDay) -> O
         Ok(priced) => Some(shown_reference_unit(priced.per.unit())),
         Err(_) => None,
     };
-    let to_show = bought
+    let to_show: Vec<PriceToShow<'_>> = bought
         .prices_since
         .iter()
         .enumerate()
@@ -618,7 +716,18 @@ fn curve_of(bought: &OfferBought, since: &CalendarDay, today: &CalendarDay) -> O
             },
         })
         .collect();
-    Some(PriceCurve {
+    let exact = ExactPriceCurve {
+        offer_id: bought.offer.id().to_string(),
+        prices: to_show
+            .iter()
+            .map(|one| ExactCurvePrice {
+                id: one.price.id().to_string(),
+                amount: euros_of(one.price.amount()),
+                figure: euros_of(&one.figure),
+            })
+            .collect(),
+    };
+    let shown = PriceCurve {
         offer_id: bought.offer.id().to_string(),
         name: bought.article.name().value().to_string(),
         label: format!(
@@ -628,7 +737,29 @@ fn curve_of(bought: &OfferBought, since: &CalendarDay, today: &CalendarDay) -> O
             the_day_beside(since, today)
         ),
         prices: shown_purchase_prices(to_show, per, today),
-    })
+    };
+    Some((shown, exact))
+}
+
+/// An offer of one supplier, exact: the amount of its pack today, the unit price it gives, and its
+/// change since the day in percent.
+fn exact_offer_bought(bought: &OfferBought) -> ExactOfferBought {
+    ExactOfferBought {
+        offer_id: bought.offer.id().to_string(),
+        amount: bought
+            .current_price
+            .as_ref()
+            .map(|price| euros_of(price.amount())),
+        unit_price: bought
+            .current_price
+            .as_ref()
+            .and_then(|_| unit_price_of(&bought.unit_price)),
+        change_percent: bought
+            .change
+            .as_ref()
+            .and_then(change_percent)
+            .map(|percent| ExactRatio::of(&percent)),
+    }
 }
 
 /// What "Évolution des prix" says when no offer has more than one price since the day: from the
@@ -661,6 +792,31 @@ pub async fn read_purchases_of_supplier_inner<P, R, I, A>(
     supplier_id: Uuid,
     since: Option<String>,
 ) -> Result<ShownPurchasesOfSupplier, ErrorDto>
+where
+    P: ArticleReading<Error = R::Error>
+        + OfferReading<Error = R::Error>
+        + SupplierReading<Error = R::Error>
+        + EveryPurchasePrice<Error = R::Error>,
+    R: RecipeReading,
+    I: IngredientReading<Error = R::Error>,
+    A: ApplianceReading<Error = R::Error>,
+    R::Error: Display,
+{
+    Ok(
+        read_purchases_of_supplier_with_exact_inner(ports, supplier_id, since)
+            .await?
+            .shown,
+    )
+}
+
+/// The purchases of one supplier as `read_purchases_of_supplier_inner` reads them, with the exact
+/// amounts of its offers and of the prices of its curves beside them, in the same order
+/// (CPT-16.5).
+pub async fn read_purchases_of_supplier_with_exact_inner<P, R, I, A>(
+    ports: &CostsPorts<'_, P, R, I, A>,
+    supplier_id: Uuid,
+    since: Option<String>,
+) -> Result<WithExact<ShownPurchasesOfSupplier, ExactPurchasesOfSupplier>, ErrorDto>
 where
     P: ArticleReading<Error = R::Error>
         + OfferReading<Error = R::Error>
@@ -712,11 +868,15 @@ where
     } else {
         counted(preferred, "offre retenue", "offres retenues")
     };
-    let curves: Vec<PriceCurve> = offers
+    let (curves, exact_curves): (Vec<PriceCurve>, Vec<ExactPriceCurve>) = offers
         .iter()
         .filter_map(|bought| curve_of(bought, since, today))
-        .collect();
-    Ok(ShownPurchasesOfSupplier {
+        .unzip();
+    let exact = ExactPurchasesOfSupplier {
+        offers: offers.iter().map(exact_offer_bought).collect(),
+        curves: exact_curves,
+    };
+    let shown = ShownPurchasesOfSupplier {
         supplier_id: supplier.id().to_string(),
         name: supplier.name().value().to_string(),
         subtitle: format!(
@@ -732,7 +892,8 @@ where
             .collect(),
         unchanged: curves.is_empty().then(|| unchanged_of(&purchases)),
         curves,
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// The Tauri commands of the supplier report, each its operation on the Purchasing, the Recipes

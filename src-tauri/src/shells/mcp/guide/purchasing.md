@@ -37,6 +37,9 @@ day (`since`, the first day of the month two months before today's when left out
 - `read_last_price_change_of_article`: what the last change of the price of an article did to the
   costs and the margins of its recipes.
 
+Each answers `exact` beside, the amounts in euros and the changes in percent as exact numbers, each
+offer and each recipe by its identifier. A `channelId` none has is refused.
+
 ## Writing
 
 - `create_article`, `change_article`.

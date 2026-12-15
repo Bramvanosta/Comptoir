@@ -76,8 +76,8 @@ pub use categories::{
     list_recipes_by_category_inner, move_category_inner,
 };
 pub use channels::{
-    change_channel_inner, create_channel_inner, delete_channel_inner, list_channels_inner,
-    list_channels_with_exact_inner, read_channel_inner,
+    change_channel_inner, channel_asked_inner, create_channel_inner, delete_channel_inner,
+    list_channels_inner, list_channels_with_exact_inner, read_channel_inner,
 };
 pub use component_proposals::{
     PROPOSALS_PER_KIND, list_component_proposals_inner, list_draft_proposals_inner,
@@ -119,7 +119,8 @@ pub use moves::{
     preview_article_merge_inner, preview_offer_move_inner,
 };
 pub use offer_comparison::{
-    compare_offers_of_article_inner, read_last_price_change_of_article_inner,
+    compare_offers_of_article_inner, compare_offers_of_article_with_exact_inner,
+    read_last_price_change_of_article_inner, read_last_price_change_of_article_with_exact_inner,
 };
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
@@ -185,7 +186,10 @@ pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
 };
-pub use supplier_report::{read_purchases_of_supplier_inner, read_supplier_report_inner};
+pub use supplier_report::{
+    read_purchases_of_supplier_inner, read_purchases_of_supplier_with_exact_inner,
+    read_supplier_report_inner, read_supplier_report_with_exact_inner,
+};
 pub use suppliers::{
     change_supplier_inner, create_supplier_inner, delete_supplier_inner,
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,

@@ -1,7 +1,8 @@
 //! The reading tools of the supplier report (CPT-16.5), the real binary driven by rmcp's client on
 //! a throwaway data folder holding the example data set: each answers what the operation of the
-//! command of its screen answers (CPT-15.8, CPT-15.9), on the first channel created with labour
-//! when the call leaves them out. Examples of a fictional pastry shop.
+//! command of its screen answers (CPT-15.8, CPT-15.9) in its `*_with_exact_inner` form, the exact
+//! amounts beside the figures shown, on the first channel created with labour when the call leaves
+//! them out, a channel none has refused. Examples of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod mcp_example_support;
@@ -9,13 +10,14 @@ mod mcp_support;
 
 use comptoir_example_data::{article_id, offer_id, supplier_id};
 use comptoir_lib::commands::{
-    ShownOn, compare_offers_of_article_inner, read_last_price_change_of_article_inner,
-    read_purchases_of_supplier_inner, read_supplier_report_inner,
+    ShownOn, compare_offers_of_article_with_exact_inner,
+    read_last_price_change_of_article_with_exact_inner,
+    read_purchases_of_supplier_with_exact_inner, read_supplier_report_with_exact_inner,
 };
 use comptoir_lib::contract::Labour;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
-use mcp_example_support::{Station, client_on, example_folder};
-use mcp_support::{answered, closed, json_of};
+use mcp_example_support::{Station, client_on, example_folder, rounded};
+use mcp_support::{answered, called, closed, json_of, refusal_of, without_rounded};
 use serde_json::{Value, json};
 
 /// On the first channel created, with labour: what a tool reads when the call leaves them out.
@@ -26,7 +28,7 @@ const SHOWN_ON: ShownOn = ShownOn {
 
 /// AC4: the purchases of Laiterie exemple: the plaque of Beurre doux 82 % at 8,95 € from 4
 /// September, 9,10 € from 2 October and 9,40 € from 12 November 2026, as
-/// `read_purchases_of_supplier_inner` answers them.
+/// `read_purchases_of_supplier_with_exact_inner` answers them, each exact beside.
 #[tokio::test]
 async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaque_as_the_command()
 {
@@ -42,7 +44,7 @@ async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaq
     closed(client).await;
     let station = Station::opened(folder.path()).await;
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
-    let read = read_purchases_of_supplier_inner(
+    let read = read_purchases_of_supplier_with_exact_inner(
         &CostsPorts::of(&purchasing, &recipes),
         supplier_id::LAITERIE,
         None,
@@ -50,7 +52,10 @@ async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaq
     .await;
     station.closed().await;
 
-    assert_eq!(answer, json_of(read.expect("the purchases")));
+    assert_eq!(
+        without_rounded(answer.clone()),
+        json_of(read.expect("the purchases"))
+    );
     let curve = answer["curves"]
         .as_array()
         .expect("the curves")
@@ -77,11 +82,35 @@ async fn ac4_the_purchases_of_laiterie_exemple_give_the_three_prices_of_the_plaq
             ("12 nov. 2026", "9,40\u{A0}\u{20AC}"),
         ]
     );
+    let exact = answer["exact"]["curves"]
+        .as_array()
+        .expect("the exact curves")
+        .iter()
+        .find(|curve| curve["offerId"] == offer_id::BEURRE_LAITERIE.to_string())
+        .unwrap_or_else(|| panic!("the exact curve of the plaque: {answer}"));
+    let exact_prices: Vec<(&str, &str)> = exact["prices"]
+        .as_array()
+        .expect("the exact prices")
+        .iter()
+        .map(|price| (rounded(&price["amount"]), rounded(&price["figure"])))
+        .collect();
+    assert_eq!(
+        exact_prices,
+        [("8,95", "8,95"), ("9,10", "9,10"), ("9,40", "9,40")]
+    );
+    let plaque = answer["exact"]["offers"]
+        .as_array()
+        .expect("the exact offers")
+        .iter()
+        .find(|offer| offer["offerId"] == offer_id::BEURRE_LAITERIE.to_string())
+        .unwrap_or_else(|| panic!("the exact plaque: {answer}"));
+    assert_eq!(rounded(&plaque["amount"]), "9,40");
+    assert_eq!(rounded(&plaque["unitPrice"]), "9,40");
 }
 
 /// AC5: the offers of Beurre doux 82 % compared, the carton of Grossiste exemple selected: its two
 /// offers, the plaque of Laiterie exemple retained at 9,40 € the kg and the carton at 8,90 € the
-/// kg, as `compare_offers_of_article_inner` answers them.
+/// kg, 0,50 € less, as `compare_offers_of_article_with_exact_inner` answers them, each exact beside.
 #[tokio::test]
 async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_carton_as_the_command()
  {
@@ -99,7 +128,7 @@ async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let venue = station.venue.ports().await;
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let read = compare_offers_of_article_inner(
+    let read = compare_offers_of_article_with_exact_inner(
         &ports,
         article_id::BEURRE,
         Some(offer_id::BEURRE_GROSSISTE),
@@ -108,7 +137,10 @@ async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_
     .await;
     station.closed().await;
 
-    assert_eq!(answer, json_of(read.expect("the comparison")));
+    assert_eq!(
+        without_rounded(answer.clone()),
+        json_of(read.expect("the comparison"))
+    );
     let offers: Vec<(&str, &str, &str, &str, bool, bool)> = answer["offers"]
         .as_array()
         .expect("the offers")
@@ -145,6 +177,24 @@ async fn ac5_the_offers_of_the_butter_compared_give_the_plaque_retained_and_the_
                 true
             ),
         ]
+    );
+    let exact: Vec<(&str, &str, Option<&str>)> = answer["exact"]["offers"]
+        .as_array()
+        .expect("the exact offers")
+        .iter()
+        .map(|offer| {
+            (
+                rounded(&offer["amount"]),
+                rounded(&offer["unitPrice"]),
+                offer["difference"]
+                    .as_object()
+                    .map(|_| rounded(&offer["difference"])),
+            )
+        })
+        .collect();
+    assert_eq!(
+        exact,
+        [("9,40", "9,40", None), ("89,00", "8,90", Some("-0,50"))]
     );
 }
 
@@ -183,19 +233,69 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
         channel_id: None,
         labour: Labour::LeftOut,
     };
-    let read_report = read_supplier_report_inner(&ports, None, String::new(), SHOWN_ON).await;
-    let read_searched =
-        read_supplier_report_inner(&ports, Some("2026-10-01".into()), "beurre".into(), left_out)
-            .await;
-    let read_change =
-        read_last_price_change_of_article_inner(&ports, article_id::BEURRE, Labour::Included).await;
+    let read_report =
+        read_supplier_report_with_exact_inner(&ports, None, String::new(), SHOWN_ON).await;
+    let read_searched = read_supplier_report_with_exact_inner(
+        &ports,
+        Some("2026-10-01".into()),
+        "beurre".into(),
+        left_out,
+    )
+    .await;
+    let read_change = read_last_price_change_of_article_with_exact_inner(
+        &ports,
+        article_id::BEURRE,
+        Labour::Included,
+    )
+    .await;
     station.closed().await;
 
-    assert_eq!(report, json_of(read_report.expect("the report")));
-    assert_eq!(searched, json_of(read_searched.expect("the report")));
+    assert_eq!(
+        without_rounded(report),
+        json_of(read_report.expect("the report"))
+    );
+    assert_eq!(
+        without_rounded(searched),
+        json_of(read_searched.expect("the report"))
+    );
     let read_change = read_change
         .expect("the change")
         .expect("a change of the butter");
-    assert_eq!(change, json!({ "priceChange": json_of(read_change) }));
+    assert_eq!(rounded(&change["priceChange"]["exact"]["amount"]), "9,40");
+    assert_eq!(
+        without_rounded(change),
+        json!({ "priceChange": json_of(read_change) })
+    );
     assert_eq!(none, json!({ "priceChange": Value::Null }));
+}
+
+/// A channel none has is refused on `channelId` by the tools that read on a channel, where the
+/// station falls back on the first channel.
+#[tokio::test]
+async fn a_channel_none_has_is_refused_on_channel_id() {
+    let folder = example_folder().await;
+    let client = client_on(folder.path()).await;
+    let none = uuid::Uuid::nil();
+
+    let refused = [
+        called(
+            &client,
+            "read_supplier_report",
+            json!({ "channelId": none }),
+        )
+        .await,
+        called(
+            &client,
+            "compare_offers_of_article",
+            json!({ "articleId": article_id::BEURRE, "channelId": none }),
+        )
+        .await,
+    ];
+    closed(client).await;
+
+    for answer in refused {
+        let (refusal, _) = refusal_of(&answer);
+        assert_eq!(refusal["kind"], "unknown_channel", "{refusal}");
+        assert_eq!(refusal["data"]["field"], "channelId", "{refusal}");
+    }
 }

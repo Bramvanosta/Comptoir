@@ -14,9 +14,9 @@ use comptoir_kernel::{
     shown_percentage, shown_unit_price_amount,
 };
 use comptoir_profitability::{
-    ApplianceReading, Channel, ChannelId, CostsAtAnotherPrice, FullCostTotal, MarginChange,
-    OfferAtAnotherPrice, PricesToChange, Product, RecipeAtAnotherPrice, SideOfThePricesGiven,
-    read_channels,
+    ApplianceReading, Channel, ChannelId, CostsAtAnotherPrice, FullCostTotal, MarginAtAnotherPrice,
+    MarginChange, OfferAtAnotherPrice, PricesToChange, Product, RecipeAtAnotherPrice,
+    SideOfThePricesGiven, read_channels,
 };
 use comptoir_purchasing::{
     self as purchasing, ArticleReading, ArticleUnitPrice, CompareOffersOutcome, CompareOffersPorts,
@@ -39,13 +39,14 @@ use super::offers::{shown_pack, starting_a_sentence};
 use super::recipe_list::shown_among;
 use super::sidebar::ShownOn;
 use super::supplier_report::{
-    PERCENT, WITHOUT_A_NOTE, WITHOUT_A_PRICE, counted, in_the_unit, number_shown, pack_priced,
-    the_day_beside,
+    WITHOUT_A_NOTE, WITHOUT_A_PRICE, counted, euros_of, in_the_unit, number_shown, pack_priced,
+    percent_of_the_preferred, the_day_beside, unit_price_of,
 };
 use crate::contract::{
-    CalloutTone, ErrorDto, FigureShown, IfChosen, Labour, MarginStateShown, RecipeChanged,
-    RecipeIfChosen, ShownComparedOffer, ShownOfferComparison, ShownPriceChange, Tone, Toned,
-    sentence_of,
+    CalloutTone, ErrorDto, ExactComparedOffer, ExactIfChosen, ExactOfferComparison,
+    ExactPriceChange, ExactRecipeCostChanged, FigureShown, IfChosen, Labour, MarginStateShown,
+    Ratio as ExactRatio, RecipeChanged, RecipeIfChosen, ShownComparedOffer, ShownOfferComparison,
+    ShownPriceChange, Tone, Toned, WithExact, sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -89,14 +90,10 @@ fn difference_shown(difference: &Amount, preferred: &Amount, is_cheaper: bool) -
     if difference.is_zero() {
         return toned(SAME_PRICE, Tone::Muted);
     }
-    let written = difference
-        .euros()
-        .divided_by(preferred.euros())
-        .ok()
-        .map_or_else(
-            || shown_unit_price_amount(difference),
-            |share| shown_percentage(&share.times(&Exact::from(PERCENT))),
-        );
+    let written = percent_of_the_preferred(difference, preferred).map_or_else(
+        || shown_unit_price_amount(difference),
+        |percent| shown_percentage(&percent),
+    );
     if difference.sign() == Sign::Positive {
         Toned {
             shown: format!("+{written}"),
@@ -183,6 +180,68 @@ pub(super) fn per_unit_shown(total: &FullCostTotal) -> String {
     )
 }
 
+/// The margin of a recipe on a channel, before and after the change; none where it is not sold.
+fn margin_on<'a>(
+    recipe: &RecipeAtAnotherPrice,
+    costs: &'a CostsAtAnotherPrice,
+    channel: ChannelId,
+) -> Option<&'a MarginAtAnotherPrice> {
+    costs.margins.iter().find(|margin| {
+        margin.after.product() == Product::Recipe(recipe.recipe_id)
+            && margin.after.channel_id() == channel
+    })
+}
+
+/// A recipe whose cost the change of a price changes, exact: its cost per unit before and after,
+/// and its rate after on the channel, in percent, where it is sold there by the piece with a rate.
+fn exact_recipe_changed(
+    recipe: &RecipeAtAnotherPrice,
+    costs: &CostsAtAnotherPrice,
+    channel: Option<ChannelId>,
+    labour: Labour,
+) -> ExactRecipeCostChanged {
+    let rate = channel
+        .filter(|_| recipe.after.per_unit.unit() == Unit::Piece)
+        .and_then(|channel| margin_on(recipe, costs, channel))
+        .and_then(|margin| margin.after.total(labour_of(labour)).ok())
+        .map(|total| ExactRatio::of(&total.rate));
+    ExactRecipeCostChanged {
+        recipe_id: recipe.recipe_id.to_string(),
+        before: euros_of(recipe.before.per_unit.amount()),
+        after: euros_of(recipe.after.per_unit.amount()),
+        rate,
+    }
+}
+
+/// An offer compared, exact: the amount of its pack and the unit price it gives, and its
+/// difference per unit with the preferred one, in euros and in percent.
+fn exact_compared_offer(
+    one: &purchasing::OfferCompared,
+    preferred: Option<&Amount>,
+) -> ExactComparedOffer {
+    let difference = if one.is_preferred {
+        None
+    } else {
+        one.difference.as_ref()
+    };
+    ExactComparedOffer {
+        offer_id: one.offer.id().to_string(),
+        amount: one
+            .current_price
+            .as_ref()
+            .map(|price| euros_of(price.amount())),
+        unit_price: one
+            .current_price
+            .as_ref()
+            .and_then(|_| unit_price_of(&one.unit_price)),
+        difference: difference.map(euros_of),
+        difference_percent: difference
+            .zip(preferred)
+            .and_then(|(difference, preferred)| percent_of_the_preferred(difference, preferred))
+            .map(|percent| ExactRatio::of(&percent)),
+    }
+}
+
 /// The rate of a recipe on the channel shown at the offer made preferred, or why it has none there.
 fn rate_on(
     recipe: &RecipeAtAnotherPrice,
@@ -196,11 +255,7 @@ fn rate_on(
     let Some(channel) = channel else {
         return toned(ON_NO_CHANNEL, Tone::Muted);
     };
-    let margin = costs.margins.iter().find(|margin| {
-        margin.after.product() == Product::Recipe(recipe.recipe_id)
-            && margin.after.channel_id() == channel
-    });
-    let Some(margin) = margin else {
+    let Some(margin) = margin_on(recipe, costs, channel) else {
         return toned(NOT_SOLD_HERE, Tone::Muted);
     };
     let shown = shown_margin(&margin.after, labour);
@@ -391,7 +446,7 @@ async fn if_chosen<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     compared: &OffersCompared,
     shown_on: ShownOn,
-) -> Result<IfChosen, ErrorDto>
+) -> Result<(IfChosen, ExactIfChosen), ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
@@ -422,7 +477,14 @@ where
             list_categories(recipes).await.map_err(ErrorDto::database)?,
         )
     };
-    Ok(IfChosen {
+    let channel_id = channel.map(Channel::id);
+    let exact = ExactIfChosen {
+        recipes: changed
+            .iter()
+            .map(|recipe| exact_recipe_changed(recipe, &costs, channel_id, shown_on.labour))
+            .collect(),
+    };
+    let shown = IfChosen {
         title: format!("Si tu retiens {}", selected.supplier_name.value()),
         recipes_shown: recipes_counted(changed.len()),
         channel_name: channel.map(|one| one.name().value().to_string()),
@@ -443,7 +505,8 @@ where
                 way => way,
             },
         ),
-    })
+    };
+    Ok((shown, exact))
 }
 
 /// The offers of an article compared with its preferred one, today at the venue, as the screen
@@ -464,6 +527,30 @@ pub async fn compare_offers_of_article_inner<P, R, I, A, V, E>(
     offer_id: Option<Uuid>,
     shown_on: ShownOn,
 ) -> Result<ShownOfferComparison, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E> + SupplierReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    Ok(
+        compare_offers_of_article_with_exact_inner(ports, article_id, offer_id, shown_on)
+            .await?
+            .shown,
+    )
+}
+
+/// The offers of an article compared as `compare_offers_of_article_inner` reads them, with the
+/// exact amounts of each offer and of each recipe whose cost retaining the one selected changes
+/// beside them, in the same order (CPT-16.5).
+pub async fn compare_offers_of_article_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    article_id: Uuid,
+    offer_id: Option<Uuid>,
+    shown_on: ShownOn,
+) -> Result<WithExact<ShownOfferComparison, ExactOfferComparison>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E> + SupplierReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
@@ -497,13 +584,22 @@ where
         .preferred()
         .and_then(|one| one.unit_price.as_ref().ok())
         .map(|priced| &priced.amount);
-    let if_chosen = if compared.selected().is_preferred {
-        None
+    let (if_chosen, exact_if_chosen) = if compared.selected().is_preferred {
+        (None, None)
     } else {
-        Some(if_chosen(ports, &compared, shown_on).await?)
+        let (shown, exact) = if_chosen(ports, &compared, shown_on).await?;
+        (Some(shown), Some(exact))
+    };
+    let exact = ExactOfferComparison {
+        offers: compared
+            .offers
+            .iter()
+            .map(|one| exact_compared_offer(one, preferred))
+            .collect(),
+        if_chosen: exact_if_chosen,
     };
     let article = &compared.article;
-    Ok(ShownOfferComparison {
+    let shown = ShownOfferComparison {
         article_id: article.id().to_string(),
         name: article.name().value().to_string(),
         icon: article.icon().as_str().to_string(),
@@ -524,7 +620,8 @@ where
             .offer
             .variant_id()
             .map(|variant| variant.to_string()),
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// The unit price of an article at a price before, for the reference quantity of the article.
@@ -627,6 +724,29 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    Ok(
+        read_last_price_change_of_article_with_exact_inner(ports, article_id, labour)
+            .await?
+            .map(|change| change.shown),
+    )
+}
+
+/// The last change of the price of an article as `read_last_price_change_of_article_inner` reads
+/// it, with the exact amounts of the pack before and now and of each recipe whose cost changed
+/// beside it, in the same order (CPT-16.5).
+pub async fn read_last_price_change_of_article_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    article_id: Uuid,
+    labour: Labour,
+) -> Result<Option<WithExact<ShownPriceChange, ExactPriceChange>>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E> + PurchasePriceReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let costs = &ports.costs;
     let read = read_last_price_change_of_article(
         LastPriceChangePorts {
@@ -669,7 +789,15 @@ where
         margins_said(&at_another_price, &channels_of(ports).await?, labour)
     };
     let rises = change.current.amount().compare(change.before.amount()) == Sign::Positive;
-    Ok(Some(ShownPriceChange {
+    let exact = ExactPriceChange {
+        amount_before: euros_of(change.before.amount()),
+        amount: euros_of(change.current.amount()),
+        recipes: changed
+            .iter()
+            .map(|recipe| exact_recipe_changed(recipe, &at_another_price, None, labour))
+            .collect(),
+    };
+    let shown = ShownPriceChange {
         title: if rises {
             "Ce que la hausse a chang\u{E9}".to_string()
         } else {
@@ -692,7 +820,8 @@ where
             })
             .collect(),
         said,
-    }))
+    };
+    Ok(Some(WithExact { shown, exact }))
 }
 
 /// The Tauri commands of the comparison of offers, each its operation on the Purchasing, the

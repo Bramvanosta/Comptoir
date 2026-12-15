@@ -107,12 +107,15 @@ settings, its channels, the full cost and the margins) in
   `left_out`), as the switch of Réglages, Général, says it in the application; the preference of the station is
   not read.
 - **The figures of M3.** The reading tools of the supplier report (CPT-16.5) call the operations
-  of its screens (CPT-15.8, CPT-15.9) and answer what the screen shows, every figure and sentence
-  written by the core, without `exact`: those operations have no form with the exact values, and
-  the exact amount of each price is read by `list_purchase_prices_of_offer` and `read_article`.
-  The recipes under their target are counted on the channel asked (`channelId`), the first created
-  when it is left out, as the operation picks it, and with labour or without it (`labour`) as the
-  figures of M2; the channel and the labour the station keeps are not read.
+  of its screens (CPT-15.8, CPT-15.9) in their `*_with_exact_inner` form and answer what the
+  screen shows, every figure and sentence written by the core, with `exact` beside as the figures
+  of M2: the amounts of each pack and the unit prices in euros, the differences and the changes in
+  percent, the costs per unit of the recipes before and after and their rate, each offer, price
+  and recipe by its identifier, every figure computed once by the operation. The recipes under
+  their target are counted on the channel asked (`channelId`), the first created when it is left
+  out, as the operation picks it, a channel none has refused `unknown_channel` on `channelId` as
+  the tools of M2 refuse it, and with labour or without it (`labour`) as the figures of M2; the
+  channel and the labour the station keeps are not read.
 - **The journal and the requests.** `list_changes` answers `list_changes_inner`, the page the
   journal's own reading gives, so its mark is the journal's (`next`, a recording number), not a
   count of objects. `list_requests` answers `list_requests_of_a_page_inner`: the requests of the

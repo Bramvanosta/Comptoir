@@ -184,3 +184,129 @@ pub struct ProductsSoldOnChannelWithExact {
     pub products_shown: String,
     pub products: Vec<WithExact<ProductSoldOnChannel, ExactMargin>>,
 }
+
+/// The supplier report (CPT-16.5): each article cheaper elsewhere and each price changed, by its
+/// offer, in the order of the report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactSupplierReport {
+    pub cheaper_elsewhere: Vec<ExactCheaperElsewhere>,
+    pub changed_prices: Vec<ExactChangedPrice>,
+}
+
+/// An article cheaper elsewhere, by the offer cheapest: the unit price of its preferred offer and
+/// of the cheapest, their difference, in euros for the reference quantity, and that difference in
+/// percent of the preferred unit price, `null` against a preferred unit price of zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactCheaperElsewhere {
+    pub offer_id: String,
+    pub preferred_unit_price: Ratio,
+    pub cheapest_unit_price: Ratio,
+    pub difference: Ratio,
+    pub difference_percent: Option<Ratio>,
+}
+
+/// A price changed, by its offer: the amount of its pack now and before, in euros, the unit price
+/// each gives, `null` when the pack does not convert, and the change in percent of the price
+/// before, `null` from a price of zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactChangedPrice {
+    pub offer_id: String,
+    pub amount: Ratio,
+    pub amount_before: Ratio,
+    pub unit_price: Option<Ratio>,
+    pub unit_price_before: Option<Ratio>,
+    pub change_percent: Option<Ratio>,
+}
+
+/// The purchases of one supplier (CPT-16.5): each offer and each curve, by its offer, in their
+/// order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactPurchasesOfSupplier {
+    pub offers: Vec<ExactOfferBought>,
+    pub curves: Vec<ExactPriceCurve>,
+}
+
+/// An offer of a supplier: the amount of its pack today and the unit price it gives, in euros,
+/// each `null` without a price or a pack that converts, and its change since the day in percent,
+/// `null` when it did not change or changed from zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactOfferBought {
+    pub offer_id: String,
+    pub amount: Option<Ratio>,
+    pub unit_price: Option<Ratio>,
+    pub change_percent: Option<Ratio>,
+}
+
+/// The curve of an offer: each price by its identifier, from the earliest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactPriceCurve {
+    pub offer_id: String,
+    pub prices: Vec<ExactCurvePrice>,
+}
+
+/// A price of a curve: the amount of its pack and the figure the curve draws, the unit price it
+/// gives or the amount of the pack when the pack does not convert, in euros.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactCurvePrice {
+    pub id: String,
+    pub amount: Ratio,
+    pub figure: Ratio,
+}
+
+/// The offers of an article compared (CPT-16.5): each offer, in their order, and what retaining
+/// the one selected would change, `null` for the preferred one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactOfferComparison {
+    pub offers: Vec<ExactComparedOffer>,
+    pub if_chosen: Option<ExactIfChosen>,
+}
+
+/// An offer compared: the amount of its pack and the unit price it gives, in euros, each `null`
+/// without a price or a pack that converts, and its difference per unit with the preferred one, in
+/// euros and in percent of the preferred unit price, `null` where there is none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactComparedOffer {
+    pub offer_id: String,
+    pub amount: Option<Ratio>,
+    pub unit_price: Option<Ratio>,
+    pub difference: Option<Ratio>,
+    pub difference_percent: Option<Ratio>,
+}
+
+/// What retaining an offer would change: each recipe whose cost changes, in their order, with its
+/// rate on the channel in percent, `null` where it has none there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactIfChosen {
+    pub recipes: Vec<ExactRecipeCostChanged>,
+}
+
+/// A recipe whose cost changes: its cost per unit before and after, in euros, and its rate on the
+/// channel after, in percent, `null` where it has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactRecipeCostChanged {
+    pub recipe_id: String,
+    pub before: Ratio,
+    pub after: Ratio,
+    pub rate: Option<Ratio>,
+}
+
+/// The last change of a price (CPT-16.5): the amount of the pack before and now, in euros, and each
+/// recipe whose cost changed, in their order, its rate `null`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactPriceChange {
+    pub amount_before: Ratio,
+    pub amount: Ratio,
+    pub recipes: Vec<ExactRecipeCostChanged>,
+}
