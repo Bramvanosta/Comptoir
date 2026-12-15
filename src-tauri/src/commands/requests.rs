@@ -168,9 +168,9 @@ pub(super) fn not_decided(
 
 /// What `accept_request` and `refuse_request` refuse with, each refusal said in French: the
 /// refusal of the operation too, which `not_decided` gives as its command refuses, kept beside
-/// what the screen says of it (`operation_refused`). A failure of the database, and what the
-/// arguments hold, are no refusal of the operation: they pass as they are, and the screen says
-/// the answer was not sent.
+/// what the screen says of it (`operation_refused`), whatever its kind: an operation answers
+/// `database` or `invalid_input` as its own lasting refusal (a sale no longer there, a price list
+/// refused), while a failure of the stores leaves before any refusal, unwrapped.
 fn decision_refused(
     refusal: Refusal<RequestOutcome<ErrorDto>>,
     changed: Option<String>,
@@ -181,9 +181,7 @@ fn decision_refused(
         | ErrorDto::NotAPerson { .. }
         | ErrorDto::UnknownRequest { .. }
         | ErrorDto::NoLongerWaiting { .. }
-        | ErrorDto::ChangedSince { .. }
-        | ErrorDto::Database { .. }
-        | ErrorDto::InvalidInput { .. }) => refused,
+        | ErrorDto::ChangedSince { .. }) => refused,
         refused => ErrorDto::OperationRefused {
             message,
             data: crate::contract::OperationNotAccepted {

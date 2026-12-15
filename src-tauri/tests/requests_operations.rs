@@ -616,6 +616,72 @@ async fn a_recipe_sold_since_the_asking_refuses_the_acceptance_said_in_french() 
     );
 }
 
+/// CPT-16.4: an operation that refuses on what its arguments name, a sale no longer there, is
+/// refused as the operation's (`operation_refused`), its `invalid_input` kept beside, and not as
+/// an answer that was not sent; the inspector says it before the person answers.
+#[tokio::test]
+async fn a_sale_no_longer_there_refuses_the_acceptance_as_its_operation() {
+    let set = UndoOnSqlite::new().await;
+    // A recipe made for the test and sold, whose sale is asked off, then gone from the database
+    // with no entry, as no write of the journal says it.
+    let creation = json!({
+        "name": "Tarte fine exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts",
+    });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let tartlets = created.expect("the recipe").id;
+    let sale = json!({
+        "product": { "kind": "recipe", "id": tartlets },
+        "price": "4,50",
+        "vatRate": "",
+        "packaging": [],
+    });
+    let sold = sell_product_inner(
+        &set.venue.ports().await,
+        channel_id::COMMANDE,
+        arguments(sale),
+    )
+    .await
+    .expect("the recipe sold");
+    let request = asked(&set, deletion_of("sale", &sold.id))
+        .await
+        .expect("asked");
+    sqlx::query("DELETE FROM sale WHERE id = ?")
+        .bind(&sold.id)
+        .execute(set.database.pool())
+        .await
+        .expect("the sale gone");
+    let inspector = json_of(
+        read(&set, &request)
+            .await
+            .not_accepted
+            .expect("not accepted"),
+    );
+    let entries = set.database.recorded().await.len();
+
+    let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
+
+    assert_eq!(refusal["kind"], "operation_refused");
+    assert_eq!(refusal["data"]["refused"]["kind"], "invalid_input");
+    assert_eq!(refusal["data"]["refused"]["data"]["field"], "id");
+    assert_eq!(inspector["refused"], refusal["data"]["refused"]);
+    // The inspector says what the acceptance would do, the row what it did.
+    assert_eq!(
+        inspector["said"],
+        "Son op\u{E9}ration serait refus\u{E9}e maintenant. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+    );
+    assert_eq!(
+        refusal["data"]["said"],
+        "Son op\u{E9}ration est refus\u{E9}e maintenant. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e."
+    );
+    assert_eq!(set.database.recorded().await.len(), entries);
+    assert_eq!(
+        listed(&set, json!({})).await.count_shown,
+        "1 demande \u{E0} valider"
+    );
+}
+
 /// A later change of the object of a request refuses its acceptance, said by the journal, writes
 /// nothing, and leaves the request waiting, which can still be refused.
 #[tokio::test]
