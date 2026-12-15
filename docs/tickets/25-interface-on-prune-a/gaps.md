@@ -887,7 +887,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.3-5
 - Ticket: CPT-15.3
 - Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
-- Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate (epic 16), the spacing of Prune A's tokens.
+- Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate (epic 16), the spacing of Prune A's tokens. Closed by CPT-16.4 for the pill: Activité carries the count of the requests waiting, as the core writes it (G-16.4-5); the status card stays.
 - Mockup: ../15-supplier-report/assets/15.3/mockup-supplier-report-default-light-1280.png
 - Built: ../15-supplier-report/evidence/15.3/supplier-report-default-light-1280.png
 
@@ -924,7 +924,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.12-5
 - Ticket: CPT-15.12
 - Gap: The sidebar shows no status card and no pill "3" on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
-- Followed: As G-15.3-5 follows.
+- Followed: As G-15.3-5 follows. Closed by CPT-16.4 for the pill: Activité carries the count of the requests waiting, as the core writes it (G-16.4-5); the status card stays.
 - Mockup: ../15-supplier-report/assets/15.12/mockup-supplier-report-one-supplier-light-1280.png
 - Built: ../15-supplier-report/evidence/15.12/supplier-report-one-supplier-light-1280.png
 
@@ -959,7 +959,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.1-5
 - Ticket: CPT-15.1
 - Gap: The sidebar shows no status card and no pill "3" on Activité.
-- Followed: As G-15.3-5 follows.
+- Followed: As G-15.3-5 follows. Closed by CPT-16.4 for the pill: Activité carries the count of the requests waiting, as the core writes it (G-16.4-5); the status card stays.
 - Mockup: ../15-supplier-report/assets/15.1/mockup-article-offers-compared-light-1280.png
 - Built: ../15-supplier-report/evidence/15.1/article-offers-compared-light-1280.png
 
@@ -989,7 +989,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.2-4
 - Ticket: CPT-15.2
 - Gap: The sidebar shows no status card and no pill "3" on Activité.
-- Followed: As G-15.3-5 follows.
+- Followed: As G-15.3-5 follows. Closed by CPT-16.4 for the pill: Activité carries the count of the requests waiting, as the core writes it (G-16.4-5); the status card stays.
 - Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
 - Built: ../15-supplier-report/evidence/15.2/articles-price-rise-light-1280.png
 
@@ -1021,7 +1021,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-16.16-2
 - Ticket: CPT-16.16
 - Gap: Activité keeps its toolbar of M1: the subtitle "Ce qui a changé, du plus récent au plus ancien" in place of "3 demandes à valider", the chips of the actors with their counts in place of the segmented control "Qui" without counts, no field "Chercher", no section "À valider", no pill on Activité and no card of the connected assistant in the sidebar.
-- Followed: Out of the ticket: the subtitle that counts the requests, the segmented control and the requests are CPT-16.4's, the search CPT-16.19's. The chips count writes since this ticket.
+- Followed: Out of the ticket: the subtitle that counts the requests, the segmented control and the requests are CPT-16.4's, the search CPT-16.19's. The chips count writes since this ticket. Closed by CPT-16.4: the subtitle counts the requests waiting (else says the journal, or that it is empty), "Qui" names the actors without a count, "Chercher" searches the journal, "À valider" lists the requests on top and the pill of Activité counts them; what remains is G-16.4-4 (the order of "Qui", no "Système") and G-16.4-5 (no card of the connected assistant).
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.16/activity-list-by-write-light-1280.png
 
@@ -1072,7 +1072,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-15.13-6
 - Ticket: CPT-15.13
 - Gap: The sidebar shows no status card, no pill "3" on Activité and no "Pâtisserie exemple" under "Comptoir".
-- Followed: As G-15.3-5 and G-15.15-1 follow.
+- Followed: As G-15.3-5 and G-15.15-1 follow. Closed by CPT-16.4 for the pill: Activité carries the count of the requests waiting, as the core writes it (G-16.4-5); the status card stays.
 - Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
 - Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
 
@@ -1108,7 +1108,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-16.4-5
 - Ticket: CPT-16.4
-- Gap: The sidebar shows no card "Assistant exemple connecté par le serveur MCP local" at its foot.
-- Followed: As G-15.3-5 follows (no status card, P-13); the pill of Activité now shows, as drawn.
+- Gap: The sidebar shows no card "Assistant exemple connecté par le serveur MCP local" at its foot, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-15.3-5 follows (no status card, P-13, and the spacing of Prune A's tokens); the pill of Activité now shows, as drawn.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
