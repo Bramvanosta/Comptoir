@@ -2911,13 +2911,16 @@ async fn cpt_16_11_ac5_the_commands_of_the_requests_asked_over_the_loopback_answ
     let again = invoke(address, "refuse_request", &json!({ "id": asked[0] })).await;
     let accepted = invoke(address, "accept_request", &json!({ "id": asked[1] })).await;
 
-    assert_eq!((refused.status, refused.json()), (200, Value::Null));
+    // Each decision answers the write that journaled it (CPT-16.4).
+    assert_eq!(refused.status, 200, "{}", refused.body);
+    assert!(refused.json()["write"].is_string(), "{}", refused.body);
     let id = uuid::Uuid::parse_str(&asked[0]).expect("an identifier");
     let refused_by_the_operation = refuse_request_inner(&shell.purchasing.ports().await, id).await;
     assert_eq!(again.status, 422);
     assert_eq!(again.json(), as_json(refused_by_the_operation));
     assert_eq!(again.json()["kind"], "no_longer_waiting");
-    assert_eq!((accepted.status, accepted.json()), (200, Value::Null));
+    assert_eq!(accepted.status, 200, "{}", accepted.body);
+    assert!(accepted.json()["write"].is_string(), "{}", accepted.body);
     let id = uuid::Uuid::parse_str(&asked[1]).expect("an identifier");
     let accepted_again = accept_request_inner(&shell.purchasing.ports().await, &journal, id).await;
     assert_eq!(as_json(accepted_again)["kind"], "no_longer_waiting");
