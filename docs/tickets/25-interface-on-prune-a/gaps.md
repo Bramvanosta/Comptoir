@@ -1075,3 +1075,40 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 and G-15.15-1 follow.
 - Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
 - Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
+
+## CPT-16.4, the requests on Activité and its toolbar
+
+### G-16.4-1
+- Ticket: CPT-16.4
+- Gap: The requests come the latest asked first (the recipe at 16:05, the prices at 15:52, the deletion at 15:40), where `Activite-demandes` draws the earliest first.
+- Followed: The core's order (`list_requests`, "the latest asked first", CPT-16.2 and CPT-16.11), as the journal under it: the screen orders nothing itself. Reversing it is a change of the core's listing, for Bram to ask.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
+
+### G-16.4-2
+- Ticket: CPT-16.4
+- Gap: The requests are those of the example data (CPT-16.11): the deletion of "Pâte sucrée (copie)", "1,2 kg par fournée, sur aucun canal.", the six prices with "thé vert en vrac", "Tarte amandine exemple" with 4 components and 3 steps, where the mockup draws "Tarte fine aux pommes" sold on 2 channels, "poudre d'amande" and "Tarte amandine" with 7 components and 4 steps; the lines of the day say a price as the core says it ("Laiterie exemple : 9,40 €, à partir du 2 déc. 2026.") and a recipe with its yield first.
+- Followed: The ticket: the screen shows what the core writes, the mockup's figures being out of the example data (a sold recipe cannot be asked for deletion); the lines of the day are G-16.16-1 and G-16.16-3.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
+
+### G-16.4-3
+- Ticket: CPT-16.4
+- Gap: Once the deletion is refused, the screen shows no inspector of the request ("La demande", "Ouvrir la recette") and no line selected; its line of the day takes the focus.
+- Followed: Out of the ticket: the inspector of a request, and the selection that opens it, are CPT-16.21's.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-request-refused-light-1280.png
+- Built: ../16-activity/evidence/16.4/activity-request-refused-light-1280.png
+
+### G-16.4-4
+- Ticket: CPT-16.4
+- Gap: "Qui" offers "Tout", "Assistant exemple", "Ce poste", where the mockup draws "Tout", "Ce poste", "Assistant exemple", "Système".
+- Followed: The actors the core lists, in its order (the latest to act first), and only those that wrote: the system has no write in the case of the test, so no "Système".
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
+
+### G-16.4-5
+- Ticket: CPT-16.4
+- Gap: The sidebar shows no card "Assistant exemple connecté par le serveur MCP local" at its foot.
+- Followed: As G-15.3-5 follows (no status card, P-13); the pill of Activité now shows, as drawn.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
