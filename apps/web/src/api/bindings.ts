@@ -271,9 +271,9 @@ export const commands = {
 	 */
 	listRequests: (query: RequestQuery, options?: InvokeOptions) => typedError<ShownRequests, ErrorDto>(__TAURI_INVOKE("list_requests", { query }, options)),
 	/**  Accepts a waiting request: its operation and the request accepted, in one unit. */
-	acceptRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("accept_request", { id }, options)),
+	acceptRequest: (id: string, options?: InvokeOptions) => typedError<RequestDecisionWritten, ErrorDto>(__TAURI_INVOKE("accept_request", { id }, options)),
 	/**  Refuses a waiting request: nothing changes but its state. */
-	refuseRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("refuse_request", { id }, options)),
+	refuseRequest: (id: string, options?: InvokeOptions) => typedError<RequestDecisionWritten, ErrorDto>(__TAURI_INVOKE("refuse_request", { id }, options)),
 	/**
 	 *  A request as its inspector shows it: what it would change, and whether it can still be
 	 *  accepted, else why it can only be refused. Nothing is kept.
@@ -2811,6 +2811,14 @@ export type ReportDayChoice = {
 
 /**  What a request asks, by its kind. */
 export type RequestAsks = "deletion" | "supplierPrices" | "wholeRecipe" | "merge";
+
+/**
+ *  A request accepted or refused: the write that journaled its decision, whose line of the journal
+ *  has it as its `write` (`ShownJournalChange`), so that a screen tells that line from the others.
+ */
+export type RequestDecisionWritten = {
+	write: string,
+};
 
 /**  A figure of a section, its value and its unit apart: `au moins 0,92 €` and `par pièce`. */
 export type RequestFigure = {

@@ -9,6 +9,7 @@ import type {
   PriceOfTheListReason,
   PriceOfTheListRefused,
   RequestAsks,
+  RequestDecisionWritten,
   RequestFigure,
   RequestLine,
   RequestNotAccepted,
@@ -62,12 +63,13 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<ShownRequest["detailShown"]>().toEqualTypeOf<string>();
   });
 
-  it("CPT-16.11 AC5: a request is accepted or refused by its identifier, nothing answered", () => {
+  it("CPT-16.11 AC5 and CPT-16.4: a request is accepted or refused by its identifier, the write of the decision answered", () => {
     expectTypeOf<Parameters<typeof commands.acceptRequest>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Answer<typeof commands.acceptRequest>>().toEqualTypeOf<null>();
+    expectTypeOf<Answer<typeof commands.acceptRequest>>().toEqualTypeOf<RequestDecisionWritten>();
     expectTypeOf<Failure<typeof commands.acceptRequest>>().toEqualTypeOf<ErrorDto>();
     expectTypeOf<Parameters<typeof commands.refuseRequest>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Answer<typeof commands.refuseRequest>>().toEqualTypeOf<null>();
+    expectTypeOf<Answer<typeof commands.refuseRequest>>().toEqualTypeOf<RequestDecisionWritten>();
+    expectTypeOf<RequestDecisionWritten["write"]>().toEqualTypeOf<string>();
   });
 
   it("CPT-16.11 AC5: each refusal is a member of the typed error, said by the core", () => {

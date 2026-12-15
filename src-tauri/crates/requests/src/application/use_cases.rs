@@ -129,6 +129,16 @@ pub struct DecideRequestRequest {
 
 type Deciding<O> = Result<Request, Refusal<RequestOutcome<O>>>;
 
+/// A request accepted or refused, as it is now, and the write that journaled its decision: the
+/// line a screen shows of the decision is that write's (CPT-16.4).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Decided {
+    pub request: Request,
+    pub write: WriteId,
+}
+
+type DecidedOrRefused<O> = Result<Decided, Refusal<RequestOutcome<O>>>;
+
 /// Accepts a waiting request: its operation runs for the person, through its own rules, in the
 /// same unit as the request accepted, so that both are kept or neither, as one write; the
 /// operation's entries come first, so that the write is told by its object (CPT-16.16), and the
@@ -140,7 +150,7 @@ type Deciding<O> = Result<Request, Refusal<RequestOutcome<O>>>;
 pub async fn accept_request<U, P>(
     ports: AcceptRequestPorts<'_, U, P>,
     request: DecideRequestRequest,
-) -> Result<Deciding<P::Outcome>, WriteFailure<U::Error>>
+) -> Result<DecidedOrRefused<P::Outcome>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
     U::Stores: RequestRepository<Error = U::Error> + LaterEntriesReading<Error = U::Error>,
@@ -217,11 +227,12 @@ where
 
 /// Refuses a waiting request: nothing is written but its state, journaled as changed by the
 /// person, with the assistant that asked it and the time it asked. Refused when the request is
-/// decided already or unknown. Only a person refuses. Gives the request refused.
+/// decided already or unknown. Only a person refuses. Gives the request refused, with the write
+/// that journaled its refusal.
 pub async fn refuse_request<U, O>(
     writes: &U,
     request: DecideRequestRequest,
-) -> Result<Deciding<O>, WriteFailure<U::Error>>
+) -> Result<DecidedOrRefused<O>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
     U::Stores: RequestRepository<Error = U::Error>,
@@ -302,20 +313,21 @@ async fn decided<S: RequestRepository, O>(
     entries: &mut Entries,
     request: Request,
     decision: Decision,
-) -> Result<Outcome<Deciding<O>>, S::Error> {
+) -> Result<Outcome<DecidedOrRefused<O>>, S::Error> {
     let id = request.id;
     entries.record(request.decided(decision));
     let at = entries.time();
+    // An entry refused fails the unit whatever the work gives; the write is then none.
+    let write = entries.write().unwrap_or(request.asked_in);
     let state = match decision {
-        // An entry refused fails the unit whatever the work gives; the write is then none.
-        Decision::Accepted => RequestState::Accepted {
-            at,
-            write: entries.write().unwrap_or(request.asked_in),
-        },
+        Decision::Accepted => RequestState::Accepted { at, write },
         Decision::Refused => RequestState::Refused { at },
     };
     Ok(match stores.decide_request(id, &state).await? {
-        RequestDecision::Decided => Outcome::Commit(Ok(Request { state, ..request })),
+        RequestDecision::Decided => Outcome::Commit(Ok(Decided {
+            request: Request { state, ..request },
+            write,
+        })),
         RequestDecision::NoLongerWaiting => Outcome::Undo(Err(no_longer_waiting(id))),
         RequestDecision::UnknownRequest => Outcome::Undo(Err(unknown(id))),
     })

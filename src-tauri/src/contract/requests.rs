@@ -160,6 +160,14 @@ pub struct RequestNotDecided {
     pub said: String,
 }
 
+/// A request accepted or refused: the write that journaled its decision, whose line of the journal
+/// has it as its `write` (`ShownJournalChange`), so that a screen tells that line from the others.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestDecisionWritten {
+    pub write: String,
+}
+
 /// The refusal of the operation of a request at its acceptance, as its command refuses it, and
 /// what the screen says of it, written by the core: `Cette recette ne peut pas être supprimée tant
 /// qu'elle est vendue sur « Commande » et « Marché ». La demande ne peut plus qu'être refusée.`

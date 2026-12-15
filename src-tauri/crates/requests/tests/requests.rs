@@ -263,7 +263,9 @@ impl Station {
             owned: &OWNED,
         };
         let request = DecideRequestRequest { request: id, actor };
-        at_once(accept_request(ports, request)).unwrap_or_else(|e| panic!("the acceptance: {e}"))
+        at_once(accept_request(ports, request))
+            .unwrap_or_else(|e| panic!("the acceptance: {e}"))
+            .map(|decided| decided.request)
     }
 
     /// Whether the person would accept it now, read in a unit that keeps nothing.
@@ -319,7 +321,9 @@ impl Station {
             request: id,
             actor: Actor::Person,
         };
-        at_once(accept_request(ports, request)).unwrap_or_else(|e| panic!("the acceptance: {e}"))
+        at_once(accept_request(ports, request))
+            .unwrap_or_else(|e| panic!("the acceptance: {e}"))
+            .map(|decided| decided.request)
     }
 
     fn refuse_as(
@@ -329,7 +333,9 @@ impl Station {
     ) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {
         self.clock.set(time(DECIDED_AT));
         let request = DecideRequestRequest { request: id, actor };
-        at_once(refuse_request(&self.unit, request)).unwrap_or_else(|e| panic!("the refusal: {e}"))
+        at_once(refuse_request(&self.unit, request))
+            .unwrap_or_else(|e| panic!("the refusal: {e}"))
+            .map(|decided| decided.request)
     }
 
     fn refuse(&self, id: RequestId) -> Result<Request, Refusal<RequestOutcome<DeletionOutcome>>> {

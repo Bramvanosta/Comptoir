@@ -19,7 +19,8 @@ use comptoir_lib::commands::{
     preview_article_merge_inner, read_request_inner, refuse_request_inner, sell_product_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, ShownJournalChange, ShownRequestToDecide, ShownRequests,
+    ErrorDto, Labour, RequestDecisionWritten, ShownJournalChange, ShownRequestToDecide,
+    ShownRequests,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use serde_json::{Value, json};
@@ -246,13 +247,13 @@ async fn only_an_assistant_asks_and_only_a_kind_a_request_deletes() {
 }
 
 /// The request accepted by the person at the station, as the command accepts it.
-async fn accepted(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+async fn accepted(set: &UndoOnSqlite, id: &str) -> Result<RequestDecisionWritten, ErrorDto> {
     let journal = set.journal.ports().await.expect("the journal");
     accept_request_inner(&set.purchasing.ports().await, &journal, id_of(id)).await
 }
 
 /// The request refused by the person at the station, as the command refuses it.
-async fn refused(set: &UndoOnSqlite, id: &str) -> Result<(), ErrorDto> {
+async fn refused(set: &UndoOnSqlite, id: &str) -> Result<RequestDecisionWritten, ErrorDto> {
     refuse_request_inner(&set.purchasing.ports().await, id_of(id)).await
 }
 
@@ -298,7 +299,7 @@ async fn ac2_the_deletion_accepted_removes_the_copy_and_the_journal_says_who_ask
         .expect("asked");
     let asked_at = listed(&set, json!({})).await.requests[0].time.clone();
 
-    accepted(&set, &request).await.expect("accepted");
+    let written = accepted(&set, &request).await.expect("accepted");
 
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 0);
     assert_eq!(
@@ -309,6 +310,8 @@ async fn ac2_the_deletion_accepted_removes_the_copy_and_the_journal_says_who_ask
     assert_eq!(accepted_too.requests[0].id, request);
     let changes = set.changes().await;
     let (actor, verb, object, detail) = line_of(&changes[0]);
+    // CPT-16.4: the acceptance answers the write of its line, which the screen focuses.
+    assert_eq!(changes[0].write, written.write);
     assert_eq!(json_of(&changes[0])["said"], "recipe");
     assert_eq!(json_of(&changes[0])["action"], "deleted");
     assert_eq!((actor.as_str(), verb.as_str()), ("Ce poste", ""));
@@ -394,7 +397,7 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
     let [deletion, _, _] = three_requests(&set, &copy).await;
     let asked_at = listed(&set, json!({})).await.requests[2].time.clone();
 
-    refused(&set, &deletion).await.expect("refused");
+    let written = refused(&set, &deletion).await.expect("refused");
 
     assert_eq!(number(&set, RECIPES_OF_THE_ID, &copy).await, 1);
     let still = listed(&set, json!({})).await;
@@ -415,6 +418,8 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
         )
     );
     assert_eq!(json_of(&changes[0])["said"], "request");
+    // CPT-16.4: the refusal answers the write of its line, which the screen focuses.
+    assert_eq!(changes[0].write, written.write);
     // The one refused is said by its refusal; the two still waiting show only under `À valider`,
     // their askings no line of the day.
     let requests: Vec<String> = changes
@@ -580,12 +585,21 @@ async fn a_recipe_sold_since_the_asking_refuses_the_acceptance_said_in_french() 
     )
     .await
     .expect("the recipe sold");
+    let inspector = json_of(
+        read(&set, &request)
+            .await
+            .not_accepted
+            .expect("not accepted"),
+    );
     let entries = set.database.recorded().await.len();
 
     let refusal = json_of(accepted(&set, &request).await.expect_err("refused"));
 
     assert_eq!(refusal["kind"], "operation_refused");
     assert_eq!(refusal["data"]["refused"]["kind"], "recipe_sold");
+    // The inspector says the same sentence before the person answers.
+    assert_eq!(inspector["refused"]["kind"], "recipe_sold");
+    assert_eq!(inspector["said"], refusal["data"]["said"]);
     let channels = refusal["data"]["refused"]["data"]["channelsShown"]
         .as_str()
         .expect("the channels");

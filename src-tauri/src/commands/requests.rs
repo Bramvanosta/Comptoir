@@ -17,8 +17,8 @@ use comptoir_purchasing::{ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, SUPPLIER_OBJEC
 use comptoir_recipes::RecipeReading;
 use comptoir_requests::{
     AcceptRequestPorts, AskRequestPorts, AskRequestRequest, Asked, AskedPrice,
-    DecideRequestRequest, JournalObject, Request, RequestId, RequestOutcome, RequestReading,
-    RequestState, RequestStateKind, accept_request, ask_request, list_requests,
+    DecideRequestRequest, Decided, JournalObject, Request, RequestId, RequestOutcome,
+    RequestReading, RequestState, RequestStateKind, accept_request, ask_request, list_requests,
     list_waiting_requests, refuse_request,
 };
 use serde_json::Value;
@@ -32,9 +32,9 @@ use super::request_reading::{FiguresOfTheLines, figures_of_the_lines};
 use super::requested::{DELETABLE_KINDS, OperationsOfTheRequests, SqlitePurchasingPorts};
 use super::undo::changed_since_said;
 use crate::contract::{
-    ErrorDto, PageOfRequests, RequestAsked, RequestAsks, RequestDecided, RequestPageAsked,
-    RequestQuery, RequestStateShown, RequestWithItsDecision, ShownRequest, ShownRequests,
-    sentence_of,
+    ErrorDto, PageOfRequests, RequestAsked, RequestAsks, RequestDecided, RequestDecisionWritten,
+    RequestPageAsked, RequestQuery, RequestStateShown, RequestWithItsDecision, ShownRequest,
+    ShownRequests, sentence_of,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -168,7 +168,9 @@ pub(super) fn not_decided(
 
 /// What `accept_request` and `refuse_request` refuse with, each refusal said in French: the
 /// refusal of the operation too, which `not_decided` gives as its command refuses, kept beside
-/// what the screen says of it.
+/// what the screen says of it (`operation_refused`). A failure of the database, and what the
+/// arguments hold, are no refusal of the operation: they pass as they are, and the screen says
+/// the answer was not sent.
 fn decision_refused(
     refusal: Refusal<RequestOutcome<ErrorDto>>,
     changed: Option<String>,
@@ -179,21 +181,32 @@ fn decision_refused(
         | ErrorDto::NotAPerson { .. }
         | ErrorDto::UnknownRequest { .. }
         | ErrorDto::NoLongerWaiting { .. }
-        | ErrorDto::ChangedSince { .. }) => refused,
+        | ErrorDto::ChangedSince { .. }
+        | ErrorDto::Database { .. }
+        | ErrorDto::InvalidInput { .. }) => refused,
         refused => ErrorDto::OperationRefused {
             message,
             data: crate::contract::OperationNotAccepted {
-                said: format!("{} {ONLY_REFUSED}", operation_refused_said(&refused)),
+                said: operation_refused_said(&refused, Refused::Now),
                 refused: Box::new(refused),
             },
         },
     }
 }
 
-/// Why the operation of a request refuses at its acceptance, as the screen says it: what keeps a
-/// recipe or an article from its deletion, named; any other refusal, in one sentence.
-fn operation_refused_said(refused: &ErrorDto) -> String {
-    match refused {
+/// When the operation of a request is refused: at the acceptance, or were it accepted now, as
+/// its inspector says it before the person answers.
+#[derive(Clone, Copy)]
+pub(super) enum Refused {
+    Now,
+    WouldBe,
+}
+
+/// Why the operation of a request is refused, as the row and the inspector of the request say it,
+/// before the request can only be refused: what keeps a recipe or an article from its deletion,
+/// named; any other refusal in one sentence, in the mood `when` gives.
+pub(super) fn operation_refused_said(refused: &ErrorDto, when: Refused) -> String {
+    let why = match refused {
         ErrorDto::RecipeSold { data, .. } => format!(
             "Cette recette ne peut pas \u{EA}tre supprim\u{E9}e tant qu'elle est vendue sur {}.",
             data.channels_shown
@@ -206,8 +219,12 @@ fn operation_refused_said(refused: &ErrorDto) -> String {
             "Cet article ne peut pas \u{EA}tre supprim\u{E9} tant qu'il est vendu sur {}.",
             data.channels_shown
         ),
-        _ => "Son op\u{E9}ration est refus\u{E9}e maintenant.".to_string(),
-    }
+        _ => match when {
+            Refused::Now => "Son op\u{E9}ration est refus\u{E9}e maintenant.".to_string(),
+            Refused::WouldBe => "Son op\u{E9}ration serait refus\u{E9}e maintenant.".to_string(),
+        },
+    };
+    format!("{why} {ONLY_REFUSED}")
 }
 
 /// The requests of the states the query gives, the waiting ones when it gives none, the latest
@@ -904,11 +921,12 @@ pub(super) const ONLY_REFUSED: &str = "La demande ne peut plus qu'\u{EA}tre refu
 /// later write changed one of its objects since it was asked, said by the journal (`Pâte sucrée
 /// (copie) a changé depuis, à 15:42. La demande ne peut plus qu'être refusée.`), or when its
 /// operation refuses, as its command refuses; refused when it is decided already or unknown.
+/// Gives the write that journaled the acceptance.
 pub async fn accept_request_inner<J>(
     purchasing: &SqlitePurchasingPorts<'_>,
     journal: &JournalPorts<'_, J>,
     id: Uuid,
-) -> Result<(), ErrorDto>
+) -> Result<RequestDecisionWritten, ErrorDto>
 where
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
     <J as ChangeJournalReading>::Error: Display,
@@ -924,8 +942,9 @@ where
         request: RequestId::from(id),
         actor: purchasing.actor.clone(),
     };
-    let Err(refusal) = accept_request(ports, request).await.map_err(failed)? else {
-        return Ok(());
+    let refusal = match accept_request(ports, request).await.map_err(failed)? {
+        Ok(decided) => return Ok(written(&decided)),
+        Err(refusal) => refusal,
     };
     let changed = match &refusal.outcome {
         RequestOutcome::ChangedSince(later) => {
@@ -936,12 +955,20 @@ where
     Err(decision_refused(refusal, changed))
 }
 
+/// The write that journaled a decision, as the line of the journal names it.
+fn written(decided: &Decided) -> RequestDecisionWritten {
+    RequestDecisionWritten {
+        write: decided.write.to_string(),
+    }
+}
+
 /// Refuses the waiting request that has the identifier, for the person of the ports: nothing is
-/// written but its state. Refused when it is decided already or unknown.
+/// written but its state. Refused when it is decided already or unknown. Gives the write that
+/// journaled the refusal.
 pub async fn refuse_request_inner(
     purchasing: &SqlitePurchasingPorts<'_>,
     id: Uuid,
-) -> Result<(), ErrorDto> {
+) -> Result<RequestDecisionWritten, ErrorDto> {
     let request = DecideRequestRequest {
         request: RequestId::from(id),
         actor: purchasing.actor.clone(),
@@ -950,7 +977,7 @@ pub async fn refuse_request_inner(
         .await
         .map_err(failed)?
     {
-        Ok(_) => Ok(()),
+        Ok(decided) => Ok(written(&decided)),
         Err(refusal) => Err(decision_refused(refusal, None)),
     }
 }
@@ -962,7 +989,7 @@ pub mod tauri_commands {
     use tauri::State;
     use uuid::Uuid;
 
-    use crate::contract::{ErrorDto, RequestQuery, ShownRequests};
+    use crate::contract::{ErrorDto, RequestDecisionWritten, RequestQuery, ShownRequests};
     use crate::journal::Journal;
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
@@ -994,7 +1021,7 @@ pub mod tauri_commands {
         journal: State<'_, Journal>,
         purchasing: State<'_, Purchasing>,
         id: Uuid,
-    ) -> Result<(), ErrorDto> {
+    ) -> Result<RequestDecisionWritten, ErrorDto> {
         let journal = journal.ports().await?;
         super::accept_request_inner(&purchasing.ports().await, &journal, id).await
     }
@@ -1005,7 +1032,7 @@ pub mod tauri_commands {
     pub async fn refuse_request(
         purchasing: State<'_, Purchasing>,
         id: Uuid,
-    ) -> Result<(), ErrorDto> {
+    ) -> Result<RequestDecisionWritten, ErrorDto> {
         super::refuse_request_inner(&purchasing.ports().await, id).await
     }
 }

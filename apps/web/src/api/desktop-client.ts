@@ -79,6 +79,7 @@ import {
   type RecipeTiles,
   type RecipeTilesFilter,
   type RecipeUses,
+  type RequestDecisionWritten,
   type RequestQuery,
   type SaleCreation,
   type ScreenAction,
@@ -378,10 +379,15 @@ export const desktopApi = {
    */
   listRequests: (query: RequestQuery): Promise<ShownRequests> =>
     answered(() => commands.listRequests(query)),
-  /** Accepts a waiting request: its operation and the request accepted, in one write. */
-  acceptRequest: (id: string): Promise<null> => answered(() => commands.acceptRequest(id)),
-  /** Refuses a waiting request: nothing changes but its state. */
-  refuseRequest: (id: string): Promise<null> => answered(() => commands.refuseRequest(id)),
+  /**
+   * Accepts a waiting request: its operation and the request accepted, in one write, which it
+   * answers.
+   */
+  acceptRequest: (id: string): Promise<RequestDecisionWritten> =>
+    answered(() => commands.acceptRequest(id)),
+  /** Refuses a waiting request: nothing changes but its state; answers the write of the refusal. */
+  refuseRequest: (id: string): Promise<RequestDecisionWritten> =>
+    answered(() => commands.refuseRequest(id)),
   /** The settings of the assistant: whether a photo may be read, and the ending of the key kept. */
   readAssistantSettings: (): Promise<AssistantSettings> =>
     answered(() => commands.readAssistantSettings()),

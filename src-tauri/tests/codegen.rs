@@ -498,8 +498,8 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
 
     for carried in [
         "listRequests: (query: RequestQuery, options?: InvokeOptions) => typedError<ShownRequests, ErrorDto>(__TAURI_INVOKE(\"list_requests\", { query }, options))",
-        "acceptRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"accept_request\", { id }, options))",
-        "refuseRequest: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"refuse_request\", { id }, options))",
+        "acceptRequest: (id: string, options?: InvokeOptions) => typedError<RequestDecisionWritten, ErrorDto>(__TAURI_INVOKE(\"accept_request\", { id }, options))",
+        "refuseRequest: (id: string, options?: InvokeOptions) => typedError<RequestDecisionWritten, ErrorDto>(__TAURI_INVOKE(\"refuse_request\", { id }, options))",
         "{ kind: \"price_of_the_list_refused\"; message: string; data: PriceOfTheListRefused }",
         "{ kind: \"not_an_assistant\"; message: string; data: RequestNotDecided }",
         "{ kind: \"not_a_person\"; message: string; data: RequestNotDecided }",
@@ -514,6 +514,7 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
         "export type ShownRequests = {\n\tcountShown: string,\n\twaitingShown: string,\n\trequests: ShownRequest[],\n};",
         "export type ShownRequest = {\n\tid: string,\n\tstate: RequestStateShown,\n\tasks: RequestAsks,\n\tactor: JournalActor,\n\tverbShown: string,\n\tobjectShown: string,\n\tdetailShown: string,\n\ttime: string,\n\taskedAt: string,\n};",
         "export type RequestNotDecided = {\n\tsaid: string,\n};",
+        "export type RequestDecisionWritten = {\n\twrite: string,\n};",
         "export type PriceOfTheListRefused = {\n\tplace: number,\n\tfield: string,\n\tofferId: string,\n\treason: PriceOfTheListReason,\n\tsaid: string,\n};",
         "export type ActivityInTheSidebar = {\n\trequestsShown: string,\n};",
         "\tactivity: ActivityInTheSidebar,\n",

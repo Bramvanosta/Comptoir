@@ -53,7 +53,9 @@ use super::recipe_draft::{
 };
 use super::recipes::batch_shown;
 use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read};
-use super::requests::{ONLY_REFUSED, not_decided, request_said, told_of, when_said};
+use super::requests::{
+    ONLY_REFUSED, Refused, not_decided, operation_refused_said, request_said, told_of, when_said,
+};
 use super::steps::step_totals_said;
 use super::supplier_report::type_said;
 use super::undo::changed_since_said;
@@ -96,9 +98,6 @@ const REFUSED: &str = "Refus\u{E9}e : rien n'a chang\u{E9}.";
 
 /// What a price that does not exist yet on its day says.
 const NO_PRICE: &str = "sans prix";
-
-/// What the operation of a request refused now says, before the request can only be refused.
-const REFUSED_NOW: &str = "Son op\u{E9}ration serait refus\u{E9}e maintenant. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.";
 
 /// The time at the venue on a day other than today, the day the prices of a request start: the
 /// costs read on that day read its prices, its settings and its charges.
@@ -371,7 +370,7 @@ where
         ErrorDto::UnknownRequest { data, .. }
         | ErrorDto::NoLongerWaiting { data, .. }
         | ErrorDto::ChangedSince { data, .. } => data.said.clone(),
-        _ if of_the_operation => REFUSED_NOW.to_string(),
+        operation if of_the_operation => operation_refused_said(operation, Refused::WouldBe),
         _ => ONLY_REFUSED.to_string(),
     };
     Ok(Some(RequestNotAccepted { said, refused }))
