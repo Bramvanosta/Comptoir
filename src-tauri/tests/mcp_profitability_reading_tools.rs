@@ -151,7 +151,7 @@ async fn cpt_14_5_ac3_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_w
         cost["countedParts"],
         json!({"labour": false, "energy": true, "workshop": true})
     );
-    assert_eq!(cost["leftOutShown"], "sans main d'oeuvre");
+    assert!(cost.get("leftOutShown").is_none(), "{cost}");
     assert_eq!(cost["costShown"], written("1,74 €"));
     assert_eq!(cost["isIncomplete"], false, "{cost}");
     assert_eq!(rounded(&cost["exact"]["perUnit"]), "1,74");
@@ -393,16 +393,11 @@ async fn rc_2_counted_parts_the_tart_read_with_two_parts_left_out_counts_its_mat
     .await;
     closed(client).await;
 
-    assert_eq!(every_part["fullCost"]["leftOutShown"], Value::Null);
     assert_eq!(
         every_part["fullCost"]["countedParts"],
         json!({"labour": true, "energy": true, "workshop": true})
     );
     let cost = &two_left_out["fullCost"];
-    assert_eq!(
-        cost["leftOutShown"],
-        "sans \u{E9}nergie ni la part de l'atelier"
-    );
     assert_eq!(rounded(&cost["exact"]["perUnit"]), "2,80");
     let counted: Vec<&Value> = cost["parts"]
         .as_array()
@@ -415,6 +410,5 @@ async fn rc_2_counted_parts_the_tart_read_with_two_parts_left_out_counts_its_mat
         [&json!(true), &json!(true), &json!(false), &json!(false)]
     );
     let alone = &material_alone["fullCost"];
-    assert_eq!(alone["leftOutShown"], "mati\u{E8}re seule");
     assert_eq!(rounded(&alone["exact"]["perUnit"]), "0,80");
 }

@@ -3266,13 +3266,11 @@ export type ShownFixedCharges = {
  *  (`Par pièce`, `Au moins, par pièce`), and what it misses: by its name and why, and as the panel
  *  says it, the title of its callout (`Au moins 3,70 € par pièce`), its sentence (`Le prix du kWh
  *  manque : l'énergie de chaque recette n'est pas comptée.`) and each cause, `null` and none when it
- *  is complete. What the parts counted leave out, said beside the title (`sans main d'oeuvre ni
- *  énergie`, `matière seule`), `null` when every part is counted.
+ *  is complete.
  */
 export type ShownFullCost = {
 	recipeId: string,
 	countedParts: CountedParts,
-	leftOutShown: string | null,
 	costShown: string,
 	amountShown: string,
 	perShown: string,

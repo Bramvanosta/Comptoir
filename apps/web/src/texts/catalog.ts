@@ -522,11 +522,11 @@ export const catalog = {
         // The title of an incomplete cost, and what follows it.
         incompleteTitle: "Coût de revient",
         incomplete: "incomplet",
-        // After an incomplete cost, what the parts counted leave out, as the core writes it:
-        // `incomplet, sans main d'oeuvre ni énergie`.
-        incompleteLeftOut: "incomplet, {{leftOut}}",
         // The parts an incomplete cost already counts.
         counted: "Ce qui est déjà compté",
+        // Under the total, what opens the parts the cost leaves out.
+        leftOut_one: "{{count}} partie hors du coût",
+        leftOut_other: "{{count}} parties hors du coût",
         missing: "Ce qui manque au coût",
         // On the line of each article the cost misses, which opens its page.
         givePrice: "Donner un prix",

@@ -407,7 +407,7 @@ test("CPT-14.7 AC5: at a venue without a price of the kWh the costs are at least
   await keepScreen(page);
 });
 
-test("CPT-14.7, CPT-14.8: with labour left out the cards show the costs and the margins without it, the section saying so", async ({
+test("CPT-14.7, CPT-14.8, rc.2 counted parts: with labour left out the cards show the costs and the margins without it, the section saying the prices typed alone", async ({
   page,
 }) => {
   answerCommand(page, {
@@ -418,7 +418,9 @@ test("CPT-14.7, CPT-14.8: with labour left out the cards show the costs and the 
   answerTheChannels(page, WITHOUT_LABOUR, [], COUNTING_NO_LABOUR);
   await openTheTart(page, "without-labour", WITHOUT_LABOUR);
 
-  await expect(heading(page)).toHaveText("Par canal sans main d'oeuvre, prix saisis TTC");
+  await expect(heading(page)).toHaveText(
+    "Par canal prix saisis TTC, marge et taux de marque hors taxes",
+  );
   const teaRoom = card(page, "Salon de thé");
   await expect(linesOf(teaRoom).filter({ hasText: "Coût complet" })).toHaveText(
     written("Coût complet1,74 €"),

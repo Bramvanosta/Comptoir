@@ -14,8 +14,7 @@ use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
 
 use super::full_costs::{
-    left_out_said, margin_of_a_sale, read_full_cost_inner, read_margins_of_product_inner,
-    shown_margin,
+    margin_of_a_sale, read_full_cost_inner, read_margins_of_product_inner, shown_margin,
 };
 use super::input::typed_euros;
 use super::sales::{
@@ -33,8 +32,6 @@ const INCOMPLETE_COST: &str = "co\u{FB}t incomplet";
 /// What the section "Par canal" says after its title, by what its cards show.
 const PRICES_TYPED_WITH_TAX: &str = "prix saisis TTC, marge et taux de marque hors taxes";
 const PRICES_TYPED: &str = "prix saisis, marge et taux de marque";
-const PRICES_TYPED_WITH_TAX_SHORT: &str = "prix saisis TTC";
-const PRICES_TYPED_SHORT: &str = "prix saisis";
 const MARGINS_AT_MOST: &str = "marges au plus, le co\u{FB}t est incomplet";
 
 /// What the toolbar says after the batch: the cost incomplete first, then on how many channels the
@@ -48,15 +45,13 @@ fn subtitle_said(is_incomplete: bool, sold: usize) -> Option<String> {
 }
 
 /// What the section says after its title: the margins at most when the cost misses something,
-/// else the prices typed, with tax at a venue subject to VAT, after what the parts counted leave
-/// out (`sans énergie, prix saisis TTC`, `matière seule, prix saisis`).
-fn meta_said(is_incomplete: bool, subject_to_vat: bool, counted_parts: CountedParts) -> String {
-    match (is_incomplete, left_out_said(counted_parts), subject_to_vat) {
-        (true, _, _) => MARGINS_AT_MOST.to_string(),
-        (false, Some(left_out), true) => format!("{left_out}, {PRICES_TYPED_WITH_TAX_SHORT}"),
-        (false, Some(left_out), false) => format!("{left_out}, {PRICES_TYPED_SHORT}"),
-        (false, None, true) => PRICES_TYPED_WITH_TAX.to_string(),
-        (false, None, false) => PRICES_TYPED.to_string(),
+/// else the prices typed, with tax at a venue subject to VAT. What the parts counted leave out
+/// is said by the breakdown and Réglages alone (decided by Bram, 2026-12-16).
+fn meta_said(is_incomplete: bool, subject_to_vat: bool) -> String {
+    match (is_incomplete, subject_to_vat) {
+        (true, _) => MARGINS_AT_MOST.to_string(),
+        (false, true) => PRICES_TYPED_WITH_TAX.to_string(),
+        (false, false) => PRICES_TYPED.to_string(),
     }
 }
 
@@ -132,7 +127,7 @@ where
     Ok(ShownChannelsOfARecipe {
         subject_to_vat,
         subtitle_shown: subtitle_said(cost.is_incomplete, sold),
-        meta_shown: meta_said(cost.is_incomplete, subject_to_vat, counted_parts),
+        meta_shown: meta_said(cost.is_incomplete, subject_to_vat),
         channels,
     })
 }

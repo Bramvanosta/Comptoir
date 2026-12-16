@@ -711,7 +711,7 @@ const MARKET_WITHOUT_LABOUR: ShownChannelOfARecipe = {
 export const WITHOUT_LABOUR: ShownChannelsOfARecipe = {
   subjectToVat: true,
   subtitleShown: "vendue sur 3 canaux",
-  metaShown: "sans main d'oeuvre, prix saisis TTC",
+  metaShown: "prix saisis TTC, marge et taux de marque hors taxes",
   channels: [TEA_ROOM_WITHOUT_LABOUR, ORDER_WITHOUT_LABOUR, MARKET_WITHOUT_LABOUR, EVENT],
 };
 

@@ -256,7 +256,6 @@ export const CUP_COUNTED: CupHeld = {
     incompleteSaid: null,
     isIncomplete: false,
     countedParts: { labour: true, energy: true, workshop: true },
-    leftOutShown: null,
     missing: [],
     parts: [
       {
@@ -328,7 +327,6 @@ export const CUP_COUNTED: CupHeld = {
     incompleteSaid: null,
     isIncomplete: false,
     countedParts: { labour: false, energy: true, workshop: true },
-    leftOutShown: "sans main d'oeuvre",
     missing: [],
     parts: [
       {
@@ -790,7 +788,6 @@ export const CUP_ON_DEMAND: CupHeld = {
     incompleteSaid: null,
     isIncomplete: false,
     countedParts: { labour: true, energy: true, workshop: true },
-    leftOutShown: null,
     missing: [],
     parts: [
       {
@@ -862,7 +859,6 @@ export const CUP_ON_DEMAND: CupHeld = {
     incompleteSaid: null,
     isIncomplete: false,
     countedParts: { labour: false, energy: true, workshop: true },
-    leftOutShown: "sans main d'oeuvre",
     missing: [],
     parts: [
       {

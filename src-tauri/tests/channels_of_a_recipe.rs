@@ -306,9 +306,10 @@ fn cpt_14_7_ac5_without_a_price_of_the_kwh_each_card_is_at_least_and_its_margin_
     );
 }
 
-/// CountedParts left out: the section says the prices typed without labour.
+/// Labour left out: the section says the prices typed alone, what is left out being on the lines
+/// of the breakdown and in Réglages.
 #[test]
-fn cpt_14_7_without_labour_the_section_says_so() {
+fn rc_2_counted_parts_without_labour_the_section_says_the_prices_typed_alone() {
     let station = the_example();
 
     let channels = channels_of_the_tart(
@@ -320,7 +321,10 @@ fn cpt_14_7_without_labour_the_section_says_so() {
         },
     );
 
-    assert_eq!(channels.meta_shown, "sans main d'oeuvre, prix saisis TTC");
+    assert_eq!(
+        channels.meta_shown,
+        "prix saisis TTC, marge et taux de marque hors taxes"
+    );
     assert_eq!(
         margin_on(&channels, "Salon de th\u{E9}")
             .rate_shown

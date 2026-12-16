@@ -182,7 +182,8 @@ fn ac2_a_product_sold_a_base_an_article_dosed_in_grams_and_a_packaging_are_never
 }
 
 /// AC2 beside it: a recipe proposed costs its full cost per piece, with labour or without it as
-/// asked, plus the flat amount of the channel when it has one, which its detail names; a search too
+/// asked, plus the flat amount of the channel when it has one, which its detail names, never what
+/// the parts counted leave out (rc.2 counted parts); a search too
 /// short or a channel none has is refused.
 #[test]
 fn ac2_a_recipe_proposed_costs_its_full_cost_per_piece_and_the_flat_amount_of_the_channel() {
@@ -241,9 +242,7 @@ fn ac2_a_recipe_proposed_costs_its_full_cost_per_piece_and_the_flat_amount_of_th
     assert_eq!(cents_of(&left_out.full_cost_shown), cents_of(&before) + 15);
     assert_eq!(
         left_out.full_cost_detail_shown,
-        written(
-            "son co\u{FB}t complet par pi\u{E8}ce et le forfait de 0,15 € du canal, sans main d'oeuvre"
-        )
+        written("son co\u{FB}t complet par pi\u{E8}ce et le forfait de 0,15 € du canal")
     );
     let refused = |answer: Result<ProductProposals, ErrorDto>| {
         serde_json::to_value(answer.expect_err("a refusal")).expect("JSON")["kind"].clone()

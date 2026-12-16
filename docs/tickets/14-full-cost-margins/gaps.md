@@ -351,7 +351,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 
 ### G-rc2-2
 - Ticket: Recette M2, the parts a cost counts, chosen in Réglages
-- Gap: With the energy and the share of the workshop left out, the full cost of the tart reads "sans énergie ni la part de l'atelier" beside its title and in the heading of Par canal, 2,80 € a piece, the lines of the energy and of the workshop struck through and said "hors du coût", and "Les temps" says "hors du coût" under the oven; the mockups draw labour alone left out (Recette-sans-main-oeuvre).
-- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.2 (decisions.md, "The parts a cost counts, chosen in Réglages"): a part left out is shown as labour left out was.
+- Gap: With the energy and the share of the workshop left out, the full cost of the tart reads 2,80 € a piece with nothing beside its title nor beside Par canal, its breakdown lists the material and labour alone above the total, and under it a button "2 parties hors du coût", closed, opens the lines of the energy and of the workshop struck through and said "hors du coût"; "Les temps" says "hors du coût" under the oven. The mockups draw labour alone left out (Recette-sans-main-oeuvre), its line struck through among the others and "sans main d'oeuvre" beside the title.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.2 (decisions.md, "The parts a cost counts, chosen in Réglages"): no subtitle says what is left out, and the parts left out are gathered under the total, closed until asked.
 - Mockup: assets/14.3/mockup-recipe-editing-without-labour-light-1280.png
-- Built: evidence/rc2/recipe-editing-energy-and-workshop-left-out-light-1280.png
+- Built: evidence/rc2/recipe-editing-energy-and-workshop-left-out-light-1280.png, evidence/rc2/recipe-editing-parts-left-out-open-light-1280.png

@@ -12,15 +12,10 @@ const answerThePreferences = (page: Page, preferences: StationPreferences) =>
   answerCommand(page, { command: "readStationPreferences", arguments: [], answer: preferences });
 
 /** The full cost of the example recipe as the core writes it, of the parts counted. */
-function fullCostOf(
-  countedParts: ShownFullCost["countedParts"],
-  leftOutShown: string | null,
-  costShown: string,
-): ShownFullCost {
+function fullCostOf(countedParts: ShownFullCost["countedParts"], costShown: string): ShownFullCost {
   return {
     recipeId: FIXTURE_RECIPE_ID,
     countedParts,
-    leftOutShown,
     costShown,
     amountShown: costShown,
     perShown: "par pièce",
@@ -45,7 +40,7 @@ test("CPT-14.8 AC3, acceptance of M2 entry 1: Réglages changed the labour, the 
   answerCommand(page, {
     command: "readFullCost",
     arguments: [FIXTURE_RECIPE_ID, COUNTING_EVERY_PART],
-    answer: fullCostOf(COUNTING_EVERY_PART, null, "3,74 €"),
+    answer: fullCostOf(COUNTING_EVERY_PART, "3,74 €"),
   });
   await openScreen(page, { screen: Screen.LabourCost, state: "labour-changed" });
   await expect(page.getByText("3,74 € par pièce")).toBeVisible();
@@ -55,7 +50,7 @@ test("CPT-14.8 AC3, acceptance of M2 entry 1: Réglages changed the labour, the 
   const withoutLabour = answerCommand(page, {
     command: "readFullCost",
     arguments: [FIXTURE_RECIPE_ID, COUNTING_NO_LABOUR],
-    answer: fullCostOf(COUNTING_NO_LABOUR, "sans main d'oeuvre", "1,74 €"),
+    answer: fullCostOf(COUNTING_NO_LABOUR, "1,74 €"),
   });
   await page.evaluate(() =>
     window.dispatchEvent(new Event("comptoir:station-preferences-changed")),

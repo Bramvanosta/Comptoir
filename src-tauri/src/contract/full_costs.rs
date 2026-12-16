@@ -127,14 +127,12 @@ pub struct ShownCause {
 /// (`Par pièce`, `Au moins, par pièce`), and what it misses: by its name and why, and as the panel
 /// says it, the title of its callout (`Au moins 3,70 € par pièce`), its sentence (`Le prix du kWh
 /// manque : l'énergie de chaque recette n'est pas comptée.`) and each cause, `null` and none when it
-/// is complete. What the parts counted leave out, said beside the title (`sans main d'oeuvre ni
-/// énergie`, `matière seule`), `null` when every part is counted.
+/// is complete.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownFullCost {
     pub recipe_id: String,
     pub counted_parts: CountedParts,
-    pub left_out_shown: Option<String>,
     pub cost_shown: String,
     pub amount_shown: String,
     pub per_shown: String,

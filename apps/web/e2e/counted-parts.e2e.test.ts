@@ -5,8 +5,9 @@ import { checkAndKeepScreen } from "./testing/screen.ts";
 // The parts a cost counts, chosen in Réglages (docs/decisions.md, "The parts a cost counts, chosen
 // in Réglages"), on the example data and the shell of the journeys: the tart of the set costs
 // 0,80 € of material and 2,00 € of labour a piece, 0,04 € of energy and 0,90 € of the share of the
-// workshop; with the energy and the workshop left out it costs 2,80 €, the two parts still on
-// their lines, out of the cost. Every figure the journey reads is the one the core writes.
+// workshop; with the energy and the workshop left out it costs 2,80 €, the two parts gathered
+// under the total, closed, and nothing beside the title. Every figure the journey reads is the one
+// the core writes.
 
 const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de la recette" });
 const lineOf = (page: Page, label: string) =>
@@ -14,7 +15,7 @@ const lineOf = (page: Page, label: string) =>
     .locator(".ui-line")
     .filter({ hasText: new RegExp(`^${label}`, "u") });
 
-test("rc.2 counted parts: the energy and the share of the workshop switched off in Réglages leave the tart at 2,80 € a piece, the two parts on their lines out of the cost, the title saying what is left out", async ({
+test("rc.2 counted parts: the energy and the share of the workshop switched off in Réglages leave the tart at 2,80 € a piece, the two parts left out under the total, closed, the title alone", async ({
   page,
   exampleStation,
 }) => {
@@ -59,13 +60,18 @@ test("rc.2 counted parts: the energy and the share of the workshop switched off 
     "Tartelette citron meringuée",
   );
   const cost = page.getByRole("region", { name: /^Coût de revient( complet)?$/u });
-  await expect(cost).toContainText("sans énergie ni la part de l'atelier");
+  await expect(cost).not.toContainText("sans énergie");
   await expect(cost).toContainText(/2,80\s€/u);
   await expect(lineOf(page, "Main d'oeuvre")).not.toContainText("hors du coût");
-  await expect(lineOf(page, "Énergie")).toContainText("hors du coût");
-  await expect(lineOf(page, "Part de l'atelier")).toContainText("hors du coût");
+  await expect(lineOf(page, "Énergie")).toHaveCount(0);
+  const leftOut = cost.getByRole("button", { name: "2 parties hors du coût" });
+  await expect(leftOut).toHaveAttribute("aria-expanded", "false");
   await checkAndKeepScreen(page, {
     screen: "recipe-editing",
     state: "energy-and-workshop-left-out",
   });
+  await leftOut.click();
+  await expect(lineOf(page, "Énergie")).toContainText("hors du coût");
+  await expect(lineOf(page, "Part de l'atelier")).toContainText("hors du coût");
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "parts-left-out-open" });
 });

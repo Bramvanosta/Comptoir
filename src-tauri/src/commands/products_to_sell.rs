@@ -29,8 +29,8 @@ use uuid::Uuid;
 use super::channels::{shown_rate, unknown_channel};
 use super::component_proposals::{PROPOSALS_PER_KIND, holds, judged};
 use super::full_costs::{
-    at_least, counted_of, exact_margin, failure, left_out_said, margins_on_channel,
-    missing_on_a_channel, product_of, refused, shown_margin, sold_product,
+    at_least, counted_of, exact_margin, failure, margins_on_channel, missing_on_a_channel,
+    product_of, refused, shown_margin, sold_product,
 };
 use crate::contract::{
     CountedParts, ErrorDto, ExactMargin, MarginStateShown, PackagingChoice, ProductProposal,
@@ -78,9 +78,8 @@ fn unit_price_said(unit_price: &ArticleUnitPrice) -> String {
 
 /// What the full cost of a product to sell is made of, as the line of the popover says it: the
 /// purchase price of an article, which counts no labour nor workshop, or the full cost per piece of
-/// a recipe, then the flat amount of the channel when it has one; then what the parts counted
-/// leave out of a recipe (`sans énergie`, `matière seule`).
-fn detail_of(cost: &FullCostToSell, counted_parts: CountedParts) -> String {
+/// a recipe, then the flat amount of the channel when it has one.
+fn detail_of(cost: &FullCostToSell) -> String {
     let flat_amount = cost
         .channel_costs
         .parts
@@ -91,15 +90,12 @@ fn detail_of(cost: &FullCostToSell, counted_parts: CountedParts) -> String {
         })
         .map(|amount| format!(" et le forfait de {} du canal", shown_amount(amount)))
         .unwrap_or_default();
-    match (&cost.before_the_channel, left_out_said(counted_parts)) {
-        (CostBeforeTheChannel::Article(_), _) => {
+    match &cost.before_the_channel {
+        CostBeforeTheChannel::Article(_) => {
             format!("son prix d'achat{flat_amount}, sans main d'oeuvre ni atelier")
         }
-        (CostBeforeTheChannel::Recipe(_), None) => {
+        CostBeforeTheChannel::Recipe(_) => {
             format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}")
-        }
-        (CostBeforeTheChannel::Recipe(_), Some(left_out)) => {
-            format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}, {left_out}")
         }
     }
 }
@@ -142,7 +138,7 @@ fn proposal_of(
         subtitle_shown,
         counted_parts,
         full_cost_shown: at_least(shown_amount(&total.per_piece), is_incomplete),
-        full_cost_detail_shown: detail_of(cost, counted_parts),
+        full_cost_detail_shown: detail_of(cost),
         is_incomplete,
         missing: total
             .missing

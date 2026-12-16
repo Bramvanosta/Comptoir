@@ -1915,8 +1915,9 @@ always values the working time; `FullCost` keeps its four parts and what each mi
 (`CausesOfTheParts`), and `FullCost::total`, `ChannelFullCost::total` and `Margin::total` compute
 the total of the parts counted when asked, a setting missing being a cause only while its part is
 counted (the working time while labour or the workshop is). `commands/full_costs.rs` writes a part
-not counted "hors du coût" on its line and what the parts counted leave out (`leftOutShown`,
-`sans main d'oeuvre ni énergie`, `matière seule`), which the subtitles say.
+not counted "hors du coût" on its line; no subtitle says what the parts counted leave out
+(decided by Bram on 2026-12-16), the page of a recipe gathering the parts left out under the total
+of its breakdown.
 
 Since CPT-13.11 the screen Canaux reads what it shows beside the channels from the core:
 `list_channels` answers the channels with their count written (`ShownChannels`, `4 canaux de

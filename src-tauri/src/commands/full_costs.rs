@@ -86,27 +86,6 @@ pub(super) fn counted_of(counted_parts: CountedParts) -> profitability::CountedP
     }
 }
 
-/// What the parts counted leave out of a cost, in the order of the breakdown: `sans main
-/// d'oeuvre`, `sans énergie`, `sans la part de l'atelier`, two of them joined by `ni` (`sans main
-/// d'oeuvre ni énergie`), `matière seule` when none of the three is counted; none when every part
-/// is.
-pub(super) fn left_out_said(counted_parts: CountedParts) -> Option<String> {
-    let left_out: Vec<&str> = [
-        (counted_parts.labour, "main d'oeuvre"),
-        (counted_parts.energy, "\u{E9}nergie"),
-        (counted_parts.workshop, "la part de l'atelier"),
-    ]
-    .into_iter()
-    .filter(|(is_counted, _)| !is_counted)
-    .map(|(_, part)| part)
-    .collect();
-    match left_out.as_slice() {
-        [] => None,
-        [_, _, _] => Some("mati\u{E8}re seule".to_string()),
-        parts => Some(format!("sans {}", parts.join(" ni "))),
-    }
-}
-
 /// A read that failed, or inputs that cannot be costed, which only a store kept corrupted gives:
 /// the database's failure, what it said written to the log.
 pub(super) fn failure<E: Display>(failure: CostReadFailure<E>) -> ErrorDto {
@@ -660,7 +639,6 @@ fn shown_full_cost(cost: &FullCost, counted_parts: CountedParts) -> ShownFullCos
     ShownFullCost {
         recipe_id: cost.recipe_id.to_string(),
         counted_parts,
-        left_out_shown: left_out_said(counted_parts),
         cost_shown: at_least(amount_shown.clone(), is_incomplete),
         batch_said: format!(
             "{batch_shown} la fourn\u{E9}e de {yield_shown}, avant les co\u{FB}ts de chaque canal."

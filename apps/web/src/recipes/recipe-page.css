@@ -881,3 +881,42 @@
 .recipe-channels-sale {
   line-height: var(--body-leading);
 }
+
+/* The parts a cost leaves out, under its total: a button of small muted text with its chevron, as
+   the details of the lines, 8 points under the total; open, their lines under it. */
+.recipe-cost-left-out {
+  margin-top: var(--space-8);
+}
+
+.recipe-cost-left-out-toggle {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--caption-size);
+  font-weight: 500;
+  line-height: 16px;
+  cursor: default;
+}
+
+.recipe-cost-left-out-toggle > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-4);
+}
+
+@media (hover: hover) {
+  .recipe-cost-left-out-toggle:hover {
+    color: var(--fg);
+  }
+}
+
+.ui-keys-focus .recipe-cost-left-out-toggle:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}

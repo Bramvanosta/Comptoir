@@ -37,19 +37,17 @@ const part = (
       : { shown: written(share[0]), drawnStart: share[1], drawnWidth: share[2] },
 });
 
-/** The parts a full cost counts, as it echoes them, and what it says they leave out. */
-type CountedOn = Pick<ShownFullCost, "countedParts" | "leftOutShown">;
+/** The parts a full cost counts, as it echoes them. */
+type CountedOn = Pick<ShownFullCost, "countedParts">;
 
 /** Every part counted: what a station that chose nothing counts. */
 export const EVERY_PART_COUNTED: CountedOn = {
   countedParts: { labour: true, energy: true, workshop: true },
-  leftOutShown: null,
 };
 
 /** Labour left out, the energy and the share of the workshop counted. */
 export const LABOUR_LEFT_OUT: CountedOn = {
   countedParts: { labour: false, energy: true, workshop: true },
-  leftOutShown: "sans main d'oeuvre",
 };
 
 /** A complete full cost of a recipe, per piece, of the parts counted. */
@@ -152,7 +150,6 @@ export function fullCostOfTheTartWithoutLabour(recipeId: string): ShownFullCost 
 /** The energy and the share of the workshop left out, labour counted. */
 export const ENERGY_AND_WORKSHOP_LEFT_OUT: CountedOn = {
   countedParts: { labour: true, energy: false, workshop: false },
-  leftOutShown: "sans énergie ni la part de l'atelier",
 };
 
 /**
