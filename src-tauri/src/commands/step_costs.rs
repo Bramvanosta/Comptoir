@@ -1,6 +1,6 @@
 //! What the steps cost, as the page of a recipe and Appareils show it (CPT-11.10), every figure and
 //! sentence written by the core: the costs of the steps of one recipe, at the target hourly rate
-//! and the price of the kWh of today at the venue, with labour or without it; the energy of a step
+//! and the price of the kWh of today at the venue, of the parts counted; the energy of a step
 //! for an appliance not yet created, from what was typed, writing nothing; and the screen
 //! Appareils, its subtitle, the names without an appliance with their steps, each appliance with
 //! the recipes that use it, the price of the kWh of today and the computation of the step of the
@@ -27,16 +27,16 @@ use comptoir_recipes::{
 use uuid::Uuid;
 
 use super::appliances::{KILOWATTS, PERCENT, refused, shown_appliance, shown_with};
-use super::full_costs::labour_of;
+use super::full_costs::{OUT_OF_THE_COST, counted_of};
 use super::input::typed_number_in;
 use super::steps::of_in_french;
 use super::work_settings::held_said;
 use crate::contract::{
-    ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, ErrorDto, ExactAppliance,
-    ExactAppliances, KwhPriceOnTheAppliances, Labour, Ratio as ExactRatio, ShownApplianceEnergy,
-    ShownCostOfAStep, ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownTimeOfTheSteps,
-    StepCostOnItsPage, StepCostsOnItsPage, TypedRefusal, UnknownApplianceOfAStep, WithExact,
-    sentence_of,
+    ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, CountedParts, ErrorDto,
+    ExactAppliance, ExactAppliances, KwhPriceOnTheAppliances, Ratio as ExactRatio,
+    ShownApplianceEnergy, ShownCostOfAStep, ShownNameWithoutAnAppliance, ShownStepHoldingAName,
+    ShownTimeOfTheSteps, StepCostOnItsPage, StepCostsOnItsPage, TypedRefusal,
+    UnknownApplianceOfAStep, WithExact, sentence_of,
 };
 use crate::profitability::{AppliancesById, FullCostsPorts, appliances_of, step_to_cost};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
@@ -94,15 +94,17 @@ fn unknown_appliance_of(name: &str) -> UnknownApplianceOfAStep {
     }
 }
 
-/// What a step costs as its page shows it.
+/// What a step costs as its page shows it: its energy only when energy is counted.
 fn step_cost_on_its_page(
     step: &recipes::Step,
     cost: &CostOfAStep,
     price: Option<&KwhPrice>,
+    energy_counted: bool,
 ) -> StepCostOnItsPage {
     let position = u64::try_from(step.position()).expect("a position is from 1");
     let (energy, energy_line, unknown_appliance) = match &cost.energy {
         None => (None, None, None),
+        Some(EnergyOfAStep::OfAnAppliance(_)) if !energy_counted => (None, None, None),
         Some(EnergyOfAStep::OfAnAppliance(used)) => {
             let energy = cost_shown("\u{C9}nergie", &used.cost, PRICE_MISSING);
             let line = price.map(|price| {
@@ -136,7 +138,8 @@ fn step_cost_on_its_page(
     }
 }
 
-/// A total of the heading at its cost: ` à 13,33 €`, nothing when the cost is missing.
+/// A total of the heading at its cost: ` à 13,33 €`, nothing when the cost is missing or not
+/// counted.
 fn at_its_cost(valued: Option<&Valued>) -> String {
     match valued {
         Some(Ok(amount)) => format!(" \u{E0} {}", shown_amount(amount)),
@@ -147,8 +150,9 @@ fn at_its_cost(valued: Option<&Valued>) -> String {
 /// The heading of the steps: their number, then each total that is not nothing, the working time
 /// with its labour, each appliance with its energy, the time of the names without an appliance and
 /// the resting time, joined as French joins a list (`6, avec 40 min de travail à 13,33 €, 25 min
-/// de Four ventilé à 0,38 € et 2 h de repos`); the number alone without a time.
-fn heading_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> String {
+/// de Four ventilé à 0,38 € et 2 h de repos`), the energy at no cost when it is not counted; the
+/// number alone without a time.
+fn heading_of(steps: &[recipes::Step], costs: &CostsOfTheSteps, energy_counted: bool) -> String {
     let count = shown_number(u64::try_from(steps.len()).expect("steps fit a u64"));
     let resting = steps
         .iter()
@@ -173,7 +177,7 @@ fn heading_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> String {
             "{} {}{}",
             shown_duration(time),
             of_in_french(appliance.name().value()),
-            at_its_cost(Some(cost))
+            at_its_cost(energy_counted.then_some(cost))
         ));
     }
     if costs.without_an_appliance.minutes() > 0 {
@@ -197,9 +201,14 @@ const NOT_COUNTED: &str = "non compt\u{E9}";
 
 /// Each total of the steps that is not nothing as "Les temps" of the panel shows it: the working
 /// time with its labour for the batch (`13,33 € la fournée`), `hors du coût` when labour is left
-/// out, or the rate missing; each appliance with its energy (`0,38 € d'énergie`) or the price
-/// missing; the time of the names without an appliance and the resting time, not counted.
-fn times_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> Vec<ShownTimeOfTheSteps> {
+/// out, or the rate missing; each appliance with its energy (`0,38 € d'énergie`), `hors du coût`
+/// when energy is left out, or the price missing; the time of the names without an appliance and
+/// the resting time, not counted.
+fn times_of(
+    steps: &[recipes::Step],
+    costs: &CostsOfTheSteps,
+    energy_counted: bool,
+) -> Vec<ShownTimeOfTheSteps> {
     let resting = steps
         .iter()
         .filter_map(recipes::Step::resting_time)
@@ -214,7 +223,7 @@ fn times_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> Vec<ShownTimeOf
         let detail = match &costs.labour {
             Some(Ok(amount)) => format!("{} la fourn\u{E9}e", shown_amount(amount)),
             Some(Err(_)) => RATE_MISSING.to_string(),
-            None => "hors du co\u{FB}t".to_string(),
+            None => OUT_OF_THE_COST.to_string(),
         };
         times.push(time("Travail", detail, &costs.working_time));
     }
@@ -226,6 +235,7 @@ fn times_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> Vec<ShownTimeOf
     } in &costs.appliances
     {
         let detail = match cost {
+            _ if !energy_counted => OUT_OF_THE_COST.to_string(),
             Ok(amount) => format!("{} d'\u{E9}nergie", shown_amount(amount)),
             Err(_) => PRICE_MISSING.to_string(),
         };
@@ -256,13 +266,13 @@ fn value_of<V: comptoir_profitability::WorkSettingValue>(
 }
 
 /// The costs of the steps of the recipe that has the identifier, as its page shows them, at the
-/// target hourly rate and the price of the kWh of today at the venue, with labour or without it;
-/// the refusal of a recipe none has. The recipe with its steps, then the appliances they use, then
+/// target hourly rate and the price of the kWh of today at the venue, of the parts counted; the
+/// refusal of a recipe none has. The recipe with its steps, then the appliances they use, then
 /// the rate and the price, each read once.
 pub async fn read_step_costs_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<StepCostsOnItsPage, ErrorDto>
 where
     R: RecipeReading<Error = E>,
@@ -314,7 +324,7 @@ where
         &steps_to_cost,
         value_of(&rate),
         value_of(&price),
-        labour_of(labour),
+        counted_of(counted_parts),
     );
     let known_price = value_of(&price).ok();
     Ok(StepCostsOnItsPage {
@@ -322,10 +332,12 @@ where
             .steps
             .iter()
             .zip(&costs.steps)
-            .map(|(step, cost)| step_cost_on_its_page(step, cost, known_price))
+            .map(|(step, cost)| {
+                step_cost_on_its_page(step, cost, known_price, counted_parts.energy)
+            })
             .collect(),
-        heading: heading_of(&recipe.steps, &costs),
-        times: times_of(&recipe.steps, &costs),
+        heading: heading_of(&recipe.steps, &costs, counted_parts.energy),
+        times: times_of(&recipe.steps, &costs, counted_parts.energy),
     })
 }
 
@@ -591,7 +603,7 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ApplianceEnergyCheck, AppliancesOnTheirPage, ErrorDto, Labour, ShownApplianceEnergy,
+        ApplianceEnergyCheck, AppliancesOnTheirPage, CountedParts, ErrorDto, ShownApplianceEnergy,
         StepCostsOnItsPage,
     };
     use crate::profitability::{CostsPorts, FullCostsPorts};
@@ -599,7 +611,7 @@ pub mod tauri_commands {
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The costs of the steps of one recipe as its page shows them, with labour or without it.
+    /// The costs of the steps of one recipe as its page shows them, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_step_costs(
@@ -607,12 +619,12 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         id: Uuid,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<StepCostsOnItsPage, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_step_costs_inner(&ports, id, labour).await
+        super::read_step_costs_inner(&ports, id, counted_parts).await
     }
 
     /// The energy of a step for an appliance not yet created, as typed: nothing is written.

@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::answers::{answer_of, input_of, input_schema_of, refused};
 use super::deletions::RequestWaiting;
-use super::profitability::{LabourInput, labour_of};
+use super::profitability::{CountedPartsInput, counted_parts_of};
 use super::server::ComptoirMcp;
 use crate::commands::{
     ArticleMergeAsked, OfferMoveAsked, move_offer_inner, preview_article_merge_inner,
@@ -59,11 +59,12 @@ pub struct ArticleMergeInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub preferred_offer_id: Option<Uuid>,
-    /// `included` counts the labour of the recipes at the target hourly rate in their costs once
-    /// merged, `left_out` leaves it out; left out of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
 /// A merge asked: the request that waits for a person, what the core says of it, and what the
@@ -91,7 +92,7 @@ impl ComptoirMcp {
         Self::moves_router()
     }
 
-    /// What the merge would change, today at the venue with the labour asked, or the refusal of
+    /// What the merge would change, today at the venue on the parts counted asked, or the refusal of
     /// the merge.
     async fn merge_previewed(
         &self,
@@ -100,8 +101,13 @@ impl ComptoirMcp {
         let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
         let venue = self.venue().ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        preview_article_merge_inner(&purchasing, &costs, input.asked(), labour_of(input.labour))
-            .await
+        preview_article_merge_inner(
+            &purchasing,
+            &costs,
+            input.asked(),
+            counted_parts_of(input.counted_parts),
+        )
+        .await
     }
 }
 
@@ -142,7 +148,7 @@ impl ComptoirMcp {
         name = "preview_article_merge",
         input_schema = input_schema_of::<ArticleMergeInput>(),
         title = "What merging two articles would change",
-        description = "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, with labour or without it (`labour`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
+        description = "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, on the parts counted (`countedParts`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
         annotations(
             title = "What merging two articles would change",
             read_only_hint = true,

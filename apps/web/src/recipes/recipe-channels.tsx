@@ -40,7 +40,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import type {
   ErrorDto,
-  Labour,
+  CountedParts,
   MarginStateShown,
   PackagingChoice,
   SaleCreation,
@@ -53,6 +53,7 @@ import type {
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { failureOf, priceRefusalOf } from "../profitability/channel-product-cells.tsx";
+import { keyOfCountedParts } from "../profitability/station-preferences.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import type { RecipeChannelsRead } from "./recipe-channels.ts";
@@ -257,27 +258,28 @@ function useChoicesOfTheSale(
 function useMarginPreview(
   channelId: string,
   sale: SaleCreation,
-  labour: Labour,
+  countedParts: CountedParts,
   isReady: boolean,
 ): ShownMargin | undefined {
   const [preview, setPreview] = useState<ShownMargin | undefined>(undefined);
   const reads = useRef(0);
   const asked = JSON.stringify(sale);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the sale as typed is what asks again.
+  const countedKey = keyOfCountedParts(countedParts);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sale as typed and the parts counted by their key are what asks again.
   useEffect(() => {
     if (!isReady || sale.price.trim() === "") {
       return;
     }
     reads.current += 1;
     const read = reads.current;
-    void sent(() => answerOrError(desktopApi.readMarginOfASale(channelId, sale, labour))).then(
-      (answered) => {
-        if (read === reads.current && "data" in answered) {
-          setPreview(answered.data);
-        }
-      },
-    );
-  }, [channelId, asked, labour, isReady]);
+    void sent(() =>
+      answerOrError(desktopApi.readMarginOfASale(channelId, sale, countedParts)),
+    ).then((answered) => {
+      if (read === reads.current && "data" in answered) {
+        setPreview(answered.data);
+      }
+    });
+  }, [channelId, asked, countedKey, isReady]);
   return preview;
 }
 
@@ -292,7 +294,7 @@ function SaleForm({
   channel,
   product,
   subjectToVat,
-  labour,
+  countedParts,
   priceInput,
   onDone,
   onTakenOff,
@@ -301,7 +303,7 @@ function SaleForm({
   readonly channel: ShownChannelOfARecipe;
   readonly product: SoldProduct;
   readonly subjectToVat: boolean;
-  readonly labour: Labour;
+  readonly countedParts: CountedParts;
   readonly priceInput: RefObject<HTMLElement | null>;
   readonly onDone: () => void;
   readonly onTakenOff: (sale: ShownSale) => void;
@@ -329,7 +331,7 @@ function SaleForm({
     },
   );
   const creation = saleOf(product, typed, vatChoices);
-  const preview = useMarginPreview(channel.channelId, creation, labour, first !== undefined);
+  const preview = useMarginPreview(channel.channelId, creation, countedParts, first !== undefined);
   const change = (changed: Partial<Typed>): void => {
     setTyped((before) => ({ ...before, ...changed }));
     setRefused({});
@@ -385,7 +387,7 @@ function SaleForm({
     }
     setIsSending(true);
     const read = await sent(() =>
-      answerOrError(desktopApi.readMarginOfASale(channel.channelId, creation, labour)),
+      answerOrError(desktopApi.readMarginOfASale(channel.channelId, creation, countedParts)),
     );
     if (!("data" in read)) {
       setIsSending(false);
@@ -557,8 +559,8 @@ export function RecipeChannels({
   const [opened, setOpened] = useState<string | undefined>(undefined);
   const openers = useRef(new Map<string, RefObject<HTMLElement | null>>());
   const priceInput = useRef<HTMLElement | null>(null);
-  const { shown, labour } = channels;
-  if (shown === undefined || labour === undefined || shown.channels.length === 0) {
+  const { shown, countedParts } = channels;
+  if (shown === undefined || countedParts === undefined || shown.channels.length === 0) {
     return null;
   }
   const product: SoldProduct = { kind: "recipe", id: recipeId };
@@ -665,7 +667,7 @@ export function RecipeChannels({
             channel={channel}
             product={product}
             subjectToVat={shown.subjectToVat}
-            labour={labour}
+            countedParts={countedParts}
             priceInput={priceInput}
             onDone={() => {
               setOpened(undefined);

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use comptoir_example_data::{PriceChangeCase, TargetState, price_change_cases};
 use comptoir_kernel::shown_percent;
 use comptoir_profitability::{
-    Channel, ChannelId, CostsAtAnotherPrice, Labour, Margin, MarginState, Product, RecipeId,
+    Channel, ChannelId, CostsAtAnotherPrice, CountedParts, Margin, MarginState, Product, RecipeId,
 };
 
 use super::full_cost_cases::shown;
@@ -34,10 +34,10 @@ fn state_of(state: MarginState) -> Option<TargetState> {
 /// A side of a margin as the file shows it: the full cost on the channel, the rate and the state.
 fn shown_side(margin: &Margin) -> (String, String, Option<TargetState>) {
     let total = margin
-        .total(Labour::Included)
+        .total(CountedParts::ALL)
         .unwrap_or_else(|missing| panic!("{}", missing.message()));
     (
-        shown(&margin.full_cost.with_labour.per_piece),
+        shown(&margin.full_cost.total(CountedParts::ALL).per_piece),
         shown_percent(&total.rate),
         state_of(total.state),
     )
@@ -51,7 +51,11 @@ pub fn assert_costs_as_the_case_writes(
     case: &PriceChangeCase,
     channels: &[Channel],
 ) {
-    assert_eq!(costs.labour, Labour::Included, "the file counts labour");
+    assert_eq!(
+        costs.counted,
+        CountedParts::ALL,
+        "the file counts every part"
+    );
     let names: Vec<&str> = costs
         .recipes
         .iter()

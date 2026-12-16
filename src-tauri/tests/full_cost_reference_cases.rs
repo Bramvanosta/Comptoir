@@ -18,7 +18,7 @@ use comptoir_journal::Actor;
 use comptoir_journal::testing::{IdsInOrder, at_once};
 use comptoir_kernel::Amount;
 use comptoir_lib::commands::{read_full_cost_inner, read_margins_of_product_inner};
-use comptoir_lib::contract::{Labour, ShownMissing};
+use comptoir_lib::contract::{CountedParts, ShownMissing};
 use comptoir_profitability::testing::InMemoryProductsToSell;
 use comptoir_profitability::{
     DeletedProfitabilityObject, KwhPriceId, KwhPriceReading, RemoveKwhPriceRequest,
@@ -42,12 +42,15 @@ fn answered(station: &StationOfM2, case: &FullCostCase) -> Answered {
         })
     };
     Answered {
-        with_labour: full_cost(Labour::Included),
-        without_labour: full_cost(Labour::LeftOut),
+        with_labour: full_cost(CountedParts::ALL),
+        without_labour: full_cost(CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        }),
         channels: at_once(read_margins_of_product_inner(
             &ports,
             product,
-            Labour::Included,
+            CountedParts::ALL,
         ))
         .unwrap_or_else(|error| panic!("the margins of {}: {error:?}", case.product)),
     }

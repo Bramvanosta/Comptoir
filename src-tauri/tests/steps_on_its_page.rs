@@ -18,7 +18,7 @@ use comptoir_lib::commands::{
     add_step_on_its_page_inner, change_step_on_its_page_inner, move_step_on_its_page_inner,
     read_recipe_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
 };
-use comptoir_lib::contract::{Labour, TypedStepAddition, TypedStepChange};
+use comptoir_lib::contract::{CountedParts, TypedStepAddition, TypedStepChange};
 use comptoir_profitability::testing::{
     InMemoryKwhPrices, InMemoryVenueSettings, InMemoryWorkSettings,
 };
@@ -519,8 +519,12 @@ fn cpt_07_9_refuses_before_any_operation_a_time_sent_as_a_number_a_property_it_d
 
 /// The costs of the steps of a recipe of the example data of M2, by its name, read on its page on
 /// the set's today, as the wire carries them.
-async fn costs_of_the_steps_of(station: &StationOfM2, recipe: &str, labour: Labour) -> Value {
-    let read = read_step_costs_inner(&station.ports(), id_of_example(recipe), labour)
+async fn costs_of_the_steps_of(
+    station: &StationOfM2,
+    recipe: &str,
+    counted_parts: CountedParts,
+) -> Value {
+    let read = read_step_costs_inner(&station.ports(), id_of_example(recipe), counted_parts)
         .await
         .unwrap_or_else(|refusal| panic!("the costs of the steps: {refusal:?}"));
     serde_json::to_value(read).expect("the costs as JSON")
@@ -553,7 +557,7 @@ async fn cpt_11_10_ac1_the_tart_answers_the_labour_and_the_energy_of_its_steps_a
     let read = costs_of_the_steps_of(
         &station,
         "Tartelette citron meringu\u{E9}e",
-        Labour::Included,
+        CountedParts::ALL,
     )
     .await;
 
@@ -594,6 +598,49 @@ async fn cpt_11_10_ac1_the_tart_answers_the_labour_and_the_energy_of_its_steps_a
     );
 }
 
+/// The tart read with its energy left out: its steps say no energy and no line of its
+/// computation, the heading the time of the oven without its cost, and "Les temps" its energy
+/// "hors du coût"; its labour stays.
+#[tokio::test]
+async fn rc_2_counted_parts_the_tart_with_its_energy_left_out_answers_its_steps_without_their_energy()
+ {
+    let station = the_example_of_m2();
+
+    let read = costs_of_the_steps_of(
+        &station,
+        "Tartelette citron meringu\u{E9}e",
+        CountedParts {
+            labour: true,
+            energy: false,
+            workshop: true,
+        },
+    )
+    .await;
+
+    let steps = &read["steps"];
+    assert_eq!(
+        steps[0]["labour"],
+        json!({ "shown": as_written("Main d'oeuvre 5,00 €"), "isMissing": false })
+    );
+    assert_eq!(
+        (steps[1]["energy"].clone(), steps[1]["energyLine"].clone()),
+        (Value::Null, Value::Null)
+    );
+    assert_eq!(
+        read["heading"],
+        json!(as_written(
+            "6, avec 40 min de travail \u{E0} 13,33 €, 25 min de Four ventil\u{E9} et 2 h de repos"
+        ))
+    );
+    let oven = read["times"]
+        .as_array()
+        .expect("the times")
+        .iter()
+        .find(|time| time["labelShown"] == "Four ventil\u{E9}")
+        .expect("the oven");
+    assert_eq!(oven["detailShown"], "hors du co\u{FB}t");
+}
+
 /// CPT-11.10 AC2: the entremets of the example data: step 3 answers its appliance unknown under
 /// the name "Four à sole", and the heading the work at its cost and the time of an unknown
 /// appliance.
@@ -602,7 +649,7 @@ async fn cpt_11_10_ac2_the_entremets_answers_its_unknown_appliance_by_its_name()
     let station = the_example_of_m2();
 
     let read =
-        costs_of_the_steps_of(&station, "Entremets framboise pistache", Labour::Included).await;
+        costs_of_the_steps_of(&station, "Entremets framboise pistache", CountedParts::ALL).await;
 
     let third = &read["steps"][2];
     assert_eq!(
@@ -637,8 +684,16 @@ async fn cpt_11_10_ac2_a_setting_missing_answers_its_cost_missing_and_labour_lef
     let station = the_example_of_m2();
     let tart = "Tartelette citron meringu\u{E9}e";
 
-    let missing = costs_of_the_steps_of(&without, tart, Labour::Included).await;
-    let left_out = costs_of_the_steps_of(&station, tart, Labour::LeftOut).await;
+    let missing = costs_of_the_steps_of(&without, tart, CountedParts::ALL).await;
+    let left_out = costs_of_the_steps_of(
+        &station,
+        tart,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    )
+    .await;
 
     assert_eq!(
         missing["steps"][0]["labour"],
@@ -692,11 +747,19 @@ async fn cpt_14_3_ac1_ac2_the_times_of_the_tart_say_the_work_at_its_cost_the_ove
     let without = the_example_of_m2_without_its_settings();
     let tart = "Tartelette citron meringu\u{E9}e";
 
-    let included = costs_of_the_steps_of(&station, tart, Labour::Included).await;
-    let left_out = costs_of_the_steps_of(&station, tart, Labour::LeftOut).await;
-    let missing = costs_of_the_steps_of(&without, tart, Labour::Included).await;
+    let included = costs_of_the_steps_of(&station, tart, CountedParts::ALL).await;
+    let left_out = costs_of_the_steps_of(
+        &station,
+        tart,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    )
+    .await;
+    let missing = costs_of_the_steps_of(&without, tart, CountedParts::ALL).await;
     let entremets =
-        costs_of_the_steps_of(&station, "Entremets framboise pistache", Labour::Included).await;
+        costs_of_the_steps_of(&station, "Entremets framboise pistache", CountedParts::ALL).await;
 
     assert_eq!(
         included["times"],

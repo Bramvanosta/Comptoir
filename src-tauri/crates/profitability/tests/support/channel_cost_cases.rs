@@ -10,7 +10,7 @@ use comptoir_kernel::{Amount, Quantity, Sign, UnitPrice};
 use comptoir_profitability::testing::{InMemoryProductsToSell, a_channel, a_sale};
 use comptoir_profitability::{
     ArticleToSell, ArticleTypeToSell, Channel, ChannelCostPart, ChannelFullCost,
-    CostBeforeTheChannel, Labour, Product, ProductToSell, RecipeToSell, Sale,
+    CostBeforeTheChannel, CountedParts, Product, ProductToSell, RecipeToSell, Sale,
 };
 
 use super::example_set::example_set_to_cost;
@@ -184,7 +184,7 @@ pub fn assert_channel_cost_as_the_case_writes(
             .unwrap_or_else(|| panic!("the purchase price of {}", case.product));
         assert_eq!(part.cost(), line.batch.value, "{}", case.product);
     }
-    let total = cost.total(Labour::Included);
+    let total = cost.total(CountedParts::ALL);
     assert_eq!(
         shown(&total.per_piece),
         shown(&on.full_cost.value),

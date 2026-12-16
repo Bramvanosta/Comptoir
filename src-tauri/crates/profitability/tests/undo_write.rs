@@ -33,10 +33,10 @@ use comptoir_profitability::{
     ApplianceReading, ApplianceWithIdsPorts, ArticleId, ChangeChannelRequest,
     ChangeSellingPriceRequest, ChannelChange, ChannelId, ChannelPorts, ChannelReading,
     ChannelWithIdsPorts, ChargePeriod, ChoosePackagingRequest, CorrectProductionHoursRequest,
-    CorrectTargetHourlyRateRequest, CostReadFailure, CreateApplianceRequest, CreateChannelRequest,
-    CreateFixedChargeRequest, Dated, DeletedProfitabilityObject, FixedCharge, FixedChargeAmountId,
-    FixedChargeId, FixedChargeOutcome, FixedChargePorts, FixedChargeReading,
-    FixedChargeWithIdsPorts, KwhPrice, KwhPriceId, KwhPriceReading, Labour, Margin, Product,
+    CorrectTargetHourlyRateRequest, CostReadFailure, CountedParts, CreateApplianceRequest,
+    CreateChannelRequest, CreateFixedChargeRequest, Dated, DeletedProfitabilityObject, FixedCharge,
+    FixedChargeAmountId, FixedChargeId, FixedChargeOutcome, FixedChargePorts, FixedChargeReading,
+    FixedChargeWithIdsPorts, KwhPrice, KwhPriceId, KwhPriceReading, Margin, Product,
     ProductionHours, ProductionHoursId, RecipeId, RemoveFixedChargeAmountRequest,
     RemoveKwhPriceRequest, RemovePackagingRequest, RemoveTargetHourlyRateRequest, Sale, SalePorts,
     SaleReading, SellProductPorts, SellProductRequest, SetTargetHourlyRateRequest,
@@ -485,7 +485,7 @@ impl Given {
             Err(CostReadFailure::Reading(error)) => panic!("the read: {error}"),
             Err(CostReadFailure::Fault(fault)) => panic!("{fault}"),
         };
-        shown(cost.with_labour.per_unit.amount())
+        shown(cost.total(CountedParts::ALL).per_unit.amount())
     }
 
     /// The margin of the tart with labour on a channel, and its rate, as a screen shows them.
@@ -501,7 +501,7 @@ impl Given {
             .iter()
             .find(|margin| margin.channel_id() == channel)
             .expect("the tart on the channel");
-        let total = margin.total(Labour::Included).expect("a VAT rate");
+        let total = margin.total(CountedParts::ALL).expect("a VAT rate");
         (shown(&total.margin), shown_percent(&total.rate))
     }
 }

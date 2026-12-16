@@ -13,7 +13,7 @@ use comptoir_journal::testing::at_once;
 use comptoir_lib::commands::{
     ShownOn, read_purchases_of_supplier_inner, read_supplier_report_inner,
 };
-use comptoir_lib::contract::{ErrorDto, Labour, Tone, Toned};
+use comptoir_lib::contract::{CountedParts, ErrorDto, Tone, Toned};
 use costs_support::the_example_set_with_its_steps;
 use full_costs_support::{StationOfM2, venue_of_the_set};
 use uuid::Uuid;
@@ -24,7 +24,7 @@ const TODAY: &str = "2026-11-30";
 /// What a station that chose no channel and kept labour reads the report on.
 const AS_THE_STATION_KEEPS: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 fn the_example_station() -> StationOfM2 {

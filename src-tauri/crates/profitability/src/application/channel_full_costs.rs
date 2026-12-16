@@ -122,7 +122,7 @@ where
 }
 
 /// The full cost of one piece of a product on every channel it is sold on, today at the venue, in
-/// the order the channels were created, each with and without labour and with what it misses;
+/// the order the channels were created, each on any parts counted and with what it misses;
 /// none for a product sold nowhere, for which nothing else is read. A recipe is costed once
 /// whatever the channels.
 pub async fn read_full_costs_of_product<R, A, C, S, K, H, L, P>(
@@ -184,7 +184,7 @@ where
 }
 
 /// The full cost of one piece of every product sold on a channel, today at the venue, in the order
-/// the products of a channel are listed (`read_products_of_channel`), each with and without labour
+/// the products of a channel are listed (`read_products_of_channel`), each on any parts counted
 /// and with what it misses; none for a channel nothing is sold on. A channel none has is refused.
 /// Every recipe is read once, so that the reads do not grow with the products.
 pub async fn read_full_costs_on_channel<R, A, C, S, K, H, L, P>(
@@ -259,8 +259,8 @@ pub struct FullCostsToSellPorts<'a, R, A, C, S, K, H, L> {
 }
 
 /// The products given that may be sold on the channel and are not sold there yet, each with the
-/// full cost one piece would have there today at the venue, sold without packaging, with and
-/// without labour and with what it misses, in the order given (CPT-13.11): a recipe whose yield is
+/// full cost one piece would have there today at the venue, sold without packaging, on any parts
+/// counted and with what it misses, in the order given (CPT-13.11): a recipe whose yield is
 /// a number of pieces, or an article dosed in pieces that is not packaging (Q-1102). A channel none
 /// has is refused. Nothing more is read when none is left; neither the recipes nor the settings of
 /// the venue when no recipe is; otherwise every recipe and every article once, whatever their

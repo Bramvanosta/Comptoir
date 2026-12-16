@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type {
   ChannelOfTheList,
-  Labour,
+  CountedParts,
   LineOfTiles,
   RecipesInTheSidebar,
   RecipeTiles,
@@ -9,9 +9,12 @@ import type {
 } from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
 
-/** The channel and the labour the list is asked on: none chosen, the core shows the first channel. */
-export type ShownOn = { readonly channelId: string | null; readonly labour: Labour };
-export const NEVER_CHOSEN: ShownOn = { channelId: null, labour: "included" };
+/** The channel and the parts counted the list is asked on: none chosen, the core shows the first channel. */
+export type ShownOn = { readonly channelId: string | null; readonly countedParts: CountedParts };
+export const NEVER_CHOSEN: ShownOn = {
+  channelId: null,
+  countedParts: { labour: true, energy: true, workshop: true },
+};
 
 /** The filter the list sends with no search and no group chosen. */
 export const NO_FILTER: RecipeTilesFilter = { search: "", toLookAt: false, categoryId: null };
@@ -109,7 +112,7 @@ export function answerTheSidebarOf(page: Page, every: ListedRecipes): void {
 }
 
 /**
- * Answers `listRecipes` from now on, on the channel and the labour of the station, those of a
+ * Answers `listRecipes` from now on, on the channel and the parts counted of the station, those of a
  * station that never chose them unless `shownOn` says others: `every`, the list with no filter
  * written in full, or for the filter of `kept` what it keeps; returns the arguments of each call
  * answered. The sidebar, which the list reads once it answered, is answered with the counts of
@@ -119,13 +122,13 @@ export function answerTheRecipes(
   page: Page,
   every: ListedRecipes,
   kept?: KeptBy,
-  { channelId, labour }: ShownOn = NEVER_CHOSEN,
+  { channelId, countedParts }: ShownOn = NEVER_CHOSEN,
 ): readonly unknown[] {
   answerTheReadingOff(page);
   answerTheSidebarOf(page, every);
   return answerCommand(page, {
     command: "listRecipes",
-    arguments: [kept?.filter ?? NO_FILTER, channelId, labour],
+    arguments: [kept?.filter ?? NO_FILTER, channelId, countedParts],
     answer: kept === undefined ? asTheCoreWritesIt(every) : keptOf(every, kept),
   });
 }

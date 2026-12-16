@@ -1,7 +1,7 @@
 //! The reading tools of M2 (CPT-14.5): the venue and its dated settings with their history, the
 //! fixed charges, the appliances and the names without an appliance, the channels, the products
 //! of a channel with their margins, and the full cost and the margins of a recipe on every
-//! channel, each with labour or without it as the call asks. Each tool calls the same operation as
+//! channel, each on the parts counted the call asks. Each tool calls the same operation as
 //! the command of the application, in its form that answers the exact values of its figures
 //! beside them (`*_with_exact_inner`): the figures as the core writes them for the screens, and
 //! under `exact` each amount, rate and number of hours as an exact ratio, which the server gives
@@ -26,30 +26,45 @@ use crate::commands::{
     read_work_settings_with_exact_inner,
 };
 use crate::contract::{
-    ExactChannel, ExactChannelOfAProduct, ExactFullCost, ExactKwhPrice, ExactWorkSettings, Labour,
-    ProductKind, ShownChannel, ShownChannelOfAProduct, ShownFullCost, ShownKwhPrice, ShownVenue,
-    ShownWorkSettings, SoldProduct, WithExact, present,
+    CountedParts, ExactChannel, ExactChannelOfAProduct, ExactFullCost, ExactKwhPrice,
+    ExactWorkSettings, ProductKind, ShownChannel, ShownChannelOfAProduct, ShownFullCost,
+    ShownKwhPrice, ShownVenue, ShownWorkSettings, SoldProduct, WithExact, present,
 };
 use crate::profitability::{CostsPorts, FullCostsPorts};
 
-/// Whether the figures count labour, as the labour switch of the application says it.
+/// The parts of a cost the figures count beside the material, as Réglages of the application
+/// chooses them: each counted unless the call says `false`.
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars")]
-pub enum LabourInput {
-    Included,
-    LeftOut,
+pub struct CountedPartsInput {
+    /// The working time of the steps at the target hourly rate; `true` when left out.
+    #[serde(default = "counted")]
+    pub labour: bool,
+    /// The energy of the appliances of the steps at the price of the kWh; `true` when left out.
+    #[serde(default = "counted")]
+    pub energy: bool,
+    /// The share of the workshop, the working time at the hourly cost of the workshop; `true` when
+    /// left out.
+    #[serde(default = "counted")]
+    pub workshop: bool,
 }
 
-/// The labour asked, counted when it is left out.
-pub(super) fn labour_of(asked: Option<LabourInput>) -> Labour {
-    match asked {
-        None | Some(LabourInput::Included) => Labour::Included,
-        Some(LabourInput::LeftOut) => Labour::LeftOut,
-    }
+/// A part left out of the call is counted.
+const fn counted() -> bool {
+    true
 }
 
-/// A recipe, by its identifier, read with labour or without it.
+/// The parts asked, every part counted when they are left out of the call.
+pub(super) fn counted_parts_of(asked: Option<CountedPartsInput>) -> CountedParts {
+    asked.map_or(CountedParts::ALL, |asked| CountedParts {
+        labour: asked.labour,
+        energy: asked.energy,
+        workshop: asked.workshop,
+    })
+}
+
+/// A recipe, by its identifier, read on the parts counted asked.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars")]
@@ -57,15 +72,15 @@ pub struct RecipeFiguresInput {
     /// The identifier of the recipe, as a tool gave it.
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub id: Uuid,
-    /// `included` counts the labour of its steps at the target hourly rate, `left_out` leaves it
-    /// out of every total, so that a venue without a target hourly rate misses nothing; left out
-    /// of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
-/// A channel, by its identifier, its products read with labour or without it.
+/// A channel, by its identifier, its products read on the parts counted asked.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars")]
@@ -73,11 +88,12 @@ pub struct ChannelFiguresInput {
     /// The identifier of the channel, as `list_channels` gave it.
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub channel_id: Uuid,
-    /// `included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it
-    /// out of every total; left out of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
 /// The venue with its dated settings: the settings of the work and the price of the kWh, each with
@@ -245,7 +261,7 @@ impl ComptoirMcp {
         name = "read_products_of_channel",
         input_schema = input_schema_of::<ChannelFiguresInput>(),
         title = "Products of a channel and their margins",
-        description = "What a channel sells (`channelId`), today at the venue, with labour or without it (`labour`): those to look at first (under the target of the channel, their cost incomplete, or without a VAT rate, `isToLookAt`), then the others, each product with its name, its packaging, and its margin on one piece (`margin`): its price including tax, its VAT rate, its price excluding tax, its cost before the channel, its packaging, the flat amount of the channel, its full cost on the channel, its margin and its rate (`au plus` when the cost is incomplete), its `state` (`reached`, `under`, `incomplete`, `no_target`, `no_vat_rate`), the note of its minimum price and what its cost misses. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, with the minimum price including tax that reaches the target (`minimumPrice`). Read only.",
+        description = "What a channel sells (`channelId`), today at the venue, on the parts counted (`countedParts`): those to look at first (under the target of the channel, their cost incomplete, or without a VAT rate, `isToLookAt`), then the others, each product with its name, its packaging, and its margin on one piece (`margin`): its price including tax, its VAT rate, its price excluding tax, its cost before the channel, its packaging, the flat amount of the channel, its full cost on the channel, its margin and its rate (`au plus` when the cost is incomplete), its `state` (`reached`, `under`, `incomplete`, `no_target`, `no_vat_rate`), the note of its minimum price and what its cost misses. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, with the minimum price including tax that reaches the target (`minimumPrice`). Read only.",
         annotations(
             title = "Products of a channel and their margins",
             read_only_hint = true,
@@ -269,7 +285,7 @@ impl ComptoirMcp {
             read_products_sold_on_channel_with_exact_inner(
                 &ports,
                 input.channel_id,
-                labour_of(input.labour),
+                counted_parts_of(input.counted_parts),
             )
             .await,
         )
@@ -280,7 +296,7 @@ impl ComptoirMcp {
         name = "read_full_cost",
         input_schema = input_schema_of::<RecipeFiguresInput>(),
         title = "Full cost and margins of a recipe",
-        description = "The full cost of one recipe (`id`) today at the venue, with labour or without it (`labour`), and its margin on every channel. `fullCost`: the cost of the reference quantity of its yield (a piece, a kilogram or a litre) and of its batch, `au moins` when it misses something, its four parts (`material`, `labour`, `energy`, `workshop`) each with what it is made of, its value, whether it is counted (labour left out is not) and its share, and what it misses with why. `channels`: every channel in the order they were created, its target, and the margin of one piece of the recipe on it, `null` where it is not sold, as `read_products_of_channel` gives a margin. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
+        description = "The full cost of one recipe (`id`) today at the venue, on the parts counted (`countedParts`), and its margin on every channel. `fullCost`: the cost of the reference quantity of its yield (a piece, a kilogram or a litre) and of its batch, `au moins` when it misses something, its four parts (`material`, `labour`, `energy`, `workshop`) each with what it is made of, its value, whether it is counted (a part left out of `countedParts` is not, `hors du coût` in its detail) and its share, and what it misses with why. `channels`: every channel in the order they were created, its target, and the margin of one piece of the recipe on it, `null` where it is not sold, as `read_products_of_channel` gives a margin. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
         annotations(
             title = "Full cost and margins of a recipe",
             read_only_hint = true,
@@ -297,17 +313,19 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let labour = labour_of(input.labour);
+        let counted_parts = counted_parts_of(input.counted_parts);
         let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
         let venue = self.venue().ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let read = async {
-            let full_cost = read_full_cost_with_exact_inner(&ports, input.id, labour).await?;
+            let full_cost =
+                read_full_cost_with_exact_inner(&ports, input.id, counted_parts).await?;
             let recipe = SoldProduct {
                 kind: ProductKind::Recipe,
                 id: input.id,
             };
-            let channels = read_margins_of_product_with_exact_inner(&ports, recipe, labour).await?;
+            let channels =
+                read_margins_of_product_with_exact_inner(&ports, recipe, counted_parts).await?;
             Ok(FullCostAndMargins {
                 full_cost,
                 channels,

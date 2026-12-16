@@ -174,8 +174,8 @@ pub use settings_window::{
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};
 pub use station_preferences::{
-    PreferencesRead, choose_channel_inner, choose_channel_read, choose_labour_inner,
-    choose_labour_read, read_station_preferences_inner, station_preferences_read,
+    PreferencesRead, choose_channel_inner, choose_channel_read, choose_counted_parts_inner,
+    choose_counted_parts_read, read_station_preferences_inner, station_preferences_read,
 };
 pub use step_appliances::link_name_to_appliance_inner;
 pub use step_costs::{
@@ -276,7 +276,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             menus::tauri_commands::open_recipe_card_menu,
             menus::tauri_commands::open_component_menu,
             station_preferences::tauri_commands::read_station_preferences,
-            station_preferences::tauri_commands::choose_labour,
+            station_preferences::tauri_commands::choose_counted_parts,
             station_preferences::tauri_commands::choose_channel,
             icons::tauri_commands::search_icons,
             recipes::tauri_commands::read_recipe,

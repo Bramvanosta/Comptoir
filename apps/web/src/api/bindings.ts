@@ -84,13 +84,13 @@ export const commands = {
 	readUnitPriceOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ArticleUnitPrice, ErrorDto>(__TAURI_INVOKE("read_unit_price_of_article", { articleId }, options)),
 	/**
 	 *  The recipes the filter keeps, under their categories, each with its batch and its tile on
-	 *  the channel asked, or on the first created, with labour or without it, and the counts of the
+	 *  the channel asked, or on the first created, of the parts counted, and the counts of the
 	 *  list (CPT-14.4).
 	 */
-	listRecipes: (filter: RecipeTilesFilter, channelId: string | null, labour: Labour, options?: InvokeOptions) => typedError<RecipeTiles, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter, channelId, labour }, options)),
+	listRecipes: (filter: RecipeTilesFilter, channelId: string | null, countedParts: CountedParts, options?: InvokeOptions) => typedError<RecipeTiles, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter, channelId, countedParts }, options)),
 	/**
 	 *  The name of the venue and the counts of the sidebar, written, "À regarder" on the channel
-	 *  and the labour the station keeps: asked again after a write and after a choice of them.
+	 *  and the parts the station counts: asked again after a write and after a choice of them.
 	 */
 	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
 	/**
@@ -154,10 +154,10 @@ export const commands = {
 	 *  only logged.
 	 */
 	openComponentMenu: (menu: ComponentMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_component_menu", { menu }, options)),
-	/**  Whether the figures count labour, and the channel last chosen. */
+	/**  The parts of a cost the figures count, and the channel last chosen. */
 	readStationPreferences: (options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("read_station_preferences", undefined, options)),
-	/**  Keeps whether the figures count labour, chosen in Réglages, and tells the main window. */
-	chooseLabour: (labour: Labour, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_labour", { labour }, options)),
+	/**  Keeps the parts of a cost the figures count, chosen in Réglages, and tells the main window. */
+	chooseCountedParts: (countedParts: CountedParts, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_counted_parts", { countedParts }, options)),
 	/**  Keeps the channel chosen. */
 	chooseChannel: (channelId: string, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_channel", { channelId }, options)),
 	/**  The icons of the catalogue a text finds. */
@@ -205,16 +205,16 @@ export const commands = {
 	 *  misses.
 	 */
 	readRecipeCost: (id: string, options?: InvokeOptions) => typedError<RecipeCostOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe_cost", { id }, options)),
-	/**  The full cost of one recipe as its panel shows it, with labour or without it. */
-	readFullCost: (id: string, labour: Labour, options?: InvokeOptions) => typedError<ShownFullCost, ErrorDto>(__TAURI_INVOKE("read_full_cost", { id, labour }, options)),
-	/**  The full cost of every recipe, with labour or without it. */
-	listFullCosts: (labour: Labour, options?: InvokeOptions) => typedError<ShownFullCost[], ErrorDto>(__TAURI_INVOKE("list_full_costs", { labour }, options)),
-	/**  The margins of one product on every channel, with labour or without it. */
-	readMarginsOfProduct: (product: SoldProduct, labour: Labour, options?: InvokeOptions) => typedError<ShownChannelOfAProduct[], ErrorDto>(__TAURI_INVOKE("read_margins_of_product", { product, labour }, options)),
-	/**  The margins of every product of one channel, with labour or without it. */
-	readMarginsOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ShownMargin[], ErrorDto>(__TAURI_INVOKE("read_margins_on_channel", { channelId, labour }, options)),
-	/**  The tiles of every recipe on one channel, with labour or without it. */
-	listRecipeTilesOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ShownRecipeTile[], ErrorDto>(__TAURI_INVOKE("list_recipe_tiles_on_channel", { channelId, labour }, options)),
+	/**  The full cost of one recipe as its panel shows it, of the parts counted. */
+	readFullCost: (id: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownFullCost, ErrorDto>(__TAURI_INVOKE("read_full_cost", { id, countedParts }, options)),
+	/**  The full cost of every recipe, of the parts counted. */
+	listFullCosts: (countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownFullCost[], ErrorDto>(__TAURI_INVOKE("list_full_costs", { countedParts }, options)),
+	/**  The margins of one product on every channel, of the parts counted. */
+	readMarginsOfProduct: (product: SoldProduct, countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownChannelOfAProduct[], ErrorDto>(__TAURI_INVOKE("read_margins_of_product", { product, countedParts }, options)),
+	/**  The margins of every product of one channel, of the parts counted. */
+	readMarginsOnChannel: (channelId: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownMargin[], ErrorDto>(__TAURI_INVOKE("read_margins_on_channel", { channelId, countedParts }, options)),
+	/**  The tiles of every recipe on one channel, of the parts counted. */
+	listRecipeTilesOnChannel: (channelId: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownRecipeTile[], ErrorDto>(__TAURI_INVOKE("list_recipe_tiles_on_channel", { channelId, countedParts }, options)),
 	/**  What a recipe may take as a component, from a few letters of its name. */
 	listComponentProposals: (recipeId: string, search: string, options?: InvokeOptions) => typedError<ComponentProposals, ErrorDto>(__TAURI_INVOKE("list_component_proposals", { recipeId, search }, options)),
 	/**  What the draft of a recipe read from a photo may take for a line. */
@@ -244,8 +244,8 @@ export const commands = {
 	 *  the steps linked.
 	 */
 	linkNameToAppliance: (linking: NameLinking, options?: InvokeOptions) => typedError<StepsLinked, ErrorDto>(__TAURI_INVOKE("link_name_to_appliance", { linking }, options)),
-	/**  The costs of the steps of one recipe as its page shows them, with labour or without it. */
-	readStepCosts: (id: string, labour: Labour, options?: InvokeOptions) => typedError<StepCostsOnItsPage, ErrorDto>(__TAURI_INVOKE("read_step_costs", { id, labour }, options)),
+	/**  The costs of the steps of one recipe as its page shows them, of the parts counted. */
+	readStepCosts: (id: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<StepCostsOnItsPage, ErrorDto>(__TAURI_INVOKE("read_step_costs", { id, countedParts }, options)),
 	/**  Every category, in its order. */
 	listCategories: (options?: InvokeOptions) => typedError<Categories, ErrorDto>(__TAURI_INVOKE("list_categories", undefined, options)),
 	/**  Creates a category, last of the order. */
@@ -384,20 +384,20 @@ export const commands = {
 	/**  Packs a product on a channel in the article chosen alone, or in none. */
 	choosePackaging: (channelId: string, product: SoldProduct, chosen: PackagingChosen, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("choose_packaging", { channelId, product, chosen }, options)),
 	/**
-	 *  The products a channel may still sell whose name holds the search, with labour or without
-	 *  it.
+	 *  The products a channel may still sell whose name holds the search, of the parts
+	 *  counted.
 	 */
-	listProductsToSell: (channelId: string, search: string, labour: Labour, options?: InvokeOptions) => typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE("list_products_to_sell", { channelId, search, labour }, options)),
+	listProductsToSell: (channelId: string, search: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE("list_products_to_sell", { channelId, search, countedParts }, options)),
 	/**  The choices of VAT of a product on a channel. */
 	listVatRateChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE("list_vat_rate_choices", { channelId, product }, options)),
 	/**  The choices of packaging of a product on a channel. */
 	listPackagingChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE("list_packaging_choices", { channelId, product }, options)),
-	/**  The products sold on a channel as its table shows them, with labour or without it. */
-	readProductsSoldOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE("read_products_sold_on_channel", { channelId, labour }, options)),
-	/**  The channels of a recipe as its page shows them, with labour or without it. */
-	readChannelsOfRecipe: (recipeId: string, stoppingOn: string[], labour: Labour, options?: InvokeOptions) => typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE("read_channels_of_recipe", { recipeId, stoppingOn, labour }, options)),
-	/**  The margin a product would have on a channel sold as typed, with labour or without it. */
-	readMarginOfASale: (channelId: string, sale: SaleCreation, labour: Labour, options?: InvokeOptions) => typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE("read_margin_of_a_sale", { channelId, sale, labour }, options)),
+	/**  The products sold on a channel as its table shows them, of the parts counted. */
+	readProductsSoldOnChannel: (channelId: string, countedParts: CountedParts, options?: InvokeOptions) => typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE("read_products_sold_on_channel", { channelId, countedParts }, options)),
+	/**  The channels of a recipe as its page shows them, of the parts counted. */
+	readChannelsOfRecipe: (recipeId: string, stoppingOn: string[], countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE("read_channels_of_recipe", { recipeId, stoppingOn, countedParts }, options)),
+	/**  The margin a product would have on a channel sold as typed, of the parts counted. */
+	readMarginOfASale: (channelId: string, sale: SaleCreation, countedParts: CountedParts, options?: InvokeOptions) => typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE("read_margin_of_a_sale", { channelId, sale, countedParts }, options)),
 	/**
 	 *  The supplier report since a day, `null` for the day by default, its articles kept by a
 	 *  search; the recipes under their target counted on the channel and with the labour the
@@ -419,14 +419,14 @@ export const commands = {
 	readLastPriceChangeOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ShownPriceChange | null, ErrorDto>(__TAURI_INVOKE("read_last_price_change_of_article", { articleId }, options)),
 	/**  Moves an offer to another article, and to one of its variants when it has variants. */
 	moveOffer: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<OfferWithItsUnitPrice, ErrorDto>(__TAURI_INVOKE("move_offer", { offerId, articleId, variantId }, options)),
-	/**  What moving an offer to an article would change, with the labour the station keeps. */
+	/**  What moving an offer to an article would change, on the parts the station counts. */
 	previewOfferMove: (offerId: string, articleId: string, variantId: string | null, options?: InvokeOptions) => typedError<ShownOfferMove, ErrorDto>(__TAURI_INVOKE("preview_offer_move", { offerId, articleId, variantId }, options)),
 	/**
-	 *  What merging an article into the one kept would change, with the labour the station
-	 *  keeps.
+	 *  What merging an article into the one kept would change, on the parts the station
+	 *  counts.
 	 */
 	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
-	/**  Merges an article into the one kept, with the labour the station keeps. */
+	/**  Merges an article into the one kept, on the parts the station counts. */
 	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 };
 
@@ -973,6 +973,18 @@ export type CountedActor = {
 	actor: JournalActor,
 	countShown: string,
 	hue: ActorHue,
+};
+
+/**
+ *  The parts of a full cost the figures count beside its material, which they always count, as
+ *  the station chose them in Réglages (Q-1006, decided on 2026-12-16): its labour, its energy and
+ *  its share of the workshop; none of the three is the material alone. A part not counted stays in
+ *  the breakdown, out of the cost. The costs of a channel always count.
+ */
+export type CountedParts = {
+	labour: boolean,
+	energy: boolean,
+	workshop: boolean,
 };
 
 /**
@@ -1792,9 +1804,6 @@ export type KwhPriceSetting = {
 	amount: string,
 };
 
-/**  Whether the figures count labour, as the labour switch says (Q-1006): `included` or `left_out`. */
-export type Labour = "included" | "left_out";
-
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
  *  file whole, and the name of that file alone.
@@ -2244,9 +2253,10 @@ export type ProductKind = "recipe" | "article";
  *  A product a channel may sell and does not sell yet, as the search under its table proposes it:
  *  the product, its name, the key of its icon, its category, `null` for an article or a recipe in
  *  none, its subtitle (`Revendu tel quel, 1,10 € la pièce`, `Recette, Tartes et flans`), and the
- *  full cost one piece would have on the channel, sold without packaging, with labour or without
- *  it as asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of
- *  (`son prix d'achat, sans main d'oeuvre ni atelier`), whether it misses something, and what.
+ *  full cost one piece would have on the channel, sold without packaging, of the parts counted as
+ *  asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of (`son prix d'achat, sans main
+ *  d'oeuvre ni atelier`, `son coût complet par pièce, sans énergie`), whether it misses something,
+ *  and what.
  */
 export type ProductProposal = {
 	product: SoldProduct,
@@ -2254,7 +2264,7 @@ export type ProductProposal = {
 	icon: string,
 	categoryId: string | null,
 	subtitleShown: string,
-	labour: Labour,
+	countedParts: CountedParts,
 	fullCostShown: string,
 	fullCostDetailShown: string,
 	isIncomplete: boolean,
@@ -3256,11 +3266,13 @@ export type ShownFixedCharges = {
  *  (`Par pièce`, `Au moins, par pièce`), and what it misses: by its name and why, and as the panel
  *  says it, the title of its callout (`Au moins 3,70 € par pièce`), its sentence (`Le prix du kWh
  *  manque : l'énergie de chaque recette n'est pas comptée.`) and each cause, `null` and none when it
- *  is complete.
+ *  is complete. What the parts counted leave out, said beside the title (`sans main d'oeuvre ni
+ *  énergie`, `matière seule`), `null` when every part is counted.
  */
 export type ShownFullCost = {
 	recipeId: string,
-	labour: Labour,
+	countedParts: CountedParts,
+	leftOutShown: string | null,
 	costShown: string,
 	amountShown: string,
 	perShown: string,
@@ -3280,8 +3292,9 @@ export type ShownFullCost = {
 /**
  *  A part of the full cost as the panel of the recipe shows it: its kind, its label (`Matière`,
  *  `Matière connue` when it misses an article), what it is made of written (`1 h 12 de travail à
- *  20,00 € de l'heure`), its amount for the reference quantity of the yield (`2,00 €`), whether the
- *  total counts it (labour left out is shown struck through), whether it misses something (a
+ *  20,00 € de l'heure`, `1 h 12 de travail, hors du coût` when it is not counted), its amount for
+ *  the reference quantity of the yield (`2,00 €`), whether the total counts it (a part left out is
+ *  shown struck through), whether it misses something (a
  *  setting of the venue, a price), and its part of the cost stack, `null` when it is not counted or
  *  the total is nothing.
  */
@@ -3408,7 +3421,7 @@ export type ShownKwhPriceValue = {
 export type ShownMargin = {
 	channelId: string,
 	product: SoldProduct,
-	labour: Labour,
+	countedParts: CountedParts,
 	priceShown: string,
 	vatRateShown: string | null,
 	priceExcludingTaxShown: string | null,
@@ -3888,8 +3901,8 @@ export type ShownTargetHourlyRate = {
 /**
  *  A total of the times of the steps as "Les temps" of the panel of the recipe shows it: what it
  *  is the time of (`Travail`, `Four ventilé`, `Repos`), what it costs or why it does not count
- *  (`13,33 € la fournée`, `0,38 € d'énergie`, `hors du coût`, `non compté`), and the time (`40
- *  min`).
+ *  (`13,33 € la fournée`, `0,38 € d'énergie`, `hors du coût` for a part left out, `non compté`),
+ *  and the time (`40 min`).
  */
 export type ShownTimeOfTheSteps = {
 	labelShown: string,
@@ -4043,12 +4056,13 @@ export type SoldProduct = {
 };
 
 /**
- *  The preferences of the station as the screens read them: whether the figures count labour, and
+ *  The preferences of the station as the screens read them: the parts of a cost the figures count
+ *  beside the material, and
  *  the channel last chosen by its identifier, `null` while none is chosen or when the one chosen no
  *  longer exists, after an import.
  */
 export type StationPreferences = {
-	labour: Labour,
+	countedParts: CountedParts,
 	channelId: string | null,
 };
 
@@ -4070,7 +4084,7 @@ export type Step = {
 /**
  *  What a step costs as its page shows it, at the values of today at the venue: its labour, `null`
  *  without a working time or with labour left out; its energy, `null` without an appliance of the
- *  venue, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
+ *  venue or with energy left out, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
  *  kWh`), `null` without a price of the kWh; and its appliance when it is a name without an
  *  appliance.
  */
@@ -4084,7 +4098,7 @@ export type StepCostOnItsPage = {
 };
 
 /**
- *  The costs of the steps of a recipe as its page shows them, with labour or without it: each
+ *  The costs of the steps of a recipe as its page shows them, of the parts counted: each
  *  step in its order, the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min de
  *  Four ventilé à 0,38 € et 2 h de repos`), and each total that is not nothing as "Les temps"
  *  shows it, the working time, each appliance in the order the steps first use it, the time of the

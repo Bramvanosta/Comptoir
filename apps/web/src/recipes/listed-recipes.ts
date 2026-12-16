@@ -1,32 +1,37 @@
 import type * as Bindings from "../api/bindings.ts";
-import type { Labour, RecipeTiles, RecipeTilesFilter } from "../api/bindings.ts";
+import type { CountedParts, RecipeTiles, RecipeTilesFilter } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { type AskedListing, useAskedListing } from "../listing/asked-listing.ts";
-import { useStationPreferences } from "../profitability/station-preferences.tsx";
+import { keyOfCountedParts, useStationPreferences } from "../profitability/station-preferences.tsx";
 
 /** A category of recipes: its name, its colour and its icon. */
 export type Category = Bindings.Category;
 
-/** What the tiles are asked on: the channel the station keeps, none before one is chosen, and the labour. */
-export type ShownOn = { readonly channelId: string | null; readonly labour: Labour };
+/**
+ * What the tiles are asked on: the channel the station keeps, none before one is chosen, and the
+ * parts counted.
+ */
+export type ShownOn = { readonly channelId: string | null; readonly countedParts: CountedParts };
 
-/** The channel and the labour the station keeps, once read; undefined until then. */
+/** The channel and the parts counted the station keeps, once read; undefined until then. */
 export function useShownOn(): ShownOn | undefined {
   const preferences = useStationPreferences()?.preferences;
   return preferences === undefined
     ? undefined
-    : { channelId: preferences.channelId, labour: preferences.labour };
+    : { channelId: preferences.channelId, countedParts: preferences.countedParts };
 }
 
-/** What changes what the tiles show, as a key: the channel and the labour. */
+/** What changes what the tiles show, as a key: the channel and the parts counted. */
 export const keyOfShownOn = (shownOn: ShownOn | undefined): string =>
-  shownOn === undefined ? "" : `${shownOn.channelId ?? ""} ${shownOn.labour}`;
+  shownOn === undefined
+    ? ""
+    : `${shownOn.channelId ?? ""} ${keyOfCountedParts(shownOn.countedParts)}`;
 
 /**
  * The lines of the list the filter keeps, as the core answers them on the channel and with the
- * labour the station keeps (CPT-14.4): the categories and their recipes in their order, each tile
+ * parts counted the station keeps (CPT-14.4): the categories and their recipes in their order, each tile
  * written, with the counts and the channels. Asked once the preferences of the station are read;
- * the first list, a group chosen, a channel or the labour changed are asked at once; a search
+ * the first list, a group chosen, a channel or the parts counted changed are asked at once; a search
  * changed once the typing rests, keyed on the search trimmed and sent as typed. What was listed
  * stays until it is answered, and when the core fails or does not answer.
  */
@@ -42,7 +47,7 @@ export function useListedRecipes(
         : desktopApi.listRecipes(
             { search, toLookAt, categoryId },
             shownOn.channelId,
-            shownOn.labour,
+            shownOn.countedParts,
           ),
     {
       atOnce: `${String(toLookAt)} ${categoryId ?? ""} ${keyOfShownOn(shownOn)}`,

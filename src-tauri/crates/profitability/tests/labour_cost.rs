@@ -13,7 +13,7 @@ use comptoir_example_data::recipe_id;
 use comptoir_kernel::{Amount, CalendarDay, Duration, Quantity, Ratio, Unit};
 use comptoir_profitability::testing::target_hourly_rate_from;
 use comptoir_profitability::{
-    CostFault, Dated, History, Labour, LabourCause, LabourCost, MissingWorkSetting, RecipeId,
+    CostFault, Dated, History, LabourCause, LabourCost, MissingWorkSetting, RecipeId,
     TargetHourlyRate, TimeFromABase, WorkSetting, WorkingTime, labour_cost_of, working_times_of,
 };
 use support::example_set::example_set_to_cost;
@@ -61,9 +61,9 @@ fn brought(bases: &[TimeFromABase]) -> Vec<(String, Ratio)> {
         .collect()
 }
 
-fn labour_on(working_time: Arc<WorkingTime>, on: &str, labour: Labour) -> LabourCost {
+fn labour_on(working_time: Arc<WorkingTime>, on: &str) -> LabourCost {
     let rates = twenty_euros_an_hour();
-    labour_cost_of(working_time, rates.on(&day(on)).map(Dated::value), labour)
+    labour_cost_of(working_time, rates.on(&day(on)).map(Dated::value))
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn ac1_the_tart_works_72_minutes_32_of_them_from_its_bases_and_costs_24_euros_of
  {
     let tart = time_of(recipe_id::TARTELETTE, &working_times_of_the_set());
 
-    let labour = labour_on(Arc::clone(&tart), "2026-11-30", Labour::Included);
+    let labour = labour_on(Arc::clone(&tart), "2026-11-30");
 
     assert_eq!(tart.own, Duration::of_minutes(40, "").expect("40 minutes"));
     assert_eq!(tart.minutes_from_bases(), minutes(32));
@@ -149,7 +149,7 @@ fn ac3_a_recipe_whose_steps_and_bases_have_no_working_time_costs_0_euros_of_labo
         .build();
     let times = working_times_of(&[recipe, base]).unwrap_or_else(|fault| panic!("{fault}"));
 
-    let labour = labour_on(Arc::clone(&times[0]), "2026-11-30", Labour::Included);
+    let labour = labour_on(Arc::clone(&times[0]), "2026-11-30");
 
     assert!(times[0].is_none(), "{:?}", times[0]);
     assert_eq!(
@@ -179,12 +179,10 @@ fn ac3_a_step_without_time_counts_for_nothing_beside_one_with_a_time() {
 }
 
 #[test]
-fn ac4_without_a_target_hourly_rate_the_labour_is_incomplete_naming_the_setting_and_without_labour_the_rate_is_no_cause()
- {
+fn ac4_without_a_target_hourly_rate_the_labour_is_incomplete_naming_the_setting() {
     let tart = time_of(recipe_id::TARTELETTE, &working_times_of_the_set());
 
-    let with_labour = labour_on(Arc::clone(&tart), "2026-08-31", Labour::Included);
-    let without_labour = labour_on(Arc::clone(&tart), "2026-08-31", Labour::LeftOut);
+    let with_labour = labour_on(Arc::clone(&tart), "2026-08-31");
 
     let missing = MissingWorkSetting {
         setting: WorkSetting::TargetHourlyRate,
@@ -197,17 +195,15 @@ fn ac4_without_a_target_hourly_rate_the_labour_is_incomplete_naming_the_setting_
     );
     assert_eq!(with_labour.amount, Amount::zero());
     assert_eq!(with_labour.rate, None);
-    assert!(without_labour.is_complete(), "{:?}", without_labour.missing);
-    assert_eq!(without_labour.amount, Amount::zero());
-    assert_eq!(without_labour.working_time.minutes, minutes(72));
+    assert_eq!(with_labour.working_time.minutes, minutes(72));
 }
 
 #[test]
-fn ac4_without_labour_a_recipe_with_no_working_time_stays_incomplete_for_it_alone() {
+fn ac4_a_recipe_with_no_working_time_is_incomplete_for_it_alone() {
     let times = working_times_of(&[a_recipe_to_cost().working(None).build()])
         .unwrap_or_else(|fault| panic!("{fault}"));
 
-    let labour = labour_on(Arc::clone(&times[0]), "2026-08-31", Labour::LeftOut);
+    let labour = labour_on(Arc::clone(&times[0]), "2026-11-30");
 
     assert_eq!(labour.missing, [LabourCause::NoWorkingTime]);
 }
@@ -228,7 +224,7 @@ fn a_working_time_brought_pro_rata_is_exact_never_rounded() {
         .build();
 
     let times = working_times_of(&[recipe, base]).unwrap_or_else(|fault| panic!("{fault}"));
-    let labour = labour_on(Arc::clone(&times[0]), "2026-11-30", Labour::Included);
+    let labour = labour_on(Arc::clone(&times[0]), "2026-11-30");
 
     assert_eq!(times[0].minutes, Ratio::of(10, 3));
     assert_eq!(labour.amount, Amount::of_euros(Ratio::of(10, 9)));

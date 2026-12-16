@@ -19,9 +19,9 @@ use comptoir_profitability::testing::{
     InMemoryWorkSettings,
 };
 use comptoir_profitability::{
-    CostReadFailure, FullCost, FullCostCause, MissingWorkSetting, ReadRecipeCostOutcome, RecipeId,
-    RecipeToCost, SettingsToCost, WorkSetting, list_full_costs, read_full_cost,
-    unknown_recipe_to_cost_message,
+    CostReadFailure, CountedParts, FullCost, FullCostCause, MissingWorkSetting,
+    ReadRecipeCostOutcome, RecipeId, RecipeToCost, SettingsToCost, WorkSetting, list_full_costs,
+    read_full_cost, unknown_recipe_to_cost_message,
 };
 use support::example_set::{example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set};
 use support::full_cost_cases::{
@@ -107,10 +107,23 @@ fn ac1_to_ac3_the_full_cost_of_the_tart_read_today_at_the_venue_is_its_reference
     .expect("the tart is found");
 
     assert_eq!(tart.day, day("2026-11-30"));
-    assert_eq!(shown(tart.with_labour.per_unit.amount()), "3,74 €");
-    assert_eq!(shown(&tart.with_labour.batch), "44,93 €");
-    assert_eq!(shown(tart.without_labour.per_unit.amount()), "1,74 €");
-    assert_eq!(shown(&tart.without_labour.batch), "20,93 €");
+    assert_eq!(
+        shown(tart.total(CountedParts::ALL).per_unit.amount()),
+        "3,74 €"
+    );
+    assert_eq!(shown(&tart.total(CountedParts::ALL).batch), "44,93 €");
+    assert_eq!(
+        shown(
+            tart.total(CountedParts::ALL.without_labour())
+                .per_unit
+                .amount()
+        ),
+        "1,74 €"
+    );
+    assert_eq!(
+        shown(&tart.total(CountedParts::ALL.without_labour()).batch),
+        "20,93 €"
+    );
     assert_costs_as_the_case_writes(&tart, &case_of("Tartelette citron meringuée"), &recipes());
 }
 
@@ -155,10 +168,11 @@ fn ac4_on_a_venue_without_production_hours_the_entremets_names_its_puree_its_ste
     )
     .expect("the entremets is found");
 
-    let (in_the_file, setting) = entremets.with_labour.missing.split_at(2);
+    let every_part = entremets.total(CountedParts::ALL);
+    let (in_the_file, setting) = every_part.missing.split_at(2);
     let total = comptoir_profitability::FullCostTotal {
         missing: in_the_file.to_vec(),
-        ..entremets.with_labour.clone()
+        ..every_part.clone()
     };
     let case = case_of("Entremets framboise pistache");
     let rows = missing_rows(&total);
@@ -183,7 +197,10 @@ fn ac4_on_a_venue_without_production_hours_the_entremets_names_its_puree_its_ste
         })]
     );
     // Without the share of the workshop, the entremets costs 4,50 € less than its case.
-    assert_eq!(entremets.with_labour.batch, Amount::of_cents(2880));
+    assert_eq!(
+        entremets.total(CountedParts::ALL).batch,
+        Amount::of_cents(2880)
+    );
 }
 
 #[test]

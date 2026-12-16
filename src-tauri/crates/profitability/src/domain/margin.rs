@@ -14,7 +14,7 @@ use comptoir_kernel::{Amount, Ratio, Sign};
 
 use super::channel::{Channel, ChannelId};
 use super::channel_full_cost::{ChannelFullCost, ChannelFullCostTotal};
-use super::labour_cost::Labour;
+use super::counted_parts::CountedParts;
 use super::material_cost::CostFault;
 use super::sale::{Product, Sale, SaleId};
 use super::vat_rate::{MissingVatRate, VatRateOnAChannel};
@@ -36,8 +36,8 @@ pub enum MarginState {
     NoTarget,
 }
 
-/// The margin of one piece on a channel, with labour or without it: exact, at most when the cost
-/// is incomplete.
+/// The margin of one piece on a channel, on the parts counted: exact, at most when the cost is
+/// incomplete.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarginTotal {
     /// The price excluding tax minus the full cost on the channel, in euros; below zero when the
@@ -69,10 +69,6 @@ pub struct MarginFigures {
     /// The price including tax divided by one plus the VAT rate, exact; the price typed at a venue
     /// not subject to VAT.
     pub price_excluding_tax: Amount,
-    /// On the full cost on the channel with labour.
-    pub with_labour: MarginTotal,
-    /// On the full cost on the channel without labour.
-    pub without_labour: MarginTotal,
 }
 
 /// The margin of a product on a channel, on the day of its full cost.
@@ -103,19 +99,24 @@ impl Margin {
         self.full_cost.channel_id
     }
 
-    /// The margin with labour or without it, as the labour switch says (Q-1006), or the VAT rate
-    /// missing.
-    pub fn total(&self, labour: Labour) -> Result<&MarginTotal, &MissingVatRate> {
-        self.figures.as_ref().map(|figures| match labour {
-            Labour::Included => &figures.with_labour,
-            Labour::LeftOut => &figures.without_labour,
+    /// The margin on the full cost on the channel of the parts counted, as the station chose them
+    /// (Q-1006), or the VAT rate missing.
+    pub fn total(&self, counted: CountedParts) -> Result<MarginTotal, &MissingVatRate> {
+        self.figures.as_ref().map(|figures| {
+            total_of(
+                &self.full_cost.total(counted),
+                &figures.price_excluding_tax,
+                self.target.as_ref(),
+                &self.vat_rate,
+            )
         })
     }
 
-    /// Whether the product is to look at on the channel, with labour or without it: under the
-    /// target, its cost incomplete, or its VAT rate missing, so that its margin is not known.
-    pub fn is_to_look_at(&self, labour: Labour) -> bool {
-        self.total(labour).map_or(true, MarginTotal::is_to_look_at)
+    /// Whether the product is to look at on the channel, on the parts counted: under the target,
+    /// its cost incomplete, or its VAT rate missing, so that its margin is not known.
+    pub fn is_to_look_at(&self, counted: CountedParts) -> bool {
+        self.total(counted)
+            .map_or(true, |total| total.is_to_look_at())
     }
 }
 
@@ -154,15 +155,8 @@ fn margin_of(full_cost: ChannelFullCost, sale: &Sale, channel: &Channel, venue: 
     let target = channel.target_margin_rate().cloned();
     let figures = vat_rate
         .price_excluding_tax(sale.price())
-        .map(|price_excluding_tax| {
-            let total = |cost: &ChannelFullCostTotal| {
-                total_of(cost, &price_excluding_tax, target.as_ref(), &vat_rate)
-            };
-            MarginFigures {
-                with_labour: total(&full_cost.with_labour),
-                without_labour: total(&full_cost.without_labour),
-                price_excluding_tax,
-            }
+        .map(|price_excluding_tax| MarginFigures {
+            price_excluding_tax,
         });
     Margin {
         full_cost,

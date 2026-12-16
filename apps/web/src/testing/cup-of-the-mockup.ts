@@ -51,7 +51,7 @@ export const CUP_COUNTED: CupHeld = {
           costBeforeTheChannelShown: "0,68 €",
           flatAmountShown: "aucun",
           fullCostShown: "0,68 €",
-          labour: "included",
+          countedParts: { labour: true, energy: true, workshop: true },
           marginShown: "3,41 €",
           missing: [],
           noteShown: "À l'objectif de 40 % dès 1,25 € TTC.",
@@ -101,7 +101,7 @@ export const CUP_COUNTED: CupHeld = {
           costBeforeTheChannelShown: "0,68 €",
           flatAmountShown: "0,15 €",
           fullCostShown: "0,95 €",
-          labour: "included",
+          countedParts: { labour: true, energy: true, workshop: true },
           marginShown: "2,23 €",
           missing: [],
           noteShown: "À l'objectif de 35 % dès 1,61 € TTC.",
@@ -255,7 +255,8 @@ export const CUP_COUNTED: CupHeld = {
     costShown: "0,68 €",
     incompleteSaid: null,
     isIncomplete: false,
-    labour: "included",
+    countedParts: { labour: true, energy: true, workshop: true },
+    leftOutShown: null,
     missing: [],
     parts: [
       {
@@ -326,7 +327,8 @@ export const CUP_COUNTED: CupHeld = {
     costShown: "0,35 €",
     incompleteSaid: null,
     isIncomplete: false,
-    labour: "left_out",
+    countedParts: { labour: false, energy: true, workshop: true },
+    leftOutShown: "sans main d'oeuvre",
     missing: [],
     parts: [
       {
@@ -593,7 +595,7 @@ export const CUP_ON_DEMAND: CupHeld = {
           costBeforeTheChannelShown: "0,66 €",
           flatAmountShown: "aucun",
           fullCostShown: "0,66 €",
-          labour: "included",
+          countedParts: { labour: true, energy: true, workshop: true },
           marginShown: "3,43 €",
           missing: [],
           noteShown: "À l'objectif de 40 % dès 1,21 € TTC.",
@@ -643,7 +645,7 @@ export const CUP_ON_DEMAND: CupHeld = {
           costBeforeTheChannelShown: "0,66 €",
           flatAmountShown: "0,15 €",
           fullCostShown: "0,93 €",
-          labour: "included",
+          countedParts: { labour: true, energy: true, workshop: true },
           marginShown: "2,25 €",
           missing: [],
           noteShown: "À l'objectif de 35 % dès 1,58 € TTC.",
@@ -787,7 +789,8 @@ export const CUP_ON_DEMAND: CupHeld = {
     costShown: "0,66 €",
     incompleteSaid: null,
     isIncomplete: false,
-    labour: "included",
+    countedParts: { labour: true, energy: true, workshop: true },
+    leftOutShown: null,
     missing: [],
     parts: [
       {
@@ -858,7 +861,8 @@ export const CUP_ON_DEMAND: CupHeld = {
     costShown: "0,33 €",
     incompleteSaid: null,
     isIncomplete: false,
-    labour: "left_out",
+    countedParts: { labour: false, energy: true, workshop: true },
+    leftOutShown: "sans main d'oeuvre",
     missing: [],
     parts: [
       {

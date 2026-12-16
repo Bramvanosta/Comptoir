@@ -79,7 +79,7 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 | Labour cost | coût de main d'oeuvre | Working time at the target hourly rate. Optional in what is shown (Q-105) | |
 | Energy cost | coût d'énergie | Power of the appliance × duration of the step × its utilisation × price of the kWh | |
 | Share of the workshop | part de l'atelier | The working time of a recipe at the workshop hourly cost | |
-| Labour switch | interrupteur de main d'oeuvre | Removes labour from the full cost and the margin on every screen, remembered per account (Q-1006) | |
+| Counted parts | ce que comptent les coûts | Which of labour, energy and the share of the workshop the full cost, the margin and its rate count, each a switch of Réglages kept for the station; the material always counts, alone when none is (Q-1006, 2026-12-16) | "interrupteur de main d'oeuvre", the labour alone, until 0.2.0-rc.2 |
 | Full cost | coût de revient complet | Material, labour, energy, share of the workshop hourly cost and costs of the channel, per piece | "prix de revient", not used |
 | Margin | marge | Selling price excluding tax minus full cost, in euros | A percentage |
 | Margin rate | taux de marque | Margin divided by the selling price excluding tax | "taux de marge", on cost, not shown (Q-312) |

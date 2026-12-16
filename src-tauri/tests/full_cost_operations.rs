@@ -20,7 +20,9 @@ use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
 use comptoir_lib::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
 };
-use comptoir_lib::contract::{CauseAction, Labour, ShownFullCost, ShownRecipeTile, TileOnAChannel};
+use comptoir_lib::contract::{
+    CauseAction, CountedParts, ShownFullCost, ShownRecipeTile, TileOnAChannel,
+};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::testing::{
     InMemoryAppliances, InMemoryChannels, InMemoryVenue, InMemoryVenueSettings, a_channel, a_sale,
@@ -199,12 +201,12 @@ fn reads_with(count: u128) -> [([usize; 3], usize); 2] {
         ]
     };
 
-    let every = at_once(list_full_costs_inner(&ports, Labour::Included)).expect("every full cost");
+    let every = at_once(list_full_costs_inner(&ports, CountedParts::ALL)).expect("every full cost");
     let every_read = reads();
     let tiles = at_once(list_recipe_tiles_on_channel_inner(
         &ports,
         channel_id(),
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the tiles of the channel");
     let tiles_read = reads();
@@ -393,7 +395,7 @@ fn cpt_14_3_an_offer_chosen_without_a_price_and_a_variant_asked_without_an_offer
         at_once(read_full_cost_inner(
             &station.ports(),
             recipe_id(number),
-            Labour::Included,
+            CountedParts::ALL,
         ))
         .expect("the full cost")
     };
@@ -466,7 +468,7 @@ fn the_tart_on_the_tea_room(station: &StationOfM2) -> ShownRecipeTile {
     let tiles = at_once(list_recipe_tiles_on_channel_inner(
         &station.ports(),
         id_of_example(TEA_ROOM),
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the tiles");
     let tart = id_of_example(TART).to_string();

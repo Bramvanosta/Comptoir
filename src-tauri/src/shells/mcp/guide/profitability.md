@@ -17,8 +17,12 @@ cost; its rate is the margin over the price excluding tax. The **minimum price**
 including tax that reaches the channel's target margin rate. A cost that misses something is said
 `au moins`, and a margin then `au plus`, with what is missing.
 
-Labour is counted or not as the call asks (`labour`: `included`, the default, or `left_out`), as the
-labour switch of the application does: the person may leave their own time out.
+The material is always counted; labour, energy and the workshop are counted or not as the call
+asks (`countedParts`: `{"labour": true, "energy": true, "workshop": true}`, each part left out of
+the object counted), as the switches of Réglages do in the application. A part not counted is
+still computed and shown `hors du coût`; the full cost, the margin and its rate leave it out, and
+the cost says what it leaves out (`sans main d'oeuvre ni énergie`, `matière seule`). The costs of
+a channel always count.
 
 ## Settings from a day
 

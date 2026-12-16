@@ -71,7 +71,9 @@ use crate::commands::{
 use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
-use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
+use crate::commands::{
+    choose_channel_inner, choose_counted_parts_inner, read_station_preferences_inner,
+};
 use crate::commands::{compare_offers_of_article_inner, read_last_price_change_of_article_inner};
 use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_component_menu_inner,
@@ -246,11 +248,11 @@ routes! { shell;
     "read_unit_price_of_article" (article_id) => {
         answer(read_unit_price_of_article_inner(&shell.purchasing.ports().await, article_id).await)
     };
-    "list_recipes" (filter, channel_id, labour) => {
+    "list_recipes" (filter, channel_id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(list_recipe_tiles_inner(&ports, filter, channel_id, labour).await)
+        answer(list_recipe_tiles_inner(&ports, filter, channel_id, counted_parts).await)
     };
     "read_sidebar" () => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
@@ -315,9 +317,9 @@ routes! { shell;
         let folder = crate::export::folder_of_the_data(&shell.database);
         answer(read_station_preferences_inner(folder, &shell.venue.ports().await).await)
     };
-    "choose_labour" (labour) => {
+    "choose_counted_parts" (counted_parts) => {
         let folder = crate::export::folder_of_the_data(&shell.database);
-        answer(choose_labour_inner(folder, &shell.venue.ports().await, labour).await)
+        answer(choose_counted_parts_inner(folder, &shell.venue.ports().await, counted_parts).await)
     };
     "choose_channel" (channel_id) => {
         let folder = crate::export::folder_of_the_data(&shell.database);
@@ -374,35 +376,35 @@ routes! { shell;
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(read_recipe_cost_on_its_page_inner(&ports, id).await)
     };
-    "read_full_cost" (id, labour) => {
+    "read_full_cost" (id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_full_cost_inner(&ports, id, labour).await)
+        answer(read_full_cost_inner(&ports, id, counted_parts).await)
     };
-    "list_full_costs" (labour) => {
+    "list_full_costs" (counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(list_full_costs_inner(&ports, labour).await)
+        answer(list_full_costs_inner(&ports, counted_parts).await)
     };
-    "read_margins_of_product" (product, labour) => {
+    "read_margins_of_product" (product, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_margins_of_product_inner(&ports, product, labour).await)
+        answer(read_margins_of_product_inner(&ports, product, counted_parts).await)
     };
-    "read_margins_on_channel" (channel_id, labour) => {
+    "read_margins_on_channel" (channel_id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_margins_on_channel_inner(&ports, channel_id, labour).await)
+        answer(read_margins_on_channel_inner(&ports, channel_id, counted_parts).await)
     };
-    "list_recipe_tiles_on_channel" (channel_id, labour) => {
+    "list_recipe_tiles_on_channel" (channel_id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(list_recipe_tiles_on_channel_inner(&ports, channel_id, labour).await)
+        answer(list_recipe_tiles_on_channel_inner(&ports, channel_id, counted_parts).await)
     };
     "list_component_proposals" (recipe_id, search) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
@@ -432,11 +434,11 @@ routes! { shell;
     "link_name_to_appliance" (linking) => {
         answer(link_name_to_appliance_inner(&shell.recipes.ports(), linking).await)
     };
-    "read_step_costs" (id, labour) => {
+    "read_step_costs" (id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_step_costs_inner(&ports, id, labour).await)
+        answer(read_step_costs_inner(&ports, id, counted_parts).await)
     };
     "list_categories" () => answer(list_categories_inner(&shell.recipes.ports()).await);
     "create_category" (creation) => {
@@ -461,13 +463,13 @@ routes! { shell;
             let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
             let venue = shell.venue.ports().await;
             let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+            let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
             let ports = UndoReadPorts {
                 journal,
                 costs,
                 unit: purchasing.unit,
                 actor: purchasing.actor,
-                labour,
+                counted_parts,
             };
             read_write_to_undo_inner(&ports, write).await
         }
@@ -501,8 +503,8 @@ routes! { shell;
             let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
             let venue = shell.venue.ports().await;
             let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-            let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
-            read_request_inner(&purchasing, &journal, &costs, labour, id).await
+            let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+            read_request_inner(&purchasing, &journal, &costs, counted_parts, id).await
         }
         Err(error) => Err(error),
     });
@@ -655,11 +657,11 @@ routes! { shell;
         let ports = shell.venue.ports().await;
         answer(choose_packaging_inner(&ports, channel_id, product, chosen).await)
     };
-    "list_products_to_sell" (channel_id, search, labour) => {
+    "list_products_to_sell" (channel_id, search, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(list_products_to_sell_inner(&ports, channel_id, search, labour).await)
+        answer(list_products_to_sell_inner(&ports, channel_id, search, counted_parts).await)
     };
     "list_vat_rate_choices" (channel_id, product) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
@@ -673,23 +675,23 @@ routes! { shell;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         answer(list_packaging_choices_inner(&ports, channel_id, product).await)
     };
-    "read_products_sold_on_channel" (channel_id, labour) => {
+    "read_products_sold_on_channel" (channel_id, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_products_sold_on_channel_inner(&ports, channel_id, labour).await)
+        answer(read_products_sold_on_channel_inner(&ports, channel_id, counted_parts).await)
     };
-    "read_channels_of_recipe" (recipe_id, stopping_on, labour) => {
+    "read_channels_of_recipe" (recipe_id, stopping_on, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_channels_of_recipe_inner(&ports, recipe_id, stopping_on, labour).await)
+        answer(read_channels_of_recipe_inner(&ports, recipe_id, stopping_on, counted_parts).await)
     };
-    "read_margin_of_a_sale" (channel_id, sale, labour) => {
+    "read_margin_of_a_sale" (channel_id, sale, counted_parts) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        answer(read_margin_of_a_sale_inner(&ports, channel_id, sale, labour).await)
+        answer(read_margin_of_a_sale_inner(&ports, channel_id, sale, counted_parts).await)
     };
     "read_supplier_report" (since, search) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
@@ -714,8 +716,8 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
-        answer(read_last_price_change_of_article_inner(&ports, article_id, labour).await)
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+        answer(read_last_price_change_of_article_inner(&ports, article_id, counted_parts).await)
     };
     "move_offer" (offer_id, article_id, variant_id) => {
         let asked = OfferMoveAsked { offer_id, article_id, variant_id };
@@ -725,25 +727,25 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         let asked = OfferMoveAsked { offer_id, article_id, variant_id };
-        answer(preview_offer_move_inner(&ports, purchasing.uses_reading, asked, labour).await)
+        answer(preview_offer_move_inner(&ports, purchasing.uses_reading, asked, counted_parts).await)
     };
     "preview_article_merge" (kept_article_id, merged_article_id, preferred_offer_id) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
-        answer(preview_article_merge_inner(&purchasing, &costs, asked, labour).await)
+        answer(preview_article_merge_inner(&purchasing, &costs, asked, counted_parts).await)
     };
     "merge_articles" (kept_article_id, merged_article_id, preferred_offer_id) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).labour;
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
-        answer(merge_articles_inner(&purchasing, &costs, asked, labour).await)
+        answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
     };
 }
 

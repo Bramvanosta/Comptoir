@@ -20,7 +20,7 @@ use comptoir_lib::commands::{
     read_margins_of_product_inner, read_products_sold_on_channel_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, MarginStateShown, PackagingChoice, ProductKind, ProductProposals,
+    CountedParts, ErrorDto, MarginStateShown, PackagingChoice, ProductKind, ProductProposals,
     ProductsSoldOnChannel, SoldProduct, VatRateChoice,
 };
 use comptoir_profitability::testing::{InMemoryVenue, a_venue};
@@ -71,13 +71,13 @@ fn proposals(
     station: &StationOfM2,
     channel: &str,
     search: &str,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ProductProposals, ErrorDto> {
     at_once(list_products_to_sell_inner(
         &station.ports(),
         id_of_example(channel),
         search.to_string(),
-        labour,
+        counted_parts,
     ))
 }
 
@@ -101,12 +101,12 @@ fn full_cost_on(
     station: &StationOfM2,
     product: SoldProduct,
     channel: &str,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> String {
     let channels = at_once(read_margins_of_product_inner(
         &station.ports(),
         product,
-        labour,
+        counted_parts,
     ))
     .expect("the margins");
     let on = channels
@@ -123,7 +123,8 @@ fn full_cost_on(
 fn ac2_commande_and_lim_propose_the_lemonade_at_its_purchase_price_of_1_10_euro() {
     let station = the_example_without_the_lemonade_on_commande();
 
-    let answered = proposals(&station, "Commande", "lim", Labour::Included).expect("the proposals");
+    let answered =
+        proposals(&station, "Commande", "lim", CountedParts::ALL).expect("the proposals");
 
     assert_eq!(
         serde_json::to_value(&answered).expect("JSON"),
@@ -134,7 +135,7 @@ fn ac2_commande_and_lim_propose_the_lemonade_at_its_purchase_price_of_1_10_euro(
                 "icon": answered.proposals[0].icon,
                 "categoryId": null,
                 "subtitleShown": written("Revendu tel quel, 1,10 € la pièce"),
-                "labour": "included",
+                "countedParts": { "labour": true, "energy": true, "workshop": true },
                 "fullCostShown": written("1,10 €"),
                 "fullCostDetailShown": "son prix d'achat, sans main d'oeuvre ni atelier",
                 "isIncomplete": false,
@@ -153,9 +154,9 @@ fn ac2_a_product_sold_a_base_an_article_dosed_in_grams_and_a_packaging_are_never
     let with_the_lemonade = the_example_of_m2_with(venue_of_the_set());
     let station = the_example_without_the_lemonade_on_commande();
 
-    let sold = proposals(&with_the_lemonade, "Commande", "lim", Labour::Included);
+    let sold = proposals(&with_the_lemonade, "Commande", "lim", CountedParts::ALL);
     let found = |search: &str| {
-        let answered = proposals(&station, "Commande", search, Labour::Included);
+        let answered = proposals(&station, "Commande", search, CountedParts::ALL);
         names_of(&answered.expect("the proposals"))
             .into_iter()
             .map(str::to_string)
@@ -189,12 +190,25 @@ fn ac2_a_recipe_proposed_costs_its_full_cost_per_piece_and_the_flat_amount_of_th
     let paris_brest = a_recipe("Paris-brest individuel");
 
     let on_marche =
-        proposals(&station, "March\u{E9}", "paris", Labour::Included).expect("the proposals");
-    let without_labour =
-        proposals(&station, "March\u{E9}", "paris", Labour::LeftOut).expect("the proposals");
+        proposals(&station, "March\u{E9}", "paris", CountedParts::ALL).expect("the proposals");
+    let without_labour = proposals(
+        &station,
+        "March\u{E9}",
+        "paris",
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    )
+    .expect("the proposals");
 
     let proposed = &on_marche.proposals[0];
-    let before = full_cost_on(&station, paris_brest, "Salon de th\u{E9}", Labour::Included);
+    let before = full_cost_on(
+        &station,
+        paris_brest,
+        "Salon de th\u{E9}",
+        CountedParts::ALL,
+    );
     assert_eq!(names_of(&on_marche), ["Paris-brest individuel"]);
     assert_eq!(proposed.subtitle_shown, "Recette");
     assert_eq!(
@@ -208,8 +222,22 @@ fn ac2_a_recipe_proposed_costs_its_full_cost_per_piece_and_the_flat_amount_of_th
         written("son co\u{FB}t complet par pi\u{E8}ce et le forfait de 0,15 € du canal")
     );
     let left_out = &without_labour.proposals[0];
-    let before = full_cost_on(&station, paris_brest, "Salon de th\u{E9}", Labour::LeftOut);
-    assert_eq!(left_out.labour, Labour::LeftOut);
+    let before = full_cost_on(
+        &station,
+        paris_brest,
+        "Salon de th\u{E9}",
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    );
+    assert_eq!(
+        left_out.counted_parts,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        }
+    );
     assert_eq!(cents_of(&left_out.full_cost_shown), cents_of(&before) + 15);
     assert_eq!(
         left_out.full_cost_detail_shown,
@@ -221,14 +249,14 @@ fn ac2_a_recipe_proposed_costs_its_full_cost_per_piece_and_the_flat_amount_of_th
         serde_json::to_value(answer.expect_err("a refusal")).expect("JSON")["kind"].clone()
     };
     assert_eq!(
-        refused(proposals(&station, "Commande", " l ", Labour::Included)),
+        refused(proposals(&station, "Commande", " l ", CountedParts::ALL)),
         json!("invalid_input")
     );
     let none = at_once(list_products_to_sell_inner(
         &station.ports(),
         Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f99),
         "lim".to_string(),
-        Labour::Included,
+        CountedParts::ALL,
     ));
     assert_eq!(refused(none), json!("unknown_channel"));
 }
@@ -435,11 +463,15 @@ fn ac4_the_tart_on_marche_offers_the_box_at_0_28_euro_a_piece_among_the_packagin
     assert!(tart[3].icon.is_none() && tart[0].icon.is_some());
 }
 
-fn sold_on(station: &StationOfM2, channel: &str, labour: Labour) -> ProductsSoldOnChannel {
+fn sold_on(
+    station: &StationOfM2,
+    channel: &str,
+    counted_parts: CountedParts,
+) -> ProductsSoldOnChannel {
     at_once(read_products_sold_on_channel_inner(
         &station.ports(),
         id_of_example(channel),
-        labour,
+        counted_parts,
     ))
     .expect("the products sold")
 }
@@ -478,7 +510,7 @@ fn a_row(cells: [&str; 9]) -> [String; 9] {
 fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
     let station = the_example_of_m2_with(venue_of_the_set());
 
-    let sold = sold_on(&station, "March\u{E9}", Labour::Included);
+    let sold = sold_on(&station, "March\u{E9}", CountedParts::ALL);
 
     assert!(sold.subject_to_vat);
     assert_eq!(sold.products_shown, "9, dont 1 sous l'objectif");
@@ -611,7 +643,7 @@ fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
     ));
     changed.expect("the unit").expect("the target changed");
 
-    let sold = sold_on(&station, "March\u{E9}", Labour::Included);
+    let sold = sold_on(&station, "March\u{E9}", CountedParts::ALL);
 
     let rows: Vec<(&str, &str, bool)> = sold
         .products
@@ -654,14 +686,25 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
     without_vat.venue = InMemoryVenue::holding(a_venue().without_vat().build());
     let not_subject = the_example_of_m2_with(without_vat);
 
-    let without_labour = sold_on(&station, "March\u{E9}", Labour::LeftOut);
-    let exempt = sold_on(&not_subject, "March\u{E9}", Labour::Included);
+    let without_labour = sold_on(
+        &station,
+        "March\u{E9}",
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    );
+    let exempt = sold_on(&not_subject, "March\u{E9}", CountedParts::ALL);
 
     assert!(
         without_labour
             .products
             .iter()
-            .all(|product| product.margin.labour == Labour::LeftOut)
+            .all(|product| product.margin.counted_parts
+                == CountedParts {
+                    labour: false,
+                    ..CountedParts::ALL
+                })
     );
     let tart = a_recipe("Tartelette citron meringu\u{E9}e");
     assert_eq!(
@@ -674,7 +717,10 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
             &station,
             tart,
             "March\u{E9}",
-            Labour::LeftOut
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            }
         )),
     );
     assert!(!exempt.subject_to_vat);
@@ -773,13 +819,13 @@ fn cpt_13_5_ac4_a_channel_that_sells_nothing_says_aucun() {
     let sold = at_once(read_products_sold_on_channel_inner(
         &station.ports(),
         traiteur,
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the products sold");
     let unknown = at_once(read_products_sold_on_channel_inner(
         &station.ports(),
         Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f99),
-        Labour::Included,
+        CountedParts::ALL,
     ));
 
     assert_eq!(sold.products_shown, "aucun");
@@ -792,12 +838,12 @@ fn full_cost_on_channel(
     station: &StationOfM2,
     product: SoldProduct,
     channel: &str,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> String {
     let channels = at_once(read_margins_of_product_inner(
         &station.ports(),
         product,
-        labour,
+        counted_parts,
     ))
     .expect("the margins");
     channels

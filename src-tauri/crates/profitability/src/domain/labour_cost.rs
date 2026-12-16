@@ -222,22 +222,14 @@ pub fn working_times_of(recipes: &[RecipeToCost]) -> Result<Vec<Arc<WorkingTime>
     recipes.iter().map(|recipe| times.time_of(recipe)).collect()
 }
 
-/// Whether the cost counts labour: the labour switch (Q-1006).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Labour {
-    Included,
-    LeftOut,
-}
-
 /// What makes the labour cost of a recipe incomplete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LabourCause {
     /// `no_working_time`: the recipe has no working time at all, of its steps nor of its bases
-    /// (Q-1008), whether labour is included or not, since the share of the workshop is carried by
-    /// the same time.
+    /// (Q-1008), which the share of the workshop, carried by the same time, misses too.
     NoWorkingTime,
-    /// A setting the labour needs is missing on the day: the target hourly rate, a cause only when
-    /// labour is included (Q-1106).
+    /// A setting the labour needs is missing on the day: the target hourly rate, a cause of the
+    /// full cost only when labour is counted (Q-1106).
     MissingSetting(MissingWorkSetting),
 }
 
@@ -260,11 +252,9 @@ impl LabourCause {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LabourCost {
     pub working_time: Arc<WorkingTime>,
-    /// Whether the cost counts labour.
-    pub labour: Labour,
-    /// The rate the time is valued at; none when it is missing or labour is left out.
+    /// The rate the time is valued at; none when it is missing.
     pub rate: Option<TargetHourlyRate>,
-    /// The working time in hours times the rate; zero without a rate or without labour.
+    /// The working time in hours times the rate; zero without a rate.
     pub amount: Amount,
     /// What makes it incomplete, in this order: no working time, then the setting missing.
     pub missing: Vec<LabourCause>,
@@ -279,21 +269,19 @@ impl LabourCost {
 
 /// The labour cost of a working time at the target hourly rate of a day, or that rate missing that
 /// day: the time in hours times the rate, exact. Incomplete when the recipe has no working time at
-/// all, 0,00 € then, and when the rate is missing while labour is included, 0,00 € too. With labour
-/// left out, nothing is valued and the rate is no cause.
+/// all, 0,00 € then, and when the rate is missing, 0,00 € too. Whether the full cost counts it is
+/// the station's choice (`CountedParts`).
 pub fn labour_cost_of(
     working_time: Arc<WorkingTime>,
     rate: Result<&TargetHourlyRate, MissingWorkSetting>,
-    labour: Labour,
 ) -> LabourCost {
     let mut missing = Vec::new();
     if working_time.is_none() {
         missing.push(LabourCause::NoWorkingTime);
     }
-    let rate = match (labour, rate) {
-        (Labour::LeftOut, _) => None,
-        (Labour::Included, Ok(rate)) => Some(rate.clone()),
-        (Labour::Included, Err(setting)) => {
+    let rate = match rate {
+        Ok(rate) => Some(rate.clone()),
+        Err(setting) => {
             missing.push(LabourCause::MissingSetting(setting));
             None
         }
@@ -305,7 +293,6 @@ pub fn labour_cost_of(
     });
     LabourCost {
         working_time,
-        labour,
         rate,
         amount,
         missing,

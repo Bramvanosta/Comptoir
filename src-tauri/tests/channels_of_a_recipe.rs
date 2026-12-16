@@ -13,7 +13,7 @@ use comptoir_example_data::example_data;
 use comptoir_journal::testing::at_once;
 use comptoir_lib::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 use comptoir_lib::contract::{
-    ErrorDto, Labour, MarginStateShown, ProductKind, SaleCreation, ShownChannelOfARecipe,
+    CountedParts, ErrorDto, MarginStateShown, ProductKind, SaleCreation, ShownChannelOfARecipe,
     ShownChannelsOfARecipe, ShownMargin, SoldProduct, TypedPackaging,
 };
 use comptoir_profitability::testing::{InMemoryKwhPrices, InMemoryVenue, a_venue};
@@ -36,13 +36,13 @@ fn the_example() -> StationOfM2 {
 fn channels_of_the_tart(
     station: &StationOfM2,
     stopping_on: Vec<Uuid>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> ShownChannelsOfARecipe {
     at_once(read_channels_of_recipe_inner(
         &station.ports(),
         id_of_example(TART),
         stopping_on,
-        labour,
+        counted_parts,
     ))
     .expect("the channels of the tart")
 }
@@ -81,7 +81,7 @@ fn margin_typed(
         &station.ports(),
         id_of_example(channel),
         sale,
-        Labour::Included,
+        CountedParts::ALL,
     ))
 }
 
@@ -108,7 +108,7 @@ fn margin_on<'a>(channels: &'a ShownChannelsOfARecipe, name: &str) -> &'a ShownM
 fn cpt_14_7_ac1_the_tart_is_sold_on_three_channels_with_their_margins_and_their_notes() {
     let station = the_example();
 
-    let channels = channels_of_the_tart(&station, Vec::new(), Labour::Included);
+    let channels = channels_of_the_tart(&station, Vec::new(), CountedParts::ALL);
 
     let names: Vec<&str> = channels.channels.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(
@@ -218,7 +218,7 @@ fn cpt_14_7_ac2_the_margin_typed_on_evenement_at_7_50_with_the_box_is_41_percent
         Some(written("41,0 %").as_str())
     );
     assert_eq!(typed.state, MarginStateShown::Reached);
-    let channels = channels_of_the_tart(&station, Vec::new(), Labour::Included);
+    let channels = channels_of_the_tart(&station, Vec::new(), CountedParts::ALL);
     assert_eq!(on(&channels, "\u{C9}v\u{E9}nement").margin, None);
 }
 
@@ -232,7 +232,7 @@ fn cpt_14_7_ac3_commande_at_6_60_reaches_35_7_percent_and_without_vat_no_card_sa
     let exempt = station_with(without_vat);
 
     let at_6_60 = margin_typed(&station, "Commande", typed("6,60", "", true)).expect("the margin");
-    let channels = channels_of_the_tart(&exempt, Vec::new(), Labour::Included);
+    let channels = channels_of_the_tart(&exempt, Vec::new(), CountedParts::ALL);
 
     assert_eq!(
         at_6_60.rate_shown.as_deref(),
@@ -255,7 +255,7 @@ fn cpt_14_7_ac4_a_sale_waiting_to_be_stopped_is_read_as_not_sold() {
     let station = the_example();
 
     let channels =
-        channels_of_the_tart(&station, vec![id_of_example("Commande")], Labour::Included);
+        channels_of_the_tart(&station, vec![id_of_example("Commande")], CountedParts::ALL);
 
     assert_eq!(
         channels.subtitle_shown.as_deref(),
@@ -275,7 +275,7 @@ fn cpt_14_7_ac5_without_a_price_of_the_kwh_each_card_is_at_least_and_its_margin_
     without_kwh.kwh_prices = InMemoryKwhPrices::holding(&[]);
     let station = station_with(without_kwh);
 
-    let channels = channels_of_the_tart(&station, Vec::new(), Labour::Included);
+    let channels = channels_of_the_tart(&station, Vec::new(), CountedParts::ALL);
 
     assert_eq!(
         channels.subtitle_shown.as_deref(),
@@ -306,12 +306,19 @@ fn cpt_14_7_ac5_without_a_price_of_the_kwh_each_card_is_at_least_and_its_margin_
     );
 }
 
-/// Labour left out: the section says the prices typed without labour.
+/// CountedParts left out: the section says the prices typed without labour.
 #[test]
 fn cpt_14_7_without_labour_the_section_says_so() {
     let station = the_example();
 
-    let channels = channels_of_the_tart(&station, Vec::new(), Labour::LeftOut);
+    let channels = channels_of_the_tart(
+        &station,
+        Vec::new(),
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    );
 
     assert_eq!(channels.meta_shown, "sans main d'oeuvre, prix saisis TTC");
     assert_eq!(

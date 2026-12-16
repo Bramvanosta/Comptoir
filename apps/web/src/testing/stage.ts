@@ -178,11 +178,11 @@ export const test = testOfTheStage.extend({
     // a setting of its own after it.
     answerEveryCall(page, "read_old_price_setting", { days: 90 });
     // The frame reads the preferences of the station once it shows: a station that never touched
-    // them, labour counted and no channel chosen, a test answering others after it.
+    // them, every part counted and no channel chosen, a test answering others after it.
     answerCommand(page, {
       command: "readStationPreferences",
       arguments: [],
-      answer: { labour: "included", channelId: null },
+      answer: { countedParts: { labour: true, energy: true, workshop: true }, channelId: null },
     });
     // The frame reads the name of the venue from the sidebar once it shows: a venue without a name,
     // nothing counted, unless the test answers the sidebar itself, before or after.

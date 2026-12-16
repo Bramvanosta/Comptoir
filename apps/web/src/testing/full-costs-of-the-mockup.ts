@@ -1,4 +1,5 @@
 import type {
+  CountedParts,
   ShownFullCost,
   ShownFullCostPart,
   ShownTimeOfTheSteps,
@@ -36,10 +37,25 @@ const part = (
       : { shown: written(share[0]), drawnStart: share[1], drawnWidth: share[2] },
 });
 
-/** A complete full cost of a recipe, per piece, with labour or without it. */
+/** The parts a full cost counts, as it echoes them, and what it says they leave out. */
+type CountedOn = Pick<ShownFullCost, "countedParts" | "leftOutShown">;
+
+/** Every part counted: what a station that chose nothing counts. */
+export const EVERY_PART_COUNTED: CountedOn = {
+  countedParts: { labour: true, energy: true, workshop: true },
+  leftOutShown: null,
+};
+
+/** Labour left out, the energy and the share of the workshop counted. */
+export const LABOUR_LEFT_OUT: CountedOn = {
+  countedParts: { labour: false, energy: true, workshop: true },
+  leftOutShown: "sans main d'oeuvre",
+};
+
+/** A complete full cost of a recipe, per piece, of the parts counted. */
 function complete(
   recipeId: string,
-  labour: ShownFullCost["labour"],
+  counted: CountedOn,
   amount: string,
   batch: string,
   parts: readonly ShownFullCostPart[],
@@ -47,7 +63,7 @@ function complete(
 ): ShownFullCost {
   return {
     recipeId,
-    labour,
+    ...counted,
     costShown: written(amount),
     amountShown: written(amount),
     perShown: "par pièce",
@@ -69,7 +85,7 @@ function complete(
 export function fullCostOfTheTart(recipeId: string): ShownFullCost {
   return complete(
     recipeId,
-    "included",
+    EVERY_PART_COUNTED,
     "3,74 €",
     "44,93 €",
     [
@@ -104,7 +120,7 @@ export function fullCostOfTheTart(recipeId: string): ShownFullCost {
 export function fullCostOfTheTartWithoutLabour(recipeId: string): ShownFullCost {
   return complete(
     recipeId,
-    "left_out",
+    LABOUR_LEFT_OUT,
     "1,74 €",
     "20,93 €",
     [
@@ -133,12 +149,60 @@ export function fullCostOfTheTartWithoutLabour(recipeId: string): ShownFullCost 
   );
 }
 
+/** The energy and the share of the workshop left out, labour counted. */
+export const ENERGY_AND_WORKSHOP_LEFT_OUT: CountedOn = {
+  countedParts: { labour: true, energy: false, workshop: false },
+  leftOutShown: "sans énergie ni la part de l'atelier",
+};
+
+/**
+ * The full cost of the tart with its energy and its share of the workshop left out, 2,80 € a
+ * piece, as the core answers it on the example data (rc.2 counted parts).
+ */
+export function fullCostOfTheTartWithoutEnergyNorWorkshop(recipeId: string): ShownFullCost {
+  return complete(
+    recipeId,
+    ENERGY_AND_WORKSHOP_LEFT_OUT,
+    "2,80 €",
+    "33,60 €",
+    [
+      part("material", "Matière", "9,60 € la fournée, au prix des offres retenues", "0,80 €", [
+        "29 %",
+        "0",
+        "28.57",
+      ]),
+      part("labour", "Main d'oeuvre", "1 h 12 de travail à 20,00 € de l'heure", "2,00 €", [
+        "71 %",
+        "28.57",
+        "71.43",
+      ]),
+      part(
+        "energy",
+        "Énergie",
+        "Four ventilé, Plaque à induction et Batteur mélangeur, hors du coût",
+        "0,04 €",
+        null,
+        { isCounted: false },
+      ),
+      part(
+        "workshop",
+        "Part de l'atelier",
+        "1 h 12 à 9,00 € de l'heure, hors du coût",
+        "0,90 €",
+        null,
+        { isCounted: false },
+      ),
+    ],
+    "Matière 29 %, Main d'oeuvre 71 %",
+  );
+}
+
 /** The full cost of the tart at a venue without a price of the kWh (Recette-reglage-manquant). */
 export function fullCostOfTheTartWithoutAKwhPrice(recipeId: string): ShownFullCost {
   return {
     ...complete(
       recipeId,
-      "included",
+      EVERY_PART_COUNTED,
       "3,70 €",
       "au moins 44,45 €",
       [
@@ -189,7 +253,7 @@ export const RASPBERRY_PUREE = {
 export function fullCostOfTheEntremets(recipeId: string): ShownFullCost {
   return {
     recipeId,
-    labour: "included",
+    ...EVERY_PART_COUNTED,
     costShown: written("au moins 16,65 €"),
     amountShown: written("16,65 €"),
     perShown: "par pièce",
@@ -322,11 +386,12 @@ export const ENERGY_OF_THE_BAKING = written(
 );
 
 /**
- * The costs of the steps of the tart, with labour or without it: each step's, the heading of the
- * steps, and the totals "Les temps" reads.
+ * The costs of the steps of the tart, of the parts counted: each step's,
+ * the heading of the steps, and the totals "Les temps" reads.
  */
-export function stepCostsOfTheTart(labour: ShownFullCost["labour"]): StepCostsOnItsPage {
-  const isIncluded = labour === "included";
+export function stepCostsOfTheTart(counted: CountedParts): StepCostsOnItsPage {
+  const isIncluded = counted.labour;
+  const isEnergyCounted = counted.energy;
   const labourOf = (shown: string) => (isIncluded ? costOfAStep(shown) : null);
   const step = (place: number): StepOnItsPage => {
     const found = STEPS_OF_THE_TART[place];
@@ -338,23 +403,23 @@ export function stepCostsOfTheTart(labour: ShownFullCost["labour"]): StepCostsOn
   return {
     steps: [
       stepCost(step(0), { labour: labourOf("Main d'oeuvre 5,00 €") }),
-      stepCost(step(1), {
-        energy: costOfAStep("Énergie 0,38 €"),
-        energyLine: ENERGY_OF_THE_BAKING,
-      }),
+      isEnergyCounted
+        ? stepCost(step(1), {
+            energy: costOfAStep("Énergie 0,38 €"),
+            energyLine: ENERGY_OF_THE_BAKING,
+          })
+        : stepCost(step(1)),
       stepCost(step(2), { labour: labourOf("Main d'oeuvre 3,33 €") }),
       stepCost(step(3)),
       stepCost(step(4), { labour: labourOf("Main d'oeuvre 5,00 €") }),
       stepCost(step(5)),
     ],
     heading: written(
-      isIncluded
-        ? "6, avec 40 min de travail à 13,33 €, 25 min de Four ventilé à 0,38 € et 2 h de repos"
-        : "6, avec 40 min de travail, 25 min de Four ventilé à 0,38 € et 2 h de repos",
+      `6, avec 40 min de travail${isIncluded ? " à 13,33 €" : ""}, 25 min de Four ventilé${isEnergyCounted ? " à 0,38 €" : ""} et 2 h de repos`,
     ),
     times: [
       time("Travail", isIncluded ? "13,33 € la fournée" : "hors du coût", "40 min"),
-      time("Four ventilé", "0,38 € d'énergie", "25 min"),
+      time("Four ventilé", isEnergyCounted ? "0,38 € d'énergie" : "hors du coût", "25 min"),
       time("Repos", "non compté", "2 h"),
     ],
   };
@@ -419,7 +484,7 @@ function tartMissing(
   return {
     ...complete(
       recipeId,
-      "included",
+      EVERY_PART_COUNTED,
       "3,71 €",
       "au moins 44,45 €",
       [

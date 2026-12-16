@@ -21,7 +21,7 @@ use comptoir_lib::commands::{
     undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use comptoir_lib::contract::{
-    DeletedKind, DeletionToUndo, ErrorDto, Labour, ProductKind, ShownChannelOfAProduct,
+    CountedParts, DeletedKind, DeletionToUndo, ErrorDto, ProductKind, ShownChannelOfAProduct,
     ShownFullCost, SoldProduct, UndoReason,
 };
 use comptoir_lib::example_data::load_example_data;
@@ -158,13 +158,19 @@ impl LoadedSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let mut costs = list_full_costs_inner(&ports, Labour::Included)
+        let mut costs = list_full_costs_inner(&ports, CountedParts::ALL)
             .await
             .expect("the full costs");
         costs.extend(
-            list_full_costs_inner(&ports, Labour::LeftOut)
-                .await
-                .expect("the full costs"),
+            list_full_costs_inner(
+                &ports,
+                CountedParts {
+                    labour: false,
+                    ..CountedParts::ALL
+                },
+            )
+            .await
+            .expect("the full costs"),
         );
         costs
     }
@@ -173,7 +179,7 @@ impl LoadedSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_margins_of_product_inner(&ports, product, Labour::Included)
+        read_margins_of_product_inner(&ports, product, CountedParts::ALL)
             .await
             .expect("the margins")
     }

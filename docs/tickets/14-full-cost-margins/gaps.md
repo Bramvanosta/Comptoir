@@ -339,3 +339,19 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.1 (decisions.md, "The total weight of the ingredients of a recipe"): the page said how many components a recipe holds, not what they weigh.
 - Mockup: assets/14.10/mockup-recipe-editing-default-light-1280.png
 - Built: evidence/rc1/recipe-editing-ingredients-weight-light-1280.png
+
+## Acceptance of 0.2.0-rc.2
+
+### G-rc2-1
+- Ticket: Recette M2, the parts a cost counts, chosen in Réglages
+- Gap: Réglages, pane Général, holds a group "Ce que comptent les coûts": a line "Matière" always counted, then three switches, "Main d'oeuvre", "Énergie" and "Part de l'atelier", each with its line; the mockup of the pane has none of them, and the switch "Compter la main d'oeuvre" of 0.2.0-rc.1 is gone.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.2 (decisions.md, "The parts a cost counts, chosen in Réglages"); the rows follow the switches of Réglages.
+- Mockup: ../25-interface-on-prune-a/assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/rc2/settings-general-counted-parts-light-1280.png
+
+### G-rc2-2
+- Ticket: Recette M2, the parts a cost counts, chosen in Réglages
+- Gap: With the energy and the share of the workshop left out, the full cost of the tart reads "sans énergie ni la part de l'atelier" beside its title and in the heading of Par canal, 2,80 € a piece, the lines of the energy and of the workshop struck through and said "hors du coût", and "Les temps" says "hors du coût" under the oven; the mockups draw labour alone left out (Recette-sans-main-oeuvre).
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.2 (decisions.md, "The parts a cost counts, chosen in Réglages"): a part left out is shown as labour left out was.
+- Mockup: assets/14.3/mockup-recipe-editing-without-labour-light-1280.png
+- Built: evidence/rc2/recipe-editing-energy-and-workshop-left-out-light-1280.png

@@ -10,8 +10,8 @@ use comptoir_example_data::{
 };
 use comptoir_kernel::{Amount, BigInt, Quantity, Ratio, Unit};
 use comptoir_profitability::{
-    Energy, FullCost, FullCostCause, FullCostTotal, MissingItemReason, PathToCost, RecipeId,
-    RecipeToCost, WorkingTime,
+    CountedParts, Energy, FullCost, FullCostCause, FullCostTotal, MissingItemReason, PathToCost,
+    RecipeId, RecipeToCost, WorkingTime,
 };
 
 /// The cents of a euro, which an amount per unit is rounded to.
@@ -413,7 +413,7 @@ pub fn assert_costs_as_the_case_writes(
         case.product
     );
     assert_eq!(
-        missing_rows(&cost.with_labour),
+        missing_rows(&cost.total(CountedParts::ALL)),
         missing_rows_of_the_case(case),
         "what {} misses",
         case.product
@@ -425,13 +425,13 @@ pub fn assert_costs_as_the_case_writes(
         .collect();
     differences.extend(total_differences(
         "with labour",
-        &cost.with_labour,
+        &cost.total(CountedParts::ALL),
         &case.batch,
         &case.per_unit,
     ));
     differences.extend(total_differences(
         "without labour",
-        &cost.without_labour,
+        &cost.total(CountedParts::ALL.without_labour()),
         &case.batch_without_labour,
         &case.per_unit_without_labour,
     ));

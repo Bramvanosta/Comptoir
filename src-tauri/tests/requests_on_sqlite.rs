@@ -13,7 +13,7 @@ use comptoir_lib::commands::{
     create_recipe_inner, duplicate_recipe_inner, list_requests_inner, read_request_inner,
     refuse_request_inner, sell_product_inner,
 };
-use comptoir_lib::contract::Labour;
+use comptoir_lib::contract::CountedParts;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use serde_json::{Value, json};
 use support::{arguments, id_of, json_of};
@@ -178,7 +178,7 @@ async fn read(set: &UndoOnSqlite, id: &str) -> Value {
     let venue = set.venue.ports().await;
     let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     json_of(
-        read_request_inner(&purchasing, &journal, &costs, Labour::Included, id_of(id))
+        read_request_inner(&purchasing, &journal, &costs, CountedParts::ALL, id_of(id))
             .await
             .expect("the request read"),
     )

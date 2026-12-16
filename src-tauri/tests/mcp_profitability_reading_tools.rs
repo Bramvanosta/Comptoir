@@ -19,7 +19,7 @@ use comptoir_lib::commands::{
     read_products_sold_on_channel_inner, read_venue_inner, read_work_settings_inner,
     remove_target_hourly_rate_inner,
 };
-use comptoir_lib::contract::{Labour, ProductKind, SoldProduct};
+use comptoir_lib::contract::{CountedParts, ProductKind, SoldProduct};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use full_costs_support::{id_of_example, written};
 use mcp_example_support::{Station, client_on, example_folder, rounded, without_exact};
@@ -50,14 +50,14 @@ async fn cpt_14_5_ac2_the_tart_read_through_the_tools_answers_its_full_cost_and_
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let venue = station.venue.ports().await;
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let full_cost = read_full_cost_inner(&ports, tart, Labour::Included)
+    let full_cost = read_full_cost_inner(&ports, tart, CountedParts::ALL)
         .await
         .expect("the full cost");
     let product = SoldProduct {
         kind: ProductKind::Recipe,
         id: tart,
     };
-    let margins = read_margins_of_product_inner(&ports, product, Labour::Included)
+    let margins = read_margins_of_product_inner(&ports, product, CountedParts::ALL)
         .await
         .expect("the margins");
     station.closed().await;
@@ -123,20 +123,20 @@ async fn cpt_14_5_ac3_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_w
     let tart = answered(
         &client,
         "read_full_cost",
-        json!({"id": id_of_example(TART), "labour": "left_out"}),
+        json!({"id": id_of_example(TART), "countedParts": {"labour": false}}),
     )
     .await;
     let mut incomplete_without_labour = Vec::new();
     let mut incomplete_with_labour = Vec::new();
     for recipe in example_data().recipes {
         for (labour, incomplete) in [
-            ("left_out", &mut incomplete_without_labour),
-            ("included", &mut incomplete_with_labour),
+            (false, &mut incomplete_without_labour),
+            (true, &mut incomplete_with_labour),
         ] {
             let read = answered(
                 &client,
                 "read_full_cost",
-                json!({"id": recipe.id, "labour": labour}),
+                json!({"id": recipe.id, "countedParts": {"labour": labour}}),
             )
             .await;
             if read["fullCost"]["isIncomplete"] == true {
@@ -147,7 +147,11 @@ async fn cpt_14_5_ac3_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_w
     closed(client).await;
 
     let cost = &tart["fullCost"];
-    assert_eq!(cost["labour"], "left_out");
+    assert_eq!(
+        cost["countedParts"],
+        json!({"labour": false, "energy": true, "workshop": true})
+    );
+    assert_eq!(cost["leftOutShown"], "sans main d'oeuvre");
     assert_eq!(cost["costShown"], written("1,74 €"));
     assert_eq!(cost["isIncomplete"], false, "{cost}");
     assert_eq!(rounded(&cost["exact"]["perUnit"]), "1,74");
@@ -253,9 +257,16 @@ async fn cpt_14_5_the_channels_and_the_products_of_a_channel_answer_what_their_o
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     let expected_products = json_of(
-        read_products_sold_on_channel_inner(&ports, salon, Labour::LeftOut)
-            .await
-            .expect("the products"),
+        read_products_sold_on_channel_inner(
+            &ports,
+            salon,
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
+        )
+        .await
+        .expect("the products"),
     );
     station.closed().await;
     let client = client_on(folder.path()).await;
@@ -264,7 +275,7 @@ async fn cpt_14_5_the_channels_and_the_products_of_a_channel_answer_what_their_o
     let products = answered(
         &client,
         "read_products_of_channel",
-        json!({"channelId": salon, "labour": "left_out"}),
+        json!({"channelId": salon, "countedParts": {"labour": false}}),
     )
     .await;
     closed(client).await;
@@ -285,12 +296,12 @@ async fn cpt_14_5_the_channels_and_the_products_of_a_channel_answer_what_their_o
         .iter()
         .find(|product| product["name"] == TART)
         .expect("the tart");
-    assert_eq!(tart["margin"]["labour"], "left_out");
+    assert_eq!(tart["margin"]["countedParts"]["labour"], false);
     assert_eq!(rounded(&tart["exact"]["fullCost"]), "1,74");
 }
 
 #[tokio::test]
-async fn cpt_14_5_a_recipe_or_a_channel_none_has_and_a_labour_of_another_shape_are_refused() {
+async fn cpt_14_5_a_recipe_or_a_channel_none_has_and_counted_parts_of_another_shape_are_refused() {
     let folder = example_folder().await;
     let client = client_on(folder.path()).await;
     let none = Uuid::nil();
@@ -315,24 +326,29 @@ async fn cpt_14_5_a_recipe_or_a_channel_none_has_and_a_labour_of_another_shape_a
             called(
                 &client,
                 "read_full_cost",
-                json!({"id": id_of_example(TART), "labour": null}),
+                json!({"id": id_of_example(TART), "countedParts": {"labour": null}}),
             )
             .await,
             "invalid_input",
-            Some("labour"),
+            Some("countedParts.labour"),
         ),
         (
             called(
                 &client,
                 "read_full_cost",
-                json!({"id": id_of_example(TART), "labour": "sometimes"}),
+                json!({"id": id_of_example(TART), "countedParts": {"milk": true}}),
             )
             .await,
             "invalid_input",
-            Some("labour"),
+            Some("countedParts.milk"),
         ),
         (
-            called(&client, "read_venue", json!({"labour": "included"})).await,
+            called(
+                &client,
+                "read_full_cost",
+                json!({"id": id_of_example(TART), "labour": "included"}),
+            )
+            .await,
             "invalid_input",
             Some("labour"),
         ),
@@ -346,4 +362,59 @@ async fn cpt_14_5_a_recipe_or_a_channel_none_has_and_a_labour_of_another_shape_a
             assert_eq!(refusal["data"]["field"], field, "{refusal}");
         }
     }
+}
+
+#[tokio::test]
+async fn rc_2_counted_parts_the_tart_read_with_two_parts_left_out_counts_its_material_and_its_labour_alone()
+ {
+    let folder = example_folder().await;
+    let client = client_on(folder.path()).await;
+
+    let every_part = answered(
+        &client,
+        "read_full_cost",
+        json!({"id": id_of_example(TART)}),
+    )
+    .await;
+    let two_left_out = answered(
+        &client,
+        "read_full_cost",
+        json!({"id": id_of_example(TART), "countedParts": {"energy": false, "workshop": false}}),
+    )
+    .await;
+    let material_alone = answered(
+        &client,
+        "read_full_cost",
+        json!({
+            "id": id_of_example(TART),
+            "countedParts": {"labour": false, "energy": false, "workshop": false}
+        }),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(every_part["fullCost"]["leftOutShown"], Value::Null);
+    assert_eq!(
+        every_part["fullCost"]["countedParts"],
+        json!({"labour": true, "energy": true, "workshop": true})
+    );
+    let cost = &two_left_out["fullCost"];
+    assert_eq!(
+        cost["leftOutShown"],
+        "sans \u{E9}nergie ni la part de l'atelier"
+    );
+    assert_eq!(rounded(&cost["exact"]["perUnit"]), "2,80");
+    let counted: Vec<&Value> = cost["parts"]
+        .as_array()
+        .expect("the parts")
+        .iter()
+        .map(|part| &part["isCounted"])
+        .collect();
+    assert_eq!(
+        counted,
+        [&json!(true), &json!(true), &json!(false), &json!(false)]
+    );
+    let alone = &material_alone["fullCost"];
+    assert_eq!(alone["leftOutShown"], "mati\u{E8}re seule");
+    assert_eq!(rounded(&alone["exact"]["perUnit"]), "0,80");
 }

@@ -135,7 +135,7 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
  * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
  * on a right click but in a field. Once an update is downloaded, its card sits at the foot of the
- * sidebar. The preferences of the station that the costs read, labour and the channel, are read
+ * sidebar. The preferences of the station that the costs read, the parts counted and the channel, are read
  * once for every screen, and changed from a screen or from Présentation.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {

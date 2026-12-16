@@ -16,7 +16,7 @@ use comptoir_lib::commands::{
     merge_articles_inner, move_offer_inner, preview_article_merge_inner, preview_offer_move_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, OfferWithItsUnitPrice, ShownArticleMerge, ShownOfferMove,
+    CountedParts, ErrorDto, OfferWithItsUnitPrice, ShownArticleMerge, ShownOfferMove,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
@@ -197,7 +197,7 @@ impl MovesOnSqlite {
             article_id,
             variant_id,
         };
-        preview_offer_move_inner(&ports, purchasing.uses_reading, asked, Labour::Included).await
+        preview_offer_move_inner(&ports, purchasing.uses_reading, asked, CountedParts::ALL).await
     }
 
     pub async fn merge_previewed(
@@ -214,7 +214,7 @@ impl MovesOnSqlite {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included).await
+        preview_article_merge_inner(&purchasing, &costs, asked, CountedParts::ALL).await
     }
 
     pub async fn merged(
@@ -231,7 +231,7 @@ impl MovesOnSqlite {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        merge_articles_inner(&purchasing, &costs, asked, Labour::Included).await
+        merge_articles_inner(&purchasing, &costs, asked, CountedParts::ALL).await
     }
 
     /// The offers of an article as their list answers them, as JSON.

@@ -10,8 +10,8 @@ use comptoir_example_data::example_data;
 use comptoir_kernel::{Amount, Duration, Quantity, Ratio, Unit};
 use comptoir_profitability::{
     Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId,
-    ComponentToCost, FullCost, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId,
-    RecipeToCost, StepApplianceToCost, StepToCost, full_costs_of,
+    ComponentToCost, CountedParts, FullCost, IngredientToCost, NestedRecipeToCost,
+    NoUnitPriceReason, RecipeId, RecipeToCost, StepApplianceToCost, StepToCost, full_costs_of,
 };
 use proptest::prelude::*;
 use support::example_set::{appliances_of_the_set, settings_of_the_set};
@@ -248,8 +248,8 @@ fn full_cost_of(recipes: &[RecipeToCost], articles: &[ArticleToCost]) -> FullCos
 /// The batch with and without labour, then each part.
 fn amounts_of(cost: &FullCost) -> [Amount; 6] {
     [
-        cost.with_labour.batch.clone(),
-        cost.without_labour.batch.clone(),
+        cost.total(CountedParts::ALL).batch.clone(),
+        cost.total(CountedParts::ALL.without_labour()).batch.clone(),
         cost.material.total.clone(),
         cost.labour.amount.clone(),
         cost.energy.amount.clone(),
@@ -271,7 +271,7 @@ proptest! {
             amounts_of(&twice),
             amounts_of(&once).map(|amount| amount.times(&Ratio::from(2)))
         );
-        prop_assert_eq!(&twice.with_labour.per_unit, &once.with_labour.per_unit);
-        prop_assert_eq!(&twice.with_labour.missing, &once.with_labour.missing);
+        prop_assert_eq!(&twice.total(CountedParts::ALL).per_unit, &once.total(CountedParts::ALL).per_unit);
+        prop_assert_eq!(&twice.total(CountedParts::ALL).missing, &once.total(CountedParts::ALL).missing);
     }
 }

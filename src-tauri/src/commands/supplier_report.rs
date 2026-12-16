@@ -27,7 +27,7 @@ use comptoir_purchasing::{
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
 
-use super::full_costs::{labour_of, margins_on_channel};
+use super::full_costs::{counted_of, margins_on_channel};
 use super::input::typed_date;
 use super::offers::{shown_pack, starting_a_sentence};
 use super::purchase_prices::{PriceToShow, shown_purchase_prices};
@@ -413,13 +413,13 @@ where
     let Some(channel) = channel_shown_id(ports, shown_on.channel_id).await? else {
         return Ok(HashSet::new());
     };
-    let labour = labour_of(shown_on.labour);
-    let margins = margins_on_channel(ports, channel, shown_on.labour).await?;
+    let counted = counted_of(shown_on.counted_parts);
+    let margins = margins_on_channel(ports, channel, shown_on.counted_parts).await?;
     Ok(margins
         .iter()
         .filter(|margin| {
             margin
-                .total(labour)
+                .total(counted)
                 .is_ok_and(|total| total.state == MarginState::Under)
         })
         .filter_map(|margin| match margin.product() {

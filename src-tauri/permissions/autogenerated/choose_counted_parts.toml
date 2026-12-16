@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-counted-parts"
+description = "Enables the choose_counted_parts command without any pre-configured scope."
+commands.allow = ["choose_counted_parts"]
+
+[[permission]]
+identifier = "deny-choose-counted-parts"
+description = "Denies the choose_counted_parts command without any pre-configured scope."
+commands.deny = ["choose_counted_parts"]

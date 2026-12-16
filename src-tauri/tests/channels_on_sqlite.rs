@@ -36,7 +36,7 @@ use comptoir_lib::commands::{
     stop_selling_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, PackagingChoice, ProductProposals, ProductsSoldOnChannel, VatRateChoice,
+    CountedParts, ErrorDto, PackagingChoice, ProductProposals, ProductsSoldOnChannel, VatRateChoice,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
@@ -359,7 +359,7 @@ impl TheExampleSet {
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let channel = id_of_example(channel);
-        list_products_to_sell_inner(&ports, channel, search.to_string(), Labour::Included)
+        list_products_to_sell_inner(&ports, channel, search.to_string(), CountedParts::ALL)
             .await
             .expect("the proposals")
     }
@@ -390,7 +390,7 @@ impl TheExampleSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_products_sold_on_channel_inner(&ports, id_of_example(channel), Labour::Included)
+        read_products_sold_on_channel_inner(&ports, id_of_example(channel), CountedParts::ALL)
             .await
             .expect("the products sold")
     }
@@ -433,7 +433,7 @@ async fn cpt_13_11_ac2_on_sqlite_commande_and_lim_propose_the_lemonade_alone_at_
                 "icon": lim.proposals[0].icon,
                 "categoryId": null,
                 "subtitleShown": written("Revendu tel quel, 1,10 € la pièce"),
-                "labour": "included",
+                "countedParts": { "labour": true, "energy": true, "workshop": true },
                 "fullCostShown": written("1,10 €"),
                 "fullCostDetailShown": "son prix d'achat, sans main d'oeuvre ni atelier",
                 "isIncomplete": false,

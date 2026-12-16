@@ -19,7 +19,7 @@ use comptoir_lib::commands::{
     read_margins_of_product_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::contract::{
-    KwhPriceCorrection, Labour, ProductKind, ShownChannelOfAProduct, SoldProduct,
+    CountedParts, KwhPriceCorrection, ProductKind, ShownChannelOfAProduct, SoldProduct,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::TARGET_MARGIN_RATE_MESSAGE;
@@ -90,7 +90,7 @@ async fn cpt_14_11_ac2_the_price_of_the_tart_on_commande_set_through_the_tools_i
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let venue = station.venue.ports().await;
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let margins = read_margins_of_product_inner(&ports, the_tart(), Labour::Included)
+    let margins = read_margins_of_product_inner(&ports, the_tart(), CountedParts::ALL)
         .await
         .expect("the margins");
     station.closed().await;
@@ -189,7 +189,7 @@ async fn cpt_14_11_ac4_a_target_hourly_rate_of_21_from_today_sent_through_the_to
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let venue = station.venue.ports().await;
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let full_cost = read_full_cost_inner(&ports, id_of_example(TART), Labour::Included)
+    let full_cost = read_full_cost_inner(&ports, id_of_example(TART), CountedParts::ALL)
         .await
         .expect("the full cost");
     station.closed().await;
@@ -248,7 +248,7 @@ async fn cpt_16_15_ac4_the_target_hourly_rate_of_1_november_corrected_to_21_make
     let (purchasing, recipes) = (station.purchasing.ports().await, station.recipes.ports());
     let venue = station.venue.ports().await;
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    let full_cost = read_full_cost_inner(&ports, id_of_example(TART), Labour::Included)
+    let full_cost = read_full_cost_inner(&ports, id_of_example(TART), CountedParts::ALL)
         .await
         .expect("the full cost");
     station.closed().await;
@@ -560,7 +560,7 @@ async fn cpt_14_11_the_venue_its_settings_its_appliances_and_its_channels_writte
     let page = read_appliances_page_inner(&full_costs)
         .await
         .expect("the appliances page");
-    let margins = read_margins_of_product_inner(&full_costs, the_tart(), Labour::Included)
+    let margins = read_margins_of_product_inner(&full_costs, the_tart(), CountedParts::ALL)
         .await
         .expect("the margins");
     station.closed().await;

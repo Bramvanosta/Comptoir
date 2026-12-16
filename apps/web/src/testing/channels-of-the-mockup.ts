@@ -84,7 +84,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000005",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "5,00\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "4,74\u00a0€",
@@ -117,7 +117,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000007",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "2,20\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "2,09\u00a0€",
@@ -150,7 +150,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000008",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "1,60\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "1,52\u00a0€",
@@ -183,7 +183,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000006",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "3,80\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "3,60\u00a0€",
@@ -216,7 +216,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
           kind: "article",
           id: "20000000-0000-4000-8000-000000000012",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "3,00\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "2,84\u00a0€",
@@ -257,7 +257,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000007",
         },
-        labour: "left_out",
+        countedParts: { labour: false, energy: true, workshop: true },
         priceShown: "2,20\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "2,09\u00a0€",
@@ -290,7 +290,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000008",
         },
-        labour: "left_out",
+        countedParts: { labour: false, energy: true, workshop: true },
         priceShown: "1,60\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "1,52\u00a0€",
@@ -323,7 +323,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000006",
         },
-        labour: "left_out",
+        countedParts: { labour: false, energy: true, workshop: true },
         priceShown: "3,80\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "3,60\u00a0€",
@@ -356,7 +356,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
           kind: "article",
           id: "20000000-0000-4000-8000-000000000012",
         },
-        labour: "left_out",
+        countedParts: { labour: false, energy: true, workshop: true },
         priceShown: "3,00\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "2,84\u00a0€",
@@ -389,7 +389,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000005",
         },
-        labour: "left_out",
+        countedParts: { labour: false, energy: true, workshop: true },
         priceShown: "5,00\u00a0€",
         vatRateShown: "5,5\u00a0%",
         priceExcludingTaxShown: "4,74\u00a0€",
@@ -430,7 +430,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000005",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "5,00\u00a0€",
         vatRateShown: null,
         priceExcludingTaxShown: "5,00\u00a0€",
@@ -463,7 +463,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000007",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "2,20\u00a0€",
         vatRateShown: null,
         priceExcludingTaxShown: "2,20\u00a0€",
@@ -496,7 +496,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000008",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "1,60\u00a0€",
         vatRateShown: null,
         priceExcludingTaxShown: "1,60\u00a0€",
@@ -529,7 +529,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
           kind: "recipe",
           id: "60000000-0000-4000-8000-000000000006",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "3,80\u00a0€",
         vatRateShown: null,
         priceExcludingTaxShown: "3,80\u00a0€",
@@ -562,7 +562,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
           kind: "article",
           id: "20000000-0000-4000-8000-000000000012",
         },
-        labour: "included",
+        countedParts: { labour: true, energy: true, workshop: true },
         priceShown: "3,00\u00a0€",
         vatRateShown: null,
         priceExcludingTaxShown: "3,00\u00a0€",
@@ -603,15 +603,18 @@ export function sidebarCountingChannels(channelsShown: string): Sidebar {
 
 /**
  * Answers what Canaux reads, opened on a channel kept by the station: the channels, the sidebar
- * counting them, the preferences of the station, and the products of the channel with the labour
- * they keep.
+ * counting them, the preferences of the station, and the products of the channel of the parts
+ * they count.
  */
 export function answerTheChannelsScreen(
   page: Page,
   {
     channels = THE_CHANNELS,
-    preferences = { labour: "included", channelId: MARCHE.id },
-    sold = preferences.labour === "included" ? ON_MARCHE : ON_MARCHE_WITHOUT_LABOUR,
+    preferences = {
+      countedParts: { labour: true, energy: true, workshop: true },
+      channelId: MARCHE.id,
+    },
+    sold = preferences.countedParts.labour ? ON_MARCHE : ON_MARCHE_WITHOUT_LABOUR,
   }: {
     channels?: ShownChannels;
     preferences?: StationPreferences;
@@ -627,7 +630,7 @@ export function answerTheChannelsScreen(
   answerCommand(page, { command: "listChannels", arguments: [], answer: channels });
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [preferences.channelId ?? MARCHE.id, preferences.labour],
+    arguments: [preferences.channelId ?? MARCHE.id, preferences.countedParts],
     answer: sold,
   });
 }

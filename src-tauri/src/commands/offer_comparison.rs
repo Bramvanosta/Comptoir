@@ -33,7 +33,7 @@ use uuid::Uuid;
 use super::categories::category_of;
 use super::full_costs::{
     INCOMPLETE, NO_VAT_RATE, NOT_SOLD_HERE, ON_NO_CHANNEL, at_least, costs_at_another_price,
-    labour_of, shown_margin,
+    counted_of, shown_margin,
 };
 use super::offers::{shown_pack, starting_a_sentence};
 use super::recipe_list::shown_among;
@@ -43,8 +43,8 @@ use super::supplier_report::{
     percent_of_the_preferred, the_day_beside, unit_price_of,
 };
 use crate::contract::{
-    CalloutTone, ErrorDto, ExactComparedOffer, ExactIfChosen, ExactOfferComparison,
-    ExactPriceChange, ExactRecipeCostChanged, FigureShown, IfChosen, Labour, MarginStateShown,
+    CalloutTone, CountedParts, ErrorDto, ExactComparedOffer, ExactIfChosen, ExactOfferComparison,
+    ExactPriceChange, ExactRecipeCostChanged, FigureShown, IfChosen, MarginStateShown,
     Ratio as ExactRatio, RecipeChanged, RecipeIfChosen, ShownComparedOffer, ShownOfferComparison,
     ShownPriceChange, Tone, Toned, WithExact, sentence_of,
 };
@@ -198,12 +198,12 @@ fn exact_recipe_changed(
     recipe: &RecipeAtAnotherPrice,
     costs: &CostsAtAnotherPrice,
     channel: Option<ChannelId>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> ExactRecipeCostChanged {
     let rate = channel
         .filter(|_| recipe.after.per_unit.unit() == Unit::Piece)
         .and_then(|channel| margin_on(recipe, costs, channel))
-        .and_then(|margin| margin.after.total(labour_of(labour)).ok())
+        .and_then(|margin| margin.after.total(counted_of(counted_parts)).ok())
         .map(|total| ExactRatio::of(&total.rate));
     ExactRecipeCostChanged {
         recipe_id: recipe.recipe_id.to_string(),
@@ -247,7 +247,7 @@ fn rate_on(
     recipe: &RecipeAtAnotherPrice,
     costs: &CostsAtAnotherPrice,
     channel: Option<ChannelId>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Toned {
     if recipe.after.per_unit.unit() != Unit::Piece {
         return toned(BASE, Tone::Muted);
@@ -258,7 +258,7 @@ fn rate_on(
     let Some(margin) = margin_on(recipe, costs, channel) else {
         return toned(NOT_SOLD_HERE, Tone::Muted);
     };
-    let shown = shown_margin(&margin.after, labour);
+    let shown = shown_margin(&margin.after, counted_parts);
     match (shown.state, shown.rate_shown) {
         (MarginStateShown::Incomplete, _) => toned(INCOMPLETE, Tone::Muted),
         (_, None) => toned(NO_VAT_RATE, Tone::Muted),
@@ -462,7 +462,7 @@ where
             offer_id: Uuid::from(selected.offer.id()).into(),
             of_the_article: compared.of_the_article,
         },
-        shown_on.labour,
+        shown_on.counted_parts,
     )
     .await?;
     let changed = changed(&costs);
@@ -481,7 +481,7 @@ where
     let exact = ExactIfChosen {
         recipes: changed
             .iter()
-            .map(|recipe| exact_recipe_changed(recipe, &costs, channel_id, shown_on.labour))
+            .map(|recipe| exact_recipe_changed(recipe, &costs, channel_id, shown_on.counted_parts))
             .collect(),
     };
     let shown = IfChosen {
@@ -491,7 +491,12 @@ where
         recipes: changed
             .iter()
             .map(|recipe| {
-                let rate = rate_on(recipe, &costs, channel.map(Channel::id), shown_on.labour);
+                let rate = rate_on(
+                    recipe,
+                    &costs,
+                    channel.map(Channel::id),
+                    shown_on.counted_parts,
+                );
                 recipe_if_chosen(recipe, rate, &listed, &categories)
             })
             .collect(),
@@ -666,8 +671,12 @@ fn margin_said(
 
 /// The sentences of the margins the change lowered under their target or raised to it, in the
 /// order of their recipes then of the channels.
-fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labour) -> Vec<String> {
-    let switch = labour_of(labour);
+fn margins_said(
+    costs: &CostsAtAnotherPrice,
+    channels: &[Channel],
+    counted_parts: CountedParts,
+) -> Vec<String> {
+    let switch = counted_of(counted_parts);
     costs
         .margins
         .iter()
@@ -704,7 +713,7 @@ fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labou
 }
 
 /// What the last change of the price of the preferred offer of an article did, today at the
-/// venue, with the labour the station keeps: its title and the tone of its callout, the recipes
+/// venue, on the parts the station counts: its title and the tone of its callout, the recipes
 /// whose cost per unit changed, those sold by the piece first, then the bases, each before and
 /// today, and one sentence for each margin under its target after the change that the change
 /// lowered and each margin a fall raised to its target, on every channel, as decided on
@@ -714,7 +723,7 @@ fn margins_said(costs: &CostsAtAnotherPrice, channels: &[Channel], labour: Labou
 pub async fn read_last_price_change_of_article_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     article_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Option<ShownPriceChange>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E> + PurchasePriceReading<Error = E>,
@@ -725,7 +734,7 @@ where
     E: Display,
 {
     Ok(
-        read_last_price_change_of_article_with_exact_inner(ports, article_id, labour)
+        read_last_price_change_of_article_with_exact_inner(ports, article_id, counted_parts)
             .await?
             .map(|change| change.shown),
     )
@@ -737,7 +746,7 @@ where
 pub async fn read_last_price_change_of_article_with_exact_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     article_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Option<WithExact<ShownPriceChange, ExactPriceChange>>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E> + PurchasePriceReading<Error = E>,
@@ -779,14 +788,14 @@ where
             }],
             side: SideOfThePricesGiven::Before,
         },
-        labour,
+        counted_parts,
     )
     .await?;
     let changed = changed(&at_another_price);
     let said = if at_another_price.margins.is_empty() {
         Vec::new()
     } else {
-        margins_said(&at_another_price, &channels_of(ports).await?, labour)
+        margins_said(&at_another_price, &channels_of(ports).await?, counted_parts)
     };
     let rises = change.current.amount().compare(change.before.amount()) == Sign::Positive;
     let exact = ExactPriceChange {
@@ -794,7 +803,7 @@ where
         amount: euros_of(change.current.amount()),
         recipes: changed
             .iter()
-            .map(|recipe| exact_recipe_changed(recipe, &at_another_price, None, labour))
+            .map(|recipe| exact_recipe_changed(recipe, &at_another_price, None, counted_parts))
             .collect(),
     };
     let shown = ShownPriceChange {
@@ -874,7 +883,7 @@ pub mod tauri_commands {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
-        super::read_last_price_change_of_article_inner(&ports, article_id, labour).await
+        let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
+        super::read_last_price_change_of_article_inner(&ports, article_id, counted_parts).await
     }
 }

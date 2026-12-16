@@ -24,7 +24,7 @@
 //! through its use cases, each write journaled as `kwh-price`. The working time of the reference
 //! batch of a recipe, its own steps and what each recipe it contains brings pro rata of what it
 //! takes of its batch, through every level, exact; and its labour cost at the target hourly rate,
-//! or what makes it incomplete: no working time at all, or the rate missing with labour included.
+//! or what makes it incomplete: no working time at all, or the rate missing.
 //! The energy of the reference batch of a recipe, each step using an appliance of the venue at its
 //! power, for its time, at its utilisation, and what each recipe it contains brings pro rata,
 //! exact; and its cost at the price of the kWh, or what makes it incomplete: a step whose appliance
@@ -52,12 +52,13 @@
 //! named, exact, incomplete when a packaging has no unit price. The full cost of a recipe before the costs of
 //! a channel, on a day: its material, its labour, its energy and its share of the workshop, the
 //! working time at the hourly cost of the workshop, each with its bases pro rata, and the total of
-//! the batch and per unit of the yield with and without labour, exact; what it misses gathers the
+//! the batch and per unit of the yield of the parts counted, the material always and the labour,
+//! the energy and the share of the workshop as the station chose them, exact; what it misses gathers the
 //! causes of the four parts with their paths, their steps and their settings; read today at the
 //! venue for one recipe and for every recipe through the ports of the costs and of the settings.
 //! The full cost of a product on a channel, per piece: the full cost per piece of a recipe, or the
-//! purchase price of one piece of an article resold as it is, plus the costs of the channel, with
-//! and without labour, exact; what it misses gathers the causes of the recipe, the purchase price
+//! purchase price of one piece of an article resold as it is, plus the costs of the channel, of
+//! the parts counted, exact; what it misses gathers the causes of the recipe, the purchase price
 //! missing and each packaging left out; read today at the venue for one product on every channel
 //! and for every product of one channel. The margin of a product on a channel: the price excluding
 //! tax minus that full cost, its rate over the price excluding tax, its state against the target of
@@ -203,6 +204,7 @@ pub use domain::costs_at_another_price::{
     SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
     recipes_reaching, unknown_article_to_cost_message, unknown_offer_to_cost_message,
 };
+pub use domain::counted_parts::CountedParts;
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,
     energies_of, energy_cost_of, kwh_of,
@@ -216,14 +218,15 @@ pub use domain::fixed_charge::{
     unknown_fixed_charge_message,
 };
 pub use domain::full_cost::{
-    FullCost, FullCostCause, FullCostTotal, SettingsToCost, WorkshopShare, full_costs_of,
+    CausesOfTheParts, FullCost, FullCostCause, FullCostTotal, SettingsToCost, WorkshopShare,
+    full_costs_of,
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
 pub use domain::ingredients_weight::IngredientsWeight;
 pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
 pub use domain::labour_cost::{
-    ApplianceOfAStepToCost, Labour, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE,
-    StepApplianceToCost, StepToCost, TimeFromABase, WorkingTime, labour_cost_of, working_times_of,
+    ApplianceOfAStepToCost, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE, StepApplianceToCost,
+    StepToCost, TimeFromABase, WorkingTime, labour_cost_of, working_times_of,
 };
 pub use domain::margin::{Margin, MarginFigures, MarginState, MarginTotal, margins_of};
 pub use domain::material_cost::{

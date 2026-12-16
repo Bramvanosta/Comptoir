@@ -18,7 +18,7 @@ import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import type {
-  Labour,
+  CountedParts,
   MarginStateShown,
   ProductSoldOnChannel,
   ProductsSoldOnChannel,
@@ -194,13 +194,13 @@ function useTakingOff(
 export function ChannelProducts({
   channel,
   sold,
-  labour,
+  countedParts,
   onChanged,
 }: {
   readonly channel: ShownChannel;
   readonly sold: ProductsSoldOnChannel;
-  /** Whether the figures count labour, as Réglages chose it. */
-  readonly labour: Labour;
+  /** The parts the figures count, as Réglages chose them. */
+  readonly countedParts: CountedParts;
   /** Something sold on the channel changed: its products are read again. */
   readonly onChanged: () => void;
 }): ReactElement {
@@ -247,7 +247,7 @@ export function ChannelProducts({
     <ProductSearch
       channelId={channel.id}
       channelName={channel.name}
-      labour={labour}
+      countedParts={countedParts}
       subjectToVat={sold.subjectToVat}
       onSold={() => {
         backAtRest();

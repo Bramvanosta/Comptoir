@@ -18,9 +18,9 @@ use comptoir_lib::commands::{
     read_supplier_report_inner,
 };
 use comptoir_lib::contract::{
-    ArticleCreation, ArticleType, ComponentAddition, ErrorDto, FirstOfferCreation, InvalidInput,
-    Labour, PurchasePriceAddition, RecipeCreation, ShownPurchasesOfSupplier, ShownSupplierReport,
-    SupplierCreation, Tone, Toned, TypedQuantity, TypedRefusal, Unit,
+    ArticleCreation, ArticleType, ComponentAddition, CountedParts, ErrorDto, FirstOfferCreation,
+    InvalidInput, PurchasePriceAddition, RecipeCreation, ShownPurchasesOfSupplier,
+    ShownSupplierReport, SupplierCreation, Tone, Toned, TypedQuantity, TypedRefusal, Unit,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -41,7 +41,7 @@ const NOT_A_DAY: &str = "A day is written as French writes it, such as 30 nov. 2
 /// What a station that chose no channel and kept labour reads the report on.
 const AS_THE_STATION_KEEPS: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 /// The example data set loaded into a database of the test helper, the venue made by the core in
@@ -671,19 +671,28 @@ async fn recipes_of_the_changed_prices(set: &LoadedSet, shown_on: ShownOn) -> Ve
 async fn cpt_15_8_ac3_the_recipes_under_their_target_are_counted_on_the_channel_and_with_the_labour_the_station_keeps()
  {
     let set = LoadedSet::new().await;
-    let on = |channel: Uuid, labour: Labour| ShownOn {
+    let on = |channel: Uuid, counted_parts: CountedParts| ShownOn {
         channel_id: Some(channel),
-        labour,
+        counted_parts,
     };
 
     let salon =
-        recipes_of_the_changed_prices(&set, on(channel_id::SALON_DE_THE, Labour::Included)).await;
+        recipes_of_the_changed_prices(&set, on(channel_id::SALON_DE_THE, CountedParts::ALL)).await;
     let commande =
-        recipes_of_the_changed_prices(&set, on(channel_id::COMMANDE, Labour::Included)).await;
+        recipes_of_the_changed_prices(&set, on(channel_id::COMMANDE, CountedParts::ALL)).await;
     let marche =
-        recipes_of_the_changed_prices(&set, on(channel_id::MARCHE, Labour::Included)).await;
-    let without_labour =
-        recipes_of_the_changed_prices(&set, on(channel_id::SALON_DE_THE, Labour::LeftOut)).await;
+        recipes_of_the_changed_prices(&set, on(channel_id::MARCHE, CountedParts::ALL)).await;
+    let without_labour = recipes_of_the_changed_prices(
+        &set,
+        on(
+            channel_id::SALON_DE_THE,
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
+        ),
+    )
+    .await;
 
     assert_eq!(
         salon,

@@ -3,14 +3,15 @@
 use serde::Serialize;
 use specta::Type;
 
-use super::Labour;
+use super::CountedParts;
 
-/// The preferences of the station as the screens read them: whether the figures count labour, and
+/// The preferences of the station as the screens read them: the parts of a cost the figures count
+/// beside the material, and
 /// the channel last chosen by its identifier, `null` while none is chosen or when the one chosen no
 /// longer exists, after an import.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StationPreferences {
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
     pub channel_id: Option<String>,
 }

@@ -1317,7 +1317,7 @@ async fn cpt_15_14_ac4_a_merge_asked_by_the_assistant_changes_nothing_and_waits_
     use comptoir_lib::commands::{
         ArticleMergeAsked, preview_article_merge_inner, request_waiting_said,
     };
-    use comptoir_lib::contract::Labour;
+    use comptoir_lib::contract::CountedParts;
     use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
     use comptoir_requests::{Asked, list_waiting_requests};
     let folder = mcp_example_support::example_folder().await;
@@ -1358,7 +1358,7 @@ async fn cpt_15_14_ac4_a_merge_asked_by_the_assistant_changes_nothing_and_waits_
             merged_article_id: article_id::BEURRE,
             preferred_offer_id: None,
         };
-        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included)
+        preview_article_merge_inner(&purchasing, &costs, asked, CountedParts::ALL)
             .await
             .expect("the preview")
     };

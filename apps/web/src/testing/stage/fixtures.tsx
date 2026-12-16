@@ -2,7 +2,10 @@ import { Button } from "@comptoir/ui";
 import { type ReactElement, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CoreFailure, desktopApi } from "../../api/desktop-client.ts";
-import { useStationPreferences } from "../../profitability/station-preferences.tsx";
+import {
+  keyOfCountedParts,
+  useStationPreferences,
+} from "../../profitability/station-preferences.tsx";
 import { Area } from "../../routes/areas.ts";
 import type { ApplicationScreen } from "../../routes/screens.tsx";
 import { ScreenToolbar } from "../../shell/screen-toolbar.tsx";
@@ -127,19 +130,21 @@ export function fixtureAt(path: string): ReactElement | undefined {
 }
 
 /**
- * The full cost of an example recipe with the labour the station prefers, asked again each time
- * Réglages changes it: what a screen that shows a cost does with the labour of the station.
+ * The full cost of an example recipe of the parts the station counts, asked again each time
+ * Réglages changes them: what a screen that shows a cost does with the parts the station counts.
  * Nothing of the catalog: an example.
  */
 function CostWithTheLabourOfTheStation(): ReactElement {
-  const labour = useStationPreferences()?.preferences?.labour;
+  const counted = useStationPreferences()?.preferences?.countedParts;
+  const countedKey = counted === undefined ? undefined : keyOfCountedParts(counted);
   const [shown, setShown] = useState<string>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the parts counted by their key are what asks again.
   useEffect(() => {
-    if (labour === undefined) {
+    if (counted === undefined) {
       return;
     }
     let isShown = true;
-    desktopApi.readFullCost(FIXTURE_RECIPE_ID, labour).then(
+    desktopApi.readFullCost(FIXTURE_RECIPE_ID, counted).then(
       (cost) => {
         if (isShown) {
           setShown(`${cost.costShown} ${cost.perShown}`);
@@ -154,7 +159,7 @@ function CostWithTheLabourOfTheStation(): ReactElement {
     return () => {
       isShown = false;
     };
-  }, [labour]);
+  }, [countedKey]);
   return (
     <>
       <ScreenToolbar title="Exemple de coût" />

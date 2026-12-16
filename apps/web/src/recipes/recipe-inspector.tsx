@@ -266,7 +266,7 @@ function Times({ times }: { readonly times: readonly ShownTimeOfTheSteps[] }): R
 /**
  * The inspector of the page (CPT-14.3): "Coût de revient complet", per unit of the yield as a
  * figure, the batch before the costs of each channel, the stack of its four parts and each on its
- * line, labour struck through when it is left out; or, when it is incomplete, the callout of what
+ * line, a part left out struck through; or, when it is incomplete, the callout of what
  * it is at least with each cause and its button, then "Ce qui est déjà compté". Then the prices
  * grown old, and "Les temps", each total with what it costs. Nothing of the cost until the core
  * answered it.
@@ -286,21 +286,16 @@ export function RecipeInspector({
 }): ReactElement {
   const { t } = useTranslation();
   const cost = fullCost?.cost;
-  const isLabourLeftOut = cost?.labour === "left_out";
+  const leftOut = cost?.leftOutShown ?? undefined;
   const title =
     cost?.isIncomplete === true
       ? t("recipes.page.cost.incompleteTitle")
       : t("recipes.page.cost.title");
-  const meta =
-    cost?.isIncomplete === true
-      ? t(
-          isLabourLeftOut
-            ? "recipes.page.cost.incompleteWithoutLabour"
-            : "recipes.page.cost.incomplete",
-        )
-      : isLabourLeftOut
-        ? t("recipes.page.cost.withoutLabour")
-        : undefined;
+  const metaOfIncomplete =
+    leftOut === undefined
+      ? t("recipes.page.cost.incomplete")
+      : t("recipes.page.cost.incompleteLeftOut", { leftOut });
+  const meta = cost?.isIncomplete === true ? metaOfIncomplete : leftOut;
   return (
     <Inspector label={t("recipes.page.inspector")} isFocusable>
       <section className="recipe-cost" aria-label={title}>

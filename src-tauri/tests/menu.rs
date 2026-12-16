@@ -11,11 +11,11 @@ use std::collections::HashSet;
 
 use comptoir_lib::PRODUCT_NAME;
 use comptoir_lib::commands::{
-    choose_channel_read, choose_labour_read, create_channel_inner, enable_menu_items_inner,
+    choose_channel_read, choose_counted_parts_read, create_channel_inner, enable_menu_items_inner,
     open_component_menu_inner, open_recipe_card_menu_inner, station_preferences_read,
 };
 use comptoir_lib::contract::{
-    CategoryOffered, ChannelCreation, ComponentMenu, Labour, RecipeCardMenu, ScreenAction,
+    CategoryOffered, ChannelCreation, ComponentMenu, CountedParts, RecipeCardMenu, ScreenAction,
 };
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
@@ -642,9 +642,16 @@ async fn cpt_14_8_ac4_presentation_has_the_channels_the_core_lists_the_one_chose
     );
 
     // Labour left out in Réglages and Marché chosen in the pop-up: Présentation says the channel.
-    choose_labour_read(data.path(), &ports, Labour::LeftOut)
-        .await
-        .expect("labour left out");
+    choose_counted_parts_read(
+        data.path(),
+        &ports,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    )
+    .await
+    .expect("labour left out");
     let market = ids[2].parse().expect("an identifier");
     let chosen = choose_channel_read(data.path(), &ports, market)
         .await

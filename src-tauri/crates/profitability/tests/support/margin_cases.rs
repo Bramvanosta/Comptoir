@@ -5,7 +5,7 @@
 
 use comptoir_example_data::{Bound, ChannelCase, FullCostCase, TargetState};
 use comptoir_kernel::shown_percent;
-use comptoir_profitability::{Labour, Margin, MarginState};
+use comptoir_profitability::{CountedParts, Margin, MarginState};
 
 use super::channel_cost_cases::assert_channel_cost_as_the_case_writes;
 use super::full_cost_cases::shown;
@@ -42,7 +42,7 @@ pub fn assert_margin_as_the_case_writes(margin: &Margin, case: &FullCostCase, on
         "{context}: the price excluding tax"
     );
     let total = margin
-        .total(Labour::Included)
+        .total(CountedParts::ALL)
         .unwrap_or_else(|missing| panic!("{context}: {}", missing.message()));
     assert_eq!(
         shown(&total.margin),

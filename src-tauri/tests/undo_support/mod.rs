@@ -15,7 +15,7 @@ use comptoir_lib::commands::{
     list_shown_changes_inner, read_full_cost_inner, read_write_to_undo_inner,
     remove_purchase_price_inner, undo_write_inner,
 };
-use comptoir_lib::contract::{ErrorDto, Labour, ShownJournalChange, ShownWriteToUndo};
+use comptoir_lib::contract::{CountedParts, ErrorDto, ShownJournalChange, ShownWriteToUndo};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -218,7 +218,7 @@ impl UndoOnSqlite {
             costs: FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue),
             unit: purchasing.unit,
             actor: purchasing.actor,
-            labour: Labour::Included,
+            counted_parts: CountedParts::ALL,
         };
         read_write_to_undo_inner(&ports, write).await
     }
@@ -237,7 +237,7 @@ impl UndoOnSqlite {
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let id = Uuid::parse_str(recipe).expect("an identifier");
-        read_full_cost_inner(&ports, id, Labour::Included)
+        read_full_cost_inner(&ports, id, CountedParts::ALL)
             .await
             .expect("the full cost")
             .cost_shown

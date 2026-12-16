@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { failToReachCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import { answerTheReadingOff } from "../testing/recipes-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
@@ -14,7 +15,7 @@ function recipesNotReached(page: Page): void {
   answerTheReadingOff(page);
   failToReachCommand(page, {
     command: "listRecipes",
-    arguments: [{ search: "", toLookAt: false, categoryId: null }, null, "included"],
+    arguments: [{ search: "", toLookAt: false, categoryId: null }, null, COUNTING_EVERY_PART],
   });
 }
 

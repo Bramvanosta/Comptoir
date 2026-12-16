@@ -8,13 +8,13 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { StationPreferences } from "../api/bindings.ts";
+import type { CountedParts, StationPreferences } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { listenToTheMenus } from "../shell/menu-events.tsx";
 import { CHANNEL_MENU_ITEM } from "../shell/menu-items.ts";
 
 /**
- * The event the main window gets when Réglages changed whether the figures count labour
+ * The event the main window gets when Réglages changed the parts the figures count
  * (`STATION_PREFERENCES_CHANGED_EVENT` of `src-tauri/src/desktop.rs`).
  */
 export const STATION_PREFERENCES_CHANGED_EVENT = "comptoir:station-preferences-changed";
@@ -30,13 +30,20 @@ const StationPreferencesOfTheFrame = createContext<StationPreferencesOfTheWindow
   undefined,
 );
 
-/** The preferences of a station that never chose them: labour counted, no channel kept. */
-const NEVER_CHOSEN: StationPreferences = { labour: "included", channelId: null };
+/** The parts a station that never chose them counts: every part. */
+export const EVERY_PART: CountedParts = { labour: true, energy: true, workshop: true };
+
+/** The preferences of a station that never chose them: every part counted, no channel kept. */
+const NEVER_CHOSEN: StationPreferences = { countedParts: EVERY_PART, channelId: null };
+
+/** The parts counted as a key of what a screen asks: `labour energy` (an example). */
+export const keyOfCountedParts = (counted: CountedParts): string =>
+  (["labour", "energy", "workshop"] as const).filter((part) => counted[part]).join(" ");
 
 /**
  * The preferences of the station that the costs and the margins read, for every screen of the
- * frame: read from the shell once the frame shows, and again each time Réglages changed whether
- * the figures count labour; the channel changed by its pop-up and "Marge sur le canal ›" of
+ * frame: read from the shell once the frame shows, and again each time Réglages changed the parts
+ * the figures count; the channel changed by its pop-up and "Marge sur le canal ›" of
  * Présentation, each choice kept by the shell, which answers the preferences as kept. A choice the
  * shell could not keep leaves them as they were.
  */
@@ -56,7 +63,7 @@ export function StationPreferencesProvider({
             setPreferences(kept);
           }
         },
-        // Not read, the screens count labour and show the first channel, as on a new station.
+        // Not read, the screens count every part and show the first channel, as on a new station.
         () => {
           if (isShown) {
             setPreferences((shown) => shown ?? NEVER_CHOSEN);
@@ -99,8 +106,8 @@ export function StationPreferencesProvider({
 
 /**
  * The preferences of the station and the choice of the channel, for a screen in the frame;
- * undefined outside it. A screen that shows a cost asks the core again with the labour they give
- * whenever it changes.
+ * undefined outside it. A screen that shows a cost asks the core again with the parts counted they
+ * give whenever they change.
  */
 export function useStationPreferences(): StationPreferencesOfTheWindow | undefined {
   return useContext(StationPreferencesOfTheFrame);

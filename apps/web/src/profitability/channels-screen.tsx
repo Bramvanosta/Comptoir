@@ -1,7 +1,7 @@
 import { Section, SectionHeader, Segmented, ToolbarSeparator } from "@comptoir/ui";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Labour, ProductsSoldOnChannel, ShownChannel } from "../api/bindings.ts";
+import type { CountedParts, ProductsSoldOnChannel, ShownChannel } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -11,15 +11,16 @@ import { ChannelCreationSheet } from "./channel-creation-sheet.tsx";
 import { ChannelProducts } from "./channel-products.tsx";
 import { ChannelSettings } from "./channel-settings.tsx";
 import { ProfitabilityEntry, useProfitabilityInTheSidebar } from "./profitability-entries.tsx";
-import { useStationPreferences } from "./station-preferences.tsx";
+import { keyOfCountedParts, useStationPreferences } from "./station-preferences.tsx";
 
-/** The products of a channel as read, with the channel and the labour they were read for. */
+/** The products of a channel as read, with the channel and the parts counted they were read for. */
 type ProductsRead = {
   readonly key: string;
   readonly sold: ProductsSoldOnChannel;
 };
 
-const keyOf = (channelId: string, labour: Labour): string => `${channelId} ${labour}`;
+const keyOf = (channelId: string, countedParts: CountedParts): string =>
+  `${channelId} ${keyOfCountedParts(countedParts)}`;
 
 /**
  * The channels shown, and the one chosen: the one chosen here last, or the one the station keeps
@@ -51,10 +52,10 @@ function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
  * Canaux, the first entry of Rentabilité (`Canaux`, `Rentabilite-canal-nouveau`,
  * `Rentabilite-canal-vide`, `Rentabilite-canaux-sans-tva`): its toolbar, the count of the channels,
  * the channels in a segmented control and "Nouveau canal"; the settings of the channel chosen, each
- * changed in place; and its products, with the labour the station keeps, chosen in Réglages
+ * changed in place; and its products, with the parts counted the station keeps, chosen in Réglages
  * (Q-1006).
  * Every word and figure of a cost or a margin is the core's; the products are read again once a
- * setting changed, the labour changed in Réglages, a product changed or was taken off, or the database
+ * setting changed, the parts counted changed in Réglages, a product changed or was taken off, or the database
  * changed. The frame puts it in a `Content`.
  */
 export function ChannelsScreen(): ReactElement {
@@ -64,14 +65,15 @@ export function ChannelsScreen(): ReactElement {
   const listed = channels.listed;
   useProfitabilityInTheSidebar(ProfitabilityEntry.Channels, listed?.countShown ?? "");
   const { channels: shown, chosen, choose, chooseCreated } = useChosenChannel(listed?.channels);
-  const labour = station?.preferences?.labour;
-  const key = chosen === undefined || labour === undefined ? "" : keyOf(chosen.id, labour);
+  const countedParts = station?.preferences?.countedParts;
+  const key =
+    chosen === undefined || countedParts === undefined ? "" : keyOf(chosen.id, countedParts);
   const products = useAskedListing<ProductsRead>(
     async () => {
-      if (chosen === undefined || labour === undefined) {
+      if (chosen === undefined || countedParts === undefined) {
         return undefined;
       }
-      const sold = await desktopApi.readProductsSoldOnChannel(chosen.id, labour);
+      const sold = await desktopApi.readProductsSoldOnChannel(chosen.id, countedParts);
       return { key, sold };
     },
     { atOnce: key, skip: key === "" },
@@ -99,7 +101,7 @@ export function ChannelsScreen(): ReactElement {
     products.readAgain();
   };
   let body: ReactElement | null = null;
-  if (chosen !== undefined && sold !== undefined && labour !== undefined) {
+  if (chosen !== undefined && sold !== undefined && countedParts !== undefined) {
     body = (
       <>
         <Section>
@@ -115,7 +117,7 @@ export function ChannelsScreen(): ReactElement {
           key={chosen.id}
           channel={chosen}
           sold={sold}
-          labour={labour}
+          countedParts={countedParts}
           onChanged={products.readAgain}
         />
       </>

@@ -22,8 +22,8 @@ use comptoir_profitability::testing::{
 use comptoir_profitability::{
     ArticleId, ArticleToCost, ArticlesToCost, Channel, ChannelFullCostPorts, ChannelId,
     ChannelReading, CostReadFailure, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome,
-    CostsAtAnotherPriceRequest, FixedCharge, FixedChargeReading, FullCostPorts, History, KwhPrice,
-    KwhPriceReading, Labour, MarginChange, MarginPorts, OfferAtAnotherPrice, OfferId,
+    CostsAtAnotherPriceRequest, CountedParts, FixedCharge, FixedChargeReading, FullCostPorts,
+    History, KwhPrice, KwhPriceReading, MarginChange, MarginPorts, OfferAtAnotherPrice, OfferId,
     PricesToChange, Product, ProductToSell, ProductToSellReading, ProductionHours, RecipeId,
     RecipeToCost, RecipesToCost, Sale, SaleReading, SideOfThePricesGiven, TargetHourlyRate, Venue,
     VenueReading, WorkSettingReading, read_costs_at_another_price, unknown_offer_to_cost_message,
@@ -83,7 +83,7 @@ fn the_costs_of_the_set() -> InMemoryCostsToRead {
 fn request(prices: PricesToChange) -> CostsAtAnotherPriceRequest {
     CostsAtAnotherPriceRequest {
         prices,
-        labour: Labour::Included,
+        counted: CountedParts::ALL,
     }
 }
 
@@ -250,7 +250,7 @@ fn a_margin_back_at_its_target_is_told_raised_to_it() {
 #[test]
 fn labour_left_out_costs_each_recipe_without_it() {
     let request = CostsAtAnotherPriceRequest {
-        labour: Labour::LeftOut,
+        counted: CountedParts::ALL.without_labour(),
         ..request(laiterie_at(1100, SideOfThePricesGiven::After))
     };
 
@@ -258,7 +258,7 @@ fn labour_left_out_costs_each_recipe_without_it() {
         read_on(&the_costs_of_the_set(), &the_venue_of_the_set(), request).expect("a venue");
 
     let with_labour = read(laiterie_at(1100, SideOfThePricesGiven::After));
-    assert_eq!(costs.labour, Labour::LeftOut);
+    assert_eq!(costs.counted, CountedParts::ALL.without_labour());
     for (without, with) in costs.recipes.iter().zip(&with_labour.recipes) {
         assert!(
             without.before.batch.minus(&with.before.batch).sign() == Sign::Negative,
@@ -398,7 +398,7 @@ fn ac5_an_article_no_recipe_reaches_brings_no_recipe() {
 
     let costs = read(prices);
 
-    assert_eq!(costs, CostsAtAnotherPrice::none(Labour::Included));
+    assert_eq!(costs, CostsAtAnotherPrice::none(CountedParts::ALL));
 }
 
 #[test]

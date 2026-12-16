@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
-import type { Labour, ShownFullCost, StationPreferences } from "../api/bindings.ts";
+import type { ShownFullCost, StationPreferences } from "../api/bindings.ts";
 import { answerCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { FIXTURE_RECIPE_ID } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, openScreen, Screen, test } from "../testing/stage.ts";
 
@@ -10,11 +11,16 @@ import { checkScreen, expect, openScreen, Screen, test } from "../testing/stage.
 const answerThePreferences = (page: Page, preferences: StationPreferences) =>
   answerCommand(page, { command: "readStationPreferences", arguments: [], answer: preferences });
 
-/** The full cost of the example recipe as the core writes it, with labour or without it. */
-function fullCostOf(labour: Labour, costShown: string): ShownFullCost {
+/** The full cost of the example recipe as the core writes it, of the parts counted. */
+function fullCostOf(
+  countedParts: ShownFullCost["countedParts"],
+  leftOutShown: string | null,
+  costShown: string,
+): ShownFullCost {
   return {
     recipeId: FIXTURE_RECIPE_ID,
-    labour,
+    countedParts,
+    leftOutShown,
     costShown,
     amountShown: costShown,
     perShown: "par pièce",
@@ -35,21 +41,21 @@ function fullCostOf(labour: Labour, costShown: string): ShownFullCost {
 test("CPT-14.8 AC3, acceptance of M2 entry 1: Réglages changed the labour, the screen on view reads the preferences again and shows the cost the core answers", async ({
   page,
 }) => {
-  answerThePreferences(page, { labour: "included", channelId: null });
+  answerThePreferences(page, { countedParts: COUNTING_EVERY_PART, channelId: null });
   answerCommand(page, {
     command: "readFullCost",
-    arguments: [FIXTURE_RECIPE_ID, "included"],
-    answer: fullCostOf("included", "3,74 €"),
+    arguments: [FIXTURE_RECIPE_ID, COUNTING_EVERY_PART],
+    answer: fullCostOf(COUNTING_EVERY_PART, null, "3,74 €"),
   });
   await openScreen(page, { screen: Screen.LabourCost, state: "labour-changed" });
   await expect(page.getByText("3,74 € par pièce")).toBeVisible();
   await expect(page.getByRole("button", { name: "Main d'oeuvre" })).toHaveCount(0);
 
-  answerThePreferences(page, { labour: "left_out", channelId: null });
+  answerThePreferences(page, { countedParts: COUNTING_NO_LABOUR, channelId: null });
   const withoutLabour = answerCommand(page, {
     command: "readFullCost",
-    arguments: [FIXTURE_RECIPE_ID, "left_out"],
-    answer: fullCostOf("left_out", "1,74 €"),
+    arguments: [FIXTURE_RECIPE_ID, COUNTING_NO_LABOUR],
+    answer: fullCostOf(COUNTING_NO_LABOUR, "sans main d'oeuvre", "1,74 €"),
   });
   await page.evaluate(() =>
     window.dispatchEvent(new Event("comptoir:station-preferences-changed")),

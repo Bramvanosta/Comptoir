@@ -34,7 +34,7 @@ use super::offer_comparison::per_unit_shown;
 use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sentence};
 use super::supplier_report::{WITHOUT_A_PRICE, pack_priced, type_said};
 use crate::contract::{
-    ChannelsNamed, ChannelsOfAField, ErrorDto, InvalidInput, Labour, Named, OfferMovedShown,
+    ChannelsNamed, ChannelsOfAField, CountedParts, ErrorDto, InvalidInput, Named, OfferMovedShown,
     OfferWithItsUnitPrice, PackNotConverting, RefusedField, ShownArticleMerge, ShownChange,
     ShownOfferMove,
 };
@@ -315,7 +315,7 @@ pub async fn preview_offer_move_inner<P, R, I, A, V, E, M>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     moves: &M,
     asked: OfferMoveAsked,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownOfferMove, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -378,7 +378,7 @@ where
         offer: offer_to_cost,
         to: Uuid::from(moving.to.id()).into(),
     };
-    let costs = costs_at_another_price(ports, prices, labour).await?;
+    let costs = costs_at_another_price(ports, prices, counted_parts).await?;
     let completed = completed(&costs.recipes);
     let to_name = moving.to.name().value();
     let mut changes = articles_changed(&moving, &gained, kept.as_ref());
@@ -681,7 +681,7 @@ fn cost_after(recipe: &ArticleUse, costs: &[RecipeAtAnotherPrice]) -> Option<Str
 async fn merge_costs<P, R, I, A, V, E>(
     costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
     merge: &ArticleMerge,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<RecipeAtAnotherPrice>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -699,7 +699,9 @@ where
             .as_ref()
             .map(|offer| Uuid::from(offer.id()).into()),
     };
-    Ok(costs_at_another_price(costs, prices, labour).await?.recipes)
+    Ok(costs_at_another_price(costs, prices, counted_parts)
+        .await?
+        .recipes)
 }
 
 /// What merging an article into the one kept would change, written nowhere and read outside any
@@ -710,7 +712,7 @@ pub async fn preview_article_merge_inner<U, A, R, C, E, P, RR, I, AA, V>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownArticleMerge, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -722,7 +724,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    merge_previewed_with_its_costs(ports, costs, asked, labour)
+    merge_previewed_with_its_costs(ports, costs, asked, counted_parts)
         .await?
         .map(|previewed| previewed.shown)
 }
@@ -744,7 +746,7 @@ pub(super) async fn merge_previewed_with_its_costs<U, A, R, C, E, P, RR, I, AA, 
     ports: &PurchasingPorts<'_, U, A, R, C>,
     costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Result<MergePreviewed, ErrorDto>, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -760,7 +762,7 @@ where
         Ok(merge) => merge,
         Err(refusal) => return Ok(Err(merge_refused(refusal, asked))),
     };
-    let recipes = match merge_costs(costs, &merge, labour).await {
+    let recipes = match merge_costs(costs, &merge, counted_parts).await {
         Ok(recipes) => recipes,
         Err(failure @ ErrorDto::Database { .. }) => return Err(failure),
         Err(refused) => return Ok(Err(refused)),
@@ -814,7 +816,7 @@ pub async fn merge_articles_inner<U, A, R, C, E, P, RR, I, AA, V>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     costs: &FullCostsPorts<'_, P, RR, I, AA, V, E>,
     asked: ArticleMergeAsked,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownArticleMerge, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -830,7 +832,7 @@ where
 {
     // A merge the preview refuses is refused by the merge too, which says it.
     let recipes = match previewed_merge(ports, asked).await? {
-        Ok(previewed) => merge_costs(costs, &previewed, labour).await?,
+        Ok(previewed) => merge_costs(costs, &previewed, counted_parts).await?,
         Err(_) => Vec::new(),
     };
     let request = MergeArticlesRequest {
@@ -891,7 +893,7 @@ pub mod tauri_commands {
         super::move_offer_inner(&purchasing.ports().await, asked).await
     }
 
-    /// What moving an offer to an article would change, with the labour the station keeps.
+    /// What moving an offer to an article would change, on the parts the station counts.
     #[tauri::command]
     #[specta::specta]
     pub async fn preview_offer_move(
@@ -906,17 +908,17 @@ pub mod tauri_commands {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
+        let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
         let asked = OfferMoveAsked {
             offer_id,
             article_id,
             variant_id,
         };
-        super::preview_offer_move_inner(&ports, purchasing.uses_reading, asked, labour).await
+        super::preview_offer_move_inner(&ports, purchasing.uses_reading, asked, counted_parts).await
     }
 
-    /// What merging an article into the one kept would change, with the labour the station
-    /// keeps.
+    /// What merging an article into the one kept would change, on the parts the station
+    /// counts.
     #[tauri::command]
     #[specta::specta]
     pub async fn preview_article_merge(
@@ -931,16 +933,16 @@ pub mod tauri_commands {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
+        let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
         let asked = ArticleMergeAsked {
             kept_article_id,
             merged_article_id,
             preferred_offer_id,
         };
-        super::preview_article_merge_inner(&purchasing, &costs, asked, labour).await
+        super::preview_article_merge_inner(&purchasing, &costs, asked, counted_parts).await
     }
 
-    /// Merges an article into the one kept, with the labour the station keeps.
+    /// Merges an article into the one kept, on the parts the station counts.
     #[tauri::command]
     #[specta::specta]
     pub async fn merge_articles(
@@ -955,12 +957,12 @@ pub mod tauri_commands {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
+        let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
         let asked = ArticleMergeAsked {
             kept_article_id,
             merged_article_id,
             preferred_offer_id,
         };
-        super::merge_articles_inner(&purchasing, &costs, asked, labour).await
+        super::merge_articles_inner(&purchasing, &costs, asked, counted_parts).await
     }
 }

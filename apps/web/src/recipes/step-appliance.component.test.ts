@@ -9,6 +9,7 @@ import type {
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, commandsCalledBy, failCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import {
   fullCostOfTheEntremets,
   STEP_COSTS_OF_THE_ENTREMETS,
@@ -130,7 +131,7 @@ const timesInTheInspector = (page: Page) =>
 
 /** The costs of the steps of the tart once step 2 bakes on the induction hob, with labour. */
 function stepCostsOnTheHob(): StepCostsOnItsPage {
-  const costs = stepCostsOfTheTart("included");
+  const costs = stepCostsOfTheTart(COUNTING_EVERY_PART);
   return {
     steps: costs.steps.map((cost) =>
       cost.id === BAKING.id
@@ -201,7 +202,7 @@ test("CPT-11.7 AC2: the pop-up of step 2 opens the appliances of the venue with 
   });
   const costsRead = answerCommand(page, {
     command: "readStepCosts",
-    arguments: [TART_ID, "included"],
+    arguments: [TART_ID, COUNTING_EVERY_PART],
     answer: stepCostsOnTheHob(),
   });
 
@@ -346,7 +347,7 @@ test("CPT-11.7 AC4: Créer « Four à sole » with 9 kW says the energy of the s
   const energyLine = written(`Énergie 1,31 € : 9${NBSP}kW × 35 min × 100 % × 0,25 € le kWh`);
   answerCommand(page, {
     command: "readStepCosts",
-    arguments: [ENTREMETS_ID, "included"],
+    arguments: [ENTREMETS_ID, COUNTING_EVERY_PART],
     answer: {
       ...STEP_COSTS_OF_THE_ENTREMETS,
       steps: STEP_COSTS_OF_THE_ENTREMETS.steps.map((cost) =>

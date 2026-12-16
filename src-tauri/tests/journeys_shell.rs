@@ -34,7 +34,7 @@ use comptoir_lib::commands::{
     delete_appliance_inner, delete_channel_inner, list_channels_inner, read_channel_inner,
 };
 use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
-use comptoir_lib::contract::{JournalChange, Labour};
+use comptoir_lib::contract::{CountedParts, JournalChange};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::startup::{self, OpenedData};
@@ -1166,7 +1166,7 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
                 &json!({
                     "filter": { "search": "tarte", "toLookAt": false, "categoryId": null },
                     "channelId": null,
-                    "labour": "included",
+                    "countedParts": { "labour": true, "energy": true, "workshop": true },
                 }),
             )
             .await,
@@ -1181,7 +1181,7 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
                     )
                     .expect("a filter"),
                     None,
-                    Labour::Included,
+                    CountedParts::ALL,
                 )
                 .await,
             )),
@@ -2934,7 +2934,7 @@ async fn cpt_16_11_ac5_the_commands_of_the_requests_asked_over_the_loopback_answ
 async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as_its_operation_does()
  {
     use comptoir_lib::commands::{ask_request_inner, read_request_inner};
-    use comptoir_lib::contract::Labour;
+    use comptoir_lib::contract::CountedParts;
     use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
     use comptoir_lib::purchasing::Purchasing;
     let folder = TempDir::new().expect("a temporary folder");
@@ -2997,7 +2997,7 @@ async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        as_json(read_request_inner(&purchasing, &journal, &costs, Labour::Included, id).await)
+        as_json(read_request_inner(&purchasing, &journal, &costs, CountedParts::ALL, id).await)
     };
 
     let mut read = Vec::new();
