@@ -336,7 +336,7 @@ fn cpt_13_11_the_bindings_carry_the_count_of_the_channels_and_the_reads_of_the_s
         "typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE(\"list_vat_rate_choices\", { channelId, product }, options))",
         "typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE(\"list_packaging_choices\", { channelId, product }, options))",
         "export type ProductProposals = {\n\tproposals: ProductProposal[],\n\tproposalsShown: string,\n};",
-        "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tlabour: CountedParts,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
+        "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tcountedParts: CountedParts,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
         "export type VatRateChoice = {\n\tlabelShown: string,\n\tvatRate: string,\n\tisTheChannels: boolean,\n\tisChosen: boolean,\n};",
         "export type PackagingChoice = {\n\tarticleId: string | null,\n\tname: string,\n\ticon: string | null,\n\tunitPriceShown: string | null,\n\tisChosen: boolean,\n};",
         "typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE(\"read_products_sold_on_channel\", { channelId, countedParts }, options))",
