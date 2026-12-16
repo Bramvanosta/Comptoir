@@ -214,7 +214,7 @@ pub struct ChannelOffered {
 }
 
 /// What Présentation shows of the preferences of the station: the channels the core lists in their
-/// order, and the one chosen, if any. Whether the figures count labour is chosen in Réglages alone.
+/// order, and the one chosen, if any. The parts the figures count are chosen in Réglages alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Presentation {
     pub channels: Vec<ChannelOffered>,

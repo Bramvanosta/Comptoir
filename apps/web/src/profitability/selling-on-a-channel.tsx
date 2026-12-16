@@ -32,7 +32,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type {
-  Labour,
+  CountedParts,
   ProductKind,
   ProductProposal,
   ProductProposals,
@@ -42,6 +42,7 @@ import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-clien
 import { sent } from "../api/sent.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { failureOf, priceRefusalOf } from "./channel-product-cells.tsx";
+import { keyOfCountedParts } from "./station-preferences.tsx";
 
 /** The most characters the search takes: the longest search the core reads. */
 const LONGEST_SEARCH = 200;
@@ -64,13 +65,13 @@ export function badgeOfProduct(icon: string, kind: ProductKind): RowBadge {
 const keyOf = ({ product }: ProductProposal): string => `${product.kind}-${product.id}`;
 
 /** The proposals of the text typed, the core's search; nothing while it is too short to search. */
-function useProductProposals(channelId: string, labour: Labour, typed: string) {
+function useProductProposals(channelId: string, countedParts: CountedParts, typed: string) {
   const search = typed.trim();
   const skip = search === "";
   const asked = useAskedListing<ProductProposals | typeof NOT_SEARCHED>(
     async () => {
       const answered = await answerOrError(
-        desktopApi.listProductsToSell(channelId, search, labour),
+        desktopApi.listProductsToSell(channelId, search, countedParts),
       );
       if (answered.error === undefined) {
         return answered.data;
@@ -80,7 +81,7 @@ function useProductProposals(channelId: string, labour: Labour, typed: string) {
         ? NOT_SEARCHED
         : undefined;
     },
-    { atOnce: `${channelId} ${labour}`, resting: search, skip },
+    { atOnce: `${channelId} ${keyOfCountedParts(countedParts)}`, resting: search, skip },
   );
   const answer = asked.listed === NOT_SEARCHED ? undefined : asked.listed;
   const isOfTheText = !skip && asked.answeredFor === search && !asked.isAsking;
@@ -269,14 +270,14 @@ function proposalsShown(proposals: readonly ProductProposal[]): readonly Proposa
 export function ProductSearch({
   channelId,
   channelName,
-  labour,
+  countedParts,
   subjectToVat,
   onSold,
   onLeft,
 }: {
   readonly channelId: string;
   readonly channelName: string;
-  readonly labour: Labour;
+  readonly countedParts: CountedParts;
   readonly subjectToVat: boolean;
   readonly onSold: () => void;
   readonly onLeft: () => void;
@@ -287,7 +288,7 @@ export function ProductSearch({
   const input = useRef<HTMLInputElement | null>(null);
   // The row the popover is placed against: the one the field is typed in.
   const row: RefObject<HTMLElement | null> = useRef<HTMLElement | null>(null);
-  const asked = useProductProposals(channelId, labour, typed);
+  const asked = useProductProposals(channelId, countedParts, typed);
 
   useEffect(() => {
     input.current?.focus();

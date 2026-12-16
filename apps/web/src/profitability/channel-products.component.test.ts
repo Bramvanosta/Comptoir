@@ -29,6 +29,7 @@ import {
   ON_MARCHE,
 } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: Commande with the lemonade taken off, as the mockup
@@ -98,7 +99,10 @@ function cellsAnswered(sold: ProductsSoldOnChannel): string[][] {
 /** Opens Canaux on Commande, as the station keeps it, with its four products. */
 async function openCommande(page: Page, state: string): Promise<void> {
   answerTheChannelsScreen(page, {
-    preferences: { labour: "included", channelId: COMMANDE.id },
+    preferences: {
+      countedParts: { labour: true, energy: true, workshop: true },
+      channelId: COMMANDE.id,
+    },
     sold: ON_COMMANDE,
   });
   await openScreen(page, { screen: Screen.ProfitabilityChannels, state });
@@ -109,7 +113,7 @@ async function openCommande(page: Page, state: string): Promise<void> {
 function answerCommandAgain(page: Page, sold: ProductsSoldOnChannel): void {
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [COMMANDE.id, "included"],
+    arguments: [COMMANDE.id, COUNTING_EVERY_PART],
     answer: sold,
   });
 }
@@ -229,7 +233,7 @@ test("CPT-13.10 AC3: lim typed in the row under the table proposes the lemonade,
   await openCommande(page, "sell-an-article");
   answerCommand(page, {
     command: "listProductsToSell",
-    arguments: [COMMANDE.id, "lim", "included"],
+    arguments: [COMMANDE.id, "lim", COUNTING_EVERY_PART],
     answer: LIM,
   });
   // The choices of VAT of the venue, the channel's first, as for every product not sold there.
@@ -317,7 +321,7 @@ test("CPT-13.10 AC4: 0 € sent from the popover is refused on its field and not
   await openCommande(page, "sale-refused");
   answerCommand(page, {
     command: "listProductsToSell",
-    arguments: [COMMANDE.id, "lim", "included"],
+    arguments: [COMMANDE.id, "lim", COUNTING_EVERY_PART],
     answer: LIM,
   });
   answerCommand(page, {
@@ -364,7 +368,7 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché stops its sale at once 
   });
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [MARCHE.id, "included"],
+    arguments: [MARCHE.id, COUNTING_EVERY_PART],
     answer: MARCHE_WITHOUT_FLAN,
   });
   const undone = answerCommand(page, {
@@ -389,7 +393,7 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché stops its sale at once 
   // The core gives the sale back: the products read again hold it as before.
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [MARCHE.id, "included"],
+    arguments: [MARCHE.id, COUNTING_EVERY_PART],
     answer: ON_MARCHE,
   });
   await banner(page).getByRole("button", { name: "Annuler" }).click();
@@ -413,7 +417,7 @@ test("CPT-13.10 AC5: Fermer on the banner of the flan stops its sale on Marché,
   });
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [MARCHE.id, "included"],
+    arguments: [MARCHE.id, COUNTING_EVERY_PART],
     answer: MARCHE_WITHOUT_FLAN,
   });
 

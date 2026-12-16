@@ -19,20 +19,20 @@ use crate::domain::costs_at_another_price::{
     CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsToCompare, PricesToChange, SalesToCost,
     articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
-use crate::domain::labour_cost::Labour;
+use crate::domain::counted_parts::CountedParts;
 use crate::domain::sale::{ArticleToSell, Product, ProductToSell, Sale};
 
 /// The prices to change, with the side of the change they are, today's prices being the other,
-/// and whether labour counts.
+/// and the parts the costs count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CostsAtAnotherPriceRequest {
     pub prices: PricesToChange,
-    pub labour: Labour,
+    pub counted: CountedParts,
 }
 
 /// The full costs per unit of the recipes that reach an article whose price changes, at any depth,
 /// each once, and the margins of their products on each channel they are sold on, before and
-/// after the change, today at the venue, with labour or without it as asked, the margins the
+/// after the change, today at the venue, on the parts counted as asked, the margins the
 /// change lowered under their target or raised to it told. A component pinned on an offer costs at
 /// that offer on both sides. An offer no article has is refused, then a station without a venue
 /// yet when a recipe costed is sold. Nothing more than the recipes and the articles is read when
@@ -57,7 +57,7 @@ where
     P: ProductToSellReading<Error = R::Error>,
     V: VenueReading<Error = R::Error>,
 {
-    let CostsAtAnotherPriceRequest { prices, labour } = request;
+    let CostsAtAnotherPriceRequest { prices, counted } = request;
     let ports_of_costs = &ports.full_costs.costs;
     let day = ports_of_costs.station_time.today();
     let recipes = ports_of_costs.recipes.every_recipe_to_cost();
@@ -70,7 +70,7 @@ where
     };
     let reaching = recipes_reaching(&recipes, &at_another_price.changed);
     if reaching.is_empty() {
-        return Ok(Ok(CostsAtAnotherPrice::none(labour)));
+        return Ok(Ok(CostsAtAnotherPrice::none(counted)));
     }
     let settings = settings_to_cost(ports_of_costs).await?;
     let channels = ports.full_costs.channels.list_channels();
@@ -111,7 +111,7 @@ where
         }),
     };
     let costs =
-        costs_at_another_price(&inputs, &reaching, labour).map_err(CostReadFailure::Fault)?;
+        costs_at_another_price(&inputs, &reaching, counted).map_err(CostReadFailure::Fault)?;
     Ok(Ok(costs))
 }
 

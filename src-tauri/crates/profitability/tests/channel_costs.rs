@@ -431,10 +431,10 @@ mod full_cost_on_a_channel {
     };
     use comptoir_profitability::{
         ArticleId, ArticleToCost, ArticleToSell, ArticleTypeToSell, ChannelFullCost,
-        ChannelFullCostCause, ChannelId, CostReadFailure, FullCostCause, Labour, MissingItemReason,
-        MissingPackaging, NamedToCost, NoUnitPriceReason, Product, ProductToSell, RecipeId, Sale,
-        SaleOutcome, read_full_costs_of_product, read_full_costs_on_channel,
-        unknown_channel_message,
+        ChannelFullCostCause, ChannelId, CostReadFailure, CountedParts, FullCostCause,
+        MissingItemReason, MissingPackaging, NamedToCost, NoUnitPriceReason, Product,
+        ProductToSell, RecipeId, Sale, SaleOutcome, read_full_costs_of_product,
+        read_full_costs_on_channel, unknown_channel_message,
     };
 
     use super::support::channel_cost_cases::{
@@ -520,7 +520,7 @@ mod full_cost_on_a_channel {
         Product::Article(ArticleId::from(article_id::LIMONADE))
     }
 
-    fn per_piece_shown(costs: &[ChannelFullCost], labour: Labour) -> Vec<String> {
+    fn per_piece_shown(costs: &[ChannelFullCost], labour: CountedParts) -> Vec<String> {
         costs
             .iter()
             .map(|cost| shown(&cost.total(labour).per_piece))
@@ -551,11 +551,11 @@ mod full_cost_on_a_channel {
             "in the order the channels were created, Événement selling nothing"
         );
         assert_eq!(
-            per_piece_shown(&costs, Labour::Included),
+            per_piece_shown(&costs, CountedParts::ALL),
             ["3,74 €", "4,02 €", "4,17 €"]
         );
         assert_eq!(
-            per_piece_shown(&costs, Labour::LeftOut)[0],
+            per_piece_shown(&costs, CountedParts::ALL.without_labour())[0],
             "1,74 €",
             "the tart on Salon de thé without labour"
         );
@@ -577,11 +577,11 @@ mod full_cost_on_a_channel {
         );
 
         assert_eq!(
-            per_piece_shown(&costs, Labour::Included),
+            per_piece_shown(&costs, CountedParts::ALL),
             ["1,10 €", "1,25 €"]
         );
         assert_eq!(
-            per_piece_shown(&costs, Labour::LeftOut),
+            per_piece_shown(&costs, CountedParts::ALL.without_labour()),
             ["1,10 €", "1,25 €"]
         );
         let case = case_of("Limonade 33 cl");
@@ -619,9 +619,19 @@ mod full_cost_on_a_channel {
                 Product::Recipe(RecipeId::from(recipe_id::THE_VERT_SENCHA)),
             ]
         );
-        assert_eq!(shown(&costs[7].with_labour.per_piece), "4,17 €");
-        assert_eq!(shown(&costs[5].with_labour.per_piece), "1,25 €");
-        assert!(costs.iter().all(|cost| cost.with_labour.is_complete()));
+        assert_eq!(
+            shown(&costs[7].total(CountedParts::ALL).per_piece),
+            "4,17 €"
+        );
+        assert_eq!(
+            shown(&costs[5].total(CountedParts::ALL).per_piece),
+            "1,25 €"
+        );
+        assert!(
+            costs
+                .iter()
+                .all(|cost| cost.total(CountedParts::ALL).is_complete())
+        );
     }
 
     fn the_entremets_box_id() -> ArticleId {
@@ -671,7 +681,7 @@ mod full_cost_on_a_channel {
         let [on_commande] = read.as_slice() else {
             panic!("the entremets is sold on Commande alone: {read:?}");
         };
-        let missing = &on_commande.with_labour.missing;
+        let missing = &on_commande.total(CountedParts::ALL).missing;
         assert!(
             matches!(
                 missing.as_slice(),
@@ -693,7 +703,10 @@ mod full_cost_on_a_channel {
                 reason: MissingItemReason::NoOffer,
             })
         );
-        assert_eq!(shown(&on_commande.with_labour.per_piece), "16,65 €");
+        assert_eq!(
+            shown(&on_commande.total(CountedParts::ALL).per_piece),
+            "16,65 €"
+        );
     }
 
     #[test]

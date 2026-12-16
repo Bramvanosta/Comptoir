@@ -9,9 +9,9 @@ mod support;
 use comptoir_example_data::{example_data, recipe_id};
 use comptoir_kernel::{Amount, CalendarDay, Ratio, Unit};
 use comptoir_profitability::{
-    ArticleId, FullCost, FullCostCause, Labour, MissingItem, MissingItemReason, MissingWorkSetting,
-    NamedToCost, RecipeId, RecipeToCost, SettingsToCost, StepWithoutAnAppliance, WorkSetting,
-    full_costs_of,
+    ArticleId, CountedParts, FullCost, FullCostCause, MissingItem, MissingItemReason,
+    MissingWorkSetting, NamedToCost, RecipeId, RecipeToCost, SettingsToCost,
+    StepWithoutAnAppliance, WorkSetting, full_costs_of,
 };
 use support::example_set::{example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set};
 use support::full_cost_cases::{assert_costs_as_the_case_writes, case_of, cases_of_recipes, shown};
@@ -68,16 +68,19 @@ fn ac1_the_tart_costs_0_80_of_material_2_00_of_labour_0_04_of_energy_0_90_of_wor
         ["0,80 €", "2,00 €", "0,04 €", "0,90 €"].map(str::to_string)
     );
     assert_eq!(
-        tart.with_labour.batch,
+        tart.total(CountedParts::ALL).batch,
         Amount::of_euros(Ratio::of(4_492_885, 100_000))
     );
-    assert_eq!(shown(&tart.with_labour.batch), "44,93 €");
-    assert_eq!(tart.with_labour.per_unit.unit(), Unit::Piece);
-    assert_eq!(shown(tart.with_labour.per_unit.amount()), "3,74 €");
+    assert_eq!(shown(&tart.total(CountedParts::ALL).batch), "44,93 €");
+    assert_eq!(tart.total(CountedParts::ALL).per_unit.unit(), Unit::Piece);
+    assert_eq!(
+        shown(tart.total(CountedParts::ALL).per_unit.amount()),
+        "3,74 €"
+    );
     assert!(
-        tart.with_labour.is_complete(),
+        tart.total(CountedParts::ALL).is_complete(),
         "{:?}",
-        tart.with_labour.missing
+        tart.total(CountedParts::ALL).missing
     );
     assert_costs_as_the_case_writes(tart, &case_of("Tartelette citron meringuée"), &recipes);
 }
@@ -88,7 +91,7 @@ fn ac2_without_labour_the_tart_costs_1_74_a_piece_and_20_93_the_batch_its_share_
     let (costs, _) = full_costs_with(&settings_of_the_set());
     let tart = cost_of(recipe_id::TARTELETTE, &costs);
 
-    let without = tart.total(Labour::LeftOut);
+    let without = tart.total(CountedParts::ALL.without_labour());
 
     assert_eq!(
         without.batch,
@@ -104,7 +107,10 @@ fn ac2_without_labour_the_tart_costs_1_74_a_piece_and_20_93_the_batch_its_share_
             .plus(&tart.workshop.amount)
     );
     assert_eq!(tart.workshop.amount, Amount::of_cents(1080));
-    assert_eq!(tart.total(Labour::Included), &tart.with_labour);
+    assert_eq!(
+        tart.total(CountedParts::ALL).batch,
+        without.batch.plus(&tart.labour.amount)
+    );
 }
 
 #[test]
@@ -164,14 +170,17 @@ fn ac4_without_production_hours_the_entremets_is_incomplete_naming_its_puree_its
             day: today(),
         }),
     ];
-    assert_eq!(entremets.with_labour.missing, expected);
-    assert_eq!(entremets.without_labour.missing, expected);
+    assert_eq!(entremets.total(CountedParts::ALL).missing, expected);
+    assert_eq!(
+        entremets.total(CountedParts::ALL.without_labour()).missing,
+        expected
+    );
     assert!(entremets.workshop.amount.is_zero());
     // Every recipe misses the setting the same way.
     assert!(
         costs
             .iter()
-            .all(|cost| cost.with_labour.missing.contains(&expected[2]))
+            .all(|cost| cost.total(CountedParts::ALL).missing.contains(&expected[2]))
     );
 }
 
@@ -180,9 +189,15 @@ fn ac4_with_the_settings_of_the_set_the_entremets_alone_reads_at_least_33_30_the
     let (costs, recipes) = full_costs_with(&settings_of_the_set());
     let entremets = cost_of(recipe_id::ENTREMETS, &costs);
 
-    assert!(!entremets.with_labour.is_complete());
-    assert_eq!(entremets.with_labour.batch, Amount::of_cents(3330));
-    assert_eq!(shown(entremets.with_labour.per_unit.amount()), "16,65 €");
+    assert!(!entremets.total(CountedParts::ALL).is_complete());
+    assert_eq!(
+        entremets.total(CountedParts::ALL).batch,
+        Amount::of_cents(3330)
+    );
+    assert_eq!(
+        shown(entremets.total(CountedParts::ALL).per_unit.amount()),
+        "16,65 €"
+    );
     assert_costs_as_the_case_writes(
         entremets,
         &case_of("Entremets framboise pistache"),
@@ -218,10 +233,16 @@ fn without_labour_a_missing_target_hourly_rate_is_no_cause_and_with_labour_it_is
         setting: WorkSetting::TargetHourlyRate,
         day: today(),
     });
-    assert_eq!(tart.with_labour.missing, [rate_missing]);
-    assert!(tart.without_labour.is_complete());
-    assert_eq!(tart.with_labour.batch, tart.without_labour.batch);
-    assert_eq!(shown(&tart.without_labour.batch), "20,93 €");
+    assert_eq!(tart.total(CountedParts::ALL).missing, [rate_missing]);
+    assert!(tart.total(CountedParts::ALL.without_labour()).is_complete());
+    assert_eq!(
+        tart.total(CountedParts::ALL).batch,
+        tart.total(CountedParts::ALL.without_labour()).batch
+    );
+    assert_eq!(
+        shown(&tart.total(CountedParts::ALL.without_labour()).batch),
+        "20,93 €"
+    );
 }
 
 #[test]
@@ -235,7 +256,7 @@ fn a_missing_price_of_the_kwh_leaves_the_energy_out_naming_the_setting() {
 
     assert!(tart.energy.amount.is_zero());
     assert_eq!(
-        tart.without_labour.missing,
+        tart.total(CountedParts::ALL.without_labour()).missing,
         [FullCostCause::MissingSetting(MissingWorkSetting {
             setting: WorkSetting::KwhPrice,
             day: today(),
@@ -249,12 +270,15 @@ fn a_recipe_without_any_working_time_is_incomplete_with_labour_and_without() {
     let costs = full_costs_of(&[recipe], &[], &settings_of_the_set(), &today())
         .unwrap_or_else(|fault| panic!("{fault}"));
 
-    assert_eq!(costs[0].with_labour.missing, [FullCostCause::NoWorkingTime]);
     assert_eq!(
-        costs[0].without_labour.missing,
+        costs[0].total(CountedParts::ALL).missing,
         [FullCostCause::NoWorkingTime]
     );
-    assert!(costs[0].with_labour.batch.is_zero());
+    assert_eq!(
+        costs[0].total(CountedParts::ALL.without_labour()).missing,
+        [FullCostCause::NoWorkingTime]
+    );
+    assert!(costs[0].total(CountedParts::ALL).batch.is_zero());
 }
 
 #[test]
@@ -280,10 +304,9 @@ fn a_step_left_out_in_a_base_is_named_with_its_path_through_the_recipe_that_hold
     let costs = full_costs_of(&[tart, base], &[], &settings_of_the_set(), &today())
         .unwrap_or_else(|fault| panic!("{fault}"));
 
-    let Some(FullCostCause::NameWithoutAnAppliance { step, paths }) =
-        costs[0].with_labour.missing.first()
-    else {
-        panic!("{:?}", costs[0].with_labour.missing);
+    let missing = costs[0].total(CountedParts::ALL).missing;
+    let Some(FullCostCause::NameWithoutAnAppliance { step, paths }) = missing.first() else {
+        panic!("{missing:?}");
     };
     assert_eq!((step.number, step.name.as_str()), (2, "Four exemple"));
     let names: Vec<Vec<&str>> = paths
@@ -391,10 +414,16 @@ fn cpt_14_13_ac1_the_milk_on_demand_gives_its_0_02_on_its_line_and_the_cup_costs
         parts_per_unit_shown(cup),
         ["0,16 €", "0,33 €", "0,02 €", "0,15 €"].map(str::to_string)
     );
-    assert_eq!(shown(cup.with_labour.per_unit.amount()), "0,66 €");
-    assert!(cup.with_labour.is_complete());
+    assert_eq!(
+        shown(cup.total(CountedParts::ALL).per_unit.amount()),
+        "0,66 €"
+    );
+    assert!(cup.total(CountedParts::ALL).is_complete());
     // The milk counted, the cup costs its 0,02 € more.
-    assert_eq!(shown(counted.with_labour.per_unit.amount()), "0,68 €");
+    assert_eq!(
+        shown(counted.total(CountedParts::ALL).per_unit.amount()),
+        "0,68 €"
+    );
     assert_eq!(
         counted.material.total.minus(&cup.material.total),
         Amount::of_cents(2)
@@ -425,11 +454,14 @@ fn cpt_14_13_ac1_a_line_on_demand_without_a_price_leaves_the_cost_complete() {
 
     assert!(costs[0].material.lines[2].line_cost().is_err());
     assert!(
-        costs[0].with_labour.is_complete(),
+        costs[0].total(CountedParts::ALL).is_complete(),
         "{:?}",
-        costs[0].with_labour.missing
+        costs[0].total(CountedParts::ALL).missing
     );
-    assert_eq!(shown(costs[0].with_labour.per_unit.amount()), "0,66 €");
+    assert_eq!(
+        shown(costs[0].total(CountedParts::ALL).per_unit.amount()),
+        "0,66 €"
+    );
 }
 
 #[test]
@@ -505,4 +537,168 @@ fn cpt_14_13_ac3_a_component_on_demand_of_a_base_stays_out_of_the_cost_of_the_re
     // Half the batch of the base: 2,50 € with the decoration, 1,00 € without it.
     assert_eq!(recipe_counted, Amount::of_cents(250));
     assert_eq!(recipe_on_demand, Amount::of_cents(100));
+}
+
+/// The parts counted that matter: every part, the material alone, and each part alone left out.
+fn the_choices() -> [(&'static str, CountedParts); 5] {
+    [
+        ("every part", CountedParts::ALL),
+        ("the material alone", CountedParts::MATERIAL_ALONE),
+        ("without labour", CountedParts::ALL.without_labour()),
+        ("without energy", CountedParts::ALL.without_energy()),
+        ("without workshop", CountedParts::ALL.without_workshop()),
+    ]
+}
+
+#[test]
+fn rc_2_counted_parts_the_tart_counts_its_material_and_the_parts_counted_alone() {
+    let (costs, _) = full_costs_with(&settings_of_the_set());
+    let tart = cost_of(recipe_id::TARTELETTE, &costs);
+
+    let shown_of = |counted: CountedParts| {
+        let total = tart.total(counted);
+        (shown(&total.batch), shown(total.per_unit.amount()))
+    };
+
+    let pairs = |batch: &str, per_unit: &str| (batch.to_string(), per_unit.to_string());
+    assert_eq!(shown_of(CountedParts::ALL), pairs("44,93 €", "3,74 €"));
+    assert_eq!(
+        shown_of(CountedParts::MATERIAL_ALONE),
+        pairs("9,60 €", "0,80 €")
+    );
+    assert_eq!(
+        shown_of(CountedParts::ALL.without_labour()),
+        pairs("20,93 €", "1,74 €")
+    );
+    assert_eq!(
+        shown_of(CountedParts::ALL.without_energy()),
+        pairs("44,40 €", "3,70 €")
+    );
+    assert_eq!(
+        shown_of(CountedParts::ALL.without_workshop()),
+        pairs("34,13 €", "2,84 €")
+    );
+    for (choice, counted) in the_choices() {
+        let parts = [
+            (true, &tart.material.total),
+            (counted.labour, &tart.labour.amount),
+            (counted.energy, &tart.energy.amount),
+            (counted.workshop, &tart.workshop.amount),
+        ];
+        let sum = parts
+            .iter()
+            .filter(|(is_counted, _)| *is_counted)
+            .fold(Amount::zero(), |sum, (_, part)| sum.plus(part));
+        assert_eq!(tart.total(counted).batch, sum, "{choice}");
+        assert!(tart.total(counted).is_complete(), "{choice}");
+    }
+}
+
+#[test]
+fn rc_2_counted_parts_a_part_left_out_is_still_computed_whatever_is_counted() {
+    let (costs, _) = full_costs_with(&settings_of_the_set());
+    let tart = cost_of(recipe_id::TARTELETTE, &costs);
+
+    assert_eq!(
+        parts_per_unit_shown(tart),
+        ["0,80 €", "2,00 €", "0,04 €", "0,90 €"]
+    );
+    assert_eq!(tart.workshop.amount, Amount::of_cents(1080));
+    assert_eq!(tart.labour.amount, Amount::of_cents(2400));
+}
+
+#[test]
+fn rc_2_counted_parts_a_setting_missing_is_a_cause_only_while_its_part_is_counted() {
+    let settings = SettingsToCost {
+        target_hourly_rate: Default::default(),
+        production_hours: Default::default(),
+        kwh_price: Default::default(),
+        ..settings_of_the_set()
+    };
+    let (costs, _) = full_costs_with(&settings);
+    let tart = cost_of(recipe_id::TARTELETTE, &costs);
+    let missing = |setting| {
+        FullCostCause::MissingSetting(MissingWorkSetting {
+            setting,
+            day: today(),
+        })
+    };
+    let (rate, kwh, hours) = (
+        missing(WorkSetting::TargetHourlyRate),
+        missing(WorkSetting::KwhPrice),
+        missing(WorkSetting::ProductionHours),
+    );
+
+    assert_eq!(
+        tart.total(CountedParts::ALL).missing,
+        [rate.clone(), kwh.clone(), hours.clone()]
+    );
+    assert_eq!(
+        tart.total(CountedParts::ALL.without_labour()).missing,
+        [kwh.clone(), hours.clone()]
+    );
+    assert_eq!(
+        tart.total(CountedParts::ALL.without_energy()).missing,
+        [rate.clone(), hours]
+    );
+    assert_eq!(
+        tart.total(CountedParts::ALL.without_workshop()).missing,
+        [rate, kwh]
+    );
+    assert!(tart.total(CountedParts::MATERIAL_ALONE).is_complete());
+}
+
+#[test]
+fn rc_2_counted_parts_a_step_without_an_appliance_is_no_cause_without_energy() {
+    let base = a_recipe_to_cost()
+        .with_id(id(0xe2))
+        .named("Base exemple")
+        .yielding(comptoir_kernel::Quantity::of(1, Unit::Kilogram))
+        .working(Some(10))
+        .naming("Four exemple", 20)
+        .build();
+    let tart = a_recipe_to_cost()
+        .with_id(id(0xe1))
+        .with(
+            support::a_nested_recipe()
+                .of(id(0xe2))
+                .using(comptoir_kernel::Quantity::of(500, Unit::Gram)),
+        )
+        .working(Some(30))
+        .build();
+
+    let costs = full_costs_of(&[tart, base], &[], &settings_of_the_set(), &today())
+        .unwrap_or_else(|fault| panic!("{fault}"));
+
+    assert!(!costs[0].total(CountedParts::ALL).is_complete());
+    assert!(
+        costs[0]
+            .total(CountedParts::ALL.without_energy())
+            .is_complete()
+    );
+}
+
+#[test]
+fn rc_2_counted_parts_no_working_time_is_a_cause_while_labour_or_the_workshop_is_counted() {
+    let recipe = a_recipe_to_cost().with_id(id(0xe1)).build();
+    let costs = full_costs_of(&[recipe], &[], &settings_of_the_set(), &today())
+        .unwrap_or_else(|fault| panic!("{fault}"));
+    let cost = &costs[0];
+
+    for (choice, counted) in the_choices() {
+        let expected: &[FullCostCause] = if counted.labour || counted.workshop {
+            &[FullCostCause::NoWorkingTime]
+        } else {
+            &[]
+        };
+        assert_eq!(cost.total(counted).missing, expected, "{choice}");
+    }
+    let energy_alone = CountedParts::MATERIAL_ALONE;
+    assert!(
+        cost.total(CountedParts {
+            energy: true,
+            ..energy_alone
+        })
+        .is_complete()
+    );
 }

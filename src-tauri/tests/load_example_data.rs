@@ -17,7 +17,7 @@ use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime}
 use comptoir_lib::commands::{
     list_recipe_tiles_inner, read_full_cost_inner, read_margins_of_product_inner,
 };
-use comptoir_lib::contract::Labour;
+use comptoir_lib::contract::CountedParts;
 use comptoir_lib::example_data::{
     LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
 };
@@ -693,17 +693,17 @@ async fn cpt_14_14_ac1_once_loaded_boissons_holds_four_recipes_of_one_cup_and_th
     .expect("a filter");
     let tea = comptoir_example_data::recipe_id::THE_VERT_SENCHA;
 
-    let list = list_recipe_tiles_inner(&ports, boissons, None, Labour::Included)
+    let list = list_recipe_tiles_inner(&ports, boissons, None, CountedParts::ALL)
         .await
         .expect("the drinks");
-    let cost = read_full_cost_inner(&ports, tea, Labour::Included)
+    let cost = read_full_cost_inner(&ports, tea, CountedParts::ALL)
         .await
         .expect("the cost of the tea");
     let channels = read_margins_of_product_inner(
         &ports,
         serde_json::from_value(serde_json::json!({ "kind": "recipe", "id": tea }))
             .expect("a product"),
-        Labour::Included,
+        CountedParts::ALL,
     )
     .await
     .expect("the margins of the tea");

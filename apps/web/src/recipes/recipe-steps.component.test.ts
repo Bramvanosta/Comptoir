@@ -17,6 +17,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import {
   ENERGY_OF_THE_BAKING,
@@ -109,10 +110,10 @@ function stepCostsFollowing(totals: string | null): StepCostsOnItsPage {
 
 /** Answers the costs of the steps of the tart that follow the totals given, from now on. */
 function answerTheTimes(page: Page, totals: string | null): void {
-  for (const labour of ["included", "left_out"] as const) {
+  for (const counted of [COUNTING_EVERY_PART, COUNTING_NO_LABOUR]) {
     answerCommand(page, {
       command: "readStepCosts",
-      arguments: [TART_ID, labour],
+      arguments: [TART_ID, counted],
       answer: stepCostsFollowing(totals),
     });
   }
@@ -867,7 +868,7 @@ test("CPT-11.7 AC5: with labour left out no step shows labour, the heading says 
   answerCommand(page, {
     command: "readStationPreferences",
     arguments: [],
-    answer: { labour: "left_out", channelId: null },
+    answer: { countedParts: { labour: false, energy: true, workshop: true }, channelId: null },
   });
   await openTheTart(page, "steps-without-labour", THE_MOCKUP_TART);
 

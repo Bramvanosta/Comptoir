@@ -10,7 +10,7 @@ mod support;
 use comptoir_kernel::{Amount, CalendarDay, Duration, Ratio};
 use comptoir_profitability::testing::{an_appliance, an_appliance_id};
 use comptoir_profitability::{
-    Appliance, ApplianceOfAStepToCost, ApplianceOutcome, EnergyOfAStep, KwhPrice, Labour,
+    Appliance, ApplianceOfAStepToCost, ApplianceOutcome, CountedParts, EnergyOfAStep, KwhPrice,
     MissingWorkSetting, StepApplianceToCost, StepToCost, TargetHourlyRate, WorkSetting,
     costs_of_the_steps, energy_of_an_appliance_to_create,
 };
@@ -87,7 +87,7 @@ fn the_steps() -> Vec<StepToCost> {
 #[test]
 fn cpt_11_10_each_step_is_costed_exactly_and_the_appliances_are_totalled_in_the_order_the_steps_first_use_them()
  {
-    let costs = costs_of_the_steps(&the_steps(), Ok(&rate()), Ok(&price()), Labour::Included);
+    let costs = costs_of_the_steps(&the_steps(), Ok(&rate()), Ok(&price()), CountedParts::ALL);
 
     assert_eq!(costs.steps[0].labour, Some(Ok(euros(5, 1))));
     assert_eq!(costs.steps[0].energy, None);
@@ -144,7 +144,7 @@ fn cpt_11_10_a_missing_setting_is_said_for_what_it_leaves_out_and_labour_left_ou
         &the_steps(),
         Err(missing(WorkSetting::TargetHourlyRate)),
         Err(missing(WorkSetting::KwhPrice)),
-        Labour::Included,
+        CountedParts::ALL,
     );
     assert_eq!(
         costs.steps[0].labour,
@@ -156,7 +156,12 @@ fn cpt_11_10_a_missing_setting_is_said_for_what_it_leaves_out_and_labour_left_ou
     );
     assert_eq!(costs.appliances[0].kwh, Ratio::of(12, 5));
 
-    let left_out = costs_of_the_steps(&the_steps(), Ok(&rate()), Ok(&price()), Labour::LeftOut);
+    let left_out = costs_of_the_steps(
+        &the_steps(),
+        Ok(&rate()),
+        Ok(&price()),
+        CountedParts::ALL.without_labour(),
+    );
     assert_eq!(left_out.steps[0].labour, None);
     assert_eq!(left_out.labour, None);
     assert_eq!(left_out.working_time, minutes(15));

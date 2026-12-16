@@ -158,43 +158,75 @@ test("Recette rc.5 E: a number of days the core refuses is said beside the field
   );
 });
 
-const labourSwitch = (page: Page) => page.getByRole("switch", { name: "Compter la main d'oeuvre" });
+const partSwitch = (page: Page, name: string) => page.getByRole("switch", { name });
+const labourSwitch = (page: Page) => partSwitch(page, "Main d'oeuvre");
 
-test("Recette M2 1: Général says whether the costs count labour, counted on a station that never chose, and a switch turned off is kept at once", async ({
+test("rc.2 counted parts: Général says what the costs count, every part on a station that never chose, the material always", async ({
   page,
 }) => {
-  const kept = answerCommand(page, {
-    command: "chooseLabour",
-    arguments: ["left_out"],
-    answer: { labour: "left_out", channelId: null },
-  });
-  await openOnGeneral(page, "labour");
+  await openOnGeneral(page, "counted-parts");
 
-  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "true");
+  const group = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Ce que comptent les coûts" }) });
+  await expect(group).toBeVisible();
+  await expect(group.getByText("Toujours comptée, au prix des offres retenues.")).toBeVisible();
+  for (const name of ["Main d'oeuvre", "Énergie", "Part de l'atelier"]) {
+    await expect(partSwitch(page, name)).toHaveAttribute("aria-checked", "true");
+  }
   await expect(
-    page.getByText(
-      "Les coûts, les marges et les taux de marque comptent le temps de travail au taux horaire de l'établissement.",
+    group.getByText("Le temps de travail des étapes, au taux horaire cible de l'établissement."),
+  ).toBeVisible();
+  await expect(
+    group.getByText("Ce que consomment les appareils des étapes, au prix du kWh."),
+  ).toBeVisible();
+  await expect(
+    group.getByText(
+      "Les charges fixes, portées par le temps de travail au coût horaire de l'atelier.",
     ),
   ).toBeVisible();
   await checkScreen(page);
-  await labourSwitch(page).click();
-
-  await expect.poll(() => kept.length).toBe(1);
-  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "false");
 });
 
-test("Recette M2 1: a choice of the labour the shell could not keep puts the switch back and says why", async ({
+test("rc.2 counted parts: each switch turned off is kept at once with the others as they stand", async ({
+  page,
+}) => {
+  const withoutEnergy = { labour: true, energy: false, workshop: true };
+  const materialAndLabour = { labour: true, energy: false, workshop: false };
+  const keptWithoutEnergy = answerCommand(page, {
+    command: "chooseCountedParts",
+    arguments: [withoutEnergy],
+    answer: { countedParts: withoutEnergy, channelId: null },
+  });
+  const keptMaterialAndLabour = answerCommand(page, {
+    command: "chooseCountedParts",
+    arguments: [materialAndLabour],
+    answer: { countedParts: materialAndLabour, channelId: null },
+  });
+  await openOnGeneral(page, "counted-parts-chosen");
+
+  await partSwitch(page, "Énergie").click();
+  await expect.poll(() => keptWithoutEnergy.length).toBe(1);
+  await partSwitch(page, "Part de l'atelier").click();
+
+  await expect.poll(() => keptMaterialAndLabour.length).toBe(1);
+  await expect(partSwitch(page, "Énergie")).toHaveAttribute("aria-checked", "false");
+  await expect(partSwitch(page, "Part de l'atelier")).toHaveAttribute("aria-checked", "false");
+  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "true");
+});
+
+test("rc.2 counted parts: a choice the shell could not keep puts the switch back and says why", async ({
   page,
 }) => {
   failCommand(page, {
-    command: "chooseLabour",
-    arguments: ["left_out"],
+    command: "chooseCountedParts",
+    arguments: [{ labour: false, energy: true, workshop: true }],
     refusal: {
       kind: "preference_not_kept",
       message: "Le réglage n'a pas pu être gardé.",
     },
   });
-  await openOnGeneral(page, "labour-not-kept");
+  await openOnGeneral(page, "counted-parts-not-kept");
 
   await labourSwitch(page).click();
 

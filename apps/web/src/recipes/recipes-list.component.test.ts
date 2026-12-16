@@ -19,6 +19,7 @@ import {
   failToReachCommand,
   type RefusalOf,
 } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
@@ -399,7 +400,7 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
   answerTheReadingOff(page);
   failCommand(page, {
     command: "listRecipes",
-    arguments: [NO_FILTER, null, "included"],
+    arguments: [NO_FILTER, null, COUNTING_EVERY_PART],
     refusal: { kind: "database", message: MESSAGE },
   });
   await openTheRecipes(page, "not-loaded");
@@ -426,7 +427,10 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
 
 test("when the core is not reached for the recipes, the screen says so", async ({ page }) => {
   answerTheReadingOff(page);
-  failToReachCommand(page, { command: "listRecipes", arguments: [NO_FILTER, null, "included"] });
+  failToReachCommand(page, {
+    command: "listRecipes",
+    arguments: [NO_FILTER, null, COUNTING_EVERY_PART],
+  });
   await openTheRecipes(page, "unreachable");
 
   await expect(page.getByRole("alert").getByRole("heading")).toHaveText(
@@ -447,13 +451,13 @@ function answerTheTiles(
   page: Page,
   tiles: RecipeTiles,
   counted: RecipesInTheSidebar,
-  { channelId, labour }: ShownOn = NEVER_CHOSEN,
+  { channelId, countedParts }: ShownOn = NEVER_CHOSEN,
 ): readonly unknown[] {
   answerTheReadingOff(page);
   answerTheSidebar(page, counted);
   return answerCommand(page, {
     command: "listRecipes",
-    arguments: [NO_FILTER, channelId, labour],
+    arguments: [NO_FILTER, channelId, countedParts],
     answer: tiles,
   });
 }
@@ -536,11 +540,11 @@ test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count an
   const chosen = answerCommand(page, {
     command: "chooseChannel",
     arguments: [MARKET_ID],
-    answer: { labour: "included", channelId: MARKET_ID },
+    answer: { countedParts: { labour: true, energy: true, workshop: true }, channelId: MARKET_ID },
   });
   answerTheTiles(page, TILES_ON_THE_MARKET, SIDEBAR_ON_THE_MARKET, {
     channelId: MARKET_ID,
-    labour: "included",
+    countedParts: { labour: true, energy: true, workshop: true },
   });
 
   await channelPopUp(page).click();
@@ -596,11 +600,11 @@ test("CPT-14.4 AC3: labour left out in Réglages on Salon de thé, the costs, th
   answerCommand(page, {
     command: "readStationPreferences",
     arguments: [],
-    answer: { labour: "left_out", channelId: null },
+    answer: { countedParts: { labour: false, energy: true, workshop: true }, channelId: null },
   });
   answerTheTiles(page, TILES_WITHOUT_LABOUR, SIDEBAR_WITHOUT_LABOUR, {
     channelId: null,
-    labour: "left_out",
+    countedParts: { labour: false, energy: true, workshop: true },
   });
 
   await page.evaluate(() =>
@@ -662,11 +666,11 @@ test("CPT-14.4 AC5: Marché chosen and the application started again, the list o
   answerCommand(page, {
     command: "readStationPreferences",
     arguments: [],
-    answer: { labour: "included", channelId: MARKET_ID },
+    answer: { countedParts: { labour: true, energy: true, workshop: true }, channelId: MARKET_ID },
   });
   answerTheTiles(page, TILES_ON_THE_MARKET, SIDEBAR_ON_THE_MARKET, {
     channelId: MARKET_ID,
-    labour: "included",
+    countedParts: { labour: true, energy: true, workshop: true },
   });
   await openTheRecipes(page, "market-kept");
 
@@ -698,7 +702,7 @@ function answerTheCategory(page: Page, categoryId: string, tiles: RecipeTiles): 
   });
   answerCommand(page, {
     command: "listRecipes",
-    arguments: [{ ...NO_FILTER, categoryId }, null, "included"],
+    arguments: [{ ...NO_FILTER, categoryId }, null, COUNTING_EVERY_PART],
     answer: tiles,
   });
 }
@@ -918,7 +922,7 @@ test("CPT-23.7: the search is sent once the typing rests, a category at once, an
   answerTheRecipes(page, OF_THE_MOCKUP);
   const held = answerCommandOnceReleased(page, {
     command: "listRecipes",
-    arguments: [filterOf({ search: "crème" }), null, "included"],
+    arguments: [filterOf({ search: "crème" }), null, COUNTING_EVERY_PART],
     answer: keptOf(OF_THE_MOCKUP, {
       filter: filterOf({ search: "crème" }),
       lines: [{ category: BASES, countShown: "2 recettes", recipes: [LEMON_CURD, CUSTARD] }],
@@ -978,7 +982,10 @@ test("CPT-23.7: a list the core fails to give after the first keeps the recipes 
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
   const choux = filterOf({ categoryId: CHOUX.id });
-  failToReachCommand(page, { command: "listRecipes", arguments: [choux, null, "included"] });
+  failToReachCommand(page, {
+    command: "listRecipes",
+    arguments: [choux, null, COUNTING_EVERY_PART],
+  });
   await openTheRecipes(page, "failed-after");
 
   await entry(page, "Choux").click();

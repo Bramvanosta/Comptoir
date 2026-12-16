@@ -6,7 +6,7 @@
 //! of a price did (`read_last_price_change_of_article_inner`), each in its `*_with_exact_inner`
 //! form. Every figure and sentence is written by the core as the screen shows it, with the exact
 //! amounts beside. The recipes under their target are counted on the channel asked, the first
-//! created when none is, a channel none has refused, with labour or without it as the call asks,
+//! created when none is, a channel none has refused, on the parts counted the call asks,
 //! as the other reading tools count it. They write nothing.
 
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::answers::{answer_of, input_of, input_schema_of, refused};
-use super::profitability::{LabourInput, labour_of};
+use super::profitability::{CountedPartsInput, counted_parts_of};
 use super::server::ComptoirMcp;
 use crate::commands::{
     ShownOn, channel_asked_inner, compare_offers_of_article_with_exact_inner,
@@ -49,11 +49,12 @@ pub struct SupplierReportInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub channel_id: Option<Uuid>,
-    /// `included` counts the labour of the recipes at the target hourly rate, `left_out` leaves
-    /// it out; left out of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
 /// The purchases of one supplier since a day.
@@ -89,11 +90,12 @@ pub struct OfferComparisonInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub channel_id: Option<Uuid>,
-    /// `included` counts the labour of the recipes at the target hourly rate, `left_out` leaves
-    /// it out; left out of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
 /// The last change of the price of an article.
@@ -104,11 +106,12 @@ pub struct LastPriceChangeInput {
     /// The identifier of the article, as a tool gave it.
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub article_id: Uuid,
-    /// `included` counts the labour of the recipes at the target hourly rate, `left_out` leaves
-    /// it out; left out of the call, it is `included`.
+    /// The parts of a cost the figures count beside the material, which they always count:
+    /// `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call
+    /// says `false`; left out of the call, every part is counted.
     #[serde(default, deserialize_with = "present")]
-    #[schemars(with = "LabourInput")]
-    pub labour: Option<LabourInput>,
+    #[schemars(with = "CountedPartsInput")]
+    pub counted_parts: Option<CountedPartsInput>,
 }
 
 /// What the last change of the price of an article did, `null` when there is none to tell.
@@ -132,7 +135,7 @@ impl ComptoirMcp {
         name = "read_supplier_report",
         input_schema = input_schema_of::<SupplierReportInput>(),
         title = "Supplier report",
-        description = "The supplier report as the application shows it, today at the venue, since a day (`since`): the day read and the days it may start from (`since`, `choices`), its subtitle; what is bought from each supplier (`suppliers`: its offers preferred, its other offers, its prices changed and its latest price, each said); the articles cheaper at another supplier than at their preferred offer (`cheaperElsewhere`); and the prices changed since the day (`changedPrices`), each with its article, its supplier, its pack, its price now and before, its change, and the recipes that reach its article with those under their target on the channel asked (`channelId`), with labour or without it (`labour`). Every figure and sentence is written as the application shows it (`9,40 €`, `+3,3 %`), and `exact` gives, by `offerId` in the same order, each article cheaper elsewhere (`cheaperElsewhere`: the unit price of its preferred offer and of the cheapest, their difference, in euros, and that difference in percent) and each price changed (`changedPrices`: the amount of its pack now and before and the unit price each gives, in euros, and its change in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then a channel none has (`unknown_channel` on `channelId`). `read_purchases_of_supplier` reads one supplier, `compare_offers_of_article` one article. Read only.",
+        description = "The supplier report as the application shows it, today at the venue, since a day (`since`): the day read and the days it may start from (`since`, `choices`), its subtitle; what is bought from each supplier (`suppliers`: its offers preferred, its other offers, its prices changed and its latest price, each said); the articles cheaper at another supplier than at their preferred offer (`cheaperElsewhere`); and the prices changed since the day (`changedPrices`), each with its article, its supplier, its pack, its price now and before, its change, and the recipes that reach its article with those under their target on the channel asked (`channelId`), on the parts counted (`countedParts`). Every figure and sentence is written as the application shows it (`9,40 €`, `+3,3 %`), and `exact` gives, by `offerId` in the same order, each article cheaper elsewhere (`cheaperElsewhere`: the unit price of its preferred offer and of the cheapest, their difference, in euros, and that difference in percent) and each price changed (`changedPrices`: the amount of its pack now and before and the unit price each gives, in euros, and its change in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then a channel none has (`unknown_channel` on `channelId`). `read_purchases_of_supplier` reads one supplier, `compare_offers_of_article` one article. Read only.",
         annotations(
             title = "Supplier report",
             read_only_hint = true,
@@ -151,7 +154,7 @@ impl ComptoirMcp {
         };
         let shown_on = ShownOn {
             channel_id: input.channel_id,
-            labour: labour_of(input.labour),
+            counted_parts: counted_parts_of(input.counted_parts),
         };
         let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
         let venue = self.venue().ports().await;
@@ -204,7 +207,7 @@ impl ComptoirMcp {
         name = "compare_offers_of_article",
         input_schema = input_schema_of::<OfferComparisonInput>(),
         title = "Offers of an article compared",
-        description = "The offers of one article (`articleId`) compared with its preferred one, today at the venue, as the application shows them: those of the variant of the offer selected (`offerId`, the cheapest other offer when left out), the preferred one first, each with its supplier, its pack, what the article costs per unit from it since its day and its difference with the preferred one (`offers`); and, for an offer selected that is not the preferred one, what retaining it would change (`ifChosen`): the recipes whose cost per unit changes, their rate on the channel asked (`channelId`), with labour or without it (`labour`), and the sentence of the application. Every figure and sentence is written as the application shows it, and `exact` gives each offer by `offerId` in the same order (`offers`: the amount of its pack and the unit price it gives, its difference per unit with the preferred one in euros and in percent) and each recipe of `ifChosen` by `recipeId` (its cost per unit before and after, in euros, and its rate on the channel, in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A channel none has is refused (`unknown_channel` on `channelId`), then an unknown article (`unknown_article`), then an offer that is not one of its offers (`unknown_offer`). `choose_preferred_offer` retains an offer. Read only.",
+        description = "The offers of one article (`articleId`) compared with its preferred one, today at the venue, as the application shows them: those of the variant of the offer selected (`offerId`, the cheapest other offer when left out), the preferred one first, each with its supplier, its pack, what the article costs per unit from it since its day and its difference with the preferred one (`offers`); and, for an offer selected that is not the preferred one, what retaining it would change (`ifChosen`): the recipes whose cost per unit changes, their rate on the channel asked (`channelId`), on the parts counted (`countedParts`), and the sentence of the application. Every figure and sentence is written as the application shows it, and `exact` gives each offer by `offerId` in the same order (`offers`: the amount of its pack and the unit price it gives, its difference per unit with the preferred one in euros and in percent) and each recipe of `ifChosen` by `recipeId` (its cost per unit before and after, in euros, and its rate on the channel, in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A channel none has is refused (`unknown_channel` on `channelId`), then an unknown article (`unknown_article`), then an offer that is not one of its offers (`unknown_offer`). `choose_preferred_offer` retains an offer. Read only.",
         annotations(
             title = "Offers of an article compared",
             read_only_hint = true,
@@ -223,7 +226,7 @@ impl ComptoirMcp {
         };
         let shown_on = ShownOn {
             channel_id: input.channel_id,
-            labour: labour_of(input.labour),
+            counted_parts: counted_parts_of(input.counted_parts),
         };
         let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
         let venue = self.venue().ports().await;
@@ -246,7 +249,7 @@ impl ComptoirMcp {
         name = "read_last_price_change_of_article",
         input_schema = input_schema_of::<LastPriceChangeInput>(),
         title = "Last price change of an article",
-        description = "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, with labour or without it (`labour`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
+        description = "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, on the parts counted (`countedParts`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
         annotations(
             title = "Last price change of an article",
             read_only_hint = true,
@@ -269,7 +272,7 @@ impl ComptoirMcp {
         let read = read_last_price_change_of_article_with_exact_inner(
             &ports,
             input.article_id,
-            labour_of(input.labour),
+            counted_parts_of(input.counted_parts),
         )
         .await;
         answer_of(read.map(|price_change| LastPriceChange { price_change }))

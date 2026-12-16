@@ -14,7 +14,7 @@ use comptoir_lib::commands::{
     read_last_price_change_of_article_with_exact_inner,
     read_purchases_of_supplier_with_exact_inner, read_supplier_report_with_exact_inner,
 };
-use comptoir_lib::contract::Labour;
+use comptoir_lib::contract::CountedParts;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use mcp_example_support::{Station, client_on, example_folder, rounded};
 use mcp_support::{answered, called, closed, json_of, refusal_of, without_rounded};
@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 /// On the first channel created, with labour: what a tool reads when the call leaves them out.
 const SHOWN_ON: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 /// AC4: the purchases of Laiterie exemple: the plaque of Beurre doux 82 % at 8,95 € from 4
@@ -228,7 +228,7 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
     let searched = answered(
         &client,
         "read_supplier_report",
-        json!({ "since": "2026-10-01", "search": "beurre", "labour": "left_out" }),
+        json!({ "since": "2026-10-01", "search": "beurre", "countedParts": { "labour": false } }),
     )
     .await;
     let change = answered(
@@ -250,7 +250,10 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     let left_out = ShownOn {
         channel_id: None,
-        labour: Labour::LeftOut,
+        counted_parts: CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
     };
     let read_report =
         read_supplier_report_with_exact_inner(&ports, None, String::new(), SHOWN_ON).await;
@@ -264,7 +267,7 @@ async fn the_report_and_the_last_change_of_a_price_answer_as_their_commands() {
     let read_change = read_last_price_change_of_article_with_exact_inner(
         &ports,
         article_id::BEURRE,
-        Labour::Included,
+        CountedParts::ALL,
     )
     .await;
     station.closed().await;

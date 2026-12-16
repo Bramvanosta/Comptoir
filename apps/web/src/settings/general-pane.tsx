@@ -4,12 +4,20 @@ import { useTranslation } from "react-i18next";
 import type {
   Appearance,
   AppearanceSetting,
+  CountedParts,
   OldPriceSetting,
   StationPreferences,
 } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { Reading, SettingsGroup, SettingsPane, SettingsRow, useAsked } from "./settings-parts.tsx";
+import {
+  Reading,
+  SettingsGroup,
+  SettingsPane,
+  SettingsRow,
+  SettingsSection,
+  useAsked,
+} from "./settings-parts.tsx";
 
 const askForAppearance = (): Promise<AppearanceSetting> => desktopApi.readAppearance();
 const askForOldPrice = (): Promise<OldPriceSetting> => desktopApi.readOldPriceSetting();
@@ -156,58 +164,92 @@ function OldPriceDays({ read }: { readonly read: OldPriceSetting }): ReactElemen
   );
 }
 
-/**
- * Whether the costs, the margins and their rates count labour (Q-405, Q-1006), a switch kept for
- * the station and applied at once to the main window, which the shell tells. A choice the shell
- * could not keep puts the switch back and says why.
- */
-function LabourChoice({ read }: { readonly read: StationPreferences }): ReactElement {
+/** The parts a cost may leave out, in the order of the breakdown of a cost. */
+const PARTS = ["labour", "energy", "workshop"] as const satisfies readonly (keyof CountedParts)[];
+
+/** A part a cost may leave out. */
+type Part = (typeof PARTS)[number];
+
+/** One part counted or not, a switch whose name labels it. */
+function PartSwitch({
+  part,
+  isCounted,
+  onToggle,
+}: {
+  readonly part: Part;
+  readonly isCounted: boolean;
+  readonly onToggle: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   const nameId = useId();
+  return (
+    <SettingsRow
+      name={t(`settings.general.counted.${part}`)}
+      nameId={nameId}
+      said={t(`settings.general.counted.${part}Said`)}
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isCounted}
+        aria-labelledby={nameId}
+        className="settings-switch"
+        onClick={onToggle}
+      />
+    </SettingsRow>
+  );
+}
+
+/**
+ * What the costs, the margins and their rates count beside the material, always counted (Q-405,
+ * Q-1006, decided on 2026-12-16): the labour, the energy and the share of the workshop, each a
+ * switch, kept for the station and applied at once to the main window, which the shell tells. A
+ * choice the shell could not keep puts its switch back and says why.
+ */
+function CountedPartsChoice({ read }: { readonly read: StationPreferences }): ReactElement {
+  const { t } = useTranslation();
   const asked = useAsked();
-  const [isIncluded, setIsIncluded] = useState(read.labour === "included");
+  const [counted, setCounted] = useState<CountedParts>(read.countedParts);
   const [failure, setFailure] = useState<string | undefined>(undefined);
 
-  async function toggle(): Promise<void> {
-    const chosen = !isIncluded;
-    setIsIncluded(chosen);
-    const refused = await asked(() => desktopApi.chooseLabour(chosen ? "included" : "left_out"));
+  async function toggle(part: Part): Promise<void> {
+    const chosen = { ...counted, [part]: !counted[part] };
+    setCounted(chosen);
+    const refused = await asked(() => desktopApi.chooseCountedParts(chosen));
     if (refused !== undefined) {
-      setIsIncluded(!chosen);
+      setCounted((shown) => ({ ...shown, [part]: counted[part] }));
     }
     setFailure(refused);
   }
 
   return (
-    <>
+    <SettingsSection label={t("settings.general.counted.title")}>
       <SettingsGroup>
         <SettingsRow
-          name={t("settings.general.labour")}
-          nameId={nameId}
-          said={t("settings.general.labourSaid")}
-        >
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isIncluded}
-            aria-labelledby={nameId}
-            className="settings-switch"
-            onClick={() => void toggle()}
+          name={t("settings.general.counted.material")}
+          said={t("settings.general.counted.materialSaid")}
+        />
+        {PARTS.map((part) => (
+          <PartSwitch
+            key={part}
+            part={part}
+            isCounted={counted[part]}
+            onToggle={() => void toggle(part)}
           />
-        </SettingsRow>
+        ))}
       </SettingsGroup>
       {failure === undefined ? null : (
         <p role="alert" className="settings-failure">
           {failure}
         </p>
       )}
-    </>
+    </SettingsSection>
   );
 }
 
 /**
  * The pane Général: the appearance of the window, where this Mac lets it be chosen, the number of
- * days after which a price is old, then whether the costs count labour.
+ * days after which a price is old, then the parts the costs count.
  */
 export function GeneralPane(): ReactElement {
   const { t } = useTranslation();
@@ -219,8 +261,8 @@ export function GeneralPane(): ReactElement {
       <Reading ask={askForOldPrice} failure={t("settings.general.oldPriceLoadFailed")}>
         {(read) => <OldPriceDays read={read} />}
       </Reading>
-      <Reading ask={askForPreferences} failure={t("settings.general.labourLoadFailed")}>
-        {(read) => <LabourChoice read={read} />}
+      <Reading ask={askForPreferences} failure={t("settings.general.counted.loadFailed")}>
+        {(read) => <CountedPartsChoice read={read} />}
       </Reading>
     </SettingsPane>
   );

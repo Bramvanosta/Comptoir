@@ -17,6 +17,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
@@ -42,13 +43,16 @@ import {
 } from "../testing/recipe-page-answered.ts";
 import { answerTheAppliancesScreen } from "../testing/appliances-of-the-example.ts";
 import {
+  ENERGY_AND_WORKSHOP_LEFT_OUT,
   fullCostOfTheEntremets,
   fullCostOfTheTart,
+  fullCostOfTheTartWithoutEnergyNorWorkshop,
   fullCostOfTheTartWithAnOfferWithoutAPrice,
   fullCostOfTheTartWithAVariantWithoutAnOffer,
   fullCostOfTheTartWithoutAKwhPrice,
   RASPBERRY_PUREE,
   STEP_COSTS_OF_THE_ENTREMETS,
+  stepCostsOfTheTart,
   written,
 } from "../testing/full-costs-of-the-mockup.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
@@ -1334,6 +1338,9 @@ const countedLines = (page: Page) =>
 const causesOf = (page: Page) =>
   costCard(page).getByRole("region", { name: "Ce qui manque au coût" }).locator(".ui-line");
 const timesOf = (page: Page) => page.getByRole("region", { name: "Les temps" }).locator(".ui-line");
+/** The button that opens the parts the cost leaves out, under its total. */
+const leftOutToggle = (page: Page) =>
+  costCard(page).getByRole("button", { name: /hors du coût$/u });
 
 /** The four parts of the tart and its total, each line its label, its detail and its value. */
 const PARTS_OF_THE_TART = [
@@ -1381,29 +1388,111 @@ test("CPT-14.3 AC1: the tart shows its full cost per piece, its batch before the
   await keepScreen(page);
 });
 
-test("CPT-14.3 AC2: with labour left out the heading says so, the line of labour is struck through, and the totals are those without it", async ({
+test("CPT-14.3 AC2, rc.2 counted parts: with labour left out the heading says nothing beside its title, the line of labour is struck through in the parts left out, closed under the total, and the totals are those without it", async ({
   page,
 }) => {
   answerCommand(page, {
     command: "readStationPreferences",
     arguments: [],
-    answer: { labour: "left_out", channelId: null },
+    answer: { countedParts: { labour: false, energy: true, workshop: true }, channelId: null },
   });
   await openTheFullTart(page, "without-labour", THE_TART_PRICED);
 
-  await expect(costCard(page).locator(".ui-section-header")).toContainText(
-    "Coût de revient completsans main d'oeuvre",
-  );
+  await expect(costCard(page).locator(".ui-section-header")).toHaveText("Coût de revient complet");
   await expect(costFigure(page)).toHaveText(written("1,74 € par pièce"));
   await expect(costCard(page)).toContainText(written("20,93 € la fournée de 12 pièces"));
+  await expect(costLines(page).filter({ hasText: "Main d'oeuvre" })).toHaveCount(0);
+  await expect(leftOutToggle(page)).toHaveText("1 partie hors du coût");
+  await expect(leftOutToggle(page)).toHaveAttribute("aria-expanded", "false");
+  await leftOutToggle(page).click();
+  await expect(leftOutToggle(page)).toHaveAttribute("aria-expanded", "true");
   const labour = costLines(page).filter({ hasText: "Main d'oeuvre" });
   await expect(labour).toHaveAttribute("data-struck", "");
   await expect(labour.locator(".ui-line-label")).toHaveCSS("text-decoration-line", "line-through");
   await expect(labour).toContainText("1 h 12 de travail, hors du coût");
   await expect(costCard(page).getByRole("img").locator("g > rect")).toHaveCount(3);
-  await expect(costLines(page).last()).toHaveText(written("Par pièce1,74 €"));
+  await expect(costLines(page).filter({ hasText: "Par pièce" })).toHaveText(
+    written("Par pièce1,74 €"),
+  );
   await expect(timesOf(page).first()).toHaveText("Travailhors du coût40 min");
   await keepScreen(page);
+});
+
+/** The tart with its energy and its share of the workshop left out, opened on the state. */
+async function openTheTartWithoutEnergyNorWorkshop(page: Page, state: string): Promise<void> {
+  const counted = ENERGY_AND_WORKSHOP_LEFT_OUT.countedParts;
+  answerCommand(page, {
+    command: "readStationPreferences",
+    arguments: [],
+    answer: { countedParts: counted, channelId: null },
+  });
+  answerCommand(page, {
+    command: "readFullCost",
+    arguments: [TART_ID, counted],
+    answer: fullCostOfTheTartWithoutEnergyNorWorkshop(TART_ID),
+  });
+  answerCommand(page, {
+    command: "readStepCosts",
+    arguments: [TART_ID, counted],
+    answer: stepCostsOfTheTart(counted),
+  });
+  await openTheFullTart(page, state, THE_TART_PRICED);
+}
+
+test("rc.2 counted parts: with the energy and the share of the workshop left out the heading says nothing beside its title, their lines leave the counted ones for the parts left out, closed, and the steps say no energy", async ({
+  page,
+}) => {
+  await openTheTartWithoutEnergyNorWorkshop(page, "energy-and-workshop-left-out");
+
+  await expect(costCard(page).locator(".ui-section-header")).toHaveText("Coût de revient complet");
+  await expect(costFigure(page)).toHaveText(written("2,80 € par pièce"));
+  await expect(costCard(page)).toContainText(written("33,60 € la fournée de 12 pièces"));
+  await expect(costLines(page)).toHaveText([
+    written("Matière9,60 € la fournée, au prix des offres retenues0,80 €"),
+    written("Main d'oeuvre1 h 12 de travail à 20,00 € de l'heure2,00 €"),
+    written("Par pièce2,80 €"),
+  ]);
+  await expect(costLines(page).locator("[data-struck]")).toHaveCount(0);
+  await expect(costCard(page).getByRole("img").locator("g > rect")).toHaveCount(2);
+  const toggle = leftOutToggle(page);
+  await expect(toggle).toHaveText("2 parties hors du coût");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(`[id="${await toggle.getAttribute("aria-controls")}"]`)).toBeHidden();
+  await expect(timesOf(page).nth(1)).toHaveText("Four ventiléhors du coût25 min");
+  await keepScreen(page);
+});
+
+test("rc.2 counted parts: the parts left out open on a click, the energy and the share of the workshop struck through and said hors du coût, and close and open again from the keyboard", async ({
+  page,
+}) => {
+  await openTheTartWithoutEnergyNorWorkshop(page, "parts-left-out-open");
+
+  const toggle = leftOutToggle(page);
+  const controlled = page.locator(`[id="${await toggle.getAttribute("aria-controls")}"]`);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(controlled).toBeVisible();
+  await expect(controlled.locator(".ui-line")).toHaveCount(2);
+  for (const [label, detail] of [
+    ["Énergie", "Four ventilé, Plaque à induction et Batteur mélangeur, hors du coût"],
+    ["Part de l'atelier", written("1 h 12 à 9,00 € de l'heure, hors du coût")],
+  ] as const) {
+    const line = controlled.locator(".ui-line").filter({ hasText: label });
+    await expect(line).toHaveAttribute("data-struck", "");
+    await expect(line).toContainText(detail);
+  }
+  await expect(costLines(page).filter({ hasText: "Par pièce" })).toHaveText(
+    written("Par pièce2,80 €"),
+  );
+  await keepScreen(page);
+
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(controlled).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(controlled.locator(".ui-line")).toHaveCount(2);
 });
 
 test("CPT-14.3 AC3: the entremets says what it costs at least and each cause, Donner un prix opening the article in Articles and Relier opening Appareils on the name of the step", async ({
@@ -1753,7 +1842,7 @@ test("CPT-14.3 AC5: a full cost read for an earlier change that arrives after th
   answerTheCost(page, costOfThePricedTart(CURD_AT_1));
   const earlier = answerCommandOnceReleased(page, {
     command: "readFullCost",
-    arguments: [TART_ID, "included"],
+    arguments: [TART_ID, COUNTING_EVERY_PART],
     answer: fullCostFollowing("0,34 €", "4,05 €", "3,28 €"),
   });
   await quantityField(page, "Crème citron").fill("100");
@@ -2324,8 +2413,8 @@ function answerTheCup(page: Page, held: CupHeld): void {
     },
   });
   for (const [labour, stepCosts] of [
-    ["included", held.stepCosts],
-    ["left_out", held.stepCostsWithoutLabour],
+    [COUNTING_EVERY_PART, held.stepCosts],
+    [COUNTING_NO_LABOUR, held.stepCostsWithoutLabour],
   ] as const) {
     answerCommand(page, {
       command: "readStepCosts",

@@ -20,7 +20,7 @@ use comptoir_lib::commands::{
     remove_kwh_price_inner, remove_target_hourly_rate_inner,
 };
 use comptoir_lib::contract::{
-    CauseAction, ComponentOnItsPage, ErrorDto, Labour, MarginStateShown, ShownCause,
+    CauseAction, ComponentOnItsPage, CountedParts, ErrorDto, MarginStateShown, ShownCause,
     ShownChannelOfAProduct, ShownFullCost, ShownMissing, ShownRecipeTile, TileOnAChannel,
     VenueSettingShown,
 };
@@ -105,36 +105,44 @@ impl LoadedSet {
         }
     }
 
-    async fn full_cost(&self, name: &str, labour: Labour) -> Result<ShownFullCost, ErrorDto> {
+    async fn full_cost(
+        &self,
+        name: &str,
+        counted_parts: CountedParts,
+    ) -> Result<ShownFullCost, ErrorDto> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_full_cost_inner(&ports, id_of_example(name), labour).await
+        read_full_cost_inner(&ports, id_of_example(name), counted_parts).await
     }
 
-    async fn full_costs(&self, labour: Labour) -> Vec<ShownFullCost> {
+    async fn full_costs(&self, counted_parts: CountedParts) -> Vec<ShownFullCost> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        list_full_costs_inner(&ports, labour)
+        list_full_costs_inner(&ports, counted_parts)
             .await
             .expect("every full cost")
     }
 
-    async fn margins_of(&self, case: &FullCostCase, labour: Labour) -> Vec<ShownChannelOfAProduct> {
+    async fn margins_of(
+        &self,
+        case: &FullCostCase,
+        counted_parts: CountedParts,
+    ) -> Vec<ShownChannelOfAProduct> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_margins_of_product_inner(&ports, product_of_the_case(case), labour)
+        read_margins_of_product_inner(&ports, product_of_the_case(case), counted_parts)
             .await
             .expect("the margins")
     }
 
-    async fn tiles_on(&self, channel: &str, labour: Labour) -> Vec<ShownRecipeTile> {
+    async fn tiles_on(&self, channel: &str, counted_parts: CountedParts) -> Vec<ShownRecipeTile> {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        list_recipe_tiles_on_channel_inner(&ports, id_of_example(channel), labour)
+        list_recipe_tiles_on_channel_inner(&ports, id_of_example(channel), counted_parts)
             .await
             .expect("the tiles")
     }
@@ -153,9 +161,13 @@ impl LoadedSet {
             }
         };
         Answered {
-            with_labour: full_cost(Labour::Included).await,
-            without_labour: full_cost(Labour::LeftOut).await,
-            channels: self.margins_of(case, Labour::Included).await,
+            with_labour: full_cost(CountedParts::ALL).await,
+            without_labour: full_cost(CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            })
+            .await,
+            channels: self.margins_of(case, CountedParts::ALL).await,
         }
     }
 }
@@ -185,7 +197,7 @@ async fn cpt_14_12_ac1_reads_each_reference_case_of_m2_on_sqlite_its_parts_its_t
         );
     }
     let entremets = set
-        .full_cost(ENTREMETS, Labour::Included)
+        .full_cost(ENTREMETS, CountedParts::ALL)
         .await
         .expect("the entremets");
     assert!(entremets.is_incomplete);
@@ -209,7 +221,7 @@ async fn cpt_14_12_ac1_the_tart_is_written_as_its_panel_shows_it() {
     let set = LoadedSet::new().await;
 
     let tart = set
-        .full_cost(TART, Labour::Included)
+        .full_cost(TART, CountedParts::ALL)
         .await
         .expect("the tart");
 
@@ -277,7 +289,7 @@ async fn cpt_14_12_ac2_the_tart_answers_its_figures_its_state_and_its_note_on_ev
  {
     let set = LoadedSet::new().await;
 
-    let channels = set.margins_of(&case_of(TART), Labour::Included).await;
+    let channels = set.margins_of(&case_of(TART), CountedParts::ALL).await;
 
     let read: Vec<(String, Option<MarginRead>)> = channels
         .iter()
@@ -371,7 +383,7 @@ async fn cpt_14_12_ac2_the_tart_answers_its_figures_its_state_and_its_note_on_ev
 async fn cpt_14_12_ac2_the_entremets_on_commande_is_at_most_with_the_note_of_an_incomplete_cost() {
     let set = LoadedSet::new().await;
 
-    let channels = set.margins_of(&case_of(ENTREMETS), Labour::Included).await;
+    let channels = set.margins_of(&case_of(ENTREMETS), CountedParts::ALL).await;
 
     let commande = channels
         .iter()
@@ -394,11 +406,11 @@ async fn cpt_14_12_ac2_the_margins_of_a_channel_come_those_to_look_at_first() {
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
 
     let margins =
-        read_margins_on_channel_inner(&ports, id_of_example("Commande"), Labour::Included)
+        read_margins_on_channel_inner(&ports, id_of_example("Commande"), CountedParts::ALL)
             .await
             .expect("the margins on Commande");
     let unknown =
-        read_margins_on_channel_inner(&ports, Uuid::from_u128(0xb9), Labour::Included).await;
+        read_margins_on_channel_inner(&ports, Uuid::from_u128(0xb9), CountedParts::ALL).await;
 
     let states: Vec<MarginStateShown> = margins.iter().map(|margin| margin.state).collect();
     let first_others = states
@@ -434,8 +446,8 @@ async fn cpt_14_12_ac3_on_marche_the_tart_is_under_a_recipe_not_sold_answers_its
  {
     let set = LoadedSet::new().await;
 
-    let tiles = set.tiles_on("Marché", Labour::Included).await;
-    let own_costs = set.full_costs(Labour::Included).await;
+    let tiles = set.tiles_on("Marché", CountedParts::ALL).await;
+    let own_costs = set.full_costs(CountedParts::ALL).await;
 
     let tile_of = |name: &str| {
         let id = id_of_example(name).to_string();
@@ -510,7 +522,13 @@ async fn cpt_14_12_ac4_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_
     let set = LoadedSet::new().await;
 
     let tart = set
-        .full_cost(TART, Labour::LeftOut)
+        .full_cost(
+            TART,
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
+        )
         .await
         .expect("the tart");
     assert_eq!(tart.cost_shown, written("1,74 €"));
@@ -524,8 +542,13 @@ async fn cpt_14_12_ac4_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_
             .await
             .expect("the rate removed");
     }
-    let without_labour = set.full_costs(Labour::LeftOut).await;
-    let with_labour = set.full_costs(Labour::Included).await;
+    let without_labour = set
+        .full_costs(CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        })
+        .await;
+    let with_labour = set.full_costs(CountedParts::ALL).await;
 
     let incomplete = |costs: &[ShownFullCost]| -> Vec<String> {
         costs
@@ -540,7 +563,13 @@ async fn cpt_14_12_ac4_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_
     );
     assert_eq!(incomplete(&with_labour).len(), example_data().recipes.len());
     let tart = set
-        .full_cost(TART, Labour::LeftOut)
+        .full_cost(
+            TART,
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
+        )
         .await
         .expect("the tart");
     assert_eq!(tart.cost_shown, written("1,74 €"));
@@ -551,7 +580,7 @@ async fn cpt_14_3_ac1_the_tart_says_its_batch_its_parts_and_its_total_as_its_pan
     let set = LoadedSet::new().await;
 
     let tart = set
-        .full_cost(TART, Labour::Included)
+        .full_cost(TART, CountedParts::ALL)
         .await
         .expect("the tart");
 
@@ -579,7 +608,7 @@ async fn cpt_14_3_ac3_the_entremets_names_the_puree_to_give_a_price_to_and_the_s
     let set = LoadedSet::new().await;
 
     let entremets = set
-        .full_cost(ENTREMETS, Labour::Included)
+        .full_cost(ENTREMETS, CountedParts::ALL)
         .await
         .expect("the entremets");
 
@@ -631,7 +660,7 @@ async fn cpt_14_3_ac4_a_venue_without_a_price_of_the_kwh_says_it_to_type_and_wha
     }
 
     let tart = set
-        .full_cost(TART, Labour::Included)
+        .full_cost(TART, CountedParts::ALL)
         .await
         .expect("the tart");
 
@@ -715,7 +744,7 @@ async fn cpt_14_3_a_recipe_just_created_without_a_component_nor_a_step_has_its_p
     let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
 
     let id = Uuid::parse_str(&id).expect("an identifier");
-    let shown = read_full_cost_inner(&ports, id, Labour::Included).await;
+    let shown = read_full_cost_inner(&ports, id, CountedParts::ALL).await;
 
     let shown = shown.expect("the full cost of a recipe just created");
     assert_eq!(shown.parts[0].label_shown, "Matière");
@@ -821,11 +850,11 @@ async fn cpt_14_13_the_tea_of_the_mockup_costs_0_66_a_cup_its_milk_on_demand_sai
         serde_json::json!({
             "recipe": read_recipe_on_its_page_inner(&recipes, tea.recipe).await.expect("the tea"),
             "cost": read_recipe_cost_on_its_page_inner(&costs, tea.recipe).await.expect("its cost"),
-            "fullCost": read_full_cost_inner(&ports, tea.recipe, Labour::Included).await.expect("its full cost"),
-            "fullCostWithoutLabour": read_full_cost_inner(&ports, tea.recipe, Labour::LeftOut).await.expect("its full cost"),
-            "stepCosts": read_step_costs_inner(&ports, tea.recipe, Labour::Included).await.expect("its steps"),
-            "stepCostsWithoutLabour": read_step_costs_inner(&ports, tea.recipe, Labour::LeftOut).await.expect("its steps"),
-            "channels": read_channels_of_recipe_inner(&ports, tea.recipe, Vec::new(), Labour::Included).await.expect("its channels"),
+            "fullCost": read_full_cost_inner(&ports, tea.recipe, CountedParts::ALL).await.expect("its full cost"),
+            "fullCostWithoutLabour": read_full_cost_inner(&ports, tea.recipe, CountedParts { labour: false, ..CountedParts::ALL }).await.expect("its full cost"),
+            "stepCosts": read_step_costs_inner(&ports, tea.recipe, CountedParts::ALL).await.expect("its steps"),
+            "stepCostsWithoutLabour": read_step_costs_inner(&ports, tea.recipe, CountedParts { labour: false, ..CountedParts::ALL }).await.expect("its steps"),
+            "channels": read_channels_of_recipe_inner(&ports, tea.recipe, Vec::new(), CountedParts::ALL).await.expect("its channels"),
         })
     };
     let counted = read().await;

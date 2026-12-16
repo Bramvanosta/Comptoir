@@ -29,11 +29,11 @@ use uuid::Uuid;
 use super::channels::{shown_rate, unknown_channel};
 use super::component_proposals::{PROPOSALS_PER_KIND, holds, judged};
 use super::full_costs::{
-    at_least, exact_margin, failure, labour_of, margins_on_channel, missing_on_a_channel,
+    at_least, counted_of, exact_margin, failure, margins_on_channel, missing_on_a_channel,
     product_of, refused, shown_margin, sold_product,
 };
 use crate::contract::{
-    ErrorDto, ExactMargin, Labour, MarginStateShown, PackagingChoice, ProductProposal,
+    CountedParts, ErrorDto, ExactMargin, MarginStateShown, PackagingChoice, ProductProposal,
     ProductProposals, ProductSoldOnChannel, ProductsSoldOnChannel, ProductsSoldOnChannelWithExact,
     ShownMargin, SoldProduct, VatRateChoice, WithExact,
 };
@@ -78,9 +78,8 @@ fn unit_price_said(unit_price: &ArticleUnitPrice) -> String {
 
 /// What the full cost of a product to sell is made of, as the line of the popover says it: the
 /// purchase price of an article, which counts no labour nor workshop, or the full cost per piece of
-/// a recipe, without labour when it is left out; then the flat amount of the channel when it has
-/// one.
-fn detail_of(cost: &FullCostToSell, labour: Labour) -> String {
+/// a recipe, then the flat amount of the channel when it has one.
+fn detail_of(cost: &FullCostToSell) -> String {
     let flat_amount = cost
         .channel_costs
         .parts
@@ -91,15 +90,12 @@ fn detail_of(cost: &FullCostToSell, labour: Labour) -> String {
         })
         .map(|amount| format!(" et le forfait de {} du canal", shown_amount(amount)))
         .unwrap_or_default();
-    match (&cost.before_the_channel, labour) {
-        (CostBeforeTheChannel::Article(_), _) => {
+    match &cost.before_the_channel {
+        CostBeforeTheChannel::Article(_) => {
             format!("son prix d'achat{flat_amount}, sans main d'oeuvre ni atelier")
         }
-        (CostBeforeTheChannel::Recipe(_), Labour::Included) => {
+        CostBeforeTheChannel::Recipe(_) => {
             format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}")
-        }
-        (CostBeforeTheChannel::Recipe(_), Labour::LeftOut) => {
-            format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}, sans main d'oeuvre")
         }
     }
 }
@@ -113,9 +109,13 @@ struct Listed {
     category: Option<(String, String)>,
 }
 
-/// A product proposed with the full cost it would have on the channel, with labour or without it.
-fn proposal_of(listed: &Listed, cost: &FullCostToSell, labour: Labour) -> ProductProposal {
-    let total = cost.total(labour_of(labour));
+/// A product proposed with the full cost it would have on the channel, of the parts counted.
+fn proposal_of(
+    listed: &Listed,
+    cost: &FullCostToSell,
+    counted_parts: CountedParts,
+) -> ProductProposal {
+    let total = cost.total(counted_of(counted_parts));
     let is_incomplete = !total.is_complete();
     let subtitle_shown = match (&listed.to_sell, &cost.before_the_channel) {
         (ProductToSell::Article(_), CostBeforeTheChannel::Article(part)) => {
@@ -136,9 +136,9 @@ fn proposal_of(listed: &Listed, cost: &FullCostToSell, labour: Labour) -> Produc
         icon: listed.icon.clone(),
         category_id: listed.category.as_ref().map(|(id, _)| id.clone()),
         subtitle_shown,
-        labour,
+        counted_parts,
         full_cost_shown: at_least(shown_amount(&total.per_piece), is_incomplete),
-        full_cost_detail_shown: detail_of(cost, labour),
+        full_cost_detail_shown: detail_of(cost),
         is_incomplete,
         missing: total
             .missing
@@ -219,7 +219,7 @@ where
 /// (CPT-07.23): the recipes whose yield is a number of pieces, then the articles resold as they are
 /// dosed in pieces, never a packaging, each kind in the order of French and bounded to
 /// `PROPOSALS_PER_KIND`; each with the full cost one piece would have on the channel today at the
-/// venue, sold without packaging, with labour or without it. The search is judged as that of a
+/// venue, sold without packaging, of the parts counted. The search is judged as that of a
 /// component. A channel none has is refused on `channelId`. The reads do not grow with the
 /// products: the recipes, the categories and the articles once each, then what the full costs
 /// read.
@@ -227,7 +227,7 @@ pub async fn list_products_to_sell_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
     search: String,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ProductProposals, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -277,7 +277,7 @@ where
         };
         if *kept < PROPOSALS_PER_KIND {
             *kept += 1;
-            proposals.push(proposal_of(found, cost, labour));
+            proposals.push(proposal_of(found, cost, counted_parts));
         }
     }
     let count = u64::try_from(proposals.len()).expect("a count of proposals fits a u64");
@@ -450,14 +450,21 @@ fn cells_of(shown: &ShownMargin) -> (Option<String>, String) {
 }
 
 /// A product sold on the channel as its row shows it, by what the search keeps of it.
-fn sold_on_channel(listed: &Listed, margin: &Margin, labour: Labour) -> ProductSoldOnChannel {
-    let shown = shown_margin(margin, labour);
+fn sold_on_channel(
+    listed: &Listed,
+    margin: &Margin,
+    counted_parts: CountedParts,
+) -> ProductSoldOnChannel {
+    let shown = shown_margin(margin, counted_parts);
     let named = match (&listed.to_sell, &listed.category) {
         (ProductToSell::Article(_), _) => RESOLD_AS_IT_IS,
         (ProductToSell::Recipe(_), Some((_, name))) => name.as_str(),
         (ProductToSell::Recipe(_), None) => RECIPE,
     };
-    let is_complete = margin.full_cost.total(labour_of(labour)).is_complete();
+    let is_complete = margin
+        .full_cost
+        .total(counted_of(counted_parts))
+        .is_complete();
     let subtitle_shown = if is_complete {
         named.to_string()
     } else {
@@ -499,7 +506,7 @@ fn products_said(products: &[ProductSoldOnChannel]) -> String {
 }
 
 /// The products sold on the channel that has the identifier as its table shows them (CPT-13.5),
-/// today at the venue, with labour or without it: those to look at first (under the target,
+/// today at the venue, of the parts counted: those to look at first (under the target,
 /// incomplete, or without a VAT rate), then the others, each in the order the products of a
 /// channel are listed, each with its name, its icon, its subtitle and its packaging named, its
 /// margin and its rate as their cells write them; how many there are; and whether the venue is
@@ -510,7 +517,7 @@ fn products_said(products: &[ProductSoldOnChannel]) -> String {
 pub async fn read_products_sold_on_channel_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ProductsSoldOnChannel, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -520,7 +527,8 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let read = read_products_sold_on_channel_with_exact_inner(ports, channel_id, labour).await?;
+    let read =
+        read_products_sold_on_channel_with_exact_inner(ports, channel_id, counted_parts).await?;
     Ok(ProductsSoldOnChannel {
         subject_to_vat: read.subject_to_vat,
         products_shown: read.products_shown,
@@ -537,7 +545,7 @@ where
 pub async fn read_products_sold_on_channel_with_exact_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ProductsSoldOnChannelWithExact, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -547,7 +555,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let margins = margins_on_channel(ports, channel_id, labour).await?;
+    let margins = margins_on_channel(ports, channel_id, counted_parts).await?;
     let venue = read_the_venue(ports.venue)
         .await
         .map_err(ErrorDto::database)?;
@@ -563,8 +571,8 @@ where
                 .iter()
                 .find(|found| found.to_sell.product() == margin.product())
                 .map(|found| WithExact {
-                    shown: sold_on_channel(found, margin, labour),
-                    exact: exact_margin(margin, labour),
+                    shown: sold_on_channel(found, margin, counted_parts),
+                    exact: exact_margin(margin, counted_parts),
                 })
         })
         .collect();
@@ -587,16 +595,16 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, Labour, PackagingChoice, ProductProposals, ProductsSoldOnChannel, SoldProduct,
-        VatRateChoice,
+        CountedParts, ErrorDto, PackagingChoice, ProductProposals, ProductsSoldOnChannel,
+        SoldProduct, VatRateChoice,
     };
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The products a channel may still sell whose name holds the search, with labour or without
-    /// it.
+    /// The products a channel may still sell whose name holds the search, of the parts
+    /// counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn list_products_to_sell(
@@ -605,12 +613,12 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         channel_id: Uuid,
         search: String,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<ProductProposals, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::list_products_to_sell_inner(&ports, channel_id, search, labour).await
+        super::list_products_to_sell_inner(&ports, channel_id, search, counted_parts).await
     }
 
     /// The choices of VAT of a product on a channel.
@@ -645,7 +653,7 @@ pub mod tauri_commands {
         super::list_packaging_choices_inner(&ports, channel_id, product).await
     }
 
-    /// The products sold on a channel as its table shows them, with labour or without it.
+    /// The products sold on a channel as its table shows them, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_products_sold_on_channel(
@@ -653,11 +661,11 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         channel_id: Uuid,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<ProductsSoldOnChannel, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_products_sold_on_channel_inner(&ports, channel_id, labour).await
+        super::read_products_sold_on_channel_inner(&ports, channel_id, counted_parts).await
     }
 }

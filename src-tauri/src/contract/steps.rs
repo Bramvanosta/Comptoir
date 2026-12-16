@@ -126,7 +126,7 @@ pub struct UnknownApplianceOfAStep {
 
 /// What a step costs as its page shows it, at the values of today at the venue: its labour, `null`
 /// without a working time or with labour left out; its energy, `null` without an appliance of the
-/// venue, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
+/// venue or with energy left out, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
 /// kWh`), `null` without a price of the kWh; and its appliance when it is a name without an
 /// appliance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -142,8 +142,8 @@ pub struct StepCostOnItsPage {
 
 /// A total of the times of the steps as "Les temps" of the panel of the recipe shows it: what it
 /// is the time of (`Travail`, `Four ventilé`, `Repos`), what it costs or why it does not count
-/// (`13,33 € la fournée`, `0,38 € d'énergie`, `hors du coût`, `non compté`), and the time (`40
-/// min`).
+/// (`13,33 € la fournée`, `0,38 € d'énergie`, `hors du coût` for a part left out, `non compté`),
+/// and the time (`40 min`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownTimeOfTheSteps {
@@ -152,7 +152,7 @@ pub struct ShownTimeOfTheSteps {
     pub value_shown: String,
 }
 
-/// The costs of the steps of a recipe as its page shows them, with labour or without it: each
+/// The costs of the steps of a recipe as its page shows them, of the parts counted: each
 /// step in its order, the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min de
 /// Four ventilé à 0,38 € et 2 h de repos`), and each total that is not nothing as "Les temps"
 /// shows it, the working time, each appliance in the order the steps first use it, the time of the

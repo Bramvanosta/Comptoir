@@ -261,14 +261,17 @@ test("CPT-14.8 AC4: a channel of Marge sur le canal, chosen in Présentation, ch
   const MARKET_ID = "00000000-0000-4000-8000-000000009703";
   answerTheRecipes(page, WITH_THE_TART);
   // The list is read again on the channel chosen, as the core writes it then.
-  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: MARKET_ID, labour: "included" });
+  answerTheRecipes(page, WITH_THE_TART, undefined, {
+    channelId: MARKET_ID,
+    countedParts: { labour: true, energy: true, workshop: true },
+  });
   await openScreen(page, { screen: Screen.RecipesList, state: "menu-channel" });
 
   // Marché under Marge sur le canal: the channel chosen, as the pop-up chooses it.
   const market = answerCommand(page, {
     command: "chooseChannel",
     arguments: [MARKET_ID],
-    answer: { labour: "included", channelId: MARKET_ID },
+    answer: { countedParts: { labour: true, energy: true, workshop: true }, channelId: MARKET_ID },
   });
   await chooseInTheMenu(page, `${CHANNEL_MENU_ITEM}${MARKET_ID}`);
   await expect.poll(() => market.length).toBe(1);
@@ -281,7 +284,10 @@ test("CPT-12.6 AC3: Rentabilité (⌘3), chosen in Présentation from any screen
   // Canaux first, so that the sidebar of the screens that come before it is theirs.
   answerTheChannelsScreen(page);
   // The list is read on Marché, the channel the station keeps.
-  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: MARCHE.id, labour: "included" });
+  answerTheRecipes(page, WITH_THE_TART, undefined, {
+    channelId: MARCHE.id,
+    countedParts: { labour: true, energy: true, workshop: true },
+  });
   answerTheAppliancesScreen(page);
   await openScreen(page, { screen: Screen.RecipesList, state: "menu-profitability" });
 

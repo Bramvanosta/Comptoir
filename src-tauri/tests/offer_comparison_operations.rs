@@ -17,7 +17,8 @@ use comptoir_lib::commands::{
     ShownOn, compare_offers_of_article_inner, read_last_price_change_of_article_inner,
 };
 use comptoir_lib::contract::{
-    CalloutTone, ErrorDto, FigureShown, Labour, ShownOfferComparison, ShownPriceChange, Tone, Toned,
+    CalloutTone, CountedParts, ErrorDto, FigureShown, ShownOfferComparison, ShownPriceChange, Tone,
+    Toned,
 };
 use comptoir_purchasing::testing::{a_purchase_price, a_variant, an_article, an_offer};
 use costs_support::{Kept, the_example_set_with_its_steps};
@@ -30,7 +31,7 @@ const TODAY: &str = "2026-11-30";
 /// What a station that chose no channel and kept labour reads the comparison on.
 const AS_THE_STATION_KEEPS: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 fn station_of(kept: Kept) -> StationOfM2 {
@@ -63,7 +64,7 @@ fn the_butters_last_change(station: &StationOfM2) -> Option<ShownPriceChange> {
     at_once(read_last_price_change_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the last change")
 }
@@ -242,7 +243,7 @@ fn cpt_15_9_ac2_on_marche_the_rates_are_those_of_marche() {
         &station,
         ShownOn {
             channel_id: Some(channel_id::MARCHE),
-            labour: Labour::Included,
+            counted_parts: CountedParts::ALL,
         },
     );
 
@@ -717,7 +718,7 @@ fn cpt_15_9_what_passes_below_its_target_is_counted_on_the_channel_shown() {
     )]);
     let on_marche = ShownOn {
         channel_id: Some(channel_id::MARCHE),
-        labour: Labour::Included,
+        counted_parts: CountedParts::ALL,
     };
     let said = |station: &StationOfM2, shown_on: ShownOn| {
         the_block_compared(station, shown_on)
@@ -752,13 +753,19 @@ fn cpt_15_9_with_labour_left_out_the_costs_and_the_margins_are_without_it() {
         &station,
         ShownOn {
             channel_id: None,
-            labour: Labour::LeftOut,
+            counted_parts: CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
         },
     );
     let change = at_once(read_last_price_change_of_article_inner(
         &station.ports(),
         article_id::BEURRE,
-        Labour::LeftOut,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
     ))
     .expect("the last change")
     .expect("a change");
@@ -957,7 +964,7 @@ fn cpt_15_9_the_preferred_offer_selected_changes_nothing_and_the_unknowns_are_re
     let last_of_unknown = at_once(read_last_price_change_of_article_inner(
         &ports,
         unknown,
-        Labour::Included,
+        CountedParts::ALL,
     ));
 
     assert_eq!(preferred.if_chosen, None);
@@ -1072,7 +1079,7 @@ fn cpt_15_9_ac4_the_plaque_at_eleven_euros_takes_the_tart_below_its_target_and_o
     let flour = at_once(read_last_price_change_of_article_inner(
         &station.ports(),
         article_id::FARINE,
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the flour");
 

@@ -9,8 +9,10 @@ import type {
 } from "../api/bindings.ts";
 import { answerCommand, answerEveryCallUnlessAnswered } from "./command-answers.ts";
 import {
+  EVERY_PART_COUNTED,
   fullCostOfTheTart,
   fullCostOfTheTartWithoutLabour,
+  LABOUR_LEFT_OUT,
   stepCostsOfTheTart,
 } from "./full-costs-of-the-mockup.ts";
 
@@ -101,17 +103,19 @@ export function answerTheFullCost(
     stepCosts,
   }: Pick<RecipePageHeld, "fullCost" | "fullCostWithoutLabour" | "stepCosts">,
 ): void {
-  answerCommand(page, { command: "readFullCost", arguments: [id, "included"], answer: fullCost });
+  const every = EVERY_PART_COUNTED.countedParts;
+  const withoutLabour = LABOUR_LEFT_OUT.countedParts;
+  answerCommand(page, { command: "readFullCost", arguments: [id, every], answer: fullCost });
   answerCommand(page, {
     command: "readFullCost",
-    arguments: [id, "left_out"],
+    arguments: [id, withoutLabour],
     answer: fullCostWithoutLabour,
   });
-  for (const labour of ["included", "left_out"] as const) {
+  for (const counted of [every, withoutLabour]) {
     answerCommand(page, {
       command: "readStepCosts",
-      arguments: [id, labour],
-      answer: stepCosts ?? stepCostsOfTheTart(labour),
+      arguments: [id, counted],
+      answer: stepCosts ?? stepCostsOfTheTart(counted),
     });
   }
 }

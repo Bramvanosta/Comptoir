@@ -21,8 +21,8 @@ use super::sales::{
     QUANTITY_PER_PIECE, product_of, refused, shown_sale, typed_quantity_per_piece, typed_rate,
 };
 use crate::contract::{
-    ErrorDto, Labour, ProductKind, SaleCreation, ShownChannelOfARecipe, ShownChannelsOfARecipe,
-    ShownMargin, SoldProduct,
+    CountedParts, ErrorDto, ProductKind, SaleCreation, ShownChannelOfARecipe,
+    ShownChannelsOfARecipe, ShownMargin, SoldProduct,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -32,8 +32,6 @@ const INCOMPLETE_COST: &str = "co\u{FB}t incomplet";
 /// What the section "Par canal" says after its title, by what its cards show.
 const PRICES_TYPED_WITH_TAX: &str = "prix saisis TTC, marge et taux de marque hors taxes";
 const PRICES_TYPED: &str = "prix saisis, marge et taux de marque";
-const WITHOUT_LABOUR_WITH_TAX: &str = "sans main d'oeuvre, prix saisis TTC";
-const WITHOUT_LABOUR: &str = "sans main d'oeuvre, prix saisis";
 const MARGINS_AT_MOST: &str = "marges au plus, le co\u{FB}t est incomplet";
 
 /// What the toolbar says after the batch: the cost incomplete first, then on how many channels the
@@ -47,15 +45,13 @@ fn subtitle_said(is_incomplete: bool, sold: usize) -> Option<String> {
 }
 
 /// What the section says after its title: the margins at most when the cost misses something,
-/// else the prices typed, with tax at a venue subject to VAT, and without labour when it is left
-/// out.
-fn meta_said(is_incomplete: bool, subject_to_vat: bool, labour: Labour) -> &'static str {
-    match (is_incomplete, labour, subject_to_vat) {
-        (true, _, _) => MARGINS_AT_MOST,
-        (false, Labour::LeftOut, true) => WITHOUT_LABOUR_WITH_TAX,
-        (false, Labour::LeftOut, false) => WITHOUT_LABOUR,
-        (false, Labour::Included, true) => PRICES_TYPED_WITH_TAX,
-        (false, Labour::Included, false) => PRICES_TYPED,
+/// else the prices typed, with tax at a venue subject to VAT. What the parts counted leave out
+/// is said by the breakdown and Réglages alone (decided by Bram, 2026-12-16).
+fn meta_said(is_incomplete: bool, subject_to_vat: bool) -> String {
+    match (is_incomplete, subject_to_vat) {
+        (true, _) => MARGINS_AT_MOST.to_string(),
+        (false, true) => PRICES_TYPED_WITH_TAX.to_string(),
+        (false, false) => PRICES_TYPED.to_string(),
     }
 }
 
@@ -68,7 +64,7 @@ fn target_said(shown: &str) -> String {
 }
 
 /// The channels of the recipe that has the identifier as its page shows them (CPT-14.7), today at
-/// the venue, with labour or without it: every channel in the order they were created, each with
+/// the venue, of the parts counted: every channel in the order they were created, each with
 /// its target, and where the recipe is sold the margin of its card and its sale; the channels
 /// named in `stoppingOn`, whose sale waits for its banner to be stopped, as if it were. What the
 /// toolbar says after the batch, what the section says after its title, and whether the venue is
@@ -78,7 +74,7 @@ pub async fn read_channels_of_recipe_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     recipe_id: Uuid,
     stopping_on: Vec<Uuid>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownChannelsOfARecipe, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -88,12 +84,12 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let cost = read_full_cost_inner(ports, recipe_id, labour).await?;
+    let cost = read_full_cost_inner(ports, recipe_id, counted_parts).await?;
     let recipe = SoldProduct {
         kind: ProductKind::Recipe,
         id: recipe_id,
     };
-    let margins = read_margins_of_product_inner(ports, recipe, labour).await?;
+    let margins = read_margins_of_product_inner(ports, recipe, counted_parts).await?;
     let sales = ports
         .venue
         .sales_of_product(Product::Recipe(recipe_id.into()))
@@ -131,14 +127,14 @@ where
     Ok(ShownChannelsOfARecipe {
         subject_to_vat,
         subtitle_shown: subtitle_said(cost.is_incomplete, sold),
-        meta_shown: meta_said(cost.is_incomplete, subject_to_vat, labour).to_string(),
+        meta_shown: meta_said(cost.is_incomplete, subject_to_vat),
         channels,
     })
 }
 
 /// The margin one piece of a product would have on the channel that has the identifier, sold as
 /// typed in the sheet "Vendre sur …" (CPT-14.7): its price including tax, its VAT rate of its own,
-/// blank for the channel's, and its packaging, today at the venue, with labour or without it, kept
+/// blank for the channel's, and its packaging, today at the venue, of the parts counted, kept
 /// nowhere. What a sale refuses is refused as selling it would refuse it, on its field: the price
 /// typed, the rate, a quantity of a packaging on its place in the list
 /// (`packaging.0.quantityPerPiece`); then a channel none has, a product that may not be sold, an
@@ -147,7 +143,7 @@ pub async fn read_margin_of_a_sale_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
     sale: SaleCreation,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownMargin, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -186,7 +182,7 @@ where
         refused(refusal, product, vat_rate.as_ref())
     })
     .await?;
-    Ok(shown_margin(&margin, labour))
+    Ok(shown_margin(&margin, counted_parts))
 }
 
 /// The Tauri commands of the channels on the page of a recipe, each its operation on the
@@ -196,13 +192,15 @@ pub mod tauri_commands {
     use tauri::State;
     use uuid::Uuid;
 
-    use crate::contract::{ErrorDto, Labour, SaleCreation, ShownChannelsOfARecipe, ShownMargin};
+    use crate::contract::{
+        CountedParts, ErrorDto, SaleCreation, ShownChannelsOfARecipe, ShownMargin,
+    };
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The channels of a recipe as its page shows them, with labour or without it.
+    /// The channels of a recipe as its page shows them, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_channels_of_recipe(
@@ -211,15 +209,15 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         recipe_id: Uuid,
         stopping_on: Vec<Uuid>,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<ShownChannelsOfARecipe, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_channels_of_recipe_inner(&ports, recipe_id, stopping_on, labour).await
+        super::read_channels_of_recipe_inner(&ports, recipe_id, stopping_on, counted_parts).await
     }
 
-    /// The margin a product would have on a channel sold as typed, with labour or without it.
+    /// The margin a product would have on a channel sold as typed, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_margin_of_a_sale(
@@ -228,11 +226,11 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         channel_id: Uuid,
         sale: SaleCreation,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<ShownMargin, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_margin_of_a_sale_inner(&ports, channel_id, sale, labour).await
+        super::read_margin_of_a_sale_inner(&ports, channel_id, sale, counted_parts).await
     }
 }

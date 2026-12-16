@@ -1,5 +1,5 @@
 //! The preferences of the station that the costs and the margins read (CPT-14.8 AC1 and AC2):
-//! whether the figures count labour and the channel last chosen, kept by the shell in the folder of
+//! the parts of a cost the figures count and the channel last chosen, kept by the shell in the folder of
 //! the data, read back at the next start, never journaled nor exported; a channel the core no
 //! longer lists after an import read as none. Présentation, which says them, is held by
 //! `tests/menu.rs`. Examples of a fictional tea room.
@@ -15,14 +15,15 @@ use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    choose_channel_inner, choose_labour_inner, create_channel_inner, read_station_preferences_inner,
+    choose_channel_inner, choose_counted_parts_inner, create_channel_inner,
+    read_station_preferences_inner,
 };
-use comptoir_lib::contract::{ChannelCreation, ErrorDto, Labour, StationPreferences};
+use comptoir_lib::contract::{ChannelCreation, CountedParts, ErrorDto, StationPreferences};
 use comptoir_lib::export::{
     ExportDialogs, ExportPorts, ExportSaid, export_from_the_menu, folder_of_the_data,
 };
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
-use comptoir_lib::station_preferences::{CHANNEL_FILE, LABOUR_FILE};
+use comptoir_lib::station_preferences::{CHANNEL_FILE, COUNTED_PARTS_FILE, LABOUR_FILE};
 use comptoir_lib::venue::VenueSettings;
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{Connection, SqliteConnection};
@@ -121,7 +122,7 @@ async fn cpt_14_8_ac1_a_station_that_never_touched_them_counts_labour_and_has_no
     assert_eq!(
         read,
         Ok(StationPreferences {
-            labour: Labour::Included,
+            counted_parts: CountedParts::ALL,
             channel_id: None,
         })
     );
@@ -151,7 +152,7 @@ async fn cpt_14_8_ac1_a_channel_chosen_then_absent_after_an_import_reads_as_none
     assert_eq!(
         read_station_preferences_inner(&folder, &station.ports().await).await,
         Ok(StationPreferences {
-            labour: Labour::Included,
+            counted_parts: CountedParts::ALL,
             channel_id: None,
         })
     );
@@ -181,15 +182,25 @@ async fn cpt_14_8_ac2_labour_left_out_and_marche_chosen_are_read_back_at_the_nex
     let folder = folder_of_the_data(&station.database).to_path_buf();
     let entries = station.entries().await;
 
-    choose_labour_inner(&folder, &station.ports().await, Labour::LeftOut)
-        .await
-        .expect("labour left out");
+    choose_counted_parts_inner(
+        &folder,
+        &station.ports().await,
+        CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
+    )
+    .await
+    .expect("labour left out");
     let answered = choose_channel_inner(&folder, &station.ports().await, id_of(&market))
         .await
         .expect("Marché chosen");
 
     let both = StationPreferences {
-        labour: Labour::LeftOut,
+        counted_parts: CountedParts {
+            labour: false,
+            ..CountedParts::ALL
+        },
         channel_id: Some(market.clone()),
     };
     assert_eq!(answered, both);
@@ -205,8 +216,8 @@ async fn cpt_14_8_ac2_labour_left_out_and_marche_chosen_are_read_back_at_the_nex
         Ok(both)
     );
     assert_eq!(
-        std::fs::read_to_string(folder.join(LABOUR_FILE)).expect("the file"),
-        "left_out\n"
+        std::fs::read_to_string(folder.join(COUNTED_PARTS_FILE)).expect("the file"),
+        "{\"labour\":false,\"energy\":true,\"workshop\":true}\n"
     );
     let elsewhere = TempDir::new().expect("a folder for the export");
     let file = elsewhere.path().join("Comptoir 2026-12-01.comptoir");
@@ -231,7 +242,51 @@ async fn cpt_14_8_ac2_labour_left_out_and_marche_chosen_are_read_back_at_the_nex
     }
     let bytes = std::fs::read(&file).expect("the export");
     assert!(
-        !bytes.windows(b"left_out".len()).any(|at| at == b"left_out"),
+        !bytes
+            .windows(b"\"labour\":false".len())
+            .any(|at| at == b"\"labour\":false"),
         "the export holds labour left out"
+    );
+}
+
+#[tokio::test]
+async fn rc_2_counted_parts_the_labour_left_out_of_rc_1_reads_as_labour_off_until_the_parts_are_chosen()
+ {
+    let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let folder = folder_of_the_data(&station.database).to_path_buf();
+    std::fs::write(folder.join(LABOUR_FILE), "left_out\n").expect("the file of 0.2.0-rc.1");
+    let without_labour = CountedParts {
+        labour: false,
+        ..CountedParts::ALL
+    };
+
+    let read = read_station_preferences_inner(&folder, &station.ports().await).await;
+    let chosen = CountedParts {
+        labour: false,
+        energy: false,
+        workshop: true,
+    };
+    let answered = choose_counted_parts_inner(&folder, &station.ports().await, chosen)
+        .await
+        .expect("the parts chosen");
+
+    assert_eq!(
+        read,
+        Ok(StationPreferences {
+            counted_parts: without_labour,
+            channel_id: None,
+        })
+    );
+    assert_eq!(answered.counted_parts, chosen);
+    assert!(
+        !folder.join(LABOUR_FILE).exists(),
+        "the file of 0.2.0-rc.1 stays"
+    );
+    let started_again = composed_again(&station).await;
+    assert_eq!(
+        read_station_preferences_inner(&folder, &started_again.ports().await)
+            .await
+            .map(|read| read.counted_parts),
+        Ok(chosen)
     );
 }

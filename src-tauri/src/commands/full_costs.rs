@@ -1,6 +1,6 @@
 //! The operations of the full costs and the margins (CPT-14.12): the full cost of one recipe and of
 //! every recipe, the margins of one product on every channel and of every product of one channel,
-//! and the tiles of every recipe on one channel, each with labour or without it as asked. Every
+//! and the tiles of every recipe on one channel, each of the parts counted as asked. Every
 //! figure, state and sentence is written here, in the words of the mockups of M2; the interface
 //! computes nothing. They write nothing.
 
@@ -32,11 +32,11 @@ use super::costs::{missing_on_its_page, reason_said};
 use super::recipe_draft::with_its_first_letter;
 use super::steps::of_in_french;
 use crate::contract::{
-    CauseAction, DrawnShare, ErrorDto, ExactChannelOfAProduct, ExactFullCost, ExactFullCostPart,
-    ExactMargin, FullCostPartKind, Labour, MarginStateShown, ProductKind, Ratio as ExactRatio,
-    ShownCause, ShownChannelOfAProduct, ShownCup, ShownFullCost, ShownFullCostPart, ShownMargin,
-    ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOfARecipe, TileOnAChannel,
-    VenueSettingShown, WithExact, sentence_of,
+    CauseAction, CountedParts, DrawnShare, ErrorDto, ExactChannelOfAProduct, ExactFullCost,
+    ExactFullCostPart, ExactMargin, FullCostPartKind, MarginStateShown, ProductKind,
+    Ratio as ExactRatio, ShownCause, ShownChannelOfAProduct, ShownCup, ShownFullCost,
+    ShownFullCostPart, ShownMargin, ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct,
+    TileOfARecipe, TileOnAChannel, VenueSettingShown, WithExact, sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -74,11 +74,15 @@ const BEFORE_A_COLON: &str = "\u{202F}:";
 /// The percent a bar of rates is drawn on.
 const PERCENT: i32 = 100;
 
-/// The labour switch of the wire in the words of Profitability.
-pub(super) fn labour_of(labour: Labour) -> profitability::Labour {
-    match labour {
-        Labour::Included => profitability::Labour::Included,
-        Labour::LeftOut => profitability::Labour::LeftOut,
+/// What a part left out says after its detail, and what a total of the times says of it.
+pub(super) const OUT_OF_THE_COST: &str = "hors du co\u{FB}t";
+
+/// The parts counted of the wire in the words of Profitability.
+pub(super) fn counted_of(counted_parts: CountedParts) -> profitability::CountedParts {
+    profitability::CountedParts {
+        labour: counted_parts.labour,
+        energy: counted_parts.energy,
+        workshop: counted_parts.workshop,
     }
 }
 
@@ -464,11 +468,20 @@ fn energy_said(cost: &FullCost, missing: &[FullCostCause]) -> String {
     }
 }
 
-/// The parts of a full cost as the panel shows them, in their order. A cost that misses something
-/// says what is already counted: the material known, and the share of the workshop without the
-/// cost of the workshop named.
-fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCostPart> {
-    let total = cost.total(labour);
+/// A detail of a part left out of the cost: `1 h 12 de travail, hors du coût`.
+fn out_of_the_cost(detail: String, is_counted: bool) -> String {
+    if is_counted {
+        detail
+    } else {
+        format!("{detail}, {OUT_OF_THE_COST}")
+    }
+}
+
+/// The parts of a full cost as the panel shows them, in their order, each part not counted with
+/// `hors du coût` after its detail. A cost that misses something says what is already counted: the
+/// material known, and the share of the workshop without the cost of the workshop named.
+fn parts_of(cost: &FullCost, counted: profitability::CountedParts) -> Vec<ShownFullCostPart> {
+    let total = cost.total(counted);
     let no_working_time = cost.labour.working_time.is_none();
     // Said only of a recipe whose steps have a working time.
     let duration = if no_working_time {
@@ -476,7 +489,8 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     } else {
         shown_duration(&whole_minutes(&cost.labour.working_time.minutes))
     };
-    let labour_included = labour == profitability::Labour::Included;
+    // A recipe without any working time misses it while labour or the workshop is counted.
+    let time_missing = no_working_time && (counted.labour || counted.workshop);
     let per_unit = |amount: &Amount| shown_amount(cost.per_unit_of(amount).amount());
 
     let material = &cost.material;
@@ -490,8 +504,8 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     let rate = cost.labour.rate.as_ref();
     let labour_detail = if no_working_time {
         "aucun temps de travail".to_string()
-    } else if !labour_included {
-        format!("{duration} de travail, hors du co\u{FB}t")
+    } else if !counted.labour {
+        format!("{duration} de travail, {OUT_OF_THE_COST}")
     } else if let Some(rate) = rate {
         format!(
             "{duration} de travail \u{E0} {} de l'heure",
@@ -500,9 +514,10 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     } else {
         format!("{duration} de travail, le taux horaire cible manque")
     };
-    let labour_incomplete = no_working_time || (labour_included && rate.is_none());
+    let labour_incomplete = time_missing || (counted.labour && rate.is_none());
 
     let energy = &cost.energy;
+    let energy_detail = out_of_the_cost(energy_said(cost, &cost.causes.energy), counted.energy);
     let workshop = &cost.workshop;
     let workshop_detail = match &workshop.hourly_cost {
         Ok(hourly) if !no_working_time => {
@@ -510,14 +525,19 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
                 "{duration} \u{E0} {} de l'heure",
                 shown_amount(hourly.per_hour())
             );
-            if total.is_complete() {
+            if !counted.workshop {
+                format!("{at}, {OUT_OF_THE_COST}")
+            } else if total.is_complete() {
                 format!("{at}, le co\u{FB}t de l'atelier")
             } else {
                 at
             }
         }
         Ok(_) => "aucun temps de travail".to_string(),
-        Err(_) => "les heures de production manquent".to_string(),
+        Err(_) => out_of_the_cost(
+            "les heures de production manquent".to_string(),
+            counted.workshop,
+        ),
     };
 
     let rows = [
@@ -534,32 +554,32 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
             part_named(FullCostPartKind::Labour),
             labour_detail,
             &cost.labour.amount,
-            labour_included,
+            counted.labour,
             labour_incomplete,
         ),
         (
             FullCostPartKind::Energy,
             part_named(FullCostPartKind::Energy),
-            energy_said(cost, &total.missing),
+            energy_detail,
             &energy.amount,
-            true,
-            !energy.missing.is_empty(),
+            counted.energy,
+            counted.energy && !energy.missing.is_empty(),
         ),
         (
             FullCostPartKind::Workshop,
             part_named(FullCostPartKind::Workshop),
             workshop_detail,
             &workshop.amount,
-            true,
-            workshop.hourly_cost.is_err() || no_working_time,
+            counted.workshop,
+            (counted.workshop && workshop.hourly_cost.is_err()) || time_missing,
         ),
     ];
-    let counted: Vec<Ratio> = rows
+    let counted_amounts: Vec<Ratio> = rows
         .iter()
         .filter(|row| row.4)
         .map(|row| row.3.euros().clone())
         .collect();
-    let mut drawn = drawn_bar(&counted, total.batch.euros()).map(Vec::into_iter);
+    let mut drawn = drawn_bar(&counted_amounts, total.batch.euros()).map(Vec::into_iter);
     rows.into_iter()
         .map(|(part, label, detail, amount, is_counted, is_incomplete)| {
             let share = if is_counted {
@@ -597,9 +617,9 @@ fn part_named(part: FullCostPartKind) -> &'static str {
     }
 }
 
-/// A full cost as the panel of its recipe shows it, with labour or without it.
-fn shown_full_cost(cost: &FullCost, labour: Labour) -> ShownFullCost {
-    let switch = labour_of(labour);
+/// A full cost as the panel of its recipe shows it, of the parts counted.
+fn shown_full_cost(cost: &FullCost, counted_parts: CountedParts) -> ShownFullCost {
+    let switch = counted_of(counted_parts);
     let total = cost.total(switch);
     let is_incomplete = !total.is_complete();
     let parts = parts_of(cost, switch);
@@ -618,7 +638,7 @@ fn shown_full_cost(cost: &FullCost, labour: Labour) -> ShownFullCost {
     let yield_shown = shown_quantity(&cost.r#yield);
     ShownFullCost {
         recipe_id: cost.recipe_id.to_string(),
-        labour,
+        counted_parts,
         cost_shown: at_least(amount_shown.clone(), is_incomplete),
         batch_said: format!(
             "{batch_shown} la fourn\u{E9}e de {yield_shown}, avant les co\u{FB}ts de chaque canal."
@@ -665,11 +685,11 @@ macro_rules! full_cost_ports {
 }
 
 /// The full cost of the recipe that has the identifier, today at the venue, as its panel shows it
-/// with labour or without it; the refusal of a recipe none has.
+/// of the parts counted; the refusal of a recipe none has.
 pub async fn read_full_cost_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<ShownFullCost, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -679,7 +699,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    Ok(read_full_cost_with_exact_inner(ports, id, labour)
+    Ok(read_full_cost_with_exact_inner(ports, id, counted_parts)
         .await?
         .shown)
 }
@@ -689,7 +709,7 @@ where
 pub async fn read_full_cost_with_exact_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<WithExact<ShownFullCost, ExactFullCost>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -712,12 +732,12 @@ where
         },
     })?;
     Ok(WithExact {
-        shown: shown_full_cost(&cost, labour),
-        exact: exact_full_cost(&cost, labour),
+        shown: shown_full_cost(&cost, counted_parts),
+        exact: exact_full_cost(&cost, counted_parts),
     })
 }
 
-/// The full cost a recipe not kept yet would have today at the venue, with labour or without it,
+/// The full cost a recipe not kept yet would have today at the venue, of the parts counted,
 /// as its panel would show it (CPT-16.17, a recipe written whole asked by a request): the recipe
 /// and its new articles, which have no offer, costed with the recipes it holds and the articles
 /// kept, nothing written. Gives the full cost as the domain computes it and as it is shown; none
@@ -727,7 +747,7 @@ pub(super) async fn full_cost_of_a_recipe_to_be<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     recipe: profitability::RecipeToCost,
     new_articles: Vec<profitability::ArticleToCost>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Option<(FullCost, ShownFullCost)>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -752,7 +772,7 @@ where
         Err(reading) => return Err(failure(reading)),
     };
     let cost = read.map_err(|refusal| ErrorDto::database(refusal.message))?;
-    let shown = shown_full_cost(&cost, labour);
+    let shown = shown_full_cost(&cost, counted_parts);
     Ok(Some((cost, shown)))
 }
 
@@ -816,10 +836,10 @@ impl<K: profitability::ArticlesToCost> profitability::ArticlesToCost for WithArt
     }
 }
 
-/// The exact values of a full cost with labour or without it: its batch, its reference quantity
+/// The exact values of a full cost of the parts counted: its batch, its reference quantity
 /// and its four parts, in euros.
-fn exact_full_cost(cost: &FullCost, labour: Labour) -> ExactFullCost {
-    let total = cost.total(labour_of(labour));
+fn exact_full_cost(cost: &FullCost, counted_parts: CountedParts) -> ExactFullCost {
+    let total = cost.total(counted_of(counted_parts));
     let part = |part: FullCostPartKind, amount: &Amount| ExactFullCostPart {
         part,
         batch: ExactRatio::of(amount.euros()),
@@ -837,9 +857,9 @@ fn exact_full_cost(cost: &FullCost, labour: Labour) -> ExactFullCost {
     }
 }
 
-/// The exact values of a margin with labour or without it.
-pub(super) fn exact_margin(margin: &Margin, labour: Labour) -> ExactMargin {
-    let switch = labour_of(labour);
+/// The exact values of a margin of the parts counted.
+pub(super) fn exact_margin(margin: &Margin, counted_parts: CountedParts) -> ExactMargin {
+    let switch = counted_of(counted_parts);
     let cost = &margin.full_cost;
     let (before, _) = before_the_channel(cost, switch);
     let packaging = cost
@@ -855,7 +875,8 @@ pub(super) fn exact_margin(margin: &Margin, labour: Labour) -> ExactMargin {
         ChannelCostPart::FlatAmount(amount) => Some(ExactRatio::of(amount.euros())),
         ChannelCostPart::Packaging(_) => None,
     });
-    let figures = margin.total(switch).ok();
+    let margin_total = margin.total(switch).ok();
+    let figures = margin_total.as_ref();
     ExactMargin {
         price_including_tax: ExactRatio::of(margin.price_including_tax.euros()),
         vat_rate: margin.vat_rate.rate().map(ExactRatio::of),
@@ -881,7 +902,7 @@ pub(super) fn exact_margin(margin: &Margin, labour: Labour) -> ExactMargin {
 /// without it, in the order Recipes gives them.
 pub async fn list_full_costs_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<ShownFullCost>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -900,7 +921,7 @@ where
         .map_err(failure)?;
     Ok(costs
         .iter()
-        .map(|cost| shown_full_cost(cost, labour))
+        .map(|cost| shown_full_cost(cost, counted_parts))
         .collect())
 }
 
@@ -926,9 +947,12 @@ pub(super) fn product_of(sold: SoldProduct) -> Product {
     }
 }
 
-/// What a piece costs before the costs of its channel, with labour or without it, and whether it
+/// What a piece costs before the costs of its channel, of the parts counted, and whether it
 /// misses something.
-fn before_the_channel(cost: &ChannelFullCost, labour: profitability::Labour) -> (Amount, bool) {
+fn before_the_channel(
+    cost: &ChannelFullCost,
+    labour: profitability::CountedParts,
+) -> (Amount, bool) {
     match &cost.before_the_channel {
         CostBeforeTheChannel::Recipe(full) => {
             let total = full.total(labour);
@@ -992,9 +1016,9 @@ fn note_of(total: &MarginTotal, margin: &Margin) -> Option<String> {
     }
 }
 
-/// A margin as its card and its row show it, with labour or without it.
-pub(super) fn shown_margin(margin: &Margin, labour: Labour) -> ShownMargin {
-    let switch = labour_of(labour);
+/// A margin as its card and its row show it, of the parts counted.
+pub(super) fn shown_margin(margin: &Margin, counted_parts: CountedParts) -> ShownMargin {
+    let switch = counted_of(counted_parts);
     let cost = &margin.full_cost;
     let total = cost.total(switch);
     let is_incomplete = !total.is_complete();
@@ -1026,7 +1050,8 @@ pub(super) fn shown_margin(margin: &Margin, labour: Labour) -> ShownMargin {
             ChannelCostPart::Packaging(_) => None,
         })
         .unwrap_or_else(|| "aucun".to_string());
-    let figures = margin.total(switch).ok();
+    let margin_total = margin.total(switch).ok();
+    let figures = margin_total.as_ref();
     let (state, note_shown) = match figures {
         Some(figures) => (state_of(figures.state), note_of(figures, margin)),
         None => (
@@ -1037,7 +1062,7 @@ pub(super) fn shown_margin(margin: &Margin, labour: Labour) -> ShownMargin {
     ShownMargin {
         channel_id: margin.channel_id().to_string(),
         product: sold_product(margin.product()),
-        labour,
+        counted_parts,
         price_shown: shown_amount(&margin.price_including_tax),
         vat_rate_shown: margin.vat_rate.rate().map(|rate| shown_rate(rate).0),
         price_excluding_tax_shown: margin
@@ -1080,13 +1105,13 @@ macro_rules! margin_ports {
 }
 
 /// The margins of one piece of a product on every channel, today at the venue, in the order the
-/// channels were created, with labour or without it: each channel with its target and the margin
+/// channels were created, of the parts counted: each channel with its target and the margin
 /// of the product there, none where it is not sold. A product none has is sold nowhere. A station
 /// without a venue yet is refused, when the product is sold.
 pub async fn read_margins_of_product_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     product: SoldProduct,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<ShownChannelOfAProduct>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1096,7 +1121,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let channels = read_margins_of_product_with_exact_inner(ports, product, labour).await?;
+    let channels = read_margins_of_product_with_exact_inner(ports, product, counted_parts).await?;
     Ok(channels.into_iter().map(|channel| channel.shown).collect())
 }
 
@@ -1105,7 +1130,7 @@ where
 pub async fn read_margins_of_product_with_exact_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     product: SoldProduct,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<WithExact<ShownChannelOfAProduct, ExactChannelOfAProduct>>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1143,11 +1168,11 @@ where
                     target_shown: channel
                         .target_margin_rate()
                         .map(|target| format!("Objectif {}", shown_rate(target).0)),
-                    margin: margin.map(|margin| shown_margin(margin, labour)),
+                    margin: margin.map(|margin| shown_margin(margin, counted_parts)),
                 },
                 exact: ExactChannelOfAProduct {
                     target: channel.target_margin_rate().map(ExactRatio::of),
-                    margin: margin.map(|margin| exact_margin(margin, labour)),
+                    margin: margin.map(|margin| exact_margin(margin, counted_parts)),
                 },
             }
         })
@@ -1161,7 +1186,7 @@ where
 pub async fn read_margins_on_channel_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<ShownMargin>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1171,19 +1196,19 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let margins = margins_on_channel(ports, channel_id, labour).await?;
+    let margins = margins_on_channel(ports, channel_id, counted_parts).await?;
     Ok(margins
         .iter()
-        .map(|margin| shown_margin(margin, labour))
+        .map(|margin| shown_margin(margin, counted_parts))
         .collect())
 }
 
 /// The margins of every product sold on a channel as the domain gives them, those to look at
-/// first, with labour or without it for that order alone.
+/// first, of the parts counted for that order alone.
 pub(super) async fn margins_on_channel<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<Margin>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1201,7 +1226,7 @@ where
     let read = read_margins_on_channel(
         margin_ports!(ports, &recipes, &articles, &products),
         channel_id.into(),
-        labour_of(labour),
+        counted_of(counted_parts),
     )
     .await
     .map_err(failure)?;
@@ -1209,12 +1234,12 @@ where
 }
 
 /// The full costs and the margins with some offers at another price, today at the venue, as the
-/// domain gives them (CPT-15.7), with labour or without it: an offer no article has refused as
+/// domain gives them (CPT-15.7), of the parts counted: an offer no article has refused as
 /// `unknown_offer`, a station without a venue as `no_venue` when a recipe costed is sold.
 pub(super) async fn costs_at_another_price<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     prices: PricesToChange,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<CostsAtAnotherPrice, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1233,7 +1258,7 @@ where
         margin_ports!(ports, &recipes, &articles, &products),
         CostsAtAnotherPriceRequest {
             prices,
-            labour: labour_of(labour),
+            counted: counted_of(counted_parts),
         },
     )
     .await
@@ -1344,10 +1369,10 @@ enum ChannelOfTheTiles {
 fn tile_of(
     cost: &FullCost,
     sold: Option<(&Margin, &str)>,
-    labour: Labour,
+    counted_parts: CountedParts,
     channel: ChannelOfTheTiles,
 ) -> ShownRecipeTile {
-    let switch = labour_of(labour);
+    let switch = counted_of(counted_parts);
     let own = cost.total(switch);
     let unit = own.per_unit.unit();
     let unit_shown = shown_reference_unit(unit).to_string();
@@ -1387,7 +1412,7 @@ fn tile_of(
             is_to_look_at: is_incomplete,
         };
     };
-    let shown = shown_margin(margin, labour);
+    let shown = shown_margin(margin, counted_parts);
     let total = margin.full_cost.total(switch);
     let is_incomplete = !total.is_complete();
     let rate = if is_incomplete {
@@ -1431,7 +1456,7 @@ fn to_look_at_first(tiles: Vec<ShownRecipeTile>) -> Vec<ShownRecipeTile> {
 }
 
 /// The full cost of every recipe today at the venue, and their margins on the channel shown, none
-/// at a station without a channel, with labour or without it: what the list of recipes shows, its
+/// at a station without a channel, of the parts counted: what the list of recipes shows, its
 /// tiles and the table of the cups of a category (CPT-14.14), read once. The name of the channel
 /// shown is the one its bars say.
 pub(super) struct CostsOfTheList {
@@ -1439,7 +1464,7 @@ pub(super) struct CostsOfTheList {
     margins: Vec<Margin>,
     channel: ChannelOfTheTiles,
     channel_name: String,
-    labour: Labour,
+    counted_parts: CountedParts,
 }
 
 impl CostsOfTheList {
@@ -1456,7 +1481,7 @@ impl CostsOfTheList {
         tile_of(
             cost,
             self.margin_of(cost.recipe_id),
-            self.labour,
+            self.counted_parts,
             self.channel,
         )
     }
@@ -1534,14 +1559,14 @@ fn in_the_cup(material: &MaterialCost) -> String {
 }
 
 /// The full cost of every recipe today at the venue and their margins on the channel given, or
-/// none at a station without a channel, with labour or without it, the channel given by its
+/// none at a station without a channel, of the parts counted, the channel given by its
 /// identifier and its name. Every recipe and the products of the channel are read once each,
 /// whatever their number. A channel none has is refused, and a station without a venue yet when
 /// something is sold on it.
 pub(super) async fn costs_of_the_list<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel: Option<(Uuid, &str)>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<CostsOfTheList, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1562,7 +1587,7 @@ where
             let read = read_margins_on_channel(
                 margin_ports!(ports, &recipes, &articles, &products),
                 channel_id.into(),
-                labour_of(labour),
+                counted_of(counted_parts),
             )
             .await
             .map_err(failure)?;
@@ -1581,17 +1606,17 @@ where
         margins,
         channel,
         channel_name,
-        labour,
+        counted_parts,
     })
 }
 
 /// The tiles of every recipe on the channel given, or at a station without a channel when none is
-/// given by its identifier and its name, today at the venue, with labour or without it: what the
+/// given by its identifier and its name, today at the venue, of the parts counted: what the
 /// list of recipes shows.
 pub(super) async fn tiles_of_every_recipe<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel: Option<(Uuid, &str)>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<ShownRecipeTile>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1601,10 +1626,12 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    Ok(costs_of_the_list(ports, channel, labour).await?.tiles())
+    Ok(costs_of_the_list(ports, channel, counted_parts)
+        .await?
+        .tiles())
 }
 
-/// The tiles of every recipe on a channel, today at the venue, with labour or without it: those to
+/// The tiles of every recipe on a channel, today at the venue, of the parts counted: those to
 /// look at first (sold under the target, or incomplete, or without a VAT rate), then the others,
 /// each in the order Recipes gives them. Every recipe and the products of the channel are read
 /// once each, whatever their number, and the channels once more, for the name the bars say. A
@@ -1612,7 +1639,7 @@ where
 pub async fn list_recipe_tiles_on_channel_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Uuid,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<ShownRecipeTile>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -1630,9 +1657,11 @@ where
         .iter()
         .find(|channel| Uuid::from(channel.id()) == channel_id)
         .map_or("", |channel| channel.name().value());
-    Ok(costs_of_the_list(ports, Some((channel_id, name)), labour)
-        .await?
-        .tiles())
+    Ok(
+        costs_of_the_list(ports, Some((channel_id, name)), counted_parts)
+            .await?
+            .tiles(),
+    )
 }
 
 /// The Tauri commands of the full costs and the margins, each its operation on the Purchasing, the
@@ -1643,15 +1672,15 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, Labour, ShownChannelOfAProduct, ShownFullCost, ShownMargin, ShownRecipeTile,
-        SoldProduct,
+        CountedParts, ErrorDto, ShownChannelOfAProduct, ShownFullCost, ShownMargin,
+        ShownRecipeTile, SoldProduct,
     };
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The full cost of one recipe as its panel shows it, with labour or without it.
+    /// The full cost of one recipe as its panel shows it, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_full_cost(
@@ -1659,30 +1688,30 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         id: Uuid,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<ShownFullCost, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_full_cost_inner(&ports, id, labour).await
+        super::read_full_cost_inner(&ports, id, counted_parts).await
     }
 
-    /// The full cost of every recipe, with labour or without it.
+    /// The full cost of every recipe, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn list_full_costs(
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<Vec<ShownFullCost>, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::list_full_costs_inner(&ports, labour).await
+        super::list_full_costs_inner(&ports, counted_parts).await
     }
 
-    /// The margins of one product on every channel, with labour or without it.
+    /// The margins of one product on every channel, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_margins_of_product(
@@ -1690,15 +1719,15 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         product: SoldProduct,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<Vec<ShownChannelOfAProduct>, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_margins_of_product_inner(&ports, product, labour).await
+        super::read_margins_of_product_inner(&ports, product, counted_parts).await
     }
 
-    /// The margins of every product of one channel, with labour or without it.
+    /// The margins of every product of one channel, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_margins_on_channel(
@@ -1706,15 +1735,15 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         channel_id: Uuid,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<Vec<ShownMargin>, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::read_margins_on_channel_inner(&ports, channel_id, labour).await
+        super::read_margins_on_channel_inner(&ports, channel_id, counted_parts).await
     }
 
-    /// The tiles of every recipe on one channel, with labour or without it.
+    /// The tiles of every recipe on one channel, of the parts counted.
     #[tauri::command]
     #[specta::specta]
     pub async fn list_recipe_tiles_on_channel(
@@ -1722,12 +1751,12 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         channel_id: Uuid,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<Vec<ShownRecipeTile>, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        super::list_recipe_tiles_on_channel_inner(&ports, channel_id, labour).await
+        super::list_recipe_tiles_on_channel_inner(&ports, channel_id, counted_parts).await
     }
 }
 

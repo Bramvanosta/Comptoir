@@ -67,7 +67,7 @@ const COMMANDS: &[&str] = &[
     "open_recipe_card_menu",
     "open_component_menu",
     "read_station_preferences",
-    "choose_labour",
+    "choose_counted_parts",
     "choose_channel",
     "search_icons",
     "read_recipe",

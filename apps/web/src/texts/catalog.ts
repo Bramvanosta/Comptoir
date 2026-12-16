@@ -519,14 +519,14 @@ export const catalog = {
       // core's; these are its headings and its buttons.
       cost: {
         title: "Coût de revient complet",
-        // Beside the title of a cost without labour.
-        withoutLabour: "sans main d'oeuvre",
         // The title of an incomplete cost, and what follows it.
         incompleteTitle: "Coût de revient",
         incomplete: "incomplet",
-        incompleteWithoutLabour: "incomplet, sans main d'oeuvre",
         // The parts an incomplete cost already counts.
         counted: "Ce qui est déjà compté",
+        // Under the total, what opens the parts the cost leaves out.
+        leftOut_one: "{{count}} partie hors du coût",
+        leftOut_other: "{{count}} parties hors du coût",
         missing: "Ce qui manque au coût",
         // On the line of each article the cost misses, which opens its page.
         givePrice: "Donner un prix",
@@ -1438,11 +1438,20 @@ export const catalog = {
       oldPriceAfter: "jours",
       oldPriceRefused: "Écris un nombre entier de jours, de 1 à 3650.",
       oldPriceLoadFailed: "Le nombre de jours n'a pas pu être lu.",
-      // Whether the costs count labour, chosen for the station.
-      labour: "Compter la main d'oeuvre",
-      labourSaid:
-        "Les coûts, les marges et les taux de marque comptent le temps de travail au taux horaire de l'établissement.",
-      labourLoadFailed: "Le choix de la main d'oeuvre n'a pas pu être lu.",
+      // The parts the costs, the margins and the markup rates count, chosen for the station.
+      counted: {
+        title: "Ce que comptent les coûts",
+        material: "Matière",
+        materialSaid: "Toujours comptée, au prix des offres retenues.",
+        labour: "Main d'oeuvre",
+        labourSaid: "Le temps de travail des étapes, au taux horaire cible de l'établissement.",
+        energy: "Énergie",
+        energySaid: "Ce que consomment les appareils des étapes, au prix du kWh.",
+        workshop: "Part de l'atelier",
+        workshopSaid:
+          "Les charges fixes, portées par le temps de travail au coût horaire de l'atelier.",
+        loadFailed: "Ce que comptent les coûts n'a pas pu être lu.",
+      },
     },
     data: {
       tab: "Données",

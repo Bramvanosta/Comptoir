@@ -14,7 +14,7 @@ use comptoir_example_data::{category_id, channel_id, example_data};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{list_recipe_tiles_inner, recipes_counted_inner};
-use comptoir_lib::contract::{Labour, MarginStateShown, RecipeTiles, RecipesInTheSidebar};
+use comptoir_lib::contract::{CountedParts, MarginStateShown, RecipeTiles, RecipesInTheSidebar};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
@@ -113,7 +113,7 @@ impl LoadedSet {
             &ports,
             filter,
             Some(channel_id::SALON_DE_THE),
-            Labour::Included,
+            CountedParts::ALL,
         )
         .await
         .expect("the list is read")
@@ -124,7 +124,7 @@ impl LoadedSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        recipes_counted_inner(&ports, Some(channel_id::SALON_DE_THE), Labour::Included)
+        recipes_counted_inner(&ports, Some(channel_id::SALON_DE_THE), CountedParts::ALL)
             .await
             .expect("the sidebar is counted")
     }

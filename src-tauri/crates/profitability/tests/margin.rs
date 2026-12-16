@@ -11,9 +11,9 @@ use comptoir_example_data::{channel_id, example_data, recipe_id};
 use comptoir_kernel::{Amount, BigInt, CalendarDay, Ratio, Sign, shown_percent};
 use comptoir_profitability::testing::{a_channel, a_sale, a_sale_id, a_venue};
 use comptoir_profitability::{
-    ArticleId, Channel, ChannelFullCost, ChannelId, CostFault, Labour, Margin, MarginState,
-    MarginTotal, Product, RecipeId, Sale, VatRateOnAChannel, Venue, channel_full_costs_of,
-    full_costs_of, margins_of,
+    ArticleId, Channel, ChannelFullCost, ChannelId, CostBeforeTheChannel, CostFault, CountedParts,
+    Margin, MarginState, MarginTotal, Product, RecipeId, Sale, VatRateOnAChannel, Venue,
+    channel_full_costs_of, full_costs_of, margins_of,
 };
 use support::channel_cost_cases::{
     articles_of_the_set_to_sell, channels_of_the_set, sales_of_the_set,
@@ -91,9 +91,9 @@ fn the_entremets() -> Product {
     Product::Recipe(RecipeId::from(recipe_id::ENTREMETS))
 }
 
-fn with_labour(margin: &Margin) -> &MarginTotal {
+fn with_labour(margin: &Margin) -> MarginTotal {
     margin
-        .total(Labour::Included)
+        .total(CountedParts::ALL)
         .unwrap_or_else(|missing| panic!("{}", missing.message()))
 }
 
@@ -131,7 +131,7 @@ fn ac1_the_tart_at_6_90_at_10_percent_on_salon_de_the_with_a_target_of_40_percen
         total.margin,
         figures
             .price_excluding_tax
-            .minus(&tart.full_cost.with_labour.per_piece),
+            .minus(&tart.full_cost.total(CountedParts::ALL).per_piece),
         "the price excluding tax minus the full cost on the channel, exact"
     );
     assert_eq!(shown(&total.margin), "2,53 €");
@@ -152,7 +152,10 @@ fn ac2_the_tart_at_5_50_at_5_5_percent_on_commande_with_its_box_and_a_target_of_
         tart.vat_rate,
         VatRateOnAChannel::FromTheChannel(percent(55, 10))
     );
-    assert_eq!(shown(&tart.full_cost.with_labour.per_piece), "4,02 €");
+    assert_eq!(
+        shown(&tart.full_cost.total(CountedParts::ALL).per_piece),
+        "4,02 €"
+    );
     let total = with_labour(tart);
     assert_eq!(shown(&total.margin), "1,19 €");
     assert_eq!(shown_percent(&total.rate), "22,8");
@@ -168,7 +171,7 @@ fn ac3_the_entremets_whose_cost_is_incomplete_has_a_margin_and_a_rate_at_most_it
     let entremets = margin_of(the_entremets(), channel_id::COMMANDE, &margins);
 
     let total = with_labour(entremets);
-    assert!(!entremets.full_cost.with_labour.is_complete());
+    assert!(!entremets.full_cost.total(CountedParts::ALL).is_complete());
     assert!(!total.is_complete(), "the margin and the rate are at most");
     assert_eq!(shown(&total.margin), "28,85 €");
     assert_eq!(shown_percent(&total.rate), "63,4");
@@ -178,7 +181,9 @@ fn ac3_the_entremets_whose_cost_is_incomplete_has_a_margin_and_a_rate_at_most_it
         "above its target of 35 %"
     );
     assert_eq!(total.minimum_price, None);
-    let without = entremets.total(Labour::LeftOut).expect("a VAT rate");
+    let without = entremets
+        .total(CountedParts::ALL.without_labour())
+        .expect("a VAT rate");
     assert_eq!(without.state, MarginState::Incomplete);
     assert_eq!(without.minimum_price, None);
     assert_as_written(entremets, "Entremets framboise pistache", "Commande");
@@ -203,7 +208,7 @@ fn ac3_the_entremets_whose_cost_is_incomplete_is_incomplete_under_its_target_too
     );
     assert_eq!(total.state, MarginState::Incomplete);
     assert_eq!(total.minimum_price, None);
-    assert!(margins[0].is_to_look_at(Labour::Included));
+    assert!(margins[0].is_to_look_at(CountedParts::ALL));
 }
 
 #[test]
@@ -218,7 +223,10 @@ fn ac4_at_a_venue_not_subject_to_vat_the_tart_at_5_00_on_marche_has_a_margin_of_
     assert_eq!(tart.vat_rate, VatRateOnAChannel::NotSubjectToVat);
     let figures = tart.figures.as_ref().expect("no VAT rate is missing");
     assert_eq!(figures.price_excluding_tax, Amount::of_cents(500));
-    assert_eq!(shown(&tart.full_cost.with_labour.per_piece), "4,17 €");
+    assert_eq!(
+        shown(&tart.full_cost.total(CountedParts::ALL).per_piece),
+        "4,17 €"
+    );
     let total = with_labour(tart);
     assert_eq!(shown(&total.margin), "0,83 €");
     assert_eq!(shown_percent(&total.rate), "16,5");
@@ -292,12 +300,17 @@ fn the_tart_without_labour_has_its_margin_on_its_full_cost_without_labour() {
     let tart = margin_of(the_tart(), channel_id::SALON_DE_THE, &margins);
 
     let figures = tart.figures.as_ref().expect("a VAT rate");
-    let without = tart.total(Labour::LeftOut).expect("a VAT rate");
+    let without = tart
+        .total(CountedParts::ALL.without_labour())
+        .expect("a VAT rate");
     assert_eq!(
         without.margin,
-        figures
-            .price_excluding_tax
-            .minus(&tart.full_cost.without_labour.per_piece)
+        figures.price_excluding_tax.minus(
+            &tart
+                .full_cost
+                .total(CountedParts::ALL.without_labour())
+                .per_piece
+        )
     );
     // 6,27 € minus 1,74 € is 4,53 €, 72,2 % of the price excluding tax.
     assert_eq!(shown(&without.margin), "4,53 €");
@@ -310,7 +323,7 @@ fn the_tart_without_labour_has_its_margin_on_its_full_cost_without_labour() {
 #[test]
 fn the_minimum_price_reaches_the_target_and_a_cent_less_does_not() {
     for margin in every_margin() {
-        let Ok(total) = margin.total(Labour::Included) else {
+        let Ok(total) = margin.total(CountedParts::ALL) else {
             panic!("a VAT rate");
         };
         let Some(minimum) = &total.minimum_price else {
@@ -355,7 +368,7 @@ fn a_channel_without_a_target_gives_no_state_against_it_and_no_minimum_price() {
     assert_eq!(shown(&total.margin), "2,53 €");
     assert_eq!(total.state, MarginState::NoTarget);
     assert_eq!(total.minimum_price, None);
-    assert!(!margins[0].is_to_look_at(Labour::Included));
+    assert!(!margins[0].is_to_look_at(CountedParts::ALL));
 }
 
 #[test]
@@ -372,10 +385,12 @@ fn a_product_without_a_vat_rate_on_a_channel_without_one_has_no_margin_and_names
 
     let margins = margins_at(&[sale], std::slice::from_ref(&channel), &subject_to_vat());
 
-    let missing = margins[0].total(Labour::Included).expect_err("no VAT rate");
+    let missing = margins[0]
+        .total(CountedParts::ALL)
+        .expect_err("no VAT rate");
     assert_eq!(missing.channel_id, channel.id());
     assert_eq!(missing.channel_name, "Canal exemple");
-    assert!(margins[0].is_to_look_at(Labour::Included));
+    assert!(margins[0].is_to_look_at(CountedParts::ALL));
 }
 
 #[test]
@@ -412,7 +427,7 @@ fn a_product_sold_under_its_cost_has_a_margin_and_a_rate_below_zero() {
     // 2,00 € excluding tax minus 3,744… €.
     assert_eq!(
         total.margin,
-        Amount::of_cents(200).minus(&margins[0].full_cost.with_labour.per_piece)
+        Amount::of_cents(200).minus(&margins[0].full_cost.total(CountedParts::ALL).per_piece)
     );
     assert_eq!(total.margin.rounded_to_cents(), BigInt::from(-174));
     assert_eq!(shown_percent(&total.rate), "-87,2");
@@ -431,4 +446,60 @@ fn a_full_cost_whose_sale_is_not_given_is_a_fault_naming_the_sale() {
         fault,
         Err(CostFault::MarginSaleNotGiven { sale: sale.id() })
     );
+}
+
+#[test]
+fn rc_2_counted_parts_the_tart_on_commande_counts_its_material_alone_and_its_box_still() {
+    let margins = every_margin();
+    let tart = margin_of(the_tart(), channel_id::COMMANDE, &margins);
+    let CostBeforeTheChannel::Recipe(full_cost) = &tart.full_cost.before_the_channel else {
+        panic!("the tart is a recipe");
+    };
+
+    let alone = tart.full_cost.total(CountedParts::MATERIAL_ALONE);
+    let total = tart
+        .total(CountedParts::MATERIAL_ALONE)
+        .expect("a VAT rate");
+
+    assert_eq!(
+        shown(&alone.per_piece),
+        "1,08 €",
+        "0,80 € of material and 0,28 € of box"
+    );
+    assert_eq!(
+        alone.per_piece,
+        full_cost
+            .per_unit_of(&full_cost.material.total)
+            .amount()
+            .plus(&tart.full_cost.channel_costs.total)
+    );
+    let figures = tart.figures.as_ref().expect("a VAT rate");
+    assert_eq!(
+        total.margin,
+        figures.price_excluding_tax.minus(&alone.per_piece)
+    );
+    assert_eq!(shown_percent(&total.rate), "79,3");
+    assert_eq!(
+        total.state,
+        MarginState::Reached,
+        "the target of 35 % unchanged"
+    );
+    assert_eq!(tart.target, Some(Ratio::from(35)));
+}
+
+#[test]
+fn rc_2_counted_parts_each_part_left_out_lowers_the_cost_and_raises_the_rate_of_the_tart() {
+    let margins = every_margin();
+    let tart = margin_of(the_tart(), channel_id::SALON_DE_THE, &margins);
+    let rate_of = |counted: CountedParts| {
+        let total = tart.total(counted).expect("a VAT rate");
+        shown_percent(&total.rate)
+    };
+
+    assert_eq!(rate_of(CountedParts::ALL), "40,3");
+    assert_eq!(rate_of(CountedParts::ALL.without_labour()), "72,2");
+    assert_eq!(rate_of(CountedParts::ALL.without_energy()), "41,0");
+    assert_eq!(rate_of(CountedParts::ALL.without_workshop()), "54,7");
+    assert_eq!(rate_of(CountedParts::MATERIAL_ALONE), "87,2");
+    assert!(!tart.is_to_look_at(CountedParts::MATERIAL_ALONE));
 }

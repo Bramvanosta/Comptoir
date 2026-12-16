@@ -17,8 +17,8 @@ use comptoir_kernel::{
     Amount, Ratio, shown_amount, shown_by_reference_unit, shown_percentage, shown_quantity_value,
 };
 use comptoir_lib::contract::{
-    FullCostPartKind, Labour, MarginStateShown, ShownChannelOfAProduct, ShownFullCost, ShownMargin,
-    SoldProduct,
+    CountedParts, FullCostPartKind, MarginStateShown, ShownChannelOfAProduct, ShownFullCost,
+    ShownMargin, SoldProduct,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::testing::{
@@ -283,16 +283,17 @@ fn kind_of(part: CostPart) -> Option<FullCostPartKind> {
 fn differences_of_the_cost(
     case: &FullCostCase,
     shown: &ShownFullCost,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Vec<String> {
     let mut differences = Vec::new();
-    let (batch, per_unit) = match labour {
-        Labour::Included => (&case.batch, &case.per_unit),
-        Labour::LeftOut => (&case.batch_without_labour, &case.per_unit_without_labour),
-    };
-    let said = match labour {
-        Labour::Included => "with labour",
-        Labour::LeftOut => "without labour",
+    let (batch, per_unit, said) = if counted_parts.labour {
+        (&case.batch, &case.per_unit, "with labour")
+    } else {
+        (
+            &case.batch_without_labour,
+            &case.per_unit_without_labour,
+            "without labour",
+        )
     };
     for part in &case.parts {
         let Some(kind) = kind_of(part.part) else {
@@ -445,8 +446,14 @@ pub fn differences_from(case: &FullCostCase, answered: &Answered) -> Vec<String>
     let mut differences = Vec::new();
     if case.kind == ProductKind::Recipe {
         for (shown, labour) in [
-            (&answered.with_labour, Labour::Included),
-            (&answered.without_labour, Labour::LeftOut),
+            (&answered.with_labour, CountedParts::ALL),
+            (
+                &answered.without_labour,
+                CountedParts {
+                    labour: false,
+                    ..CountedParts::ALL
+                },
+            ),
         ] {
             match shown {
                 Some(shown) => differences.extend(differences_of_the_cost(case, shown, labour)),

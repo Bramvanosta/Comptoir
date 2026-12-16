@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
   ChannelChange,
+  CountedParts,
   ChannelsNamed,
   commands,
   ErrorDto,
@@ -103,11 +104,11 @@ describe("the commands of the channels and of the sales", () => {
     expectTypeOf<Sidebar["profitability"]["channelsShown"]>().toEqualTypeOf<string>();
   });
 
-  it("CPT-13.11 AC2: the products to sell are searched on a channel with the labour switch", () => {
+  it("CPT-13.11 AC2: the products to sell are searched on a channel with the parts counted", () => {
     type Sent = Parameters<typeof commands.listProductsToSell>;
     expectTypeOf<Sent[0]>().toEqualTypeOf<string>();
     expectTypeOf<Sent[1]>().toEqualTypeOf<string>();
-    expectTypeOf<Sent[2]>().toEqualTypeOf<"included" | "left_out">();
+    expectTypeOf<Sent[2]>().toEqualTypeOf<CountedParts>();
     expectTypeOf<Answer<typeof commands.listProductsToSell>>().toEqualTypeOf<ProductProposals>();
     type Proposal = ProductProposals["proposals"][number];
     expectTypeOf<Proposal["product"]["kind"]>().toEqualTypeOf<"recipe" | "article">();
@@ -127,10 +128,10 @@ describe("the commands of the channels and of the sales", () => {
     expectTypeOf<PackagingChoice["unitPriceShown"]>().toEqualTypeOf<string | null>();
   });
 
-  it("CPT-13.5: the products sold on a channel come as its table shows them, with the labour switch", () => {
+  it("CPT-13.5: the products sold on a channel come as its table shows them, with the parts counted", () => {
     type Sent = Parameters<typeof commands.readProductsSoldOnChannel>;
     expectTypeOf<Sent[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Sent[1]>().toEqualTypeOf<"included" | "left_out">();
+    expectTypeOf<Sent[1]>().toEqualTypeOf<CountedParts>();
     expectTypeOf<
       Answer<typeof commands.readProductsSoldOnChannel>
     >().toEqualTypeOf<ProductsSoldOnChannel>();

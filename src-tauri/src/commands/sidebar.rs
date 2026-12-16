@@ -17,7 +17,7 @@ use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
 use super::venue::venue_name_of;
 use crate::contract::{
-    ActivityInTheSidebar, ArticleFilter, ErrorDto, Labour, ProfitabilityInTheSidebar,
+    ActivityInTheSidebar, ArticleFilter, CountedParts, ErrorDto, ProfitabilityInTheSidebar,
     PurchasingInTheSidebar, Sidebar,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
@@ -44,7 +44,7 @@ where
     E: Display,
 {
     let recipes_counted =
-        recipes_counted_inner(full_costs, shown_on.channel_id, shown_on.labour).await?;
+        recipes_counted_inner(full_costs, shown_on.channel_id, shown_on.counted_parts).await?;
     let every_article = ArticleFilter {
         search: String::new(),
         article_type: None,
@@ -86,20 +86,20 @@ where
 }
 
 /// What the recipes to look at are counted on: the channel the station keeps, `None` before one is
-/// chosen, and whether the figures count labour, as the shell keeps them (CPT-14.8).
+/// chosen, and the parts the figures count, as the shell keeps them (CPT-14.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShownOn {
     pub channel_id: Option<Uuid>,
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
 }
 
 impl ShownOn {
-    /// The channel and the labour the station keeps in the folder of the data.
+    /// The channel and the parts the station counts in the folder of the data.
     pub fn kept_in(folder: &Path) -> Self {
         let files = StationPreferencesFiles::in_folder(folder);
         Self {
             channel_id: files.channel(),
-            labour: files.labour(),
+            counted_parts: files.counted_parts(),
         }
     }
 }
@@ -118,7 +118,7 @@ pub mod tauri_commands {
     use crate::venue::VenueSettings;
 
     /// The name of the venue and the counts of the sidebar, written, "À regarder" on the channel
-    /// and the labour the station keeps: asked again after a write and after a choice of them.
+    /// and the parts the station counts: asked again after a write and after a choice of them.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_sidebar(

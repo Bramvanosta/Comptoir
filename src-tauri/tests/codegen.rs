@@ -243,7 +243,7 @@ fn cpt_11_10_the_bindings_carry_the_costs_of_the_steps_the_energy_of_an_applianc
     let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
 
     for carried in [
-        "__TAURI_INVOKE(\"read_step_costs\", { id, labour }, options)",
+        "__TAURI_INVOKE(\"read_step_costs\", { id, countedParts }, options)",
         "__TAURI_INVOKE(\"check_appliance_energy\", { check }, options)",
         "__TAURI_INVOKE(\"read_appliances_page\", undefined, options)",
         "export type ApplianceEnergyCheck = {\n\tpower: string,\n\tutilisation: string,\n\ttime: string,\n};",
@@ -332,14 +332,14 @@ fn cpt_13_11_the_bindings_carry_the_count_of_the_channels_and_the_reads_of_the_s
         "typedError<ShownChannels, ErrorDto>(__TAURI_INVOKE(\"list_channels\", undefined, options))",
         "export type ShownChannels = {\n\tchannels: ShownChannel[],\n\tcountShown: string,\n};",
         "\tchannelsShown: string,",
-        "typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE(\"list_products_to_sell\", { channelId, search, labour }, options))",
+        "typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE(\"list_products_to_sell\", { channelId, search, countedParts }, options))",
         "typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE(\"list_vat_rate_choices\", { channelId, product }, options))",
         "typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE(\"list_packaging_choices\", { channelId, product }, options))",
         "export type ProductProposals = {\n\tproposals: ProductProposal[],\n\tproposalsShown: string,\n};",
-        "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tlabour: Labour,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
+        "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tcountedParts: CountedParts,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
         "export type VatRateChoice = {\n\tlabelShown: string,\n\tvatRate: string,\n\tisTheChannels: boolean,\n\tisChosen: boolean,\n};",
         "export type PackagingChoice = {\n\tarticleId: string | null,\n\tname: string,\n\ticon: string | null,\n\tunitPriceShown: string | null,\n\tisChosen: boolean,\n};",
-        "typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE(\"read_products_sold_on_channel\", { channelId, labour }, options))",
+        "typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE(\"read_products_sold_on_channel\", { channelId, countedParts }, options))",
         "export type ProductsSoldOnChannel = {\n\tsubjectToVat: boolean,\n\tproductsShown: string,\n\tproducts: ProductSoldOnChannel[],\n};",
         "export type ProductSoldOnChannel = {\n\tsaleId: string,\n\tname: string,\n\ticon: string,\n\tsubtitleShown: string,\n\tpackagingNamed: string | null,\n\tmarginCellShown: string | null,\n\trateCellShown: string,\n\tisToLookAt: boolean,\n\tmargin: ShownMargin,\n};",
     ] {
@@ -380,8 +380,8 @@ fn cpt_14_7_the_bindings_carry_the_channels_of_a_recipe_and_the_margin_of_a_sale
     let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
 
     for carried in [
-        "typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE(\"read_channels_of_recipe\", { recipeId, stoppingOn, labour }, options))",
-        "typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE(\"read_margin_of_a_sale\", { channelId, sale, labour }, options))",
+        "typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE(\"read_channels_of_recipe\", { recipeId, stoppingOn, countedParts }, options))",
+        "typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE(\"read_margin_of_a_sale\", { channelId, sale, countedParts }, options))",
         "export type ShownChannelsOfARecipe = {\n\tsubjectToVat: boolean,\n\tsubtitleShown: string | null,\n\tmetaShown: string,\n\tchannels: ShownChannelOfARecipe[],\n};",
         "export type ShownChannelOfARecipe = {\n\tchannelId: string,\n\tname: string,\n\ttargetShown: string | null,\n\ttargetSaid: string | null,\n\tmargin: ShownMargin | null,\n\tsale: ShownSale | null,\n};",
     ] {

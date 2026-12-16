@@ -12,7 +12,7 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, Unit};
 use comptoir_profitability::testing::{a_packaging_id, a_sale, a_sale_id};
 use comptoir_profitability::{
     ArticleId, ArticleToCost, ArticleToSell, ArticleTypeToSell, ChannelCostPart, ChannelFullCost,
-    ChannelFullCostCause, ChannelId, CostBeforeTheChannel, CostFault, FullCostCause, Labour,
+    ChannelFullCostCause, ChannelId, CostBeforeTheChannel, CostFault, CountedParts, FullCostCause,
     MissingItemReason, MissingPackaging, NamedToCost, NoUnitPriceReason, Product, RecipeId, Sale,
     channel_full_costs_of, full_costs_of,
 };
@@ -106,22 +106,25 @@ fn ac1_the_tart_at_3_74_a_piece_with_its_box_at_0_28_and_the_0_15_of_marche_cost
     let CostBeforeTheChannel::Recipe(full_cost) = &tart.before_the_channel else {
         panic!("the tart is a recipe: {:?}", tart.before_the_channel);
     };
-    assert_eq!(shown(full_cost.with_labour.per_unit.amount()), "3,74 €");
+    assert_eq!(
+        shown(full_cost.total(CountedParts::ALL).per_unit.amount()),
+        "3,74 €"
+    );
     assert_eq!(
         channel_parts_shown(tart),
         pairs(&[("Boîte à tartelette", "0,28 €"), ("flat amount", "0,15 €")])
     );
     assert_eq!(tart.channel_costs.total, Amount::of_cents(43));
     assert_eq!(
-        tart.with_labour.per_piece,
+        tart.total(CountedParts::ALL).per_piece,
         full_cost
-            .with_labour
+            .total(CountedParts::ALL)
             .per_unit
             .amount()
             .plus(&Amount::of_cents(43))
     );
-    assert_eq!(shown(&tart.with_labour.per_piece), "4,17 €");
-    assert!(tart.with_labour.is_complete());
+    assert_eq!(shown(&tart.total(CountedParts::ALL).per_piece), "4,17 €");
+    assert!(tart.total(CountedParts::ALL).is_complete());
     assert_eq!(tart.day, today());
     let case = case_of("Tartelette citron meringuée");
     let on_the_market = case
@@ -149,16 +152,28 @@ fn ac2_the_lemonade_at_1_10_a_bottle_costs_1_10_on_commande_with_no_labour_energ
     assert_eq!(purchase.quantity, Quantity::of(1, Unit::Piece));
     assert_eq!(purchase.cost(), Amount::of_cents(110));
     assert!(on_commande.channel_costs.parts.is_empty());
-    assert_eq!(on_commande.with_labour.per_piece, Amount::of_cents(110));
-    assert_eq!(on_commande.without_labour, on_commande.with_labour);
-    assert!(on_commande.with_labour.is_complete());
+    assert_eq!(
+        on_commande.total(CountedParts::ALL).per_piece,
+        Amount::of_cents(110)
+    );
+    assert_eq!(
+        on_commande.total(CountedParts::ALL.without_labour()),
+        on_commande.total(CountedParts::ALL)
+    );
+    assert!(on_commande.total(CountedParts::ALL).is_complete());
 
     assert_eq!(
         channel_parts_shown(on_the_market),
         pairs(&[("flat amount", "0,15 €")])
     );
-    assert_eq!(on_the_market.with_labour.per_piece, Amount::of_cents(125));
-    assert_eq!(on_the_market.without_labour, on_the_market.with_labour);
+    assert_eq!(
+        on_the_market.total(CountedParts::ALL).per_piece,
+        Amount::of_cents(125)
+    );
+    assert_eq!(
+        on_the_market.total(CountedParts::ALL.without_labour()),
+        on_the_market.total(CountedParts::ALL)
+    );
     let case = case_of("Limonade 33 cl");
     for (cost, on) in [on_commande, on_the_market].into_iter().zip(&case.channels) {
         assert_channel_cost_as_the_case_writes(cost, &case, on);
@@ -171,16 +186,22 @@ fn ac3_the_tart_on_salon_de_the_without_packaging_costs_1_74_without_labour_and_
     let tart = cost_of(the_tart(), channel_id::SALON_DE_THE, &costs);
 
     assert!(tart.channel_costs.parts.is_empty());
-    assert_eq!(shown(&tart.total(Labour::LeftOut).per_piece), "1,74 €");
-    assert_eq!(shown(&tart.total(Labour::Included).per_piece), "3,74 €");
+    assert_eq!(
+        shown(&tart.total(CountedParts::ALL.without_labour()).per_piece),
+        "1,74 €"
+    );
+    assert_eq!(shown(&tart.total(CountedParts::ALL).per_piece), "3,74 €");
     let CostBeforeTheChannel::Recipe(full_cost) = &tart.before_the_channel else {
         panic!("the tart is a recipe");
     };
     assert_eq!(
-        &tart.without_labour.per_piece,
-        full_cost.without_labour.per_unit.amount()
+        &tart.total(CountedParts::ALL.without_labour()).per_piece,
+        full_cost
+            .total(CountedParts::ALL.without_labour())
+            .per_unit
+            .amount()
     );
-    assert!(tart.without_labour.is_complete());
+    assert!(tart.total(CountedParts::ALL.without_labour()).is_complete());
 }
 
 fn the_entremets_box_id() -> ArticleId {
@@ -228,7 +249,7 @@ fn ac4_a_product_whose_packaging_has_no_price_is_incomplete_naming_the_packaging
     let costs = costed_with(&[the_entremets_in_its_box()], &[to_sell], &[to_cost]);
 
     let entremets = &costs[0];
-    for labour in [Labour::Included, Labour::LeftOut] {
+    for labour in [CountedParts::ALL, CountedParts::ALL.without_labour()] {
         let total = entremets.total(labour);
         assert!(!total.is_complete(), "{labour:?}");
         let (of_the_recipe, of_the_channel) = total.missing.split_at(2);
@@ -254,8 +275,18 @@ fn ac4_a_product_whose_packaging_has_no_price_is_incomplete_naming_the_packaging
         );
     }
     assert!(entremets.channel_costs.parts.is_empty());
-    assert_eq!(shown(&entremets.with_labour.per_piece), "16,65 €");
-    assert_eq!(shown(&entremets.without_labour.per_piece), "11,65 €");
+    assert_eq!(
+        shown(&entremets.total(CountedParts::ALL).per_piece),
+        "16,65 €"
+    );
+    assert_eq!(
+        shown(
+            &entremets
+                .total(CountedParts::ALL.without_labour())
+                .per_piece
+        ),
+        "11,65 €"
+    );
 }
 
 #[test]
@@ -282,9 +313,12 @@ fn an_article_resold_without_a_price_is_incomplete_naming_its_purchase_price() {
     .unwrap_or_else(|fault| panic!("{fault}"));
 
     let on_the_market = cost_of(the_lemonade(), channel_id::MARCHE, &costs);
-    assert_eq!(on_the_market.with_labour.per_piece, Amount::of_cents(15));
     assert_eq!(
-        on_the_market.with_labour.missing,
+        on_the_market.total(CountedParts::ALL).per_piece,
+        Amount::of_cents(15)
+    );
+    assert_eq!(
+        on_the_market.total(CountedParts::ALL).missing,
         [ChannelFullCostCause::PurchasePrice {
             article: NamedToCost {
                 id: ArticleId::from(article_id::LIMONADE),

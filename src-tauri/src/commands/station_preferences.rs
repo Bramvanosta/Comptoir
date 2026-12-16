@@ -1,8 +1,8 @@
 //! The preferences of the station that the costs and the margins read, kept by the shell in the
-//! folder of the data (`crate::station_preferences`): whether the figures count labour, and the
-//! channel last chosen, read as none when the core no longer lists it, after an import. The channel is
-//! chosen by the main window, labour in Réglages, each answer saying them as they are kept;
-//! Présentation says the channel.
+//! folder of the data (`crate::station_preferences`): the parts of a cost the figures count beside
+//! the material, and the channel last chosen, read as none when the core no longer lists it, after
+//! an import. The channel is chosen by the main window, the parts counted in Réglages, each answer
+//! saying them as they are kept; Présentation says the channel.
 
 use std::fmt::Display;
 use std::path::Path;
@@ -11,7 +11,7 @@ use comptoir_profitability::{ChannelId, read_channels, unknown_channel_message};
 use uuid::Uuid;
 
 use super::channels::unknown_channel;
-use crate::contract::{ErrorDto, Labour, StationPreferences};
+use crate::contract::{CountedParts, ErrorDto, StationPreferences};
 use crate::menu::{ChannelOffered, Presentation};
 use crate::station_preferences::StationPreferencesFiles;
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
@@ -41,10 +41,9 @@ where
     let chosen = kept
         .filter(|kept| channels.iter().any(|channel| channel.id() == *kept))
         .map(|chosen| chosen.to_string());
-    let labour = files.labour();
     Ok(PreferencesRead {
         preferences: StationPreferences {
-            labour,
+            counted_parts: files.counted_parts(),
             channel_id: chosen.clone(),
         },
         presentation: Presentation {
@@ -72,34 +71,36 @@ where
     Ok(station_preferences_read(folder, ports).await?.preferences)
 }
 
-/// Keeps whether the figures count labour, then reads the preferences as they are kept. Nothing is
+/// Keeps the parts the figures count, then reads the preferences as they are kept. Nothing is
 /// journaled: the preference changes no object of the venue.
-pub async fn choose_labour_read<U, L, E>(
+pub async fn choose_counted_parts_read<U, L, E>(
     folder: &Path,
     ports: &VenueSettingsPorts<'_, U, L>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<PreferencesRead, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
     StationPreferencesFiles::in_folder(folder)
-        .keep_labour(labour)
+        .keep_counted_parts(counted_parts)
         .map_err(ErrorDto::preference_not_kept)?;
     station_preferences_read(folder, ports).await
 }
 
-/// Keeps whether the figures count labour, and answers the preferences as they are kept.
-pub async fn choose_labour_inner<U, L, E>(
+/// Keeps the parts the figures count, and answers the preferences as they are kept.
+pub async fn choose_counted_parts_inner<U, L, E>(
     folder: &Path,
     ports: &VenueSettingsPorts<'_, U, L>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<StationPreferences, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
-    Ok(choose_labour_read(folder, ports, labour).await?.preferences)
+    Ok(choose_counted_parts_read(folder, ports, counted_parts)
+        .await?
+        .preferences)
 }
 
 /// Keeps the channel chosen, one the core lists, then reads the preferences as they are kept; a
@@ -152,7 +153,7 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use super::PreferencesRead;
-    use crate::contract::{ErrorDto, Labour, StationPreferences};
+    use crate::contract::{CountedParts, ErrorDto, StationPreferences};
     use crate::export::folder_of_the_data;
     use crate::venue::VenueSettings;
 
@@ -163,7 +164,7 @@ pub mod tauri_commands {
         read.preferences
     }
 
-    /// Whether the figures count labour, and the channel last chosen.
+    /// The parts of a cost the figures count, and the channel last chosen.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_station_preferences(
@@ -176,17 +177,18 @@ pub mod tauri_commands {
         Ok(said_in_the_menu(&app, read))
     }
 
-    /// Keeps whether the figures count labour, chosen in Réglages, and tells the main window.
+    /// Keeps the parts of a cost the figures count, chosen in Réglages, and tells the main window.
     #[tauri::command]
     #[specta::specta]
-    pub async fn choose_labour(
+    pub async fn choose_counted_parts(
         app: AppHandle,
         database: State<'_, Database>,
         venue: State<'_, VenueSettings>,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<StationPreferences, ErrorDto> {
         let folder = folder_of_the_data(database.inner());
-        let read = super::choose_labour_read(folder, &venue.ports().await, labour).await?;
+        let read =
+            super::choose_counted_parts_read(folder, &venue.ports().await, counted_parts).await?;
         crate::desktop::tell_the_preferences_changed(&app);
         Ok(said_in_the_menu(&app, read))
     }

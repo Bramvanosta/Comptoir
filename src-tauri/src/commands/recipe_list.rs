@@ -26,9 +26,10 @@ use super::categories::category_of;
 use super::full_costs::{costs_of_the_list, tiles_of_every_recipe};
 use super::recipes::batch_shown;
 use crate::contract::{
-    Category, CategoryChip, CategoryColour, ChannelOfTheList, ErrorDto, Labour, LineOfRecipes,
-    LineOfTiles, RecipeChips, RecipeFilter, RecipeTiles, RecipeTilesFilter, RecipesInTheSidebar,
-    ShownCostPerUnit, ShownRecipe, ShownRecipeTile, ShownRecipes, TileOfARecipe,
+    Category, CategoryChip, CategoryColour, ChannelOfTheList, CountedParts, ErrorDto,
+    LineOfRecipes, LineOfTiles, RecipeChips, RecipeFilter, RecipeTiles, RecipeTilesFilter,
+    RecipesInTheSidebar, ShownCostPerUnit, ShownRecipe, ShownRecipeTile, ShownRecipes,
+    TileOfARecipe,
 };
 use crate::profitability::{CostsPorts, FullCostsPorts, VenueReadings};
 
@@ -76,7 +77,7 @@ where
 pub async fn recipes_counted_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     channel_id: Option<Uuid>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<RecipesInTheSidebar, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -94,7 +95,8 @@ where
     .map_err(ErrorDto::database)?;
     let channels = channels_of_the_list(ports).await?;
     let shown = channel_shown(&channels, channel_id);
-    let tiles = tiles_of_every_recipe(ports, shown.map(ChannelListed::asked), labour).await?;
+    let tiles =
+        tiles_of_every_recipe(ports, shown.map(ChannelListed::asked), counted_parts).await?;
     let to_look_at = tiles.iter().filter(|tile| tile.is_to_look_at).count();
     let categories = by_category
         .categories
@@ -186,13 +188,13 @@ where
 /// The list of recipes on a channel (CPT-14.4): the lines of the list as `list_shown_recipes_inner`
 /// keeps them by the search and the category, each recipe with its tile on the channel asked, or on
 /// the first created when the core does not list it, or on none at a station without a channel,
-/// with labour or without it; with `toLookAt`, only the recipes to look at there; what the toolbar
+/// of the parts counted; with `toLookAt`, only the recipes to look at there; what the toolbar
 /// says, the counts of "À regarder", and the channels the list can be shown on.
 pub async fn list_recipe_tiles_inner<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
     filter: RecipeTilesFilter,
     channel_id: Option<Uuid>,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<RecipeTiles, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -218,7 +220,7 @@ where
     .await?;
     let channels = channels_of_the_list(ports).await?;
     let shown = channel_shown(&channels, channel_id);
-    let costs = costs_of_the_list(ports, shown.map(ChannelListed::asked), labour).await?;
+    let costs = costs_of_the_list(ports, shown.map(ChannelListed::asked), counted_parts).await?;
     let tiles = costs.tiles();
     let to_look_at_count = tiles.iter().filter(|tile| tile.is_to_look_at).count();
     let in_the_category = match category_id {

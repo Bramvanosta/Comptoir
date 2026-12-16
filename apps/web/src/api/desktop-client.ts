@@ -42,7 +42,7 @@ import {
   type JournalActors,
   type JournalQuery,
   type KwhPriceSetting,
-  type Labour,
+  type CountedParts,
   type LastExportShown,
   type NameLinking,
   type Offer,
@@ -353,14 +353,15 @@ export const desktopApi = {
   openComponentMenu: (menu: ComponentMenu): Promise<null> =>
     answered(() => commands.openComponentMenu(menu)),
   /**
-   * The preferences of the station the costs and the margins read: whether the figures count
-   * labour, and the channel last chosen, `null` for none. Présentation says them too.
+   * The preferences of the station the costs and the margins read: the parts of a cost the figures
+   * count beside the material, and the channel last chosen, `null` for none. Présentation says the
+   * channel too.
    */
   readStationPreferences: (): Promise<StationPreferences> =>
     answered(() => commands.readStationPreferences()),
-  /** Keeps whether the figures count labour; answers the preferences as they are kept. */
-  chooseLabour: (labour: Labour): Promise<StationPreferences> =>
-    answered(() => commands.chooseLabour(labour)),
+  /** Keeps the parts the figures count; answers the preferences as they are kept. */
+  chooseCountedParts: (countedParts: CountedParts): Promise<StationPreferences> =>
+    answered(() => commands.chooseCountedParts(countedParts)),
   /** Keeps the channel chosen; answers the preferences as they are kept. */
   chooseChannel: (channelId: string): Promise<StationPreferences> =>
     answered(() => commands.chooseChannel(channelId)),
@@ -461,8 +462,8 @@ export const desktopApi = {
   ): Promise<ShownOfferComparison> =>
     answered(() => commands.compareOffersOfArticle(articleId, offerId)),
   /**
-   * What the last change of the price of an article's preferred offer did, with the labour the
-   * station keeps, every word and figure written by the core; `null` without a change (CPT-15.2).
+   * What the last change of the price of an article's preferred offer did, on the parts the
+   * station counts, every word and figure written by the core; `null` without a change (CPT-15.2).
    */
   readLastPriceChangeOfArticle: (articleId: string): Promise<ShownPriceChange | null> =>
     answered(() => commands.readLastPriceChangeOfArticle(articleId)),
@@ -581,8 +582,8 @@ export const desktopApi = {
   listRecipes: (
     filter: RecipeTilesFilter,
     channelId: string | null,
-    labour: Labour,
-  ): Promise<RecipeTiles> => answered(() => commands.listRecipes(filter, channelId, labour)),
+    countedParts: CountedParts,
+  ): Promise<RecipeTiles> => answered(() => commands.listRecipes(filter, channelId, countedParts)),
   /**
    * The sub-entries of Recettes and of Achats with their counts written: "À compléter", then each
    * category with its hue and its icon.
@@ -800,12 +801,12 @@ export const desktopApi = {
   removeComponent: (recipeId: string, id: string): Promise<null> =>
     answered(() => commands.removeComponent(recipeId, id)),
   /** The material cost of one recipe as its page shows it, every value written, with what it misses. */
-  /** The full cost of one recipe as its panel shows it, with labour or without it. */
-  readFullCost: (id: string, labour: Labour): Promise<ShownFullCost> =>
-    answered(() => commands.readFullCost(id, labour)),
-  /** What the steps of one recipe cost, and the totals of their times, with labour or without it. */
-  readStepCosts: (id: string, labour: Labour): Promise<StepCostsOnItsPage> =>
-    answered(() => commands.readStepCosts(id, labour)),
+  /** The full cost of one recipe as its panel shows it, of the parts counted. */
+  readFullCost: (id: string, countedParts: CountedParts): Promise<ShownFullCost> =>
+    answered(() => commands.readFullCost(id, countedParts)),
+  /** What the steps of one recipe cost, and the totals of their times, of the parts counted. */
+  readStepCosts: (id: string, countedParts: CountedParts): Promise<StepCostsOnItsPage> =>
+    answered(() => commands.readStepCosts(id, countedParts)),
   readRecipeCost: (id: string): Promise<RecipeCostOnItsPage> =>
     answered(() => commands.readRecipeCost(id)),
   /** Every category, in its order. */
@@ -845,11 +846,14 @@ export const desktopApi = {
   /** Deletes a channel that sells nothing; one that sells is refused, naming the products. */
   deleteChannel: (id: string): Promise<null> => answered(() => commands.deleteChannel(id)),
   /**
-   * The products sold on a channel as its table shows them, with labour or without it, those to
+   * The products sold on a channel as its table shows them, of the parts counted, those to
    * look at first, and whether the venue is subject to VAT.
    */
-  readProductsSoldOnChannel: (channelId: string, labour: Labour): Promise<ProductsSoldOnChannel> =>
-    answered(() => commands.readProductsSoldOnChannel(channelId, labour)),
+  readProductsSoldOnChannel: (
+    channelId: string,
+    countedParts: CountedParts,
+  ): Promise<ProductsSoldOnChannel> =>
+    answered(() => commands.readProductsSoldOnChannel(channelId, countedParts)),
   /**
    * The products a channel may still sell whose name holds the search, the recipes then the
    * articles resold as they are, each with the full cost it would have there.
@@ -857,9 +861,9 @@ export const desktopApi = {
   listProductsToSell: (
     channelId: string,
     search: string,
-    labour: Labour,
+    countedParts: CountedParts,
   ): Promise<ProductProposals> =>
-    answered(() => commands.listProductsToSell(channelId, search, labour)),
+    answered(() => commands.listProductsToSell(channelId, search, countedParts)),
   /** The choices of VAT of a product on a channel, the channel's first, the one it has chosen. */
   listVatRateChoices: (channelId: string, product: SoldProduct): Promise<VatRateChoice[]> =>
     answered(() => commands.listVatRateChoices(channelId, product)),
@@ -906,13 +910,14 @@ export const desktopApi = {
   readChannelsOfRecipe: (
     recipeId: string,
     stoppingOn: readonly string[],
-    labour: Labour,
+    countedParts: CountedParts,
   ): Promise<ShownChannelsOfARecipe> =>
-    answered(() => commands.readChannelsOfRecipe(recipeId, [...stoppingOn], labour)),
+    answered(() => commands.readChannelsOfRecipe(recipeId, [...stoppingOn], countedParts)),
   /** The margin a product would have on a channel sold as typed, kept nowhere. */
   readMarginOfASale: (
     channelId: string,
     sale: SaleCreation,
-    labour: Labour,
-  ): Promise<ShownMargin> => answered(() => commands.readMarginOfASale(channelId, sale, labour)),
+    countedParts: CountedParts,
+  ): Promise<ShownMargin> =>
+    answered(() => commands.readMarginOfASale(channelId, sale, countedParts)),
 };

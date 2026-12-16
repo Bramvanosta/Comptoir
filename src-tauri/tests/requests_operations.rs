@@ -19,7 +19,7 @@ use comptoir_lib::commands::{
     preview_article_merge_inner, read_request_inner, refuse_request_inner, sell_product_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, RequestDecisionWritten, ShownJournalChange, ShownRequestToDecide,
+    CountedParts, ErrorDto, RequestDecisionWritten, ShownJournalChange, ShownRequestToDecide,
     ShownRequests,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -951,7 +951,7 @@ async fn read(set: &UndoOnSqlite, id: &str) -> ShownRequestToDecide {
     let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
     let venue = set.venue.ports().await;
     let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-    read_request_inner(&purchasing, &journal, &costs, Labour::Included, id_of(id))
+    read_request_inner(&purchasing, &journal, &costs, CountedParts::ALL, id_of(id))
         .await
         .expect("the request read")
 }
@@ -1041,7 +1041,7 @@ async fn costs_on_the_first(set: &UndoOnSqlite) -> Vec<(String, String)> {
     let mut costs = CostsPorts::of(&purchasing, &recipes);
     costs.station_time = &first;
     let ports = FullCostsPorts::of(costs, &venue);
-    list_full_costs_inner(&ports, Labour::Included)
+    list_full_costs_inner(&ports, CountedParts::ALL)
         .await
         .expect("the full costs")
         .into_iter()
@@ -1249,7 +1249,7 @@ async fn ac4_a_merge_says_what_its_preview_says_and_the_cost_of_the_recipe_repoi
             merged_article_id: butter,
             preferred_offer_id: None,
         };
-        preview_article_merge_inner(&purchasing, &costs, asked, Labour::Included)
+        preview_article_merge_inner(&purchasing, &costs, asked, CountedParts::ALL)
             .await
             .expect("the preview")
     };

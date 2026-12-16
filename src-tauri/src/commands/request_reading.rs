@@ -60,8 +60,8 @@ use super::steps::step_totals_said;
 use super::supplier_report::type_said;
 use super::undo::changed_since_said;
 use crate::contract::{
-    ErrorDto, JournalActor, Labour, RequestAsks, RequestFigure, RequestLine, RequestNotAccepted,
-    RequestSection, RequestStateShown, ShownChange, ShownRequestToDecide,
+    CountedParts, ErrorDto, JournalActor, RequestAsks, RequestFigure, RequestLine,
+    RequestNotAccepted, RequestSection, RequestStateShown, ShownChange, ShownRequestToDecide,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -174,7 +174,7 @@ pub async fn read_request_inner<J, P, R, I, A, V>(
     purchasing: &SqlitePurchasingPorts<'_>,
     journal: &JournalPorts<'_, J>,
     costs: &FullCostsPorts<'_, P, R, I, A, V, SqliteFailure>,
-    labour: Labour,
+    counted_parts: CountedParts,
     id: Uuid,
 ) -> Result<ShownRequestToDecide, ErrorDto>
 where
@@ -272,7 +272,7 @@ where
                 .map(|price| (price.offer_id.into(), price.amount.clone()))
                 .collect();
             if waiting {
-                shown.sections = prices_sections(costs, &asked, *day, labour).await?;
+                shown.sections = prices_sections(costs, &asked, *day, counted_parts).await?;
             }
             if prices.len() == 1 {
                 "Valider le prix".to_string()
@@ -286,7 +286,7 @@ where
             shown.footnote = WHOLE.to_string();
             if waiting
                 && let Some((tags, sections)) =
-                    whole_recipe_sections(purchasing, costs, recipe, labour).await?
+                    whole_recipe_sections(purchasing, costs, recipe, counted_parts).await?
             {
                 shown.tags = tags;
                 shown.sections = sections;
@@ -314,7 +314,7 @@ where
             // A merge its preview refuses can only be refused: `notAccepted` says why.
             if waiting
                 && let Ok(previewed) =
-                    merge_previewed_with_its_costs(purchasing, costs, asked, labour).await?
+                    merge_previewed_with_its_costs(purchasing, costs, asked, counted_parts).await?
             {
                 shown.sections = merge_sections(&previewed, kept_name.clone());
             }
@@ -727,7 +727,7 @@ async fn prices_sections<P, R, I, A, V, E>(
     costs: &FullCostsPorts<'_, P, R, I, A, V, E>,
     asked: &[(comptoir_purchasing::OfferId, Amount)],
     day: CalendarDay,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Vec<RequestSection>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E> + PurchasePriceReading<Error = E>,
@@ -801,7 +801,7 @@ where
             offers: at,
             side: SideOfThePricesGiven::After,
         };
-        let costed = costs_at_another_price(&on_the_day(costs, &on), prices, labour).await?;
+        let costed = costs_at_another_price(&on_the_day(costs, &on), prices, counted_parts).await?;
         sections.push(what_it_changes(&costed));
     }
     Ok(sections)
@@ -889,7 +889,7 @@ async fn whole_recipe_sections<P, R, I, A, V>(
     purchasing: &SqlitePurchasingPorts<'_>,
     costs: &FullCostsPorts<'_, P, R, I, A, V, SqliteFailure>,
     recipe: &serde_json::Value,
-    labour: Labour,
+    counted_parts: CountedParts,
 ) -> Result<Option<(Vec<String>, Vec<RequestSection>)>, ErrorDto>
 where
     P: ArticleReading<Error = SqliteFailure> + OfferReading<Error = SqliteFailure>,
@@ -1114,11 +1114,11 @@ where
     ];
     // A cost the domain cannot compute (a fault of the stores, never of the request) is left out.
     let Some((cost, cost_shown)) =
-        full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, labour).await?
+        full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, counted_parts).await?
     else {
         return Ok(Some((tags, sections)));
     };
-    let total = cost.total(super::full_costs::labour_of(labour));
+    let total = cost.total(super::full_costs::counted_of(counted_parts));
     let without_a_price: Vec<String> = total
         .missing
         .iter()
@@ -1271,8 +1271,8 @@ pub mod tauri_commands {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let labour = ShownOn::kept_in(folder_of_the_data(database.inner())).labour;
-        super::read_request_inner(&purchasing, &journal, &costs, labour, id).await
+        let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
+        super::read_request_inner(&purchasing, &journal, &costs, counted_parts, id).await
     }
 }
 

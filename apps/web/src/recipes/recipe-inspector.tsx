@@ -2,6 +2,8 @@ import {
   Button,
   ButtonSize,
   Callout,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CostStack,
   Figure,
   Inspector,
@@ -13,7 +15,7 @@ import {
   TextSize,
   TextTone,
 } from "@comptoir/ui";
-import type { ReactElement } from "react";
+import { type ReactElement, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import type {
@@ -117,8 +119,54 @@ function PartLines({
 }
 
 /**
+ * The parts the cost leaves out, under its total: a button that says how many, closed each time
+ * the page opens, which shows them struck through, each said "hors du coût" (decided by Bram,
+ * 2026-12-16). A button that says it is expanded and what it controls, rather than `details`,
+ * whose summary the WebKit of Safari 11.1 draws and announces each its own way. None when every
+ * part is counted.
+ */
+function PartsLeftOut({
+  parts,
+  isIncomplete,
+}: {
+  readonly parts: readonly ShownFullCostPart[];
+  readonly isIncomplete: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
+  const shownId = useId();
+  const leftOut = parts.filter((part) => !part.isCounted);
+  if (leftOut.length === 0) {
+    return null;
+  }
+  const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <div className="recipe-cost-left-out">
+      <button
+        type="button"
+        className="recipe-cost-left-out-toggle"
+        aria-expanded={isOpen}
+        aria-controls={shownId}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <Chevron aria-hidden />
+        {t("recipes.page.cost.leftOut", { count: leftOut.length })}
+      </button>
+      <div id={shownId} hidden={!isOpen}>
+        {isOpen ? (
+          <Lines>
+            <PartLines parts={leftOut} isIncomplete={isIncomplete} />
+          </Lines>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
  * A complete cost: the figure per unit of the yield, the batch "avant les coûts de chaque canal",
- * the stack of its parts where the core draws them, each part on its line, then the total.
+ * the stack of its parts where the core draws them, each part counted on its line, the total, then
+ * the parts left out, closed.
  */
 function CompleteCost({ cost }: { readonly cost: ShownFullCost }): ReactElement {
   const stacked = cost.parts.flatMap(({ part, share }) =>
@@ -134,9 +182,10 @@ function CompleteCost({ cost }: { readonly cost: ShownFullCost }): ReactElement 
         <CostStack parts={stacked} label={cost.sharesShown} />
       </div>
       <Lines>
-        <PartLines parts={cost.parts} isIncomplete={false} />
+        <PartLines parts={cost.parts.filter((part) => part.isCounted)} isIncomplete={false} />
         <Line label={cost.totalLabelShown} value={cost.amountShown} isTotal />
       </Lines>
+      <PartsLeftOut parts={cost.parts} isIncomplete={false} />
     </>
   );
 }
@@ -170,16 +219,17 @@ function IncompleteCost({ cost }: { readonly cost: ShownFullCost }): ReactElemen
   );
 }
 
-/** The parts an incomplete cost already counts, and its total at least. */
+/** The parts an incomplete cost already counts, its total at least, then the parts left out. */
 function CountedParts({ cost }: { readonly cost: ShownFullCost }): ReactElement {
   const { t } = useTranslation();
   return (
     <section className="recipe-inspector-section" aria-label={t("recipes.page.cost.counted")}>
       <SectionHeader title={t("recipes.page.cost.counted")} />
       <Lines>
-        <PartLines parts={cost.parts} isIncomplete />
+        <PartLines parts={cost.parts.filter((part) => part.isCounted)} isIncomplete />
         <Line label={cost.totalLabelShown} value={cost.amountShown} isTotal />
       </Lines>
+      <PartsLeftOut parts={cost.parts} isIncomplete />
     </section>
   );
 }
@@ -265,11 +315,12 @@ function Times({ times }: { readonly times: readonly ShownTimeOfTheSteps[] }): R
 
 /**
  * The inspector of the page (CPT-14.3): "Coût de revient complet", per unit of the yield as a
- * figure, the batch before the costs of each channel, the stack of its four parts and each on its
- * line, labour struck through when it is left out; or, when it is incomplete, the callout of what
- * it is at least with each cause and its button, then "Ce qui est déjà compté". Then the prices
- * grown old, and "Les temps", each total with what it costs. Nothing of the cost until the core
- * answered it.
+ * figure, the batch before the costs of each channel, the stack of its four parts and each counted
+ * on its line, the parts left out closed under the total, nothing beside the title; or, when it is
+ * incomplete, "incomplet" beside the title, the callout of what it is at least with each cause and
+ * its button, then "Ce qui est déjà compté", the parts left out under it too. Then the prices grown
+ * old, and "Les temps", each total with what it costs. Nothing of the cost until the core answered
+ * it.
  */
 export function RecipeInspector({
   fullCost,
@@ -286,21 +337,12 @@ export function RecipeInspector({
 }): ReactElement {
   const { t } = useTranslation();
   const cost = fullCost?.cost;
-  const isLabourLeftOut = cost?.labour === "left_out";
   const title =
     cost?.isIncomplete === true
       ? t("recipes.page.cost.incompleteTitle")
       : t("recipes.page.cost.title");
-  const meta =
-    cost?.isIncomplete === true
-      ? t(
-          isLabourLeftOut
-            ? "recipes.page.cost.incompleteWithoutLabour"
-            : "recipes.page.cost.incomplete",
-        )
-      : isLabourLeftOut
-        ? t("recipes.page.cost.withoutLabour")
-        : undefined;
+  // What the parts counted leave out is said under the total alone, never beside the title.
+  const meta = cost?.isIncomplete === true ? t("recipes.page.cost.incomplete") : undefined;
   return (
     <Inspector label={t("recipes.page.inspector")} isFocusable>
       <section className="recipe-cost" aria-label={title}>

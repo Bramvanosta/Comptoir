@@ -134,7 +134,7 @@ pub struct ExactFullCostPart {
     pub per_unit: Ratio,
 }
 
-/// A full cost with labour or without it: the batch and the reference quantity of the yield, in
+/// A full cost of the parts counted: the batch and the reference quantity of the yield, in
 /// euros, at least that much when it misses something, and its four parts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,7 +144,7 @@ pub struct ExactFullCost {
     pub parts: Vec<ExactFullCostPart>,
 }
 
-/// The margin of one piece on a channel, with labour or without it: its price including tax, its
+/// The margin of one piece on a channel, on the parts counted: its price including tax, its
 /// VAT rate and its price excluding tax, the cost before the channel, its packaging and the flat
 /// amount of the channel, its full cost on the channel, its margin, its rate and its minimum price
 /// including tax, and the target of the channel. Amounts in euros, rates in percent; the VAT rate,

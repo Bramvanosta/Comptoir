@@ -22,7 +22,7 @@ use comptoir_lib::commands::{
     read_station_preferences_inner, recipes_counted_inner,
 };
 use comptoir_lib::contract::{
-    Labour, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
+    CountedParts, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -134,7 +134,7 @@ async fn the_contexts(database: &Database, station: StationId) -> Contexts {
 /// A station that never chose a channel nor the labour: the first channel, labour counted.
 const NEVER_CHOSEN: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 /// The sidebar as the wire carries it, "À regarder" on the channel and the labour given.
@@ -159,9 +159,14 @@ async fn the_list(contexts: &Contexts, filter: Value, shown_on: ShownOn) -> Reci
     let venue = contexts.venue.ports().await;
     let full_costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     let filter = serde_json::from_value(filter).expect("a filter");
-    list_recipe_tiles_inner(&full_costs, filter, shown_on.channel_id, shown_on.labour)
-        .await
-        .expect("the list is read")
+    list_recipe_tiles_inner(
+        &full_costs,
+        filter,
+        shown_on.channel_id,
+        shown_on.counted_parts,
+    )
+    .await
+    .expect("the list is read")
 }
 
 /// Each category of the sidebar, its name, its hue, its icon and its count written.
@@ -385,10 +390,10 @@ fn id_of(name: &str) -> Uuid {
         .unwrap_or_else(|| panic!("The example data set has no {name}."))
 }
 
-fn on(channel: &str, labour: Labour) -> ShownOn {
+fn on(channel: &str, counted_parts: CountedParts) -> ShownOn {
     ShownOn {
         channel_id: Some(id_of(channel)),
-        labour,
+        counted_parts,
     }
 }
 
@@ -498,7 +503,7 @@ async fn cpt_14_4_ac1_on_salon_de_the_a_regarder_holds_the_paris_brest_and_the_e
 async fn cpt_14_4_ac2_on_marche_the_tiles_the_group_its_count_and_the_summary_follow_its_prices_and_its_target()
  {
     let (_database, contexts) = the_example_data().await;
-    let marche = on("March\u{E9}", Labour::Included);
+    let marche = on("March\u{E9}", CountedParts::ALL);
 
     let list = the_list(&contexts, every_recipe(), marche).await;
     let sidebar = the_sidebar_on(&contexts, marche).await;
@@ -558,7 +563,13 @@ async fn cpt_14_4_ac3_without_labour_on_salon_de_the_the_tart_reads_1_74_and_72_
     let list = the_list(
         &contexts,
         every_recipe(),
-        on("Salon de th\u{E9}", Labour::LeftOut),
+        on(
+            "Salon de th\u{E9}",
+            CountedParts {
+                labour: false,
+                ..CountedParts::ALL
+            },
+        ),
     )
     .await;
 
@@ -591,7 +602,7 @@ async fn cpt_14_4_ac4_a_base_reads_its_cost_per_kilogram_without_a_rate_and_with
         &station.ports(),
         serde_json::from_value(every_recipe()).expect("a filter"),
         None,
-        Labour::Included,
+        CountedParts::ALL,
     ))
     .expect("the list is read");
     let sidebar = at_once(read_sidebar_of_memory(&station)).expect("the sidebar");
@@ -616,7 +627,7 @@ async fn cpt_14_4_ac4_a_base_reads_its_cost_per_kilogram_without_a_rate_and_with
 async fn read_sidebar_of_memory(
     station: &StationOfM2,
 ) -> Result<comptoir_lib::contract::RecipesInTheSidebar, comptoir_lib::contract::ErrorDto> {
-    recipes_counted_inner(&station.ports(), None, Labour::Included).await
+    recipes_counted_inner(&station.ports(), None, CountedParts::ALL).await
 }
 
 #[tokio::test]
@@ -655,7 +666,7 @@ async fn cpt_14_4_ac5_with_none_under_its_target_nor_incomplete_a_regarder_is_co
     )
     .await
     .expect("the appliance is created");
-    let evenement = on("\u{C9}v\u{E9}nement", Labour::Included);
+    let evenement = on("\u{C9}v\u{E9}nement", CountedParts::ALL);
 
     let list = the_list(&contexts, every_recipe(), evenement).await;
     let sidebar = the_sidebar_on(&contexts, evenement).await;
@@ -688,7 +699,7 @@ async fn cpt_14_4_ac5_with_none_under_its_target_nor_incomplete_a_regarder_is_co
             channel_id: kept
                 .channel_id
                 .map(|id| Uuid::parse_str(&id).expect("an identifier")),
-            labour: kept.labour,
+            counted_parts: kept.counted_parts,
         },
     )
     .await;
@@ -706,7 +717,7 @@ async fn cpt_14_4_ac5_with_none_under_its_target_nor_incomplete_a_regarder_is_co
 async fn recette_m2_2_on_commande_the_bar_of_the_entremets_says_its_cost_is_incomplete() {
     let (_database, contexts) = the_example_data().await;
 
-    let list = the_list(&contexts, every_recipe(), on("Commande", Labour::Included)).await;
+    let list = the_list(&contexts, every_recipe(), on("Commande", CountedParts::ALL)).await;
 
     let entremets = tile(&list, ENTREMETS).tile.as_ref().expect("its tile");
     assert_eq!(entremets.on_the_channel, TileOnAChannel::Sold);

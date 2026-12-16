@@ -801,8 +801,8 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, ExpandedRecipe, Labour, Recipe, RecipeChange, RecipeCreation, RecipeOnItsPage,
-        RecipeTiles, RecipeTilesFilter, RecipeUses,
+        CountedParts, ErrorDto, ExpandedRecipe, Recipe, RecipeChange, RecipeCreation,
+        RecipeOnItsPage, RecipeTiles, RecipeTilesFilter, RecipeUses,
     };
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
@@ -810,7 +810,7 @@ pub mod tauri_commands {
     use crate::venue::VenueSettings;
 
     /// The recipes the filter keeps, under their categories, each with its batch and its tile on
-    /// the channel asked, or on the first created, with labour or without it, and the counts of the
+    /// the channel asked, or on the first created, of the parts counted, and the counts of the
     /// list (CPT-14.4).
     #[tauri::command]
     #[specta::specta]
@@ -820,12 +820,12 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         filter: RecipeTilesFilter,
         channel_id: Option<Uuid>,
-        labour: Labour,
+        counted_parts: CountedParts,
     ) -> Result<RecipeTiles, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        crate::commands::list_recipe_tiles_inner(&ports, filter, channel_id, labour).await
+        crate::commands::list_recipe_tiles_inner(&ports, filter, channel_id, counted_parts).await
     }
 
     /// One recipe as its page shows it, its yield, its batch and its components written.

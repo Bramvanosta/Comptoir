@@ -10,7 +10,7 @@ use comptoir_kernel::{Unit, UnitPrice, shown_percent};
 use comptoir_profitability::testing::a_venue;
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome,
-    CostsToCompare, Labour, MarginAtAnotherPrice, MarginChange, NoUnitPriceReason,
+    CostsToCompare, CountedParts, MarginAtAnotherPrice, MarginChange, NoUnitPriceReason,
     OfferAtAnotherPrice, OfferId, PricesToChange, Product, RecipeId, SalesToCost,
     SideOfThePricesGiven, articles_at_another_price, costs_at_another_price, recipes_reaching,
 };
@@ -54,7 +54,7 @@ fn costed(prices: &PricesToChange) -> CostsAtAnotherPrice {
             venue: &venue,
         }),
     };
-    costs_at_another_price(&inputs, &reaching, Labour::Included)
+    costs_at_another_price(&inputs, &reaching, CountedParts::ALL)
         .unwrap_or_else(|fault| panic!("{fault}"))
 }
 
@@ -88,7 +88,7 @@ fn margin_of(
 /// The rate of a margin with labour, before and after, as a screen shows it.
 fn rates(margin: &MarginAtAnotherPrice) -> (String, String) {
     let rate = |side: &comptoir_profitability::Margin| {
-        shown_percent(&side.total(Labour::Included).expect("a VAT rate").rate)
+        shown_percent(&side.total(CountedParts::ALL).expect("a VAT rate").rate)
     };
     (rate(&margin.before), rate(&margin.after))
 }

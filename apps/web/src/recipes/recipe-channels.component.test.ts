@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type {
-  Labour,
+  CountedParts,
   SaleCreation,
   ShownChannelsOfARecipe,
   ShownSale,
@@ -9,6 +9,7 @@ import type {
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { answerCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { fullCostOfTheTartWithoutAKwhPrice, written } from "../testing/full-costs-of-the-mockup.ts";
 import {
   EVENT_AT_7_50,
@@ -60,11 +61,11 @@ function answerTheChannels(
   page: Page,
   channels: ShownChannelsOfARecipe,
   stoppingOn: readonly string[] = [],
-  labour: Labour = "included",
+  countedParts: CountedParts = COUNTING_EVERY_PART,
 ): void {
   answerCommand(page, {
     command: "readChannelsOfRecipe",
-    arguments: [TART_ID, [...stoppingOn], labour],
+    arguments: [TART_ID, [...stoppingOn], countedParts],
     answer: channels,
   });
 }
@@ -78,7 +79,7 @@ function answerTheMargin(
 ): void {
   answerCommand(page, {
     command: "readMarginOfASale",
-    arguments: [channelId, sale, "included"],
+    arguments: [channelId, sale, COUNTING_EVERY_PART],
     answer: margin,
   });
 }
@@ -406,18 +407,20 @@ test("CPT-14.7 AC5: at a venue without a price of the kWh the costs are at least
   await keepScreen(page);
 });
 
-test("CPT-14.7, CPT-14.8: with labour left out the cards show the costs and the margins without it, the section saying so", async ({
+test("CPT-14.7, CPT-14.8, rc.2 counted parts: with labour left out the cards show the costs and the margins without it, the section saying the prices typed alone", async ({
   page,
 }) => {
   answerCommand(page, {
     command: "readStationPreferences",
     arguments: [],
-    answer: { labour: "left_out", channelId: null },
+    answer: { countedParts: COUNTING_NO_LABOUR, channelId: null },
   });
-  answerTheChannels(page, WITHOUT_LABOUR, [], "left_out");
+  answerTheChannels(page, WITHOUT_LABOUR, [], COUNTING_NO_LABOUR);
   await openTheTart(page, "without-labour", WITHOUT_LABOUR);
 
-  await expect(heading(page)).toHaveText("Par canal sans main d'oeuvre, prix saisis TTC");
+  await expect(heading(page)).toHaveText(
+    "Par canal prix saisis TTC, marge et taux de marque hors taxes",
+  );
   const teaRoom = card(page, "Salon de thé");
   await expect(linesOf(teaRoom).filter({ hasText: "Coût complet" })).toHaveText(
     written("Coût complet1,74 €"),

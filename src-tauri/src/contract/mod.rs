@@ -96,7 +96,7 @@ pub use exact::{
 };
 pub use exports::LastExportShown;
 pub use full_costs::{
-    CauseAction, DrawnShare, FullCostPartKind, Labour, MarginStateShown, ShownCause,
+    CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,
     ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin, ShownMissing,
     ShownRateOfATile, ShownRecipeTile, TileOnAChannel, VenueSettingShown,
 };

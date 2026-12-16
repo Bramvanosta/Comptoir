@@ -36,8 +36,8 @@ use super::journal::action_of;
 use super::journal_said::{named_in_a_sentence, names_shown, said_of, values_shown};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use crate::contract::{
-    ErrorDto, Labour, RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo,
-    UndoReason, WriteNotUndone, WriteNotUndoneShown, sentence_of,
+    CountedParts, ErrorDto, RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite,
+    ShownWriteToUndo, UndoReason, WriteNotUndone, WriteNotUndoneShown, sentence_of,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -182,7 +182,7 @@ pub struct UndoReadPorts<'a, J, P, R, I, A, V, E> {
     pub costs: FullCostsPorts<'a, P, R, I, A, V, E>,
     pub unit: &'a SqliteWriteUnit,
     pub actor: &'a Actor,
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
 }
 
 /// A write of the journal, read with the names its objects had then.
@@ -601,9 +601,9 @@ where
     // (its only price taken away) names the recipes it reaches, without a figure.
     let is_costed = to_change.is_some();
     let recipes = match to_change {
-        Some(prices) => {
-            recipes_costed(&costs_at_another_price(&ports.costs, prices, ports.labour).await?)
-        }
+        Some(prices) => recipes_costed(
+            &costs_at_another_price(&ports.costs, prices, ports.counted_parts).await?,
+        ),
         None => {
             let every = costs
                 .recipes
@@ -713,7 +713,7 @@ pub mod tauri_commands {
             costs,
             unit: purchasing.unit,
             actor: purchasing.actor,
-            labour: ShownOn::kept_in(folder_of_the_data(database.inner())).labour,
+            counted_parts: ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts,
         };
         super::read_write_to_undo_inner(&ports, write).await
     }

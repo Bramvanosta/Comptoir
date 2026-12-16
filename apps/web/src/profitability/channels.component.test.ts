@@ -12,6 +12,7 @@ import {
   TRAITEUR,
 } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
+import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: Marché and its five products as the core answers
@@ -173,7 +174,7 @@ test("CPT-13.5 AC2: a target of 45 % sent as typed brings the products the core 
   });
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [MARCHE.id, "included"],
+    arguments: [MARCHE.id, COUNTING_EVERY_PART],
     answer: answeredAt45,
   });
 
@@ -226,7 +227,9 @@ test("CPT-13.5 AC3: labour left out in Réglages, Canaux shows every full cost, 
   const rows = rowsOf(page, "Marché");
   await expect(rows).toHaveCount(5);
   // Réglages keeps labour left out, and the shell tells the main window.
-  answerTheChannelsScreen(page, { preferences: { labour: "left_out", channelId: MARCHE.id } });
+  answerTheChannelsScreen(page, {
+    preferences: { countedParts: COUNTING_NO_LABOUR, channelId: MARCHE.id },
+  });
 
   await page.evaluate(() =>
     window.dispatchEvent(new Event("comptoir:station-preferences-changed")),
@@ -283,7 +286,10 @@ test("CPT-13.5 AC4: Traiteur typed in the sheet of Nouveau canal and created joi
   const chosen = answerCommand(page, {
     command: "chooseChannel",
     arguments: [TRAITEUR.id],
-    answer: { labour: "included", channelId: TRAITEUR.id },
+    answer: {
+      countedParts: { labour: true, energy: true, workshop: true },
+      channelId: TRAITEUR.id,
+    },
   });
   answerCommand(page, {
     command: "listChannels",
@@ -292,7 +298,7 @@ test("CPT-13.5 AC4: Traiteur typed in the sheet of Nouveau canal and created joi
   });
   answerCommand(page, {
     command: "readProductsSoldOnChannel",
-    arguments: [TRAITEUR.id, "included"],
+    arguments: [TRAITEUR.id, COUNTING_EVERY_PART],
     answer: NOTHING_SOLD,
   });
   answerCommand(page, {

@@ -16,8 +16,8 @@ use comptoir_lib::commands::{
     read_last_price_change_of_article_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, FigureShown, Labour, PurchasePriceAddition, ShownOfferComparison, ShownPriceChange,
-    Tone, Toned,
+    CountedParts, ErrorDto, FigureShown, PurchasePriceAddition, ShownOfferComparison,
+    ShownPriceChange, Tone, Toned,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -32,7 +32,7 @@ use uuid::Uuid;
 /// What a station that chose no channel and kept labour reads the comparison on.
 const AS_THE_STATION_KEEPS: ShownOn = ShownOn {
     channel_id: None,
-    labour: Labour::Included,
+    counted_parts: CountedParts::ALL,
 };
 
 /// The example data set loaded into a database of the test helper, the venue made by the core in
@@ -123,7 +123,7 @@ impl LoadedSet {
         let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let venue = self.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        read_last_price_change_of_article_inner(&ports, article, Labour::Included).await
+        read_last_price_change_of_article_inner(&ports, article, CountedParts::ALL).await
     }
 
     /// A price added to an offer, through the operation of the prices.
@@ -304,7 +304,7 @@ async fn cpt_15_9_ac2_on_marche_the_rates_are_those_of_marche() {
             offer_id::BEURRE_GROSSISTE,
             ShownOn {
                 channel_id: Some(channel_id::MARCHE),
-                labour: Labour::Included,
+                counted_parts: CountedParts::ALL,
             },
         )
         .await

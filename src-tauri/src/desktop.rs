@@ -218,7 +218,7 @@ pub fn run() {
 /// server) or from the application itself: what a screen shows of it is read again.
 pub const DATA_CHANGED_EVENT: &str = "comptoir:data-changed";
 
-/// The event the main window gets when Réglages changed whether the figures count labour: its
+/// The event the main window gets when Réglages changed the parts the figures count: its
 /// screens read the preferences of the station again, and their costs with them.
 pub const STATION_PREFERENCES_CHANGED_EVENT: &str = "comptoir:station-preferences-changed";
 
@@ -473,10 +473,9 @@ pub(crate) fn enable_menu_items(
     Ok(())
 }
 
-/// Says the preferences of the station in Présentation: "Avec la main d'oeuvre" checked as the
-/// preference, and the channels under "Marge sur le canal" built again, the one chosen checked,
-/// the submenu greyed while there is none. A click on a check item of macOS turns its mark itself:
-/// each choice says it again, whatever the item showed.
+/// Says the preferences of the station in Présentation: the channels under "Marge sur le canal"
+/// built again, the one chosen checked, the submenu greyed while there is none. A click on a check
+/// item of macOS turns its mark itself: each choice says it again, whatever the item showed.
 pub(crate) fn show_presentation(
     handle: &AppHandle,
     presentation: &crate::menu::Presentation,

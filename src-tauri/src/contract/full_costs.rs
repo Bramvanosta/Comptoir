@@ -1,20 +1,32 @@
 //! The full cost of a recipe and the margins of a product on the channels, as the screens of M2
 //! show them (CPT-14.12): every amount, percentage, duration and sentence written by the core in
 //! French, the words of the mockups of `docs/design/prune-a/build/screens-m2.mjs`, the shares of a
-//! bar drawn as numbers of SVG. Each read is asked with labour or without it, as the labour switch
-//! says (Q-1006); the figures it answers are those of the position asked.
+//! bar drawn as numbers of SVG. Each read is asked with the parts the costs count, as the station
+//! chose them in Réglages (Q-1006, decided on 2026-12-16); the figures it answers count those.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::channels::SoldProduct;
 
-/// Whether the figures count labour, as the labour switch says (Q-1006): `included` or `left_out`.
+/// The parts of a full cost the figures count beside its material, which they always count, as
+/// the station chose them in Réglages (Q-1006, decided on 2026-12-16): its labour, its energy and
+/// its share of the workshop; none of the three is the material alone. A part not counted stays in
+/// the breakdown, out of the cost. The costs of a channel always count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "snake_case")]
-pub enum Labour {
-    Included,
-    LeftOut,
+pub struct CountedParts {
+    pub labour: bool,
+    pub energy: bool,
+    pub workshop: bool,
+}
+
+impl CountedParts {
+    /// Every part counted: what a station that chose nothing counts.
+    pub const ALL: Self = Self {
+        labour: true,
+        energy: true,
+        workshop: true,
+    };
 }
 
 /// A part of the full cost of a recipe, in the order the panel lists them.
@@ -39,8 +51,9 @@ pub struct DrawnShare {
 
 /// A part of the full cost as the panel of the recipe shows it: its kind, its label (`Matière`,
 /// `Matière connue` when it misses an article), what it is made of written (`1 h 12 de travail à
-/// 20,00 € de l'heure`), its amount for the reference quantity of the yield (`2,00 €`), whether the
-/// total counts it (labour left out is shown struck through), whether it misses something (a
+/// 20,00 € de l'heure`, `1 h 12 de travail, hors du coût` when it is not counted), its amount for
+/// the reference quantity of the yield (`2,00 €`), whether the total counts it (a part left out is
+/// shown struck through), whether it misses something (a
 /// setting of the venue, a price), and its part of the cost stack, `null` when it is not counted or
 /// the total is nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -119,7 +132,7 @@ pub struct ShownCause {
 #[serde(rename_all = "camelCase")]
 pub struct ShownFullCost {
     pub recipe_id: String,
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
     pub cost_shown: String,
     pub amount_shown: String,
     pub per_shown: String,
@@ -163,7 +176,7 @@ pub enum MarginStateShown {
 pub struct ShownMargin {
     pub channel_id: String,
     pub product: SoldProduct,
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
     pub price_shown: String,
     pub vat_rate_shown: Option<String>,
     pub price_excluding_tax_shown: Option<String>,

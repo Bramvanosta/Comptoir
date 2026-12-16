@@ -20,9 +20,9 @@ use comptoir_profitability::testing::{
     a_venue,
 };
 use comptoir_profitability::{
-    ArticleId, Channel, ChannelId, CostReadFailure, Labour, Margin, MarginState, NO_VENUE_MESSAGE,
-    Product, RecipeId, Sale, SaleOutcome, Venue, read_margins_of_product, read_margins_on_channel,
-    unknown_channel_message,
+    ArticleId, Channel, ChannelId, CostReadFailure, CountedParts, Margin, MarginState,
+    NO_VENUE_MESSAGE, Product, RecipeId, Sale, SaleOutcome, Venue, read_margins_of_product,
+    read_margins_on_channel, unknown_channel_message,
 };
 
 use support::channel_cost_cases::{
@@ -93,7 +93,7 @@ fn of_product(venue: &TheVenue, product: Product) -> Result<Vec<Margin>, Refusal
 fn on_channel(
     venue: &TheVenue,
     channel: ChannelId,
-    labour: Labour,
+    labour: CountedParts,
 ) -> Result<Vec<Margin>, Refusal<SaleOutcome>> {
     let today = on_the_sets_today();
     let (costs, products) = (the_costs(), products_of_the_set_to_sell());
@@ -122,7 +122,7 @@ fn recipe(id: uuid::Uuid) -> Product {
 }
 
 /// The state of each margin with labour or without it, in their order.
-fn states(margins: &[Margin], labour: Labour) -> Vec<(Product, MarginState)> {
+fn states(margins: &[Margin], labour: CountedParts) -> Vec<(Product, MarginState)> {
     margins
         .iter()
         .map(|margin| {
@@ -153,7 +153,7 @@ fn ac1_and_ac2_the_tart_on_every_channel_reaches_its_target_on_salon_de_the_and_
     let shown_with_labour: Vec<(String, String, MarginState, Option<Amount>)> = margins
         .iter()
         .map(|margin| {
-            let total = margin.total(Labour::Included).expect("a VAT rate");
+            let total = margin.total(CountedParts::ALL).expect("a VAT rate");
             (
                 shown(&total.margin),
                 shown_percent(&total.rate),
@@ -200,7 +200,7 @@ fn ac3_the_entremets_read_through_the_use_case_is_incomplete_on_commande_with_a_
     let [on_commande] = margins.as_slice() else {
         panic!("the entremets is sold on Commande alone: {margins:?}");
     };
-    let total = on_commande.total(Labour::Included).expect("a VAT rate");
+    let total = on_commande.total(CountedParts::ALL).expect("a VAT rate");
     assert_eq!(total.state, MarginState::Incomplete);
     assert_eq!(total.minimum_price, None);
     let case = case_of("Entremets framboise pistache");
@@ -217,7 +217,7 @@ fn ac4_at_a_venue_not_subject_to_vat_the_tart_on_marche_has_a_margin_of_0_83_and
         .iter()
         .find(|margin| margin.channel_id() == ChannelId::from(channel_id::MARCHE))
         .expect("the tart on Marché");
-    let total = on_the_market.total(Labour::Included).expect("no VAT rate");
+    let total = on_the_market.total(CountedParts::ALL).expect("no VAT rate");
     assert_eq!(on_the_market.price_including_tax, Amount::of_cents(500));
     assert_eq!(shown(&total.margin), "0,83 €");
     assert_eq!(shown_percent(&total.rate), "16,5");
@@ -231,12 +231,12 @@ fn ac5_the_products_of_commande_under_the_target_or_incomplete_come_first_each_g
     let margins = on_channel(
         &venue,
         ChannelId::from(channel_id::COMMANDE),
-        Labour::Included,
+        CountedParts::ALL,
     )
     .expect("Commande is a channel");
 
     assert_eq!(
-        states(&margins, Labour::Included),
+        states(&margins, CountedParts::ALL),
         [
             (the_entremets(), MarginState::Incomplete),
             (recipe(recipe_id::PARIS_BREST), MarginState::Under),
@@ -253,11 +253,12 @@ fn ac5_on_marche_the_tart_under_the_target_comes_first_with_labour_and_takes_its
     let venue = a_venue_selling(&sales_of_the_set());
     let marche = ChannelId::from(channel_id::MARCHE);
 
-    let with_labour = on_channel(&venue, marche, Labour::Included).expect("Marché is a channel");
-    let without_labour = on_channel(&venue, marche, Labour::LeftOut).expect("Marché is a channel");
+    let with_labour = on_channel(&venue, marche, CountedParts::ALL).expect("Marché is a channel");
+    let without_labour = on_channel(&venue, marche, CountedParts::ALL.without_labour())
+        .expect("Marché is a channel");
 
     assert_eq!(
-        states(&with_labour, Labour::Included),
+        states(&with_labour, CountedParts::ALL),
         [
             (the_tart(), MarginState::Under),
             (recipe(recipe_id::CAFE_CREME), MarginState::Reached),
@@ -271,7 +272,7 @@ fn ac5_on_marche_the_tart_under_the_target_comes_first_with_labour_and_takes_its
         ]
     );
     assert_eq!(
-        states(&without_labour, Labour::LeftOut),
+        states(&without_labour, CountedParts::ALL.without_labour()),
         [
             (recipe(recipe_id::CAFE_CREME), MarginState::Reached),
             (recipe(recipe_id::CHOCOLAT_CHAUD), MarginState::Reached),
@@ -312,15 +313,17 @@ fn ac5_a_product_whose_vat_rate_is_missing_has_no_margin_and_comes_first_as_one_
     ];
     let venue = a_station_with(Some(a_venue().build()), &channels, &sales);
 
-    let margins = on_channel(&venue, channel.id(), Labour::Included).expect("a channel");
+    let margins = on_channel(&venue, channel.id(), CountedParts::ALL).expect("a channel");
 
     let products: Vec<Product> = margins.iter().map(Margin::product).collect();
     assert_eq!(products, [the_tart(), the_lemonade()]);
-    let missing = margins[0].total(Labour::Included).expect_err("no VAT rate");
+    let missing = margins[0]
+        .total(CountedParts::ALL)
+        .expect_err("no VAT rate");
     assert_eq!(missing.channel_name, "Canal exemple");
-    assert!(margins[0].is_to_look_at(Labour::Included));
+    assert!(margins[0].is_to_look_at(CountedParts::ALL));
     let lemonade = margins[1]
-        .total(Labour::Included)
+        .total(CountedParts::ALL)
         .expect("a rate of its own");
     assert_eq!(lemonade.state, MarginState::Reached);
 }
@@ -341,7 +344,7 @@ fn a_channel_nothing_is_sold_on_has_no_margin() {
     let margins = on_channel(
         &venue,
         ChannelId::from(channel_id::EVENEMENT),
-        Labour::Included,
+        CountedParts::ALL,
     )
     .expect("Événement is a channel");
 
@@ -356,7 +359,7 @@ fn refuses_a_station_without_a_venue_since_whether_vat_applies_is_not_known() {
     let on_commande = on_channel(
         &venue,
         ChannelId::from(channel_id::COMMANDE),
-        Labour::Included,
+        CountedParts::ALL,
     )
     .expect_err("no venue");
 
@@ -371,7 +374,7 @@ fn refuses_a_channel_none_has() {
     let venue = a_venue_selling(&sales_of_the_set());
     let unknown = ChannelId::from(id(0xc9));
 
-    let refusal = on_channel(&venue, unknown, Labour::Included).expect_err("no such channel");
+    let refusal = on_channel(&venue, unknown, CountedParts::ALL).expect_err("no such channel");
 
     assert_eq!(refusal.outcome, SaleOutcome::UnknownChannel);
     assert_eq!(refusal.message, unknown_channel_message(unknown));

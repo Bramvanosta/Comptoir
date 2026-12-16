@@ -11,8 +11,8 @@ use comptoir_kernel::{CalendarDay, Quantity, Refusal, Sign, UnitPrice};
 
 use super::channel::Channel;
 use super::channel_full_cost::channel_full_costs_of;
+use super::counted_parts::CountedParts;
 use super::full_cost::{FullCost, FullCostTotal, SettingsToCost, full_costs_of};
-use super::labour_cost::Labour;
 use super::margin::{Margin, MarginState, margins_of};
 use super::material_cost::{
     ArticleToCost, ComponentToCost, CostFault, NoUnitPriceReason, OfferToCost, RecipeToCost,
@@ -395,7 +395,7 @@ pub struct CostsToCompare<'a> {
 }
 
 /// A recipe that reaches an article whose price changed, with its full cost before and after the
-/// change, with labour or without it as asked, exact.
+/// change, of the parts counted as asked, exact.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecipeAtAnotherPrice {
     pub recipe_id: RecipeId,
@@ -405,7 +405,7 @@ pub struct RecipeAtAnotherPrice {
     pub after: FullCostTotal,
 }
 
-/// What a change did to a margin against its target, with labour or without it as asked, told for
+/// What a change did to a margin against its target, on the parts counted, told for
 /// a margin under its target after the change that it lowered, and for one it raised to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MarginChange {
@@ -427,10 +427,10 @@ pub struct MarginAtAnotherPrice {
     pub change: Option<MarginChange>,
 }
 
-/// The full costs and the margins before and after the change, with labour or without it.
+/// The full costs and the margins before and after the change, on the parts counted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CostsAtAnotherPrice {
-    pub labour: Labour,
+    pub counted: CountedParts,
     /// In the order the recipes are given.
     pub recipes: Vec<RecipeAtAnotherPrice>,
     /// In the order of their recipes, then in the order the channels are given.
@@ -439,19 +439,19 @@ pub struct CostsAtAnotherPrice {
 
 impl CostsAtAnotherPrice {
     /// Nothing reaches the articles changed.
-    pub fn none(labour: Labour) -> Self {
+    pub fn none(counted: CountedParts) -> Self {
         Self {
-            labour,
+            counted,
             recipes: Vec::new(),
             margins: Vec::new(),
         }
     }
 }
 
-/// What the change did to a margin, on the total with labour or without it: told only when both
-/// sides have a rate against a target, their costs complete and their VAT rate known.
-fn change_of(before: &Margin, after: &Margin, labour: Labour) -> Option<MarginChange> {
-    let (Ok(before), Ok(after)) = (before.total(labour), after.total(labour)) else {
+/// What the change did to a margin, on the total of the parts counted: told only when both sides
+/// have a rate against a target, their costs complete and their VAT rate known.
+fn change_of(before: &Margin, after: &Margin, counted: CountedParts) -> Option<MarginChange> {
+    let (Ok(before), Ok(after)) = (before.total(counted), after.total(counted)) else {
         return None;
     };
     match (before.state, after.state) {
@@ -467,14 +467,14 @@ fn change_of(before: &Margin, after: &Margin, labour: Labour) -> Option<MarginCh
 }
 
 /// The full costs and the margins of the recipes reaching the articles changed, before and after
-/// the change, each recipe once and each product on each channel it is sold on, with labour or
-/// without it: every recipe costed once at today's prices and once at the other prices, then the
+/// the change, each recipe once and each product on each channel it is sold on, on the parts
+/// counted: every recipe costed once at today's prices and once at the other prices, then the
 /// margins of the sales of the recipes reaching, each in the order of its recipe then of the
 /// channels. The faults are those of the full costs and of the margins.
 pub fn costs_at_another_price(
     inputs: &CostsToCompare<'_>,
     reaching: &[RecipeId],
-    labour: Labour,
+    counted: CountedParts,
 ) -> Result<CostsAtAnotherPrice, CostFault> {
     let (before, after) = match inputs.at_another_price.side {
         SideOfThePricesGiven::After => (inputs.today, inputs.at_another_price.articles.as_slice()),
@@ -492,8 +492,8 @@ pub fn costs_at_another_price(
             recipe_id: recipe.id,
             name: recipe.name.clone(),
             r#yield: recipe.r#yield.clone(),
-            before: before.total(labour).clone(),
-            after: after.total(labour).clone(),
+            before: before.total(counted),
+            after: after.total(counted),
         })
         .collect();
     let margins = match &inputs.sales {
@@ -517,7 +517,7 @@ pub fn costs_at_another_price(
                 .into_iter()
                 .zip(margins_after)
                 .map(|(before, after)| MarginAtAnotherPrice {
-                    change: change_of(&before, &after, labour),
+                    change: change_of(&before, &after, counted),
                     before,
                     after,
                 })
@@ -525,7 +525,7 @@ pub fn costs_at_another_price(
         }
     };
     Ok(CostsAtAnotherPrice {
-        labour,
+        counted,
         recipes,
         margins,
     })

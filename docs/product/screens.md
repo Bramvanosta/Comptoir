@@ -21,7 +21,7 @@ Four entries, which hold in a phone's bar: Recipes, Purchasing, Profitability, A
 
 ## Shared rules
 
-- The full cost is always broken down: material, labour, energy, share of the workshop, costs of the channel. A switch removes labour from the total and from the margin.
+- The full cost is always broken down: material, labour, energy, share of the workshop, costs of the channel. Three switches of Réglages remove labour, energy or the share of the workshop from the total and from the margin, each still shown "hors du coût", gathered under the total behind a button closed until asked, and no subtitle repeats what is left out; the material always counts.
 - The home screen is cards grouped by category, with a group "À regarder" on top.
 - On the recipe page, channels are side by side, one column per channel where the recipe is sold.
 - An incomplete cost is shown, marked incomplete, with the list of what is missing and a link to complete it.

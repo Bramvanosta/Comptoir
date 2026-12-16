@@ -19,7 +19,7 @@ use super::venue::NO_VENUE_MESSAGE;
 use super::venue_ports::VenueReading;
 use super::work_setting_ports::WorkSettingReading;
 use crate::domain::channel::{ChannelId, unknown_channel_message};
-use crate::domain::labour_cost::Labour;
+use crate::domain::counted_parts::CountedParts;
 use crate::domain::margin::{Margin, margins_of};
 use crate::domain::material_cost::CostFault;
 use crate::domain::sale::{Product, ProductToSell, Sale, SaleOutcome};
@@ -53,7 +53,7 @@ where
 }
 
 /// The margin of one piece of a product on every channel it is sold on, today at the venue, in the
-/// order the channels were created, each with and without labour; none for a product sold
+/// order the channels were created, each on any parts counted; none for a product sold
 /// nowhere. A station without a venue yet is refused as such.
 pub async fn read_margins_of_product<R, A, C, S, K, H, L, P, V>(
     ports: MarginPorts<'_, R, A, C, S, K, H, L, P, V>,
@@ -75,14 +75,14 @@ where
 }
 
 /// The margin of one piece of every product sold on a channel, today at the venue, each with and
-/// without labour: first those to look at with labour or without it, as the labour switch says
-/// (under the target, their cost incomplete, or their VAT rate missing), then the others, each in
+/// on the parts counted chosen when its total is asked: first those to look at on the parts
+/// counted given (under the target, their cost incomplete, or their VAT rate missing), then the others, each in
 /// the order the products of a channel are listed; none for a channel nothing is sold on. A
 /// channel none has is refused, and a station without a venue yet.
 pub async fn read_margins_on_channel<R, A, C, S, K, H, L, P, V>(
     ports: MarginPorts<'_, R, A, C, S, K, H, L, P, V>,
     channel_id: ChannelId,
-    labour: Labour,
+    counted: CountedParts,
 ) -> Result<Result<Vec<Margin>, Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
 where
     R: RecipesToCost,
@@ -105,13 +105,13 @@ where
     };
     let (mut to_look_at, others): (Vec<Margin>, Vec<Margin>) = margins
         .into_iter()
-        .partition(|margin| margin.is_to_look_at(labour));
+        .partition(|margin| margin.is_to_look_at(counted));
     to_look_at.extend(others);
     Ok(Ok(to_look_at))
 }
 
 /// The margin one piece of a product would have on a channel sold as the sale given says, today at
-/// the venue, each with and without labour, the sale kept nowhere: what a person types before
+/// the venue, on any parts counted, the sale kept nowhere: what a person types before
 /// selling or changing a sale (CPT-14.7). Its price, its VAT rate of its own and its packaging are
 /// those of the sale, whatever the product is sold at there now. A channel none has is refused,
 /// then a product that may not be sold, then an article of its packaging that may not pack it, in

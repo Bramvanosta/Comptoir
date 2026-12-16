@@ -13,9 +13,10 @@ use comptoir_kernel::{Amount, Duration, Ratio, Refusal};
 use super::appliance::{
     Appliance, ApplianceOutcome, FULL_UTILISATION_PERCENT, power_and_utilisation,
 };
+use super::counted_parts::CountedParts;
 use super::energy_cost::kwh_of_a_power;
 use super::kwh_price::KwhPrice;
-use super::labour_cost::{ApplianceOfAStepToCost, Labour, StepToCost};
+use super::labour_cost::{ApplianceOfAStepToCost, StepToCost};
 use super::work_settings::{MissingWorkSetting, TargetHourlyRate};
 
 /// The minutes of an hour, which a rate is given for.
@@ -77,12 +78,13 @@ fn energy_of(kwh: &Ratio, price: Result<&KwhPrice, MissingWorkSetting>) -> Value
 }
 
 /// What the steps of one recipe cost at the target hourly rate and the price of the kWh of a day,
-/// each missing that day or given, with labour included or left out.
+/// each missing that day or given, the labour of each step and of the whole only when labour is
+/// counted; the energy is given counted or not, the page saying when it is not.
 pub fn costs_of_the_steps(
     steps: &[StepToCost],
     rate: Result<&TargetHourlyRate, MissingWorkSetting>,
     price: Result<&KwhPrice, MissingWorkSetting>,
-    labour: Labour,
+    counted: CountedParts,
 ) -> CostsOfTheSteps {
     let mut working_time = Duration::ZERO;
     let mut without_an_appliance = Duration::ZERO;
@@ -90,10 +92,10 @@ pub fn costs_of_the_steps(
     let costs = steps
         .iter()
         .map(|step| {
-            let labour_of_the_step = match (labour, step.working_time) {
-                (Labour::Included, Some(time)) => Some(labour_of(time, rate)),
-                _ => None,
-            };
+            let labour_of_the_step = step
+                .working_time
+                .filter(|_| counted.labour)
+                .map(|time| labour_of(time, rate));
             if let Some(time) = step.working_time {
                 working_time = working_time.plus(time);
             }
@@ -131,8 +133,8 @@ pub fn costs_of_the_steps(
             }
         })
         .collect();
-    let labour = (labour == Labour::Included && working_time.minutes() > 0)
-        .then(|| labour_of(working_time, rate));
+    let labour =
+        (counted.labour && working_time.minutes() > 0).then(|| labour_of(working_time, rate));
     CostsOfTheSteps {
         steps: costs,
         working_time,

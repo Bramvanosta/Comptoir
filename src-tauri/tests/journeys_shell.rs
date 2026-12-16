@@ -34,7 +34,7 @@ use comptoir_lib::commands::{
     delete_appliance_inner, delete_channel_inner, list_channels_inner, read_channel_inner,
 };
 use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
-use comptoir_lib::contract::{JournalChange, Labour};
+use comptoir_lib::contract::{CountedParts, JournalChange};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::startup::{self, OpenedData};
@@ -1166,7 +1166,7 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
                 &json!({
                     "filter": { "search": "tarte", "toLookAt": false, "categoryId": null },
                     "channelId": null,
-                    "labour": "included",
+                    "countedParts": { "labour": true, "energy": true, "workshop": true },
                 }),
             )
             .await,
@@ -1181,7 +1181,7 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
                     )
                     .expect("a filter"),
                     None,
-                    Labour::Included,
+                    CountedParts::ALL,
                 )
                 .await,
             )),
@@ -2120,7 +2120,7 @@ async fn cpt_13_8_ac5_each_command_of_the_channels_and_the_sales_asked_over_the_
 }
 
 /// CPT-15.8 AC5: the report and the purchases of a supplier asked over the loopback answer as
-/// their operations do, the report on the channel and the labour the station keeps; an unknown
+/// their operations do, the report on the channel and the parts the station counts; an unknown
 /// supplier and a day after today with their kinds.
 #[tokio::test]
 async fn cpt_15_8_ac5_the_commands_of_the_supplier_report_asked_over_the_loopback_answer_as_their_operations_do()
@@ -2367,7 +2367,7 @@ async fn cpt_15_9_ac5_the_commands_of_the_comparison_of_offers_asked_over_the_lo
     let compared_read =
         compare_offers_of_article_inner(&ports, butter_id, Some(as_uuid(&carton)), shown_on).await;
     let last_change_read =
-        read_last_price_change_of_article_inner(&ports, butter_id, shown_on.labour).await;
+        read_last_price_change_of_article_inner(&ports, butter_id, shown_on.counted_parts).await;
     assert_eq!((compared.status, last_change.status), (200, 200));
     assert_eq!(compared.json(), as_json(compared_read));
     assert_eq!(last_change.json(), as_json(last_change_read));
@@ -2485,14 +2485,19 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
         preferred_offer_id: None,
     };
     let merge_asked = |merged: &Value| json!({ "keptArticleId": butter_82, "mergedArticleId": merged, "preferredOfferId": null });
-    let labour = ShownOn::kept_in(folder.path()).labour;
+    let counted_parts = ShownOn::kept_in(folder.path()).counted_parts;
     let previewed_move = async |article: &Value| {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         as_json(
-            preview_offer_move_inner(&ports, purchasing.uses_reading, move_of(article), labour)
-                .await,
+            preview_offer_move_inner(
+                &ports,
+                purchasing.uses_reading,
+                move_of(article),
+                counted_parts,
+            )
+            .await,
         )
     };
 
@@ -2511,16 +2516,18 @@ async fn cpt_15_11_ac5_the_commands_of_the_move_and_the_merge_asked_over_the_loo
     let venue = shell.venue.ports().await;
     let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
     let merge_previewed = invoke(address, "preview_article_merge", &merge_asked(&butter)).await;
-    let merge_previewed_read =
-        as_json(preview_article_merge_inner(&purchasing, &costs, merge_of(&butter), labour).await);
+    let merge_previewed_read = as_json(
+        preview_article_merge_inner(&purchasing, &costs, merge_of(&butter), counted_parts).await,
+    );
     let same_merge_previewed =
         invoke(address, "preview_article_merge", &merge_asked(&butter_82)).await;
     let same_merge_previewed_read = as_json(
-        preview_article_merge_inner(&purchasing, &costs, merge_of(&butter_82), labour).await,
+        preview_article_merge_inner(&purchasing, &costs, merge_of(&butter_82), counted_parts).await,
     );
     let same_merged = invoke(address, "merge_articles", &merge_asked(&butter_82)).await;
-    let same_merged_read =
-        as_json(merge_articles_inner(&purchasing, &costs, merge_of(&butter_82), labour).await);
+    let same_merged_read = as_json(
+        merge_articles_inner(&purchasing, &costs, merge_of(&butter_82), counted_parts).await,
+    );
     let merged = invoke(address, "merge_articles", &merge_asked(&butter)).await;
 
     assert_eq!(
@@ -2749,7 +2756,7 @@ async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as
         costs: FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue),
         unit: purchasing.unit,
         actor: purchasing.actor,
-        labour: ShownOn::kept_in(folder.path()).labour,
+        counted_parts: ShownOn::kept_in(folder.path()).counted_parts,
     };
     let read_by_the_operation = read_write_to_undo_inner(&ports, write_id).await;
     assert_eq!(read.status, 200, "{}", read.body);
@@ -2934,7 +2941,7 @@ async fn cpt_16_11_ac5_the_commands_of_the_requests_asked_over_the_loopback_answ
 async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as_its_operation_does()
  {
     use comptoir_lib::commands::{ask_request_inner, read_request_inner};
-    use comptoir_lib::contract::Labour;
+    use comptoir_lib::contract::CountedParts;
     use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
     use comptoir_lib::purchasing::Purchasing;
     let folder = TempDir::new().expect("a temporary folder");
@@ -2997,7 +3004,7 @@ async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let venue = shell.venue.ports().await;
         let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        as_json(read_request_inner(&purchasing, &journal, &costs, Labour::Included, id).await)
+        as_json(read_request_inner(&purchasing, &journal, &costs, CountedParts::ALL, id).await)
     };
 
     let mut read = Vec::new();

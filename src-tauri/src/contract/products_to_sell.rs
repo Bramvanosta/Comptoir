@@ -7,14 +7,15 @@ use serde::Serialize;
 use specta::Type;
 
 use super::channels::SoldProduct;
-use super::full_costs::{Labour, ShownMargin, ShownMissing};
+use super::full_costs::{CountedParts, ShownMargin, ShownMissing};
 
 /// A product a channel may sell and does not sell yet, as the search under its table proposes it:
 /// the product, its name, the key of its icon, its category, `null` for an article or a recipe in
 /// none, its subtitle (`Revendu tel quel, 1,10 € la pièce`, `Recette, Tartes et flans`), and the
-/// full cost one piece would have on the channel, sold without packaging, with labour or without
-/// it as asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of
-/// (`son prix d'achat, sans main d'oeuvre ni atelier`), whether it misses something, and what.
+/// full cost one piece would have on the channel, sold without packaging, of the parts counted as
+/// asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of (`son prix d'achat, sans main
+/// d'oeuvre ni atelier`, `son coût complet par pièce, sans énergie`), whether it misses something,
+/// and what.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductProposal {
@@ -23,7 +24,7 @@ pub struct ProductProposal {
     pub icon: String,
     pub category_id: Option<String>,
     pub subtitle_shown: String,
-    pub labour: Labour,
+    pub counted_parts: CountedParts,
     pub full_cost_shown: String,
     pub full_cost_detail_shown: String,
     pub is_incomplete: bool,

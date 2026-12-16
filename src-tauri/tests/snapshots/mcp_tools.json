@@ -1584,16 +1584,27 @@
         "readOnlyHint": true,
         "title": "Offers of an article compared"
       },
-      "description": "The offers of one article (`articleId`) compared with its preferred one, today at the venue, as the application shows them: those of the variant of the offer selected (`offerId`, the cheapest other offer when left out), the preferred one first, each with its supplier, its pack, what the article costs per unit from it since its day and its difference with the preferred one (`offers`); and, for an offer selected that is not the preferred one, what retaining it would change (`ifChosen`): the recipes whose cost per unit changes, their rate on the channel asked (`channelId`), with labour or without it (`labour`), and the sentence of the application. Every figure and sentence is written as the application shows it, and `exact` gives each offer by `offerId` in the same order (`offers`: the amount of its pack and the unit price it gives, its difference per unit with the preferred one in euros and in percent) and each recipe of `ifChosen` by `recipeId` (its cost per unit before and after, in euros, and its rate on the channel, in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A channel none has is refused (`unknown_channel` on `channelId`), then an unknown article (`unknown_article`), then an offer that is not one of its offers (`unknown_offer`). `choose_preferred_offer` retains an offer. Read only.",
+      "description": "The offers of one article (`articleId`) compared with its preferred one, today at the venue, as the application shows them: those of the variant of the offer selected (`offerId`, the cheapest other offer when left out), the preferred one first, each with its supplier, its pack, what the article costs per unit from it since its day and its difference with the preferred one (`offers`); and, for an offer selected that is not the preferred one, what retaining it would change (`ifChosen`): the recipes whose cost per unit changes, their rate on the channel asked (`channelId`), on the parts counted (`countedParts`), and the sentence of the application. Every figure and sentence is written as the application shows it, and `exact` gives each offer by `offerId` in the same order (`offers`: the amount of its pack and the unit price it gives, its difference per unit with the preferred one in euros and in percent) and each recipe of `ifChosen` by `recipeId` (its cost per unit before and after, in euros, and its rate on the channel, in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A channel none has is refused (`unknown_channel` on `channelId`), then an unknown article (`unknown_article`), then an offer that is not one of its offers (`unknown_offer`). `choose_preferred_offer` retains an offer. Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1609,9 +1620,9 @@
             "format": "uuid",
             "type": "string"
           },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
           },
           "offerId": {
             "description": "The identifier of the offer of the article selected, compared with its preferred one; left out, the cheapest offer that is not the preferred one.",
@@ -3026,26 +3037,37 @@
       "description": "Asks a person to merge an article (`mergedArticleId`) into the one kept (`keptArticleId`): its offers would move to the article kept, which would prefer `preferredOfferId`, the identifier of the offer, of either article, the article kept prefers after the merge (left out for its own preferred offer, or the merged article's when it has none), every recipe that holds it would hold the article kept, and the article merged would disappear. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which merges them, or refuses it. A merge the rules refuse is refused now and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, `request`, what the person will be asked, the request as Activité lists it (`verbShown`, `objectShown`, `detailShown`), and `merge`, what it would change as `preview_article_merge` reads it. The request is kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
+          },
           "keptArticleId": {
             "description": "The identifier of the article kept, as a tool gave it.",
             "format": "uuid",
             "type": "string"
-          },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate in their costs once merged, `left_out` leaves it out; left out of the call, it is `included`."
           },
           "mergedArticleId": {
             "description": "The identifier of the article merged into it, which would disappear, as a tool gave it.",
@@ -3187,29 +3209,40 @@
         "readOnlyHint": true,
         "title": "What merging two articles would change"
       },
-      "description": "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, with labour or without it (`labour`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
+      "description": "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, on the parts counted (`countedParts`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
+          },
           "keptArticleId": {
             "description": "The identifier of the article kept, as a tool gave it.",
             "format": "uuid",
             "type": "string"
-          },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate in their costs once merged, `left_out` leaves it out; left out of the call, it is `included`."
           },
           "mergedArticleId": {
             "description": "The identifier of the article merged into it, which would disappear, as a tool gave it.",
@@ -3300,29 +3333,40 @@
         "readOnlyHint": true,
         "title": "Full cost and margins of a recipe"
       },
-      "description": "The full cost of one recipe (`id`) today at the venue, with labour or without it (`labour`), and its margin on every channel. `fullCost`: the cost of the reference quantity of its yield (a piece, a kilogram or a litre) and of its batch, `au moins` when it misses something, its four parts (`material`, `labour`, `energy`, `workshop`) each with what it is made of, its value, whether it is counted (labour left out is not) and its share, and what it misses with why. `channels`: every channel in the order they were created, its target, and the margin of one piece of the recipe on it, `null` where it is not sold, as `read_products_of_channel` gives a margin. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
+      "description": "The full cost of one recipe (`id`) today at the venue, on the parts counted (`countedParts`), and its margin on every channel. `fullCost`: the cost of the reference quantity of its yield (a piece, a kilogram or a litre) and of its batch, `au moins` when it misses something, its four parts (`material`, `labour`, `energy`, `workshop`) each with what it is made of, its value, whether it is counted (a part left out of `countedParts` is not, `hors du coût` in its detail) and its share, and what it misses with why. `channels`: every channel in the order they were created, its target, and the margin of one piece of the recipe on it, `null` where it is not sold, as `read_products_of_channel` gives a margin. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
+          },
           "id": {
             "description": "The identifier of the recipe, as a tool gave it.",
             "format": "uuid",
             "type": "string"
-          },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of its steps at the target hourly rate, `left_out` leaves it out of every total, so that a venue without a target hourly rate misses nothing; left out of the call, it is `included`."
           }
         },
         "required": [
@@ -3341,16 +3385,27 @@
         "readOnlyHint": true,
         "title": "Last price change of an article"
       },
-      "description": "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, with labour or without it (`labour`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
+      "description": "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, on the parts counted (`countedParts`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3361,9 +3416,9 @@
             "format": "uuid",
             "type": "string"
           },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
           }
         },
         "required": [
@@ -3382,16 +3437,27 @@
         "readOnlyHint": true,
         "title": "Products of a channel and their margins"
       },
-      "description": "What a channel sells (`channelId`), today at the venue, with labour or without it (`labour`): those to look at first (under the target of the channel, their cost incomplete, or without a VAT rate, `isToLookAt`), then the others, each product with its name, its packaging, and its margin on one piece (`margin`): its price including tax, its VAT rate, its price excluding tax, its cost before the channel, its packaging, the flat amount of the channel, its full cost on the channel, its margin and its rate (`au plus` when the cost is incomplete), its `state` (`reached`, `under`, `incomplete`, `no_target`, `no_vat_rate`), the note of its minimum price and what its cost misses. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, with the minimum price including tax that reaches the target (`minimumPrice`). Read only.",
+      "description": "What a channel sells (`channelId`), today at the venue, on the parts counted (`countedParts`): those to look at first (under the target of the channel, their cost incomplete, or without a VAT rate, `isToLookAt`), then the others, each product with its name, its packaging, and its margin on one piece (`margin`): its price including tax, its VAT rate, its price excluding tax, its cost before the channel, its packaging, the flat amount of the channel, its full cost on the channel, its margin and its rate (`au plus` when the cost is incomplete), its `state` (`reached`, `under`, `incomplete`, `no_target`, `no_vat_rate`), the note of its minimum price and what its cost misses. Every figure is written as the application shows it, and `exact` gives each amount in euros and each rate in percent as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, with the minimum price including tax that reaches the target (`minimumPrice`). Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3402,9 +3468,9 @@
             "format": "uuid",
             "type": "string"
           },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out of every total; left out of the call, it is `included`."
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
           }
         },
         "required": [
@@ -3481,16 +3547,27 @@
         "readOnlyHint": true,
         "title": "Supplier report"
       },
-      "description": "The supplier report as the application shows it, today at the venue, since a day (`since`): the day read and the days it may start from (`since`, `choices`), its subtitle; what is bought from each supplier (`suppliers`: its offers preferred, its other offers, its prices changed and its latest price, each said); the articles cheaper at another supplier than at their preferred offer (`cheaperElsewhere`); and the prices changed since the day (`changedPrices`), each with its article, its supplier, its pack, its price now and before, its change, and the recipes that reach its article with those under their target on the channel asked (`channelId`), with labour or without it (`labour`). Every figure and sentence is written as the application shows it (`9,40 €`, `+3,3 %`), and `exact` gives, by `offerId` in the same order, each article cheaper elsewhere (`cheaperElsewhere`: the unit price of its preferred offer and of the cheapest, their difference, in euros, and that difference in percent) and each price changed (`changedPrices`: the amount of its pack now and before and the unit price each gives, in euros, and its change in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then a channel none has (`unknown_channel` on `channelId`). `read_purchases_of_supplier` reads one supplier, `compare_offers_of_article` one article. Read only.",
+      "description": "The supplier report as the application shows it, today at the venue, since a day (`since`): the day read and the days it may start from (`since`, `choices`), its subtitle; what is bought from each supplier (`suppliers`: its offers preferred, its other offers, its prices changed and its latest price, each said); the articles cheaper at another supplier than at their preferred offer (`cheaperElsewhere`); and the prices changed since the day (`changedPrices`), each with its article, its supplier, its pack, its price now and before, its change, and the recipes that reach its article with those under their target on the channel asked (`channelId`), on the parts counted (`countedParts`). Every figure and sentence is written as the application shows it (`9,40 €`, `+3,3 %`), and `exact` gives, by `offerId` in the same order, each article cheaper elsewhere (`cheaperElsewhere`: the unit price of its preferred offer and of the cheapest, their difference, in euros, and that difference in percent) and each price changed (`changedPrices`: the amount of its pack now and before and the unit price each gives, in euros, and its change in percent) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. A day after today is refused (`report_day_after_today`), then a channel none has (`unknown_channel` on `channelId`). `read_purchases_of_supplier` reads one supplier, `compare_offers_of_article` one article. Read only.",
       "inputSchema": {
         "$defs": {
-          "LabourInput": {
-            "description": "Whether the figures count labour, as the labour switch of the application says it.",
-            "enum": [
-              "included",
-              "left_out"
-            ],
-            "type": "string"
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3501,9 +3578,9 @@
             "format": "uuid",
             "type": "string"
           },
-          "labour": {
-            "$ref": "#/$defs/LabourInput",
-            "description": "`included` counts the labour of the recipes at the target hourly rate, `left_out` leaves it out; left out of the call, it is `included`."
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures count beside the material, which they always count: `labour`, `energy` and `workshop` (the share of the workshop), each `true` unless the call says `false`; left out of the call, every part is counted."
           },
           "search": {
             "description": "A text the name of an article holds, which keeps the articles cheaper elsewhere and the prices changed of those articles alone; left out, every article.",
