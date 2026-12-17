@@ -6,7 +6,7 @@
 //! last change of a price is (CPT-15.9). Every sentence is written here; the interface computes
 //! nothing.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Display;
 
 use comptoir_journal::{
@@ -311,10 +311,10 @@ fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
     }
 }
 
-/// What a write did, as the subtitle of the inspector says it before who did it, its verb that of
-/// the line of the journal, agreeing with the object the title names: `Ajouté` (a price of an
-/// article), `Modifiée` (a component of a recipe), `Créée` (a recipe); `Annulé` for an undo,
-/// whatever it undid, as the change it undid.
+/// What was done to the object a title names, as the participle of the verb its line says,
+/// agreeing with what the title shows: a recipe, a component (by its name), a step, a category,
+/// a fixed charge and its amount, and a request are feminine; a setting by its day, a sale and a
+/// packaging by their channel, and every other object are masculine. An undo is `Annulé`.
 fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'static str {
     if is_an_undo {
         return "Annul\u{E9}";
@@ -327,10 +327,8 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
             | JournalSaid::Category
             | JournalSaid::FixedCharge
             | JournalSaid::FixedChargeAmount
-            | JournalSaid::ProductionHours
             | JournalSaid::Request
     );
-    let plural = said == JournalSaid::ProductionHours;
     let its_own = matches!(
         said,
         JournalSaid::Article
@@ -356,30 +354,22 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
     let taken_off = dated
         || matches!(
             said,
-            JournalSaid::Component
-                | JournalSaid::FixedChargeAmount
-                | JournalSaid::Sale
-                | JournalSaid::SalePackaging
+            JournalSaid::Component | JournalSaid::FixedChargeAmount | JournalSaid::SalePackaging
         );
-    let [masculine, feminine_one, feminine_plural] = match action {
-        ChangeAction::Created if said == JournalSaid::Sale => {
-            ["Mis en vente", "Mise en vente", "Mises en vente"]
+    let [masculine, feminine_one] = match action {
+        ChangeAction::Created if said == JournalSaid::Sale => ["Mis en vente", "Mise en vente"],
+        ChangeAction::Created if its_own => ["Cr\u{E9}\u{E9}", "Cr\u{E9}\u{E9}e"],
+        ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e"],
+        ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e"],
+        ChangeAction::Changed if corrected => ["Corrig\u{E9}", "Corrig\u{E9}e"],
+        ChangeAction::Changed => ["Modifi\u{E9}", "Modifi\u{E9}e"],
+        ChangeAction::Deleted if said == JournalSaid::Sale => {
+            ["Arr\u{EA}t\u{E9}", "Arr\u{EA}t\u{E9}e"]
         }
-        ChangeAction::Created if its_own => {
-            ["Cr\u{E9}\u{E9}", "Cr\u{E9}\u{E9}e", "Cr\u{E9}\u{E9}es"]
-        }
-        ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e", "Fix\u{E9}es"],
-        ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e", "Ajout\u{E9}es"],
-        ChangeAction::Changed if corrected => ["Corrig\u{E9}", "Corrig\u{E9}e", "Corrig\u{E9}es"],
-        ChangeAction::Changed => ["Modifi\u{E9}", "Modifi\u{E9}e", "Modifi\u{E9}es"],
-        ChangeAction::Deleted if taken_off => ["Retir\u{E9}", "Retir\u{E9}e", "Retir\u{E9}es"],
-        ChangeAction::Deleted => ["Supprim\u{E9}", "Supprim\u{E9}e", "Supprim\u{E9}es"],
+        ChangeAction::Deleted if taken_off => ["Retir\u{E9}", "Retir\u{E9}e"],
+        ChangeAction::Deleted => ["Supprim\u{E9}", "Supprim\u{E9}e"],
     };
-    match (feminine, plural) {
-        (true, true) => feminine_plural,
-        (true, false) => feminine_one,
-        (false, _) => masculine,
-    }
+    if feminine { feminine_one } else { masculine }
 }
 
 /// An actor in the middle of a sentence: a person in lower case, `ce poste`; an assistant and the
@@ -445,68 +435,74 @@ where
     Ok(found.map(|article| article.icon().as_str().to_string()))
 }
 
-/// The icon of the object the title of a write names: the article of an article, an offer, a
-/// variant or a price, the recipe of a recipe, a component or a step, while it is there; none for
-/// any other.
-async fn icon_of_the_title<P, R, E>(
-    articles: &P,
-    recipes: &R,
-    listed: &ListedEntry,
-) -> Result<Option<String>, ErrorDto>
-where
-    P: ArticleReading<Error = E>,
-    R: RecipeReading<Error = E>,
-    E: Display,
-{
+/// What an icon is read from: an article, or a recipe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum IconOf {
+    Article(Uuid),
+    Recipe(Uuid),
+}
+
+/// Where the icon of the object the title of a write names is read: the article of an article,
+/// an offer, a variant or a price, the recipe of a recipe, a component or a step; none for any
+/// other.
+fn icon_of_the_title(listed: &ListedEntry) -> Option<IconOf> {
     let own = Uuid::parse_str(listed.entry.object_id()).ok();
-    let article = match said_of(listed.entry.object_kind()) {
-        JournalSaid::Article => own,
+    match said_of(listed.entry.object_kind()) {
+        JournalSaid::Article => own.map(IconOf::Article),
         JournalSaid::Offer | JournalSaid::Variant | JournalSaid::PurchasePrice => {
-            named_id(listed, ARTICLE_OBJECT_KIND, 0)
+            named_id(listed, ARTICLE_OBJECT_KIND, 0).map(IconOf::Article)
         }
-        JournalSaid::Recipe => {
-            return match own {
-                Some(id) => recipe_icon(recipes, id).await,
-                None => Ok(None),
-            };
-        }
+        JournalSaid::Recipe => own.map(IconOf::Recipe),
         JournalSaid::Component | JournalSaid::Step => {
-            return match named_id(listed, RECIPE_OBJECT_KIND, 0) {
-                Some(id) => recipe_icon(recipes, id).await,
-                None => Ok(None),
-            };
+            named_id(listed, RECIPE_OBJECT_KIND, 0).map(IconOf::Recipe)
         }
         _ => None,
-    };
-    match article {
-        Some(id) => article_icon(articles, id).await,
-        None => Ok(None),
     }
 }
 
-/// The icon of what a component is made of, its article or the recipe it nests, while it is there;
+/// Where the icon of what a component is made of is read: its article or the recipe it nests;
 /// none for any other object.
-async fn icon_of_a_component<P, R, E>(
+fn icon_of_a_component(listed: &ListedEntry) -> Option<IconOf> {
+    if listed.entry.object_kind() != COMPONENT_OBJECT_KIND {
+        return None;
+    }
+    if let Some(article) = named_id(listed, ARTICLE_OBJECT_KIND, 0) {
+        return Some(IconOf::Article(article));
+    }
+    // The recipe that holds the component is named first, the one it nests after it.
+    named_id(listed, RECIPE_OBJECT_KIND, 1).map(IconOf::Recipe)
+}
+
+/// The icons of the articles and the recipes given, while they are there, each read once
+/// however many objects of the write name it: a recipe written whole names its articles once
+/// per component.
+async fn icons_of<P, R, E>(
     articles: &P,
     recipes: &R,
-    listed: &ListedEntry,
-) -> Result<Option<String>, ErrorDto>
+    wanted: impl IntoIterator<Item = IconOf>,
+) -> Result<HashMap<IconOf, Option<String>>, ErrorDto>
 where
     P: ArticleReading<Error = E>,
     R: RecipeReading<Error = E>,
     E: Display,
 {
-    if listed.entry.object_kind() != COMPONENT_OBJECT_KIND {
-        return Ok(None);
+    let mut icons = HashMap::new();
+    for of in wanted {
+        if icons.contains_key(&of) {
+            continue;
+        }
+        let icon = match of {
+            IconOf::Article(id) => article_icon(articles, id).await?,
+            IconOf::Recipe(id) => recipe_icon(recipes, id).await?,
+        };
+        icons.insert(of, icon);
     }
-    if let Some(article) = named_id(listed, ARTICLE_OBJECT_KIND, 0) {
-        return article_icon(articles, article).await;
-    }
-    // The recipe that holds the component is named first, the one it nests after it.
-    match named_id(listed, RECIPE_OBJECT_KIND, 1) {
-        Some(nested) => recipe_icon(recipes, nested).await,
-        None => Ok(None),
-    }
+    Ok(icons)
+}
+
+/// The icon read of what it is read from, if any.
+fn icon_in(icons: &HashMap<IconOf, Option<String>>, of: Option<IconOf>) -> Option<String> {
+    of.and_then(|of| icons.get(&of).cloned().flatten())
 }
 
 /// The recipes the objects of a write reach at any depth: a recipe, and the recipe of a component
@@ -795,11 +791,26 @@ where
         }
     };
     let costs = &ports.costs.costs;
-    let mut objects: Vec<ShownObjectOfAWrite> = Vec::with_capacity(listed.entries.len());
-    for entry in &listed.entries {
-        let icon = icon_of_a_component(costs.purchasing, costs.recipes, entry).await?;
-        objects.push(object_shown(entry, icon));
-    }
+    // The entry the title names: the write's own, else its first.
+    let lead_icon = listed
+        .entries
+        .iter()
+        .find(|entry| entry.entry == listed.entry)
+        .or(listed.entries.first())
+        .and_then(icon_of_the_title);
+    let icons = icons_of(
+        costs.purchasing,
+        costs.recipes,
+        lead_icon
+            .into_iter()
+            .chain(listed.entries.iter().filter_map(icon_of_a_component)),
+    )
+    .await?;
+    let mut objects: Vec<ShownObjectOfAWrite> = listed
+        .entries
+        .iter()
+        .map(|entry| object_shown(entry, icon_in(&icons, icon_of_a_component(entry))))
+        .collect();
     let today = costs.station_time.today();
     let written: Vec<ChangeEntry> = listed
         .entries
@@ -905,7 +916,7 @@ where
     Ok(ShownWriteToUndo {
         write: write.to_string(),
         undoes: undoes.map(|undone| undone.to_string()),
-        icon: icon_of_the_title(costs.purchasing, costs.recipes, lead).await?,
+        icon: icon_in(&icons, icon_of_the_title(lead)),
         title: object_named(lead_said, &names),
         subtitle,
         undone_shown: format!("Changement de {} annul\u{E9}", actor_in_a_sentence(&actor)),
@@ -1023,7 +1034,8 @@ mod tests {
     use serde_json::json;
     use uuid::Uuid;
 
-    use super::preferred_again;
+    use super::{done_said, preferred_again};
+    use crate::contract::JournalSaid;
 
     /// An example entry of an offer whose preferences changed, each field before and after.
     fn changed(id: u128, fields: &[(&str, bool, bool)]) -> ListedEntry {
@@ -1101,5 +1113,103 @@ mod tests {
         )];
 
         assert_eq!(preferred_again(&entries), None);
+    }
+
+    /// The verb the line of the journal says, as the catalogue of the screen writes it
+    /// (`apps/web/src/texts/catalog.ts`, `activity.said`); a request says its own (`verbShown`).
+    fn verb_of_the_line(said: JournalSaid, action: ChangeAction) -> Option<&'static str> {
+        let [created, changed, deleted] = match said {
+            JournalSaid::Article
+            | JournalSaid::Supplier
+            | JournalSaid::Recipe
+            | JournalSaid::Category
+            | JournalSaid::Venue
+            | JournalSaid::FixedCharge
+            | JournalSaid::Appliance
+            | JournalSaid::Channel
+            | JournalSaid::Other => ["cr\u{E9}\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
+            JournalSaid::Variant | JournalSaid::Offer | JournalSaid::Step => {
+                ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"]
+            }
+            JournalSaid::PurchasePrice => ["ajout\u{E9}", "corrig\u{E9}", "supprim\u{E9}"],
+            JournalSaid::Component | JournalSaid::SalePackaging => {
+                ["ajout\u{E9}", "modifi\u{E9}", "retir\u{E9}"]
+            }
+            JournalSaid::FixedChargeAmount => ["ajout\u{E9}", "corrig\u{E9}", "retir\u{E9}"],
+            JournalSaid::TargetHourlyRate
+            | JournalSaid::ProductionHours
+            | JournalSaid::KwhPrice => ["fix\u{E9}", "corrig\u{E9}", "retir\u{E9}"],
+            JournalSaid::Sale => ["mis en vente", "modifi\u{E9}", "arr\u{EA}t\u{E9}"],
+            JournalSaid::Request => return None,
+        };
+        Some(match action {
+            ChangeAction::Created => created,
+            ChangeAction::Changed => changed,
+            ChangeAction::Deleted => deleted,
+        })
+    }
+
+    #[test]
+    fn the_participle_of_a_write_is_the_verb_of_its_line() {
+        let every = [
+            JournalSaid::Article,
+            JournalSaid::Supplier,
+            JournalSaid::Offer,
+            JournalSaid::Variant,
+            JournalSaid::PurchasePrice,
+            JournalSaid::Recipe,
+            JournalSaid::Component,
+            JournalSaid::Step,
+            JournalSaid::Category,
+            JournalSaid::Venue,
+            JournalSaid::FixedCharge,
+            JournalSaid::FixedChargeAmount,
+            JournalSaid::TargetHourlyRate,
+            JournalSaid::ProductionHours,
+            JournalSaid::Appliance,
+            JournalSaid::KwhPrice,
+            JournalSaid::Channel,
+            JournalSaid::Sale,
+            JournalSaid::SalePackaging,
+            JournalSaid::Request,
+            JournalSaid::Other,
+        ];
+        for said in every {
+            for action in [
+                ChangeAction::Created,
+                ChangeAction::Changed,
+                ChangeAction::Deleted,
+            ] {
+                let Some(verb) = verb_of_the_line(said, action) else {
+                    continue;
+                };
+                let done = done_said(said, action, false).to_lowercase();
+                // The participle, masculine, or feminine with its `e`.
+                let agrees = done == verb
+                    || done == format!("{verb}e")
+                    || (verb == "mis en vente" && done == "mise en vente");
+                assert!(agrees, "{said:?} {action:?}: {done} for the line's {verb}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_setting_by_its_day_and_a_sale_by_its_channel_take_the_masculine() {
+        assert_eq!(
+            done_said(JournalSaid::ProductionHours, ChangeAction::Created, false),
+            "Fix\u{E9}"
+        );
+        assert_eq!(
+            done_said(JournalSaid::Sale, ChangeAction::Deleted, false),
+            "Arr\u{EA}t\u{E9}"
+        );
+        assert_eq!(
+            done_said(JournalSaid::Component, ChangeAction::Changed, false),
+            "Modifi\u{E9}e"
+        );
+        assert_eq!(
+            done_said(JournalSaid::Sale, ChangeAction::Created, true),
+            "Annul\u{E9}"
+        );
     }
 }
