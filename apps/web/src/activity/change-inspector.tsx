@@ -147,8 +147,8 @@ export type ChangeActions = {
   readonly undo: (read: ShownWriteToUndo) => void;
   /** Undoes the undo read, the write it undid back: "Rétablir le changement". */
   readonly restore: (read: ShownWriteToUndo) => void;
-  /** Whether an undo of this inspector is being sent: its button then waits. */
-  readonly isSending: boolean;
+  /** Whether the undo of the write, or of its undo, is being sent: its button then waits. */
+  readonly isSending: (write: string) => boolean;
   /** What is said of the last undo of a write, sent from this inspector, the core refused. */
   readonly refusalOf: (write: string) => string | undefined;
 };
@@ -185,6 +185,7 @@ function ChangeEnd({
   }
   const isAnUndo = read.undoes !== null;
   const refusal = actions.refusalOf(read.write);
+  const isSending = actions.isSending(read.write);
   return (
     <div className="request-inspector-section">
       {refusal === undefined ? null : (
@@ -196,8 +197,12 @@ function ChangeEnd({
         <Button
           ref={button}
           variant={ButtonVariant.Secondary}
-          busy={actions.isSending && isAnUndo ? t("activity.change.restoring") : undefined}
-          disabled={actions.isSending}
+          busy={
+            isSending
+              ? t(isAnUndo ? "activity.change.restoring" : "activity.change.undoing")
+              : undefined
+          }
+          disabled={isSending}
           onClick={() => (isAnUndo ? actions.restore(read) : setIsAsking(true))}
         >
           {isAnUndo ? t("activity.change.restore") : t("activity.change.undo")}
@@ -220,6 +225,7 @@ function ChangeEnd({
             </Button>
             <Button
               variant={ButtonVariant.Primary}
+              disabled={isSending}
               onClick={() => {
                 setIsAsking(false);
                 actions.undo(read);

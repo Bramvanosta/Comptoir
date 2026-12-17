@@ -1585,6 +1585,7 @@ export const catalog = {
       undo: "Annuler ce changement",
       restore: "Rétablir le changement",
       restoring: "Rétablissement en cours…",
+      undoing: "Annulation en cours…",
       noLongerUndoes: "Ne s'annule plus",
       ask: "Annuler ce changement ?",
       keep: "Garder",
