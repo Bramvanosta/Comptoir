@@ -230,6 +230,10 @@ function criterionOf(view: View): string {
   if (view.component === "request-row") {
     return "CPT-16.4 AC1";
   }
+  // The change of a write, before and after, in the inspector of Activité (CPT-16.13).
+  if (view.component === "change") {
+    return "CPT-16.13 AC1";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";
