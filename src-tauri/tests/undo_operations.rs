@@ -76,7 +76,10 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
         "{}",
         read.subtitle
     );
-    assert_eq!(read.undone_shown, "Changement de Assistant exemple annul\u{E9}");
+    assert_eq!(
+        read.undone_shown,
+        "Changement de Assistant exemple annul\u{E9}"
+    );
     assert_eq!(read.recipes_shown, "6 recettes");
     let mut names: Vec<&str> = read
         .recipes

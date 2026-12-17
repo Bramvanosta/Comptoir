@@ -35,9 +35,9 @@ use uuid::Uuid;
 
 use super::full_costs::costs_at_another_price;
 use super::journal::{action_of, actor_of};
-use super::recipe_draft::with_its_first_letter;
 use super::journal_said::{named_in_a_sentence, names_shown, said_of, values_shown};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
+use super::recipe_draft::with_its_first_letter;
 use crate::contract::{
     CountedParts, ErrorDto, JournalActor, JournalNamesShown, JournalSaid, RecipeOfAnUndo,
     ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, UndoReason, WriteNotUndone,
@@ -348,8 +348,11 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
         said,
         JournalSaid::TargetHourlyRate | JournalSaid::ProductionHours | JournalSaid::KwhPrice
     );
-    let corrected =
-        dated || matches!(said, JournalSaid::PurchasePrice | JournalSaid::FixedChargeAmount);
+    let corrected = dated
+        || matches!(
+            said,
+            JournalSaid::PurchasePrice | JournalSaid::FixedChargeAmount
+        );
     let taken_off = dated
         || matches!(
             said,
@@ -367,9 +370,7 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
         }
         ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e", "Fix\u{E9}es"],
         ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e", "Ajout\u{E9}es"],
-        ChangeAction::Changed if corrected => {
-            ["Corrig\u{E9}", "Corrig\u{E9}e", "Corrig\u{E9}es"]
-        }
+        ChangeAction::Changed if corrected => ["Corrig\u{E9}", "Corrig\u{E9}e", "Corrig\u{E9}es"],
         ChangeAction::Changed => ["Modifi\u{E9}", "Modifi\u{E9}e", "Modifi\u{E9}es"],
         ChangeAction::Deleted if taken_off => ["Retir\u{E9}", "Retir\u{E9}e", "Retir\u{E9}es"],
         ChangeAction::Deleted => ["Supprim\u{E9}", "Supprim\u{E9}e", "Supprim\u{E9}es"],
