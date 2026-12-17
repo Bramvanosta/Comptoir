@@ -1081,7 +1081,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-16.4-1
 - Ticket: CPT-16.4
 - Gap: The requests come the latest asked first (the recipe at 16:05, the prices at 15:52, the deletion at 15:40), where `Activite-demandes` draws the earliest first.
-- Followed: The core's order (`list_requests`, "the latest asked first", CPT-16.2 and CPT-16.11), as the journal under it: the screen orders nothing itself. Reversing it is a change of the core's listing. Decided on 2026-12-17 (`decisions.md`, "Four questions of M3, answered by Claude"): the earliest first, built with CPT-16.21.
+- Followed: The core's order (`list_requests`, "the latest asked first", CPT-16.2 and CPT-16.11), as the journal under it: the screen orders nothing itself. Reversing it is a change of the core's listing. Decided on 2026-12-17 (`decisions.md`, "Four questions of M3, answered by Claude"): the earliest first. Built by CPT-16.21: the core lists the requests waiting the earliest asked first, then the decided ones the latest decided first, and `list_requests` with them; the gap is closed.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
 
@@ -1095,7 +1095,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-16.4-3
 - Ticket: CPT-16.4
 - Gap: Once the deletion is refused, the screen shows no inspector of the request ("La demande", "Ouvrir la recette") and no line selected; its line of the day takes the focus.
-- Followed: Out of the ticket: the inspector of a request, and the selection that opens it, are CPT-16.21's.
+- Followed: Out of the ticket: the inspector of a request, and the selection that opens it, are CPT-16.21's. Closed by CPT-16.21: the line of a refusal opens the inspector of its request, "La demande" and "Ouvrir la recette", and is shown selected (G-16.21-1 for the figures).
 - Mockup: ../16-activity/assets/16.4/mockup-activity-request-refused-light-1280.png
 - Built: ../16-activity/evidence/16.4/activity-request-refused-light-1280.png
 
@@ -1112,3 +1112,26 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-15.3-5 follows (no status card, P-13, and the spacing of Prune A's tokens); the pill of Activité now shows, as drawn.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
+
+## CPT-16.21, the inspector of a request
+
+### G-16.21-1
+- Ticket: CPT-16.21
+- Gap: The inspectors show the requests of the example data and of the tests: the deletion of "Pâte sucrée (copie)" with 4 components, 2 steps and "Prix sur les canaux" "aucun", the six prices with thé vert en vrac, limonade, café and thé matcha, "Ce que ça change" on Matcha latte for 14 recipes, "Tarte amandine exemple" with 6 components, 4 steps and "Four exemple", the merge repointing "Sablé exemple" from "au moins 0,00 €" to "au moins 0,09 €" (its name then wraps on two lines); the mockups draw "Tarte fine aux pommes" with 5 components, 4 steps and 2 channels, poudre d'amande and pistache, Financier noisette for 11 recipes, "Tarte amandine" with 7 components, and "Sablé breton" from "au moins 0,31 €" to "0,38 €".
+- Followed: The ticket and G-16.4-2: the inspector shows what `read_request` writes of the example data (CPT-16.17); the mockups' figures are out of it, and the merge's recipe is the one the tests make, as CPT-15.13 does.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-request-deletion-light-1280.png
+- Built: ../16-activity/evidence/16.21/activity-request-deletion-light-1280.png
+
+### G-16.21-2
+- Ticket: CPT-16.21
+- Gap: The prices read "1,35 € / kg" becomes "1,41 € / kg", each with its unit, under "Les prix" "6"; the mockup draws bare amounts under "Les prix" "6, le kg".
+- Followed: The core's words (CPT-16.17): the six prices of the example data are not all by the kilogram (the limonade is by the piece), so each says its unit and the meta says the count alone.
+- Mockup: ../16-activity/assets/16.4/mockup-activity-request-bulk-light-1280.png
+- Built: ../16-activity/evidence/16.21/activity-request-bulk-light-1280.png
+
+### G-16.21-3
+- Ticket: CPT-16.21
+- Gap: "Qui" offers "Tout", "Assistant exemple", "Ce poste" and the sidebar has no card of the connected assistant, where the mockups draw "Système" and the card.
+- Followed: As G-16.4-4 and G-16.4-5 follow.
+- Mockup: ../16-activity/assets/16.21/mockup-activity-request-merge-light-1280.png
+- Built: ../16-activity/evidence/16.21/activity-request-merge-light-1280.png
