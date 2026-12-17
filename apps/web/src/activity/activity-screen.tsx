@@ -12,6 +12,7 @@ import {
   SectionHeader,
   Segmented,
   Split,
+  Tag,
   Text,
   TextSize,
   TextTone,
@@ -19,13 +20,25 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { JournalActors, ShownJournalDay, ShownRequests } from "../api/bindings.ts";
+import type {
+  JournalActors,
+  ShownJournalDay,
+  ShownRequests,
+  ShownWriteToUndo,
+} from "../api/bindings.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import {
+  BannerKeys,
+  usePendingRemovals,
+  useReadAfterARemoval,
+} from "../removal/pending-removal.tsx";
+import { Path } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useReadTheSidebarAgain } from "../shell/sidebar-read.ts";
 import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
+import { type ChangeActions, ChangeInspector } from "./change-inspector.tsx";
 import { RequestInspector } from "./request-inspector.tsx";
 import { Decision, RequestsToValidate, useDecisions } from "./requests-to-validate.tsx";
 import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
@@ -39,17 +52,32 @@ import {
   type ReadChanges,
   useActivity,
 } from "./use-activity.ts";
+import { UndoSaid, undoneWriteOrSaid } from "./undo-write.ts";
 import "./activity.css";
 
-/** What is selected on the screen, opened in the inspector: a request, by its identifier. */
+/** What the inspector shows: a request, or a change of the journal. */
+const Selected = { Request: "request", Change: "change" } as const;
+
+/**
+ * What is selected on the screen, opened in the inspector, one at a time: a request by its
+ * identifier, or a change by its write.
+ */
+type SelectedOne =
+  | { readonly kind: typeof Selected.Request; readonly id: string }
+  | { readonly kind: typeof Selected.Change; readonly write: string };
+
+/** What the lines of the journal select, and which of them is selected. */
 type Selection = {
-  readonly selectedId: string | undefined;
-  readonly onSelect: (id: string) => void;
+  readonly requestId: string | undefined;
+  readonly write: string | undefined;
+  readonly onSelectRequest: (id: string) => void;
+  readonly onSelectChange: (write: string) => void;
 };
 
 /**
- * One change: the badge of its actor, who did what to what, what changed, and the time at the
- * venue. The line of a refusal opens its request in the inspector.
+ * One change: the badge of its actor, who did what to what, what changed, "Annulé" while an undo
+ * undid it, and the time at the venue. The line of a refusal opens its request in the inspector,
+ * any other line its change.
  */
 function ChangeLine({
   change,
@@ -79,12 +107,17 @@ function ChangeLine({
       dateTime={change.happenedAt}
       isWrapped
       {...(request === null
-        ? {}
+        ? {
+            isSelected: change.write === selection.write,
+            onSelect: () => selection.onSelectChange(change.write),
+          }
         : {
-            isSelected: request === selection.selectedId,
-            onSelect: () => selection.onSelect(request),
+            isSelected: request === selection.requestId,
+            onSelect: () => selection.onSelectRequest(request),
           })}
-    />
+    >
+      {change.undoneBy === null ? null : <Tag>{t("activity.undone")}</Tag>}
+    </EventRow>
   );
 }
 
@@ -288,6 +321,37 @@ function firstChange(changes: Changes): ShownJournalChange | undefined {
   return changes.status === ChangesStatus.Listed ? changes.read.days[0]?.changes[0] : undefined;
 }
 
+/** The change of a write the journal shows, once it is listed. */
+function changeOfTheWrite(changes: Changes, write: string): ShownJournalChange | undefined {
+  if (changes.status !== ChangesStatus.Listed) {
+    return undefined;
+  }
+  for (const day of changes.read.days) {
+    const found = day.changes.find((change) => change.write === write);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * An undo answered, or the undo of an undo, until the focus has moved after it: the write whose
+ * line takes the selection and the focus (the undo, or the write back), the write it leaves, and
+ * how many reads of the journal had been answered then.
+ */
+type AfterAnUndo = {
+  readonly write: string;
+  readonly from: string;
+  readonly settledBefore: number;
+};
+
+/** The undo of a write sent from the inspector, and what the core refused of the last one. */
+type Restoring = {
+  readonly isSending: boolean;
+  readonly refused?: { readonly write: string; readonly said: string };
+};
+
 /** Gives the focus to an element, made focusable by script alone when it is not already. */
 function focusOn(element: HTMLElement): void {
   if (!element.hasAttribute("tabindex")) {
@@ -312,7 +376,15 @@ function focusOn(element: HTMLElement): void {
  * the screen; another request opened meanwhile keeps the focus. A request selected,
  * by its row or by the line of its refusal, opens its inspector at the right (CPT-16.21), which
  * answers it as its row does; once accepted, the inspector closes, and once refused, it shows
- * the request refused, its line in the journal selected.
+ * the request refused, its line in the journal selected. A change selected, by its line, opens
+ * its inspector instead (CPT-16.13), the undo that undid it for a change "Annulé": "Annuler ce
+ * changement" asks in a sheet, then undoes it behind the banner of the removals, which offers
+ * "Rétablir" and ⇧⌘Z while it shows; "Rétablir le changement" takes an undo back, through that
+ * banner while it shows the same undo. Once the core answered, the journal, the requests, the
+ * actors, the pill and the inspector are read again, the line of the undo (or of the change back)
+ * selected, and focused once read when the focus was nowhere, in the inspector, in the banner or
+ * on either line. A refusal of the core is said under the banner, or in the inspector for
+ * "Rétablir le changement" sent without one.
  */
 export function ActivityScreen(): ReactElement {
   const { t } = useTranslation();
@@ -327,7 +399,20 @@ export function ActivityScreen(): ReactElement {
   const screen = useRef<HTMLDivElement>(null);
   const requestsPart = useRef<HTMLDivElement>(null);
   const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [selected, setSelected] = useState<SelectedOne | undefined>(undefined);
+  const selectedId = selected?.kind === Selected.Request ? selected.id : undefined;
+  const selectedWrite = selected?.kind === Selected.Change ? selected.write : undefined;
+  const selectRequest = useCallback(
+    (id: string) => setSelected({ kind: Selected.Request, id }),
+    [],
+  );
+  const selectChange = useCallback(
+    (write: string) => setSelected({ kind: Selected.Change, write }),
+    [],
+  );
+  const [afterAnUndo, setAfterAnUndo] = useState<AfterAnUndo | undefined>(undefined);
+  const [restoring, setRestoring] = useState<Restoring>({ isSending: false });
+  const pending = usePendingRemovals();
   // The request selected as the last render shows it, which the focus after an answer reads.
   const selectedNow = useRef(selectedId);
   selectedNow.current = selectedId;
@@ -356,7 +441,9 @@ export function ActivityScreen(): ReactElement {
     }
     // A request accepted is told by the lines of its operation: its inspector closes.
     if (decision === Decision.Accept) {
-      setSelectedId((selected) => (selected === id ? undefined : selected));
+      setSelected((shown) =>
+        shown?.kind === Selected.Request && shown.id === id ? undefined : shown,
+      );
     }
     const listed = now.current.waiting;
     const place = listed.findIndex((request) => request.id === id);
@@ -371,6 +458,121 @@ export function ActivityScreen(): ReactElement {
   }
 
   const decisions = useDecisions(answered);
+
+  // Everything an undo changes is read again once the core answered it, from the banner too.
+  useReadAfterARemoval(() => {
+    requests.readAgain();
+    actors.readAgain();
+    readTheSidebarAgain();
+    setAnswers((count) => count + 1);
+    activity.readAgain();
+  });
+
+  /**
+   * An undo answered: the selection goes from the write it leaves to the one it names, unless
+   * another was selected meanwhile, and the journal is read again, after which the focus moves.
+   */
+  function moved(from: string, write: string): void {
+    setSelected((shown) =>
+      shown?.kind === Selected.Change && (shown.write === from || shown.write === write)
+        ? { kind: Selected.Change, write }
+        : shown,
+    );
+    setAfterAnUndo({ write, from, settledBefore: now.current.settled });
+    activity.readAgain();
+  }
+
+  /** Gives the focus to the line of a write, when the journal shows it. */
+  const focusTheLineOf = (write: string): void => {
+    const change = changeOfTheWrite(activity.changes, write);
+    const line = change === undefined ? null : document.getElementById(changeIdOf(change.id));
+    if (line !== null) {
+      focusOn(line);
+    }
+  };
+
+  const changeActions: ChangeActions = {
+    undo: (read: ShownWriteToUndo) => {
+      const write = read.write;
+      let undo: string | undefined;
+      pending.removeLater({
+        id: write,
+        message: read.undoneShown,
+        page: Path.Activity,
+        action: t("activity.change.bannerAction"),
+        icon: HistoryIcon,
+        keys: BannerKeys.Redo,
+        send: async () => {
+          const undone = await undoneWriteOrSaid(t, write, UndoSaid.NotUndone);
+          if ("said" in undone) {
+            return undone.said;
+          }
+          undo = undone.write;
+          moved(write, undone.write);
+          return undefined;
+        },
+        undo: async () => {
+          if (undo === undefined) {
+            return undefined;
+          }
+          const back = await undoneWriteOrSaid(t, undo, UndoSaid.NotRestored);
+          if ("said" in back) {
+            return back.said;
+          }
+          moved(undo, write);
+          return undefined;
+        },
+        focusWhenBack: () => focusTheLineOf(write),
+      });
+    },
+    restore: (read: ShownWriteToUndo) => {
+      const back = read.undoes;
+      // The banner of this very undo takes it back, and closes.
+      if (back === null || pending.act(back)) {
+        return;
+      }
+      setRestoring({ isSending: true });
+      void undoneWriteOrSaid(t, read.write, UndoSaid.NotRestored).then((answer) => {
+        if ("said" in answer) {
+          setRestoring({ isSending: false, refused: { write: read.write, said: answer.said } });
+        } else {
+          setRestoring({ isSending: false });
+          moved(read.write, back);
+        }
+        requests.readAgain();
+        actors.readAgain();
+        readTheSidebarAgain();
+        setAnswers((count) => count + 1);
+      });
+    },
+    isSending: restoring.isSending,
+    refusalOf: (write) => (restoring.refused?.write === write ? restoring.refused.said : undefined),
+  };
+
+  // Once the journal is read again after an undo, the focus goes to the line of the write it
+  // names, unless the person took it elsewhere than the inspector, the banner or either line.
+  const isReadAfterAnUndo =
+    afterAnUndo !== undefined && activity.settled > afterAnUndo.settledBefore;
+  useEffect(() => {
+    if (afterAnUndo === undefined || !isReadAfterAnUndo) {
+      return;
+    }
+    setAfterAnUndo(undefined);
+    const lineOf = (write: string): HTMLElement | null => {
+      const change = changeOfTheWrite(activity.changes, write);
+      return change === undefined ? null : document.getElementById(changeIdOf(change.id));
+    };
+    const focused = document.activeElement;
+    const isFocusLeft =
+      focused === null ||
+      focused === document.body ||
+      focused.closest(".ui-inspector, .pending-removal") !== null ||
+      [afterAnUndo.write, afterAnUndo.from].some((write) => lineOf(write)?.contains(focused));
+    const line = lineOf(afterAnUndo.write);
+    if (isFocusLeft && line !== null) {
+      focusOn(line);
+    }
+  }, [afterAnUndo, isReadAfterAnUndo, activity.changes, changeIdOf]);
 
   // Once the journal is read again and the requests no longer hold the one decided, or could not
   // be read again, the focus moves, unless the person took it elsewhere: to the line of the
@@ -421,7 +623,17 @@ export function ActivityScreen(): ReactElement {
     }
   }, [afterADecision, isJournalRead, areRequestsRead, activity.changes, changeIdOf, requestIdOf]);
 
-  const selection: Selection = { selectedId, onSelect: setSelectedId };
+  const selection: Selection = {
+    requestId: selectedId,
+    write: selectedWrite,
+    onSelectRequest: selectRequest,
+    onSelectChange: selectChange,
+  };
+  // The write the inspector of a change reads: the undo that undid it, for a change "Annulé".
+  const writeRead =
+    selectedWrite === undefined
+      ? undefined
+      : (changeOfTheWrite(activity.changes, selectedWrite)?.undoneBy ?? selectedWrite);
   const screenShown = (
     <div ref={screen} className="activity">
       {requests.listed === undefined && requests.hasFailed ? (
@@ -434,7 +646,7 @@ export function ActivityScreen(): ReactElement {
             elementIdOf={requestIdOf}
             decisions={decisions}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectRequest}
           />
         </div>
       )}
@@ -486,6 +698,9 @@ export function ActivityScreen(): ReactElement {
           <Content>{screenShown}</Content>
           {selectedId === undefined ? null : (
             <RequestInspector id={selectedId} readAgain={answers} decisions={decisions} />
+          )}
+          {writeRead === undefined ? null : (
+            <ChangeInspector write={writeRead} readAgain={answers} actions={changeActions} />
           )}
         </Split>
       )}
