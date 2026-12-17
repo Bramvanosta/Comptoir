@@ -8,7 +8,7 @@ import type {
   SoldProduct,
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
-import { answerCommand } from "../testing/command-answers.ts";
+import { answerCommand, answerCommandOnceReleased } from "../testing/command-answers.ts";
 import { COUNTING_EVERY_PART, COUNTING_NO_LABOUR } from "../testing/counted-parts.ts";
 import { fullCostOfTheTartWithoutAKwhPrice, written } from "../testing/full-costs-of-the-mockup.ts";
 import {
@@ -245,6 +245,49 @@ test("CPT-14.7 AC2: Lui donner un prix on Événement, 7,50 € and the box show
   await expect(event.locator(".ui-channel-price")).toHaveText(written("Prix de vente TTC7,50 €"));
   await expect(marginOf(event).locator(".ui-channel-rate-value")).toHaveText(written("41,0 %"));
   await expect(subtitle(page)).toContainText("vendue sur 4 canaux");
+});
+
+test("CPT-14.7 AC2: Vendre sur Événement pressed before the core answered the choices of the sale waits for them, busy, then sells what the sheet holds", async ({
+  page,
+}) => {
+  await openTheTart(page, "give-a-price-before-the-choices");
+  answerCommand(page, {
+    command: "listVatRateChoices",
+    arguments: [EVENT_ID, TART],
+    answer: VAT_ON_EVENT,
+  });
+  const packaging = answerCommandOnceReleased(page, {
+    command: "listPackagingChoices",
+    arguments: [EVENT_ID, TART],
+    answer: PACKAGING_ON_EVENT,
+  });
+  const unpacked: SaleCreation = { product: TART, price: "7,50 €", vatRate: "", packaging: [] };
+  answerTheMargin(page, EVENT_ID, unpacked, EVENT_AT_7_50);
+  const sales = answerCommand(page, {
+    command: "sellProduct",
+    arguments: [EVENT_ID, unpacked],
+    answer: saleOn(SOLD_ON_EVENT, EVENT_ID),
+  });
+
+  await card(page, "Événement").getByRole("button", { name: "Lui donner un prix" }).click();
+  const form = sheet(page, "Événement");
+  await form.getByRole("textbox", { name: "Prix de vente TTC" }).fill("7,50 €");
+  await expect.poll(() => packaging.received.length).toBe(1);
+  await form.getByRole("button", { name: "Vendre sur Événement" }).click();
+
+  await expect(form.getByRole("button", { name: "Enregistrement" })).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  expect(sales).toHaveLength(0);
+  answerTheChannels(page, SOLD_ON_EVENT);
+  packaging.release();
+
+  await expect(form).toBeHidden();
+  expect(sales).toHaveLength(1);
+  await expect(card(page, "Événement").locator(".ui-channel-price")).toHaveText(
+    written("Prix de vente TTC7,50 €"),
+  );
 });
 
 test("CPT-14.7 AC3: Commande changed to 6,60 € gives the margin and the rate the core answers, the rate in green at 35,7 %", async ({
