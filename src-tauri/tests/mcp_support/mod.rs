@@ -22,6 +22,7 @@ use rmcp::transport::TokioChildProcess;
 use serde_json::Value;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::SqliteConnectOptions;
+use sqlx::{ConnectOptions, Connection};
 use tokio::io::AsyncReadExt;
 use tokio::process::{ChildStderr, Command};
 
@@ -188,25 +189,22 @@ pub async fn data_at_an_older_schema(folder: &Path) {
 /// Records a migration this version does not know in the database of `folder`, as a newer version
 /// of the application does when it migrates it.
 pub async fn migrate_as_a_newer_version(folder: &Path) {
-    let pool = sqlx::SqlitePool::connect_with(
-        sqlx::sqlite::SqliteConnectOptions::new().filename(folder.join(DATABASE_FILE)),
-    )
-    .await
-    .expect("the database opens");
+    // One connection, closed alone, writes the journal back and removes it, as `Database::close`
+    // does; the connections of a pool closing together could leave it beside the file.
+    let mut connection = SqliteConnectOptions::new()
+        .filename(folder.join(DATABASE_FILE))
+        .connect()
+        .await
+        .expect("the database opens");
     sqlx::query(
         "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) \
          VALUES (?, 'an example of a newer migration', 1, x'00', 0)",
     )
     .bind(NEWER_SCHEMA)
-    .execute(&pool)
+    .execute(&mut connection)
     .await
     .expect("the newer migration is recorded");
-    // The journal written back before the close, as `Database::close` does.
-    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
-        .execute(&pool)
-        .await
-        .expect("the journal written back");
-    pool.close().await;
+    connection.close().await.expect("the database closes");
 }
 
 /// The configuration of a client that declares `name`.
