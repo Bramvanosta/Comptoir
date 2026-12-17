@@ -263,8 +263,11 @@ export const commands = {
 	 *  else why, what its undo brings back and the recipes it changes. Nothing is kept.
 	 */
 	readWriteToUndo: (write: string, options?: InvokeOptions) => typedError<ShownWriteToUndo, ErrorDto>(__TAURI_INVOKE("read_write_to_undo", { write }, options)),
-	/**  Undoes a write of the journal, in one unit, journaled as its undo. */
-	undoWrite: (write: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_write", { write }, options)),
+	/**
+	 *  Undoes a write of the journal, in one unit, journaled as its undo, and gives the write of
+	 *  that undo.
+	 */
+	undoWrite: (write: string, options?: InvokeOptions) => typedError<WriteUndone, ErrorDto>(__TAURI_INVOKE("undo_write", { write }, options)),
 	/**
 	 *  The requests of the states asked, the waiting ones when none is, the waiting ones
 	 *  the earliest asked first, then the decided ones the latest decided first, each as its line
@@ -3483,9 +3486,11 @@ export type ShownNameWithoutAnAppliance = {
 /**
  *  An object of a write, as the inspector shows it: which sentences of the catalog name its kind
  *  and what was done to it, the names they say, as the journal says them, and each value the write
- *  changed, before and after it.
+ *  changed, before and after it; the icon of the article or the recipe a component is made of, as
+ *  the catalogue keys it, `null` for any other object or one gone.
  */
 export type ShownObjectOfAWrite = {
+	icon: string | null,
 	said: JournalSaid,
 	action: JournalAction,
 	namesShown: JournalNamesShown,
@@ -3967,11 +3972,16 @@ daysOld: number }) & { reason?: never } |
 ({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
- *  A value of an object, written, before and after the write: `prix`, `9,40 €`, `9,70 €`; `null`
- *  on the side where it has none (an object created has nothing before).
+ *  A value of an object, written, before and after the write: `Prix`, `9,40 €`, `9,70 €`; `null`
+ *  on the side where it has none (an object created has nothing before). Its row in the inspector
+ *  (CPT-16.13): a component titled by what it is (`Crème citron`), the value under it in lower
+ *  case (`quantité`); a price or an offer titled by the value (`Prix`), its supplier under it
+ *  (`Laiterie exemple`); any other object titled by the value alone.
  */
 export type ShownValueOfAWrite = {
 	label: string,
+	title: string,
+	detail: string | null,
 	before: string | null,
 	after: string | null,
 };
@@ -4055,10 +4065,21 @@ export type ShownWorkshopHourlyCost = {
  *  de coût.`, `null` when it does not undo), and the recipes it changes, counted (`6 recettes`):
  *  for a write of purchase prices or of a preferred offer, those whose cost per unit changes, each
  *  with it now and after the undo; for any other, those its objects reach, named without a figure.
- *  Nothing is kept.
+ *  Its header (CPT-16.13): the icon of the recipe or the article it is about as the catalogue keys
+ *  it, `null` for any other object or one gone, its title, the object the line of the journal
+ *  names (`Beurre doux 82 %`), and its subtitle, what was done, by whom and when (`Ajouté par
+ *  Assistant exemple aujourd'hui à 14:12`, `Annulé par ce poste aujourd'hui à 14:31`); the write
+ *  it undoes, when it is an undo, whose own undo brings that write back ("Rétablir le
+ *  changement"); and what the banner says once it is undone (`Changement de Assistant exemple
+ *  annulé`). Nothing is kept.
  */
 export type ShownWriteToUndo = {
 	write: string,
+	undoes: string | null,
+	icon: string | null,
+	title: string,
+	subtitle: string,
+	undoneShown: string,
 	objects: ShownObjectOfAWrite[],
 	notUndone: WriteNotUndoneShown | null,
 	said: string | null,
@@ -4517,6 +4538,14 @@ export type WriteNotUndone = {
 export type WriteNotUndoneShown = {
 	reason: UndoReason,
 	said: string,
+};
+
+/**
+ *  A write undone (CPT-16.13): the write of its undo, as the line of the journal names it, whose
+ *  own undo brings the write back ("Rétablir").
+ */
+export type WriteUndone = {
+	write: string,
 };
 
 /* Tauri Specta runtime */

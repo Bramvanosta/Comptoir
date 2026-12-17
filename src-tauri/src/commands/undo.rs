@@ -14,7 +14,9 @@ use comptoir_journal::{
     ListChangesPorts, ListedChange, ListedEntry, UndoOutcome, WriteId, WriteReading,
     read_listed_write, read_undone_writes,
 };
-use comptoir_kernel::{Refusal, UnitPrice, said_day_beside, shown_amount, shown_count};
+use comptoir_kernel::{
+    Refusal, StationTime, TimeAtTheStation, UnitPrice, said_day_beside, shown_amount, shown_count,
+};
 use comptoir_profitability::{
     ApplianceReading, CostsAtAnotherPrice, OfferAtAnotherPrice, PricesToChange,
     SideOfThePricesGiven,
@@ -32,12 +34,14 @@ use comptoir_sqlite::SqliteWriteUnit;
 use uuid::Uuid;
 
 use super::full_costs::costs_at_another_price;
-use super::journal::action_of;
+use super::journal::{action_of, actor_of};
+use super::recipe_draft::with_its_first_letter;
 use super::journal_said::{named_in_a_sentence, names_shown, said_of, values_shown};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use crate::contract::{
-    CountedParts, ErrorDto, RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite,
-    ShownWriteToUndo, UndoReason, WriteNotUndone, WriteNotUndoneShown, sentence_of,
+    CountedParts, ErrorDto, JournalActor, JournalNamesShown, JournalSaid, RecipeOfAnUndo,
+    ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, UndoReason, WriteNotUndone,
+    WriteNotUndoneShown, WriteUndone, sentence_of,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -241,22 +245,266 @@ where
     Ok(format!("{named} a chang\u{E9} depuis, {when}. {then}"))
 }
 
-/// An object of the write as the inspector shows it, its values written as the detail writes them.
-fn object_shown(listed: &ListedEntry) -> ShownObjectOfAWrite {
+/// An object of the write as the inspector shows it, its values written as the detail writes them,
+/// each with its row (`row_of`), and the icon of what a component is made of.
+fn object_shown(listed: &ListedEntry, icon: Option<String>) -> ShownObjectOfAWrite {
     let entry = &listed.entry;
     let kind = entry.object_kind();
+    let names = names_shown(kind, &listed.object_names);
+    let said = said_of(kind);
     ShownObjectOfAWrite {
-        said: said_of(kind),
+        icon,
+        said,
         action: action_of(entry.action()),
-        names_shown: names_shown(kind, &listed.object_names),
         values: values_shown(kind, entry.action(), entry.fields(), &listed.object_names)
             .into_iter()
-            .map(|(label, before, after)| ShownValueOfAWrite {
-                label,
-                before,
-                after,
-            })
+            .map(|(label, before, after)| row_of(said, &names, label, before, after))
             .collect(),
+        names_shown: names,
+    }
+}
+
+/// A value of an object with its row in the inspector: a component titled by what it is, the value
+/// under it in lower case; a price or an offer titled by the value, its supplier under it; any
+/// other object titled by the value alone.
+fn row_of(
+    said: JournalSaid,
+    names: &JournalNamesShown,
+    label: String,
+    before: Option<String>,
+    after: Option<String>,
+) -> ShownValueOfAWrite {
+    let (title, detail) = match said {
+        JournalSaid::Component => (
+            names.component.clone(),
+            Some(with_its_first_letter(&label, char::to_lowercase)),
+        ),
+        JournalSaid::PurchasePrice | JournalSaid::Offer => {
+            (label.clone(), Some(names.supplier.clone()))
+        }
+        _ => (label.clone(), None),
+    };
+    ShownValueOfAWrite {
+        label,
+        title,
+        detail,
+        before,
+        after,
+    }
+}
+
+/// The name of the object the line of the journal names, bold after its sentence, which titles
+/// the inspector: an article, a supplier, a recipe, a category, the venue, a fixed charge, an
+/// appliance or a channel by its own name; an offer, a variant and a price by their article; a
+/// component and a step by their recipe; an amount by its charge; a dated value of a setting by
+/// its day; a sale and its packaging by their channel; none for an object of no kind known.
+fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
+    match said {
+        JournalSaid::Offer | JournalSaid::Variant | JournalSaid::PurchasePrice => {
+            names.article.clone()
+        }
+        JournalSaid::Component | JournalSaid::Step => names.recipe.clone(),
+        JournalSaid::FixedChargeAmount => names.charge.clone(),
+        JournalSaid::Sale | JournalSaid::SalePackaging => names.channel.clone(),
+        JournalSaid::Other => String::new(),
+        _ => names.name.clone(),
+    }
+}
+
+/// What a write did, as the subtitle of the inspector says it before who did it, its verb that of
+/// the line of the journal, agreeing with the object the title names: `Ajouté` (a price of an
+/// article), `Modifiée` (a component of a recipe), `Créée` (a recipe); `Annulé` for an undo,
+/// whatever it undid, as the change it undid.
+fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'static str {
+    if is_an_undo {
+        return "Annul\u{E9}";
+    }
+    let feminine = matches!(
+        said,
+        JournalSaid::Recipe
+            | JournalSaid::Component
+            | JournalSaid::Step
+            | JournalSaid::Category
+            | JournalSaid::FixedCharge
+            | JournalSaid::FixedChargeAmount
+            | JournalSaid::ProductionHours
+            | JournalSaid::Request
+    );
+    let plural = said == JournalSaid::ProductionHours;
+    let its_own = matches!(
+        said,
+        JournalSaid::Article
+            | JournalSaid::Supplier
+            | JournalSaid::Recipe
+            | JournalSaid::Category
+            | JournalSaid::Venue
+            | JournalSaid::FixedCharge
+            | JournalSaid::Appliance
+            | JournalSaid::Channel
+            | JournalSaid::Request
+            | JournalSaid::Other
+    );
+    let dated = matches!(
+        said,
+        JournalSaid::TargetHourlyRate | JournalSaid::ProductionHours | JournalSaid::KwhPrice
+    );
+    let corrected =
+        dated || matches!(said, JournalSaid::PurchasePrice | JournalSaid::FixedChargeAmount);
+    let taken_off = dated
+        || matches!(
+            said,
+            JournalSaid::Component
+                | JournalSaid::FixedChargeAmount
+                | JournalSaid::Sale
+                | JournalSaid::SalePackaging
+        );
+    let [masculine, feminine_one, feminine_plural] = match action {
+        ChangeAction::Created if said == JournalSaid::Sale => {
+            ["Mis en vente", "Mise en vente", "Mises en vente"]
+        }
+        ChangeAction::Created if its_own => {
+            ["Cr\u{E9}\u{E9}", "Cr\u{E9}\u{E9}e", "Cr\u{E9}\u{E9}es"]
+        }
+        ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e", "Fix\u{E9}es"],
+        ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e", "Ajout\u{E9}es"],
+        ChangeAction::Changed if corrected => {
+            ["Corrig\u{E9}", "Corrig\u{E9}e", "Corrig\u{E9}es"]
+        }
+        ChangeAction::Changed => ["Modifi\u{E9}", "Modifi\u{E9}e", "Modifi\u{E9}es"],
+        ChangeAction::Deleted if taken_off => ["Retir\u{E9}", "Retir\u{E9}e", "Retir\u{E9}es"],
+        ChangeAction::Deleted => ["Supprim\u{E9}", "Supprim\u{E9}e", "Supprim\u{E9}es"],
+    };
+    match (feminine, plural) {
+        (true, true) => feminine_plural,
+        (true, false) => feminine_one,
+        (false, _) => masculine,
+    }
+}
+
+/// An actor in the middle of a sentence: a person in lower case, `ce poste`; an assistant and the
+/// system keep their names.
+fn actor_in_a_sentence(actor: &JournalActor) -> String {
+    match actor {
+        JournalActor::Person { name_shown, .. } => {
+            with_its_first_letter(name_shown, char::to_lowercase)
+        }
+        JournalActor::Assistant { name_shown, .. } | JournalActor::System { name_shown, .. } => {
+            name_shown.clone()
+        }
+    }
+}
+
+/// When a write was done at the station, as the subtitle of the inspector says it: `aujourd'hui à
+/// 14:12`, `hier à 09:05`, `le 28 nov. à 16:40`.
+fn when_said(station_time: &dyn StationTime, at: &TimeAtTheStation) -> String {
+    let today = station_time.today();
+    let time = at.time.format("%H:%M");
+    if at.day == today {
+        format!("aujourd'hui \u{E0} {time}")
+    } else if at.day == today.previous() {
+        format!("hier \u{E0} {time}")
+    } else {
+        format!("le {} \u{E0} {time}", said_day_beside(&at.day, &today))
+    }
+}
+
+/// The identifier of the object of a kind an entry is named by, the first one at `nth` 0.
+fn named_id(listed: &ListedEntry, kind: &str, nth: usize) -> Option<Uuid> {
+    listed
+        .object_names
+        .iter()
+        .filter(|named| named.kind == kind)
+        .nth(nth)
+        .and_then(|named| Uuid::parse_str(&named.id).ok())
+}
+
+/// The icon of a recipe, while it is there.
+async fn recipe_icon<R, E>(recipes: &R, id: Uuid) -> Result<Option<String>, ErrorDto>
+where
+    R: RecipeReading<Error = E>,
+    E: Display,
+{
+    let found = recipes
+        .find_recipe(id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(found.map(|recipe| recipe.icon().name().to_string()))
+}
+
+/// The icon of an article, while it is there.
+async fn article_icon<P, E>(articles: &P, id: Uuid) -> Result<Option<String>, ErrorDto>
+where
+    P: ArticleReading<Error = E>,
+    E: Display,
+{
+    let found = articles
+        .find_article(id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(found.map(|article| article.icon().as_str().to_string()))
+}
+
+/// The icon of the object the title of a write names: the article of an article, an offer, a
+/// variant or a price, the recipe of a recipe, a component or a step, while it is there; none for
+/// any other.
+async fn icon_of_the_title<P, R, E>(
+    articles: &P,
+    recipes: &R,
+    listed: &ListedEntry,
+) -> Result<Option<String>, ErrorDto>
+where
+    P: ArticleReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    E: Display,
+{
+    let own = Uuid::parse_str(listed.entry.object_id()).ok();
+    let article = match said_of(listed.entry.object_kind()) {
+        JournalSaid::Article => own,
+        JournalSaid::Offer | JournalSaid::Variant | JournalSaid::PurchasePrice => {
+            named_id(listed, ARTICLE_OBJECT_KIND, 0)
+        }
+        JournalSaid::Recipe => {
+            return match own {
+                Some(id) => recipe_icon(recipes, id).await,
+                None => Ok(None),
+            };
+        }
+        JournalSaid::Component | JournalSaid::Step => {
+            return match named_id(listed, RECIPE_OBJECT_KIND, 0) {
+                Some(id) => recipe_icon(recipes, id).await,
+                None => Ok(None),
+            };
+        }
+        _ => None,
+    };
+    match article {
+        Some(id) => article_icon(articles, id).await,
+        None => Ok(None),
+    }
+}
+
+/// The icon of what a component is made of, its article or the recipe it nests, while it is there;
+/// none for any other object.
+async fn icon_of_a_component<P, R, E>(
+    articles: &P,
+    recipes: &R,
+    listed: &ListedEntry,
+) -> Result<Option<String>, ErrorDto>
+where
+    P: ArticleReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    E: Display,
+{
+    if listed.entry.object_kind() != COMPONENT_OBJECT_KIND {
+        return Ok(None);
+    }
+    if let Some(article) = named_id(listed, ARTICLE_OBJECT_KIND, 0) {
+        return article_icon(articles, article).await;
+    }
+    // The recipe that holds the component is named first, the one it nests after it.
+    match named_id(listed, RECIPE_OBJECT_KIND, 1) {
+        Some(nested) => recipe_icon(recipes, nested).await,
+        None => Ok(None),
     }
 }
 
@@ -462,6 +710,8 @@ fn price_said(
     .unwrap_or_else(|| format!("Le prix de {article} revient{becomes}."));
     let value = ShownValueOfAWrite {
         label: "Prix".to_string(),
+        title: "Prix".to_string(),
+        detail: None,
         before: after.map(|price| shown_amount(price.amount())),
         after: now.map(|price| shown_amount(price.amount())),
     };
@@ -543,8 +793,12 @@ where
             Some(WriteNotUndoneShown { reason, said })
         }
     };
-    let mut objects: Vec<ShownObjectOfAWrite> = listed.entries.iter().map(object_shown).collect();
     let costs = &ports.costs.costs;
+    let mut objects: Vec<ShownObjectOfAWrite> = Vec::with_capacity(listed.entries.len());
+    for entry in &listed.entries {
+        let icon = icon_of_a_component(costs.purchasing, costs.recipes, entry).await?;
+        objects.push(object_shown(entry, icon));
+    }
     let today = costs.station_time.today();
     let written: Vec<ChangeEntry> = listed
         .entries
@@ -585,9 +839,10 @@ where
             && let [entry] = written.as_slice()
             && entry.object_kind() == PURCHASE_PRICE_OBJECT_KIND
         {
-            let (sentence, value) = price_said(entry, offer, &today);
+            let (sentence, mut value) = price_said(entry, offer, &today);
             said = Some(sentence);
             if let Some(object) = objects.first_mut() {
+                value.detail = Some(object.names_shown.supplier.clone());
                 object.values = vec![value];
             }
         }
@@ -635,8 +890,24 @@ where
         Some(count) => format!("{said} {count}"),
         None => said,
     };
+    let journal = &ports.journal;
+    let actor = actor_of(&listed.actor, journal.station, &journal.assistant_names);
+    let undoes = listed.entry.undoes();
+    let lead_said = said_of(lead.entry.object_kind());
+    let names = names_shown(lead.entry.object_kind(), &lead.object_names);
+    let subtitle = format!(
+        "{} par {} {}",
+        done_said(lead_said, lead.entry.action(), undoes.is_some()),
+        actor_in_a_sentence(&actor),
+        when_said(journal.station_time, &listed.at_the_station)
+    );
     Ok(ShownWriteToUndo {
         write: write.to_string(),
+        undoes: undoes.map(|undone| undone.to_string()),
+        icon: icon_of_the_title(costs.purchasing, costs.recipes, lead).await?,
+        title: object_named(lead_said, &names),
+        subtitle,
+        undone_shown: format!("Changement de {} annul\u{E9}", actor_in_a_sentence(&actor)),
         objects,
         said: not_undone.is_none().then_some(said),
         not_undone,
@@ -646,14 +917,15 @@ where
 }
 
 /// Undoes a write from the change journal, whatever the contexts of its entries, in one unit
-/// journaled as the undo of that write with the actor given (`undo_write`, CPT-16.18). A refusal
-/// is `write_not_undone`, with its reason and the sentence the journal gives it.
+/// journaled as the undo of that write with the actor given (`undo_write`, CPT-16.18), and gives
+/// the write of that undo, whose own undo brings the write back (CPT-16.13). A refusal is
+/// `write_not_undone`, with its reason and the sentence the journal gives it.
 pub async fn undo_write_inner<J>(
     journal: &JournalPorts<'_, J>,
     unit: &SqliteWriteUnit,
     actor: &Actor,
     write: Uuid,
-) -> Result<(), ErrorDto>
+) -> Result<WriteUndone, ErrorDto>
 where
     J: ChangeJournalReading + WriteReading<Error = <J as ChangeJournalReading>::Error>,
     <J as ChangeJournalReading>::Error: Display,
@@ -668,10 +940,18 @@ where
     )
     .await
     .map_err(ErrorDto::database)?;
-    match undone {
-        Ok(()) => Ok(()),
-        Err(refusal) => Err(write_not_undone(journal, write, &refusal).await),
+    if let Err(refusal) = undone {
+        return Err(write_not_undone(journal, write, &refusal).await);
     }
+    let undos = read_undone_writes(journal.journal, &[write])
+        .await
+        .map_err(ErrorDto::database)?;
+    let undo = undos
+        .undone_by(write)
+        .ok_or_else(|| ErrorDto::database("the undo of a write is not in the journal"))?;
+    Ok(WriteUndone {
+        write: undo.to_string(),
+    })
 }
 
 /// The Tauri commands of the undo of a write, on the journal and the contexts of the application,
@@ -684,7 +964,7 @@ pub mod tauri_commands {
 
     use super::UndoReadPorts;
     use crate::commands::sidebar::ShownOn;
-    use crate::contract::{ErrorDto, ShownWriteToUndo};
+    use crate::contract::{ErrorDto, ShownWriteToUndo, WriteUndone};
     use crate::export::folder_of_the_data;
     use crate::journal::Journal;
     use crate::profitability::{CostsPorts, FullCostsPorts};
@@ -718,14 +998,15 @@ pub mod tauri_commands {
         super::read_write_to_undo_inner(&ports, write).await
     }
 
-    /// Undoes a write of the journal, in one unit, journaled as its undo.
+    /// Undoes a write of the journal, in one unit, journaled as its undo, and gives the write of
+    /// that undo.
     #[tauri::command]
     #[specta::specta]
     pub async fn undo_write(
         journal: State<'_, Journal>,
         purchasing: State<'_, Purchasing>,
         write: Uuid,
-    ) -> Result<(), ErrorDto> {
+    ) -> Result<WriteUndone, ErrorDto> {
         let journal = journal.ports().await?;
         let purchasing = purchasing.ports().await;
         super::undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await

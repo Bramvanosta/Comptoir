@@ -2767,7 +2767,8 @@ async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as
     let again = invoke(address, "undo_write", &json!({ "write": write })).await;
 
     assert_eq!(undone.status, 200, "{}", undone.body);
-    assert_eq!(undone.json(), Value::Null);
+    // The write of the undo, which the journal names now.
+    assert!(undone.json()["write"].is_string(), "{}", undone.body);
     let refused =
         undo_write_inner(&ports.journal, purchasing.unit, purchasing.actor, write_id).await;
     assert_eq!(again.status, 422);

@@ -185,6 +185,7 @@ pub use suppliers::{
 };
 pub use undo::{
     RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WriteNotUndoneShown,
+    WriteUndone,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
 pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};
