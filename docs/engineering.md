@@ -1210,8 +1210,10 @@ its first use; `mise.toml` names the same version beside Node's. Edition 2024; t
 declares no lints of its own, as Ranch's: clippy's default set, every warning an error. Shared
 versions are pinned exactly in `[workspace.dependencies]`. `pnpm check` ends with
 `pnpm check:rust` (`scripts/check-rust.sh`: `cargo fmt --check`, then `cargo clippy --workspace
---all-targets --locked --no-default-features -- -D warnings`, then `cargo test --workspace
---locked --no-default-features`, stopping at the first that fails), whose output
+--all-targets --locked --no-default-features -- -D warnings`, then a binary built without
+Tauri on its own, with the features it builds with, `comptoir-journeys` with
+`journeys` and `comptoir-mcp` with none, then `cargo test --workspace --locked
+--no-default-features`, stopping at the first that fails), whose output
 `scripts/quiet.sh` reduces to the file, the line and the message (the difference of rustfmt, the
 message and the place of a compiler diagnostic without its excerpt, the test, the place and the
 message of a panic), each path from the root, dropping cargo's progress and summaries.
@@ -2219,7 +2221,12 @@ the module of its context, its refusal as `answers::refused`); a tool added
 regenerates `tests/snapshots/mcp_tools.json`, which holds the instructions and the tools, with
 `COMPTOIR_UPDATE_SNAPSHOTS=1`, and updates `docs/mcp-tools.md`. Code the tests of the app crate
 alone use sits behind its feature `test-support`, turned on by the crate's dev-dependency on
-itself. A test starts the binary through `binary_on`, which sets `COMPTOIR_DATA_FOLDER`, `HOME`
+itself. That dev-dependency also turns on `example-data` in every build that holds a test, so
+`--all-targets` and `cargo test` never show a binary reaching code behind one of its features:
+`scripts/check-rust.sh` lints `comptoir-mcp` alone, with no feature, and code the binary reaches
+in a development build alone (`#[cfg(debug_assertions)]`, as `COMPTOIR_MCP_DAY` reaching
+`ShellTime`) is gated on `debug_assertions` too, never on a feature the release leaves off. A test
+starts the binary through `binary_on`, which sets `COMPTOIR_DATA_FOLDER`, `HOME`
 and `XDG_DATA_HOME` to a temp folder and refuses a build without debug assertions; every await
 of the MCP tests is bounded, and "not ended yet" is a `timeout` that runs out, never a single
 `is_finished()`.

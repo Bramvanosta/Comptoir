@@ -4,12 +4,15 @@
 
 mod clock;
 mod ids;
-#[cfg(any(feature = "journeys", feature = "example-data"))]
+// The time of the tools that never ship: the journeys' shell, the loader of the example data, and
+// `comptoir-mcp` in a development build alone (`COMPTOIR_MCP_DAY`), whatever its features; never
+// in a release build of the product.
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
 mod shell_time;
 mod venue_time;
 
 pub use clock::SystemClock;
 pub use ids::UuidV7Generator;
-#[cfg(any(feature = "journeys", feature = "example-data"))]
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
 pub use shell_time::{DayWithoutNoon, ShellTime};
 pub use venue_time::{VenueTime, system_time_zone};
