@@ -472,9 +472,9 @@ fn cpt_16_20_ac5_the_bindings_carry_the_deletion_of_a_channel_and_of_an_applianc
         "{ kind: \"appliance_in_use\"; message: string; data: RecipesUsingTheAppliance }",
         "{ kind: \"unknown_channel\"; message: string; data: RefusedField }",
         "{ kind: \"unknown_appliance\"; message: string; data: RefusedField }",
-        "export type ProductsSold = {\n\tproducts: NamedProduct[],\n\tproductsShown: string,\n};",
+        "export type ProductsSold = {\n\tproducts: NamedProduct[],\n\tproductsShown: string,\n\tsaid: string,\n};",
         "export type NamedProduct = {\n\tkind: ProductKind,\n\tid: string,\n\tname: string,\n};",
-        "export type RecipesUsingTheAppliance = {\n\trecipes: Named[],\n\trecipesShown: string,\n};",
+        "export type RecipesUsingTheAppliance = {\n\trecipes: Named[],\n\trecipesShown: string,\n\tsaid: string,\n};",
         "\"channel\" | ",
         "\"appliance\";",
     ] {

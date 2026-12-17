@@ -2318,12 +2318,14 @@ export type ProductVatRateChange = {
 
 /**
  *  The products a channel sells, as the refusal to delete it names them (CPT-16.20): each once, in
- *  the order of their names, by its kind, its identifier and its name, and their names joined as
- *  French writes a list (`« Flan vanille » et « Limonade 33 cl »`), which a page says.
+ *  the order of their names, by its kind, its identifier and its name, their names joined as
+ *  French writes a list (`« Flan vanille » et « Limonade 33 cl »`), and what the sheet of the
+ *  refusal says of them (CPT-16.22): `Ces 5 produits y sont vendus. Retire-les du canal d'abord.`
  */
 export type ProductsSold = {
 	products: NamedProduct[],
 	productsShown: string,
+	said: string,
 };
 
 /**
@@ -2800,11 +2802,13 @@ export type RecipesInTheSidebar = {
  *  The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
  *  each once, in the order of their names, by its identifier and its name as it is written, and
  *  their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
- *  says.
+ *  says, and what the sheet of the refusal says of them (CPT-16.22): `Les étapes de ces 5 recettes
+ *  l'utilisent. Retire-le de leurs étapes d'abord.`
  */
 export type RecipesUsingTheAppliance = {
 	recipes: Named[],
 	recipesShown: string,
+	said: string,
 };
 
 /**  The field a refusal of a rule is on, which the screen shows it beside. */
