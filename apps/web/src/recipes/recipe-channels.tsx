@@ -33,6 +33,7 @@ import {
   type RefObject,
   type SubmitEvent,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -321,6 +322,8 @@ function SaleForm({
   const [first, setFirst] = useState<Typed | undefined>(undefined);
   const [refused, setRefused] = useState<Refused>({});
   const [isSending, setIsSending] = useState(false);
+  // "Vendre" pressed before the choices of the sale are read: sent once they are.
+  const [isPressedEarly, setIsPressedEarly] = useState(false);
   const { vatChoices, packagingChoices } = useChoicesOfTheSale(
     channel.channelId,
     product,
@@ -376,11 +379,8 @@ function SaleForm({
     return undefined;
   }
 
-  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (isSending || first === undefined) {
-      return;
-    }
+  /** Sends what the sheet holds, once its choices are read. */
+  async function send(): Promise<void> {
     if (sale !== null && typed.price.trim() === "") {
       onTakenOff(sale);
       return;
@@ -406,6 +406,29 @@ function SaleForm({
       return;
     }
     say(refusalOf(t, failed));
+  }
+
+  // A press before the choices are read is kept and sent once they are, never dropped.
+  const sendOnceRead = useEffectEvent(() => {
+    setIsPressedEarly(false);
+    void send();
+  });
+  useEffect(() => {
+    if (isPressedEarly && first !== undefined) {
+      sendOnceRead();
+    }
+  }, [isPressedEarly, first]);
+
+  function submit(event: SubmitEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (isSending || isPressedEarly) {
+      return;
+    }
+    if (first === undefined) {
+      setIsPressedEarly(true);
+      return;
+    }
+    void send();
   }
 
   function say(refusal: Refused): void {
@@ -525,7 +548,7 @@ function SaleForm({
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}
-          busy={isSending ? t("recipes.page.channels.sending") : undefined}
+          busy={isSending || isPressedEarly ? t("recipes.page.channels.sending") : undefined}
         >
           {sale === null
             ? t("recipes.page.channels.sell", { name: channel.name })
