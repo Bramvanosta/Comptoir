@@ -11,6 +11,7 @@ import type {
   ShownWriteToUndo,
   UndoReason,
   WriteNotUndoneShown,
+  WriteUndone,
 } from "./bindings.ts";
 
 // CPT-16.9 AC4: the undo of a write, generated from the core. A screen sends the identifier of the
@@ -61,7 +62,7 @@ describe("the commands of the undo of a write", () => {
 
   it("CPT-16.9 AC4: a write is undone by its identifier, a refusal with its reason and its sentence", () => {
     expectTypeOf<Parameters<typeof commands.undoWrite>[0]>().toEqualTypeOf<string>();
-    expectTypeOf<Answer<typeof commands.undoWrite>>().toEqualTypeOf<null>();
+    expectTypeOf<Answer<typeof commands.undoWrite>>().toEqualTypeOf<WriteUndone>();
     expectTypeOf<Failure<typeof commands.undoWrite>>().toEqualTypeOf<ErrorDto>();
     expectTypeOf<DataOf<"write_not_undone">>().toEqualTypeOf<{
       reason: UndoReason;

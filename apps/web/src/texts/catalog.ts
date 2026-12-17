@@ -1575,6 +1575,27 @@ export const catalog = {
       inspector: "Inspecteur de la demande",
       readFailed: "La demande n'a pas pu être lue.",
     },
+    // The inspector of a change selected, its sheet and its banner (CPT-16.13): every word of the
+    // change, the sentence of the sheet and the banner's are the core's.
+    change: {
+      inspector: "Inspecteur du changement",
+      readFailed: "Le changement n'a pas pu être lu.",
+      theChange: "Le changement",
+      whatItChanges: "Ce que ça change",
+      undo: "Annuler ce changement",
+      restore: "Rétablir le changement",
+      restoring: "Rétablissement en cours…",
+      undoing: "Annulation en cours…",
+      noLongerUndoes: "Ne s'annule plus",
+      ask: "Annuler ce changement ?",
+      keep: "Garder",
+      confirm: "Annuler le changement",
+      bannerAction: "Rétablir",
+      notUndone: "Le changement n'a pas été annulé. {{why}}",
+      notRestored: "Le changement n'a pas été rétabli. {{why}}",
+    },
+    // The tag of a change an undo undid, while that undo is in effect.
+    undone: "Annulé",
     // What an actor is, said by its badge on the line of a change.
     actorKind: {
       person: "Poste",

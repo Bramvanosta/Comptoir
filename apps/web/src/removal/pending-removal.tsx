@@ -1,4 +1,4 @@
-import { BannerClosing, UndoBanner } from "@comptoir/ui";
+import { BannerClosing, type Icon, UndoBanner } from "@comptoir/ui";
 import {
   createContext,
   type ReactElement,
@@ -15,6 +15,41 @@ import {
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import "./pending-removal.css";
+
+/**
+ * The keys that act a banner, as the Mac writes them: ⇧⌘Z, which brings back what an undo of
+ * Activité took (CPT-16.13). The banner of a deletion has none.
+ */
+export const BannerKeys = { Redo: "⇧⌘Z" } as const;
+export type BannerKeys = (typeof BannerKeys)[keyof typeof BannerKeys];
+
+/** Whether a key pressed is the keys of a banner. */
+const IS_PRESSED: Readonly<Record<BannerKeys, (event: KeyboardEvent) => boolean>> = {
+  [BannerKeys.Redo]: (event) =>
+    event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyZ",
+};
+
+/** Whether the focus is in a field, whose own keys a banner leaves to it: ⇧⌘Z redoes the typing. */
+function isInAField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest("input, textarea, select") !== null)
+  );
+}
+
+/** The dialogs a key of a banner leaves alone: a sheet, a popover or the palette, open. */
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+
+/**
+ * Whether a dialog is open, or the key was pressed in one: the banner behind it is not acted, as
+ * it could not be pressed.
+ */
+function isInADialog(target: EventTarget | null): boolean {
+  return (
+    (target instanceof Element && target.closest(DIALOG) !== null) ||
+    document.querySelector(DIALOG) !== null
+  );
+}
 
 /**
  * A removal a screen asked for: what it hides, what its banner says, the page it belongs to, how
@@ -42,6 +77,12 @@ export type Removal = {
   readonly focusWhenBack?: () => void;
   /** Where the focus goes when the banner that had it closed and the removal stays. */
   readonly focusWhenSent?: () => void;
+  /** The action of the banner, "Annuler" unless said: "Rétablir" after an undo of Activité. */
+  readonly action?: string;
+  /** The icon before the message of the banner. */
+  readonly icon?: Icon;
+  /** The keys that act the banner while it shows, which it shows beside its action. */
+  readonly keys?: BannerKeys;
 };
 
 /** What the screens read of the removals, and how they ask for one. */
@@ -66,6 +107,12 @@ export type PendingRemovals = {
    * itself again after each.
    */
   readonly sentCount: number;
+  /**
+   * Acts the banner of the removal of that identifier when it is the one shown, as its action
+   * does, and answers whether it did: "Rétablir le changement" of Activité goes through the banner
+   * of the undo it takes back, which then closes.
+   */
+  readonly act: (id: string) => boolean;
 };
 
 /** What the banner draws: the removal it shows, what is said of the last one, and its closing. */
@@ -325,14 +372,27 @@ export function PendingRemovalsProvider({
     [show, tracked, undo],
   );
 
+  const act = useCallback(
+    (id: string): boolean => {
+      const now = latest.current;
+      if (now === undefined || now.removal.id !== id) {
+        return false;
+      }
+      close(now.removal, BannerClosing.Acted);
+      return true;
+    },
+    [close],
+  );
+
   const pending = useMemo<PendingRemovals>(
     () => ({
       isHidden: (id) => waiting.has(id) || gone.has(id),
       removeLater,
       flush,
       sentCount,
+      act,
     }),
-    [waiting, gone, removeLater, flush, sentCount],
+    [waiting, gone, removeLater, flush, sentCount, act],
   );
   const bannerState = useMemo<BannerState>(
     () => ({ shown, failure: failure?.said, close }),
@@ -365,6 +425,34 @@ export function PendingRemovalsBanner({
   }
   const { shown, failure, close } = state;
   const isEmpty = shown === undefined && failure === undefined;
+  const banner = useRef<HTMLDivElement>(null);
+  // The keys of the banner act it while it shows, wherever the focus is but in a field or a
+  // dialog, and while no dialog is open.
+  const pressed = useEffectEvent((event: KeyboardEvent) => {
+    const keys = shown?.removal.keys;
+    if (shown === undefined || keys === undefined || !IS_PRESSED[keys](event)) {
+      return;
+    }
+    if (isInAField(event.target) || isInADialog(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    const hadFocus = banner.current?.contains(document.activeElement) ?? false;
+    close(
+      shown.removal,
+      BannerClosing.Acted,
+      hadFocus ? () => content.current?.focus() : undefined,
+    );
+  });
+  const hasKeys = shown?.removal.keys !== undefined;
+  useEffect(() => {
+    if (!hasKeys) {
+      return;
+    }
+    const listener = (event: KeyboardEvent) => pressed(event);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, [hasKeys]);
   return (
     <>
       {children}
@@ -373,7 +461,7 @@ export function PendingRemovalsBanner({
         <div className="pending-removal-room" />
       )}
       {isEmpty ? null : (
-        <div className="pending-removal">
+        <div ref={banner} className="pending-removal">
           {failure === undefined ? null : (
             <p className="pending-removal-failure" role="alert">
               {failure}
@@ -383,8 +471,10 @@ export function PendingRemovalsBanner({
             <UndoBanner
               key={shown.key}
               message={shown.removal.message}
-              action={t("removal.undo")}
+              action={shown.removal.action ?? t("removal.undo")}
               closeLabel={t("removal.close")}
+              {...(shown.removal.icon === undefined ? {} : { icon: shown.removal.icon })}
+              {...(shown.removal.keys === undefined ? {} : { shortcut: shown.removal.keys })}
               onClose={(closing, { hadFocus }) => {
                 const toContent = () => content.current?.focus();
                 close(shown.removal, closing, hadFocus ? toContent : undefined);

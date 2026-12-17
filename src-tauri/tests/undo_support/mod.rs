@@ -15,7 +15,9 @@ use comptoir_lib::commands::{
     list_shown_changes_inner, read_full_cost_inner, read_write_to_undo_inner,
     remove_purchase_price_inner, undo_write_inner,
 };
-use comptoir_lib::contract::{CountedParts, ErrorDto, ShownJournalChange, ShownWriteToUndo};
+use comptoir_lib::contract::{
+    CountedParts, ErrorDto, ShownJournalChange, ShownWriteToUndo, WriteUndone,
+};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -225,6 +227,12 @@ impl UndoOnSqlite {
 
     /// The write undone by the person at the station, as the command undoes it.
     pub async fn undone(&self, write: Uuid) -> Result<(), ErrorDto> {
+        self.undo_of(write).await.map(|_| ())
+    }
+
+    /// The write undone by the person at the station, as the command undoes it, and the write of
+    /// its undo, as the command answers it.
+    pub async fn undo_of(&self, write: Uuid) -> Result<WriteUndone, ErrorDto> {
         let journal = self.journal.ports().await?;
         let purchasing = self.purchasing.ports().await;
         undo_write_inner(&journal, purchasing.unit, purchasing.actor, write).await

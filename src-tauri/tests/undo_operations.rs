@@ -59,9 +59,26 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
         price.values,
         vec![ShownValueOfAWrite {
             label: "Prix".to_string(),
+            title: "Prix".to_string(),
+            detail: Some("Laiterie exemple".to_string()),
             before: Some(euros("9,40")),
             after: Some(euros("9,70")),
         }]
+    );
+    // CPT-16.13: its header and its row, as `Activite-annuler` draws them.
+    assert_eq!(price.icon, None);
+    assert_eq!(read.undoes, None);
+    assert_eq!(read.icon.as_deref(), Some("beurre"));
+    assert_eq!(read.title, "Beurre doux 82 %");
+    assert!(
+        read.subtitle
+            .starts_with("Ajout\u{E9} par Assistant exemple aujourd'hui \u{E0} "),
+        "{}",
+        read.subtitle
+    );
+    assert_eq!(
+        read.undone_shown,
+        "Changement de Assistant exemple annul\u{E9}"
     );
     assert_eq!(read.recipes_shown, "6 recettes");
     let mut names: Vec<&str> = read
@@ -141,6 +158,22 @@ async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
 
     let read = set.read_to_undo(first).await.expect("the write read");
 
+    // CPT-16.13: its header and its row, as `Activite-plus-annulable` draws them.
+    assert_eq!(read.title, "Tartelette citron meringu\u{E9}e");
+    assert_eq!(read.icon.as_deref(), Some("tartelette"));
+    assert!(
+        read.subtitle
+            .starts_with("Modifi\u{E9}e par ce poste aujourd'hui \u{E0} "),
+        "{}",
+        read.subtitle
+    );
+    assert_eq!(read.undone_shown, "Changement de ce poste annul\u{E9}");
+    let row = &read.objects[0].values[0];
+    assert_eq!(
+        (row.title.as_str(), row.detail.as_deref()),
+        ("Cr\u{E8}me citron", Some("quantit\u{E9}"))
+    );
+    assert!(read.objects[0].icon.is_some(), "{:?}", read.objects[0]);
     let not_undone = read.not_undone.expect("it does not undo");
     assert_eq!(not_undone.reason, UndoReason::ChangedSince);
     assert_eq!(
@@ -237,9 +270,16 @@ async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipe
         read.objects[0].values,
         vec![ShownValueOfAWrite {
             label: "Prix".to_string(),
+            title: "Prix".to_string(),
+            detail: Some("Laiterie exemple".to_string()),
             before: Some(euros("9,40")),
             after: Some(euros("9,60")),
         }]
+    );
+    assert!(
+        read.subtitle.starts_with("Corrig\u{E9} par ce poste "),
+        "{}",
+        read.subtitle
     );
 }
 
@@ -287,6 +327,45 @@ async fn the_only_price_of_an_offer_read_to_undo_names_the_recipes_without_a_fig
         "{:?}",
         read.recipes
     );
+}
+
+/// CPT-16.13: the write undone answers the write of its undo, which the journal names, and its
+/// undo read to undo is an undo, said `Annulé`, whose own undo brings the price back.
+#[tokio::test]
+async fn cpt_16_13_the_undo_answers_its_write_which_reads_as_an_undo_and_brings_the_price_back() {
+    let set = UndoOnSqlite::new().await;
+    let write = set.butter_at_9_70_by_the_assistant().await;
+
+    let undo = set.undo_of(write).await.expect("the write undone");
+
+    let changes = set.changes().await;
+    assert_eq!(undo.write, changes[0].write);
+    let undo_id = uuid::Uuid::parse_str(&undo.write).expect("a write");
+    let read = set.read_to_undo(undo_id).await.expect("the undo read");
+    assert_eq!(read.undoes.as_deref(), Some(write.to_string().as_str()));
+    assert_eq!(read.title, "Beurre doux 82 %");
+    assert!(
+        read.subtitle
+            .starts_with("Annul\u{E9} par ce poste aujourd'hui \u{E0} "),
+        "{}",
+        read.subtitle
+    );
+    assert_eq!(read.not_undone, None);
+    assert_eq!(
+        (
+            read.objects[0].values[0].before.as_deref(),
+            read.objects[0].values[0].after.as_deref()
+        ),
+        (Some(euros("9,70").as_str()), Some(euros("9,40").as_str()))
+    );
+    // Brought back: the assistant's price stands again, undone by nothing.
+    set.undone(undo_id).await.expect("the undo undone");
+    let again = set.changes().await;
+    let price = again
+        .iter()
+        .find(|change| change.write == write.to_string())
+        .expect("the price");
+    assert_eq!(price.undone_by, None);
 }
 
 /// CPT-16.9: a write an undo undid says it is undone already.

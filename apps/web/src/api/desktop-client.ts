@@ -134,6 +134,7 @@ import {
   type VariantsCreation,
   type VatRateChoice,
   type VenueChange,
+  type WriteUndone,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -527,7 +528,7 @@ export const desktopApi = {
   readWriteToUndo: (write: string): Promise<ShownWriteToUndo> =>
     answered(() => commands.readWriteToUndo(write)),
   /** Undoes a write of the journal, journaled as its undo: what "Annuler le changement" asks. */
-  undoWrite: (write: string): Promise<null> => answered(() => commands.undoWrite(write)),
+  undoWrite: (write: string): Promise<WriteUndone> => answered(() => commands.undoWrite(write)),
   /**
    * The offers of an article as its page shows them, the preferred one first, each with its pack,
    * its price, its unit price and its difference to the preferred one written.

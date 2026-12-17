@@ -559,8 +559,11 @@ test("CPT-16.21 AC4: the deletion refused, selected in the day's list, the inspe
   ]);
   await expect(answers(page)).toHaveText(["Ouvrir la recette"]);
   await expect(dayLines(page).first().getByRole("button")).toHaveAttribute("aria-current", "true");
-  // The other lines of the day open nothing.
-  await expect(dayLines(page).nth(1).getByRole("button")).toHaveCount(0);
+  // The other lines of the day open their change (CPT-16.13), none of them selected.
+  await expect(dayLines(page).nth(1).getByRole("button")).not.toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await keepScreen(page);
 });
 

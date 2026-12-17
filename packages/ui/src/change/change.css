@@ -1,0 +1,28 @@
+/* Prune A's `Change`: the old value struck through, an arrow, the new one bold, on one line. */
+.ui-change {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-change > * + * {
+  margin-left: var(--space-8);
+}
+
+.ui-change-before {
+  color: var(--muted);
+}
+
+/* The arrow at the middle of the figures, as Prune A's `.pa-arrow`. */
+.ui-change > svg {
+  flex: none;
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+.ui-change-after {
+  font-weight: 700;
+}

@@ -1135,3 +1135,47 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-16.4-4 and G-16.4-5 follow.
 - Mockup: ../16-activity/assets/16.21/mockup-activity-request-merge-light-1280.png
 - Built: ../16-activity/evidence/16.21/activity-request-merge-light-1280.png
+
+## CPT-16.13, the undo on Activité
+
+### G-16.13-1
+- Ticket: CPT-16.13
+- Gap: The inspector and the sheet show the figures of the tests: the price of Beurre doux 82 % from 9,40 € to 9,70 € "du 30 nov.", the costs of the six recipes it changes, and "Rendement : 24 financiers." before the components of Financier noisette; the mockups draw 9,10 € to 9,40 € "du 12 nov." and other costs.
+- Followed: The ticket's example (AC1 and AC2: 9,70 € from 30 November 2026 over 9,40 €), as G-16.21-1 follows: the screen shows what `read_write_to_undo` and the journal write of the case the tests give, and `undo_operations.rs` asserts the same texts on the core's side.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undo-ask-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-undo-ask-light-1280.png
+
+### G-16.13-2
+- Ticket: CPT-16.13
+- Gap: "Ce que ça change" lists the six recipes under its meta "6 recettes"; the mockups draw four lines under the same meta.
+- Followed: The core's list, whole, as the inspector of a request shows its recipes (CPT-16.21): the screen leaves none out, and the inspector scrolls when it runs long.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undone-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-undone-light-1280.png
+
+### G-16.13-3
+- Ticket: CPT-16.13
+- Gap: The line of a price reads "Laiterie exemple : 9,70 €, à partir du 30 nov. 2026.", and the line of its undo the same detail; the mockups draw "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €." and, for the undo, "Le prix de 9,40 € est retiré, 9,10 € redevient le prix actuel."
+- Followed: The journal's words (CPT-16.16), which the screen does not rewrite: a price added says its new value and its day, and an undo says the detail of the change it undoes. The sentence of the mockup's undo is the sheet's, which the core writes in `said`.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undone-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-undone-light-1280.png
+
+### G-16.13-4
+- Ticket: CPT-16.13
+- Gap: The banner after an undo has a close button at its end and is as wide as the removals' banner; the mockup draws "Rétablir" and ⇧⌘Z without a close button, in a narrower banner.
+- Followed: The ticket reuses `UndoBanner` and the removals' banner, whose close button lets the person dismiss it without restoring; it is the same banner on every screen.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undone-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-undone-light-1280.png
+
+### G-16.13-5
+- Ticket: CPT-16.13
+- Gap: The badge of Crème citron in "Le changement" is in the yellow of the icon of a component; the mockup draws it lavender.
+- Followed: The hue the catalogue gives the icon the core names (`hueOfIcon`), as the rows of the inspector of a request take it (CPT-16.21).
+- Mockup: ../16-activity/assets/16.13/mockup-activity-no-longer-undoable-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-no-longer-undoable-light-1280.png
+
+### G-16.13-6
+- Ticket: CPT-16.13
+- Gap: "Qui" offers "Tout", "Assistant exemple", "Ce poste" and the sidebar has no card of the connected assistant, where the mockups draw "Système" and the card.
+- Followed: As G-16.4-4 and G-16.4-5 follow.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undo-ask-light-1280.png
+- Built: ../16-activity/evidence/16.13/activity-undo-ask-light-1280.png
