@@ -321,12 +321,16 @@ impl Database {
         self.pool.close().await;
         // The connections of the pool may close at the same moment, each seeing another still
         // open, and leave the journal beside the file. One last connection, closed alone, writes
-        // it back and removes it.
-        if let Ok(connection) = SqliteConnectOptions::new()
+        // it back and removes it; it must read first, since SQLite opens the journal of a
+        // connection at its first read, and a connection that read nothing leaves it as it is.
+        if let Ok(mut connection) = SqliteConnectOptions::new()
             .filename(&self.path)
             .connect()
             .await
         {
+            let _ = sqlx::query("SELECT count(*) FROM sqlite_master")
+                .execute(&mut connection)
+                .await;
             let _ = connection.close().await;
         }
     }
