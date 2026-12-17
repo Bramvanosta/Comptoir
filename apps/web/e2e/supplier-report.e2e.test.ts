@@ -203,6 +203,12 @@ test("CPT-15.13 AC3: the carton moved to Beurre doux is its preferred offer, the
   await page.goto(exampleStation.address("/achats"));
   await createBeurreDoux(page);
   await articleRow(page, "Beurre doux 82 %").click();
+  // The butter read whole: what its last price change did, above its offers, and its recipes,
+  // which the core answers after the article, each moving the offers and a menu opened on them.
+  await expect(
+    inspectorOf(page).getByRole("region", { name: /^Ce que la hausse a changé/u }),
+  ).toBeVisible();
+  await expect(usesOf(page)).toContainText("Tartelette citron meringuée");
   await inspectorOf(page)
     .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 10 kg" })
     .click();
