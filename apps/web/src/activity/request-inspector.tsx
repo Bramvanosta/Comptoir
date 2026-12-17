@@ -24,7 +24,7 @@ import {
   TruckIcon,
   WheatIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useId } from "react";
+import { type ReactElement, type RefObject, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import type {
@@ -39,11 +39,17 @@ import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
 import { AnsweredFrom, Decision, type Decisions } from "./requests-to-validate.tsx";
 
-/** The page each kind of object a request opens is shown on, its identifier in the path. */
+/**
+ * The page each kind of object a request opens is shown on, its identifier in the path, or the
+ * screen of Rentabilité that lists it.
+ */
 const PATH_OF: Readonly<Record<RequestObjectOpened, string>> = {
   recipe: Path.Recipe,
   article: Path.Article,
   supplier: Path.Supplier,
+  channels: Path.Channels,
+  appliances: Path.Appliances,
+  venue: Path.Venue,
 };
 
 /**
@@ -152,12 +158,15 @@ function SectionOfTheRequest({ section }: { readonly section: RequestSection }):
 function AnswerButton({
   answer,
   variant,
+  buttonRef,
 }: {
   readonly answer: RequestAnswer;
   readonly variant: ButtonVariant;
+  readonly buttonRef?: RefObject<HTMLElement | null>;
 }): ReactElement {
   return (
     <Button
+      {...(buttonRef === undefined ? {} : { ref: buttonRef })}
       variant={variant}
       busy={answer.busy}
       disabled={answer.isDisabled === true}
@@ -172,7 +181,11 @@ function AnswerButton({
 function OpenButton({ opens }: { readonly opens: RequestOpens }): ReactElement {
   const navigate = useNavigate();
   return (
-    <Button onClick={() => void navigate(generatePath(PATH_OF[opens.kind], { id: opens.id }))}>
+    <Button
+      onClick={() =>
+        void navigate(generatePath(PATH_OF[opens.kind], opens.id === null ? {} : { id: opens.id }))
+      }
+    >
       <ChevronRightIcon />
       {opens.label}
     </Button>
@@ -195,6 +208,16 @@ function RequestEnd({
   const { t } = useTranslation();
   const refusal = decisions.refusalOf(request.id, AnsweredFrom.Inspector);
   const isWaiting = request.state === "waiting";
+  const refuse = useRef<HTMLElement>(null);
+  // An acceptance the core refused takes its button away once the request is read again: the
+  // focus it leaves goes to "Refuser", the answer that remains.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the acceptance gone is what runs it again.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (refusal !== undefined && (focused === null || focused === document.body)) {
+      refuse.current?.focus();
+    }
+  }, [refusal, request.acceptShown]);
   if (request.footnote === null && !isWaiting && request.opens === null) {
     return null;
   }
@@ -225,6 +248,7 @@ function RequestEnd({
               t("activity.requests.refuse"),
             )}
             variant={ButtonVariant.Secondary}
+            buttonRef={refuse}
           />
           {request.acceptShown === null ? null : (
             <AnswerButton

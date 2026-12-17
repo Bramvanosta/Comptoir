@@ -305,10 +305,11 @@ function focusOn(element: HTMLElement): void {
  * next fifty. With no change and no request, the empty state. The requests, the actors and the
  * journal are read again once the database changed; once a request is answered, the requests, the
  * actors and the pill of the sidebar are read again at once, and the journal too once the request
- * is decided. Once both are read, and while the focus is still on the decided row, in "À valider"
- * or nowhere, it goes to the line of the decision when it heads the journal (its write the one
- * the core answered), else to the same answer of the request listed after it (else before it),
- * else to "À valider", else to the first day of the journal, else to the screen. A request selected,
+ * is decided. Once both are read, and while the focus is still on the decided row, in the
+ * inspector that shows it, or nowhere, it goes to the line of the decision when it heads the
+ * journal (its write the one the core answered), else to the same answer of the request listed
+ * after it (else before it), else to "À valider", else to the first day of the journal, else to
+ * the screen; another request opened meanwhile keeps the focus. A request selected,
  * by its row or by the line of its refusal, opens its inspector at the right (CPT-16.21), which
  * answers it as its row does; once accepted, the inspector closes, and once refused, it shows
  * the request refused, its line in the journal selected.
@@ -327,6 +328,9 @@ export function ActivityScreen(): ReactElement {
   const requestsPart = useRef<HTMLDivElement>(null);
   const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  // The request selected as the last render shows it, which the focus after an answer reads.
+  const selectedNow = useRef(selectedId);
+  selectedNow.current = selectedId;
   // How many answers were given: the inspector reads its request again after each.
   const [answers, setAnswers] = useState(0);
   const listedActors = actors.listed;
@@ -383,12 +387,15 @@ export function ActivityScreen(): ReactElement {
       return;
     }
     setAfterADecision(undefined);
+    // The focus was left behind by the answer only when it is nowhere, in the row of the request
+    // decided, or in the inspector while it still shows that request: another request the person
+    // opened meanwhile keeps it.
     const focused = document.activeElement;
     const isFocusLeft =
       focused === null ||
       focused === document.body ||
-      requestsPart.current?.contains(focused) === true ||
-      focused.closest(".ui-inspector") !== null;
+      document.getElementById(requestIdOf(afterADecision.id))?.contains(focused) === true ||
+      (focused.closest(".ui-inspector") !== null && selectedNow.current === afterADecision.id);
     if (!isFocusLeft) {
       return;
     }

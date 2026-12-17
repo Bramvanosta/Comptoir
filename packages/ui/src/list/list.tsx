@@ -164,6 +164,8 @@ export function ListRow({
         <button
           type="button"
           className="ui-row-select"
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
           data-icon-holder=""
           aria-current={isSelected ? "true" : undefined}
           onClick={onSelect}
@@ -339,6 +341,8 @@ export function EventRow({
         <button
           type="button"
           className="ui-row-select"
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
           data-icon-holder=""
           aria-current={isSelected ? "true" : undefined}
           onClick={onSelect}
@@ -466,6 +470,8 @@ export function RequestRow({
             <button
               type="button"
               className="ui-row-open"
+              // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+              tabIndex={0}
               aria-current={isSelected ? "true" : undefined}
               onClick={onSelect}
             >

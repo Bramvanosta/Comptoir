@@ -619,7 +619,16 @@ test("CPT-16.21: Refuser in the inspector refuses the request, which leaves À v
   expect(refused.received).toHaveLength(1);
 });
 
-test("CPT-16.21: Supprimer in the inspector accepts the request, and the inspector closes", async ({
+// The acceptance of the deletion, the first change of the day once it is decided: the line of the
+// recipe deleted.
+const ACCEPTANCE = change(6)
+  .by(THIS_PERSON)
+  .at("15:45")
+  .saying("recipe", "deleted", { name: "Pâte sucrée (copie)" })
+  .withDetail("Demandé par Assistant exemple à 15:40.")
+  .build();
+
+test("CPT-16.21: Supprimer in the inspector accepts the request, the inspector closes, and the focus goes to the line of the acceptance", async ({
   page,
 }) => {
   await openWith(page, "request-accepted-from-the-inspector", THREE, OF_THE_DAY);
@@ -628,10 +637,10 @@ test("CPT-16.21: Supprimer in the inspector accepts the request, and the inspect
   const accepted = answerCommand(page, {
     command: "acceptRequest",
     arguments: [DELETION_ID],
-    answer: { write: "00000000-0000-4000-8000-00000000e006" },
+    answer: { write: ACCEPTANCE.write },
   });
   answerTheRequests(page, TWO);
-  answerTheChanges(page, today(OF_THE_DAY));
+  answerTheChanges(page, today([ACCEPTANCE, ...OF_THE_DAY]));
   answerTheSidebar(page, "2");
 
   await answers(page).getByText("Supprimer").click();
@@ -639,6 +648,84 @@ test("CPT-16.21: Supprimer in the inspector accepts the request, and the inspect
   await expect.poll(() => accepted.length).toBe(1);
   await expect(inspector(page)).toHaveCount(0);
   await expect(rowSaying(page, "Pâte sucrée (copie)")).toHaveCount(0);
+  await expect(dayLines(page).first()).toContainText("Pâte sucrée (copie)");
+  await expect(dayLines(page).first()).toBeFocused();
+});
+
+test("CPT-16.21: one answer at a time, from a row or from the inspector: a row's answer under way disables the inspector's, and the reverse", async ({
+  page,
+}) => {
+  await openWith(page, "request-one-answer-at-a-time", THREE, OF_THE_DAY);
+  answerTheRequest(page, DELETION_READ);
+  await select(page, "Assistant exemple demande de supprimer la recette Pâte sucrée (copie)");
+  const prices = rowSaying(page, "Grossiste exemple");
+  const fromTheRow = answerCommandOnceReleased(page, {
+    command: "refuseRequest",
+    arguments: [PRICES_ID],
+    answer: { write: "00000000-0000-4000-8000-00000000e007" },
+  });
+
+  await prices.getByRole("button", { name: "Refuser" }).click();
+
+  await expect.poll(() => fromTheRow.received.length).toBe(1);
+  await expect(answers(page).getByText("Refuser")).toBeDisabled();
+  await expect(answers(page).getByText("Supprimer")).toBeDisabled();
+  answerTheRequests(page, waiting([DELETION, RECIPE], "2 demandes à valider"));
+  answerTheChanges(page, today(OF_THE_DAY));
+  answerTheSidebar(page, "2");
+  answerTheRequest(page, DELETION_READ);
+  fromTheRow.release();
+  await expect(prices).toHaveCount(0);
+  await expect(answers(page).getByText("Supprimer")).toBeEnabled();
+
+  const fromTheInspector = answerCommandOnceReleased(page, {
+    command: "refuseRequest",
+    arguments: [DELETION_ID],
+    answer: { write: REFUSAL.write },
+  });
+  await answers(page).getByText("Refuser").click();
+
+  await expect.poll(() => fromTheInspector.received.length).toBe(1);
+  const recipe = rowSaying(page, "Tarte amandine exemple");
+  await expect(recipe.getByRole("button", { name: "Refuser" })).toBeDisabled();
+  await expect(recipe.getByRole("button", { name: "Valider" })).toBeDisabled();
+  answerTheRequests(page, waiting([RECIPE], "1 demande à valider"));
+  answerTheChanges(page, today([REFUSAL, ...OF_THE_DAY]));
+  answerTheSidebar(page, "1");
+  answerTheRequest(page, DELETION_REFUSED);
+  fromTheInspector.release();
+  await expect(recipe.getByRole("button", { name: "Valider" })).toBeEnabled();
+});
+
+test("CPT-16.21: an answer that settles leaves the focus on another request the person opened meanwhile", async ({
+  page,
+}) => {
+  await openWith(page, "request-opened-meanwhile", THREE, OF_THE_DAY);
+  const refused = answerCommandOnceReleased(page, {
+    command: "refuseRequest",
+    arguments: [DELETION_ID],
+    answer: { write: REFUSAL.write },
+  });
+  await rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refuser" }).click();
+  await expect.poll(() => refused.received.length).toBe(1);
+  answerTheRequest(page, PRICES_READ);
+  const prices = toValidate(page).getByRole("button", {
+    name: "Assistant exemple propose de changer 6 prix de Grossiste exemple",
+  });
+  await prices.click();
+  await expect(prices).toBeFocused();
+  answerTheRequests(page, TWO);
+  answerTheChanges(page, today([REFUSAL, ...OF_THE_DAY]));
+  answerTheSidebar(page, "2");
+
+  refused.release();
+
+  await expect(rowSaying(page, "Pâte sucrée (copie)")).toHaveCount(0);
+  await expect(dayLines(page).first()).toContainText("Pâte sucrée (copie)");
+  await expect(prices).toBeFocused();
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText(
+    "6 prix de Grossiste exemple",
+  );
 });
 
 test("CPT-16.21: a refusal of the core is said in the inspector, never on the row, and the request stays", async ({
@@ -691,5 +778,7 @@ test("CPT-16.21: a refusal of the core is said in the inspector, never on the ro
   await expect(rowSaying(page, "Pâte sucrée (copie)").getByRole("alert")).toHaveCount(0);
   // A request that can only be refused offers "Refuser" alone.
   await expect(answers(page)).toHaveText(["Refuser"]);
+  // Its button gone, the acceptance leaves the focus to "Refuser", the answer that remains.
+  await expect(answers(page).getByText("Refuser")).toBeFocused();
   await expect(toValidate(page).getByRole("listitem")).toHaveCount(3);
 });
