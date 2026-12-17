@@ -251,15 +251,15 @@ where
     writes.run(&actor, work).await
 }
 
-/// The requests waiting, the latest asked first.
+/// The requests waiting, the earliest asked first.
 pub async fn list_waiting_requests<R: RequestReading>(
     requests: &R,
 ) -> Result<Vec<Request>, R::Error> {
     requests.waiting_requests().await
 }
 
-/// The requests in one of `states`, the latest asked first; the waiting ones when `states` names
-/// none.
+/// The requests in one of `states`, the waiting ones the earliest asked first, then the decided
+/// ones the latest decided first; the waiting ones when `states` names none.
 pub async fn list_requests<R: RequestReading>(
     requests: &R,
     states: &[RequestStateKind],

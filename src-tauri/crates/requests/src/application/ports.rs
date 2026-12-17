@@ -28,12 +28,13 @@ pub enum RequestDecision {
 pub trait RequestReading {
     type Error;
 
-    /// The requests waiting, the latest asked first: by the time they were asked, then, for one
-    /// time, the one kept last first.
+    /// The requests waiting, the earliest asked first, as a list to work through comes: by the
+    /// time they were asked, then, for one time, the one kept first first.
     fn waiting_requests(&self) -> impl Future<Output = Result<Vec<Request>, Self::Error>>;
 
-    /// The requests in one of `states`, the latest asked first, as `waiting_requests` orders
-    /// them; none for no state.
+    /// The requests in one of `states`: the waiting ones first, the earliest asked first as
+    /// `waiting_requests` orders them, then the decided ones, the latest decided first, then, for
+    /// one time, the one kept last first; none for no state.
     fn requests_in(
         &self,
         states: &[RequestStateKind],

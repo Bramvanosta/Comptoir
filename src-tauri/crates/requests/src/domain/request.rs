@@ -226,6 +226,14 @@ impl Decision {
 }
 
 impl RequestState {
+    /// When it was decided; none while it waits.
+    pub fn decided_at(&self) -> Option<DateTime<Utc>> {
+        match self {
+            Self::Waiting => None,
+            Self::Accepted { at, .. } | Self::Refused { at } => Some(*at),
+        }
+    }
+
     /// Which state it is, without the time and the write of its decision.
     pub fn kind(&self) -> RequestStateKind {
         match self {
