@@ -14,6 +14,8 @@ import type {
   RequestLine,
   RequestNotAccepted,
   RequestNotDecided,
+  RequestObjectOpened,
+  RequestOpens,
   RequestSection,
   RequestQuery,
   RequestStateShown,
@@ -105,8 +107,17 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<ShownRequestToDecide["subtitle"]>().toEqualTypeOf<string>();
     expectTypeOf<ShownRequestToDecide["tags"]>().toEqualTypeOf<string[]>();
     expectTypeOf<ShownRequestToDecide["sections"][number]>().toEqualTypeOf<RequestSection>();
-    expectTypeOf<ShownRequestToDecide["footnote"]>().toEqualTypeOf<string>();
+    expectTypeOf<ShownRequestToDecide["footnote"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownRequestToDecide["acceptShown"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-16.21: the inspector draws the icon of the object, a request decided says who decided it and opens its object, and the line of a refusal names its request", () => {
+    expectTypeOf<ShownRequestToDecide["icon"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownRequestToDecide["opens"]>().toEqualTypeOf<RequestOpens | null>();
+    expectTypeOf<RequestOpens["label"]>().toEqualTypeOf<string>();
+    expectTypeOf<RequestOpens["kind"]>().toEqualTypeOf<RequestObjectOpened>();
+    expectTypeOf<RequestObjectOpened>().toEqualTypeOf<"recipe" | "article" | "supplier">();
+    expectTypeOf<ShownJournalChange["request"]>().toEqualTypeOf<string | null>();
   });
 
   it("CPT-16.17 AC1 to AC3: each section has its lines, a price its value before and after", () => {

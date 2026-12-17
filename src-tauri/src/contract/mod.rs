@@ -158,9 +158,9 @@ pub use recipes::{
 pub use requests::{
     AskedPriceTyped, OperationNotAccepted, PageOfRequests, PriceOfTheListReason,
     PriceOfTheListRefused, RequestAsked, RequestAsks, RequestDecided, RequestDecisionWritten,
-    RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided, RequestPageAsked,
-    RequestQuery, RequestSection, RequestStateShown, RequestWithItsDecision, ShownRequest,
-    ShownRequestToDecide, ShownRequests,
+    RequestFigure, RequestLine, RequestNotAccepted, RequestNotDecided, RequestObjectOpened,
+    RequestOpens, RequestPageAsked, RequestQuery, RequestSection, RequestStateShown,
+    RequestWithItsDecision, ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};

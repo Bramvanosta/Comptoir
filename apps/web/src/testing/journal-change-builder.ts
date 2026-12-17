@@ -75,6 +75,7 @@ class ShownChangeBuilder {
     namesShown: { ...UNNAMED, name: "Citron vert", article: "Citron vert" },
     detailShown: "Ingrédient, se dose en grammes.",
     verbShown: null,
+    request: null,
     undoes: null,
     undoneBy: null,
   };

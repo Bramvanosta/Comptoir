@@ -72,7 +72,8 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <AppliancesScreen />,
   },
-  { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
+  // Activité, its content, and the inspector of a request once one is selected (CPT-16.21).
+  { path: Path.Activity, area: Area.Activity, isSplit: true, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.
   { path: Path.Settings, isBare: true, element: <SettingsWindow /> },
   // The window of the notes of an update, a window of its own and no frame.

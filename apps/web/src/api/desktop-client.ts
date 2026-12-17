@@ -105,6 +105,7 @@ import {
   type ShownPurchasesOfSupplier,
   type ShownRecipeSheet,
   type ShownRequests,
+  type ShownRequestToDecide,
   type ShownSale,
   type ShownSupplierReport,
   type ShownSuppliers,
@@ -375,8 +376,9 @@ export const desktopApi = {
   /** Every actor of the change journal once, the latest to act first. */
   listActors: (): Promise<JournalActors> => answered(() => commands.listActors()),
   /**
-   * The requests of the states the query asks, the waiting ones when it asks none, the latest
-   * asked first, each as its line says it, and the count of those waiting, written by the core.
+   * The requests of the states the query asks, the waiting ones when it asks none, the waiting ones
+   * the earliest asked first, then the decided ones the latest decided first, each as its line
+   * says it, and the count of those waiting, written by the core.
    */
   listRequests: (query: RequestQuery): Promise<ShownRequests> =>
     answered(() => commands.listRequests(query)),
@@ -389,6 +391,12 @@ export const desktopApi = {
   /** Refuses a waiting request: nothing changes but its state; answers the write of the refusal. */
   refuseRequest: (id: string): Promise<RequestDecisionWritten> =>
     answered(() => commands.refuseRequest(id)),
+  /**
+   * A request as its inspector shows it, every word and figure written by the core: what it would
+   * change, and whether it can still be accepted; once decided, who decided it. Nothing is kept.
+   */
+  readRequest: (id: string): Promise<ShownRequestToDecide> =>
+    answered(() => commands.readRequest(id)),
   /** The settings of the assistant: whether a photo may be read, and the ending of the key kept. */
   readAssistantSettings: (): Promise<AssistantSettings> =>
     answered(() => commands.readAssistantSettings()),

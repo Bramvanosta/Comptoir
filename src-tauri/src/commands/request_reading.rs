@@ -28,8 +28,9 @@ use comptoir_profitability::{
     PricesToChange, Product, RecipeAtAnotherPrice, RecipeToCost, SideOfThePricesGiven,
 };
 use comptoir_purchasing::{
-    ArticleReading, ArticleUnitPrice, LastPriceChangePorts, OfferPricesNowAndAfter, OfferReading,
-    PurchasePriceReading, list_articles, read_prices_added,
+    ARTICLE_OBJECT_KIND, ArticleReading, ArticleUnitPrice, LastPriceChangePorts,
+    OfferPricesNowAndAfter, OfferReading, PurchasePriceReading, SUPPLIER_OBJECT_KIND,
+    SupplierReading, list_articles, read_prices_added,
 };
 use comptoir_recipes::{
     self as recipes, ComponentHeldContent, DraftLineOf, IngredientReading, RecipeReading, Step,
@@ -54,14 +55,16 @@ use super::recipe_draft::{
 use super::recipes::batch_shown;
 use super::requested::{OperationsOfTheRequests, SqlitePurchasingPorts, whole_recipe_read};
 use super::requests::{
-    ONLY_REFUSED, Refused, not_decided, operation_refused_said, request_said, told_of, when_said,
+    ONLY_REFUSED, Refused, decisions_of, not_decided, operation_refused_said, request_said,
+    told_of, when_said,
 };
 use super::steps::step_totals_said;
 use super::supplier_report::type_said;
 use super::undo::changed_since_said;
 use crate::contract::{
     CountedParts, ErrorDto, JournalActor, RequestAsks, RequestFigure, RequestLine,
-    RequestNotAccepted, RequestSection, RequestStateShown, ShownChange, ShownRequestToDecide,
+    RequestNotAccepted, RequestObjectOpened, RequestOpens, RequestSection, RequestStateShown,
+    ShownChange, ShownRequestToDecide,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -93,8 +96,8 @@ const WHOLE: &str = "Se valide ou se refuse en entier.";
 /// What a request accepted says in place of what it would change: its changes are in the journal.
 const ACCEPTED: &str = "Valid\u{E9}e : ce qu'elle a chang\u{E9} est dans le journal.";
 
-/// What a request refused says in place of what it would change.
-const REFUSED: &str = "Refus\u{E9}e : rien n'a chang\u{E9}.";
+/// What a request refused says changed, in its section "La demande".
+const NOTHING: &str = "rien";
 
 /// What a price that does not exist yet on its day says.
 const NO_PRICE: &str = "sans prix";
@@ -224,11 +227,7 @@ where
     let said = request_said(&told, &asking.object_names);
     let actor = actor_of(&asking.actor, journal.station, &journal.assistant_names);
     let when = when_said(journal.station_time, request.asked_at);
-    let name = match &actor {
-        JournalActor::Person { name_shown, .. }
-        | JournalActor::Assistant { name_shown, .. }
-        | JournalActor::System { name_shown, .. } => name_shown.clone(),
-    };
+    let name = name_of(&actor);
     let by = format!("par {name} {when}");
     let mut shown = ShownRequestToDecide {
         id: request.id.to_string(),
@@ -239,18 +238,20 @@ where
         },
         asks: RequestAsks::Deletion,
         actor,
+        icon: None,
         title: said.object,
         subtitle: String::new(),
         tags: Vec::new(),
         sections: Vec::new(),
-        footnote: String::new(),
+        footnote: None,
         accept_shown: None,
         not_accepted: None,
+        opens: None,
     };
     let accept_shown = match &request.asks {
         Asked::Deletion { object } => {
             shown.subtitle = format!("Suppression demand\u{E9}e {by}");
-            shown.footnote = DELETION_UNDONE_HERE.to_string();
+            shown.footnote = Some(DELETION_UNDONE_HERE.to_string());
             if waiting {
                 shown.sections =
                     vec![deletion_section(costs, &request, &object.kind, &object.id).await?];
@@ -266,7 +267,7 @@ where
                 shown.title
             );
             shown.subtitle = format!("Propos\u{E9}s {by}, \u{E0} partir du {from}");
-            shown.footnote = WHOLE.to_string();
+            shown.footnote = Some(WHOLE.to_string());
             let asked: Vec<(comptoir_purchasing::OfferId, Amount)> = prices
                 .iter()
                 .map(|price| (price.offer_id.into(), price.amount.clone()))
@@ -283,11 +284,12 @@ where
         Asked::WholeRecipe { recipe } => {
             shown.asks = RequestAsks::WholeRecipe;
             shown.subtitle = format!("Propos\u{E9}e {by}");
-            shown.footnote = WHOLE.to_string();
+            shown.footnote = Some(WHOLE.to_string());
             if waiting
-                && let Some((tags, sections)) =
+                && let Some((icon, tags, sections)) =
                     whole_recipe_sections(purchasing, costs, recipe, counted_parts).await?
             {
+                shown.icon = Some(icon);
                 shown.tags = tags;
                 shown.sections = sections;
             }
@@ -305,7 +307,7 @@ where
                 .and_then(|named| named.name.clone())
                 .unwrap_or_else(|| "sans nom".to_string());
             shown.subtitle = format!("Fusion demand\u{E9}e {by}");
-            shown.footnote = MERGE_UNDONE_HERE.to_string();
+            shown.footnote = Some(MERGE_UNDONE_HERE.to_string());
             let asked = ArticleMergeAsked {
                 kept_article_id: *kept_article_id,
                 merged_article_id: *merged_article_id,
@@ -321,16 +323,201 @@ where
             "Fusionner".to_string()
         }
     };
+    let (icon, opens) = icon_and_opens(purchasing, &request).await?;
+    shown.icon = shown.icon.or(icon);
     match request.state.kind() {
         RequestStateKind::Waiting if not_accepted.is_none() => {
             shown.accept_shown = Some(accept_shown);
         }
         RequestStateKind::Waiting => {}
-        RequestStateKind::Accepted => shown.footnote = ACCEPTED.to_string(),
-        RequestStateKind::Refused => shown.footnote = REFUSED.to_string(),
+        RequestStateKind::Accepted | RequestStateKind::Refused => {
+            decided(journal, &request, &name, &when, &mut shown).await?;
+            if request.state.kind() == RequestStateKind::Refused {
+                shown.opens = opens;
+            }
+        }
     }
     shown.not_accepted = not_accepted;
     Ok(shown)
+}
+
+/// The name of an actor as the inspector says it: `Assistant exemple`, `Ce poste`.
+fn name_of(actor: &JournalActor) -> String {
+    match actor {
+        JournalActor::Person { name_shown, .. }
+        | JournalActor::Assistant { name_shown, .. }
+        | JournalActor::System { name_shown, .. } => name_shown.clone(),
+    }
+}
+
+/// A request decided, as its inspector says it (`Activite-demande-refusee`): its subtitle says who
+/// decided it and when (`Suppression refusée par ce poste à 15:44`), and "La demande" who asked
+/// it and when, who decided it and when, and, once refused, that nothing changed; an acceptance
+/// says under it that what it changed is in the journal. Who decided it is the person of the entry
+/// of its decision, read as the connector's `list_requests` reads it.
+async fn decided<J>(
+    journal: &JournalPorts<'_, J>,
+    request: &Request,
+    asked_by: &str,
+    asked_when: &str,
+    shown: &mut ShownRequestToDecide,
+) -> Result<(), ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let Some(at) = request.state.decided_at() else {
+        return Ok(());
+    };
+    let decision = decisions_of(journal, std::slice::from_ref(request))
+        .await?
+        .into_iter()
+        .next()
+        .flatten()
+        .ok_or_else(|| ErrorDto::database("the decision of a request is not in the journal"))?;
+    let is_refused = request.state.kind() == RequestStateKind::Refused;
+    let decider = name_of(&decision.actor);
+    // A person is said in the middle of a sentence in lower case, `ce poste`; an assistant and the
+    // system keep their names.
+    let decider_in_a_sentence = match decision.actor {
+        JournalActor::Person { .. } => with_its_first_letter(&decider, char::to_lowercase),
+        _ => decider.clone(),
+    };
+    let when = when_said(journal.station_time, at);
+    let by = format!("par {decider_in_a_sentence} {when}");
+    let (refused, accepted) = match &request.asks {
+        Asked::Deletion { .. } => ("Suppression refus\u{E9}e", "Suppression valid\u{E9}e"),
+        Asked::Merge { .. } => ("Fusion refus\u{E9}e", "Fusion valid\u{E9}e"),
+        Asked::SupplierPrices { .. } => ("Refus\u{E9}s", "Valid\u{E9}s"),
+        Asked::WholeRecipe { .. } => ("Refus\u{E9}e", "Valid\u{E9}e"),
+    };
+    shown.subtitle = format!("{} {by}", if is_refused { refused } else { accepted });
+    let mut asked = line("Demand\u{E9}e par", asked_by);
+    asked.detail = Some(asked_when.to_string());
+    let mut decided = line(
+        if is_refused {
+            "Refus\u{E9}e par"
+        } else {
+            "Valid\u{E9}e par"
+        },
+        decider,
+    );
+    decided.detail = Some(when);
+    let mut lines = vec![asked, decided];
+    if is_refused {
+        lines.push(line("Ce qui a chang\u{E9}", NOTHING));
+    }
+    shown.sections = vec![section("La demande", None, lines)];
+    shown.footnote = (!is_refused).then(|| ACCEPTED.to_string());
+    Ok(())
+}
+
+/// The icon of the object of a request, as the catalogue keys it, and what opens it, while it is
+/// there: a recipe or an article deleted, the supplier of the prices, the article a merge merges,
+/// or else the one it keeps. A recipe written whole is not there to open; the prices of a supplier
+/// have no icon of their own, the badge of a supplier draws them.
+async fn icon_and_opens(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    request: &Request,
+) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
+    let unit = purchasing.unit;
+    let opens = |label: &str, kind: RequestObjectOpened, id: String| RequestOpens {
+        label: label.to_string(),
+        kind,
+        id,
+    };
+    Ok(match &request.asks {
+        Asked::Deletion { object } if object.kind == RECIPE => {
+            let Ok(id) = Uuid::parse_str(&object.id) else {
+                return Ok((None, None));
+            };
+            let found = unit
+                .find_recipe(id.into())
+                .await
+                .map_err(ErrorDto::database)?;
+            found.map_or((None, None), |recipe| {
+                (
+                    Some(recipe.icon().name().to_string()),
+                    Some(opens(
+                        "Ouvrir la recette",
+                        RequestObjectOpened::Recipe,
+                        object.id.clone(),
+                    )),
+                )
+            })
+        }
+        Asked::Deletion { object } if object.kind == ARTICLE_OBJECT_KIND => {
+            let Ok(id) = Uuid::parse_str(&object.id) else {
+                return Ok((None, None));
+            };
+            article_icon_and_opens(purchasing, id).await?
+        }
+        Asked::Deletion { object } if object.kind == SUPPLIER_OBJECT_KIND => {
+            let Ok(id) = Uuid::parse_str(&object.id) else {
+                return Ok((None, None));
+            };
+            supplier_opens(purchasing, id).await?
+        }
+        Asked::Deletion { .. } | Asked::WholeRecipe { .. } => (None, None),
+        Asked::SupplierPrices { supplier_id, .. } => {
+            supplier_opens(purchasing, *supplier_id).await?
+        }
+        Asked::Merge {
+            merged_article_id,
+            kept_article_id,
+            ..
+        } => match article_icon_and_opens(purchasing, *merged_article_id).await? {
+            (None, _) => (
+                article_icon_and_opens(purchasing, *kept_article_id)
+                    .await?
+                    .0,
+                None,
+            ),
+            merged => merged,
+        },
+    })
+}
+
+/// The icon of an article and what opens it, while it is there.
+async fn article_icon_and_opens(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    id: Uuid,
+) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
+    let found = purchasing
+        .unit
+        .find_article(id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(found.map_or((None, None), |article| {
+        (
+            Some(article.icon().as_str().to_string()),
+            Some(RequestOpens {
+                label: "Ouvrir l'article".to_string(),
+                kind: RequestObjectOpened::Article,
+                id: id.to_string(),
+            }),
+        )
+    }))
+}
+
+/// What opens a supplier, while it is there; a supplier has no icon of its own.
+async fn supplier_opens(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    id: Uuid,
+) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
+    let found = purchasing
+        .unit
+        .find_supplier(id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok((
+        None,
+        found.map(|_| RequestOpens {
+            label: "Ouvrir le fournisseur".to_string(),
+            kind: RequestObjectOpened::Supplier,
+            id: id.to_string(),
+        }),
+    ))
 }
 
 /// Why the request can no longer be accepted, read by accepting it in a unit that keeps nothing;
@@ -882,15 +1069,15 @@ impl HowMuchItChanges {
 }
 
 /// The recipe written whole of a request, read as its operation reads it, before it exists: its
-/// tags, its components (an article, a recipe or a new article without an offer), its steps and
-/// their totals, and the full cost it would have (`Activite-demande-recette`). None when it is not
+/// icon, its tags, its components (an article, a recipe or a new article without an offer), its
+/// steps and their totals, and the full cost it would have (`Activite-demande-recette`). None when it is not
 /// read: the request can then only be refused, which `notAccepted` says.
 async fn whole_recipe_sections<P, R, I, A, V>(
     purchasing: &SqlitePurchasingPorts<'_>,
     costs: &FullCostsPorts<'_, P, R, I, A, V, SqliteFailure>,
     recipe: &serde_json::Value,
     counted_parts: CountedParts,
-) -> Result<Option<(Vec<String>, Vec<RequestSection>)>, ErrorDto>
+) -> Result<Option<WholeRecipeShown>, ErrorDto>
 where
     P: ArticleReading<Error = SqliteFailure> + OfferReading<Error = SqliteFailure>,
     R: RecipeReading<Error = SqliteFailure>,
@@ -1108,6 +1295,15 @@ where
     ) {
         tags.push(batch_shown(&r#yield));
     }
+    let icon = match &to_create.recipe.icon {
+        Some(icon) => icon.clone(),
+        None => recipes::icon_suggested_for_a_recipe(
+            &to_create.recipe.name,
+            to_create.recipe.category_icon,
+        )
+        .name()
+        .to_string(),
+    };
     let mut sections = vec![
         section("Composants", Some(components_meta), lines),
         section("\u{C9}tapes", Some(steps_meta), step_lines),
@@ -1116,7 +1312,7 @@ where
     let Some((cost, cost_shown)) =
         full_cost_of_a_recipe_to_be(costs, recipe_to_cost, new_to_cost, counted_parts).await?
     else {
-        return Ok(Some((tags, sections)));
+        return Ok(Some((icon, tags, sections)));
     };
     let total = cost.total(super::full_costs::counted_of(counted_parts));
     let without_a_price: Vec<String> = total
@@ -1163,8 +1359,11 @@ where
         note: if cost_shown.is_incomplete { note } else { None },
     };
     sections.push(cost_section);
-    Ok(Some((tags, sections)))
+    Ok(Some((icon, tags, sections)))
 }
+
+/// A recipe written whole as its inspector shows it: its icon, its tags and its sections.
+type WholeRecipeShown = (String, Vec<String>, Vec<RequestSection>);
 
 /// The name of the category a recipe written whole is put in: a new one, or one kept; none when
 /// it is in none.

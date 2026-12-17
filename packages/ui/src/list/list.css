@@ -200,6 +200,24 @@
   line-height: 18px;
 }
 
+/* The sentence of a request that opens it in the inspector: a button drawn as the sentence. */
+.ui-row-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ui-keys-focus .ui-row-open:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .ui-row-refusal {
   display: block;
   margin-top: var(--space-4);

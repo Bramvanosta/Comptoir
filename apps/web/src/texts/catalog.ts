@@ -1571,6 +1571,9 @@ export const catalog = {
       accepting: "Validation en cours…",
       notSent: "La réponse n'a pas pu être envoyée. Réessaie.",
       loadFailed: "Les demandes à valider n'ont pas pu être chargées.",
+      // The inspector of the request selected (CPT-16.21): every word of a request is the core's.
+      inspector: "Inspecteur de la demande",
+      readFailed: "La demande n'a pas pu être lue.",
     },
     // What an actor is, said by its badge on the line of a change.
     actorKind: {

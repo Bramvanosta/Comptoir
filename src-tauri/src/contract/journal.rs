@@ -212,6 +212,9 @@ pub struct ShownJournalChange {
     /// the catalog's: `demande de supprimer la recette`, `a refusé de supprimer`; `null` for any
     /// other change (CPT-16.11).
     pub verb_shown: Option<String>,
+    /// The request a refusal refuses, which its line opens in the inspector of the request;
+    /// `null` for any other change (CPT-16.21).
+    pub request: Option<String>,
     /// The write this one undoes, when it is an undo: the page says it "a annulé un changement
     /// de" its object; `null` otherwise.
     pub undoes: Option<String>,

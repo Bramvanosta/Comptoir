@@ -20,3 +20,125 @@
 .activity-more > p {
   margin: 0;
 }
+
+/* Prune A's `Inspector` of a request (CPT-16.21): its `InspectorHeader`, then its
+   `InspectorSection`s, 24 points apart, a hairline between them, in a grid of one column. */
+.request-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-24);
+  min-width: 0;
+}
+
+/* Prune A's `.pa-ihead`: the badge, then the title, the subtitle and the tags under them, the
+   badge on the top of the title. */
+.request-inspector-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.request-inspector-head > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.request-inspector-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-inspector-title {
+  margin: 0;
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
+  /* `overflow-wrap: anywhere` as Safari 13.1 has it: a long word breaks, and the column keeps its
+     width. */
+  word-break: break-word;
+}
+
+.request-inspector-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+/* Prune A's `.pa-tags`, under the subtitle; a margin after and under each, since Safari 13.1 has
+   no gap in a flex container. */
+.request-inspector-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-8);
+  margin-bottom: calc(0px - var(--space-6));
+}
+
+.request-inspector-tags > :nth-child(n) {
+  margin: 0 var(--space-6) var(--space-6) 0;
+}
+
+/* Prune A's `.pa-isec`: a hairline above it, 24 points over its content, which follows its title
+   12 points under it. */
+.request-inspector-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  min-width: 0;
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* Prune A's `SectionHeader` in a section: its title, then its meta, muted. */
+.request-inspector-heading {
+  margin: 0;
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+.request-inspector-heading small {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: var(--caption-size);
+  letter-spacing: 0;
+}
+
+/* Prune A's `.pa-isec-text`: the sentence under a figure. */
+.request-inspector-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* Why a request can only be refused, or why an answer was refused: in the tone of a warning. */
+.request-inspector-refusal {
+  margin: 0;
+  color: var(--warn);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+/* Prune A's `Actions`: the buttons that end the inspector, on the right, 8 points apart; on the
+   left, what opens the object. */
+.request-inspector-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.request-inspector-actions[data-start] {
+  justify-content: flex-start;
+}
+
+.request-inspector-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
