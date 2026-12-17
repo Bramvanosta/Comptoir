@@ -8,7 +8,11 @@ import type {
   ShownWriteToUndo,
   Sidebar,
 } from "../api/bindings.ts";
-import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failCommand,
+} from "../testing/command-answers.ts";
 import {
   anAssistantActor,
   aPersonActor,
@@ -433,6 +437,124 @@ test("CPT-16.13: ⇧⌘Z once the banner is closed does nothing", async ({ page 
 
   await expect(butterLine(page).locator(".ui-tag")).toHaveText("Annulé");
   expect(restored).toHaveLength(0);
+});
+
+test("CPT-16.13: ⇧⌘Z typed in Chercher while the banner shows sends nothing, the keys the field's", async ({
+  page,
+}) => {
+  await undoTheButter(page, "keys-in-the-search");
+  const restored = answerTheUndo(page, UNDO.write, RESTORE.write);
+  await page.getByRole("searchbox", { name: "Chercher" }).focus();
+
+  await page.keyboard.press("Meta+Shift+KeyZ");
+
+  await expect(banner(page)).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Chercher" })).toBeFocused();
+  expect(restored).toHaveLength(0);
+});
+
+test("CPT-16.13: ⇧⌘Z while a sheet is open sends nothing, the banner behind it staying", async ({
+  page,
+}) => {
+  await undoTheButter(page, "keys-under-a-sheet");
+  const restored = answerTheUndo(page, UNDO.write, RESTORE.write);
+  answerTheWrite(page, { ...BUTTER_READ, write: FINANCIER.write });
+  await select(page, "a créé la recette Financier noisette");
+  await inspector(page).getByRole("button", { name: "Annuler ce changement" }).click();
+  await expect(sheet(page)).toBeVisible();
+
+  await page.keyboard.press("Meta+Shift+KeyZ");
+
+  await expect(sheet(page)).toBeVisible();
+  // The sheet closed, the banner behind it still offers Rétablir.
+  await sheet(page).getByRole("button", { name: "Garder" }).click();
+  await expect(banner(page)).toBeVisible();
+  expect(restored).toHaveLength(0);
+});
+
+test("CPT-16.13: while the core has not answered an undo, Annuler ce changement waits and a second press sends nothing", async ({
+  page,
+}) => {
+  await openWith(page, "undo-held", [BUTTER, FINANCIER, TART]);
+  answerTheWrite(page, BUTTER_READ);
+  await select(page, "Beurre doux 82 %");
+  const held = answerCommandOnceReleased(page, {
+    command: "undoWrite",
+    arguments: [BUTTER.write],
+    answer: { write: UNDO.write },
+  });
+  answerTheChanges(page, [UNDO, undoneBy(BUTTER, UNDO), FINANCIER, TART]);
+  answerTheWrite(page, UNDO_READ);
+  await inspector(page).getByRole("button", { name: "Annuler ce changement" }).click();
+  await sheet(page).getByRole("button", { name: "Annuler le changement" }).click();
+  await expect.poll(() => held.received.length).toBe(1);
+
+  const waiting = inspector(page).getByRole("button", { name: "Annulation en cours…" });
+  await expect(waiting).toHaveAttribute("aria-disabled", "true");
+  // Busy, it says it is disabled, which Playwright would wait on: the press is a person's.
+  await waiting.click({ force: true });
+  await expect(sheet(page)).toHaveCount(0);
+  held.release();
+
+  await expect(inspector(page).getByRole("button")).toHaveText(["Rétablir le changement"]);
+  await expect(banner(page)).toContainText("Changement de Assistant exemple annulé");
+  expect(held.received).toHaveLength(1);
+});
+
+test("CPT-16.13: while the core has not answered Rétablir le changement, it waits and a second press sends nothing", async ({
+  page,
+}) => {
+  await undoTheButter(page, "restore-held");
+  const held = answerCommandOnceReleased(page, {
+    command: "undoWrite",
+    arguments: [UNDO.write],
+    answer: { write: RESTORE.write },
+  });
+  answerTheChanges(page, [RESTORE, undoneBy(UNDO, RESTORE), BUTTER, FINANCIER, TART]);
+  answerTheWrite(page, BUTTER_READ);
+
+  await inspector(page).getByRole("button", { name: "Rétablir le changement" }).click();
+  await expect.poll(() => held.received.length).toBe(1);
+
+  const waiting = inspector(page).getByRole("button", { name: "Rétablissement en cours…" });
+  await expect(waiting).toHaveAttribute("aria-disabled", "true");
+  // Busy, it says it is disabled, which Playwright would wait on: the press is a person's.
+  await waiting.click({ force: true });
+  held.release();
+
+  await expect(butterLine(page).locator(".ui-tag")).toHaveCount(0);
+  await expect(inspector(page).getByRole("button")).toHaveText(["Annuler ce changement"]);
+  expect(held.received).toHaveLength(1);
+});
+
+test("CPT-16.13: another change opened while an undo is sent keeps the selection and the focus in its inspector", async ({
+  page,
+}) => {
+  await openWith(page, "undo-then-another", [BUTTER, FINANCIER, TART]);
+  answerTheWrite(page, BUTTER_READ);
+  answerTheWrite(page, { ...BUTTER_READ, write: FINANCIER.write });
+  await select(page, "Beurre doux 82 %");
+  const held = answerCommandOnceReleased(page, {
+    command: "undoWrite",
+    arguments: [BUTTER.write],
+    answer: { write: UNDO.write },
+  });
+  answerTheChanges(page, [UNDO, undoneBy(BUTTER, UNDO), FINANCIER, TART]);
+  await inspector(page).getByRole("button", { name: "Annuler ce changement" }).click();
+  await sheet(page).getByRole("button", { name: "Annuler le changement" }).click();
+  await expect.poll(() => held.received.length).toBe(1);
+  await select(page, "a créé la recette Financier noisette");
+  const undoTheFinancier = inspector(page).getByRole("button", { name: "Annuler ce changement" });
+  await undoTheFinancier.focus();
+
+  held.release();
+
+  await expect(dayLines(page).first()).toContainText("Ce poste a annulé un changement de");
+  await expect(butterLine(page).locator(".ui-tag")).toHaveText("Annulé");
+  await expect(
+    lineOf(page, "a créé la recette Financier noisette").getByRole("button"),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(undoTheFinancier).toBeFocused();
 });
 
 test("CPT-16.13: Rétablir le changement while the banner shows its undo goes through the banner, once, which closes, and the focus goes to the line of the price back", async ({
