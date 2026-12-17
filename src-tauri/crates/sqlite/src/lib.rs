@@ -199,7 +199,9 @@ impl Database {
         Self::open_with(folder, &MIGRATIONS).await
     }
 
-    /// [`Database::open`] with other migrations than Comptoir's: those of a test.
+    /// [`Database::open`] with other migrations than Comptoir's: those of a test. A database it
+    /// refuses is closed as [`Database::close`] closes it: closed by the pool alone, it could keep
+    /// its `-wal` and `-shm` beside it, and a refused database is left as it was.
     pub async fn open_with(folder: &Path, migrations: &Migrator) -> Result<Self, OpenError> {
         let path = folder.join(DATABASE_FILE);
         create_private(&path).map_err(|source| OpenError::Private {
@@ -215,24 +217,25 @@ impl Database {
             .pragma("fullfsync", "ON")
             .pragma("checkpoint_fullfsync", "ON");
         let pool = SqlitePool::connect_with(options).await?;
-        if let Err(e) = into_wal(&pool).await {
-            pool.close().await;
+        let database = Self { pool, path };
+        if let Err(e) = into_wal(&database.pool).await {
+            database.close().await;
             return Err(e.into());
         }
-        let journal = ["", "-wal", "-shm"].map(|suffix| with_suffix(&path, suffix));
+        let journal = ["", "-wal", "-shm"].map(|suffix| with_suffix(&database.path, suffix));
         for file in &journal {
             if let Err(source) = restrict_permissions(file) {
-                pool.close().await;
+                database.close().await;
                 return Err(OpenError::Private {
                     path: file.clone(),
                     source,
                 });
             }
         }
-        match prepare(&pool, &path, migrations).await {
-            Ok(()) => Ok(Self { pool, path }),
+        match prepare(&database.pool, &database.path, migrations).await {
+            Ok(()) => Ok(database),
             Err(e) => {
-                pool.close().await;
+                database.close().await;
                 Err(e)
             }
         }
@@ -318,12 +321,16 @@ impl Database {
         self.pool.close().await;
         // The connections of the pool may close at the same moment, each seeing another still
         // open, and leave the journal beside the file. One last connection, closed alone, writes
-        // it back and removes it.
-        if let Ok(connection) = SqliteConnectOptions::new()
+        // it back and removes it; it must read first, since SQLite opens the journal of a
+        // connection at its first read, and a connection that read nothing leaves it as it is.
+        if let Ok(mut connection) = SqliteConnectOptions::new()
             .filename(&self.path)
             .connect()
             .await
         {
+            let _ = sqlx::query("SELECT count(*) FROM sqlite_master")
+                .execute(&mut connection)
+                .await;
             let _ = connection.close().await;
         }
     }
