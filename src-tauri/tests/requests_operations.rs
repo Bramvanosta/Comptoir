@@ -10,7 +10,7 @@ mod support;
 mod undo_support;
 
 use comptoir_example_data::{
-    article_id, category_id, channel_id, offer_id, recipe_id, supplier_id,
+    article_id, category_id, channel_id, fixed_charge_id, offer_id, recipe_id, supplier_id,
 };
 use comptoir_lib::commands::{
     ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
@@ -1410,14 +1410,19 @@ async fn a_request_decided_says_what_was_decided_without_its_figures() {
         assert!(detail.starts_with("\u{E0} "), "{detail}");
         detail.to_string()
     };
-    let line = |label: &str, detail: Option<String>, value: &str| json!({ "label": label, "detail": detail, "before": null, "value": value, "icon": null, "warns": false });
+    let line = |label: &str, detail: Option<String>, value: &str| {
+        json!({
+            "label": label, "detail": detail, "before": null, "value": value, "icon": null,
+            "warns": false,
+        })
+    };
     let asked_at = at(&prices["sections"][0]["lines"][0]);
     let decided_at = at(&prices["sections"][0]["lines"][1]);
     assert_eq!(prices["state"], "accepted");
     assert_eq!(prices["title"], "6 prix de Grossiste exemple");
     assert_eq!(
         prices["subtitle"],
-        format!("Valid\u{E9}s par ce poste {decided_at}")
+        format!("Valid\u{E9}s par ce poste {decided_at}, \u{E0} partir du 1er d\u{E9}c.")
     );
     assert_eq!(
         prices["sections"],
@@ -1438,6 +1443,7 @@ async fn a_request_decided_says_what_was_decided_without_its_figures() {
     );
     assert_eq!(prices["acceptShown"], Value::Null);
     assert_eq!(prices["notAccepted"], Value::Null);
+    // Accepted, the prices open nothing.
     assert_eq!(prices["opens"], Value::Null);
     let asked_at = at(&deletion["sections"][0]["lines"][0]);
     let refused_at = at(&deletion["sections"][0]["lines"][1]);
@@ -1619,4 +1625,84 @@ async fn a_line_decided_beside_one_waiting_on_the_same_object_says_no_figure() {
         "{}",
         detail(&refused_merge)
     );
+}
+
+/// The step of a recipe, its first by its position: its identifier.
+async fn first_step_of(set: &UndoOnSqlite, recipe: &str) -> String {
+    sqlx::query_scalar("SELECT id FROM recipe_step WHERE recipe_id = ? ORDER BY position LIMIT 1")
+        .bind(recipe)
+        .fetch_one(set.database.pool())
+        .await
+        .expect("a step")
+}
+
+/// CPT-16.21: a request refused opens what a person opens its object in: a step its recipe, an
+/// offer its article, a fixed charge the screen Établissement, which names none; once the owner is
+/// gone, nothing.
+#[tokio::test]
+async fn a_request_refused_opens_the_page_its_object_is_on() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let step = first_step_of(&set, &copy).await;
+    let offer = offer_id::BEURRE_GROSSISTE.to_string();
+    let charge = fixed_charge_id::BANQUE.to_string();
+    let mut refused_ones = Vec::new();
+    for (kind, id) in [
+        ("recipe-step", &step),
+        ("offer", &offer),
+        ("fixed-charge", &charge),
+    ] {
+        let request = asked(&set, deletion_of(kind, id)).await.expect("asked");
+        refused(&set, &request).await.expect("refused");
+        refused_ones.push(request);
+    }
+
+    let opened: Vec<Value> = {
+        let mut opened = Vec::new();
+        for request in &refused_ones {
+            opened.push(json_of(read(&set, request).await)["opens"].clone());
+        }
+        opened
+    };
+
+    assert_eq!(
+        opened,
+        [
+            json!({ "label": "Ouvrir la recette", "kind": "recipe", "id": copy }),
+            json!({
+                "label": "Ouvrir l'article",
+                "kind": "article",
+                "id": article_id::BEURRE.to_string(),
+            }),
+            json!({ "label": "Ouvrir l'\u{E9}tablissement", "kind": "venue", "id": null }),
+        ]
+    );
+    // The recipe of the step deleted since, the refusal of its step opens nothing.
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &deletion).await.expect("accepted");
+    assert_eq!(
+        json_of(read(&set, &refused_ones[0]).await)["opens"],
+        Value::Null
+    );
+}
+
+/// CPT-16.21: a recipe written whole keeps its icon once decided, and a merge accepted shows no
+/// icon of the article kept under the name of the one merged, gone.
+#[tokio::test]
+async fn a_request_decided_keeps_the_icon_of_its_object_while_it_is_there() {
+    let set = UndoOnSqlite::new().await;
+    let recipe = asked(&set, almond_tart_of_six()).await.expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let merge = asked(&set, merge_of(butter)).await.expect("asked");
+    let waiting = json_of(read(&set, &recipe).await)["icon"].clone();
+    refused(&set, &recipe).await.expect("refused");
+    accepted(&set, &merge).await.expect("accepted");
+
+    assert_eq!(json_of(read(&set, &recipe).await)["icon"], waiting);
+    assert!(waiting.is_string(), "{waiting}");
+    let merged = json_of(read(&set, &merge).await);
+    assert_eq!(merged["title"], "Beurre doux");
+    assert_eq!(merged["icon"], Value::Null);
 }

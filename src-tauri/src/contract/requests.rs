@@ -82,7 +82,8 @@ pub struct RequestQuery {
 
 /// The requests listed, the waiting ones the earliest asked first, then the decided ones the latest
 /// decided first, the count of those waiting written as the toolbar of Activité says it (`3
-/// demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
+/// demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone,
+/// written as the heading of "À valider" says it (`3`, `0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRequests {
@@ -232,23 +233,28 @@ pub struct ShownRequestToDecide {
     pub opens: Option<RequestOpens>,
 }
 
-/// What the inspector of a request refused opens: its words (`Ouvrir la recette`) and the object,
-/// by its kind and its identifier.
+/// What the inspector of a request refused opens: its words (`Ouvrir la recette`, `Ouvrir les
+/// canaux`) and the page, by its kind and the identifier of its object; none for a screen of
+/// Rentabilité, which lists its objects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestOpens {
     pub label: String,
     pub kind: RequestObjectOpened,
-    pub id: String,
+    pub id: Option<String>,
 }
 
-/// The kinds of the objects the inspector of a request opens: a recipe, an article, a supplier.
+/// The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
+/// Canaux, Appareils and Établissement of Rentabilité.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum RequestObjectOpened {
     Recipe,
     Article,
     Supplier,
+    Channels,
+    Appliances,
+    Venue,
 }
 
 /// A section of the inspector of a request: its title (`Ce qui part avec elle`, `Les prix`,

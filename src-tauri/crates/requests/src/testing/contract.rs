@@ -276,8 +276,9 @@ pub async fn lists_the_waiting_requests_the_earliest_asked_first<H: RequestsHarn
 }
 
 /// The requests of the states asked are listed the waiting ones first, the earliest asked first,
-/// then the decided ones, the latest decided first whenever they were asked, those of other
-/// states left out; no state asked lists none.
+/// for one time the one kept first first, then the decided ones, the latest decided first whenever
+/// they were asked, for one time the one kept last first, those of other states left out; no state
+/// asked lists none.
 pub async fn lists_the_waiting_requests_first_then_the_latest_decided<H: RequestsHarness>() {
     let harness = harness::<H>().await;
     let request = |number: u16, asked_at: &str, state: RequestState| {
@@ -303,6 +304,10 @@ pub async fn lists_the_waiting_requests_first_then_the_latest_decided<H: Request
         request(3, "2026-12-04T15:40:00Z", accepted),
         request(4, "2026-12-04T14:00:00Z", refused_last),
         request(5, "2026-12-04T15:40:00Z", RequestState::Waiting),
+        // Asked at the same time as 5, kept after it.
+        request(6, "2026-12-04T15:40:00Z", RequestState::Waiting),
+        // Refused at the same time as 1, kept after it.
+        request(7, "2026-12-04T13:00:00Z", refused.clone()),
     ] {
         asked(&harness, request).await;
     }
@@ -322,9 +327,9 @@ pub async fn lists_the_waiting_requests_first_then_the_latest_decided<H: Request
     .await;
     let refused = listed(&[RequestStateKind::Refused]).await;
 
-    assert_eq!(ids(decided), numbers(&[4, 3, 1]));
-    assert_eq!(ids(every), numbers(&[2, 5, 4, 3, 1]));
-    assert_eq!(ids(refused), numbers(&[4, 1]));
+    assert_eq!(ids(decided), numbers(&[4, 3, 7, 1]));
+    assert_eq!(ids(every), numbers(&[2, 5, 6, 4, 3, 7, 1]));
+    assert_eq!(ids(refused), numbers(&[4, 7, 1]));
     assert_eq!(listed(&[]).await, Vec::<Request>::new());
 }
 

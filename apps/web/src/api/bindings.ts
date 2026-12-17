@@ -2871,17 +2871,21 @@ export type RequestNotDecided = {
 	said: string,
 };
 
-/**  The kinds of the objects the inspector of a request opens: a recipe, an article, a supplier. */
-export type RequestObjectOpened = "recipe" | "article" | "supplier";
+/**
+ *  The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
+ *  Canaux, Appareils and Établissement of Rentabilité.
+ */
+export type RequestObjectOpened = "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue";
 
 /**
- *  What the inspector of a request refused opens: its words (`Ouvrir la recette`) and the object,
- *  by its kind and its identifier.
+ *  What the inspector of a request refused opens: its words (`Ouvrir la recette`, `Ouvrir les
+ *  canaux`) and the page, by its kind and the identifier of its object; none for a screen of
+ *  Rentabilité, which lists its objects.
  */
 export type RequestOpens = {
 	label: string,
 	kind: RequestObjectOpened,
-	id: string,
+	id: string | null,
 };
 
 /**  The requests a list asks: those of the states given, the waiting ones when it gives none. */
@@ -3833,7 +3837,8 @@ export type ShownRequestToDecide = {
 /**
  *  The requests listed, the waiting ones the earliest asked first, then the decided ones the latest
  *  decided first, the count of those waiting written as the toolbar of Activité says it (`3
- *  demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
+ *  demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone,
+ *  written as the heading of "À valider" says it (`3`, `0`).
  */
 export type ShownRequests = {
 	countShown: string,

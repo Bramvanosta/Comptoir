@@ -116,7 +116,10 @@ describe("the commands of the requests to validate", () => {
     expectTypeOf<ShownRequestToDecide["opens"]>().toEqualTypeOf<RequestOpens | null>();
     expectTypeOf<RequestOpens["label"]>().toEqualTypeOf<string>();
     expectTypeOf<RequestOpens["kind"]>().toEqualTypeOf<RequestObjectOpened>();
-    expectTypeOf<RequestObjectOpened>().toEqualTypeOf<"recipe" | "article" | "supplier">();
+    expectTypeOf<RequestOpens["id"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<RequestObjectOpened>().toEqualTypeOf<
+      "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue"
+    >();
     expectTypeOf<ShownJournalChange["request"]>().toEqualTypeOf<string | null>();
   });
 

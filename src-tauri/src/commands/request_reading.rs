@@ -15,7 +15,10 @@ use std::fmt::Display;
 
 use crate::purchasing::SqliteFailure;
 use chrono::{DateTime, Utc};
-use comptoir_journal::{ChangeJournalReading, ListChangesPorts, WriteReading, read_listed_writes};
+use comptoir_journal::{
+    ChangeAction, ChangeJournalReading, ListChangesPorts, ValueAsked, WriteReading,
+    read_listed_writes,
+};
 use comptoir_kernel::{
     Amount, CalendarDay, Refusal, Sign, StationTime, TimeAtTheStation, UnitPrice,
     folded_for_a_search, joined_in_french, said_day_beside, shown_amount_per_reference_unit,
@@ -27,14 +30,19 @@ use comptoir_profitability::{
     FullCostCause, IngredientToCost, MissingItemReason, NestedRecipeToCost, OfferAtAnotherPrice,
     PricesToChange, Product, RecipeAtAnotherPrice, RecipeToCost, SideOfThePricesGiven,
 };
+use comptoir_profitability::{
+    APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+    FIXED_CHARGE_OBJECT_KIND, KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
+    SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
+};
 use comptoir_purchasing::{
-    ARTICLE_OBJECT_KIND, ArticleReading, ArticleUnitPrice, LastPriceChangePorts,
-    OfferPricesNowAndAfter, OfferReading, PurchasePriceReading, SUPPLIER_OBJECT_KIND,
-    SupplierReading, list_articles, read_prices_added,
+    ARTICLE_OBJECT_KIND, ArticleReading, ArticleUnitPrice, LastPriceChangePorts, OFFER_OBJECT_KIND,
+    OfferPricesNowAndAfter, OfferReading, PURCHASE_PRICE_OBJECT_KIND, PurchasePriceReading,
+    SUPPLIER_OBJECT_KIND, SupplierReading, VARIANT_OBJECT_KIND, list_articles, read_prices_added,
 };
 use comptoir_recipes::{
-    self as recipes, ComponentHeldContent, DraftLineOf, IngredientReading, RecipeReading, Step,
-    StepDescription, list_recipes,
+    self as recipes, ComponentHeldContent, DraftLineOf, DraftToCreate, IngredientReading,
+    RecipeReading, Step, StepDescription, list_recipes,
 };
 use comptoir_requests::{
     AcceptRequestPorts, Asked, DecideRequestRequest, Request, RequestId, RequestOutcome,
@@ -292,6 +300,10 @@ where
                 shown.icon = Some(icon);
                 shown.tags = tags;
                 shown.sections = sections;
+            } else {
+                // Decided, or not read whole: the icon its acceptance would give it still says
+                // what it is.
+                shown.icon = whole_recipe_icon(purchasing, recipe).await?;
             }
             "Cr\u{E9}er la recette".to_string()
         }
@@ -323,7 +335,7 @@ where
             "Fusionner".to_string()
         }
     };
-    let (icon, opens) = icon_and_opens(purchasing, &request).await?;
+    let (icon, opens) = icon_and_opens(purchasing, journal, &request).await?;
     shown.icon = shown.icon.or(icon);
     match request.state.kind() {
         RequestStateKind::Waiting if not_accepted.is_none() => {
@@ -392,6 +404,11 @@ where
         Asked::WholeRecipe { .. } => ("Refus\u{E9}e", "Valid\u{E9}e"),
     };
     shown.subtitle = format!("{} {by}", if is_refused { refused } else { accepted });
+    // The prices of a supplier keep the day they start from, which says what was decided.
+    if let Asked::SupplierPrices { day, .. } = &request.asks {
+        let from = said_day_beside(day, &journal.station_time.today());
+        shown.subtitle = format!("{}, \u{E0} partir du {from}", shown.subtitle);
+    }
     let mut asked = line("Demand\u{E9}e par", asked_by);
     asked.detail = Some(asked_when.to_string());
     let mut decided = line(
@@ -412,112 +429,329 @@ where
     Ok(())
 }
 
-/// The icon of the object of a request, as the catalogue keys it, and what opens it, while it is
-/// there: a recipe or an article deleted, the supplier of the prices, the article a merge merges,
-/// or else the one it keeps. A recipe written whole is not there to open; the prices of a supplier
-/// have no icon of their own, the badge of a supplier draws them.
-async fn icon_and_opens(
-    purchasing: &SqlitePurchasingPorts<'_>,
-    request: &Request,
-) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
-    let unit = purchasing.unit;
-    let opens = |label: &str, kind: RequestObjectOpened, id: String| RequestOpens {
-        label: label.to_string(),
-        kind,
-        id,
-    };
-    Ok(match &request.asks {
-        Asked::Deletion { object } if object.kind == RECIPE => {
-            let Ok(id) = Uuid::parse_str(&object.id) else {
-                return Ok((None, None));
-            };
-            let found = unit
-                .find_recipe(id.into())
-                .await
-                .map_err(ErrorDto::database)?;
-            found.map_or((None, None), |recipe| {
-                (
-                    Some(recipe.icon().name().to_string()),
-                    Some(opens(
-                        "Ouvrir la recette",
-                        RequestObjectOpened::Recipe,
-                        object.id.clone(),
-                    )),
-                )
-            })
+/// What a request refused opens, by the kind of the object a deletion names: the page of the
+/// recipe, the article or the supplier it belongs to, reached through the fields by which an
+/// object names its owner (a component or a step its recipe, a variant its article; an offer its
+/// article and a price its offer, these two read from the stores), or the screen of Rentabilité
+/// that lists it (a channel, a sale and its packaging on Canaux; an appliance and the price of the
+/// kWh on Appareils; a fixed charge, its amounts and the settings of the work on Établissement).
+/// Every kind a deletion may be asked of has one.
+fn opened_for(
+    kind: &str,
+) -> Option<(&'static [(&'static str, &'static str)], RequestObjectOpened)> {
+    const NO_OWNER: &[(&str, &str)] = &[];
+    Some(match kind {
+        RECIPE => (NO_OWNER, RequestObjectOpened::Recipe),
+        COMPONENT => (&[(COMPONENT, "recipeId")], RequestObjectOpened::Recipe),
+        STEP => (&[(STEP, "recipeId")], RequestObjectOpened::Recipe),
+        ARTICLE_OBJECT_KIND => (NO_OWNER, RequestObjectOpened::Article),
+        VARIANT_OBJECT_KIND => (
+            &[(VARIANT_OBJECT_KIND, "articleId")],
+            RequestObjectOpened::Article,
+        ),
+        // Their article is read from the stores (`offer_of`).
+        OFFER_OBJECT_KIND | PURCHASE_PRICE_OBJECT_KIND => (NO_OWNER, RequestObjectOpened::Article),
+        SUPPLIER_OBJECT_KIND => (NO_OWNER, RequestObjectOpened::Supplier),
+        CHANNEL_OBJECT_KIND | SALE_OBJECT_KIND | SALE_PACKAGING_OBJECT_KIND => {
+            (NO_OWNER, RequestObjectOpened::Channels)
         }
-        Asked::Deletion { object } if object.kind == ARTICLE_OBJECT_KIND => {
-            let Ok(id) = Uuid::parse_str(&object.id) else {
-                return Ok((None, None));
-            };
-            article_icon_and_opens(purchasing, id).await?
+        APPLIANCE_OBJECT_KIND | KWH_PRICE_OBJECT_KIND => {
+            (NO_OWNER, RequestObjectOpened::Appliances)
         }
-        Asked::Deletion { object } if object.kind == SUPPLIER_OBJECT_KIND => {
-            let Ok(id) = Uuid::parse_str(&object.id) else {
-                return Ok((None, None));
-            };
-            supplier_opens(purchasing, id).await?
-        }
-        Asked::Deletion { .. } | Asked::WholeRecipe { .. } => (None, None),
-        Asked::SupplierPrices { supplier_id, .. } => {
-            supplier_opens(purchasing, *supplier_id).await?
-        }
-        Asked::Merge {
-            merged_article_id,
-            kept_article_id,
-            ..
-        } => match article_icon_and_opens(purchasing, *merged_article_id).await? {
-            (None, _) => (
-                article_icon_and_opens(purchasing, *kept_article_id)
-                    .await?
-                    .0,
-                None,
-            ),
-            merged => merged,
-        },
+        FIXED_CHARGE_OBJECT_KIND
+        | FIXED_CHARGE_AMOUNT_OBJECT_KIND
+        | TARGET_HOURLY_RATE_OBJECT_KIND
+        | PRODUCTION_HOURS_OBJECT_KIND => (NO_OWNER, RequestObjectOpened::Venue),
+        _ => return None,
     })
 }
 
-/// The icon of an article and what opens it, while it is there.
-async fn article_icon_and_opens(
+/// The words of what opens a kind of page.
+fn opens_said(kind: RequestObjectOpened) -> &'static str {
+    match kind {
+        RequestObjectOpened::Recipe => "Ouvrir la recette",
+        RequestObjectOpened::Article => "Ouvrir l'article",
+        RequestObjectOpened::Supplier => "Ouvrir le fournisseur",
+        RequestObjectOpened::Channels => "Ouvrir les canaux",
+        RequestObjectOpened::Appliances => "Ouvrir les appareils",
+        RequestObjectOpened::Venue => "Ouvrir l'\u{E9}tablissement",
+    }
+}
+
+/// Whether the journal says an object is gone: its latest entry deletes it. An object the journal
+/// holds no entry of is there.
+async fn is_gone<J>(journal: &JournalPorts<'_, J>, kind: &str, id: &str) -> Result<bool, ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let latest = journal
+        .journal
+        .latest_entries_of_the_objects(kind, &[id.to_string()])
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(latest
+        .iter()
+        .any(|recorded| recorded.entry.action() == ChangeAction::Deleted))
+}
+
+/// The owner an object names by a field, as the journal holds it now; none when it holds none.
+async fn owner_named<J>(
+    journal: &JournalPorts<'_, J>,
+    kind: &str,
+    id: &str,
+    field: &str,
+) -> Result<Option<String>, ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let asked = [ValueAsked {
+        object_kind: kind.to_string(),
+        object_id: id.to_string(),
+        field: field.to_string(),
+        at_or_before: i64::MAX,
+    }];
+    let values = journal
+        .journal
+        .entry_values_at(&asked)
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(values
+        .into_iter()
+        .next()
+        .flatten()
+        .and_then(|value| value.as_str().map(str::to_string)))
+}
+
+/// The icon of the object of a request, as the catalogue keys it, and what opens it once refused,
+/// while it and what it belongs to are there (`opened_for`). A recipe or an article deleted has
+/// its icon, the article a merge merges its own; an object gone has none, nor a recipe written
+/// whole, whose icon its request gives (`whole_recipe_icon`), nor the prices of a supplier, which
+/// the badge of a supplier draws.
+async fn icon_and_opens<J>(
     purchasing: &SqlitePurchasingPorts<'_>,
-    id: Uuid,
-) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
+    journal: &JournalPorts<'_, J>,
+    request: &Request,
+) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    match &request.asks {
+        Asked::Deletion { object } => {
+            let icon = match object.kind.as_str() {
+                RECIPE => recipe_icon(purchasing, &object.id).await?,
+                ARTICLE_OBJECT_KIND => article_icon(purchasing, &object.id).await?,
+                _ => None,
+            };
+            let opens = deletion_opens(purchasing, journal, &object.kind, &object.id).await?;
+            Ok((icon, opens))
+        }
+        Asked::WholeRecipe { .. } => Ok((None, None)),
+        Asked::SupplierPrices { supplier_id, .. } => Ok((
+            None,
+            page_opens(
+                purchasing,
+                RequestObjectOpened::Supplier,
+                &supplier_id.to_string(),
+            )
+            .await?,
+        )),
+        Asked::Merge {
+            merged_article_id, ..
+        } => {
+            let merged = merged_article_id.to_string();
+            match article_icon(purchasing, &merged).await? {
+                Some(icon) => Ok((
+                    Some(icon),
+                    page_opens(purchasing, RequestObjectOpened::Article, &merged).await?,
+                )),
+                // The article merged is gone: no icon of another under its name.
+                None => Ok((None, None)),
+            }
+        }
+    }
+}
+
+/// What opens the page of the object a deletion names, or of what it belongs to: none when the
+/// object or its owner is gone.
+async fn deletion_opens<J>(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    journal: &JournalPorts<'_, J>,
+    kind: &str,
+    id: &str,
+) -> Result<Option<RequestOpens>, ErrorDto>
+where
+    J: ChangeJournalReading,
+    <J as ChangeJournalReading>::Error: Display,
+{
+    let Some((owners, opened)) = opened_for(kind) else {
+        return Ok(None);
+    };
+    // An offer and a price name their owner in the stores, which say too whether they are there.
+    if kind == OFFER_OBJECT_KIND || kind == PURCHASE_PRICE_OBJECT_KIND {
+        let Some(offer) = offer_of(purchasing, kind, id).await? else {
+            return Ok(None);
+        };
+        let article = Uuid::from(offer.article_id()).to_string();
+        return page_opens(purchasing, opened, &article).await;
+    }
+    if is_gone(journal, kind, id).await? {
+        return Ok(None);
+    }
+    let mut owner = id.to_string();
+    for (of_kind, field) in owners {
+        match owner_named(journal, of_kind, &owner, field).await? {
+            Some(found) => owner = found,
+            None => return Ok(None),
+        }
+    }
+    page_opens(purchasing, opened, &owner).await
+}
+
+/// The offer a deletion of an offer or of one of its prices names, while both are there.
+async fn offer_of(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    kind: &str,
+    id: &str,
+) -> Result<Option<comptoir_purchasing::Offer>, ErrorDto> {
+    let Ok(id) = Uuid::parse_str(id) else {
+        return Ok(None);
+    };
+    let unit = purchasing.unit;
+    let offer_id = if kind == PURCHASE_PRICE_OBJECT_KIND {
+        let found = unit
+            .find_purchase_price(id.into())
+            .await
+            .map_err(ErrorDto::database)?;
+        match found {
+            Some(price) => price.offer_id(),
+            None => return Ok(None),
+        }
+    } else {
+        id.into()
+    };
+    unit.find_offer(offer_id).await.map_err(ErrorDto::database)
+}
+
+/// What opens a page: a recipe, an article or a supplier by its identifier, while it is there; a
+/// screen of Rentabilité, which lists its objects, without one.
+async fn page_opens(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    kind: RequestObjectOpened,
+    id: &str,
+) -> Result<Option<RequestOpens>, ErrorDto> {
+    let unit = purchasing.unit;
+    let is_there = match kind {
+        RequestObjectOpened::Recipe
+        | RequestObjectOpened::Article
+        | RequestObjectOpened::Supplier => {
+            let Ok(uuid) = Uuid::parse_str(id) else {
+                return Ok(None);
+            };
+            match kind {
+                RequestObjectOpened::Recipe => unit
+                    .find_recipe(uuid.into())
+                    .await
+                    .map_err(ErrorDto::database)?
+                    .is_some(),
+                RequestObjectOpened::Article => unit
+                    .find_article(uuid.into())
+                    .await
+                    .map_err(ErrorDto::database)?
+                    .is_some(),
+                _ => unit
+                    .find_supplier(uuid.into())
+                    .await
+                    .map_err(ErrorDto::database)?
+                    .is_some(),
+            }
+        }
+        RequestObjectOpened::Channels
+        | RequestObjectOpened::Appliances
+        | RequestObjectOpened::Venue => {
+            return Ok(Some(RequestOpens {
+                label: opens_said(kind).to_string(),
+                kind,
+                id: None,
+            }));
+        }
+    };
+    Ok(is_there.then(|| RequestOpens {
+        label: opens_said(kind).to_string(),
+        kind,
+        id: Some(id.to_string()),
+    }))
+}
+
+/// The icon of a recipe, while it is there.
+async fn recipe_icon(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    id: &str,
+) -> Result<Option<String>, ErrorDto> {
+    let Ok(id) = Uuid::parse_str(id) else {
+        return Ok(None);
+    };
+    let found = purchasing
+        .unit
+        .find_recipe(id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(found.map(|recipe| recipe.icon().name().to_string()))
+}
+
+/// The icon of an article, while it is there.
+async fn article_icon(
+    purchasing: &SqlitePurchasingPorts<'_>,
+    id: &str,
+) -> Result<Option<String>, ErrorDto> {
+    let Ok(id) = Uuid::parse_str(id) else {
+        return Ok(None);
+    };
     let found = purchasing
         .unit
         .find_article(id.into())
         .await
         .map_err(ErrorDto::database)?;
-    Ok(found.map_or((None, None), |article| {
-        (
-            Some(article.icon().as_str().to_string()),
-            Some(RequestOpens {
-                label: "Ouvrir l'article".to_string(),
-                kind: RequestObjectOpened::Article,
-                id: id.to_string(),
-            }),
-        )
-    }))
+    Ok(found.map(|article| article.icon().as_str().to_string()))
 }
 
-/// What opens a supplier, while it is there; a supplier has no icon of its own.
-async fn supplier_opens(
+/// The icon of the recipe a request writes whole, as its acceptance would create it: the one it
+/// gives, else the one suggested by its name and its category; none when it is not read. Whatever
+/// the state of the request.
+async fn whole_recipe_icon(
     purchasing: &SqlitePurchasingPorts<'_>,
-    id: Uuid,
-) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto> {
-    let found = purchasing
-        .unit
-        .find_supplier(id.into())
-        .await
-        .map_err(ErrorDto::database)?;
-    Ok((
-        None,
-        found.map(|_| RequestOpens {
-            label: "Ouvrir le fournisseur".to_string(),
-            kind: RequestObjectOpened::Supplier,
-            id: id.to_string(),
-        }),
-    ))
+    recipe: &serde_json::Value,
+) -> Result<Option<String>, ErrorDto> {
+    let Ok(draft) = whole_recipe_read(recipe) else {
+        return Ok(None);
+    };
+    let ports = DraftCreationPorts {
+        unit: purchasing.unit,
+        ingredients: &IngredientsOfPurchasing,
+        ids: purchasing.ids,
+        actor: purchasing.actor,
+    };
+    match draft_read(&ports, &draft).await {
+        Ok(read) => Ok(Some(icon_of_the_recipe_to_create(&read.to_create))),
+        Err(failure @ ErrorDto::Database { .. }) => Err(failure),
+        Err(_) => Ok(None),
+    }
+}
+
+/// The icon a recipe to create takes: the one it gives, else the one suggested by its name and the
+/// icon of its category.
+fn icon_of_the_recipe_to_create(to_create: &DraftToCreate) -> String {
+    match &to_create.recipe.icon {
+        Some(icon) => icon.clone(),
+        None => recipes::icon_suggested_for_a_recipe(
+            &to_create.recipe.name,
+            to_create.recipe.category_icon,
+        )
+        .name()
+        .to_string(),
+    }
 }
 
 /// Why the request can no longer be accepted, read by accepting it in a unit that keeps nothing;
@@ -1070,8 +1304,8 @@ impl HowMuchItChanges {
 
 /// The recipe written whole of a request, read as its operation reads it, before it exists: its
 /// icon, its tags, its components (an article, a recipe or a new article without an offer), its
-/// steps and their totals, and the full cost it would have (`Activite-demande-recette`). None when it is not
-/// read: the request can then only be refused, which `notAccepted` says.
+/// steps and their totals, and the full cost it would have (`Activite-demande-recette`). None
+/// when it is not read: the request can then only be refused, which `notAccepted` says.
 async fn whole_recipe_sections<P, R, I, A, V>(
     purchasing: &SqlitePurchasingPorts<'_>,
     costs: &FullCostsPorts<'_, P, R, I, A, V, SqliteFailure>,
@@ -1295,15 +1529,7 @@ where
     ) {
         tags.push(batch_shown(&r#yield));
     }
-    let icon = match &to_create.recipe.icon {
-        Some(icon) => icon.clone(),
-        None => recipes::icon_suggested_for_a_recipe(
-            &to_create.recipe.name,
-            to_create.recipe.category_icon,
-        )
-        .name()
-        .to_string(),
-    };
+    let icon = icon_of_the_recipe_to_create(to_create);
     let mut sections = vec![
         section("Composants", Some(components_meta), lines),
         section("\u{C9}tapes", Some(steps_meta), step_lines),
