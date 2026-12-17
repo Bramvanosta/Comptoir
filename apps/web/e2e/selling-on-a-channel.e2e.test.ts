@@ -20,6 +20,12 @@ const rowOf = (page: Page, channel: string, name: string) =>
   rowsOf(page, channel).filter({ hasText: name });
 const priceOf = (page: Page, name: string) =>
   mainOf(page).getByRole("textbox", { name: `Prix de ${name}`, exact: true });
+/** How many products the channel sells, as the core last counted them above the table. */
+const countedOf = (page: Page) =>
+  mainOf(page)
+    .locator(".ui-section-header")
+    .filter({ has: page.getByRole("heading", { name: "Produits vendus sur ce canal" }) })
+    .locator(".ui-section-meta");
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
 /** Opens Canaux on a channel, its products read. */
@@ -33,13 +39,19 @@ async function openChannel(page: Page, address: string, channel: string): Promis
   await expect(rowsOf(page, channel).first()).toBeVisible();
 }
 
-/** Empties the price of a product, which the core stops at once, and closes its banner. */
+/**
+ * Empties the price of a product, which the core stops at once, and closes its banner. The row
+ * hides before the core answers: the count above the table, read again once it answered, says the
+ * stop is kept, before a journey reloads the page or searches what the channel may still sell.
+ */
 async function takeOff(page: Page, channel: string, name: string): Promise<void> {
+  const left = (await rowsOf(page, channel).count()) - 1;
   await priceOf(page, name).fill("");
   await priceOf(page, name).press("Enter");
   await expect(banner(page)).toContainText(`Retiré de ${channel} : ${name}.`);
   await banner(page).getByRole("button", { name: "Fermer" }).click();
   await expect(rowOf(page, channel, name)).toHaveCount(0);
+  await expect(countedOf(page)).toHaveText(new RegExp(`^${left}(,|$)`, "u"));
 }
 
 test("CPT-13.10 AC3: lim typed on Commande proposes the lemonade, and 3,50 € sold from its popover puts it in the table with the core's figures", async ({
