@@ -213,22 +213,6 @@
   align-items: start;
 }
 
-/* The recipes in the sheet of a deletion refused, as Prune A draws its tight lines: each name a
-   link in the colour of the text, its chevron at the end. */
-.article-deletion-uses .ui-line a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.article-deletion-uses .ui-line a:hover {
-  text-decoration: underline;
-}
-
-.article-deletion-uses .ui-line svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* The difference of an offer to the preferred one, on its own line: dearer in the tone of an
    alert, cheaper in the tone of a good outcome. */
 .offer-difference[data-way="more"] {

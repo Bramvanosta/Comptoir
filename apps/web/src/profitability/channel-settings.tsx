@@ -1,6 +1,6 @@
 import { Field, FieldGrid, FieldGridColumns, FieldType, Panel } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
+import { type ReactElement, type Ref, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChannelChange, ErrorDto, ShownChannel, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
@@ -92,6 +92,8 @@ type SettingFieldProps = {
   readonly setting: Setting;
   readonly label: string;
   readonly placeholder?: string;
+  /** The input of the field, for what gives it the focus. */
+  readonly fieldRef?: Ref<HTMLElement>;
   readonly onChanged: (channel: ShownChannel) => void;
 };
 
@@ -105,6 +107,7 @@ function SettingField({
   setting,
   label,
   placeholder,
+  fieldRef,
   onChanged,
 }: SettingFieldProps): ReactElement {
   const { t } = useTranslation();
@@ -157,6 +160,7 @@ function SettingField({
         onBlur={() => void change()}
         {...(placeholder === undefined ? {} : { placeholder })}
         {...(error === undefined ? {} : { error })}
+        {...(fieldRef === undefined ? {} : { ref: fieldRef })}
       />
     </form>
   );
@@ -166,15 +170,18 @@ function SettingField({
  * "Réglages du canal": its name, its default VAT, its flat amount per piece and its target margin
  * rate, each changed in place (`Canaux`, `Rentabilite-canal-vide`); at a venue not subject to VAT,
  * no VAT (`Rentabilite-canaux-sans-tva`, Q-1103). A setting not yet typed shows its unit as a
- * placeholder.
+ * placeholder. "Renommer le canal…" gives the focus to its name (CPT-16.22).
  */
 export function ChannelSettings({
   channel,
   subjectToVat,
+  nameField,
   onChanged,
 }: {
   readonly channel: ShownChannel;
   readonly subjectToVat: boolean;
+  /** The field "Nom", for the menu "…" that renames the channel. */
+  readonly nameField?: Ref<HTMLElement>;
   readonly onChanged: (channel: ShownChannel) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -188,6 +195,7 @@ export function ChannelSettings({
           channel={channel}
           setting={Setting.Name}
           label={t("profitability.channels.name")}
+          {...(nameField === undefined ? {} : { fieldRef: nameField })}
           onChanged={onChanged}
         />
         {subjectToVat ? (

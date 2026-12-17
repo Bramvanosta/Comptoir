@@ -1,13 +1,14 @@
 import { Section, SectionHeader, Segmented, ToolbarSeparator } from "@comptoir/ui";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CountedParts, ProductsSoldOnChannel, ShownChannel } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
+import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ChannelCreationSheet } from "./channel-creation-sheet.tsx";
+import { ChannelMenu } from "./channel-menu.tsx";
 import { ChannelProducts } from "./channel-products.tsx";
 import { ChannelSettings } from "./channel-settings.tsx";
 import { ProfitabilityEntry, useProfitabilityInTheSidebar } from "./profitability-entries.tsx";
@@ -24,28 +25,43 @@ const keyOf = (channelId: string, countedParts: CountedParts): string =>
 
 /**
  * The channels shown, and the one chosen: the one chosen here last, or the one the station keeps
- * (CPT-14.8), or the first; none while there is none. A channel created here is shown at once,
- * after the others, until the core lists it.
+ * (CPT-14.8), or the first; none while there is none. A channel created here, or brought back by
+ * the undo of its deletion, is shown at once, after the others, until the core lists it; a channel
+ * deleted leaves at once, the one before it chosen, or the one after it when it was the first.
  */
 function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
   const station = useStationPreferences();
+  const { isHidden } = usePendingRemovals();
   const [chosenHere, setChosenHere] = useState<string | undefined>(undefined);
-  const [created, setCreated] = useState<ShownChannel | undefined>(undefined);
-  const channels =
-    listed === undefined || created === undefined || listed.some(({ id }) => id === created.id)
+  const [shownAtOnce, setShownAtOnce] = useState<ShownChannel | undefined>(undefined);
+  const channels = (
+    listed === undefined ||
+    shownAtOnce === undefined ||
+    listed.some(({ id }) => id === shownAtOnce.id)
       ? listed
-      : [...listed, created];
+      : [...listed, shownAtOnce]
+  )?.filter(({ id }) => !isHidden(id));
   const wanted = chosenHere ?? station?.preferences?.channelId ?? undefined;
   const chosen = channels?.find((channel) => channel.id === wanted) ?? channels?.[0];
   const choose = (id: string): void => {
     setChosenHere(id);
     station?.chooseChannel(id);
   };
-  const chooseCreated = (channel: ShownChannel): void => {
-    setCreated(channel);
+  const chooseAtOnce = (channel: ShownChannel): void => {
+    setShownAtOnce(channel);
     choose(channel.id);
   };
-  return { channels, chosen, choose, chooseCreated };
+  const chooseBeside = (deleted: ShownChannel): void => {
+    const at = channels?.findIndex(({ id }) => id === deleted.id) ?? -1;
+    const beside = at < 0 ? undefined : (channels?.[at - 1] ?? channels?.[at + 1]);
+    if (shownAtOnce?.id === deleted.id) {
+      setShownAtOnce(undefined);
+    }
+    if (beside !== undefined) {
+      choose(beside.id);
+    }
+  };
+  return { channels, chosen, choose, chooseAtOnce, chooseBeside };
 }
 
 /**
@@ -64,7 +80,15 @@ export function ChannelsScreen(): ReactElement {
   const channels = useAskedListing(() => desktopApi.listChannels());
   const listed = channels.listed;
   useProfitabilityInTheSidebar(ProfitabilityEntry.Channels, listed?.countShown ?? "");
-  const { channels: shown, chosen, choose, chooseCreated } = useChosenChannel(listed?.channels);
+  const {
+    channels: shown,
+    chosen,
+    choose,
+    chooseAtOnce,
+    chooseBeside,
+  } = useChosenChannel(listed?.channels);
+  const nameField = useRef<HTMLElement>(null);
+  const [said, setSaid] = useState<string | undefined>(undefined);
   const countedParts = station?.preferences?.countedParts;
   const key =
     chosen === undefined || countedParts === undefined ? "" : keyOf(chosen.id, countedParts);
@@ -78,8 +102,12 @@ export function ChannelsScreen(): ReactElement {
     },
     { atOnce: key, skip: key === "" },
   );
-  // A product taken off once its banner closed: the products are read again.
-  useReadAfterARemoval(products.readAgain);
+  // A product taken off, a channel deleted or brought back: the channels and the products are
+  // read again.
+  useReadAfterARemoval(() => {
+    channels.readAgain();
+    products.readAgain();
+  });
   const title = t("profitability.entries.channels.title");
 
   if (listed === undefined) {
@@ -109,6 +137,7 @@ export function ChannelsScreen(): ReactElement {
           <ChannelSettings
             key={chosen.id}
             channel={chosen}
+            nameField={nameField}
             subjectToVat={sold.subjectToVat}
             onChanged={changed}
           />
@@ -144,11 +173,28 @@ export function ChannelsScreen(): ReactElement {
         {chosen === undefined ? null : <ToolbarSeparator />}
         <ChannelCreationSheet
           onCreated={(created) => {
-            chooseCreated(created);
+            chooseAtOnce(created);
             channels.readAgain();
           }}
         />
+        {chosen === undefined ? null : (
+          <ChannelMenu
+            channel={chosen}
+            nameField={nameField}
+            onDeleted={(deleted) => {
+              chooseBeside(deleted);
+              channels.readAgain();
+            }}
+            onBack={chooseAtOnce}
+            onSaid={setSaid}
+          />
+        )}
       </ScreenToolbar>
+      {said === undefined ? null : (
+        <p className="channel-deletion-failure" role="alert">
+          {said}
+        </p>
+      )}
       {body}
     </>
   );

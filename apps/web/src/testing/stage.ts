@@ -79,6 +79,10 @@ export const Screen = {
   ProfitabilityChannels: { name: "profitability-channels", path: Path.Channels },
   ProfitabilityVenue: { name: "profitability-venue", path: Path.Venue },
   ProfitabilityAppliances: { name: "profitability-appliances", path: Path.Appliances },
+  // The deletion of a channel and of an appliance (CPT-16.22), its screenshots named as the
+  // evidence: `channel-<state>`, `appliance-<state>`.
+  Channel: { name: "channel", path: Path.Channels },
+  Appliance: { name: "appliance", path: Path.Appliances },
   ActivityList: { name: "activity-list", path: Path.Activity },
   // Activité with the requests to validate (CPT-16.4), its screenshots named as the evidence.
   Activity: { name: "activity", path: Path.Activity },

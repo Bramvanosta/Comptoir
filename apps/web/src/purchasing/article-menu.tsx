@@ -1,25 +1,12 @@
-import {
-  BadgeColour,
-  Button,
-  ButtonVariant,
-  ChevronRightIcon,
-  EllipsisIcon,
-  Line,
-  Lines,
-  Menu,
-  Sheet,
-  SheetActions,
-  SheetPart,
-  SheetRole,
-  SheetWidth,
-  TriangleAlertIcon,
-} from "@comptoir/ui";
-import { type ReactElement, useRef, useState } from "react";
+import { ButtonVariant, EllipsisIcon, Menu } from "@comptoir/ui";
+import type { TFunction } from "i18next";
+import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { generatePath, Link, useNavigate } from "react-router";
+import { generatePath, useNavigate } from "react-router";
 import type { ArticleUse, ErrorDto, ShownArticle } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { DeletionRefused, type Kept } from "../removal/deletion-refused.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
@@ -38,73 +25,25 @@ const Action = { Merge: "merge", Delete: "delete" } as const;
  * Why the article is kept, said in a sheet: the recipes that use it, each a link to its page, with
  * how many they are as the core writes it; or, with no recipe, that its offers use it.
  */
-type Kept =
+type ArticleKept =
   | { readonly recipes: readonly ArticleUse[]; readonly recipesShown: string }
   | { readonly offers: true };
 
-/**
- * The sheet that says the article cannot be deleted (Prune A, "Suppression refusée"): the signal
- * badge, the article named in its title, the recipes that use it, each a link to its page, and
- * "OK", which closes it, the focus back on the menu.
- */
-function DeletionRefused({
-  article,
-  kept,
-  onClose,
-}: {
-  readonly article: Article;
-  readonly kept: Kept | undefined;
-  readonly onClose: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const ok = useRef<HTMLButtonElement>(null);
-  const text =
-    kept === undefined || "offers" in kept
-      ? t("purchasing.article.offersUseIt")
-      : t("purchasing.article.recipesUseIt", {
+/** The sentence and the lines of the sheet that says why the article is kept. */
+function keptOf(t: TFunction, kept: ArticleKept): Kept {
+  return "offers" in kept
+    ? { said: t("purchasing.article.offersUseIt"), by: [] }
+    : {
+        said: t("purchasing.article.recipesUseIt", {
           count: kept.recipes.length,
           recipes: kept.recipesShown,
-        });
-  return (
-    <Sheet
-      title={t("purchasing.article.cannotBeDeleted", { name: article.name })}
-      text={text}
-      badge={{ colour: BadgeColour.Signal, icon: TriangleAlertIcon }}
-      role={SheetRole.AlertDialog}
-      width={SheetWidth.Confirmation}
-      open={kept !== undefined}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) {
-          onClose();
-        }
-      }}
-      initialFocus={ok}
-    >
-      {kept === undefined || "offers" in kept ? null : (
-        <SheetPart>
-          <div className="article-deletion-uses">
-            <Lines>
-              {kept.recipes.map((recipe) => (
-                <Line
-                  key={recipe.id}
-                  isTight
-                  label={
-                    <Link to={generatePath(Path.Recipe, { id: recipe.id })}>{recipe.name}</Link>
-                  }
-                  value={<ChevronRightIcon />}
-                />
-              ))}
-            </Lines>
-          </div>
-        </SheetPart>
-      )}
-      <SheetActions>
-        <Button ref={ok} variant={ButtonVariant.Primary} onClick={onClose}>
-          {t("purchasing.article.ok")}
-        </Button>
-      </SheetActions>
-    </Sheet>
-  );
+        }),
+        by: kept.recipes.map(({ id, name }) => ({
+          key: id,
+          name,
+          path: generatePath(Path.Recipe, { id }),
+        })),
+      };
 }
 
 /**
@@ -125,7 +64,7 @@ export function ArticleMenu({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { removeLater } = usePendingRemovals();
-  const [kept, setKept] = useState<Kept | undefined>(undefined);
+  const [kept, setKept] = useState<ArticleKept | undefined>(undefined);
   const [isMerging, setIsMerging] = useState(false);
 
   const notDone = (failed: Failed) =>
@@ -228,7 +167,11 @@ export function ArticleMenu({
           }
         }}
       />
-      <DeletionRefused article={article} kept={kept} onClose={() => setKept(undefined)} />
+      <DeletionRefused
+        title={t("purchasing.article.cannotBeDeleted", { name: article.name })}
+        kept={kept === undefined ? undefined : keptOf(t, kept)}
+        onClose={() => setKept(undefined)}
+      />
       <ArticleMergeSheet
         article={article}
         isOpen={isMerging}
