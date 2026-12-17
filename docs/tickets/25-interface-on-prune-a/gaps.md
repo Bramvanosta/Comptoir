@@ -1081,7 +1081,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-16.4-1
 - Ticket: CPT-16.4
 - Gap: The requests come the latest asked first (the recipe at 16:05, the prices at 15:52, the deletion at 15:40), where `Activite-demandes` draws the earliest first.
-- Followed: The core's order (`list_requests`, "the latest asked first", CPT-16.2 and CPT-16.11), as the journal under it: the screen orders nothing itself. Reversing it is a change of the core's listing, for Bram to ask.
+- Followed: The core's order (`list_requests`, "the latest asked first", CPT-16.2 and CPT-16.11), as the journal under it: the screen orders nothing itself. Reversing it is a change of the core's listing. Decided on 2026-12-17 (`decisions.md`, "Four questions of M3, answered by Claude"): the earliest first, built with CPT-16.21.
 - Mockup: ../16-activity/assets/16.4/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.4/activity-requests-light-1280.png
 
