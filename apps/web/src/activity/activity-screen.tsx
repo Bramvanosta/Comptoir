@@ -2,6 +2,7 @@ import {
   BadgeColour,
   BotIcon,
   Button,
+  Content,
   EmptyState,
   EventRow,
   HistoryIcon,
@@ -10,6 +11,7 @@ import {
   Section,
   SectionHeader,
   Segmented,
+  Split,
   Text,
   TextSize,
   TextTone,
@@ -24,7 +26,8 @@ import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useReadTheSidebarAgain } from "../shell/sidebar-read.ts";
 import { COLOUR_OF, ICON_OF } from "./actor-badge.ts";
-import { Decision, RequestsToValidate } from "./requests-to-validate.tsx";
+import { RequestInspector } from "./request-inspector.tsx";
+import { Decision, RequestsToValidate, useDecisions } from "./requests-to-validate.tsx";
 import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
 import {
   askForActors,
@@ -38,16 +41,28 @@ import {
 } from "./use-activity.ts";
 import "./activity.css";
 
-/** One change: the badge of its actor, who did what to what, what changed, and the time at the venue. */
+/** What is selected on the screen, opened in the inspector: a request, by its identifier. */
+type Selection = {
+  readonly selectedId: string | undefined;
+  readonly onSelect: (id: string) => void;
+};
+
+/**
+ * One change: the badge of its actor, who did what to what, what changed, and the time at the
+ * venue. The line of a refusal opens its request in the inspector.
+ */
 function ChangeLine({
   change,
   elementId,
+  selection,
 }: {
   readonly change: ShownJournalChange;
   readonly elementId: string;
+  readonly selection: Selection;
 }): ReactElement {
   const { t } = useTranslation();
   const { kind } = change.actor;
+  const { request } = change;
   return (
     <EventRow
       id={elementId}
@@ -63,6 +78,12 @@ function ChangeLine({
       time={change.time}
       dateTime={change.happenedAt}
       isWrapped
+      {...(request === null
+        ? {}
+        : {
+            isSelected: request === selection.selectedId,
+            onSelect: () => selection.onSelect(request),
+          })}
     />
   );
 }
@@ -71,16 +92,23 @@ function ChangeLine({
 function DaySection({
   day,
   idOf,
+  selection,
 }: {
   readonly day: ShownJournalDay;
   readonly idOf: (change: ShownJournalChange) => string;
+  readonly selection: Selection;
 }): ReactElement {
   return (
     <Section>
       <SectionHeader title={day.headingShown} />
       <List label={day.headingShown}>
         {day.changes.map((change) => (
-          <ChangeLine key={change.id} change={change} elementId={idOf(change)} />
+          <ChangeLine
+            key={change.id}
+            change={change}
+            elementId={idOf(change)}
+            selection={selection}
+          />
         ))}
       </List>
     </Section>
@@ -166,12 +194,14 @@ function ReadDays({
   more,
   toFocus,
   idOf,
+  selection,
   onMore,
 }: {
   readonly read: ReadChanges;
   readonly more: MoreChanges;
   readonly toFocus: string | undefined;
   readonly idOf: (id: string) => string;
+  readonly selection: Selection;
   readonly onMore: () => void;
 }): ReactElement {
   useEffect(() => {
@@ -189,6 +219,7 @@ function ReadDays({
             key={day.changes[0]?.id ?? day.headingShown}
             day={day}
             idOf={(change) => idOf(change.id)}
+            selection={selection}
           />
         ))}
       </div>
@@ -202,10 +233,12 @@ function Journal({
   activity,
   hasNoChange,
   idOf,
+  selection,
 }: {
   readonly activity: ReturnType<typeof useActivity>;
   readonly hasNoChange: boolean;
   readonly idOf: (id: string) => string;
+  readonly selection: Selection;
 }): ReactElement | null {
   const { t } = useTranslation();
   const { changes, more, readMore, tryAgain, toFocus, isFiltered } = activity;
@@ -226,7 +259,14 @@ function Journal({
     ) : null;
   }
   return (
-    <ReadDays read={changes.read} more={more} toFocus={toFocus} idOf={idOf} onMore={readMore} />
+    <ReadDays
+      read={changes.read}
+      more={more}
+      toFocus={toFocus}
+      idOf={idOf}
+      selection={selection}
+      onMore={readMore}
+    />
   );
 }
 
@@ -265,10 +305,14 @@ function focusOn(element: HTMLElement): void {
  * next fifty. With no change and no request, the empty state. The requests, the actors and the
  * journal are read again once the database changed; once a request is answered, the requests, the
  * actors and the pill of the sidebar are read again at once, and the journal too once the request
- * is decided. Once both are read, and while the focus is still on the decided row, in "À valider"
- * or nowhere, it goes to the line of the decision when it heads the journal (its write the one
- * the core answered), else to the same answer of the request listed after it (else before it),
- * else to "À valider", else to the first day of the journal, else to the screen.
+ * is decided. Once both are read, and while the focus is still on the decided row, in the
+ * inspector that shows it, or nowhere, it goes to the line of the decision when it heads the
+ * journal (its write the one the core answered), else to the same answer of the request listed
+ * after it (else before it), else to "À valider", else to the first day of the journal, else to
+ * the screen; another request opened meanwhile keeps the focus. A request selected,
+ * by its row or by the line of its refusal, opens its inspector at the right (CPT-16.21), which
+ * answers it as its row does; once accepted, the inspector closes, and once refused, it shows
+ * the request refused, its line in the journal selected.
  */
 export function ActivityScreen(): ReactElement {
   const { t } = useTranslation();
@@ -283,6 +327,12 @@ export function ActivityScreen(): ReactElement {
   const screen = useRef<HTMLDivElement>(null);
   const requestsPart = useRef<HTMLDivElement>(null);
   const [afterADecision, setAfterADecision] = useState<AfterADecision | undefined>(undefined);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  // The request selected as the last render shows it, which the focus after an answer reads.
+  const selectedNow = useRef(selectedId);
+  selectedNow.current = selectedId;
+  // How many answers were given: the inspector reads its request again after each.
+  const [answers, setAnswers] = useState(0);
   const listedActors = actors.listed;
   const waiting = requests.listed?.requests ?? [];
   // What an answer reads once the core answered it, which may be renders after it was given.
@@ -300,8 +350,13 @@ export function ActivityScreen(): ReactElement {
     requests.readAgain();
     actors.readAgain();
     readTheSidebarAgain();
+    setAnswers((count) => count + 1);
     if (written === undefined) {
       return;
+    }
+    // A request accepted is told by the lines of its operation: its inspector closes.
+    if (decision === Decision.Accept) {
+      setSelectedId((selected) => (selected === id ? undefined : selected));
     }
     const listed = now.current.waiting;
     const place = listed.findIndex((request) => request.id === id);
@@ -314,6 +369,8 @@ export function ActivityScreen(): ReactElement {
     });
     activity.readAgain();
   }
+
+  const decisions = useDecisions(answered);
 
   // Once the journal is read again and the requests no longer hold the one decided, or could not
   // be read again, the focus moves, unless the person took it elsewhere: to the line of the
@@ -330,11 +387,15 @@ export function ActivityScreen(): ReactElement {
       return;
     }
     setAfterADecision(undefined);
+    // The focus was left behind by the answer only when it is nowhere, in the row of the request
+    // decided, or in the inspector while it still shows that request: another request the person
+    // opened meanwhile keeps it.
     const focused = document.activeElement;
     const isFocusLeft =
       focused === null ||
       focused === document.body ||
-      requestsPart.current?.contains(focused) === true;
+      document.getElementById(requestIdOf(afterADecision.id))?.contains(focused) === true ||
+      (focused.closest(".ui-inspector") !== null && selectedNow.current === afterADecision.id);
     if (!isFocusLeft) {
       return;
     }
@@ -346,7 +407,9 @@ export function ActivityScreen(): ReactElement {
     const answers =
       afterADecision.nextId === undefined
         ? undefined
-        : document.getElementById(requestIdOf(afterADecision.nextId))?.querySelectorAll("button");
+        : document
+            .getElementById(requestIdOf(afterADecision.nextId))
+            ?.querySelectorAll<HTMLButtonElement>("button:not(.ui-row-open)");
     const sameAnswer = answers?.[afterADecision.decision === Decision.Refuse ? 0 : 1];
     const toValidate = requestsPart.current?.querySelector<HTMLElement>(".ui-section-title");
     const firstDay = [
@@ -357,6 +420,42 @@ export function ActivityScreen(): ReactElement {
       focusOn(target);
     }
   }, [afterADecision, isJournalRead, areRequestsRead, activity.changes, changeIdOf, requestIdOf]);
+
+  const selection: Selection = { selectedId, onSelect: setSelectedId };
+  const screenShown = (
+    <div ref={screen} className="activity">
+      {requests.listed === undefined && requests.hasFailed ? (
+        <ListingFailure message={t("activity.requests.loadFailed")} onRetry={requests.readAgain} />
+      ) : null}
+      {waiting.length === 0 || requests.listed === undefined ? null : (
+        <div ref={requestsPart}>
+          <RequestsToValidate
+            listed={requests.listed}
+            elementIdOf={requestIdOf}
+            decisions={decisions}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+        </div>
+      )}
+      {/* There before a reading, so that what it then says is announced; heard, not shown: the
+          changes added show themselves, and the focus goes to the first. */}
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {added}
+      </p>
+      {/* Nothing changed and no request waits: said once the requests are read, never beside
+          a failure to read them. */}
+      {hasNoChange && requests.listed !== undefined && waiting.length === 0 ? <NoChange /> : null}
+      {listedActors === undefined ? null : (
+        <Journal
+          activity={activity}
+          hasNoChange={hasNoChange}
+          idOf={changeIdOf}
+          selection={selection}
+        />
+      )}
+    </div>
+  );
 
   const subtitle =
     requests.listed === undefined
@@ -377,38 +476,18 @@ export function ActivityScreen(): ReactElement {
         )}
       </ScreenToolbar>
       {listedActors === undefined && actors.hasFailed ? (
-        <ListingFailure message={t("activity.loadFailed")} onRetry={actors.readAgain} />
+        <Content>
+          <ListingFailure message={t("activity.loadFailed")} onRetry={actors.readAgain} />
+        </Content>
       ) : (
-        <div ref={screen} className="activity">
-          {requests.listed === undefined && requests.hasFailed ? (
-            <ListingFailure
-              message={t("activity.requests.loadFailed")}
-              onRetry={requests.readAgain}
-            />
-          ) : null}
-          {waiting.length === 0 || requests.listed === undefined ? null : (
-            <div ref={requestsPart}>
-              <RequestsToValidate
-                listed={requests.listed}
-                elementIdOf={requestIdOf}
-                onDecided={answered}
-              />
-            </div>
+        // The content stays where it is whether a request is selected or not: what it holds keeps
+        // its state and its focus.
+        <Split>
+          <Content>{screenShown}</Content>
+          {selectedId === undefined ? null : (
+            <RequestInspector id={selectedId} readAgain={answers} decisions={decisions} />
           )}
-          {/* There before a reading, so that what it then says is announced; heard, not shown: the
-              changes added show themselves, and the focus goes to the first. */}
-          <p className="visually-hidden" role="status" aria-live="polite">
-            {added}
-          </p>
-          {/* Nothing changed and no request waits: said once the requests are read, never beside
-              a failure to read them. */}
-          {hasNoChange && requests.listed !== undefined && waiting.length === 0 ? (
-            <NoChange />
-          ) : null}
-          {listedActors === undefined ? null : (
-            <Journal activity={activity} hasNoChange={hasNoChange} idOf={changeIdOf} />
-          )}
-        </div>
+        </Split>
       )}
     </>
   );

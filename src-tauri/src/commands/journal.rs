@@ -322,13 +322,16 @@ fn shown_change_of(
     let mut names = names_shown(kind, &object_names);
     let mut detail = detail_shown(kind, entry.action(), entry.fields(), &names, &object_names);
     let mut verb_shown = None;
+    let mut refused = None;
     match request {
         Some(RequestLine::Said {
+            request,
             verb,
             object,
             detail: said,
         }) => {
             verb_shown = Some(verb);
+            refused = Some(request);
             names.name = object;
             detail = said;
         }
@@ -359,6 +362,7 @@ fn shown_change_of(
         ),
         names_shown: names,
         verb_shown,
+        request: refused,
         undoes: entry.undoes().map(|undone| undone.to_string()),
         undone_by: undone.undone_by(write).map(|undo| undo.to_string()),
     }

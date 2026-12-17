@@ -266,8 +266,9 @@ export const commands = {
 	/**  Undoes a write of the journal, in one unit, journaled as its undo. */
 	undoWrite: (write: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("undo_write", { write }, options)),
 	/**
-	 *  The requests of the states asked, the waiting ones when none is, the latest asked first,
-	 *  each as its line says it, and the count of those waiting.
+	 *  The requests of the states asked, the waiting ones when none is, the waiting ones
+	 *  the earliest asked first, then the decided ones the latest decided first, each as its line
+	 *  says it, and the count of those waiting.
 	 */
 	listRequests: (query: RequestQuery, options?: InvokeOptions) => typedError<ShownRequests, ErrorDto>(__TAURI_INVOKE("list_requests", { query }, options)),
 	/**  Accepts a waiting request: its operation and the request accepted, in one unit. */
@@ -2870,6 +2871,23 @@ export type RequestNotDecided = {
 	said: string,
 };
 
+/**
+ *  The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
+ *  Canaux, Appareils and Établissement of Rentabilité.
+ */
+export type RequestObjectOpened = "recipe" | "article" | "supplier" | "channels" | "appliances" | "venue";
+
+/**
+ *  What the inspector of a request refused opens: its words (`Ouvrir la recette`, `Ouvrir les
+ *  canaux`) and the page, by its kind and the identifier of its object; none for a screen of
+ *  Rentabilité, which lists its objects.
+ */
+export type RequestOpens = {
+	label: string,
+	kind: RequestObjectOpened,
+	id: string | null,
+};
+
 /**  The requests a list asks: those of the states given, the waiting ones when it gives none. */
 export type RequestQuery = {
 	states?: RequestStateShown[],
@@ -3347,6 +3365,11 @@ export type ShownJournalChange = {
 	 */
 	verbShown: string | null,
 	/**
+	 *  The request a refusal refuses, which its line opens in the inspector of the request;
+	 *  `null` for any other change (CPT-16.21).
+	 */
+	request: string | null,
+	/**
 	 *  The write this one undoes, when it is an undo: the page says it "a annulé un changement
 	 *  de" its object; `null` otherwise.
 	 */
@@ -3784,30 +3807,38 @@ export type ShownRequest = {
 
 /**
  *  A request as its inspector shows it before it is accepted or refused (CPT-16.17), every word
- *  and figure written by the core: its title (`Pâte sucrée (copie)`, `6 prix de Grossiste
- *  exemple`) and its subtitle (`Suppression demandée par Assistant exemple à 15:40`), its tags
- *  (`Tartes et flans`, `8 parts`), what it would change in sections, the sentence under them
- *  (`Validée, la suppression s'annule ici.`), the words of its button of acceptance (`Supprimer`,
- *  `Valider les 6 prix`), none when it can only be refused, and then why (`notAccepted`).
+ *  and figure written by the core: the icon of its object as the catalogue keys it (`tarte`,
+ *  `beurre`), none for the prices of a supplier, which the badge of a supplier draws, or for an
+ *  object gone; its title (`Pâte sucrée (copie)`, `6 prix de Grossiste exemple`) and its subtitle
+ *  (`Suppression demandée par Assistant exemple à 15:40`), its tags (`Tartes et flans`, `8
+ *  parts`), what it would change in sections, the sentence under them (`Validée, la suppression
+ *  s'annule ici.`), none when its sections say it, the words of its button of acceptance
+ *  (`Supprimer`, `Valider les 6 prix`), none when it can only be refused, and then why
+ *  (`notAccepted`). Once decided (CPT-16.21), its subtitle says who decided it (`Suppression
+ *  refusée par ce poste à 15:44`), a section "La demande" who asked it and who decided it, and a
+ *  request refused what opens its object (`Ouvrir la recette`) while it is there.
  */
 export type ShownRequestToDecide = {
 	id: string,
 	state: RequestStateShown,
 	asks: RequestAsks,
 	actor: JournalActor,
+	icon: string | null,
 	title: string,
 	subtitle: string,
 	tags: string[],
 	sections: RequestSection[],
-	footnote: string,
+	footnote: string | null,
 	acceptShown: string | null,
 	notAccepted: RequestNotAccepted | null,
+	opens: RequestOpens | null,
 };
 
 /**
- *  The requests listed, the latest asked first, the count of those waiting written as the
- *  toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
- *  valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
+ *  The requests listed, the waiting ones the earliest asked first, then the decided ones the latest
+ *  decided first, the count of those waiting written as the toolbar of Activité says it (`3
+ *  demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone,
+ *  written as the heading of "À valider" says it (`3`, `0`).
  */
 export type ShownRequests = {
 	countShown: string,

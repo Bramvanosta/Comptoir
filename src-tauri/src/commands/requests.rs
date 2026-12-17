@@ -225,9 +225,10 @@ pub(super) fn operation_refused_said(refused: &ErrorDto, when: Refused) -> Strin
     format!("{why} {ONLY_REFUSED}")
 }
 
-/// The requests of the states the query gives, the waiting ones when it gives none, the latest
-/// asked first, each said as its line says it from the entry of its asking, and the count of the
-/// requests waiting, written as the toolbar says it. As many reads whatever the number of
+/// The requests of the states the query gives, the waiting ones when it gives none, the waiting
+/// ones the earliest asked first, then the decided ones the latest decided first, each said as its
+/// line says it from the entry of its asking, and the count of the requests waiting, written as
+/// the toolbar says it. As many reads whatever the number of
 /// requests: the requests, the waiting ones when the states asked leave them out, the writes of every
 /// asking with their names (one read, then one per level of names), the articles of every
 /// offer the prices name (two), and the figures of the lines (CPT-16.17): the recipes with their
@@ -259,8 +260,9 @@ where
     })
 }
 
-/// A page of the requests of the states asked, the waiting ones when it asks none, the latest asked
-/// first, each as its line on top of Activité says it, the words `list_requests_inner` gives it,
+/// A page of the requests of the states asked, the waiting ones when it asks none, in the order
+/// of `list_requests`, each as its line on top of Activité says it, the words
+/// `list_requests_inner` gives it,
 /// with who decided it and when, read from the entry of its decision; the count of the requests
 /// waiting as the toolbar says it, and how many requests the states hold (CPT-16.5): what the tool
 /// `list_requests` of the connector answers. As many reads whatever the number of requests: those
@@ -302,9 +304,11 @@ where
     })
 }
 
-/// The requests of the states asked, the waiting ones when none is, the latest asked first, and
-/// how many requests wait: counted among those listed when the waiting ones are among them, read
-/// apart otherwise. One read, two when the states asked leave out the waiting ones.
+/// The requests of the states asked, the waiting ones when none is, in the order of
+/// `list_requests` (the waiting ones the earliest asked first, then the decided ones the latest
+/// decided first), and how many requests wait: counted among those listed when the waiting ones
+/// are among them, read apart otherwise. One read, two when the states asked leave out the
+/// waiting ones.
 async fn requests_and_waiting<R>(
     requests: &R,
     states: &[RequestStateShown],
@@ -332,7 +336,7 @@ where
 /// entry of its decision, the latest entry of a request, a change, read in one read for the
 /// requests decided, none when every request waits; its time, that of the request. A latest entry
 /// that is not a change, or none, is a broken journal: a database error.
-async fn decisions_of<J>(
+pub(super) async fn decisions_of<J>(
     journal: &JournalPorts<'_, J>,
     requests: &[Request],
 ) -> Result<Vec<Option<RequestDecided>>, ErrorDto>
@@ -994,8 +998,9 @@ pub mod tauri_commands {
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
 
-    /// The requests of the states asked, the waiting ones when none is, the latest asked first,
-    /// each as its line says it, and the count of those waiting.
+    /// The requests of the states asked, the waiting ones when none is, the waiting ones
+    /// the earliest asked first, then the decided ones the latest decided first, each as its line
+    /// says it, and the count of those waiting.
     #[tauri::command]
     #[specta::specta]
     pub async fn list_requests(
@@ -1057,8 +1062,9 @@ const FIELDS_READ: [&str; 6] = [
 /// A change of the journal as the page says it when a request is part of it: the verb, the object
 /// and the detail of an asking or a refusal; for an acceptance, the detail opened by who asked.
 pub(super) enum RequestLine {
-    /// A refusal.
+    /// A refusal, of the request of the identifier.
     Said {
+        request: String,
         verb: String,
         object: String,
         detail: Option<String>,
@@ -1146,6 +1152,7 @@ impl RequestsOfAPage {
             });
             let said = request_said(&told, &change.object_names);
             return Some(RequestLine::Said {
+                request: id.to_string(),
                 verb: said.refused,
                 object: said.object,
                 detail: Some(format!(

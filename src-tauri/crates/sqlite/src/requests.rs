@@ -329,7 +329,7 @@ async fn waiting_requests<'c>(
     executor: impl Executor<'c, Database = Sqlite>,
 ) -> Result<Vec<Request>, sqlx::Error> {
     let rows: Vec<RequestRow> = sqlx::query_as(select_requests!(
-        "WHERE state = 'waiting' ORDER BY asked_at DESC, position DESC"
+        "WHERE state = 'waiting' ORDER BY asked_at, position"
     ))
     .fetch_all(executor)
     .await?;
@@ -343,7 +343,11 @@ async fn requests_in<'c>(
     // The words of the states, a JSON list bound as one value: the statement is written once.
     let words: Vec<&str> = states.iter().map(|state| state.word()).collect();
     let rows: Vec<RequestRow> = sqlx::query_as(select_requests!(
-        "WHERE state IN (SELECT value FROM json_each(?)) ORDER BY asked_at DESC, position DESC"
+        "WHERE state IN (SELECT value FROM json_each(?)) \
+         ORDER BY state <> 'waiting', \
+         CASE WHEN state = 'waiting' THEN asked_at END, \
+         CASE WHEN state = 'waiting' THEN position END, \
+         decided_at DESC, position DESC"
     ))
     .bind(json!(words).to_string())
     .fetch_all(executor)

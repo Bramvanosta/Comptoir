@@ -30,6 +30,8 @@ import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../te
 // (`src-tauri/tests/requests_operations.rs` asserts the same texts on the core's side, the times
 // of the asking aside, which are the mockup's here): the page writes none of them.
 const NARROW = " ";
+// The two answers of a row, its sentence aside, a button that opens its inspector (CPT-16.21).
+const ANSWER = /^(Refuser|Valider)$/;
 const ASSISTANT = anAssistantActor("Assistant exemple");
 const THIS_PERSON = aPersonActor(THIS_STATION, "Ce poste");
 
@@ -85,14 +87,14 @@ const RECIPE = aRequest(
   "16:05",
 );
 
-/** The requests waiting as the core lists them, the latest asked first, and their counts. */
+/** The requests waiting as the core lists them, the earliest asked first, and their counts. */
 const waiting = (requests: readonly ShownRequest[], countShown: string): ShownRequests => ({
   countShown,
   waitingShown: String(requests.length),
   requests: [...requests],
 });
-const THREE = waiting([RECIPE, PRICES, DELETION], "3 demandes à valider");
-const TWO = waiting([RECIPE, PRICES], "2 demandes à valider");
+const THREE = waiting([DELETION, PRICES, RECIPE], "3 demandes à valider");
+const TWO = waiting([PRICES, RECIPE], "2 demandes à valider");
 
 const change = (number: number) =>
   aShownChange().withId(`00000000-0000-4000-8000-00000000e${String(number).padStart(3, "0")}`);
@@ -136,6 +138,7 @@ const REFUSAL: ShownJournalChange = {
     .withDetail("Demandé par Assistant exemple à 15:40. Rien n'a changé.")
     .build(),
   verbShown: "a refusé de supprimer",
+  request: DELETION_ID,
 };
 
 const today = (changes: readonly ShownJournalChange[]): ShownJournalPage => ({
@@ -207,22 +210,23 @@ test("CPT-16.4 AC1: the three requests show under À valider, 3, above Aujourd'h
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["À valider", "Aujourd'hui"]);
   await expect(page.locator(".ui-section-header").first()).toHaveText("À valider3");
+  // The earliest asked first (decided on 2026-12-17, CPT-16.21), as the core lists them.
   expect(await said(requestRows(page))).toEqual([
     [
-      "Assistant exemple propose de créer la recette Tarte amandine exemple",
-      "4 composants dont 2 nouveaux articles, 3 étapes. Demandé à 16:05.",
+      "Assistant exemple demande de supprimer la recette Pâte sucrée (copie)",
+      "1,2 kg par fournée, sur aucun canal. Demandé à 15:40.",
     ],
     [
       "Assistant exemple propose de changer 6 prix de Grossiste exemple",
       "Sucre semoule, oeufs entiers liquides, thé vert en vrac et 3 autres, à partir du 1er déc. Demandé à 15:52.",
     ],
     [
-      "Assistant exemple demande de supprimer la recette Pâte sucrée (copie)",
-      "1,2 kg par fournée, sur aucun canal. Demandé à 15:40.",
+      "Assistant exemple propose de créer la recette Tarte amandine exemple",
+      "4 composants dont 2 nouveaux articles, 3 étapes. Demandé à 16:05.",
     ],
   ]);
   for (const row of await requestRows(page).all()) {
-    await expect(row.getByRole("button")).toHaveText(["Refuser", "Valider"]);
+    await expect(row.getByRole("button", { name: ANSWER })).toHaveText(["Refuser", "Valider"]);
     await expect(row.getByRole("img")).toHaveAccessibleName("Assistant");
   }
   // Each answer is described by the sentence of its request, which tells the three apart.
@@ -240,7 +244,7 @@ test("CPT-16.4 AC1: the three requests show under À valider, 3, above Aujourd'h
 test("CPT-16.4 AC2: Refuser on the deletion, once the core answers, takes it out of À valider, the counts read 2, and the day's first line says Ce poste a refusé de supprimer Pâte sucrée (copie)", async ({
   page,
 }) => {
-  await openWithThreeRequests(page, "request-refused");
+  await openWithThreeRequests(page, "request-refused-on-its-row");
   const refused = answerCommandOnceReleased(page, {
     command: "refuseRequest",
     arguments: [DELETION_ID],
@@ -300,10 +304,9 @@ test("CPT-16.4 AC3: Valider on a request the core refuses as changed since keeps
   expect(asked).toHaveLength(1);
   await expect(requestRows(page)).toHaveCount(3);
   await expect(page.getByText("3 demandes à valider")).toBeVisible();
-  await expect(rowSaying(page, "Pâte sucrée (copie)").getByRole("button")).toHaveText([
-    "Refuser",
-    "Valider",
-  ]);
+  await expect(
+    rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: ANSWER }),
+  ).toHaveText(["Refuser", "Valider"]);
   // The journal is not read again: nothing was written.
   await expect(dayLines(page)).toHaveCount(4);
   await checkScreen(page);
@@ -463,7 +466,7 @@ test("CPT-16.4: with Assistant exemple chosen in Qui, the line of a refusal does
 
   await expect(requestRows(page)).toHaveCount(2);
   await expect.poll(() => readAgain.length).toBeGreaterThan(0);
-  // The deletion was listed last: the request before it takes the focus, on the same answer.
+  // The deletion was listed first: the request after it takes the focus, on the same answer.
   await expect(
     rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Refuser" }),
   ).toBeFocused();

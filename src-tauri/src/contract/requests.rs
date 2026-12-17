@@ -80,9 +80,10 @@ pub struct RequestQuery {
     pub states: Vec<RequestStateShown>,
 }
 
-/// The requests listed, the latest asked first, the count of those waiting written as the
-/// toolbar of Activité says it (`3 demandes à valider`, `1 demande à valider`, `Aucune demande à
-/// valider`), and that count alone, written as the heading of "À valider" says it (`3`, `0`).
+/// The requests listed, the waiting ones the earliest asked first, then the decided ones the latest
+/// decided first, the count of those waiting written as the toolbar of Activité says it (`3
+/// demandes à valider`, `1 demande à valider`, `Aucune demande à valider`), and that count alone,
+/// written as the heading of "À valider" says it (`3`, `0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRequests {
@@ -204,11 +205,16 @@ pub struct PriceOfTheListRefused {
 }
 
 /// A request as its inspector shows it before it is accepted or refused (CPT-16.17), every word
-/// and figure written by the core: its title (`Pâte sucrée (copie)`, `6 prix de Grossiste
-/// exemple`) and its subtitle (`Suppression demandée par Assistant exemple à 15:40`), its tags
-/// (`Tartes et flans`, `8 parts`), what it would change in sections, the sentence under them
-/// (`Validée, la suppression s'annule ici.`), the words of its button of acceptance (`Supprimer`,
-/// `Valider les 6 prix`), none when it can only be refused, and then why (`notAccepted`).
+/// and figure written by the core: the icon of its object as the catalogue keys it (`tarte`,
+/// `beurre`), none for the prices of a supplier, which the badge of a supplier draws, or for an
+/// object gone; its title (`Pâte sucrée (copie)`, `6 prix de Grossiste exemple`) and its subtitle
+/// (`Suppression demandée par Assistant exemple à 15:40`), its tags (`Tartes et flans`, `8
+/// parts`), what it would change in sections, the sentence under them (`Validée, la suppression
+/// s'annule ici.`), none when its sections say it, the words of its button of acceptance
+/// (`Supprimer`, `Valider les 6 prix`), none when it can only be refused, and then why
+/// (`notAccepted`). Once decided (CPT-16.21), its subtitle says who decided it (`Suppression
+/// refusée par ce poste à 15:44`), a section "La demande" who asked it and who decided it, and a
+/// request refused what opens its object (`Ouvrir la recette`) while it is there.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRequestToDecide {
@@ -216,13 +222,39 @@ pub struct ShownRequestToDecide {
     pub state: RequestStateShown,
     pub asks: RequestAsks,
     pub actor: JournalActor,
+    pub icon: Option<String>,
     pub title: String,
     pub subtitle: String,
     pub tags: Vec<String>,
     pub sections: Vec<RequestSection>,
-    pub footnote: String,
+    pub footnote: Option<String>,
     pub accept_shown: Option<String>,
     pub not_accepted: Option<RequestNotAccepted>,
+    pub opens: Option<RequestOpens>,
+}
+
+/// What the inspector of a request refused opens: its words (`Ouvrir la recette`, `Ouvrir les
+/// canaux`) and the page, by its kind and the identifier of its object; none for a screen of
+/// Rentabilité, which lists its objects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestOpens {
+    pub label: String,
+    pub kind: RequestObjectOpened,
+    pub id: Option<String>,
+}
+
+/// The pages the inspector of a request opens: a recipe, an article, a supplier, or the screens
+/// Canaux, Appareils and Établissement of Rentabilité.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RequestObjectOpened {
+    Recipe,
+    Article,
+    Supplier,
+    Channels,
+    Appliances,
+    Venue,
 }
 
 /// A section of the inspector of a request: its title (`Ce qui part avec elle`, `Les prix`,

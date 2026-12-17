@@ -164,6 +164,8 @@ export function ListRow({
         <button
           type="button"
           className="ui-row-select"
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
           data-icon-holder=""
           aria-current={isSelected ? "true" : undefined}
           onClick={onSelect}
@@ -279,6 +281,11 @@ export type EventRowProps = {
    * takes the focus from a script, never from Tab.
    */
   readonly id?: string;
+  /**
+   * What opens what the line is about in the inspector: the whole row is then a button,
+   * `aria-current` on the one selected, as a `ListRow` that selects.
+   */
+  readonly onSelect?: () => void;
   readonly children?: ReactNode;
 };
 
@@ -294,14 +301,11 @@ export function EventRow({
   isSelected = false,
   isWrapped = false,
   id,
+  onSelect,
   children,
 }: EventRowProps): ReactElement {
-  return (
-    <li
-      className="ui-row"
-      data-selected={isSelected ? "" : undefined}
-      {...(id === undefined ? {} : { id, tabIndex: -1 })}
-    >
+  const parts = (
+    <>
       <RowBadgeShown badge={badge} />
       <RowText
         title={
@@ -321,6 +325,30 @@ export function EventRow({
         <time className="ui-row-time" dateTime={dateTime}>
           {time}
         </time>
+      )}
+    </>
+  );
+  return (
+    <li
+      className="ui-row"
+      data-selected={isSelected ? "" : undefined}
+      data-selects={onSelect === undefined ? undefined : ""}
+      {...(id === undefined ? {} : { id, tabIndex: -1 })}
+    >
+      {onSelect === undefined ? (
+        parts
+      ) : (
+        <button
+          type="button"
+          className="ui-row-select"
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
+          data-icon-holder=""
+          aria-current={isSelected ? "true" : undefined}
+          onClick={onSelect}
+        >
+          {parts}
+        </button>
       )}
     </li>
   );
@@ -353,6 +381,13 @@ export type RequestRowProps = {
   /** Its two answers, the refusal first, each described by the sentence of the request. */
   readonly refuse: RequestAnswer;
   readonly accept: RequestAnswer;
+  /** The request open in the inspector. */
+  readonly isSelected?: boolean;
+  /**
+   * What opens the request in the inspector: its sentence is then a button, `aria-current` on
+   * the one selected, and a click on the row outside its answers opens it too.
+   */
+  readonly onSelect?: () => void;
 };
 
 /** One answer of a request, a small button described by the sentence of its request. */
@@ -382,7 +417,8 @@ function RequestAnswerButton({
 /**
  * Prune A's `RequestRow`: a request that waits on the person, the badge of who asks it, "who asks
  * what", its whole detail on as many lines as it needs, then its two answers, the refusal first.
- * Put it in a `List` with `isAccent`. A refusal of an answer is said under the detail.
+ * Put it in a `List` with `isAccent`. A refusal of an answer is said under the detail. A row that
+ * selects opens its request by its sentence, a button, or by a click outside its answers.
  */
 export function RequestRow({
   id,
@@ -394,16 +430,54 @@ export function RequestRow({
   refusal,
   refuse,
   accept,
+  isSelected = false,
+  onSelect,
 }: RequestRowProps): ReactElement {
   const sentence = useId();
+  const said = (
+    <>
+      {actor}
+      <em> {verb} </em>
+      {object}
+    </>
+  );
   return (
-    <li id={id} className="ui-row" data-top="" data-request="">
+    // The button of the sentence is what the keyboard and assistive technology use; a click on the
+    // rest of the row, a larger target, does the same.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the sentence, a button, opens it from the keyboard.
+    <li
+      id={id}
+      className="ui-row"
+      data-top=""
+      data-request=""
+      data-selected={isSelected ? "" : undefined}
+      onClick={
+        onSelect === undefined
+          ? undefined
+          : (event) => {
+              if (!(event.target instanceof Element && event.target.closest("button") !== null)) {
+                onSelect();
+              }
+            }
+      }
+    >
       <RowBadgeShown badge={badge} />
       <span className="ui-row-text" data-wrapped="">
         <b id={sentence}>
-          {actor}
-          <em> {verb} </em>
-          {object}
+          {onSelect === undefined ? (
+            said
+          ) : (
+            <button
+              type="button"
+              className="ui-row-open"
+              // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+              tabIndex={0}
+              aria-current={isSelected ? "true" : undefined}
+              onClick={onSelect}
+            >
+              {said}
+            </button>
+          )}
         </b>
         <small>{detail}</small>
         {refusal === undefined ? null : (

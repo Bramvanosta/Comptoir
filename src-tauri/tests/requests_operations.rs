@@ -10,7 +10,7 @@ mod support;
 mod undo_support;
 
 use comptoir_example_data::{
-    article_id, category_id, channel_id, offer_id, recipe_id, supplier_id,
+    article_id, category_id, channel_id, fixed_charge_id, offer_id, recipe_id, supplier_id,
 };
 use comptoir_lib::commands::{
     ArticleMergeAsked, accept_request_inner, add_component_inner, add_offer_inner,
@@ -111,10 +111,10 @@ async fn three_requests(set: &UndoOnSqlite, copy: &str) -> [String; 3] {
     [deletion, prices, recipe]
 }
 
-/// CPT-16.11 AC1: three requests asked are listed latest first, each with its sentence and its
-/// detail, and the count said.
+/// CPT-16.11 AC1: three requests asked are listed the earliest asked first (CPT-16.21, decided on
+/// 2026-12-17), each with its sentence and its detail, and the count said.
 #[tokio::test]
-async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_their_count() {
+async fn ac1_three_requests_are_listed_earliest_first_with_their_sentences_and_their_count() {
     let set = UndoOnSqlite::new().await;
     let copy = with_a_copy(&set).await;
     let [deletion, prices, recipe] = three_requests(&set, &copy).await;
@@ -128,7 +128,7 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
         .iter()
         .map(|line| line["id"].as_str().expect("an id"))
         .collect();
-    assert_eq!(ids, [recipe.as_str(), prices.as_str(), deletion.as_str()]);
+    assert_eq!(ids, [deletion.as_str(), prices.as_str(), recipe.as_str()]);
     let said = |line: &Value| {
         (
             line["actor"]["nameShown"]
@@ -147,8 +147,8 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
         [
             (
                 "Assistant exemple",
-                "propose de cr\u{E9}er la recette",
-                "Tarte amandine exemple"
+                "demande de supprimer la recette",
+                "P\u{E2}te sucr\u{E9}e (copie)"
             ),
             (
                 "Assistant exemple",
@@ -157,8 +157,8 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
             ),
             (
                 "Assistant exemple",
-                "demande de supprimer la recette",
-                "P\u{E2}te sucr\u{E9}e (copie)"
+                "propose de cr\u{E9}er la recette",
+                "Tarte amandine exemple"
             ),
         ]
         .map(|(actor, verb, object)| (
@@ -170,10 +170,10 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
     let detail = |line: &Value| line["detailShown"].as_str().expect("a detail").to_string();
     let time = |line: &Value| line["time"].as_str().expect("a time").to_string();
     assert_eq!(
-        detail(&lines[0]),
+        detail(&lines[2]),
         format!(
             "4 composants dont 2 nouveaux articles, 3 \u{E9}tapes. Demand\u{E9} \u{E0} {}.",
-            time(&lines[0])
+            time(&lines[2])
         )
     );
     assert_eq!(
@@ -184,9 +184,9 @@ async fn ac1_three_requests_are_listed_latest_first_with_their_sentences_and_the
         )
     );
     assert!(
-        detail(&lines[2]).ends_with(&format!("Demand\u{E9} \u{E0} {}.", time(&lines[2]))),
+        detail(&lines[0]).ends_with(&format!("Demand\u{E9} \u{E0} {}.", time(&lines[0]))),
         "{}",
-        detail(&lines[2])
+        detail(&lines[0])
     );
     assert!(lines.iter().all(|line| line["state"] == "waiting"));
 }
@@ -395,7 +395,7 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
     let set = UndoOnSqlite::new().await;
     let copy = with_a_copy(&set).await;
     let [deletion, _, _] = three_requests(&set, &copy).await;
-    let asked_at = listed(&set, json!({})).await.requests[2].time.clone();
+    let asked_at = listed(&set, json!({})).await.requests[0].time.clone();
 
     let written = refused(&set, &deletion).await.expect("refused");
 
@@ -420,6 +420,9 @@ async fn ac3_the_deletion_refused_is_said_by_the_journal_and_the_count_goes_down
     assert_eq!(json_of(&changes[0])["said"], "request");
     // CPT-16.4: the refusal answers the write of its line, which the screen focuses.
     assert_eq!(changes[0].write, written.write);
+    // CPT-16.21: the line of the refusal names its request, which it opens; no other line does.
+    assert_eq!(changes[0].request.as_deref(), Some(deletion.as_str()));
+    assert!(changes[1..].iter().all(|change| change.request.is_none()));
     // The one refused is said by its refusal; the two still waiting show only under `À valider`,
     // their askings no line of the day.
     let requests: Vec<String> = changes
@@ -1009,7 +1012,10 @@ async fn ac1_the_deletion_says_what_goes_with_it() {
         "aucun"
     );
     assert_eq!(line_labelled(&goes, "Sert dans")["value"], "aucune recette");
-    assert_eq!(shown.footnote, "Valid\u{E9}e, la suppression s'annule ici.");
+    assert_eq!(
+        shown.footnote.as_deref(),
+        Some("Valid\u{E9}e, la suppression s'annule ici.")
+    );
     assert_eq!(shown.accept_shown.as_deref(), Some("Supprimer"));
     assert!(shown.not_accepted.is_none());
     assert_eq!(set.database.recorded().await.len(), entries);
@@ -1077,7 +1083,10 @@ async fn ac2_the_prices_say_each_before_and_after_and_the_recipes_they_change() 
         "{sugar}"
     );
     assert_ne!(sugar["before"], sugar["value"]);
-    assert_eq!(shown.footnote, "Se valide ou se refuse en entier.");
+    assert_eq!(
+        shown.footnote.as_deref(),
+        Some("Se valide ou se refuse en entier.")
+    );
     assert_eq!(shown.accept_shown.as_deref(), Some("Valider les 6 prix"));
     let changes = section_of(&shown, "Ce que \u{E7}a change");
 
@@ -1291,7 +1300,10 @@ async fn ac4_a_merge_says_what_its_preview_says_and_the_cost_of_the_recipe_repoi
     assert_eq!(cost["value"], "au moins 0,09\u{A0}€");
     assert_eq!(cost["detail"], "par pi\u{E8}ce");
     assert_eq!(shown.accept_shown.as_deref(), Some("Fusionner"));
-    assert_eq!(shown.footnote, "Valid\u{E9}e, la fusion s'annule ici.");
+    assert_eq!(
+        shown.footnote.as_deref(),
+        Some("Valid\u{E9}e, la fusion s'annule ici.")
+    );
 }
 
 /// CPT-16.17 AC5: the line of the deletion of the copy says its batch and the channels it is sold
@@ -1375,8 +1387,10 @@ async fn ac5_the_lines_say_the_batch_the_channels_and_the_recipes_repointed() {
     );
 }
 
-/// CPT-16.17: a request decided says what was decided, never what it would change against today,
-/// and offers neither an acceptance nor a refusal: the six prices accepted, and a deletion refused.
+/// CPT-16.17 and CPT-16.21 AC4: a request decided says what was decided, never what it would
+/// change against today, and offers neither an acceptance nor a refusal: the six prices accepted,
+/// and a deletion refused, whose inspector says who asked it and who refused it, that nothing
+/// changed, and opens the recipe (`Activite-demande-refusee`).
 #[tokio::test]
 async fn a_request_decided_says_what_was_decided_without_its_figures() {
     let set = UndoOnSqlite::new().await;
@@ -1391,19 +1405,75 @@ async fn a_request_decided_says_what_was_decided_without_its_figures() {
     let prices = json_of(read(&set, &prices).await);
     let deletion = json_of(read(&set, &deletion).await);
 
+    let at = |line: &Value| {
+        let detail = line["detail"].as_str().expect("a time");
+        assert!(detail.starts_with("\u{E0} "), "{detail}");
+        detail.to_string()
+    };
+    let line = |label: &str, detail: Option<String>, value: &str| {
+        json!({
+            "label": label, "detail": detail, "before": null, "value": value, "icon": null,
+            "warns": false,
+        })
+    };
+    let asked_at = at(&prices["sections"][0]["lines"][0]);
+    let decided_at = at(&prices["sections"][0]["lines"][1]);
     assert_eq!(prices["state"], "accepted");
     assert_eq!(prices["title"], "6 prix de Grossiste exemple");
-    assert_eq!(prices["sections"], json!([]));
+    assert_eq!(
+        prices["subtitle"],
+        format!("Valid\u{E9}s par ce poste {decided_at}, \u{E0} partir du 1er d\u{E9}c.")
+    );
+    assert_eq!(
+        prices["sections"],
+        json!([{
+            "title": "La demande",
+            "meta": null,
+            "lines": [
+                line("Demand\u{E9}e par", Some(asked_at), "Assistant exemple"),
+                line("Valid\u{E9}e par", Some(decided_at), "Ce poste"),
+            ],
+            "figure": null,
+            "note": null,
+        }])
+    );
     assert_eq!(
         prices["footnote"],
         "Valid\u{E9}e : ce qu'elle a chang\u{E9} est dans le journal."
     );
     assert_eq!(prices["acceptShown"], Value::Null);
     assert_eq!(prices["notAccepted"], Value::Null);
+    // Accepted, the prices open nothing.
+    assert_eq!(prices["opens"], Value::Null);
+    let asked_at = at(&deletion["sections"][0]["lines"][0]);
+    let refused_at = at(&deletion["sections"][0]["lines"][1]);
     assert_eq!(deletion["state"], "refused");
-    assert_eq!(deletion["sections"], json!([]));
-    assert_eq!(deletion["footnote"], "Refus\u{E9}e : rien n'a chang\u{E9}.");
+    assert_eq!(deletion["title"], "P\u{E2}te sucr\u{E9}e (copie)");
+    assert_eq!(
+        deletion["subtitle"],
+        format!("Suppression refus\u{E9}e par ce poste {refused_at}")
+    );
+    assert_eq!(
+        deletion["sections"],
+        json!([{
+            "title": "La demande",
+            "meta": null,
+            "lines": [
+                line("Demand\u{E9}e par", Some(asked_at), "Assistant exemple"),
+                line("Refus\u{E9}e par", Some(refused_at), "Ce poste"),
+                line("Ce qui a chang\u{E9}", None, "rien"),
+            ],
+            "figure": null,
+            "note": null,
+        }])
+    );
+    assert_eq!(deletion["footnote"], Value::Null);
     assert_eq!(deletion["acceptShown"], Value::Null);
+    assert_eq!(
+        deletion["opens"],
+        json!({ "label": "Ouvrir la recette", "kind": "recipe", "id": copy })
+    );
+    assert!(deletion["icon"].is_string(), "{}", deletion["icon"]);
 }
 
 /// CPT-16.17: the recipes a merge repoints are those that name the article merged now, the same
@@ -1555,4 +1625,84 @@ async fn a_line_decided_beside_one_waiting_on_the_same_object_says_no_figure() {
         "{}",
         detail(&refused_merge)
     );
+}
+
+/// The step of a recipe, its first by its position: its identifier.
+async fn first_step_of(set: &UndoOnSqlite, recipe: &str) -> String {
+    sqlx::query_scalar("SELECT id FROM recipe_step WHERE recipe_id = ? ORDER BY position LIMIT 1")
+        .bind(recipe)
+        .fetch_one(set.database.pool())
+        .await
+        .expect("a step")
+}
+
+/// CPT-16.21: a request refused opens what a person opens its object in: a step its recipe, an
+/// offer its article, a fixed charge the screen Établissement, which names none; once the owner is
+/// gone, nothing.
+#[tokio::test]
+async fn a_request_refused_opens_the_page_its_object_is_on() {
+    let set = UndoOnSqlite::new().await;
+    let copy = with_a_copy(&set).await;
+    let step = first_step_of(&set, &copy).await;
+    let offer = offer_id::BEURRE_GROSSISTE.to_string();
+    let charge = fixed_charge_id::BANQUE.to_string();
+    let mut refused_ones = Vec::new();
+    for (kind, id) in [
+        ("recipe-step", &step),
+        ("offer", &offer),
+        ("fixed-charge", &charge),
+    ] {
+        let request = asked(&set, deletion_of(kind, id)).await.expect("asked");
+        refused(&set, &request).await.expect("refused");
+        refused_ones.push(request);
+    }
+
+    let opened: Vec<Value> = {
+        let mut opened = Vec::new();
+        for request in &refused_ones {
+            opened.push(json_of(read(&set, request).await)["opens"].clone());
+        }
+        opened
+    };
+
+    assert_eq!(
+        opened,
+        [
+            json!({ "label": "Ouvrir la recette", "kind": "recipe", "id": copy }),
+            json!({
+                "label": "Ouvrir l'article",
+                "kind": "article",
+                "id": article_id::BEURRE.to_string(),
+            }),
+            json!({ "label": "Ouvrir l'\u{E9}tablissement", "kind": "venue", "id": null }),
+        ]
+    );
+    // The recipe of the step deleted since, the refusal of its step opens nothing.
+    let deletion = asked(&set, deletion_of("recipe", &copy))
+        .await
+        .expect("asked");
+    accepted(&set, &deletion).await.expect("accepted");
+    assert_eq!(
+        json_of(read(&set, &refused_ones[0]).await)["opens"],
+        Value::Null
+    );
+}
+
+/// CPT-16.21: a recipe written whole keeps its icon once decided, and a merge accepted shows no
+/// icon of the article kept under the name of the one merged, gone.
+#[tokio::test]
+async fn a_request_decided_keeps_the_icon_of_its_object_while_it_is_there() {
+    let set = UndoOnSqlite::new().await;
+    let recipe = asked(&set, almond_tart_of_six()).await.expect("asked");
+    let butter = butter_of_a_photo(&set).await;
+    let merge = asked(&set, merge_of(butter)).await.expect("asked");
+    let waiting = json_of(read(&set, &recipe).await)["icon"].clone();
+    refused(&set, &recipe).await.expect("refused");
+    accepted(&set, &merge).await.expect("accepted");
+
+    assert_eq!(json_of(read(&set, &recipe).await)["icon"], waiting);
+    assert!(waiting.is_string(), "{waiting}");
+    let merged = json_of(read(&set, &merge).await);
+    assert_eq!(merged["title"], "Beurre doux");
+    assert_eq!(merged["icon"], Value::Null);
 }

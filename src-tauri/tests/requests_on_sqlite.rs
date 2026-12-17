@@ -208,6 +208,7 @@ async fn cpt_16_17_ac1_the_inspector_of_a_deletion_on_the_wire() {
             "state": "waiting",
             "asks": "deletion",
             "actor": shown["actor"].clone(),
+            "icon": "pot-pate",
             "title": "P\u{E2}te sucr\u{E9}e (copie)",
             "subtitle": shown["subtitle"].clone(),
             "tags": [],
@@ -226,6 +227,7 @@ async fn cpt_16_17_ac1_the_inspector_of_a_deletion_on_the_wire() {
             "footnote": "Valid\u{E9}e, la suppression s'annule ici.",
             "acceptShown": "Supprimer",
             "notAccepted": null,
+            "opens": null,
         })
     );
     assert_eq!(
@@ -339,7 +341,8 @@ async fn cpt_16_17_ac5_the_lines_of_a_merge_and_a_deletion_on_the_wire() {
 
     let listed = listed(&set, json!({})).await;
 
-    let line = &listed["requests"][0];
+    // The earliest asked first: the merge, then the deletion.
+    let line = &listed["requests"][1];
     assert_eq!(line["asks"], "deletion");
     assert_eq!(
         line["detailShown"],
@@ -348,7 +351,7 @@ async fn cpt_16_17_ac5_the_lines_of_a_merge_and_a_deletion_on_the_wire() {
             line["time"].as_str().expect("its time")
         )
     );
-    let line = &listed["requests"][1];
+    let line = &listed["requests"][0];
     assert_eq!(line["asks"], "merge");
     assert_eq!(
         line["detailShown"],

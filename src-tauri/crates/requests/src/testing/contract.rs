@@ -240,9 +240,10 @@ pub async fn keeps_what_each_request_asks_and_reads_it_back_whole<H: RequestsHar
     }
 }
 
-/// The requests waiting are read the latest asked first, by their time, then, for one time, the
-/// one kept last first, whatever their identifiers; a request decided is left out.
-pub async fn lists_the_waiting_requests_the_latest_asked_first<H: RequestsHarness>() {
+/// The requests waiting are read the earliest asked first, by their time, then, for one time, the
+/// one kept first first, whatever their identifiers; a request decided is left out (decided by
+/// Claude on 2026-12-17, "Four questions of M3, answered by Claude").
+pub async fn lists_the_waiting_requests_the_earliest_asked_first<H: RequestsHarness>() {
     let harness = harness::<H>().await;
     let request = |number: u16, asked_at: &str| {
         a_request()
@@ -271,12 +272,14 @@ pub async fn lists_the_waiting_requests_the_latest_asked_first<H: RequestsHarnes
     let read: Vec<_> = waiting(&harness).await.into_iter().map(|r| r.id).collect();
 
     let ids = |numbers: &[u16]| numbers.iter().map(|&n| a_request_id(n)).collect::<Vec<_>>();
-    assert_eq!(read, ids(&[4, 1, 3, 5]));
+    assert_eq!(read, ids(&[5, 3, 1, 4]));
 }
 
-/// The requests of the states asked are listed the latest asked first, as the waiting ones are,
-/// those of other states left out; no state asked lists none.
-pub async fn lists_the_requests_of_the_states_asked_the_latest_asked_first<H: RequestsHarness>() {
+/// The requests of the states asked are listed the waiting ones first, the earliest asked first,
+/// for one time the one kept first first, then the decided ones, the latest decided first whenever
+/// they were asked, for one time the one kept last first, those of other states left out; no state
+/// asked lists none.
+pub async fn lists_the_waiting_requests_first_then_the_latest_decided<H: RequestsHarness>() {
     let harness = harness::<H>().await;
     let request = |number: u16, asked_at: &str, state: RequestState| {
         a_request()
@@ -288,6 +291,9 @@ pub async fn lists_the_requests_of_the_states_asked_the_latest_asked_first<H: Re
     let refused = RequestState::Refused {
         at: at("2026-12-04T16:01:00Z"),
     };
+    let refused_last = RequestState::Refused {
+        at: at("2026-12-04T16:03:00Z"),
+    };
     let accepted = RequestState::Accepted {
         at: at("2026-12-04T16:02:00Z"),
         write: a_write_id(2),
@@ -296,8 +302,12 @@ pub async fn lists_the_requests_of_the_states_asked_the_latest_asked_first<H: Re
         request(1, "2026-12-04T15:00:00Z", refused.clone()),
         request(2, "2026-12-04T15:30:00Z", RequestState::Waiting),
         request(3, "2026-12-04T15:40:00Z", accepted),
-        request(4, "2026-12-04T14:00:00Z", refused),
+        request(4, "2026-12-04T14:00:00Z", refused_last),
         request(5, "2026-12-04T15:40:00Z", RequestState::Waiting),
+        // Asked at the same time as 5, kept after it.
+        request(6, "2026-12-04T15:40:00Z", RequestState::Waiting),
+        // Refused at the same time as 1, kept after it.
+        request(7, "2026-12-04T13:00:00Z", refused.clone()),
     ] {
         asked(&harness, request).await;
     }
@@ -317,9 +327,9 @@ pub async fn lists_the_requests_of_the_states_asked_the_latest_asked_first<H: Re
     .await;
     let refused = listed(&[RequestStateKind::Refused]).await;
 
-    assert_eq!(ids(decided), numbers(&[3, 1, 4]));
-    assert_eq!(ids(every), numbers(&[5, 3, 2, 1, 4]));
-    assert_eq!(ids(refused), numbers(&[1, 4]));
+    assert_eq!(ids(decided), numbers(&[4, 3, 7, 1]));
+    assert_eq!(ids(every), numbers(&[2, 5, 6, 4, 3, 7, 1]));
+    assert_eq!(ids(refused), numbers(&[4, 7, 1]));
     assert_eq!(listed(&[]).await, Vec::<Request>::new());
 }
 
@@ -586,8 +596,8 @@ macro_rules! requests_contract {
         $crate::__requests_contract_tests!([$($form)*];
             reads_no_request_before_one_is_kept,
             keeps_what_each_request_asks_and_reads_it_back_whole,
-            lists_the_waiting_requests_the_latest_asked_first,
-            lists_the_requests_of_the_states_asked_the_latest_asked_first,
+            lists_the_waiting_requests_the_earliest_asked_first,
+            lists_the_waiting_requests_first_then_the_latest_decided,
             decides_a_waiting_request_once_and_says_when_none_has_its_identifier,
             keeps_neither_a_request_nor_an_entry_when_the_work_fails_after_both,
             reads_the_entries_recorded_after_the_asking_about_its_objects,

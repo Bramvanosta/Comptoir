@@ -104,10 +104,9 @@ impl<B: Clone> RequestReading for InMemoryWriteUnit<InMemoryRequests<B>> {
             .stores()
             .requests
             .into_iter()
-            .rev()
             .filter(Request::is_waiting)
             .collect();
-        waiting.sort_by_key(|request| std::cmp::Reverse(request.asked_at));
+        waiting.sort_by_key(|request| request.asked_at);
         Ok(waiting)
     }
 
@@ -115,14 +114,20 @@ impl<B: Clone> RequestReading for InMemoryWriteUnit<InMemoryRequests<B>> {
         &self,
         states: &[RequestStateKind],
     ) -> Result<Vec<Request>, InMemoryFailure> {
-        let mut read: Vec<Request> = self
+        let kept: Vec<Request> = self
             .stores()
             .requests
             .into_iter()
-            .rev()
             .filter(|request| states.contains(&request.state.kind()))
             .collect();
-        read.sort_by_key(|request| std::cmp::Reverse(request.asked_at));
+        // The waiting ones the earliest asked first, then the decided ones the latest decided
+        // first, the one kept last first for one time.
+        let (mut read, mut decided): (Vec<Request>, Vec<Request>) =
+            kept.into_iter().partition(Request::is_waiting);
+        read.sort_by_key(|request| request.asked_at);
+        decided.reverse();
+        decided.sort_by_key(|request| std::cmp::Reverse(request.state.decided_at()));
+        read.extend(decided);
         Ok(read)
     }
 
