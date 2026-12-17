@@ -37,6 +37,20 @@ function isInAField(target: EventTarget | null): boolean {
   );
 }
 
+/** The dialogs a key of a banner leaves alone: a sheet, a popover or the palette, open. */
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+
+/**
+ * Whether a dialog is open, or the key was pressed in one: the banner behind it is not acted, as
+ * it could not be pressed.
+ */
+function isInADialog(target: EventTarget | null): boolean {
+  return (
+    (target instanceof Element && target.closest(DIALOG) !== null) ||
+    document.querySelector(DIALOG) !== null
+  );
+}
+
 /**
  * A removal a screen asked for: what it hides, what its banner says, the page it belongs to, how
  * it is sent and how it is undone.
@@ -412,13 +426,14 @@ export function PendingRemovalsBanner({
   const { shown, failure, close } = state;
   const isEmpty = shown === undefined && failure === undefined;
   const banner = useRef<HTMLDivElement>(null);
-  // The keys of the banner act it while it shows, wherever the focus is but in a field.
+  // The keys of the banner act it while it shows, wherever the focus is but in a field or a
+  // dialog, and while no dialog is open.
   const pressed = useEffectEvent((event: KeyboardEvent) => {
     const keys = shown?.removal.keys;
     if (shown === undefined || keys === undefined || !IS_PRESSED[keys](event)) {
       return;
     }
-    if (isInAField(event.target)) {
+    if (isInAField(event.target) || isInADialog(event.target)) {
       return;
     }
     event.preventDefault();
