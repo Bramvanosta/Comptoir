@@ -11,7 +11,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | 37, written in full for the Rust core and Prune A on 2026-12-07; mockups validated by Bram on 2026-12-04, those of the move, the merge and the deletion of a channel or an appliance on 2026-12-07 |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | titled |
-| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | titled in epic 29, mockups validated by Bram on 2026-12-04 |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 16, written in full for the Rust core and Prune A on 2026-12-18; mockups validated by Bram on 2026-12-04 |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
@@ -19,7 +19,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | titled |
 | IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read | titled, mockups validated by Bram on 2026-12-04 |
 
-The tickets of M0, M1, M2, M3, IA1 and UI are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets are titled in the notes of epic 27 and written in full when M4 approaches. Those of M3 and IA were validated on 2026-12-04; the tickets of M3 were written in full on 2026-12-07, those of IA are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
+The tickets of M0, M1, M2, M3, M5, IA1 and UI are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets are titled in the notes of epic 27 and written in full when M4 approaches. Those of M3 and IA were validated on 2026-12-04; the tickets of M3 were written in full on 2026-12-07, those of IA are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
@@ -110,6 +110,18 @@ M3 runs in this order, written on 2026-12-07 for the Rust core and on the Prune 
 
 The tickets of M3 were read by an independent agent on 2026-12-07 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M3").
 
+M5 runs in this order, written on 2026-12-18 for the Rust core and on the Prune A mockups of M5 (`docs/design/prune-a/build/screens-m5.mjs`), right after M3 ([`../decisions.md`](../decisions.md), "Invoice reading before the forecast"; the order inside the epic is in its README):
+
+1. The example data and the reference cases of M5: CPT-29.11.
+2. The core on in-memory adapters: CPT-29.1, CPT-29.2, CPT-29.3, CPT-29.4, CPT-29.5.
+3. SQLite: CPT-29.12.
+4. The operations and the commands: CPT-29.13, CPT-29.14, CPT-29.15.
+5. The screens: CPT-29.6, CPT-29.7, CPT-29.8, CPT-29.9.
+6. The tools of the local MCP server and the export of the data: CPT-29.10.
+7. The journey: CPT-29.16.
+
+The points of the tickets of M5 that are a choice are written on Claude's recommendation, each marked "a choice for Bram, recommended", until Bram answers.
+
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
 IA1 runs in this order, each ticket a branch stacked on the one before it, merged together on 2026-12-04 at Bram's word: CPT-24.1, CPT-24.2, CPT-24.3, CPT-24.4, CPT-24.5, CPT-24.6, CPT-24.7, CPT-24.8, CPT-24.9.
@@ -160,3 +172,9 @@ UI:
   - CPT-25.28: ⌘, pressed twice opens one window Réglages and brings it to the front; "Réglages…" of "Aller à…" does the same. In Données, "Afficher dans le Finder" shows the folder of the data, "Exporter…" and "Importer…" open the panels and the confirmation the menu opens (CPT-25.14), over Réglages; in Assistant, "Copier" puts the entry of the local MCP server on the pasteboard, which pastes as JSON.
   - CPT-25.29: a real update between two signed versions, from the feed, as CPT-18.8: the download at start without a dialog and the card at the foot of the sidebar; "Nouveautés" opening one window of the notes, its close alone lit; the install when Comptoir quits, then Comptoir at its new version at the next start, no feed read again that day; "Redémarrer" installing and starting Comptoir again under its Dock tile; "Rechercher les mises à jour…" opening the window on the check; a failure said in the dialog of CPT-18.8; "Rechercher automatiquement" off, no check at the next start.
   - The gaps: every gap of `25-interface-on-prune-a/gaps.md` (G-25.19-1 to G-25.29-8) read on its page "Écarts de la refonte", the mockup beside what was built, each kept or reversed; a gap reversed goes into decisions.md with its date and becomes the work of a ticket.
+
+M5:
+
+- CPT-29.2: the live run of the reading on the PDF of EX-2041 of the example data, with his key.
+- CPT-29.6: a photo of a paper invoice of his own sent by AirDrop and dropped on Factures with a PDF, both read; "Lire une facture…" opening the panel of the system at once.
+- CPT-29.10: with Claude Desktop configured as CPT-20.2 says, the assistant asked what was spent at each supplier last month and what a recorded invoice held, the same figures found on Fournisseurs and on the invoice; the data exported, imported into an empty station, and an invoice and its file opened there.

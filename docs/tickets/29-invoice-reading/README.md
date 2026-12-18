@@ -6,24 +6,25 @@ Milestone: M5, invoice reading.
 
 ## Notes
 
-The screens are mocked up on the Prune A canvas, page "Jalons suivants", milestone M5, built from [`../../design/prune-a/build/screens-m5.mjs`](../../design/prune-a/build/screens-m5.mjs). Bram validated them on 2026-12-04; the tickets are written in full when M5 approaches (Q-603). Invoices are a third entry of Achats, "Factures", after Articles and Fournisseurs.
+The screens are mocked up on the Prune A canvas, page "Jalons suivants", milestone M5, built from [`../../design/prune-a/build/screens-m5.mjs`](../../design/prune-a/build/screens-m5.mjs), which Bram validated on 2026-12-04. M5 comes right after M3, before M4 ([`../../decisions.md`](../../decisions.md), "Invoice reading before the forecast", 2026-12-18). Invoices are an entry of Achats, "Factures".
 
-The reading stands on what epic 24 brings for the recipe from a photo: the port of the AI in the core and its adapter for Anthropic's API, the key in the Keychain, the source of an entry of the journal, and what leaves the Mac said before it leaves. An invoice sends the file and the names of the articles and suppliers, never a cost or a margin.
+The tickets are written in full, one file each, on 2026-12-18 for the Rust core and the Prune A mockups, each mockup a capture of the reference taken with `docs/design/prune-a/build/shot.mjs` (`M5-factures`, `M5-deposer`, `M5-ouvrir`, `M5-lecture`, `M5-ligne-inconnue`, `M5-hausse`, `M5-prix-enregistres`, `M5-depenses`). Their criteria use the figures of the core's example data; where a mockup draws others (the crème liquide 35 %, eleven invoices of November, 1 284,60 €, "2 centimes"), the ticket says so and its evidence compares what both show.
 
-The tickets, only titled until M5 approaches:
+The reading stands on what epic 24 brings for the recipe from a photo: the key in the Keychain, the photo made ready, the client of Anthropic's API and its failures, the readings by AI kept with their cost, the source of an entry of the journal, the reading held off the thread of the window and the file dropped on the window. An invoice sends its file and the names of the articles and suppliers, never a cost or a margin. Invoices belong to Purchasing, `comptoir-purchasing`, which holds the suppliers, the offers and their dated prices.
 
-- **CPT-29.1 Invoices in the core.** An invoice holds its supplier, its number, its date, its amount and its lines. Each line is linked to an offer, linked to an article to create, or left (a delivery charge). The file stays on the Mac beside the database; the price it gives follows the VAT of the venue. Stored, journaled, read and written through the commands. Depends on epic 6.
-- **CPT-29.2 Reading an invoice.** A PDF or a photo read behind the AI port into a supplier, a number, a date, an amount and lines (the label as printed, a quantity, a unit price). A file waits while the Mac is offline and is read when the network comes back. Depends on CPT-24.3.
-- **CPT-29.3 The lines matched by the core.** The supplier is found by name. A line is matched to an offer by the labels already confirmed for that supplier, then by the article's name. The price is converted to the pack of the offer. A line with no match asks to be linked or to create its article with its first offer. The total of the lines is checked against the invoice's amount. Depends on CPT-29.1 and CPT-29.2.
-- **CPT-29.4 The prices recorded.** On confirmation, in one write unit: each price as a dated price of its offer from the invoice's date, the articles to create with their first offer, and the label of each line kept for the next invoice. The offer retained never moves. The whole invoice undoes at once. Depends on CPT-29.3.
-- **CPT-29.5 The real spending per supplier.** Computed from the invoices recorded: by month, over 3 and 12 months, the share of each supplier and what is bought most (Q-316). Depends on CPT-29.1.
-- **CPT-29.6 The screens of the invoices and their reading.** The list of the invoices with their state, "Lire une facture…", the drop on the window, the open panel. Mockups `M5-factures`, `M5-deposer`, `M5-ouvrir`.
-- **CPT-29.7 The screen of an invoice read.** The invoice and its lines, the file beside them with what left the Mac, a line to link or create, and a price rise with the recipes it changes. Mockups `M5-lecture`, `M5-ligne-inconnue`, `M5-hausse`.
-- **CPT-29.8 The prices recorded on the articles.** The undo banner, the price with its invoice as source in the inspector of the article. Mockup `M5-prix-enregistres`.
-- **CPT-29.9 The screen of the spending per supplier.** Fournisseurs by month, 3 and 12 months. Mockup `M5-depenses`.
-- **CPT-29.10 The invoices for the assistant and in the export of the data.** The tools of the local MCP server read the invoices and the spending. The export and the import of the data carry the invoices and their files.
+The order inside the epic:
 
-The order: the core (CPT-29.1 to CPT-29.5), the screens (CPT-29.6 to CPT-29.9), the assistant and the export last (CPT-29.10).
+1. The example data and the reference cases of M5, CPT-29.11: ten invoices recorded that agree with the prices of the set, the invoice to read, EX-2041, and the case of the butter at 9,60 €.
+2. The core on in-memory adapters: the invoice, its file and its states, CPT-29.1; its reading behind the AI port, with a PDF sent as a document, CPT-29.2; the lines matched, CPT-29.3; the prices recorded in one write and undone at once, CPT-29.4; the real spending per supplier, CPT-29.5.
+3. SQLite: the tables, the file kept, the source `invoice` of the journal and the invoices of the example data loaded, CPT-29.12.
+4. The operations and the commands: the reading of the files chosen or dropped, waiting for the network, and the list, CPT-29.13; an invoice reviewed and recorded, what a line's price changes, the source of a price and the undo, CPT-29.14; the spending, CPT-29.15.
+5. The screens: the invoices and their reading, CPT-29.6; an invoice read, CPT-29.7; the prices recorded on Articles, CPT-29.8; the spending on Fournisseurs, CPT-29.9.
+6. The tools of the assistant and the export of the data, CPT-29.10.
+7. The journey, CPT-29.16.
+
+The titled list of 2026-12-04 was split by layer, as M2 and M3 were: CPT-29.1 to CPT-29.5 kept the core on in-memory adapters, and gave SQLite to CPT-29.12 and the commands to CPT-29.13, CPT-29.14 and CPT-29.15; CPT-29.6 to CPT-29.9 kept their screens; CPT-29.10 kept the tools and the export. CPT-29.11 is new for the example data, as CPT-15.5 was in M3, and CPT-29.16 for the journey. No ticket was canceled.
+
+The points the decisions did not settle were asked of Bram with the tickets; each ticket names its own as "a choice for Bram, recommended", written on the recommendation until he answers.
 
 Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"):
 
@@ -31,4 +32,4 @@ Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports 
 - **A photo from the iPhone.** By AirDrop then a drop on the window, as in IA1; the menu holds "Choisir un fichier…" alone.
 - **The files.** Kept beside the database and carried by the export of the data, as the proof of each price.
 
-Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export.
+Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export; an invoice read or recorded by the assistant, whose tools read the invoices and the spending alone; the pages of a long PDF read as several messages.
