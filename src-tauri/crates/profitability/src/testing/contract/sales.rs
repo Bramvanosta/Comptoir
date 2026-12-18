@@ -866,6 +866,74 @@ pub async fn deletes_a_channel_that_sells_nothing_journaled_and_refuses_one_that
     );
 }
 
+/// A recipe and an article of the same name sold on a channel are named by the refusal of its
+/// deletion the recipe first, though the article was sold first and its identifier is before the
+/// recipe's (CPT-16.22).
+pub async fn refuses_to_delete_a_channel_naming_a_recipe_before_an_article_of_the_same_name<
+    H: SalesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let recipe = ProductToSell::Recipe(RecipeToSell {
+        id: id(0x0e09).into(),
+        name: "Citronnade exemple".to_string(),
+        yield_unit: Unit::Piece,
+    });
+    let article = ProductToSell::Article(ArticleToSell {
+        id: id(0x0a09).into(),
+        name: "Citronnade exemple".to_string(),
+        article_type: ArticleTypeToSell::ResoldAsItIs,
+        unit: Unit::Piece,
+    });
+    for product in [&recipe, &article] {
+        harness.keep_product(product).await;
+    }
+    let sales = [
+        a_sale()
+            .with_id(a_sale_id(7))
+            .of(article.product())
+            .on(market())
+            .build(),
+        a_sale()
+            .with_id(a_sale_id(8))
+            .of(recipe.product())
+            .on(market())
+            .build(),
+    ];
+    let additions = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let mut additions = Vec::new();
+        for sale in &sales {
+            additions.push(stores.add_sale(sale).await?);
+        }
+        Ok(additions)
+    })
+    .await;
+    assert_eq!(additions, [SaleAddition::Added; 2]);
+    let ports = DeleteChannelPorts {
+        writes: harness.unit(),
+        products: &TheProducts::<H::Error>(vec![article.clone(), recipe.clone()], PhantomData),
+    };
+    let request = DeleteChannelRequest {
+        id: market(),
+        actor: the_person(),
+    };
+
+    let deleted = delete_channel(ports, request).await;
+
+    let deleted = deleted.unwrap_or_else(|e| panic!("the deletion: {e}"));
+    let refused = deleted.expect_err("the market sells");
+    assert_eq!(
+        refused.outcome,
+        DeleteChannelOutcome::ChannelSells {
+            products: vec![recipe, article]
+        }
+    );
+    assert_eq!(
+        refused.message,
+        "the channel \"Marché\" cannot be deleted: it sells the recipe \"Citronnade exemple\", \
+         the article \"Citronnade exemple\""
+    );
+}
+
 /// A packaging is kept after those of its sale, even after one was removed, unless its article
 /// packs the sale already, answered as a value; a sale none has says so.
 pub async fn adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier<
@@ -1295,6 +1363,7 @@ macro_rules! sales_contract {
             restores_channels_at_their_positions_unless_another_has_the_name,
             reads_the_products_sold_on_a_channel_each_once_inside_a_unit,
             deletes_a_channel_that_sells_nothing_journaled_and_refuses_one_that_sells_naming_its_products,
+            refuses_to_delete_a_channel_naming_a_recipe_before_an_article_of_the_same_name,
             adds_packaging_after_that_of_its_sale_unless_the_article_packs_it_already_and_says_when_no_sale_has_the_identifier,
             replaces_the_quantity_of_a_packaging_in_its_place_and_removes_one_keeping_the_others_in_their_order,
             keeps_neither_a_sale_nor_its_packaging_nor_an_entry_when_the_work_fails_after_them,
