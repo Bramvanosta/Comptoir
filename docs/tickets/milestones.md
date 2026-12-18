@@ -11,7 +11,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | 37, written in full for the Rust core and Prune A on 2026-12-07; mockups validated by Bram on 2026-12-04, those of the move, the merge and the deletion of a channel or an appliance on 2026-12-07 |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | titled |
-| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 16, written in full for the Rust core and Prune A on 2026-12-18; mockups validated by Bram on 2026-12-04 |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | 17, written in full for the Rust core and Prune A on 2026-12-18; mockups validated by Bram on 2026-12-04 |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
@@ -115,12 +115,12 @@ M5 runs in this order, written on 2026-12-18 for the Rust core and on the Prune 
 1. The example data and the reference cases of M5: CPT-29.11.
 2. The core on in-memory adapters: CPT-29.1, CPT-29.2, CPT-29.3, CPT-29.4, CPT-29.5.
 3. SQLite: CPT-29.12.
-4. The operations and the commands: CPT-29.13, CPT-29.14, CPT-29.15.
+4. The operations and the commands: CPT-29.13, CPT-29.14, CPT-29.17, CPT-29.15.
 5. The screens: CPT-29.6, CPT-29.7, CPT-29.8, CPT-29.9.
 6. The tools of the local MCP server and the export of the data: CPT-29.10.
 7. The journey: CPT-29.16.
 
-The points of the tickets of M5 that are a choice are written on Claude's recommendation, each marked "a choice for Bram, recommended", until Bram answers.
+The tickets of M5 were read by an independent agent on 2026-12-18 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M5").
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
@@ -177,4 +177,4 @@ M5:
 
 - CPT-29.2: the live run of the reading on the PDF of EX-2041 of the example data, with his key.
 - CPT-29.6: a photo of a paper invoice of his own sent by AirDrop and dropped on Factures with a PDF, both read; "Lire une facture…" opening the panel of the system at once.
-- CPT-29.10: with Claude Desktop configured as CPT-20.2 says, the assistant asked what was spent at each supplier last month and what a recorded invoice held, the same figures found on Fournisseurs and on the invoice; the data exported, imported into an empty station, and an invoice and its file opened there.
+- CPT-29.10: with Claude Desktop configured as CPT-20.2 says, the assistant asked what was spent at each supplier in the last month with invoices and what a recorded invoice held, the same figures found on Fournisseurs and on the invoice; the data exported, imported into an empty station, and an invoice and its file opened there.

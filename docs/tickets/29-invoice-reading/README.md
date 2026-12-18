@@ -1,6 +1,6 @@
 # 29 Invoice reading
 
-A supplier invoice, a PDF or a photo, read by the AI into its lines. The core matches each line to an article and an offer, and nothing is written before the person confirms. The prices are recorded as dated prices of their offers at the invoice's date, and the offer retained never moves. The invoices recorded give the real spending per supplier ([`../../decisions.md`](../../decisions.md), Q-109, Q-316, Q-602; [`../../product/catalog.md`](../../product/catalog.md), "Suppliers and purchases").
+A supplier invoice, a PDF or a photo, read by the AI into its lines. The core matches each line to an article and an offer, and nothing is written before the person confirms. The prices are recorded as dated prices of their offers at the invoice's date, and the preferred offer never moves. The invoices recorded give the real spending per supplier ([`../../decisions.md`](../../decisions.md), Q-109, Q-316, Q-602; [`../../product/catalog.md`](../../product/catalog.md), "Suppliers and purchases").
 
 Milestone: M5, invoice reading.
 
@@ -17,19 +17,19 @@ The order inside the epic:
 1. The example data and the reference cases of M5, CPT-29.11: ten invoices recorded that agree with the prices of the set, the invoice to read, EX-2041, and the case of the butter at 9,60 €.
 2. The core on in-memory adapters: the invoice, its file and its states, CPT-29.1; its reading behind the AI port, with a PDF sent as a document, CPT-29.2; the lines matched, CPT-29.3; the prices recorded in one write and undone at once, CPT-29.4; the real spending per supplier, CPT-29.5.
 3. SQLite: the tables, the file kept, the source `invoice` of the journal and the invoices of the example data loaded, CPT-29.12.
-4. The operations and the commands: the reading of the files chosen or dropped, waiting for the network, and the list, CPT-29.13; an invoice reviewed and recorded, what a line's price changes, the source of a price and the undo, CPT-29.14; the spending, CPT-29.15.
+4. The operations and the commands: the reading of the files chosen or dropped, waiting for the network, and the list, CPT-29.13; an invoice reviewed, its preview, its corrections, links and creations, CPT-29.14; an invoice recorded, what a line's price changes, the source of a price and the undo, CPT-29.17; the spending, CPT-29.15.
 5. The screens: the invoices and their reading, CPT-29.6; an invoice read, CPT-29.7; the prices recorded on Articles, CPT-29.8; the spending on Fournisseurs, CPT-29.9.
 6. The tools of the assistant and the export of the data, CPT-29.10.
 7. The journey, CPT-29.16.
 
-The titled list of 2026-12-04 was split by layer, as M2 and M3 were: CPT-29.1 to CPT-29.5 kept the core on in-memory adapters, and gave SQLite to CPT-29.12 and the commands to CPT-29.13, CPT-29.14 and CPT-29.15; CPT-29.6 to CPT-29.9 kept their screens; CPT-29.10 kept the tools and the export. CPT-29.11 is new for the example data, as CPT-15.5 was in M3, and CPT-29.16 for the journey. No ticket was canceled.
+The titled list of 2026-12-04 was split by layer, as M2 and M3 were: CPT-29.1 to CPT-29.5 kept the core on in-memory adapters, and gave SQLite to CPT-29.12 and the commands to CPT-29.13, CPT-29.14, CPT-29.17 and CPT-29.15; CPT-29.6 to CPT-29.9 kept their screens; CPT-29.10 kept the tools and the export. CPT-29.11 is new for the example data, as CPT-15.5 was in M3, CPT-29.16 for the journey, and CPT-29.17, split from CPT-29.14 after an independent read of the tickets on 2026-12-18, for the recording on the commands. No ticket was canceled.
 
-The points the decisions did not settle were asked of Bram with the tickets; each ticket names its own as "a choice for Bram, recommended", written on the recommendation until he answers.
+The tickets were read by an independent agent on 2026-12-18 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5"), and each ticket names the decisions it builds on. The gaps from the mockups are in [`gaps.md`](gaps.md).
 
 Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"):
 
 - **VAT.** The price kept follows the venue: including VAT for a venue without VAT, excluding VAT otherwise.
 - **A photo from the iPhone.** By AirDrop then a drop on the window, as in IA1; the menu holds "Choisir un fichier…" alone.
-- **The files.** Kept beside the database and carried by the export of the data, as the proof of each price.
+- **The files.** Kept with the data and carried by the export of the data, as the proof of each price; amended on 2026-12-18: a BLOB in a table of its own in the database ("The choices of the tickets of M5", 1).
 
-Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export; an invoice read or recorded by the assistant, whose tools read the invoices and the spending alone; the pages of a long PDF read as several messages.
+Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export; credit notes ("The choices of the tickets of M5", 8); an invoice read or recorded by the assistant, whose tools read the invoices and the spending alone; the pages of a long PDF read as several messages.
