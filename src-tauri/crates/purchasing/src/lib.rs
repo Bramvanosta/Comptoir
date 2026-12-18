@@ -13,7 +13,9 @@
 //! The supplier invoices (M5): an invoice added to read from its file, what a reading by AI answers
 //! of it read into its lines, corrected, listed, read with the price each line gives at the venue,
 //! and discarded, kept outside the change journal until its recording; whether the venue is subject
-//! to VAT is asked of Profitability through a port of its own (`VenueVat`).
+//! to VAT is asked of Profitability through a port of its own (`VenueVat`); the file of an invoice
+//! is read behind the AI port (`InvoiceFileReading`), given the names of the suppliers and of the
+//! articles alone.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -103,6 +105,10 @@ pub use application::delete_variant::{
 };
 pub use application::invoice_ports::{
     InvoiceListing, InvoiceRepository, ListedInvoice, VenueVat, in_the_order_listed,
+};
+pub use application::invoice_reading::{
+    InvoiceFileRead, InvoiceFileReading, InvoiceNamesKnown, ReadInvoiceFilePorts,
+    ReadInvoiceFileRequest, read_invoice_through,
 };
 pub use application::invoices::{
     AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ChangeInvoiceRequest,

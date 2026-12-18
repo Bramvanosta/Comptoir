@@ -1,12 +1,17 @@
 //! The assistant composed: its key kept in the Keychain of macOS and checked by Anthropic's API, a
-//! photo made ready by `sips` and a sheet read by Anthropic's API, each reading kept with its cost:
-//! the adapters of the ports of `comptoir-assistant` and of the reading of Recipes.
+//! photo made ready by `sips`, and a sheet and the file of an invoice read by Anthropic's API, each
+//! reading kept with its cost: the adapters of the ports of `comptoir-assistant`, of the reading of
+//! Recipes and of the reading of the invoices of Purchasing.
 
+mod invoice_reading;
 mod key_check;
 mod keychain;
 mod photo;
 mod sheet_reading;
 
+pub use invoice_reading::{
+    ClaudeInvoiceReading, invoice_of, question_of as question_of_an_invoice, schema_of_an_invoice,
+};
 pub use key_check::ClaudeKeyCheck;
 pub use keychain::Keychain;
 pub use photo::SipsPreparation;
