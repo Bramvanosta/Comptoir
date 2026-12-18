@@ -15,13 +15,14 @@ use crate::{
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
     EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceLineMatching, InvoiceListing,
-    InvoiceRepository, LabelConfirmed, ListedInvoice, NamedChannel, Offer, OfferCounts, OfferFault,
-    OfferId, OfferMoveReading, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository,
-    OfferToMove, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
-    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
-    RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
-    SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
-    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
+    InvoiceRepository, LabelConfirmed, LabelConfirmedId, ListedInvoice, NamedChannel, Offer,
+    OfferCounts, OfferFault, OfferId, OfferMoveReading, OfferOfArticle, OfferOfSupplier,
+    OfferReading, OfferRepository, OfferToMove, PreferredOfferOfArticle, PurchasePrice,
+    PurchasePriceAddition, PurchasePriceDescription, PurchasePriceFault, PurchasePriceId,
+    PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting, RecipeId, Supplier,
+    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
+    SupplierUses, Variant, VariantId, VenueVat, current_price_among, in_the_order_named,
+    in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -50,6 +51,8 @@ pub struct InMemoryPurchasing {
     invoices: Vec<(Invoice, InvoiceFile)>,
     /// The labels confirmed of each supplier, one per label.
     labels_confirmed: Vec<LabelConfirmed>,
+    /// Whether these stores fail to keep a label confirmed, as stores at fault would.
+    fail_to_keep_labels: bool,
 }
 
 impl InMemoryPurchasing {
@@ -83,6 +86,27 @@ impl InMemoryPurchasing {
         self
     }
 
+    /// These stores with the price they keep written by the recording of the invoice, its source,
+    /// as that recording wrote it.
+    pub fn with_the_price_from_the_invoice(
+        mut self,
+        price_id: PurchasePriceId,
+        invoice_id: InvoiceId,
+    ) -> Self {
+        let kept = self.purchase_prices.iter_mut().find(|p| p.id() == price_id);
+        let kept =
+            kept.unwrap_or_else(|| panic!("no purchase price has the identifier {price_id}"));
+        *kept = PurchasePrice::define(PurchasePriceDescription {
+            id: kept.id(),
+            offer_id: kept.offer_id(),
+            date: *kept.date(),
+            amount: kept.amount().clone(),
+            invoice_id: Some(invoice_id),
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        self
+    }
+
     /// These stores with the invoice kept with its file, as if it had been added and read.
     pub fn holding_invoice(mut self, invoice: Invoice, file: InvoiceFile) -> Self {
         self.invoices.push((invoice, file));
@@ -107,6 +131,18 @@ impl InMemoryPurchasing {
             invoices: Vec::new(),
             ..self.clone()
         }
+    }
+
+    /// These stores, which fail to keep a label confirmed, as stores at fault would: for a test of
+    /// what a unit keeps of a recording that meets a fault after its prices.
+    pub fn failing_to_keep_labels(mut self) -> Self {
+        self.fail_to_keep_labels = true;
+        self
+    }
+
+    /// The labels confirmed these stores keep, in the order they were kept.
+    pub fn labels_confirmed(&self) -> &[LabelConfirmed] {
+        &self.labels_confirmed
     }
 
     /// These stores with the component of a recipe kept: its article is among them.
@@ -640,6 +676,20 @@ impl InvoiceRepository for InMemoryPurchasing {
         self.invoices.retain(|(invoice, _)| invoice.id() != id);
         Ok(self.invoices.len() != before)
     }
+
+    async fn find_recorded_invoice(
+        &mut self,
+        supplier_id: SupplierId,
+        number: &str,
+    ) -> Result<Option<Invoice>, InMemoryFailure> {
+        let invoices = self.invoices.iter().map(|(invoice, _)| invoice);
+        Ok(invoices
+            .filter(|invoice| invoice.state().is_recorded())
+            .find(|invoice| {
+                invoice.supplier_id() == Some(supplier_id) && invoice.number() == Some(number)
+            })
+            .cloned())
+    }
 }
 
 impl InvoiceLineMatching for InMemoryPurchasing {
@@ -662,6 +712,44 @@ impl InvoiceLineMatching for InMemoryPurchasing {
             .filter(|label| label.supplier_id == supplier_id)
             .cloned()
             .collect())
+    }
+
+    async fn find_label_confirmed_for_change(
+        &mut self,
+        id: LabelConfirmedId,
+    ) -> Result<Option<LabelConfirmed>, InMemoryFailure> {
+        let mut labels = self.labels_confirmed.iter();
+        Ok(labels.find(|label| label.id == id).cloned())
+    }
+
+    async fn keep_label_confirmed(
+        &mut self,
+        label: &LabelConfirmed,
+    ) -> Result<(), InMemoryFailure> {
+        if self.fail_to_keep_labels {
+            return Err(InMemoryFailure(format!(
+                "the label confirmed {} was not kept",
+                label.id
+            )));
+        }
+        match self
+            .labels_confirmed
+            .iter_mut()
+            .find(|kept| kept.id == label.id)
+        {
+            Some(kept) => *kept = label.clone(),
+            None => self.labels_confirmed.push(label.clone()),
+        }
+        Ok(())
+    }
+
+    async fn remove_label_confirmed(
+        &mut self,
+        id: LabelConfirmedId,
+    ) -> Result<bool, InMemoryFailure> {
+        let before = self.labels_confirmed.len();
+        self.labels_confirmed.retain(|label| label.id != id);
+        Ok(self.labels_confirmed.len() != before)
     }
 }
 

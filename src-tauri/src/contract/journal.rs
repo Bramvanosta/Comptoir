@@ -89,10 +89,13 @@ pub enum JournalSource {
     Photo,
 }
 
-impl From<comptoir_journal::Source> for JournalSource {
-    fn from(source: comptoir_journal::Source) -> Self {
+impl JournalSource {
+    /// The source of the write on the wire, none for the source `invoice` of a recording, which
+    /// the commands of an invoice recorded put on the wire (CPT-29.17).
+    pub fn of(source: comptoir_journal::Source) -> Option<Self> {
         match source {
-            comptoir_journal::Source::Photo => Self::Photo,
+            comptoir_journal::Source::Photo => Some(Self::Photo),
+            comptoir_journal::Source::Invoice => None,
         }
     }
 }

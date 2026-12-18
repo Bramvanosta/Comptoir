@@ -249,6 +249,7 @@ pub fn a_purchase_price() -> PurchasePriceBuilder {
         offer_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00b1).into(),
         date: day("2025-11-12"),
         amount: Amount::of_cents(8900),
+        invoice_id: None,
     })
 }
 
@@ -273,6 +274,12 @@ impl PurchasePriceBuilder {
 
     pub fn of(mut self, amount: Amount) -> Self {
         self.0.amount = amount;
+        self
+    }
+
+    /// Written or corrected by the recording of the invoice, its source.
+    pub fn from_invoice(mut self, invoice_id: InvoiceId) -> Self {
+        self.0.invoice_id = Some(invoice_id);
         self
     }
 
@@ -447,9 +454,16 @@ impl InvoiceBuilder {
         self
     }
 
-    /// Recorded by the write.
+    /// Recorded by the write, at 10:00 at the venue on the day it is dated, or on 30 November 2026
+    /// without a date: the example venue is one hour ahead of UTC in winter.
     pub fn recorded_by(self, write: WriteId) -> Self {
-        self.in_the_state(InvoiceState::Recorded { write })
+        let day = self.0.date.unwrap_or_else(|| day("2026-11-30"));
+        let at = chrono::DateTime::from_timestamp(
+            i64::from(day.days_since_1970()) * 86_400 + 9 * 3_600,
+            0,
+        )
+        .unwrap_or_else(|| panic!("an example time on {day}"));
+        self.in_the_state(InvoiceState::Recorded { write, at })
     }
 
     /// The invoice, or a panic: a builder builds no invoice the domain refuses.

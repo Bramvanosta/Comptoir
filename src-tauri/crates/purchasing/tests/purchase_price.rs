@@ -24,6 +24,7 @@ fn described() -> PurchasePriceDescription {
         offer_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00b1).into(),
         date: day("2025-11-12"),
         amount: eighty_nine_euros(),
+        invoice_id: None,
     }
 }
 

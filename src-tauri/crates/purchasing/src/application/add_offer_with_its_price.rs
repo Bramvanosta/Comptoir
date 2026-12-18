@@ -63,6 +63,7 @@ where
         offer_id: offer.id(),
         date: price.date,
         amount: price.amount,
+        invoice_id: None,
     };
     let price = match PurchasePrice::entered_on(&today, description) {
         Ok(price) => price,

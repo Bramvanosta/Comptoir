@@ -111,7 +111,9 @@ impl ChangeRecorder {
     }
 
     /// The recorder of the units whose writes start from `source`: each of their entries holds it.
-    /// Given where a unit is composed, as the actor is, never by a use case.
+    /// Given where a unit is composed, as the actor is, for a write whose source its caller knows
+    /// (a draft from a photo); a use case whose writes always start from one says it itself
+    /// (`Entries::from_source`).
     #[must_use]
     pub fn from_source(mut self, source: Source) -> Self {
         self.source = Some(source);
@@ -142,6 +144,7 @@ impl ChangeRecorder {
             made: Vec::new(),
             refusal: None,
             outside_the_journal: false,
+            source: self.source,
         }
     }
 }
@@ -161,6 +164,7 @@ pub struct Entries {
     made: Vec<ChangeEntry>,
     refusal: Option<Refusal<EntryOutcome>>,
     outside_the_journal: bool,
+    source: Option<Source>,
 }
 
 impl Entries {
@@ -196,7 +200,7 @@ impl Entries {
         ) {
             Ok(entry) => {
                 let id = WriteId::new(entry.id());
-                self.made.push(entry.from_source(self.recorder.source));
+                self.made.push(entry.from_source(self.source));
                 Some(id)
             }
             Err(refusal) => {
@@ -204,6 +208,18 @@ impl Entries {
                 None
             }
         }
+    }
+
+    /// Says that the write starts from `source`, whatever the unit was composed with: each of its
+    /// entries, recorded before or after, holds it. For a use case whose writes always start from
+    /// one, the recording of an invoice (CPT-29.4), so that no caller can forget it.
+    pub fn from_source(&mut self, source: Source) {
+        self.source = Some(source);
+        let made = std::mem::take(&mut self.made);
+        self.made = made
+            .into_iter()
+            .map(|entry| entry.from_source(Some(source)))
+            .collect();
     }
 
     /// Says that the unit undoes the write `undone`: each of its entries, recorded before or

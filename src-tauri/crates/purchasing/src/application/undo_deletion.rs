@@ -12,8 +12,7 @@ use super::offer_writes::{
 };
 use super::purchase_price_ports::{PurchasePriceAddition, PurchasePriceRepository};
 use super::purchase_price_writes::{
-    JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, PURCHASE_PRICE_OBJECT_KIND,
-    offer_for_change_of_its_prices,
+    JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_OBJECT_KIND, fields_of, offer_for_change_of_its_prices,
 };
 use super::supplier_ports::{SupplierAddition, SupplierRepository};
 use super::supplier_writes::{JOURNALED_SUPPLIER, SUPPLIER_OBJECT_KIND};
@@ -251,6 +250,7 @@ pub(super) fn price_of(before: &ValuesBefore<'_>) -> Result<PurchasePrice, Refus
         offer_id: before.uuid("offerId")?.into(),
         date: before.day("date")?,
         amount: Amount::of_euros(before.ratio("amount")?),
+        invoice_id: before.optional_uuid("invoiceId")?.map(Into::into),
     })
     .map_err(unreadable)
 }
@@ -384,7 +384,7 @@ where
             return Ok(Err(price_day_taken()));
         }
         let id = price.id().to_string();
-        entries.record(JOURNALED_PURCHASE_PRICE.created(id, &PURCHASE_PRICE_FIELDS, price));
+        entries.record(JOURNALED_PURCHASE_PRICE.created(id, fields_of(price), price));
     }
     Ok(Ok(()))
 }
@@ -418,7 +418,7 @@ where
         return Ok(Err(price_day_taken()));
     }
     let id = price.id().to_string();
-    entries.record(JOURNALED_PURCHASE_PRICE.created(id, &PURCHASE_PRICE_FIELDS, &price));
+    entries.record(JOURNALED_PURCHASE_PRICE.created(id, fields_of(&price), &price));
     Ok(Ok(()))
 }
 

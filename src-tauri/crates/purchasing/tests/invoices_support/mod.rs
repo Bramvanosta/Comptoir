@@ -116,16 +116,23 @@ fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
     (invoice_built, file)
 }
 
-/// The stores given, holding the ten invoices of the set recorded, with their files, and the label
-/// of each of their lines confirmed for its supplier, as their recordings in the order of their
-/// days confirm them: EX-2033's for the butter of Laiterie exemple.
+/// The stores given, holding the ten invoices of the set recorded, with their files, the label of
+/// each of their lines confirmed for its supplier, as their recordings in the order of their days
+/// confirm them: EX-2033's for the butter of Laiterie exemple; and each price an invoice gives
+/// written by it, its source, as its recording wrote it.
 pub fn with_the_invoices_recorded(stores: InMemoryPurchasing) -> InMemoryPurchasing {
     let invoices = example_data().invoices;
     invoices.iter().fold(stores, |stores, invoice| {
         let (kept, file) = recorded(invoice);
-        let stores = stores.holding_invoice(kept, file);
+        let stores = invoice
+            .prices_given()
+            .into_iter()
+            .fold(stores.holding_invoice(kept, file), |stores, price| {
+                stores.with_the_price_from_the_invoice(price.into(), invoice.id.into())
+            });
         invoice.lines.iter().fold(stores, |stores, line| {
             stores.holding_label_confirmed(LabelConfirmed {
+                id: line.id.into(),
                 supplier_id: invoice.supplier_id.into(),
                 label: line.label.to_string(),
                 link: label_link(line.link),

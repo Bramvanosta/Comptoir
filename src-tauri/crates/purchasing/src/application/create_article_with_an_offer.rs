@@ -94,6 +94,7 @@ where
                 offer_id: offer.id(),
                 date: today,
                 amount,
+                invoice_id: None,
             };
             match PurchasePrice::entered_on(&today, description) {
                 Ok(price) => Some(price),

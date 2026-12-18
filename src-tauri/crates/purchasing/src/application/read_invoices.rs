@@ -5,9 +5,7 @@ use super::invoice_ports::{InvoiceListing, ListedInvoice, VenueVat, in_the_order
 use super::invoices::unknown_invoice_message;
 use super::offer_ports::{OfferOfArticle, OfferReading};
 use crate::domain::article::Article;
-use crate::domain::invoice::{
-    Invoice, InvoiceId, InvoiceLine, InvoiceLineId, InvoiceState, LinePriceOutcome,
-};
+use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId, LinePriceOutcome};
 use crate::domain::invoice_file::InvoiceFile;
 use crate::domain::invoice_line_link::{
     ArticleToCreate, InvoiceLineLink, LeftBy, LinkedBy, offer_converting, offers_of_the_supplier,
@@ -98,15 +96,17 @@ pub enum PriceCompared {
     },
 }
 
-/// Who set the price an offer already has on the invoice's day: the recording would correct it,
-/// refuse the line or write nothing (decisions.md, "The choices of the tickets of M5", 3; CPT-29.4).
+/// Who set the price an offer already has on the invoice's day, read from its source: the
+/// recording would correct it, refuse the line or write nothing (decisions.md, "The choices of the
+/// tickets of M5", 3; CPT-29.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SameDayPriceBy {
-    /// This invoice, recorded: the price it gave.
+    /// This invoice, recorded: the price its recording wrote or corrected.
     ThisInvoice,
-    /// Another invoice recorded, which gave it (`date_priced_by_an_invoice` at the recording).
+    /// Another invoice recorded, whose recording wrote or corrected it
+    /// (`date_priced_by_an_invoice` at the recording).
     AnotherInvoice(InvoiceId),
-    /// The person, typed by hand: the recording corrects it.
+    /// The person, typed by hand, its source none: the recording corrects it.
     Hand,
 }
 
@@ -310,49 +310,15 @@ fn priced_in_its_own_pack(
     })
 }
 
-/// Who set a price of the invoice's day: a recorded invoice of that day with a line linked to the
-/// offer, this one or another, else the person, by hand.
-async fn same_day_price<L>(
-    stored: &L,
-    invoice: &Invoice,
-    offer_id: OfferId,
-    price: PurchasePrice,
-) -> Result<SameDayPrice, <L as InvoiceListing>::Error>
-where
-    L: InvoiceListing,
-{
-    let gives = |recorded: &Invoice| {
-        matches!(recorded.state(), InvoiceState::Recorded { .. })
-            && recorded.date() == Some(price.date())
-            && recorded
-                .lines()
-                .iter()
-                .any(|line| line.link().offer_id() == Some(offer_id))
+/// Who set a price of the invoice's day, by its source: this invoice or another whose recording
+/// wrote or corrected it, else the person, by hand (glossary, "Purchase price").
+fn same_day_price(invoice: &Invoice, price: PurchasePrice) -> SameDayPrice {
+    let set_by = match price.invoice_id() {
+        None => SameDayPriceBy::Hand,
+        Some(source) if source == invoice.id() => SameDayPriceBy::ThisInvoice,
+        Some(source) => SameDayPriceBy::AnotherInvoice(source),
     };
-    if gives(invoice) {
-        return Ok(SameDayPrice {
-            price,
-            set_by: SameDayPriceBy::ThisInvoice,
-        });
-    }
-    for listed in stored.list_invoices().await? {
-        let of_the_day = listed.date.as_ref() == Some(price.date());
-        if listed.id == invoice.id() || !of_the_day {
-            continue;
-        }
-        if let Some(other) = stored.find_invoice(listed.id).await?
-            && gives(&other)
-        {
-            return Ok(SameDayPrice {
-                price,
-                set_by: SameDayPriceBy::AnotherInvoice(other.id()),
-            });
-        }
-    }
-    Ok(SameDayPrice {
-        price,
-        set_by: SameDayPriceBy::Hand,
-    })
+    SameDayPrice { price, set_by }
 }
 
 /// What a line is linked to, read with the articles and the offers on the day.
@@ -392,10 +358,9 @@ where
                     .offers_of_article(article.id(), &day.previous())
                     .await?,
             );
-            let same_day = match price_of(&offers).filter(|price| price.date() == day) {
-                Some(price) => Some(same_day_price(stored, invoice, *offer_id, price).await?),
-                None => None,
-            };
+            let same_day = price_of(&offers)
+                .filter(|price| price.date() == day)
+                .map(|price| same_day_price(invoice, price));
             let all = offers_in(&offers);
             let line_pack = line_pack_for(line.pack_name(), &offer, &all);
             let priced = price.map_err(LineNotPriced::Price).and_then(|price| {

@@ -16,6 +16,8 @@ comptoir-journal = { workspace = true }
 # The icon of an article, a key of the catalogue, and the one its name suggests.
 comptoir-icons = { workspace = true }
 uuid = { workspace = true }
+# The time an invoice was recorded, the time of the write that recorded it.
+chrono = { workspace = true }
 # The values of the fields of an entry of the change journal.
 serde_json = { workspace = true }
 # The units of a contract test started at the same time: for tests only.

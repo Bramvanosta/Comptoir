@@ -184,6 +184,16 @@ impl<S: Clone> InMemoryWriteUnit<S> {
         self
     }
 
+    /// A unit on the same stores and journal whose writes start from `source`, each of its entries
+    /// holding it, as the SQLite unit composed for a source is (`SqliteWriteUnit::from_source`).
+    #[must_use]
+    pub fn from_source(&self, source: crate::Source) -> Self {
+        Self {
+            recorder: self.recorder.clone().from_source(source),
+            ..self.clone()
+        }
+    }
+
     /// The stores, as the units committed them.
     pub fn stores(&self) -> S {
         self.lock().stores.clone()

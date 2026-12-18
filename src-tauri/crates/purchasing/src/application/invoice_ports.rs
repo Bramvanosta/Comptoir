@@ -43,6 +43,15 @@ pub trait InvoiceRepository {
     /// Removes the invoice with its file, and says whether it did: `false` when none has the
     /// identifier.
     fn remove_invoice(&mut self, id: InvoiceId) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// The recorded invoice of the supplier of this number, as it is kept, character for
+    /// character, without its file's bytes; none when the supplier has none (CPT-29.4,
+    /// `invoice_already_recorded`).
+    fn find_recorded_invoice(
+        &mut self,
+        supplier_id: SupplierId,
+        number: &str,
+    ) -> impl Future<Output = Result<Option<Invoice>, Self::Error>>;
 }
 
 /// An invoice as the list of the invoices shows it: its state, its supplier, its number, its date,

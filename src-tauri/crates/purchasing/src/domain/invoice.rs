@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+use chrono::{DateTime, Utc};
 use comptoir_journal::WriteId;
 use comptoir_kernel::{
     Amount, CalendarDay, Ratio, Refusal, Sign, fitted_line_of, optional_line_of, typed_day,
@@ -88,8 +89,8 @@ pub enum InvoiceState {
     },
     /// Read, for the person to review, correct and record.
     ToReview,
-    /// Recorded, by the write of the change journal that recorded it.
-    Recorded { write: WriteId },
+    /// Recorded, by the write of the change journal that recorded it, at the time of that write.
+    Recorded { write: WriteId, at: DateTime<Utc> },
 }
 
 impl InvoiceState {
@@ -743,6 +744,16 @@ impl Invoice {
         Self {
             supplier_id,
             lines,
+            ..self.clone()
+        }
+    }
+
+    /// The invoice in this state, nothing else changed: recorded by a write, or put back to review
+    /// by the undo of its recording (CPT-29.4).
+    #[must_use]
+    pub fn in_the_state(&self, state: InvoiceState) -> Self {
+        Self {
+            state,
             ..self.clone()
         }
     }

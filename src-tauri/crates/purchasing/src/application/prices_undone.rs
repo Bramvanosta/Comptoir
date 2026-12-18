@@ -81,6 +81,7 @@ fn price_before(entry: &ChangeEntry, kept: Option<&PurchasePrice>) -> Option<Pur
         offer_id,
         date,
         amount,
+        invoice_id: None,
     })
     .ok()
 }
@@ -220,6 +221,7 @@ where
             offer_id: *offer_id,
             date: day,
             amount: amount.clone(),
+            invoice_id: None,
         }) else {
             return Ok(None);
         };

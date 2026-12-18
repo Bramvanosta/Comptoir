@@ -4,6 +4,10 @@
 //! 30 November 2026 at the venue, in Paris, one hour ahead of UTC. Every name and figure is an
 //! example of a fictional pastry shop.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod invoices_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod recording_support;
 mod support;
 
 use std::sync::Arc;
@@ -960,5 +964,299 @@ mod the_other_writes {
             refusal.message
         );
         assert_eq!(given.unit.recorded().len(), entries);
+    }
+}
+
+/// The undo of the recording of an invoice (CPT-29.4 AC4): EX-2041 recorded on the example data,
+/// its ten invoices recorded with their labels and their prices, its mascarpone created.
+mod the_recordings {
+    use comptoir_purchasing::testing::InMemoryVenueVat;
+    use comptoir_purchasing::{
+        ArticleReading, Invoice, InvoiceChange, InvoiceId, InvoiceLineLink, InvoiceRepository,
+        InvoiceState, LabelConfirmed, RecipeId,
+    };
+    use uuid::Uuid;
+
+    use super::invoices_support::with_the_invoices_recorded;
+    use super::recording_support::{Desk, MASCARPONE};
+    use super::*;
+
+    /// The example data with its invoices recorded, behind a unit that keeps the invoices not
+    /// recorded outside the journal.
+    fn given() -> Given {
+        given_holding(with_the_invoices_recorded(the_example_data()))
+    }
+
+    fn given_holding(stores: InMemoryPurchasing) -> Given {
+        let journal = InMemoryJournal::default();
+        let clock = Arc::new(FixedClock::at(time(NOW)));
+        let ids = Arc::new(IdsInOrder::default());
+        let recorder = ChangeRecorder::new(clock.clone(), ids.clone(), example_station());
+        let stores = stores.reading(journal.clone());
+        Given {
+            unit: InMemoryWriteUnit::on(journal, stores, recorder)
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
+            clock,
+            ids,
+            station_time: FixedStationTime::at(time(NOW), PARIS_IN_WINTER),
+        }
+    }
+
+    const VENUE: InMemoryVenueVat = InMemoryVenueVat {
+        subject_to_vat: true,
+    };
+
+    fn desk(given: &Given) -> Desk<'_> {
+        Desk {
+            unit: &given.unit,
+            ids: given.ids.as_ref(),
+            station_time: &given.station_time,
+            venue: &VENUE,
+        }
+    }
+
+    fn the_invoice(given: &Given, id: InvoiceId) -> Option<Invoice> {
+        let mut stores = given.unit.stores();
+        at_once(stores.find_invoice_for_change(id)).expect("the invoice")
+    }
+
+    fn the_mascarpone(given: &Given) -> Option<comptoir_purchasing::Article> {
+        let articles = at_once(given.unit.list_articles()).expect("the articles");
+        articles
+            .into_iter()
+            .find(|article| article.name().value() == MASCARPONE)
+    }
+
+    fn mascarpone_labels(given: &Given) -> Vec<LabelConfirmed> {
+        let stores = given.unit.stores();
+        let labels = stores.labels_confirmed().iter();
+        labels
+            .filter(|label| label.label == "MASCARPONE 500G")
+            .cloned()
+            .collect()
+    }
+
+    fn butter_of_28_november(given: &Given) -> Option<PurchasePrice> {
+        let prices = given.prices_of(plaque_of_butter());
+        prices
+            .into_iter()
+            .find(|price| price.date() == &day("2026-11-28"))
+    }
+
+    /// EX-2041 as confirmed, then recorded: the invoice as confirmed, as recorded, and the write
+    /// of its recording.
+    fn ex_2041_recorded(given: &Given) -> (Invoice, Invoice, WriteId) {
+        let confirmed = desk(given).ex_2041_to_record();
+        let recorded = desk(given)
+            .record(confirmed.id())
+            .expect("no failure")
+            .expect("the recording");
+        let InvoiceState::Recorded { write, .. } = recorded.state() else {
+            panic!("recorded: {:?}", recorded.state());
+        };
+        let write = *write;
+        (confirmed, recorded, write)
+    }
+
+    fn its_pot(recorded: &Invoice) -> OfferId {
+        let InvoiceLineLink::Offer { offer_id, .. } = recorded.lines()[2].link() else {
+            panic!("the mascarpone linked to its pot");
+        };
+        *offer_id
+    }
+
+    #[test]
+    fn ac4_ex_2041_undone_takes_back_its_prices_its_mascarpone_its_labels_and_is_to_review_as_confirmed()
+     {
+        let given = given();
+        let (confirmed, recorded, write) = ex_2041_recorded(&given);
+
+        let undone = given.undo(write);
+
+        assert_eq!(undone.expect("no failure"), Ok(()));
+        assert_eq!(butter_of_28_november(&given), None);
+        assert_eq!(the_mascarpone(&given), None);
+        assert!(given.prices_of(its_pot(&recorded)).is_empty());
+        assert!(mascarpone_labels(&given).is_empty());
+        let current = given.current_price_of(plaque_of_butter()).expect("a price");
+        assert_eq!(
+            (current.date(), current.amount()),
+            (&day("2026-11-12"), &Amount::of_cents(940))
+        );
+        let invoice = the_invoice(&given, confirmed.id()).expect("EX-2041");
+        assert_eq!(invoice.state(), &InvoiceState::ToReview);
+        assert_eq!(invoice.lines(), confirmed.lines(), "its lines as confirmed");
+        let journal = given.unit.recorded();
+        assert!(
+            journal
+                .iter()
+                .any(|recorded| recorded.entry.undoes() == Some(write)
+                    && recorded.entry.object_kind() == "invoice"),
+            "the invoice back to review, journaled as the undo"
+        );
+    }
+
+    #[test]
+    fn ac4_a_price_added_since_to_the_mascarpones_pot_stops_the_undo_changed_since() {
+        let given = given();
+        let (_, recorded, write) = ex_2041_recorded(&given);
+        given.at("2026-11-30T14:02:00Z");
+        given.add_price(its_pot(&recorded), "2026-11-30", 350, Actor::Person);
+        let later = given.latest_write();
+        let (journal, stores) = (given.unit.recorded(), given.unit.stores());
+
+        let undone = given.undo(write);
+
+        let refusal = undone.expect("no failure").expect_err("refused");
+        let UndoPurchasingWriteOutcome::Undo(UndoOutcome::ChangedSince(change)) = refusal.outcome
+        else {
+            panic!("changed since: {refusal:?}");
+        };
+        assert_eq!(change.write, later);
+        assert_eq!(given.unit.recorded(), journal);
+        assert_eq!(given.unit.stores(), stores);
+    }
+
+    #[test]
+    fn ac4_the_mascarpone_put_in_a_recipe_since_stops_the_undo_article_in_use() {
+        let given = given();
+        let (_, _, write) = ex_2041_recorded(&given);
+        let mascarpone = the_mascarpone(&given).expect("the mascarpone");
+        let tiramisu = ArticleUse::Recipe {
+            id: RecipeId::from(Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0e01)),
+            name: "Tiramisu exemple".to_string(),
+        };
+        let uses = InMemoryArticleUses::default()
+            .used_as_an_ingredient_by(mascarpone.id(), std::slice::from_ref(&tiramisu));
+        let (journal, stores) = (given.unit.recorded(), given.unit.stores());
+
+        let undone = given.undo_with(write, &uses);
+
+        let refusal = undone.expect("no failure").expect_err("refused");
+        let UndoPurchasingWriteOutcome::ArticleNotDeleted(DeleteArticleOutcome::ArticleInUse {
+            uses,
+        }) = refusal.outcome
+        else {
+            panic!("an article in use: {refusal:?}");
+        };
+        assert_eq!(uses, [tiramisu]);
+        assert_eq!(given.unit.recorded(), journal);
+        assert_eq!(given.unit.stores(), stores);
+    }
+
+    #[test]
+    fn ac4_the_undo_undone_records_ex_2041_again_with_its_prices_its_mascarpone_and_its_labels() {
+        let given = given();
+        let (confirmed, recorded, write) = ex_2041_recorded(&given);
+        let (butter, labels) = (butter_of_28_november(&given), mascarpone_labels(&given));
+        let mascarpone = the_mascarpone(&given);
+        given.undo(write).expect("no failure").expect("the undo");
+        let undo = given.latest_write();
+        given.at("2026-11-30T14:02:00Z");
+
+        let again = given.undo(undo);
+
+        assert_eq!(again.expect("no failure"), Ok(()));
+        let rewritten = given.latest_write();
+        assert_eq!(
+            butter.as_ref().and_then(PurchasePrice::invoice_id),
+            Some(confirmed.id())
+        );
+        assert_eq!(butter_of_28_november(&given), butter);
+        assert_eq!(the_mascarpone(&given), mascarpone);
+        assert_eq!(mascarpone_labels(&given), labels);
+        assert_eq!(given.prices_of(its_pot(&recorded)).len(), 1);
+        let invoice = the_invoice(&given, confirmed.id()).expect("EX-2041");
+        assert_eq!(
+            invoice.state(),
+            &InvoiceState::Recorded {
+                write: rewritten,
+                at: time("2026-11-30T14:02:00Z"),
+            }
+        );
+        assert_eq!(invoice.lines(), recorded.lines(), "its lines as recorded");
+    }
+
+    #[test]
+    fn ac4_ex_2041_corrected_between_the_undo_and_its_undo_stops_it_changed_since() {
+        let given = given();
+        let (confirmed, _, write) = ex_2041_recorded(&given);
+        given.undo(write).expect("no failure").expect("the undo");
+        let undo = given.latest_write();
+        let change = InvoiceChange {
+            supplier_id: None,
+            number: Some("EX-2042".to_string()),
+            date: None,
+            amount_excluding_vat: None,
+            vat: None,
+            amount_including_vat: None,
+        };
+        desk(&given).change(confirmed.id(), change);
+        let (journal, stores) = (given.unit.recorded(), given.unit.stores());
+
+        let again = given.undo(undo);
+
+        let refusal = again.expect("no failure").expect_err("refused");
+        let UndoPurchasingWriteOutcome::Undo(UndoOutcome::ChangedSince(change)) = refusal.outcome
+        else {
+            panic!("changed since: {refusal:?}");
+        };
+        assert_eq!(
+            (change.write, change.object_kind.as_str()),
+            (undo, "invoice")
+        );
+        assert_eq!(given.unit.recorded(), journal);
+        assert_eq!(given.unit.stores(), stores);
+    }
+
+    #[test]
+    fn ac4_ex_2041_discarded_between_the_undo_and_its_undo_stops_it_changed_since() {
+        let given = given();
+        let (confirmed, _, write) = ex_2041_recorded(&given);
+        given.undo(write).expect("no failure").expect("the undo");
+        let undo = given.latest_write();
+        desk(&given).discard(confirmed.id());
+        let (journal, stores) = (given.unit.recorded(), given.unit.stores());
+
+        let again = given.undo(undo);
+
+        let refusal = again.expect("no failure").expect_err("refused");
+        assert!(
+            matches!(
+                refusal.outcome,
+                UndoPurchasingWriteOutcome::Undo(UndoOutcome::ChangedSince(_))
+            ),
+            "{refusal:?}"
+        );
+        assert_eq!(given.unit.recorded(), journal);
+        assert_eq!(given.unit.stores(), stores);
+    }
+
+    #[test]
+    fn the_milk_typed_by_hand_and_corrected_by_ex_2041_takes_back_its_amount_and_its_source_once_undone()
+     {
+        let typed = comptoir_purchasing::testing::a_purchase_price()
+            .with_id(Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0491).into())
+            .of_offer(offer_id::LAIT_ENTIER.into())
+            .dated("2026-11-28")
+            .of(Amount::of_cents(110))
+            .build();
+        let given = given_holding(
+            with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed.clone()),
+        );
+        let (_, _, write) = ex_2041_recorded(&given);
+        let milk = || {
+            let prices = given.prices_of(offer_id::LAIT_ENTIER.into());
+            prices.into_iter().find(|price| price.id() == typed.id())
+        };
+        assert_eq!(
+            milk().map(|price| price.amount().clone()),
+            Some(Amount::of_cents(100))
+        );
+
+        let undone = given.undo(write);
+
+        assert_eq!(undone.expect("no failure"), Ok(()));
+        assert_eq!(milk(), Some(typed));
     }
 }

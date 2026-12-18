@@ -4,6 +4,7 @@ use chrono::DateTime;
 use comptoir_journal::testing::contract::{example_note, example_station, note_created};
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, EntryOutcome, FieldChange, MAXIMUM_VALUE_DEPTH, ObjectChange,
+    Source,
 };
 use comptoir_kernel::Refusal;
 use serde_json::Value;
@@ -249,4 +250,14 @@ fn a_value_nested_deeper_than_the_journal_keeps_is_refused() {
                 .to_string()
         )
     );
+}
+
+/// CPT-29.4: a write that records an invoice starts from it, its word `invoice`, read back as it
+/// is kept; a word outside the list is no source.
+#[test]
+fn a_write_from_an_invoice_keeps_the_word_invoice() {
+    assert_eq!(Source::Invoice.as_str(), "invoice");
+    assert_eq!(Source::of_word("invoice"), Some(Source::Invoice));
+    assert_eq!(Source::of_word("photo"), Some(Source::Photo));
+    assert_eq!(Source::of_word("facture"), None);
 }

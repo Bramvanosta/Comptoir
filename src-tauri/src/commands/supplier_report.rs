@@ -978,6 +978,7 @@ mod tests {
             offer_id: Uuid::from_u128(0xf1).into(),
             date: day(date),
             amount: euros(amount),
+            invoice_id: None,
         })
         .expect("an example price")
     }

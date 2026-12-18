@@ -3,6 +3,7 @@ use std::fmt;
 use comptoir_kernel::{Amount, CalendarDay, Refusal, Sign};
 use uuid::Uuid;
 
+use super::invoice::InvoiceId;
 use super::offer::OfferId;
 
 /// The identifier of a purchase price, made by the core (UUID v7).
@@ -33,6 +34,8 @@ pub enum PurchasePriceField {
     OfferId,
     Date,
     Amount,
+    /// The invoice whose recording wrote or corrected it, journaled only when it has one.
+    Invoice,
 }
 
 /// Why a purchase price is refused.
@@ -81,6 +84,9 @@ pub struct PurchasePriceDescription {
     pub date: CalendarDay,
     /// The amount of the pack, excluding tax: zero or more.
     pub amount: Amount,
+    /// The invoice whose recording wrote or corrected it, none for a price typed by hand
+    /// (glossary, "Purchase price").
+    pub invoice_id: Option<InvoiceId>,
 }
 
 /// The price once corrected, with the fields whose value differs.
@@ -109,7 +115,8 @@ fn refused_date(message: String) -> Refusal<PurchasePriceDefinitionOutcome> {
     }
 }
 
-/// The dated price of an offer: the amount of its pack, excluding tax, from a day on. A free
+/// The dated price of an offer: the amount of its pack, excluding tax, from a day on, and the
+/// invoice whose recording wrote or corrected it, its source, none for a price typed by hand. A free
 /// sample has a price of zero. Its offer and its date never change, and it is never changed
 /// itself: a correction gives another price. That an offer has one price per day is held by the
 /// table.
@@ -119,6 +126,7 @@ pub struct PurchasePrice {
     offer_id: OfferId,
     date: CalendarDay,
     amount: Amount,
+    invoice_id: Option<InvoiceId>,
 }
 
 impl PurchasePrice {
@@ -143,6 +151,7 @@ impl PurchasePrice {
             offer_id: description.offer_id,
             date: description.date,
             amount: description.amount,
+            invoice_id: description.invoice_id,
         })
     }
 
@@ -179,6 +188,36 @@ impl PurchasePrice {
     /// The amount of the pack, excluding tax.
     pub fn amount(&self) -> &Amount {
         &self.amount
+    }
+
+    /// The invoice whose recording wrote or corrected it, its source; none for a price typed by
+    /// hand.
+    pub fn invoice_id(&self) -> Option<InvoiceId> {
+        self.invoice_id
+    }
+
+    /// This price corrected by the recording of an invoice: its amount the one the invoice gives,
+    /// its source that invoice, and which of its fields differ. A price is corrected so only when
+    /// its amount differs (decisions.md, "The choices of the tickets of M5", 3).
+    pub fn corrected_by_the_invoice(
+        &self,
+        amount: Amount,
+        invoice_id: InvoiceId,
+    ) -> Result<PurchasePriceCorrection, Refusal<PurchasePriceCorrectionOutcome>> {
+        let PurchasePriceCorrection {
+            price,
+            mut changed_fields,
+        } = self.corrected_to(amount)?;
+        if price.invoice_id != Some(invoice_id) {
+            changed_fields.push(PurchasePriceField::Invoice);
+        }
+        Ok(PurchasePriceCorrection {
+            price: Self {
+                invoice_id: Some(invoice_id),
+                ..price
+            },
+            changed_fields,
+        })
     }
 
     /// This price with the amount a correction gives, and which of its fields differ: none when

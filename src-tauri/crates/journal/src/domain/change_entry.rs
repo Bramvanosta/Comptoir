@@ -41,10 +41,12 @@ impl ChangeAction {
 }
 
 /// Where a write started, beside its actor: a closed list, noted in the detail of its entries. A
-/// write that started as a draft read from a photo is the person's, from a photo.
+/// write that started as a draft read from a photo is the person's, from a photo; the recording of
+/// an invoice read by AI is the person's, from an invoice (CPT-29.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Photo,
+    Invoice,
 }
 
 impl Source {
@@ -52,6 +54,7 @@ impl Source {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Photo => "photo",
+            Self::Invoice => "invoice",
         }
     }
 
@@ -59,6 +62,7 @@ impl Source {
     pub fn of_word(word: &str) -> Option<Self> {
         match word {
             "photo" => Some(Self::Photo),
+            "invoice" => Some(Self::Invoice),
             _ => None,
         }
     }

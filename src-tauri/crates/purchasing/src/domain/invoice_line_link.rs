@@ -5,7 +5,10 @@
 //! core proposes the link when the invoice is read and when its supplier is chosen, the person
 //! changes it; nothing of the purchases is written before the recording.
 
+use std::fmt;
+
 use comptoir_kernel::{Name, Unit};
+use uuid::Uuid;
 
 use super::article::{Article, ArticleId, ArticleType};
 use super::invoice::InvoiceLine;
@@ -125,11 +128,35 @@ pub enum LabelLink {
     Left,
 }
 
+/// The identifier of a label confirmed, made by the core (UUID v7) when a recording first confirms
+/// it, and kept when a later recording confirms it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LabelConfirmedId(Uuid);
+
+impl From<Uuid> for LabelConfirmedId {
+    fn from(id: Uuid) -> Self {
+        Self(id)
+    }
+}
+
+impl From<LabelConfirmedId> for Uuid {
+    fn from(id: LabelConfirmedId) -> Self {
+        id.0
+    }
+}
+
+impl fmt::Display for LabelConfirmedId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 /// The label of a line of a supplier, as printed, confirmed by an invoice recorded, and what it
 /// links (glossary, "Label as printed"). A supplier has one per label: the latest recording
-/// replaces it (CPT-29.4).
+/// replaces what it links, under the same identifier (CPT-29.4).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LabelConfirmed {
+    pub id: LabelConfirmedId,
     pub supplier_id: SupplierId,
     /// As printed: `BEURRE DX 82% PLQ 1KG`.
     pub label: String,
