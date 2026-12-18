@@ -141,6 +141,7 @@ async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) 
             link: None,
             note: None,
             variant_id: None,
+            price: None,
         },
     )
     .await
@@ -923,6 +924,57 @@ async fn an_offer_keeps_its_details_which_the_assistant_writes_reads_and_removes
     let (refusal, _) = refusal_of(&refused);
     assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
     assert_eq!(refusal["data"]["field"], "link", "{refusal}");
+}
+
+/// The price `add_offer` takes since the acceptance of 0.2.0: the offer and its first price in
+/// one write; a price refused keeps neither.
+#[tokio::test]
+async fn an_offer_is_added_with_its_first_price_and_a_price_refused_keeps_neither() {
+    let folder = TempDir::new().expect("a temporary folder");
+    opened(folder.path()).await.0.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let supplier = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Farine exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+    let offer = |amount: &str| {
+        json!({
+            "articleId": article["id"],
+            "supplierId": supplier["id"],
+            "packSize": {"value": "25", "unit": "kilogram"},
+            "packName": "sac",
+            "price": {"date": "2025-11-12", "amount": amount},
+        })
+    };
+
+    let refused = called(&client, "add_offer", offer("-1")).await;
+    let added = answered(&client, "add_offer", offer("23,50")).await;
+    let read = answered(&client, "read_article", json!({"id": article["id"]})).await;
+    closed(client).await;
+
+    let (refusal, _) = refusal_of(&refused);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "amount", "{refusal}");
+    assert_eq!(added["currentPrice"]["date"], "2025-11-12", "{added}");
+    // Like every price the tools answer, with how many days before today it is.
+    assert_eq!(
+        added["currentPrice"]["daysOld"],
+        json!(days_old("2025-11-12")),
+        "{added}"
+    );
+    assert_eq!(read["offers"].as_array().map(Vec::len), Some(1), "{read}");
+    assert_eq!(
+        read["offers"][0]["currentPrice"]["amount"]["rounded"], "23,50",
+        "{read}"
+    );
 }
 
 #[tokio::test]

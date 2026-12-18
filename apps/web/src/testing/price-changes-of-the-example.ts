@@ -182,6 +182,7 @@ const FLOUR_ON_ITS_PAGE: ArticleOnItsPage = {
 /** The offers of the flour. */
 const OFFERS_OF_THE_FLOUR: ShownOffers = {
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
   offers: [
     {
       currentPrice: "23,00\u00a0€",
@@ -315,6 +316,7 @@ const DARK_CHOCOLATE_ON_ITS_PAGE: ArticleOnItsPage = {
 /** The offers of the chocolate. */
 const OFFERS_OF_THE_DARK_CHOCOLATE: ShownOffers = {
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
   offers: [
     {
       currentPrice: "74,00\u00a0€",
@@ -872,6 +874,7 @@ const PRICES_OF_THE_PLAQUE_AT_ELEVEN: ShownPurchasePrices = {
 /** The butter's offers once its plaque costs 11,00 €. */
 const OFFERS_OF_THE_BUTTER_AT_ELEVEN: ShownOffers = {
   canBeCompared: true,
+  todayShown: "30 nov. 2026",
   offers: [
     {
       currentPrice: "11,00\u00a0€",
@@ -1567,6 +1570,7 @@ const CARTON_RETAINED_FROM_THE_INSPECTOR: OffersWithTheirUnitPrices = {
 /** The butter's offers once the carton is retained. */
 const OFFERS_OF_THE_BUTTER_THE_CARTON_RETAINED: ShownOffers = {
   canBeCompared: true,
+  todayShown: "30 nov. 2026",
   offers: [
     {
       currentPrice: "89,00\u00a0€",

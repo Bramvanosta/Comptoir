@@ -1267,3 +1267,35 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-16.4-4 and G-16.4-5 follow: the actors the core lists, only those that wrote, and no status card (P-13).
 - Mockup: ../16-activity/assets/16.14/mockup-activity-undo-ask-light-1280.png
 - Built: ../16-activity/evidence/16.14/activity-undo-journey-light-1280.png
+
+## Acceptance of 0.2.0, the forms of an offer and of the first variants
+
+Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../decisions.md), "The forms of an offer and of the first variants, made clearer"): each entry compares the form with the mockup it was built from.
+
+### G-0.2.0-1
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: The form "Offre de Épicerie fine exemple" shows the pack in two rows, "Format" with its size and its unit (`3` `kg`), then "Contenant" with its name and the placeholder "sachet, plaque, carton…"; `Offre-modifier` draws one row "Conditionnement" of three inputs.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the three inputs of one row could not be read.
+- Mockup: assets/rc5/Offre-modifier.png
+- Built: evidence/0.2.0/article-offers-offer-edit-light-1280.png
+
+### G-0.2.0-2
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: The first offer of a new article reads "Format", its size and its unit under one label, then "Contenant"; the mockup draws one field "Conditionnement" ("pot de 1 kg"), and the sheet of 25.21 had "Taille", "Unité" and "Conditionnement" (G-25.21-5).
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the pack is typed with the same labels wherever it is typed.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/0.2.0/articles-list-new-light-1280.png
+
+### G-0.2.0-3
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: "Nouvelle offre" has, under the pack, "Prix HT" and "Depuis le" (today at the venue, `30 nov. 2026`), both optional, and the core adds the offer and its first price in one write; `Article-offre` draws neither, and the offer took its price afterwards, in its prices. No unit price of the article is shown while the price is typed.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0; the unit price is left out because no command of the core computes it for a price typed, and the screen computes nothing.
+- Mockup: assets/25.21/mockup-articles-list-offer-light-1280.png
+- Built: evidence/0.2.0/article-offers-addition-priced-light-1280.png, evidence/0.2.0/article-offers-addition-price-refused-light-1280.png
+
+### G-0.2.0-4
+- Ticket: Acceptance of 0.2.0, the first variants
+- Gap: "Des variantes pour Farine" says in one sentence that the offer of Minoterie exemple goes into the first variant, that the other starts without an offer and that the recipes keep their price; its fields read "Variante de l'offre de Minoterie exemple" ("Variante des offres actuelles" when several offers move) and "Autre variante", with the examples "En sachet" and "En vrac", in a form 420 points wide whose labels are 168 wide. `Variante-premiere` draws "Offre actuelle" and "Nouvelle variante" in the form of 352 points.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the two labels did not say they were the names of two variants; the wider labels keep the name of a supplier on two lines at most.
+- Mockup: assets/rc5/Variante-premiere.png
+- Built: evidence/0.2.0/articles-list-first-variant-light-1280.png, evidence/0.2.0/articles-list-first-variants-of-two-offers-light-1280.png

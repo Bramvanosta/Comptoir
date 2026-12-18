@@ -21,6 +21,9 @@ mod domain;
 pub mod testing;
 
 pub use application::add_offer::{AddOfferOutcome, AddOfferPorts, AddOfferRequest, add_offer};
+pub use application::add_offer_with_its_price::{
+    AddOfferWithItsPriceOutcome, AddOfferWithItsPricePorts, FirstPrice, add_offer_with_its_price,
+};
 pub use application::add_purchase_price::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, add_purchase_price,
 };

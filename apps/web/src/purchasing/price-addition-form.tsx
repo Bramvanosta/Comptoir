@@ -35,7 +35,7 @@ export function amountRefusal(t: TFunction, reason: TypedRefusal | null | undefi
 type Refusal = { readonly date?: string; readonly amount?: string; readonly form?: string };
 
 /** What is said beside the day the core refused: left empty, not read as a day, or out of range. */
-function dateRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
+export function dateRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
   if (reason === "empty") {
     return t("purchasing.article.prices.dateMissing");
   }

@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import type { ArticleOnItsPage as Article, ArticleChange, ErrorDto } from "../api/bindings.ts";
+import type {
+  ArticleOnItsPage as Article,
+  ArticleChange,
+  ErrorDto,
+  OfferAddition,
+} from "../api/bindings.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import {
   type ArticleHeld,
@@ -658,7 +663,7 @@ const listingTheSuppliers = (page: Page) =>
     answer: { suppliers: SUPPLIERS, countShown: "3 fournisseurs" },
   });
 const supplierSelect = (page: Page) => page.getByRole("combobox", { name: "Fournisseur" });
-const packSize = (page: Page) => page.getByRole("textbox", { name: "Taille", exact: true });
+const packSize = (page: Page) => page.getByRole("textbox", { name: "Format", exact: true });
 
 test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as a line", async ({
   page,
@@ -692,8 +697,8 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
   // The pack is in kilograms unless said otherwise: the unit an article in grams is priced in.
-  await expect(page.getByRole("combobox", { name: "Unité" })).toHaveText("kg");
-  await page.getByRole("textbox", { name: "Conditionnement", exact: true }).fill(" carton ");
+  await expect(page.getByRole("combobox", { name: "Unité du format" })).toHaveText("kg");
+  await page.getByRole("textbox", { name: "Contenant", exact: true }).fill(" carton ");
   await keepScreen(page);
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
@@ -729,7 +734,7 @@ async function addTheCarton(page: Page): Promise<void> {
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
-  await page.getByRole("textbox", { name: "Conditionnement", exact: true }).fill("carton");
+  await page.getByRole("textbox", { name: "Contenant", exact: true }).fill("carton");
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 }
 
@@ -771,6 +776,7 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
       offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
       variants: [],
       canBeCompared: true,
+      todayShown: "30 nov. 2026",
     },
   });
 
@@ -856,9 +862,7 @@ test("CPT-23.6: a pack size left empty is sent as typed, and the core's refusal 
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
-  await expect(packSize(page)).toHaveAccessibleDescription(
-    "Écris la taille du conditionnement, comme 10 ou 2,5.",
-  );
+  await expect(packSize(page)).toHaveAccessibleDescription("Écris le format, comme 10 ou 2,5.");
   await expect(packSize(page)).toBeFocused();
   expect(refused).toHaveLength(1);
 });
@@ -892,11 +896,109 @@ test("CPT-06.7 AC3 and CPT-23.6 AC4: a pack size the core refuses as no number a
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
   await expect(packSize(page)).toHaveAccessibleDescription(
-    "Écris une taille plus grande que zéro, comme 10 ou 2,5.",
+    "Écris un format plus grand que zéro, comme 10 ou 2,5.",
   );
   await expect(packSize(page)).toBeFocused();
   await expect(supplierSelect(page)).toHaveAccessibleDescription("");
   expect(refused).toHaveLength(1);
+});
+
+// The first price of a new offer (decisions.md, 2026-12-18): today as the core writes it, the
+// day of the offers answered.
+const priceOfTheOffer = (page: Page) => page.getByRole("textbox", { name: "Prix HT", exact: true });
+const dayOfThePrice = (page: Page) => page.getByRole("textbox", { name: "Depuis le", exact: true });
+
+/** The carton of the wholesaler at 89,00 € as the form sends it, from the day given. */
+const theCartonAt = (amount: string, date: string): OfferAddition => ({
+  supplierId: WHOLESALER.supplier.id,
+  packSize: { value: "10", unit: "kilogram" },
+  packName: "carton",
+  price: { date, amount },
+});
+
+/** Types the carton of the wholesaler and its price in "Nouvelle offre". */
+async function typeTheCartonAt(page: Page, amount: string): Promise<void> {
+  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await supplierSelect(page).click();
+  await page.getByRole("option", { name: "Grossiste exemple" }).click();
+  await packSize(page).fill("10");
+  await page.getByRole("textbox", { name: "Contenant", exact: true }).fill("carton");
+  await priceOfTheOffer(page).fill(amount);
+}
+
+test("Acceptance 0.2.0: Nouvelle offre adds the offer with its first price, from today unless another day is typed, in one call", async ({
+  page,
+}) => {
+  await openTheArticle(page, "addition-priced", { ...OF_THE_MOCKUP, offers: [DAIRY] });
+  listingTheSuppliers(page);
+  const { unitPrice: _, ...added } = WHOLESALER_HELD;
+  const sent = answerCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("89,00", "30 nov. 2026")],
+    answer: added,
+  });
+  const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
+
+  await typeTheCartonAt(page, "89,00");
+  // "Prix HT" and "Depuis le", optional, after the pack; the day is today until another is typed.
+  await expect(priceOfTheOffer(page)).toHaveValue("89,00");
+  await expect(dayOfThePrice(page)).toHaveValue("30 nov. 2026");
+  await expect(priceOfTheOffer(page)).not.toHaveAttribute("required");
+  await expect(dayOfThePrice(page)).not.toHaveAttribute("required");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect(offerLines(page)).toHaveCount(2);
+  await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
+  expect(sent).toHaveLength(1);
+  expect(readAgain).toHaveLength(1);
+});
+
+test("Acceptance 0.2.0: an offer whose price is refused is not added, the refusal said on the price or on its day, which takes the focus", async ({
+  page,
+}) => {
+  await openTheArticle(page, "addition-price-refused", OF_THE_MOCKUP);
+  listingTheSuppliers(page);
+  const amountRefused = failCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("-1", "30 nov. 2026")],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "amount", reason: "below_zero" },
+    },
+  });
+  const dayRefused = failCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("89,00", "demain")],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "date", reason: "not_a_day" },
+    },
+  });
+
+  await typeTheCartonAt(page, "-1");
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+  await expect(priceOfTheOffer(page)).toHaveAccessibleDescription(
+    "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+  );
+  await expect(priceOfTheOffer(page)).toBeFocused();
+  await keepScreen(page);
+  await priceOfTheOffer(page).fill("89,00");
+  await dayOfThePrice(page).fill("demain");
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect(dayOfThePrice(page)).toHaveAccessibleDescription(
+    "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+  );
+  await expect(dayOfThePrice(page)).toBeFocused();
+  await expect(priceOfTheOffer(page)).toHaveAccessibleDescription("");
+  // Nothing added: the two offers, and the form still open under them.
+  await expect(offerLines(page)).toHaveCount(3);
+  await expect(offerLines(page).last()).toContainText("Nouvelle offre");
+  expect(amountRefused).toHaveLength(1);
+  expect(dayRefused).toHaveLength(1);
 });
 
 test("CPT-06.7 AC3: when another offer is made the preferred one, the selection moves to it and the offers are read again with their unit prices", async ({
@@ -987,7 +1089,12 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   const firstRead = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: wholesalerChosen, variants: [], canBeCompared: true },
+    answer: {
+      offers: wholesalerChosen,
+      variants: [],
+      canBeCompared: true,
+      todayShown: "30 nov. 2026",
+    },
   });
 
   await page
@@ -997,7 +1104,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: thirdChosen, variants: [], canBeCompared: true },
+    answer: { offers: thirdChosen, variants: [], canBeCompared: true, todayShown: "30 nov. 2026" },
   });
   await page
     .getByRole("button", { name: "Retenir l'offre Crémerie exemple, plaquette de 500 g" })
@@ -1268,10 +1375,16 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Primeur exemple" }).click();
   await packSize(page).fill("250");
-  await form.getByRole("combobox", { name: "Unité" }).click();
+  await form.getByRole("combobox", { name: "Unité du format" }).click();
   await page.getByRole("option", { name: "g", exact: true }).click();
-  await form.getByRole("textbox", { name: "Conditionnement", exact: true }).fill("plaquette");
-  await expect(form.getByText("Comme plaque, sac ou carton.")).toBeVisible();
+  // "Format" over the size and its unit, "Contenant" with what it may be in its field.
+  const format = form.getByRole("group", { name: "Format" });
+  await expect(format.getByRole("textbox", { name: "Format", exact: true })).toHaveValue("250");
+  await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText("g");
+  const container = form.getByRole("textbox", { name: "Contenant", exact: true });
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  await container.fill("plaquette");
+  await expect(form.getByText("Comme plaque, sac ou carton.")).toHaveCount(0);
   await expect(form.getByRole("combobox")).toHaveText(["Primeur exemple", "g"]);
   await expect(form.getByRole("button")).toHaveText(["Annuler", "Ajouter l'offre"]);
   await keepScreen(page);
@@ -1419,10 +1532,10 @@ async function typeTheCream(page: Page): Promise<void> {
   const sheet = sheetOfANewArticle(page);
   await sheet.getByRole("combobox", { name: "Fournisseur" }).click();
   await page.getByRole("option", { name: "Laiterie exemple" }).click();
-  await inTheSheet(page, "Taille").fill("1");
-  await sheet.getByRole("combobox", { name: "Unité" }).click();
+  await inTheSheet(page, "Format").fill("1");
+  await sheet.getByRole("combobox", { name: "Unité du format" }).click();
   await page.getByRole("option", { name: "kg", exact: true }).click();
-  await inTheSheet(page, "Conditionnement").fill("pot");
+  await inTheSheet(page, "Contenant").fill("pot");
   await inTheSheet(page, "Prix HT").fill("4,80");
 }
 
@@ -1562,10 +1675,10 @@ test("CPT-25.21 AC2: a field of the first offer the core refuses is said on it, 
     },
   });
   await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
-  await expect(inTheSheet(page, "Taille")).toHaveAccessibleDescription(
-    "Écris une taille plus grande que zéro, comme 10 ou 2,5.",
+  await expect(inTheSheet(page, "Format")).toHaveAccessibleDescription(
+    "Écris un format plus grand que zéro, comme 10 ou 2,5.",
   );
-  await expect(inTheSheet(page, "Taille")).toBeFocused();
+  await expect(inTheSheet(page, "Format")).toBeFocused();
 
   failCommand(page, {
     command: "createArticle",
@@ -1750,9 +1863,16 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
 
   const form = inThePopover(page);
-  await expect(form.getByRole("textbox", { name: "Taille" })).toHaveValue("3");
-  await expect(form.getByRole("combobox", { name: "Unité" })).toHaveText(/kg/u);
-  await expect(form.getByRole("textbox", { name: "Nom du conditionnement" })).toHaveValue("seau");
+  // The pack in two rows: "Format", its size and its unit, then "Contenant", its name.
+  const format = form.getByRole("group", { name: "Format" });
+  await expect(format.getByRole("textbox", { name: "Format", exact: true })).toHaveValue("3");
+  await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText(/kg/u);
+  const container = form.getByRole("textbox", { name: "Contenant", exact: true });
+  await expect(container).toHaveValue("seau");
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  const formatBox = await format.boundingBox();
+  const containerBox = await container.boundingBox();
+  expect(containerBox?.y ?? 0).toBeGreaterThan((formatBox?.y ?? 0) + (formatBox?.height ?? 0) - 1);
   await expect(form.getByRole("textbox", { name: "Marque" })).toHaveValue("Marque exemple");
   await expect(form.getByRole("textbox", { name: "Gamme" })).toHaveValue("Inaya 65 %, pistoles");
   await expect(form.getByRole("textbox", { name: "Label" })).toHaveValue("bio");
@@ -2040,8 +2160,8 @@ test("Recette rc.5 J: Ajouter une offre of a variant without offer adds the offe
   await page.getByRole("button", { name: "Ajouter une offre à la variante 50 %" }).click();
   await page.getByRole("combobox", { name: "Fournisseur" }).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
-  await page.getByRole("textbox", { name: "Taille" }).fill("5");
-  await page.getByRole("textbox", { name: "Conditionnement" }).fill("seau");
+  await page.getByRole("textbox", { name: "Format", exact: true }).fill("5");
+  await page.getByRole("textbox", { name: "Contenant", exact: true }).fill("seau");
   await keepScreen(page);
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 

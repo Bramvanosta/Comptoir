@@ -8,25 +8,27 @@ use std::fmt::Display;
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     Amount, CalendarDay, Name, Ratio as Exact, Refusal, Sign, Unit, shown_amount,
-    shown_by_reference_unit, shown_percent, shown_quantity, shown_quantity_value,
+    shown_by_reference_unit, shown_day, shown_percent, shown_quantity, shown_quantity_value,
     shown_unit_price_amount,
 };
 use comptoir_purchasing::{
-    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleUses as UsesPort,
+    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest,
+    AddOfferWithItsPriceOutcome, AddOfferWithItsPricePorts, ArticleUses as UsesPort,
     ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome,
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
-    DeleteOfferRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
+    DeleteOfferRequest, FirstPrice, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH,
-    MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer, change_offer,
-    choose_preferred_offer, delete_offer, list_offers_and_variants_of_article,
+    MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer, add_offer_with_its_price,
+    change_offer, choose_preferred_offer, delete_offer, list_offers_and_variants_of_article,
 };
 use uuid::Uuid;
 
 use super::articles::{shown_unit_price_of, uses_of_an_article};
 use super::input::{
-    LONGEST_PACK_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, line_refused, typed_bounded,
-    typed_quantity,
+    LONGEST_PACK_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, line_refused, typed_amount,
+    typed_bounded, typed_date, typed_quantity,
 };
+use super::purchase_prices::price_refused;
 use super::unit_prices::unit_price_of;
 use super::variants::{shown_variant, variant_of};
 use crate::contract::{
@@ -109,6 +111,7 @@ where
             .collect(),
         variants: variants.iter().map(shown_variant).collect(),
         can_be_compared,
+        today_shown: shown_day(&today),
     })
 }
 
@@ -154,7 +157,9 @@ where
 }
 
 /// Adds an offer of a supplier to the article that has the identifier, its creation journaled with
-/// the actor of the ports. The first offer of an article is its preferred one.
+/// the actor of the ports. The first offer of an article is its preferred one. With a price, its
+/// day read against today at the venue, the offer and that price are added in one write, or
+/// neither.
 pub async fn add_offer_inner<U, A, R, C, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
@@ -185,36 +190,70 @@ where
         variant_id: addition.variant_id.map(Into::into),
         actor: ports.actor.clone(),
     };
-    let ports = AddOfferPorts {
+    let the_offer_refused = |refusal| offer_refused(refusal, &typed_pack_name, &typed);
+    let Some(price) = addition.price else {
+        let ports = AddOfferPorts {
+            writes: ports.unit,
+            ids: ports.ids,
+        };
+        let added = add_offer(ports, request).await.map_err(failed)?;
+        return added
+            .map(|added| offer_of(&added.offer, &added.supplier_name, None))
+            .map_err(the_offer_refused);
+    };
+    let price = FirstPrice {
+        date: typed_date("date", &price.date, &ports.station_time.today())?,
+        amount: typed_amount("amount", &price.amount)?,
+    };
+    let ports = AddOfferWithItsPricePorts {
         writes: ports.unit,
         ids: ports.ids,
+        station_time: ports.station_time,
     };
-    let added = add_offer(ports, request).await.map_err(failed)?;
+    let added = add_offer_with_its_price(ports, request, price)
+        .await
+        .map_err(failed)?;
     added
-        .map(|added| offer_of(&added.offer, &added.supplier_name, None))
-        .map_err(|refusal| {
-            let message = sentence_of(&refusal.message);
-            match refusal.outcome {
-                AddOfferOutcome::InvalidPackSize => pack_size_refused(&refusal.message),
-                AddOfferOutcome::InvalidPackName => {
-                    pack_name_refused(&typed_pack_name, &refusal.message)
-                }
-                AddOfferOutcome::InvalidBrand
-                | AddOfferOutcome::InvalidRange
-                | AddOfferOutcome::InvalidLabel
-                | AddOfferOutcome::InvalidLink
-                | AddOfferOutcome::InvalidNote => {
-                    let field = refusal.outcome.field().unwrap_or(OfferField::Note);
-                    detail_refused(field, &typed, &refusal.message)
-                }
-                AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
-                AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
-                AddOfferOutcome::VariantRequired => {
-                    ErrorDto::invalid_input("variantId", &refusal.message)
-                }
-                AddOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
+        .map(|added| {
+            offer_of(
+                &added.offer,
+                &added.supplier_name,
+                added.current_price.as_ref(),
+            )
+        })
+        .map_err(|Refusal { outcome, message }| match outcome {
+            AddOfferWithItsPriceOutcome::Offer(outcome) => {
+                the_offer_refused(Refusal { outcome, message })
+            }
+            AddOfferWithItsPriceOutcome::Price(outcome) => {
+                price_refused(&Refusal { outcome, message })
             }
         })
+}
+
+/// What a refusal of an offer added says, the name of its pack and its details as typed.
+fn offer_refused(
+    refusal: Refusal<AddOfferOutcome>,
+    typed_pack_name: &str,
+    typed: &purchasing::OfferDetails,
+) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        AddOfferOutcome::InvalidPackSize => pack_size_refused(&refusal.message),
+        AddOfferOutcome::InvalidPackName => pack_name_refused(typed_pack_name, &refusal.message),
+        AddOfferOutcome::InvalidBrand
+        | AddOfferOutcome::InvalidRange
+        | AddOfferOutcome::InvalidLabel
+        | AddOfferOutcome::InvalidLink
+        | AddOfferOutcome::InvalidNote => {
+            let field = refusal.outcome.field().unwrap_or(OfferField::Note);
+            detail_refused(field, typed, &refusal.message)
+        }
+        AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
+        AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
+        AddOfferOutcome::VariantRequired => ErrorDto::invalid_input("variantId", &refusal.message),
+        AddOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
+    }
 }
 
 /// Chooses an offer of the article that has the identifier as its preferred offer, each change

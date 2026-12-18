@@ -165,6 +165,7 @@ export function answerTheInspector(
       offers: [...offers],
       variants: [...article.variants],
       canBeCompared: canBeCompared(offers),
+      todayShown: "30 nov. 2026",
     },
   });
 }

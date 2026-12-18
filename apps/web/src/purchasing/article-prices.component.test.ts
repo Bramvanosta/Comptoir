@@ -272,6 +272,7 @@ function offersFollowing(page: Page, amount: string, since: string) {
       offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
       variants: [],
       canBeCompared: false,
+      todayShown: "30 nov. 2026",
     },
   });
 }

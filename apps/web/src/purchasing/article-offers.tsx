@@ -27,6 +27,8 @@ export type ArticleOffersProps = {
    * or of an article without variants (CPT-15.1).
    */
   readonly canBeCompared: boolean;
+  /** Today at the venue as the core writes the day of a price, which a new offer is priced from. */
+  readonly todayShown: string;
   /** Shows the article as the core answered a change of its variants. */
   readonly onArticleChanged: (article: Article) => void;
   /**
@@ -125,6 +127,7 @@ export function ArticleOffers({
   offers,
   variants,
   canBeCompared,
+  todayShown,
   onArticleChanged,
   onChanged,
   onSaid,
@@ -407,6 +410,7 @@ export function ArticleOffers({
   const additionIn = (variantId?: string) => (
     <OfferAdditionForm
       article={article}
+      today={todayShown}
       {...(variantId === undefined ? {} : { variantId })}
       onAdded={added}
       onCancel={cancelTheAddition}
@@ -489,6 +493,7 @@ export function ArticleOffers({
           {compare}
           <VariantAddition
             article={article}
+            offers={shown}
             kind={NewVariant.Another}
             onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
           />
@@ -528,6 +533,7 @@ export function ArticleOffers({
           {shown.length === 0 ? null : (
             <VariantAddition
               article={article}
+              offers={shown}
               kind={NewVariant.First}
               onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
             />

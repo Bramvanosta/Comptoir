@@ -6,6 +6,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::articles::{ArticleUnitPrice, Named, ShownUnitPrice, ShownWeight};
+use super::purchase_prices::PurchasePriceAddition;
 use super::quantity::{Quantity, Ratio, TypedQuantity};
 use super::reading::{given, present};
 use super::variants::{ShownVariant, Variant};
@@ -141,12 +142,15 @@ pub struct ShownOffers {
     /// Whether the offers can be compared, as the comparison of the offers rules it: it opens on
     /// two offers or more, of one variant or of an article without variants (CPT-15.1).
     pub can_be_compared: bool,
+    /// Today at the venue as the field of the day of a price holds it (`30 nov. 2026`), the day
+    /// the price of a new offer applies from unless the person types another.
+    pub today_shown: String,
 }
 
 /// What adds an offer to an article: its supplier, which does not change afterwards, the quantity
 /// it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
-/// anything, empty for nothing, and its details as typed, each left out or empty for none, and the variant of the article it
-/// belongs to.
+/// anything, empty for nothing, and its details as typed, each left out or empty for none, the variant of the article it
+/// belongs to, and its first price.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OfferAddition {
@@ -175,6 +179,11 @@ pub struct OfferAddition {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = Uuid, optional)]
     pub variant_id: Option<Uuid>,
+    /// Its first price, its day and its amount as typed, added with the offer in one write: the
+    /// offer is not added when the price is refused. Left out for an offer without a price yet.
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = PurchasePriceAddition, optional)]
+    pub price: Option<PurchasePriceAddition>,
 }
 
 /// What changes the pack and the details of an offer: only the fields given change, as typed, and

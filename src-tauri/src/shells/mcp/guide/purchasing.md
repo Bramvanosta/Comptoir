@@ -79,5 +79,6 @@ offer and each recipe by its identifier. A `channelId` none has is refused.
   holds, a variant that holds offers, the preferred offer of an article that has others, an offer a
   recipe is pinned on, a supplier that has offers. Tell the person it waits for them.
 
-To price a new article: `create_article`, `create_supplier` if new, `add_offer`, then
-`add_purchase_price`. The first offer of an article becomes its preferred one.
+To price a new article: `create_article`, `create_supplier` if new, then `add_offer` with its
+`price`, which adds the offer and its first price together. The first offer of an article becomes
+its preferred one.

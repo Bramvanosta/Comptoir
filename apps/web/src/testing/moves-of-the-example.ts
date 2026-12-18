@@ -133,6 +133,7 @@ const OFFERS_OF_THE_BUTTER_ONCE_MOVED: ShownOffers = {
   ...OFFERS_OF_THE_BUTTER,
   offers: OFFERS_OF_THE_BUTTER.offers.filter(({ id }) => id !== CARTON),
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
 };
 
 /** What moving the carton to "Beurre doux" changes: "Beurre doux" retains it. */
@@ -353,7 +354,7 @@ export function answerTheMergeOfBeurreDoux(page: Page): void {
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BEURRE_DOUX],
-    answer: { offers: [], variants: [], canBeCompared: false },
+    answer: { offers: [], variants: [], canBeCompared: false, todayShown: "30 nov. 2026" },
   });
   answerCommand(page, {
     command: "readArticleUses",
@@ -417,6 +418,7 @@ const OFFERS_OF_BEURRE_DOUX_WITH_THE_CARTON: ShownOffers = {
     .filter(({ id }) => id === CARTON)
     .map((offer) => ({ ...offer, isPreferred: true, difference: null })),
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
 };
 
 /**

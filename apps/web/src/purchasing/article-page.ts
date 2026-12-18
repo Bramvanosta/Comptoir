@@ -27,6 +27,8 @@ type OffersAndVariants = {
   readonly variants: readonly Variant[];
   /** Whether its offers can be compared, as the core rules it (CPT-15.1). */
   readonly canBeCompared: boolean;
+  /** Today at the venue as the day of a price is typed (`30 nov. 2026`), as the core writes it. */
+  readonly todayShown: string;
 };
 
 /** Where the page of an article is: loading, shown, unknown to the core, or failed. */
@@ -56,6 +58,11 @@ export type ArticleShown = {
    * or of an article without variants (CPT-15.1).
    */
   readonly canBeCompared: boolean;
+  /**
+   * Today at the venue as the core writes the day of a price (`30 nov. 2026`): the day the price
+   * of a new offer applies from until the person types another.
+   */
+  readonly todayShown: string;
 };
 
 export type ArticlePage =
@@ -72,7 +79,12 @@ async function askForOffers(id: string): Promise<OffersAndVariants | undefined> 
   const listed = await desktopApi.listOffersOfArticle(id).catch(() => undefined);
   return listed === undefined
     ? undefined
-    : { offers: listed.offers, variants: listed.variants, canBeCompared: listed.canBeCompared };
+    : {
+        offers: listed.offers,
+        variants: listed.variants,
+        canBeCompared: listed.canBeCompared,
+        todayShown: listed.todayShown,
+      };
 }
 
 async function askForArticle(id: string): Promise<ArticlePage> {

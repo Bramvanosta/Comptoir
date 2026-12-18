@@ -116,6 +116,22 @@ where
         + SupplierRepository<Error = U::Error>
         + OfferRepository<Error = U::Error>,
 {
+    let (defined, actor) = match defined(request, ports.ids) {
+        Ok(defined) => defined,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        add_with_its_entry(stores, entries, &defined).await
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The offer a request adds, its identifier given, judged before any unit starts, and who adds
+/// it; or the refusal of its pack or of its details.
+pub(super) fn defined(
+    request: AddOfferRequest,
+    ids: &dyn IdGenerator,
+) -> Result<(Offer, Actor), Refusal<AddOfferOutcome>> {
     let AddOfferRequest {
         article_id,
         supplier_id,
@@ -126,7 +142,7 @@ where
         actor,
     } = request;
     let description = OfferDescription {
-        id: ports.ids.new_id().into(),
+        id: ids.new_id().into(),
         article_id,
         supplier_id,
         pack_size,
@@ -138,14 +154,9 @@ where
             is_preferred: false,
         }),
     };
-    let defined = match Offer::define(description) {
-        Ok(defined) => defined,
-        Err(refusal) => return Ok(Err(refused(refusal))),
-    };
-    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        add_with_its_entry(stores, entries, &defined).await
-    };
-    ports.writes.run(&actor, work).await
+    Offer::define(description)
+        .map(|offer| (offer, actor))
+        .map_err(refused)
 }
 
 /// The work of the unit: reads the offers of the article for a change, then the supplier, and

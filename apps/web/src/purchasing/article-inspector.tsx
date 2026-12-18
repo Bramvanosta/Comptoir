@@ -125,6 +125,7 @@ function ShownArticle({
         offers={page.offers}
         variants={page.variants}
         canBeCompared={page.canBeCompared}
+        todayShown={page.todayShown}
         onArticleChanged={(article) => {
           showArticle(article);
           onListChanged();
