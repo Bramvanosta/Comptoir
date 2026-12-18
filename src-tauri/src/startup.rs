@@ -10,10 +10,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use comptoir_journal::{StationId, WriteFailure};
-use comptoir_kernel::TimeZone;
+use comptoir_kernel::{CalendarDay, Clock, TimeZone};
 use comptoir_sqlite::{Database, OpenError};
 
 use crate::PRODUCT_NAME;
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
+use crate::adapters::ShellTime;
 use crate::adapters::{SystemClock, UuidV7Generator, system_time_zone};
 use crate::purchasing::SqliteFailure;
 use crate::venue::{MADE_AT_THE_OPENING, VenueMakingPorts, venue_made_when_none};
@@ -150,7 +152,7 @@ pub async fn open_data_in(
     exit: impl Exit,
 ) -> Option<OpenedData> {
     let opened = match std::fs::create_dir_all(folder) {
-        Ok(()) => opened_with_its_station(folder, system_zone).await,
+        Ok(()) => opened_with_its_station(folder, system_zone, None).await,
         Err(e) => Err(format!(
             "Le dossier de tes données n'a pas pu être créé : {e}."
         )),
@@ -169,10 +171,14 @@ pub async fn open_data_in(
 
 /// The database of `folder` and its station, its venue made in `system_zone` when it has none, or
 /// why they could not be read, in the words of the interface: the opening of the application, and
-/// of the journeys' shell, which opens its data as the application does.
+/// of the journeys' shell, which opens its data as the application does. The venue is made on the
+/// clock the shell then writes on: the system's, or, given a day (the journeys' shell's `--day`),
+/// the one that starts at noon of that day at the venue (`ShellTime`), so that its creation is
+/// dated on the day of everything else (G-16.14-2).
 pub async fn opened_with_its_station(
     folder: &Path,
     system_zone: &TimeZone,
+    day: Option<CalendarDay>,
 ) -> Result<OpenedData, String> {
     let database = Database::open(folder).await.map_err(|e| reason_of(&e))?;
     let station = async {
@@ -180,8 +186,9 @@ pub async fn opened_with_its_station(
             .station(&UuidV7Generator)
             .await
             .map_err(|e| reason_of(&OpenError::Database(e)))?;
+        let clock = clock_of_the_opening(day, &database).await?;
         let ports = VenueMakingPorts {
-            clock: Arc::new(SystemClock),
+            clock,
             ids: Arc::new(UuidV7Generator),
             time_zone: system_zone,
         };
@@ -198,6 +205,29 @@ pub async fn opened_with_its_station(
             Err(reason)
         }
     }
+}
+
+/// The clock the venue is made on: the system's, or, given a day, the one that starts at noon of
+/// that day at the venue (`ShellTime`), which only the builds that carry `ShellTime` know: the
+/// development builds, the journeys' shell and the loader of the example data.
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
+async fn clock_of_the_opening(
+    day: Option<CalendarDay>,
+    database: &Database,
+) -> Result<Arc<dyn Clock>, String> {
+    ShellTime::starting(day, SystemClock, database)
+        .await
+        .map(|time| time.clock)
+        .map_err(|e| e.to_string())
+}
+
+/// The clock the venue is made on in a release: the system's, a release never being given a day.
+#[cfg(not(any(debug_assertions, feature = "journeys", feature = "example-data")))]
+async fn clock_of_the_opening(
+    _day: Option<CalendarDay>,
+    _database: &Database,
+) -> Result<Arc<dyn Clock>, String> {
+    Ok(Arc::new(SystemClock))
 }
 
 /// Why the venue could not be made, in the words of the interface.

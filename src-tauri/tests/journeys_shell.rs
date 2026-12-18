@@ -861,7 +861,7 @@ const FAR_ZONE: &str = "Pacific/Kiritimati";
 /// venue made there.
 async fn data_opened_in(folder: &Path, system_zone: &str) -> OpenedData {
     let zone = TimeZone::parse(system_zone).expect("an example zone");
-    startup::opened_with_its_station(folder, &zone)
+    startup::opened_with_its_station(folder, &zone, None)
         .await
         .expect("the data open")
 }
@@ -942,6 +942,15 @@ async fn ac3_the_shell_started_with_a_day_answers_it_and_without_one_the_systems
 /// The binary started on a data folder of `folder` with `--day`, serving the page of an example:
 /// the process and the address it writes.
 async fn binary_with_a_day(folder: &Path, day: &str) -> (tokio::process::Child, SocketAddr) {
+    binary_with_a_day_in(folder, day, None).await
+}
+
+/// `binary_with_a_day`, the system in the time zone `system_zone` names when it names one.
+async fn binary_with_a_day_in(
+    folder: &Path,
+    day: &str,
+    system_zone: Option<&str>,
+) -> (tokio::process::Child, SocketAddr) {
     let web = folder.join("web");
     std::fs::create_dir_all(&web).expect("the web folder");
     std::fs::write(web.join("index.html"), PAGE).expect("the page");
@@ -951,6 +960,7 @@ async fn binary_with_a_day(folder: &Path, day: &str) -> (tokio::process::Child, 
         .arg("--web")
         .arg(&web)
         .args(["--day", day])
+        .envs(system_zone.map(|zone| ("TZ", zone)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .kill_on_drop(true)
@@ -1025,6 +1035,36 @@ async fn cpt_12_5_ac4_the_binary_started_with_a_day_writes_at_noon_at_the_venue(
     assert!(
         noon <= written && written < noon + TimeDelta::minutes(5),
         "{written} is not noon at the venue"
+    );
+}
+
+#[tokio::test]
+async fn the_binary_started_with_a_day_makes_the_venue_at_noon_at_the_venue_on_its_own_clock() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let data = folder.path().join("data");
+    // A data folder without a venue, as the example data leaves it (G-16.14-2): the shell makes it.
+    let (_shell, address) = binary_with_a_day_in(folder.path(), "2027-03-28", Some(FAR_ZONE)).await;
+    let venue = invoke(address, "read_venue", &json!({})).await;
+    assert_eq!(venue.status, 200, "{}", venue.body);
+    assert_eq!(venue.json()["timeZone"], FAR_ZONE, "{}", venue.body);
+
+    let database = Database::open(&data).await.expect("the database");
+    let made: String =
+        sqlx::query_scalar("SELECT happened_at FROM change_entry WHERE object_kind = 'venue'")
+            .fetch_one(database.pool())
+            .await
+            .expect("the entry of the venue");
+    database.close().await;
+    let made = DateTime::parse_from_rfc3339(&made)
+        .expect("an instant")
+        .to_utc();
+    // Noon on 28 March 2027 in Kiritimati, UTC+14, the shell's clock, not the system's.
+    let noon = DateTime::parse_from_rfc3339("2027-03-27T22:00:00Z")
+        .expect("an instant")
+        .to_utc();
+    assert!(
+        noon <= made && made < noon + TimeDelta::minutes(5),
+        "{made} is not noon at the venue"
     );
 }
 
