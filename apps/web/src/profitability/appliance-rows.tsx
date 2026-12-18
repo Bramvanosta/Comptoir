@@ -349,7 +349,12 @@ export function ApplianceRows({
   const underWay = useRef(false);
   const [kept, setKept] = useState<Kept | undefined>(undefined);
   const [refusedName, setRefusedName] = useState("");
-  const [said, setSaid] = useState<string | undefined>(undefined);
+  // What is said of a deletion that did not go through, on the appliances it was said with: the
+  // screen read again after another write takes it away.
+  const [failure, setFailure] = useState<
+    { readonly said: string; readonly with: readonly ApplianceOnItsPage[] } | undefined
+  >(undefined);
+  const said = failure?.with === appliances ? failure.said : undefined;
   // The "…" of the appliance a sheet of a refusal was asked from, which takes the focus back.
   const opener = useRef<HTMLElement | null>(null);
   const shown = appliances.filter(({ appliance }) => !isHidden(appliance.id));
@@ -406,7 +411,7 @@ export function ApplianceRows({
       return;
     }
     underWay.current = true;
-    setSaid(undefined);
+    setFailure(undefined);
     const deleted = await sent(() => answerOrError(desktopApi.deleteAppliance(appliance.id)));
     underWay.current = false;
     if (!isDrawn.current) {
@@ -448,7 +453,10 @@ export function ApplianceRows({
       "isUnreachable" in deleted
         ? t("profitability.appliances.unreachable")
         : t("profitability.appliances.changeFailed");
-    setSaid(t("profitability.appliances.notDeleted", { name: appliance.name, why }));
+    setFailure({
+      said: t("profitability.appliances.notDeleted", { name: appliance.name, why }),
+      with: appliances,
+    });
   }
 
   // "Supprimer" (⌘⌫) in the menu Édition does what the entry of the menu of the appliance whose
