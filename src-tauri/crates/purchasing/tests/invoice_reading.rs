@@ -16,10 +16,12 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Refusal};
 use comptoir_purchasing::testing::{InMemoryPurchasing, ScriptedInvoiceReading, day};
 use comptoir_purchasing::{
-    AddInvoicePorts, AddInvoiceRequest, Invoice, InvoiceFileKind, InvoiceFileRead, InvoiceId,
-    InvoiceListing, InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome,
-    ReadInvoiceFilePorts, ReadInvoiceFileRequest, ReadingByAi, add_invoice_to_read,
-    read_invoice_through,
+    AddInvoicePorts, AddInvoiceRequest, DiscardInvoicePorts, DiscardInvoiceRequest, Invoice,
+    InvoiceFile, InvoiceFileKind, InvoiceFileRead, InvoiceFileReading, InvoiceId, InvoiceListing,
+    InvoiceNamesKnown, InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome,
+    KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, ReadInvoiceFilePorts,
+    ReadInvoiceFileRequest, ReadingByAi, add_invoice_to_read, discard_invoice,
+    keep_invoice_reading, read_invoice_through,
 };
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
@@ -75,7 +77,7 @@ impl Given {
 
     fn read_through(
         &self,
-        reading: &ScriptedInvoiceReading,
+        reading: &impl InvoiceFileReading,
         id: InvoiceId,
     ) -> Result<Invoice, Refusal<KeepInvoiceReadingOutcome>> {
         let ports = ReadInvoiceFilePorts {
@@ -93,10 +95,86 @@ impl Given {
         read.unwrap_or_else(|e| panic!("the unit: {e}"))
     }
 
+    /// Every invoice kept, whole.
+    fn every_invoice(&self) -> Vec<Invoice> {
+        at_once(self.unit.list_invoices())
+            .unwrap_or_else(|e| panic!("the read: {e}"))
+            .iter()
+            .map(|listed| self.found(listed.id))
+            .collect()
+    }
+
     fn found(&self, id: InvoiceId) -> Invoice {
         at_once(self.unit.find_invoice(id))
             .unwrap_or_else(|e| panic!("the read: {e}"))
             .expect("the invoice")
+    }
+}
+
+/// The reading by AI another reading of the same invoice took: an example.
+const READ_ELSEWHERE: ReadingByAi = ReadingByAi {
+    id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0602),
+    cost: 19_830,
+};
+
+/// What happens to the invoice while its file is with the provider.
+#[derive(Clone, Copy)]
+enum Meanwhile {
+    /// A person discards it.
+    Discarded,
+    /// Another reading of it ends first, its answer kept.
+    ReadElsewhere,
+}
+
+/// A double of the port that, while its message is out, lets the invoice change in the same
+/// stores, then answers the set's answer with the reading by AI it took, `READING`. The change is
+/// made at once, the in-memory unit holding its lock across no await.
+struct ChangedDuringTheCall<'a> {
+    given: &'a Given,
+    invoice: InvoiceId,
+    meanwhile: Meanwhile,
+}
+
+impl InvoiceFileReading for ChangedDuringTheCall<'_> {
+    async fn read_invoice_file(
+        &self,
+        _file: &InvoiceFile,
+        _names: &InvoiceNamesKnown,
+    ) -> InvoiceFileRead {
+        match self.meanwhile {
+            Meanwhile::Discarded => {
+                let ports = DiscardInvoicePorts {
+                    writes: &self.given.unit,
+                };
+                let request = DiscardInvoiceRequest {
+                    id: self.invoice,
+                    actor: Actor::Person,
+                };
+                at_once(discard_invoice(ports, request))
+                    .unwrap_or_else(|e| panic!("the unit: {e}"))
+                    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+            }
+            Meanwhile::ReadElsewhere => {
+                let ports = KeepInvoiceReadingPorts {
+                    writes: &self.given.unit,
+                    ids: &self.given.ids,
+                    station_time: &self.given.station_time,
+                };
+                let request = KeepInvoiceReadingRequest {
+                    invoice_id: self.invoice,
+                    answer: Ok(the_answer_for_ex_2041()),
+                    reading: Some(READ_ELSEWHERE),
+                    actor: Actor::Person,
+                };
+                at_once(keep_invoice_reading(ports, request))
+                    .unwrap_or_else(|e| panic!("the unit: {e}"))
+                    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+            }
+        }
+        InvoiceFileRead {
+            answer: Ok(the_answer_for_ex_2041()),
+            reading: Some(READING),
+        }
     }
 }
 
@@ -219,4 +297,63 @@ fn cpt_29_2_ac2_a_failure_is_kept_still_to_read_and_an_invoice_read_already_send
         Err(KeepInvoiceReadingOutcome::UnknownInvoice)
     );
     assert_eq!(answered.given().len(), 1, "nothing sent for either");
+}
+
+#[test]
+fn cpt_29_2_ac2_an_invoice_discarded_during_the_call_is_refused_its_reading_on_no_invoice() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let before = given.every_invoice();
+    let reading = ChangedDuringTheCall {
+        given: &given,
+        invoice: added.id(),
+        meanwhile: Meanwhile::Discarded,
+    };
+
+    let read = given.read_through(&reading, added.id());
+
+    assert_eq!(
+        read.map_err(|refusal| refusal.outcome),
+        Err(KeepInvoiceReadingOutcome::UnknownInvoice)
+    );
+    // The adapter kept `READING` in the ledger of the readings before it answered: spent, it
+    // stays there, and no invoice names it.
+    let after = given.every_invoice();
+    assert_eq!(after.len(), before.len() - 1, "discarded");
+    assert!(after.iter().all(|invoice| invoice.id() != added.id()));
+    assert!(
+        after
+            .iter()
+            .all(|invoice| !invoice.readings().contains(&READING)),
+        "the reading on no invoice"
+    );
+}
+
+#[test]
+fn cpt_29_2_ac2_an_invoice_read_during_the_call_keeps_the_first_reading_alone() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let reading = ChangedDuringTheCall {
+        given: &given,
+        invoice: added.id(),
+        meanwhile: Meanwhile::ReadElsewhere,
+    };
+
+    let read = given.read_through(&reading, added.id());
+
+    assert_eq!(
+        read.map_err(|refusal| refusal.outcome),
+        Err(KeepInvoiceReadingOutcome::InvoiceReadAlready)
+    );
+    let kept = given.found(added.id());
+    assert_eq!(kept.state(), &InvoiceState::ToReview);
+    // `READING`, kept in the ledger as spent, is on no invoice: the invoice names the reading
+    // that read it first alone, and its cost is that one's.
+    assert_eq!(kept.readings(), [READ_ELSEWHERE]);
+    let all = given.every_invoice();
+    assert!(
+        all.iter()
+            .all(|invoice| !invoice.readings().contains(&READING)),
+        "the reading on no invoice"
+    );
 }
