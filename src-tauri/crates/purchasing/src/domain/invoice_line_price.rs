@@ -4,7 +4,9 @@
 //! price converts as the unit price of an article converts a pack (`pack_in_the_unit_of`), and a
 //! pack that does not convert is said as Purchasing says it (`PackDoesNotConvert`).
 
-use comptoir_kernel::{Amount, Quantity, QuantityOutcome, Ratio, Unit, folded_for_a_search};
+use comptoir_kernel::{
+    Amount, Conversion, Quantity, QuantityOutcome, Ratio, Unit, folded_for_a_search,
+};
 
 use super::article::Article;
 use super::offer::Offer;
@@ -12,7 +14,7 @@ use super::offer_price::PackDoesNotConvert;
 
 /// The price of a line in the pack of its offer, and its quantity counted in those packs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PriceInThePack {
+pub(crate) struct PriceInThePack {
     /// The price of one pack of the offer, rounded to the cent, half a cent away from zero.
     pub price: Amount,
     /// The quantity of the line counted in packs of the offer, exact; none when the line has
@@ -21,8 +23,9 @@ pub struct PriceInThePack {
 }
 
 /// One pack of a line printed as a unit, `kg`, `g`, `l`, `cl`, `ml` or `pièce`, whatever its case
-/// and its accents; none for a pack that is no unit.
-pub fn pack_of_a_unit(pack_name: &str) -> Option<Quantity> {
+/// and its accents; none for a pack that is no unit. "u", "pc" or "unité" are none: printed beside
+/// a plaque or a pot, they say the pack of the offer, not a piece.
+pub(crate) fn pack_of_a_unit(pack_name: &str) -> Option<Quantity> {
     let folded = folded_for_a_search(pack_name);
     let (number, unit) = match folded.trim_end_matches('.') {
         "g" | "gr" | "gramme" | "grammes" => (1, Unit::Gram),
@@ -30,7 +33,7 @@ pub fn pack_of_a_unit(pack_name: &str) -> Option<Quantity> {
         "ml" | "millilitre" | "millilitres" => (1, Unit::Millilitre),
         "cl" | "centilitre" | "centilitres" => (10, Unit::Millilitre),
         "l" | "litre" | "litres" => (1, Unit::Litre),
-        "piece" | "pieces" | "pc" | "pcs" | "u" | "unite" | "unites" => (1, Unit::Piece),
+        "piece" | "pieces" => (1, Unit::Piece),
         _ => return None,
     };
     Some(Quantity::of(number, unit))
@@ -47,7 +50,7 @@ fn is_named(offer: &Offer, folded: &str) -> bool {
 /// The size of one pack of a line by its pack printed, without the offer it would be linked to:
 /// a unit, or the pack of an offer of the article of that name, whatever its case and its
 /// accents; none when the line prints no pack or one that is neither.
-pub fn line_pack_named(
+pub(crate) fn line_pack_named(
     pack_name: Option<&str>,
     offers_of_the_article: &[Offer],
 ) -> Option<Quantity> {
@@ -66,7 +69,7 @@ pub fn line_pack_named(
 /// or the pack of another offer of the article of another name. None when the line counts in
 /// packs of the offer: it prints no pack, the offer's own, or one no offer of the article has, a
 /// supplier printing its pack in its own words.
-pub fn line_pack_for(
+pub(crate) fn line_pack_for(
     pack_name: Option<&str>,
     offer: &Offer,
     offers_of_the_article: &[Offer],
@@ -82,12 +85,11 @@ pub fn line_pack_for(
 /// in either direction, or the conversion it lacks; as `pack_in_the_unit_of` brings a pack to the
 /// unit of the article.
 fn in_the_unit(
-    article: &Article,
+    conversions: &[Conversion],
     quantity: &Quantity,
     unit: Unit,
 ) -> Result<Quantity, PackDoesNotConvert> {
-    article
-        .conversions()
+    conversions
         .iter()
         .find_map(|conversion| quantity.in_unit(unit, Some(conversion)).ok())
         .map_or_else(|| quantity.in_unit(unit, None), Ok)
@@ -99,15 +101,25 @@ fn in_the_unit(
 
 /// How many packs of a line one pack of the offer holds, `line_pack` none when the line counts in
 /// packs of the offer; or the conversion the article lacks between the two.
-pub fn line_packs_in_one(
+pub(crate) fn line_packs_in_one(
     article: &Article,
+    offer_pack: &Quantity,
+    line_pack: Option<&Quantity>,
+) -> Result<Ratio, PackDoesNotConvert> {
+    line_packs_in_one_with(&article.conversions(), offer_pack, line_pack)
+}
+
+/// As `line_packs_in_one`, with the conversions given: none for an article to create, which has no
+/// weight yet.
+pub(crate) fn line_packs_in_one_with(
+    conversions: &[Conversion],
     offer_pack: &Quantity,
     line_pack: Option<&Quantity>,
 ) -> Result<Ratio, PackDoesNotConvert> {
     let Some(line_pack) = line_pack else {
         return Ok(Ratio::one());
     };
-    let line_pack = in_the_unit(article, line_pack, offer_pack.unit())?;
+    let line_pack = in_the_unit(conversions, line_pack, offer_pack.unit())?;
     // Never a division by zero: a pack and a unit printed are above zero.
     Ok(offer_pack
         .value()
@@ -119,14 +131,31 @@ pub fn line_packs_in_one(
 /// counted in those packs: `line_pack` none when the line counts in packs of the offer. The two
 /// sizes convert with the conversion the article holds between their dimensions; without it, the
 /// conversion the article lacks.
-pub fn price_in_the_pack(
+pub(crate) fn price_in_the_pack(
     article: &Article,
     offer_pack: &Quantity,
     line_pack: Option<&Quantity>,
     price_given: &Amount,
     quantity: Option<&Ratio>,
 ) -> Result<PriceInThePack, PackDoesNotConvert> {
-    let line_packs_in_one = line_packs_in_one(article, offer_pack, line_pack)?;
+    price_in_the_pack_with(
+        &article.conversions(),
+        offer_pack,
+        line_pack,
+        price_given,
+        quantity,
+    )
+}
+
+/// As `price_in_the_pack`, with the conversions given: none for an article to create.
+pub(crate) fn price_in_the_pack_with(
+    conversions: &[Conversion],
+    offer_pack: &Quantity,
+    line_pack: Option<&Quantity>,
+    price_given: &Amount,
+    quantity: Option<&Ratio>,
+) -> Result<PriceInThePack, PackDoesNotConvert> {
+    let line_packs_in_one = line_packs_in_one_with(conversions, offer_pack, line_pack)?;
     let price = price_given.times(&line_packs_in_one);
     let packs = quantity.map(|quantity| {
         quantity
@@ -138,3 +167,7 @@ pub fn price_in_the_pack(
         packs,
     })
 }
+
+#[cfg(test)]
+#[path = "invoice_line_price_tests.rs"]
+mod tests;

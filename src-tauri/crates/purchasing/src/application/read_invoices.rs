@@ -5,12 +5,17 @@ use super::invoice_ports::{InvoiceListing, ListedInvoice, VenueVat, in_the_order
 use super::invoices::unknown_invoice_message;
 use super::offer_ports::{OfferOfArticle, OfferReading};
 use crate::domain::article::Article;
-use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId, LinePriceOutcome};
+use crate::domain::invoice::{
+    Invoice, InvoiceId, InvoiceLine, InvoiceLineId, InvoiceState, LinePriceOutcome,
+};
 use crate::domain::invoice_file::InvoiceFile;
 use crate::domain::invoice_line_link::{
     ArticleToCreate, InvoiceLineLink, LeftBy, LinkedBy, offer_converting, offers_of_the_supplier,
 };
-use crate::domain::invoice_line_price::{line_pack_for, line_packs_in_one, price_in_the_pack};
+use crate::domain::invoice_line_price::{
+    PriceInThePack, line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
+    price_in_the_pack, price_in_the_pack_with,
+};
 use crate::domain::named;
 use crate::domain::offer::{Offer, OfferId};
 use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
@@ -72,10 +77,11 @@ pub enum LineToLink {
     NotMatched,
 }
 
-/// How the price a line gives compares with the price its offer has on the invoice's day.
+/// How the price a line gives compares with the last price its offer has before the invoice's day.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PriceCompared {
-    /// The offer has no price on that day, or is to gain or to create: the line gives its first.
+    /// The offer has no price before that day, or is to gain or to create: the line gives its
+    /// first.
     First,
     /// The same as the price before.
     Unchanged { before: PurchasePrice },
@@ -92,6 +98,25 @@ pub enum PriceCompared {
     },
 }
 
+/// Who set the price an offer already has on the invoice's day: the recording would correct it,
+/// refuse the line or write nothing (decisions.md, "The choices of the tickets of M5", 3; CPT-29.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SameDayPriceBy {
+    /// This invoice, recorded: the price it gave.
+    ThisInvoice,
+    /// Another invoice recorded, which gave it (`date_priced_by_an_invoice` at the recording).
+    AnotherInvoice(InvoiceId),
+    /// The person, typed by hand: the recording corrects it.
+    Hand,
+}
+
+/// The price an offer already has on the invoice's day, and who set it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SameDayPrice {
+    pub price: PurchasePrice,
+    pub set_by: SameDayPriceBy,
+}
+
 /// The price of a line in the pack of its offer, as the recording would keep it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinePriced {
@@ -104,7 +129,10 @@ pub struct LinePriced {
     pub unit_price: Option<Amount>,
     /// The reference quantity of the article: one kilogram, one litre or one piece.
     pub per: Quantity,
+    /// Compared with the last price of the offer before the invoice's day.
     pub compared: PriceCompared,
+    /// The price the offer already has on the invoice's day, if it has one.
+    pub same_day: Option<SameDayPrice>,
 }
 
 /// Why a line linked gives no price in the pack of its offer.
@@ -211,8 +239,7 @@ where
     let mut matched = Vec::with_capacity(invoice.lines().len());
     for (line, price) in invoice.lines().iter().zip(&prices_given) {
         let price = price.as_ref().map_err(|refused| refused.outcome);
-        let line_matched =
-            line_matched(ports.invoices, invoice.supplier_id(), line, price, &day).await?;
+        let line_matched = line_matched(ports.invoices, &invoice, line, price, &day).await?;
         matched.push(line_matched);
     }
     let lines = lines_read(&invoice, matched);
@@ -259,28 +286,79 @@ fn per_reference(price: &Amount, pack: Option<Quantity>) -> Option<Amount> {
     price.divided_by(pack.value()).ok()
 }
 
-/// A line priced in a pack it gives itself, an offer to gain or to create: its price and its
-/// quantity as printed, its first price.
+/// A line priced in the pack of an offer it gives, to gain or to create: its price and its
+/// quantity brought from the pack it prints to that pack, as for an offer, its first price. A
+/// line printed in a unit, 10 kg at 3,40 €, gives a pack of 5 kg at 17,00 €, 2 packs.
 fn priced_in_its_own_pack(
     price: Result<&Amount, LinePriceOutcome>,
     line: &InvoiceLine,
+    in_the_pack: impl FnOnce(Option<&Quantity>, &Amount) -> Result<PriceInThePack, PackDoesNotConvert>,
     pack_in_the_reference: Option<Quantity>,
     per: Quantity,
 ) -> Result<LinePriced, LineNotPriced> {
     let price = price.map_err(LineNotPriced::Price)?;
+    let line_pack = line.pack_name().and_then(pack_of_a_unit);
+    let in_the_pack =
+        in_the_pack(line_pack.as_ref(), price).map_err(LineNotPriced::PackDoesNotConvert)?;
     Ok(LinePriced {
-        price: price.clone(),
-        packs: line.quantity().cloned(),
-        unit_price: per_reference(price, pack_in_the_reference),
+        unit_price: per_reference(&in_the_pack.price, pack_in_the_reference),
         per,
         compared: PriceCompared::First,
+        same_day: None,
+        price: in_the_pack.price,
+        packs: in_the_pack.packs,
+    })
+}
+
+/// Who set a price of the invoice's day: a recorded invoice of that day with a line linked to the
+/// offer, this one or another, else the person, by hand.
+async fn same_day_price<L>(
+    stored: &L,
+    invoice: &Invoice,
+    offer_id: OfferId,
+    price: PurchasePrice,
+) -> Result<SameDayPrice, <L as InvoiceListing>::Error>
+where
+    L: InvoiceListing,
+{
+    let gives = |recorded: &Invoice| {
+        matches!(recorded.state(), InvoiceState::Recorded { .. })
+            && recorded.date() == Some(price.date())
+            && recorded
+                .lines()
+                .iter()
+                .any(|line| line.link().offer_id() == Some(offer_id))
+    };
+    if gives(invoice) {
+        return Ok(SameDayPrice {
+            price,
+            set_by: SameDayPriceBy::ThisInvoice,
+        });
+    }
+    for listed in stored.list_invoices().await? {
+        let of_the_day = listed.date.as_ref() == Some(price.date());
+        if listed.id == invoice.id() || !of_the_day {
+            continue;
+        }
+        if let Some(other) = stored.find_invoice(listed.id).await?
+            && gives(&other)
+        {
+            return Ok(SameDayPrice {
+                price,
+                set_by: SameDayPriceBy::AnotherInvoice(other.id()),
+            });
+        }
+    }
+    Ok(SameDayPrice {
+        price,
+        set_by: SameDayPriceBy::Hand,
     })
 }
 
 /// What a line is linked to, read with the articles and the offers on the day.
 async fn line_matched<L>(
     stored: &L,
-    supplier_id: Option<SupplierId>,
+    invoice: &Invoice,
     line: &InvoiceLine,
     price: Result<&Amount, LinePriceOutcome>,
     day: &CalendarDay,
@@ -291,7 +369,7 @@ where
 {
     Ok(match line.link() {
         InvoiceLineLink::ToLink => {
-            LineMatched::ToLink(why_to_link(stored, supplier_id, line, day).await?)
+            LineMatched::ToLink(why_to_link(stored, invoice.supplier_id(), line, day).await?)
         }
         InvoiceLineLink::Left { by } => LineMatched::Left(*by),
         InvoiceLineLink::Offer { offer_id, by } => {
@@ -302,10 +380,22 @@ where
                 return Ok(LineMatched::ToLink(LineToLink::LinkGone));
             };
             let offers = stored.offers_of_article(article.id(), day).await?;
-            let before = offers
-                .iter()
-                .find(|kept| kept.offer.id() == *offer_id)
-                .and_then(|kept| kept.current_price.as_ref());
+            let price_of = |offers: &[OfferOfArticle]| {
+                offers
+                    .iter()
+                    .find(|kept| kept.offer.id() == *offer_id)
+                    .and_then(|kept| kept.current_price.clone())
+            };
+            // Compared with the last price before the day; one of the day is said apart.
+            let before = price_of(
+                &stored
+                    .offers_of_article(article.id(), &day.previous())
+                    .await?,
+            );
+            let same_day = match price_of(&offers).filter(|price| price.date() == day) {
+                Some(price) => Some(same_day_price(stored, invoice, *offer_id, price).await?),
+                None => None,
+            };
             let all = offers_in(&offers);
             let line_pack = line_pack_for(line.pack_name(), &offer, &all);
             let priced = price.map_err(LineNotPriced::Price).and_then(|price| {
@@ -321,7 +411,8 @@ where
                 Ok(LinePriced {
                     unit_price: per_reference(&in_the_pack.price, pack),
                     per: article.unit().reference_quantity(),
-                    compared: compared(&in_the_pack.price, before),
+                    compared: compared(&in_the_pack.price, before.as_ref()),
+                    same_day,
                     price: in_the_pack.price,
                     packs: in_the_pack.packs,
                 })
@@ -337,9 +428,15 @@ where
             let Some(article) = stored.find_article(*article_id).await? else {
                 return Ok(LineMatched::ToLink(LineToLink::LinkGone));
             };
+            let all = offers_in(&stored.offers_of_article(article.id(), day).await?);
+            let named = line_pack_named(line.pack_name(), &all);
             let priced = priced_in_its_own_pack(
                 price,
                 line,
+                |unit, price| {
+                    let line_pack = unit.or(named.as_ref()).filter(|size| *size != pack.size());
+                    price_in_the_pack(&article, pack.size(), line_pack, price, line.quantity())
+                },
                 pack_in_the_unit_of(&article, pack.size()).ok(),
                 article.unit().reference_quantity(),
             );
@@ -352,8 +449,11 @@ where
         InvoiceLineLink::ToCreate(to_create) => {
             let per = to_create.unit.reference_quantity();
             let pack = to_create.pack.size().in_unit(per.unit(), None).ok();
+            let in_the_pack = |unit: Option<&Quantity>, price: &Amount| {
+                price_in_the_pack_with(&[], to_create.pack.size(), unit, price, line.quantity())
+            };
             LineMatched::ToCreate {
-                priced: priced_in_its_own_pack(price, line, pack, per),
+                priced: priced_in_its_own_pack(price, line, in_the_pack, pack, per),
                 article: to_create.clone(),
             }
         }
@@ -402,29 +502,40 @@ where
     )
 }
 
-/// Each line read, with the other lines linked to its offer.
+/// The offer a line gives a price to: one kept, or one an article gains in a pack.
+#[derive(PartialEq)]
+enum GivenTo {
+    Offer(OfferId),
+    Article(crate::domain::article::ArticleId, Pack),
+}
+
+/// Each line read, with the other lines linked to its offer, or gaining the same offer: one
+/// article in one pack.
 fn lines_read(invoice: &Invoice, matched: Vec<LineMatched>) -> Vec<LineRead> {
-    let offer_of = |matched: &LineMatched| -> Option<OfferId> {
+    let offer_of = |matched: &LineMatched| -> Option<GivenTo> {
         match matched {
-            LineMatched::Offer { offer, .. } => Some(offer.id()),
+            LineMatched::Offer { offer, .. } => Some(GivenTo::Offer(offer.id())),
+            LineMatched::ArticleToGainAnOffer { article, pack, .. } => {
+                Some(GivenTo::Article(article.id(), pack.clone()))
+            }
             _ => None,
         }
     };
-    let offers: Vec<Option<OfferId>> = matched.iter().map(offer_of).collect();
+    let offers: Vec<Option<GivenTo>> = matched.iter().map(offer_of).collect();
     invoice
         .lines()
         .iter()
         .zip(matched)
         .enumerate()
         .map(|(at, (line, matched))| {
-            let offer_given_with = match offers[at] {
+            let offer_given_with = match &offers[at] {
                 None => Vec::new(),
-                Some(offer_id) => invoice
+                Some(given) => invoice
                     .lines()
                     .iter()
                     .zip(&offers)
                     .enumerate()
-                    .filter(|(other, (_, of))| *other != at && **of == Some(offer_id))
+                    .filter(|(other, (_, of))| *other != at && of.as_ref() == Some(given))
                     .map(|(_, (other, _))| other.id())
                     .collect(),
             };

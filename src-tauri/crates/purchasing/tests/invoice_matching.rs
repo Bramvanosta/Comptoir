@@ -17,16 +17,16 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_on
 use comptoir_journal::{Actor, ChangeRecorder};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Dimension, Quantity, Ratio, Refusal, Unit};
-use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, day};
+use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, a_purchase_price, day};
 use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, ArticleType, ChangeInvoiceRequest, CorrectInvoicePorts,
     Invoice, InvoiceAsRead, InvoiceChange, InvoiceId, InvoiceLineAsRead, InvoiceLineId,
     InvoiceLineLink, InvoiceRead, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
-    LeaveInvoiceLineRequest, LeftBy, LineLinkedTo, LineMatched, LineToLink, LinkInvoiceLineOutcome,
-    LinkInvoiceLinePorts, LinkInvoiceLineRequest, LinkedBy, MarkInvoiceLineToCreateRequest,
-    OfferId, PackDoesNotConvert, PriceCompared, ReadInvoicePorts, SupplierId, add_invoice_to_read,
-    change_invoice, keep_invoice_reading, leave_invoice_line, link_invoice_line,
-    mark_invoice_line_to_create, read_invoice,
+    LabelConfirmed, LabelLink, LeaveInvoiceLineRequest, LeftBy, LineLinkedTo, LineMatched,
+    LineToLink, LinkInvoiceLineOutcome, LinkInvoiceLinePorts, LinkInvoiceLineRequest, LinkedBy,
+    MarkInvoiceLineToCreateRequest, OfferId, PackDoesNotConvert, PriceCompared, ReadInvoicePorts,
+    SameDayPriceBy, SupplierId, add_invoice_to_read, change_invoice, keep_invoice_reading,
+    leave_invoice_line, link_invoice_line, mark_invoice_line_to_create, read_invoice,
 };
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
@@ -91,12 +91,16 @@ struct Given {
 
 impl Given {
     fn the_example_data() -> Self {
+        Self::holding(with_the_invoices_recorded(the_example_data()))
+    }
+
+    /// The stores given, behind the unit.
+    fn holding(stores: InMemoryPurchasing) -> Self {
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(NOW))),
             Arc::new(IdsInOrder::default()),
             example_station(),
         );
-        let stores = with_the_invoices_recorded(the_example_data());
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder)
                 .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
@@ -191,6 +195,18 @@ impl Given {
         line: InvoiceLineId,
         name: &str,
     ) -> Result<Invoice, Refusal<LinkInvoiceLineOutcome>> {
+        self.mark_to_create_in(invoice, line, name, Quantity::of(500, Unit::Gram))
+    }
+
+    /// The line marked to create an ingredient dosed in grams, its first offer in a pack of the
+    /// size given.
+    fn mark_to_create_in(
+        &self,
+        invoice: &Invoice,
+        line: InvoiceLineId,
+        name: &str,
+        pack_size: Quantity,
+    ) -> Result<Invoice, Refusal<LinkInvoiceLineOutcome>> {
         let ports = LinkInvoiceLinePorts { writes: &self.unit };
         let request = MarkInvoiceLineToCreateRequest {
             invoice_id: invoice.id(),
@@ -198,7 +214,7 @@ impl Given {
             name: name.to_string(),
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
-            pack_size: Quantity::of(500, Unit::Gram),
+            pack_size,
             actor: Actor::Person,
         };
         at_once(mark_invoice_line_to_create(ports, request))
@@ -493,7 +509,7 @@ fn ac3_the_mascarpone_marked_to_create_in_a_pot_of_500_g_is_3_40_euros_the_pot_6
 }
 
 #[test]
-fn ac3_a_name_an_article_has_is_refused_article_name_already_used() {
+fn ac3_a_name_an_article_has_is_refused_name_already_used() {
     let given = Given::the_example_data();
     let (invoice, line) = the_mascarpone(&given);
 
@@ -502,10 +518,7 @@ fn ac3_a_name_an_article_has_is_refused_article_name_already_used() {
     let outcome = refused.map_err(|refusal| (refusal.outcome, refusal.outcome.word()));
     assert_eq!(
         outcome.err(),
-        Some((
-            LinkInvoiceLineOutcome::ArticleNameAlreadyUsed,
-            "article_name_already_used"
-        ))
+        Some((LinkInvoiceLineOutcome::NameAlreadyUsed, "name_already_used"))
     );
 }
 
@@ -636,7 +649,7 @@ fn ac5_laiterie_exemple_chosen_matches_the_lines_again_as_in_ac1() {
     };
     let invoice = given.read_as(answer);
     let line = invoice.lines()[3].id();
-    // A link of the person before the supplier is chosen is matched again.
+    // A line the person left before the supplier is chosen stays left.
     given.leave(&invoice, line);
 
     let chosen = given.change(
@@ -648,7 +661,59 @@ fn ac5_laiterie_exemple_chosen_matches_the_lines_again_as_in_ac1() {
     );
 
     assert_eq!(chosen.supplier_id(), Some(laiterie()));
-    assert_eq!(links_of(&chosen), ex_2041_matched());
+    let mut expected = ex_2041_matched();
+    expected[3] = InvoiceLineLink::Left { by: LeftBy::Person };
+    assert_eq!(links_of(&chosen), expected);
+}
+
+#[test]
+fn ac5_another_supplier_keeps_a_line_to_create_and_a_line_left_and_matches_every_other_again() {
+    let given = Given::the_example_data();
+    let (invoice, mascarpone) = the_mascarpone(&given);
+    let (butter, milk, delivery) = (
+        invoice.lines()[0].id(),
+        invoice.lines()[1].id(),
+        invoice.lines()[3].id(),
+    );
+    given
+        .mark_to_create(&invoice, mascarpone, "Mascarpone 40 %")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    given.leave(&invoice, delivery);
+    given
+        .link(
+            &invoice,
+            milk,
+            LineLinkedTo::Offer(offer(offer_id::LAIT_ENTIER)),
+        )
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let chosen = given.change(
+        invoice.id(),
+        InvoiceChange {
+            supplier_id: Some(supplier_id::GROSSISTE.into()),
+            ..InvoiceChange::default()
+        },
+    );
+
+    let link_of = |id: InvoiceLineId| chosen.line(id).map(|line| line.link().clone());
+    // The plaque printed is the pack of another offer of the butter: 1 kg, a tenth of a carton.
+    assert_eq!(
+        link_of(butter),
+        Some(InvoiceLineLink::Offer {
+            offer_id: offer(offer_id::BEURRE_GROSSISTE),
+            by: LinkedBy::ArticleProposed,
+        })
+    );
+    assert_eq!(link_of(milk), Some(InvoiceLineLink::ToLink));
+    assert!(
+        matches!(link_of(mascarpone), Some(InvoiceLineLink::ToCreate(_))),
+        "the mascarpone is still to create: {:?}",
+        link_of(mascarpone)
+    );
+    assert_eq!(
+        link_of(delivery),
+        Some(InvoiceLineLink::Left { by: LeftBy::Person })
+    );
 }
 
 #[test]
@@ -746,4 +811,224 @@ fn nothing_of_the_matching_nor_of_a_link_is_journaled() {
         "no entry is recorded: {:?}",
         given.unit.recorded()
     );
+}
+
+/// An invoice of the supplier given of one line of lemons, 10 kg at 3,40 €, proposing no article.
+fn ten_kilograms_of_lemons(given: &Given, supplier: &str) -> (Invoice, InvoiceLineId) {
+    let lemons = line_read("CITRONS 10KG", ("10", Some("kg")), ("3,40", "34,00"), None);
+    let invoice = given.read_as(answer_of(Some(supplier), vec![lemons]));
+    let line = invoice.lines()[0].id();
+    (invoice, line)
+}
+
+fn priced_of(matched: &LineMatched) -> comptoir_purchasing::LinePriced {
+    match matched {
+        LineMatched::Offer {
+            priced: Ok(priced), ..
+        }
+        | LineMatched::ArticleToGainAnOffer {
+            priced: Ok(priced), ..
+        }
+        | LineMatched::ToCreate {
+            priced: Ok(priced), ..
+        } => priced.clone(),
+        other => panic!("the line is priced: {other:?}"),
+    }
+}
+
+#[test]
+fn a_line_in_kilograms_marked_to_create_in_a_pack_of_5_kg_is_17_00_euros_the_pack() {
+    let given = Given::the_example_data();
+    let (invoice, line) = ten_kilograms_of_lemons(&given, "Primeur exemple");
+
+    let marked = given.mark_to_create_in(
+        &invoice,
+        line,
+        "Citron exemple",
+        Quantity::of(5, Unit::Kilogram),
+    );
+
+    marked.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let priced = priced_of(&given.read(invoice.id()).lines[0].matched);
+    // 3,40 € the kilogram times 5 kg; 10 kg are 2 packs.
+    assert_eq!(priced.price, euros(1700));
+    assert_eq!(priced.packs, Some(Ratio::from(2)));
+    assert_eq!(priced.unit_price, Some(euros(340)));
+}
+
+#[test]
+fn a_line_in_kilograms_linked_to_an_article_in_a_pack_of_5_kg_is_17_00_euros_the_pack() {
+    let given = Given::the_example_data();
+    // Grossiste exemple sells no lemon: the line gains an offer of 5 kg.
+    let (invoice, line) = ten_kilograms_of_lemons(&given, "Grossiste exemple");
+
+    let linked = given.link(
+        &invoice,
+        line,
+        LineLinkedTo::Article {
+            article_id: article_id::CITRON_JAUNE.into(),
+            pack_size: Some(Quantity::of(5, Unit::Kilogram)),
+        },
+    );
+
+    let linked = linked.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let InvoiceLineLink::Article { pack, .. } = linked.lines()[0].link() else {
+        panic!("the lemons gain an offer: {:?}", linked.lines()[0].link());
+    };
+    assert_eq!(
+        (pack.name(), pack.size()),
+        (None, &Quantity::of(5, Unit::Kilogram))
+    );
+    let priced = priced_of(&given.read(invoice.id()).lines[0].matched);
+    assert_eq!(priced.price, euros(1700));
+    assert_eq!(priced.packs, Some(Ratio::from(2)));
+    assert_eq!(priced.unit_price, Some(euros(340)));
+}
+
+#[test]
+fn a_line_in_litres_marked_to_create_in_grams_does_not_convert() {
+    let given = Given::the_example_data();
+    let cream = line_read("CREME 2L", ("2", Some("l")), ("4,10", "8,20"), None);
+    let invoice = given.read_as(answer_of(Some("Laiterie exemple"), vec![cream]));
+
+    let refused = given.mark_to_create_in(
+        &invoice,
+        invoice.lines()[0].id(),
+        "Crème exemple",
+        Quantity::of(1, Unit::Kilogram),
+    );
+
+    assert_eq!(
+        refused.err().map(|refusal| refusal.outcome.word()),
+        Some("pack_does_not_convert")
+    );
+}
+
+#[test]
+fn two_lines_gaining_an_offer_of_one_article_in_one_pack_are_said_on_both_lines() {
+    let given = Given::the_example_data();
+    let milk = line_read(
+        "LAIT ENTIER UHT 1L",
+        ("6", Some("brique")),
+        ("0,95", "5,70"),
+        Some("Lait entier"),
+    );
+    let invoice = given.read_as(answer_of(
+        Some("Grossiste exemple"),
+        vec![milk.clone(), milk],
+    ));
+    let (first, second) = (invoice.lines()[0].id(), invoice.lines()[1].id());
+    for line in [first, second] {
+        let to = LineLinkedTo::Article {
+            article_id: article_id::LAIT_ENTIER.into(),
+            pack_size: None,
+        };
+        given
+            .link(&invoice, line, to)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    }
+
+    let read = given.read(invoice.id());
+
+    assert_eq!(read.lines[0].offer_given_with, [second]);
+    assert_eq!(read.lines[1].offer_given_with, [first]);
+}
+
+#[test]
+fn a_price_already_set_on_the_invoices_day_by_hand_is_named_on_the_line() {
+    let typed = a_purchase_price()
+        .with_id(uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0491).into())
+        .of_offer(offer(offer_id::LAIT_ENTIER))
+        .dated("2026-11-28")
+        .of(euros(110))
+        .build();
+    let given = Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed),
+    );
+
+    let invoice = given.ex_2041();
+
+    let milk = priced_of(&given.read(invoice.id()).lines[1].matched);
+    // Compared with the price before the day, 1,00 € of 17 November 2026.
+    let PriceCompared::Unchanged { before } = &milk.compared else {
+        panic!("the milk is unchanged: {:?}", milk.compared);
+    };
+    assert_eq!(before.date(), &day("2026-11-17"));
+    let same_day = milk.same_day.expect("a price of the same day");
+    assert_eq!(same_day.price.amount(), &euros(110));
+    assert_eq!(same_day.set_by, SameDayPriceBy::Hand);
+}
+
+#[test]
+fn a_recorded_invoice_reads_as_the_rise_it_was_its_price_given_by_itself() {
+    let given = Given::the_example_data();
+    // EX-2026, recorded on 12 November 2026: 20 plaques of butter at 9,40 €, which it gave.
+    let ex_2026: InvoiceId = comptoir_example_data::invoice_id(8).into();
+
+    let read = given.read(ex_2026);
+
+    let butter = priced_of(&read.lines[0].matched);
+    let PriceCompared::Rise { before, relative } = &butter.compared else {
+        panic!("the butter rose: {:?}", butter.compared);
+    };
+    // From 9,10 € of 2 October 2026: 0,30 € over 9,10 € is 3/91.
+    assert_eq!(
+        (before.amount(), before.date()),
+        (&euros(910), &day("2026-10-02"))
+    );
+    assert_eq!(relative, &Some(Ratio::of(3, 91)));
+    let same_day = butter.same_day.expect("its own price of the day");
+    assert_eq!(same_day.set_by, SameDayPriceBy::ThisInvoice);
+}
+
+#[test]
+fn a_price_of_the_day_from_another_invoice_names_it() {
+    let given = Given::the_example_data();
+    // A second invoice of Laiterie exemple dated 12 November 2026, the day of EX-2026.
+    let answer = InvoiceAsRead {
+        date: Some("12/11/2026".to_string()),
+        ..the_answer_for_ex_2041()
+    };
+
+    let invoice = given.read_as(answer);
+
+    let butter = priced_of(&given.read(invoice.id()).lines[0].matched);
+    let same_day = butter.same_day.expect("the price of EX-2026");
+    assert_eq!(
+        same_day.set_by,
+        SameDayPriceBy::AnotherInvoice(comptoir_example_data::invoice_id(8).into())
+    );
+}
+
+#[test]
+fn a_label_whose_offer_is_gone_is_matched_as_if_it_were_not_confirmed() {
+    let unknown = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0399);
+    let stores =
+        with_the_invoices_recorded(the_example_data()).holding_label_confirmed(LabelConfirmed {
+            supplier_id: laiterie(),
+            label: "BEURRE DX 82% PLQ 1KG".to_string(),
+            link: LabelLink::Offer(offer(unknown)),
+        });
+    let given = Given::holding(stores);
+
+    let invoice = given.ex_2041();
+
+    assert_eq!(
+        invoice.lines()[0].link(),
+        &InvoiceLineLink::Offer {
+            offer_id: offer(offer_id::BEURRE_LAITERIE),
+            by: LinkedBy::ArticleProposed,
+        }
+    );
+}
+
+#[test]
+fn a_label_whose_pack_no_longer_converts_is_matched_as_if_it_were_not_confirmed() {
+    let given = Given::the_example_data();
+    // The butter's label confirmed, printed now in litres, which the butter does not convert to.
+    let answer = ex_2041_with(|lines| lines[0].pack_name = Some("l".to_string()));
+
+    let invoice = given.read_as(answer);
+
+    assert_eq!(invoice.lines()[0].link(), &InvoiceLineLink::ToLink);
 }

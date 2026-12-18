@@ -24,7 +24,7 @@ use crate::domain::invoice_line_link::{
     line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
 };
 use crate::domain::invoice_line_price::{
-    line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
+    line_pack_for, line_pack_named, line_packs_in_one, line_packs_in_one_with, pack_of_a_unit,
 };
 use crate::domain::named;
 use crate::domain::offer::OfferId;
@@ -59,9 +59,21 @@ pub trait InvoiceLineMatching {
     ) -> impl Future<Output = Result<Vec<LabelConfirmed>, Self::Error>>;
 }
 
+/// The link of a line the matching keeps: an article the person marked to create, or a line the
+/// person left; another supplier chosen matches every other line again (decisions.md, "The lines
+/// matched by the core").
+fn kept_by_the_person(line: &InvoiceLine) -> Option<InvoiceLineLink> {
+    match line.link() {
+        kept @ (InvoiceLineLink::ToCreate(_) | InvoiceLineLink::Left { by: LeftBy::Person }) => {
+            Some(kept.clone())
+        }
+        _ => None,
+    }
+}
+
 /// The invoice with its supplier, the one it has or else the one of the name proposed, none to
 /// choose, and each of its lines linked as the core proposes (`link_proposed`): every line to
-/// link without a supplier.
+/// link without a supplier, but those the person keeps (`kept_by_the_person`).
 pub(super) async fn matched<S, E>(stores: &mut S, invoice: &Invoice) -> Result<Invoice, E>
 where
     S: InvoiceLineMatching<Error = E> + OfferRepository<Error = E> + ArticleRepository<Error = E>,
@@ -77,12 +89,20 @@ where
         },
     };
     let Some(supplier_id) = supplier_id else {
-        let links = vec![InvoiceLineLink::ToLink; invoice.lines().len()];
+        let links = invoice
+            .lines()
+            .iter()
+            .map(|line| kept_by_the_person(line).unwrap_or(InvoiceLineLink::ToLink))
+            .collect();
         return Ok(invoice.matched(None, links));
     };
     let labels = stores.labels_confirmed_for(supplier_id).await?;
     let mut links = Vec::with_capacity(invoice.lines().len());
     for line in invoice.lines() {
+        if let Some(kept) = kept_by_the_person(line) {
+            links.push(kept);
+            continue;
+        }
         let label = labels
             .iter()
             .find(|confirmed| confirmed.label == line.label())
@@ -164,9 +184,10 @@ pub enum LinkInvoiceLineOutcome {
     InvalidPack(PackDefinitionOutcome),
     /// `invalid_name`: the text is not the name of an article.
     InvalidName,
-    /// `article_name_already_used`: an article has the name, whatever the case of its letters, or
-    /// another line of the invoice creates one of it.
-    ArticleNameAlreadyUsed,
+    /// `name_already_used`: an article has the name, whatever the case of its letters, or another
+    /// line of the invoice creates one of it; the commands say `article_name_already_used`, as they
+    /// say a name used on the creation of an article (CPT-29.14).
+    NameAlreadyUsed,
 }
 
 impl LinkInvoiceLineOutcome {
@@ -185,7 +206,7 @@ impl LinkInvoiceLineOutcome {
             Self::InvalidPack(PackDefinitionOutcome::InvalidPackSize) => "invalid_pack_size",
             Self::InvalidPack(PackDefinitionOutcome::InvalidPackName) => "invalid_pack_name",
             Self::InvalidName => "invalid_name",
-            Self::ArticleNameAlreadyUsed => "article_name_already_used",
+            Self::NameAlreadyUsed => "name_already_used",
         }
     }
 }
@@ -438,6 +459,10 @@ where
             "the unit of the article",
         )));
     }
+    let unit_printed = line.pack_name().and_then(pack_of_a_unit);
+    if let Err(missing) = line_packs_in_one(&article, pack.size(), unit_printed.as_ref()) {
+        return Ok(Err(pack_does_not_convert(missing, "the pack given")));
+    }
     Ok(Ok(InvoiceLineLink::Article { article_id, pack }))
 }
 
@@ -532,7 +557,7 @@ where
                 "the name is already used by the article \"{}\"",
                 existing.name().value()
             );
-            let outcome = LinkInvoiceLineOutcome::ArticleNameAlreadyUsed;
+            let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
             return Ok(Outcome::Undo(Err(refusal(outcome, message))));
         }
         let created_by_another = invoice.lines().iter().find(|other| {
@@ -545,7 +570,7 @@ where
                 "the name is already given to the article the line \"{}\" creates",
                 other.label()
             );
-            let outcome = LinkInvoiceLineOutcome::ArticleNameAlreadyUsed;
+            let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
             return Ok(Outcome::Undo(Err(refusal(outcome, message))));
         }
         let pack = match pack_of_the_line(&line, pack_size.clone()) {
@@ -557,6 +582,11 @@ where
             let comptoir_kernel::QuantityOutcome::MissingConversion { from, to } = refused.outcome;
             let missing = PackDoesNotConvert { from, to };
             let refused = pack_does_not_convert(missing, "the unit of the article");
+            return Ok(Outcome::Undo(Err(refused)));
+        }
+        let unit_printed = line.pack_name().and_then(pack_of_a_unit);
+        if let Err(missing) = line_packs_in_one_with(&[], pack.size(), unit_printed.as_ref()) {
+            let refused = pack_does_not_convert(missing, "the pack given");
             return Ok(Outcome::Undo(Err(refused)));
         }
         let link = InvoiceLineLink::ToCreate(ArticleToCreate {

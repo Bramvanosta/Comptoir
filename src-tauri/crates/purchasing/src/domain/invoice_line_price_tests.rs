@@ -4,11 +4,12 @@
 //! fictional pastry shop; each expected value is computed by hand in its description.
 
 use comptoir_kernel::{Amount, Dimension, Quantity, Ratio, Unit};
-use comptoir_purchasing::testing::{an_article, an_offer};
-use comptoir_purchasing::{
-    Article, Offer, PackDoesNotConvert, PriceInThePack, line_pack_for, line_pack_named,
-    pack_of_a_unit, price_in_the_pack,
-};
+
+use super::{PriceInThePack, line_pack_for, line_pack_named, pack_of_a_unit, price_in_the_pack};
+use crate::domain::article::Article;
+use crate::domain::offer::Offer;
+use crate::domain::offer_price::PackDoesNotConvert;
+use crate::testing::{an_article, an_offer};
 
 fn grams(value: i64) -> Quantity {
     Quantity::of(value, Unit::Gram)
@@ -248,4 +249,78 @@ fn a_price_brought_to_a_pack_is_rounded_to_the_cent_half_away_from_zero() {
             })
         );
     }
+}
+
+#[test]
+fn a_line_in_grams_to_a_plaque_of_1_kg_is_a_thousand_grams_the_plaque() {
+    // 0,0094 € the gram times 1 000 g is 9,40 € the plaque; 2 000 g are 2 plaques.
+    let plaque = offer_in("plaque", kilograms(1));
+    let line_pack = line_pack_for(Some("g"), &plaque, std::slice::from_ref(&plaque));
+
+    let priced = price_in_the_pack(
+        &beurre(),
+        plaque.pack().size(),
+        line_pack.as_ref(),
+        &Amount::of_euros(Ratio::of(94, 10_000)),
+        Some(&Ratio::from(2000)),
+    );
+
+    assert_eq!(line_pack, Some(grams(1)));
+    assert_eq!(
+        priced,
+        Ok(PriceInThePack {
+            price: cents(940),
+            packs: Some(Ratio::from(2)),
+        })
+    );
+}
+
+#[test]
+fn a_line_in_centilitres_to_a_brique_of_1_l_is_a_hundred_centilitres_the_brique() {
+    // 0,01 € the centilitre times 100 cl is 1,00 € the brique; 600 cl are 6 briques.
+    let milk = an_article()
+        .named("Lait entier")
+        .dosed_in(Unit::Millilitre)
+        .build();
+    let brique = offer_in("brique", litres(1));
+    let line_pack = line_pack_for(Some("cl"), &brique, std::slice::from_ref(&brique));
+
+    let priced = price_in_the_pack(
+        &milk,
+        brique.pack().size(),
+        line_pack.as_ref(),
+        &cents(1),
+        Some(&Ratio::from(600)),
+    );
+
+    assert_eq!(line_pack, Some(Quantity::of(10, Unit::Millilitre)));
+    assert_eq!(
+        priced,
+        Ok(PriceInThePack {
+            price: cents(100),
+            packs: Some(Ratio::from(6)),
+        })
+    );
+}
+
+#[test]
+fn u_pc_and_unite_are_no_unit_and_count_in_packs_of_the_offer() {
+    // "U" printed beside the butter's plaque is the plaque itself.
+    let plaque = offer_in("plaque", kilograms(1));
+    for printed in ["U", "u", "pc", "pcs", "unite", "unité"] {
+        assert_eq!(pack_of_a_unit(printed), None, "{printed}");
+        assert_eq!(
+            line_pack_for(Some(printed), &plaque, std::slice::from_ref(&plaque)),
+            None,
+            "{printed}"
+        );
+    }
+    let priced = priced(&beurre(), plaque.pack().size(), None, cents(960), 10);
+    assert_eq!(
+        priced,
+        Ok(PriceInThePack {
+            price: cents(960),
+            packs: Some(Ratio::from(10)),
+        })
+    );
 }

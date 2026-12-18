@@ -139,7 +139,7 @@ pub struct LabelConfirmed {
 /// The article the reading proposed for a line, found among the station's by its name, with every
 /// offer it has, of any supplier.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ArticleFound {
+pub(crate) struct ArticleFound {
     pub article: Article,
     pub offers: Vec<Offer>,
 }
@@ -149,7 +149,7 @@ pub struct ArticleFound {
 /// line's pack converts to that offer's; else, a line below zero left, a discount; else the offer
 /// at that supplier of the article proposed, its preferred one first, whose pack the line's
 /// converts to; else nothing, to link.
-pub fn link_proposed(
+pub(crate) fn link_proposed(
     line: &InvoiceLine,
     supplier_id: SupplierId,
     label: Option<LabelLink>,
@@ -184,13 +184,13 @@ pub fn link_proposed(
 
 /// Whether a line converts to the pack of the offer of the article: its pack is the offer's, or
 /// converts to it with the conversion the article holds.
-pub fn line_converts_to(line: &InvoiceLine, offer: &Offer, found: &ArticleFound) -> bool {
+pub(crate) fn line_converts_to(line: &InvoiceLine, offer: &Offer, found: &ArticleFound) -> bool {
     let line_pack = line_pack_for(line.pack_name(), offer, &found.offers);
     line_packs_in_one(&found.article, offer.pack().size(), line_pack.as_ref()).is_ok()
 }
 
 /// The offers of the article at the supplier, its preferred one first.
-pub fn offers_of_the_supplier(offers: &[Offer], supplier_id: SupplierId) -> Vec<&Offer> {
+pub(crate) fn offers_of_the_supplier(offers: &[Offer], supplier_id: SupplierId) -> Vec<&Offer> {
     let mut of_the_supplier: Vec<&Offer> = offers
         .iter()
         .filter(|offer| offer.supplier_id() == supplier_id)
@@ -201,7 +201,7 @@ pub fn offers_of_the_supplier(offers: &[Offer], supplier_id: SupplierId) -> Vec<
 
 /// The first offer of the article at the supplier, its preferred one first, whose pack the line's
 /// converts to.
-pub fn offer_converting<'offers>(
+pub(crate) fn offer_converting<'offers>(
     line: &InvoiceLine,
     supplier_id: SupplierId,
     article: &Article,
