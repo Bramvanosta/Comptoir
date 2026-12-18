@@ -1928,8 +1928,6 @@ async fn cpt_15_17_a_merge_that_would_leave_a_quantity_unconverted_is_refused_pr
             "field": "mergedArticleId",
             "recipes": [{ "id": omelette, "name": "Omelette exemple" }],
             "recipesShown": "\u{AB}\u{202F}Omelette exemple\u{202F}\u{BB}",
-            "from": ["piece"],
-            "to": "mass",
         },
     });
     assert_eq!(json_of(previewed.expect_err("refused")), refusal);

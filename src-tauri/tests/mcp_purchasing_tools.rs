@@ -1473,7 +1473,7 @@ async fn cpt_15_17_ac5_a_merge_asked_by_the_assistant_whose_quantity_no_longer_c
     let refused_now = called(&client, "merge_articles", merge).await;
     closed(client).await;
 
-    let refusal = json_of(&accepted.expect_err("refused"));
+    let refusal = json_of(accepted.expect_err("refused"));
     assert_eq!(refusal["kind"], "changed_since", "{refusal}");
     assert_eq!(
         refusal["data"]["said"],

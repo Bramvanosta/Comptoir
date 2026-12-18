@@ -553,8 +553,6 @@ fn quantity_does_not_convert(
             field: field.to_string(),
             recipes: named,
             recipes_shown,
-            from: from.iter().copied().map(dimension_key).collect(),
-            to: dimension_key(to),
         },
     }
 }

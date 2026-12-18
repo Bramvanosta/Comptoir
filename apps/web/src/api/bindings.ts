@@ -2392,15 +2392,12 @@ export type PurchasingInTheSidebar = {
  *  The recipes that hold the article merged in a quantity that does not convert to the unit of the
  *  article kept, which a merge is refused for, on the field of the form it is about,
  *  `mergedArticleId`: each once, in the order of their names, by its identifier and its name, their
- *  names joined as French writes a list (`« Flan exemple » et « Omelette exemple »`), the
- *  dimensions of those quantities, each once, and the dimension the article kept is dosed in.
+ *  names joined as French writes a list (`« Flan exemple » et « Omelette exemple »`).
  */
 export type QuantitiesNotConverting = {
 	field: string,
 	recipes: Named[],
 	recipesShown: string,
-	from: string[],
-	to: string,
 };
 
 /**  An exact value in a unit. */

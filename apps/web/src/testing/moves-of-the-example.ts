@@ -328,8 +328,6 @@ export const A_QUANTITY_NOT_CONVERTING: ErrorDto = {
     field: "mergedArticleId",
     recipes: [{ id: RECIPE, name: "Recette exemple" }],
     recipesShown: "« Recette exemple »",
-    from: ["piece"],
-    to: "mass",
   },
 };
 
