@@ -3,6 +3,7 @@
 The places where what is built differs from the mockups of M5 (`docs/design/prune-a/build/screens-m5.mjs`, validated by Bram on 2026-12-04), each decided by Bram, with the ticket that builds it.
 
 - **G-29.6-1. The count beside "Factures".** The mockup `M5-factures` counts every invoice beside "Factures" in the sidebar ("11"); the application counts the invoices to read or to review, none showing when there is none. Decided by Bram on 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5", 12). CPT-29.13, CPT-29.6.
+- **G-29.5-1. The lines left in the rest.** The mockup `M5-depenses` writes the rest of what is bought most "2 articles et la livraison"; the core gives no word of its own for a line left, and the rest names the lines left by their labels as printed, "2 articles et PARTICIPATION LIVRAISON" (Laiterie exemple's November: "Le reste" "PARTICIPATION LIVRAISON" "4,50 €"). The orchestrator's call, 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The real spending per supplier"). CPT-29.5, CPT-29.15, CPT-29.9.
 
 ## Gaps from the tickets
 
