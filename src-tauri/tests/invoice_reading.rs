@@ -377,6 +377,59 @@ fn ac1_the_question_lists_the_names_alone() {
     assert!(question.ends_with("Known articles: Beurre doux | Lait entier"));
 }
 
+#[test]
+fn ac1_the_question_gives_no_figure_nor_pack_of_the_example_set() {
+    let question = question_of_an_invoice(&InvoiceNamesKnown::default());
+    // A date, an amount, a price, a quantity or a rate of any invoice of the set holds a digit:
+    // none is in the question, which describes the forms in words.
+    assert!(
+        !question.chars().any(|c| c.is_ascii_digit()),
+        "no digit in the question: {question}"
+    );
+    let set = example_data();
+    let as_read = &set.invoice_to_read.as_read;
+    let mut figures: Vec<String> = [
+        as_read.date,
+        as_read.amount_excluding_vat,
+        as_read.vat,
+        as_read.amount_including_vat,
+    ]
+    .map(str::to_string)
+    .to_vec();
+    for line in &as_read.lines {
+        figures.extend(
+            [line.quantity, line.unit_price, line.amount, line.vat_rate].map(str::to_string),
+        );
+    }
+    for invoice in &set.invoices {
+        figures.push(shown_amount_value(&invoice.amount_excluding_vat));
+        figures.push(shown_amount_value(&invoice.amount_including_vat));
+        for vat in &invoice.vat {
+            figures.push(shown_amount_value(&vat.amount));
+        }
+        for line in &invoice.lines {
+            figures.push(shown_amount_value(&line.unit_price));
+            figures.push(shown_amount_value(&line.amount));
+        }
+    }
+    figures.extend(
+        set.purchase_prices
+            .iter()
+            .map(|price| shown_amount_value(&price.amount)),
+    );
+    let packs = set
+        .offers
+        .iter()
+        .map(|offer| offer.pack_name)
+        .chain(as_read.lines.iter().filter_map(|line| line.pack_name));
+    for figure in figures.iter().map(String::as_str).chain(packs) {
+        assert!(
+            !question.contains(&format!("\"{figure}\"")),
+            "{figure} of the example set given as an example"
+        );
+    }
+}
+
 #[tokio::test]
 async fn ac1_an_answer_that_does_not_fit_the_schema_is_a_failure_never_half_an_invoice() {
     let given = Given::the_example_data();
