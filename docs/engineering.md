@@ -66,7 +66,10 @@ the journeys' shell `comptoir-journeys` (`src/journeys/`, never shipped). How an
 is under "Since CPT-18.3".
 
 The change journal and the write unit (CPT-09.1, CPT-19.6). Every write of an object a person
-edits goes with its entry of the change journal in one unit: both are kept, or neither. A use case
+edits goes with its entry of the change journal in one unit: both are kept, or neither. The one write
+kept without an entry is an invoice before its recording (CPT-29.1, decisions.md, "The choices of the
+tickets of M5", 2): its work marks it with `Entries::keep_outside_the_journal`, and any other work
+that writes without an entry fails `WriteFailure::Unrecorded`. A use case
 reads and writes inside its unit through the unit's stores alone, never through a port beside it,
 and records each change with `Entries::record`; the actor comes from the composition of the shell,
 never from the use case. On SQLite (`SqliteWriteUnit` of `comptoir-sqlite`) a unit begins with

@@ -227,11 +227,16 @@ impl<S: Clone + PartialEq + Send> WriteUnit for InMemoryWriteUnit<S> {
         let outcome = work(&mut stores, &mut entries)
             .await
             .map_err(WriteFailure::Failed)?;
+        let outside_the_journal = entries.is_kept_outside_the_journal();
         let entries = entries.into_entries().map_err(WriteFailure::Refused)?;
         let value = match outcome {
             Outcome::Undo(value) => return Ok(value),
             Outcome::Commit(value) => value,
         };
+        if entries.is_empty() && outside_the_journal {
+            kept.stores = stores;
+            return Ok(value);
+        }
         if entries.is_empty() {
             // A work that changed its stores without recording an entry is undone.
             return if stores == kept.stores {

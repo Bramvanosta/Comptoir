@@ -39,7 +39,8 @@ impl SqliteStores {
 /// entries it recorded are inserted and the transaction committed. On `Outcome::Undo`, on any
 /// failure, and when no entry was recorded, the transaction is rolled back; a work that changed
 /// rows (SQLite's `total_changes()` on the unit's connection, counted before and after it) but
-/// recorded no entry fails with `WriteFailure::Unrecorded`.
+/// recorded no entry fails with `WriteFailure::Unrecorded`, unless it marked its write as kept
+/// outside the journal (`Entries::keep_outside_the_journal`), committed then without an entry.
 pub struct SqliteWriteUnit {
     pool: SqlitePool,
     recorder: ChangeRecorder,
@@ -95,11 +96,16 @@ impl WriteUnit for SqliteWriteUnit {
         };
         let mut entries = self.recorder.entries_on(actor, station);
         let outcome = work(&mut stores, &mut entries).await;
+        let outside_the_journal = entries.is_kept_outside_the_journal();
         let mut transaction = stores.transaction;
         // Whatever ends the unit without a commit, the rollback's own failure is not what the
         // unit returns: a transaction whose rollback fails is rolled back when it is dropped.
         let (value, entries) = match (outcome, entries.into_entries()) {
-            (Ok(Outcome::Commit(value)), Ok(entries)) if !entries.is_empty() => (value, entries),
+            (Ok(Outcome::Commit(value)), Ok(entries))
+                if !entries.is_empty() || outside_the_journal =>
+            {
+                (value, entries)
+            }
             (Ok(Outcome::Commit(value)), Ok(_)) => {
                 let changed = total_changes(&mut transaction).await.map_err(failed)?;
                 let _ = transaction.rollback().await;

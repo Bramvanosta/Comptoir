@@ -364,6 +364,39 @@ pub async fn a_work_that_writes_without_recording_keeps_nothing_and_fails<H: Wri
     assert_nothing_kept(&harness, &notes, &recorded).await;
 }
 
+/// A unit whose work wrote without recording an entry, and keeps its write outside the journal,
+/// keeps it: a write the change journal does not tell by decision, such as an invoice not
+/// recorded (CPT-29.1).
+pub async fn a_work_kept_outside_the_journal_keeps_its_writes_without_an_entry<
+    H: WriteUnitHarness,
+>() {
+    let (harness, _, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let second = example_note("note-2");
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write(&second).await?;
+                entries.keep_outside_the_journal();
+                Ok(Outcome::Commit("kept"))
+            },
+        )
+        .await;
+    assert!(matches!(given, Ok("kept")), "the value is given: {given:?}");
+    assert_eq!(
+        harness.notes().await,
+        [example_note("note-1"), second],
+        "the note is kept"
+    );
+    assert_eq!(
+        harness.recorded().await,
+        recorded,
+        "the entries are those before"
+    );
+}
+
 /// A unit whose work neither wrote nor recorded anything gives its value: nothing changed.
 pub async fn a_work_that_changes_nothing_gives_its_value<H: WriteUnitHarness>() {
     let (harness, notes, recorded) =

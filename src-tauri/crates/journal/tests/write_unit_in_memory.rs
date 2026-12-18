@@ -53,6 +53,7 @@ contract_cases!(
     ac2_an_entry_refused_keeps_neither_the_change_nor_any_entry,
     a_refusal_given_as_a_value_undoes_the_unit_and_is_not_a_failure,
     a_work_that_writes_without_recording_keeps_nothing_and_fails,
+    a_work_kept_outside_the_journal_keeps_its_writes_without_an_entry,
     a_work_that_changes_nothing_gives_its_value,
     a_unit_reads_what_a_unit_before_it_committed,
     the_entries_of_one_unit_share_one_time,
