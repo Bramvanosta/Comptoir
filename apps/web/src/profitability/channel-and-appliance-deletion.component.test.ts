@@ -8,6 +8,7 @@ import type {
 import {
   APPLIANCES,
   answerTheAppliancesScreen,
+  applianceOf,
   CHILLER,
   OVEN,
   sidebarCounting,
@@ -27,6 +28,7 @@ import {
 import {
   answerCommand,
   answerCommandOnceReleased,
+  commandsCalledBy,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -65,6 +67,14 @@ const sidebarEntry = (page: Page, name: string) =>
     .getByRole("navigation", { name: "Navigation" })
     .getByRole("link")
     .filter({ has: page.getByText(name, { exact: true }) });
+
+/** Lets the page run what a key or an event started: a few frames. */
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+}
 
 /** Canaux without Événement, as the core lists it once the channel is deleted. */
 const WITHOUT_EVENEMENT: ShownChannels = {
@@ -332,6 +342,130 @@ test("CPT-16.22: a deletion of a channel the core does not answer is said under 
   await expect(channelChoice(page, "Événement")).toHaveAttribute("aria-checked", "true");
   await expect(banner(page)).toHaveCount(0);
   await checkScreen(page);
+
+  // Another channel chosen takes what was said away.
+  answerTheChoice(page, MARCHE.id);
+  await channelChoice(page, "Marché").click();
+  await expect(channelChoice(page, "Marché")).toHaveAttribute("aria-checked", "true");
+  await expect(mainOf(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("CPT-16.22: deleting the only channel keeps the menu … with its entries greyed and the focus on it; Annuler brings the channel back with the focus there, and the banner closed leaves it there too", async ({
+  page,
+}) => {
+  const only: ShownChannels = { channels: [EVENEMENT], countShown: "1 canal de vente" };
+  const none: ShownChannels = { channels: [], countShown: "Aucun canal de vente" };
+  answerTheChannelsScreen(page, {
+    channels: only,
+    preferences: { countedParts: COUNTING_EVERY_PART, channelId: EVENEMENT.id },
+    sold: NOTHING_SOLD,
+  });
+  await openScreen(page, { screen: Screen.Channel, state: "only-one" });
+  answerCommand(page, { command: "deleteChannel", arguments: [EVENEMENT.id], answer: null });
+  answerCommand(page, { command: "listChannels", arguments: [], answer: none });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: sidebarCountingChannels("0"),
+  });
+
+  await channelMenu(page, "Événement").click();
+  await entry(page, "Supprimer le canal…").click();
+
+  await expect(banner(page)).toContainText("Canal Événement supprimé");
+  await expect(channelChoices(page)).toHaveCount(0);
+  const menu = toolbarOf(page).getByRole("button", { name: "Autres actions", exact: true });
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await expect(entry(page, "Renommer le canal…")).toHaveAttribute("aria-disabled", "true");
+  await expect(entry(page, "Supprimer le canal…")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await checkScreen(page);
+
+  answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "channel", id: EVENEMENT.id }],
+    answer: null,
+  });
+  answerCommand(page, { command: "listChannels", arguments: [], answer: only });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: sidebarCountingChannels("1"),
+  });
+  answerTheChoice(page, EVENEMENT.id);
+  await banner(page).getByRole("button", { name: "Annuler", exact: true }).click();
+
+  await expect(channelChoices(page)).toHaveText(["Événement"]);
+  await expect(channelMenu(page, "Événement")).toBeFocused();
+
+  answerCommand(page, { command: "listChannels", arguments: [], answer: none });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: sidebarCountingChannels("0"),
+  });
+  await channelMenu(page, "Événement").click();
+  await entry(page, "Supprimer le canal…").click();
+  await expect(banner(page)).toContainText("Canal Événement supprimé");
+  await banner(page).getByRole("button", { name: "Fermer" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(banner(page)).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
+test("CPT-16.22: a channel chosen while its deletion is under way stays chosen once the core deleted the other", async ({
+  page,
+}) => {
+  await openTheChannels(page, "chosen-meanwhile", EVENEMENT.id);
+  const held = answerCommandOnceReleased(page, {
+    command: "deleteChannel",
+    arguments: [EVENEMENT.id],
+    answer: null,
+  });
+  answerCommand(page, { command: "listChannels", arguments: [], answer: WITHOUT_EVENEMENT });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: sidebarCountingChannels("3"),
+  });
+  const toMarche = answerTheChoice(page, MARCHE.id);
+  answerTheChoice(page, SALON_DE_THE.id);
+  answerCommand(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [SALON_DE_THE.id, COUNTING_EVERY_PART],
+    answer: NOTHING_SOLD,
+  });
+
+  await channelMenu(page, "Événement").click();
+  await entry(page, "Supprimer le canal…").click();
+  await expect.poll(() => held.received.length).toBe(1);
+  await channelChoice(page, "Salon de thé").click();
+  await expect(channelChoice(page, "Salon de thé")).toHaveAttribute("aria-checked", "true");
+  held.release();
+  await held.handedBack();
+
+  await expect(banner(page)).toContainText("Canal Événement supprimé");
+  await expect(channelChoices(page)).toHaveText(["Salon de thé", "Commande", "Marché"]);
+  await expect(channelChoice(page, "Salon de thé")).toHaveAttribute("aria-checked", "true");
+  expect(toMarche).toHaveLength(0);
+});
+
+test("CPT-16.22: ⌘⌫ on Canaux deletes nothing while the focus is in a field, whose line it deletes", async ({
+  page,
+}) => {
+  await openTheChannels(page, "in-a-field", EVENEMENT.id);
+  answerCommand(page, { command: "deleteChannel", arguments: [EVENEMENT.id], answer: null });
+
+  await mainOf(page).getByRole("textbox", { name: "Nom" }).focus();
+  await chooseInTheMenu(page, "delete");
+  await nextFrames(page);
+
+  expect(commandsCalledBy(page)).not.toContain("delete_channel");
+  await expect(channelChoice(page, "Événement")).toHaveAttribute("aria-checked", "true");
+  await expect(banner(page)).toHaveCount(0);
 });
 
 test("CPT-16.22 AC5: Renommer le canal… gives the focus to the field Nom of the channel shown", async ({
@@ -463,6 +597,9 @@ test("CPT-16.22: ⌘⌫ deletes the appliance whose … has the focus, once whil
 
   await mainOf(page).getByRole("textbox", { name: "Nouvel appareil" }).focus();
   await chooseInTheMenu(page, "delete");
+  await nextFrames(page);
+  expect(held.received).toHaveLength(0);
+  expect(commandsCalledBy(page)).not.toContain("delete_appliance");
   await applianceMenu(page, CHILLER.name).focus();
   await chooseInTheMenu(page, "delete");
   await expect.poll(() => held.received.length).toBe(1);
@@ -491,4 +628,18 @@ test("CPT-16.22: a deletion of an appliance the core does not answer is said und
   );
   await expect(rowNames(page)).toHaveText(APPLIANCES.map(({ appliance }) => appliance.name));
   await checkScreen(page);
+
+  // Another write done reads the screen again, which takes what was said away.
+  const laminoir = applianceOf("00000000-0000-4000-8000-0000000016c1", "Laminoir", "0,75", "40");
+  answerCommand(page, {
+    command: "createAppliance",
+    arguments: [{ name: "Laminoir", power: "0,75", utilisation: "40 %" }],
+    answer: laminoir,
+  });
+  const form = mainOf(page).getByRole("form", { name: "Nouvel appareil" });
+  await form.getByRole("textbox", { name: "Nouvel appareil" }).fill("Laminoir");
+  await form.getByRole("textbox", { name: "Puissance" }).fill("0,75");
+  await form.getByRole("textbox", { name: "Utilisation" }).fill("40 %");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(mainOf(page).getByRole("alert")).toHaveCount(0);
 });
