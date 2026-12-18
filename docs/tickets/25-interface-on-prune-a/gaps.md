@@ -1248,7 +1248,7 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 ### G-16.14-3
 - Ticket: CPT-16.14
 - Gap: The requests are the journey's two, the deletion of "Pâte sucrée (copie)" ("1,2 kg par fournée, sur aucun canal.") then "Tarte amandine exemple" ("6 composants dont 2 nouveaux articles, 4 étapes."), both "Demandé à 12:00.", with "À valider 2" and the pill 2; `Activite-demandes` draws three, with "Tarte fine aux pommes" sold on 2 channels, the six prices of Grossiste exemple and "Tarte amandine" with 7 components.
-- Followed: The ticket's AC3 and the core's order, the latest asked first, as G-16.4-1 and G-16.4-2 follow; the clock of the connector starts at noon of the set's today.
+- Followed: The ticket's AC3 and the core's order, the earliest asked first since CPT-16.21 (G-16.4-1, closed), as G-16.4-2 follows for the example data; the clock of the connector starts at noon of the set's today.
 - Mockup: ../16-activity/assets/16.14/mockup-activity-requests-light-1280.png
 - Built: ../16-activity/evidence/16.14/activity-requests-journey-light-1280.png
 

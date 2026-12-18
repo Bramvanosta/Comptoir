@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { sep } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 import { createInterface } from "node:readline";
 
@@ -10,6 +10,14 @@ export const ASSISTANT_NAME = "Assistant exemple";
 // The variables a development build of `comptoir-mcp` reads (docs/mcp-tools.md, "What it opens").
 const DATA_FOLDER_VARIABLE = "COMPTOIR_DATA_FOLDER";
 const DAY_VARIABLE = "COMPTOIR_MCP_DAY";
+/** The start of the name of every variable of Comptoir. */
+const COMPTOIR_VARIABLES = "COMPTOIR_";
+
+/** Where cargo writes the development build of the server, at the end of its path. */
+const DEVELOPMENT_BUILD = join("target", "debug", "comptoir-mcp");
+
+/** How long the server may take to stop once its session ends, before it is killed. */
+const STOPPING_TIME = 5_000;
 
 /** The version of MCP the journeys speak, one the connector answers (src-tauri/tests/mcp_server.rs). */
 const PROTOCOL_VERSION = "2025-11-25";
@@ -66,19 +74,25 @@ export type Connector = {
  * exemple": JSON-RPC written on its standard input and read on its standard output, a message a
  * line, without a client library. Its home and the folder of the applications' data are the data
  * folder too, so that nothing it opens can be the data of the machine. A build that is not a
- * development one is refused: a release ignores `COMPTOIR_DATA_FOLDER`.
+ * development one is refused: a release ignores `COMPTOIR_DATA_FOLDER`. A server that does not
+ * open its session is killed; a line it writes that is no JSON, or a standard input that fails,
+ * fails every call under way and after.
  */
 export async function connectTheAssistant(
   binary: string,
   dataFolder: string,
   day: string,
 ): Promise<Connector> {
-  if (!binary.includes(`${sep}debug${sep}`)) {
+  if (!binary.endsWith(DEVELOPMENT_BUILD)) {
     throw new Error(`The journeys drive a development build of comptoir-mcp alone, not ${binary}.`);
   }
+  // No variable of Comptoir the run inherits reaches the server: only those named here.
+  const inherited = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith(COMPTOIR_VARIABLES)),
+  );
   const server = spawn(binary, [], {
     env: {
-      ...process.env,
+      ...inherited,
       [DATA_FOLDER_VARIABLE]: dataFolder,
       [DAY_VARIABLE]: day,
       HOME: dataFolder,
@@ -86,17 +100,49 @@ export async function connectTheAssistant(
     },
     stdio: ["pipe", "pipe", "pipe"],
   });
-  const ended = once(server, "close");
+  // The code the server stopped with, null when a signal ended it or it never started: on its
+  // exit, whatever still holds its pipes.
+  const ended: Promise<number | null> = once(server, "exit").then(
+    ([exitCode]: unknown[]) => (typeof exitCode === "number" ? exitCode : null),
+    () => null,
+  );
+  // Once its output is read to its end too, so that an answer it wrote before it stopped is read.
+  const closed = once(server, "close").then(
+    () => undefined,
+    () => undefined,
+  );
   let said = "";
   server.stderr.on("data", (written: unknown) => {
     said += String(written);
   });
-  const waiting = new Map<number, (message: Json) => void>();
+  type Waiting = {
+    readonly answered: (message: Json) => void;
+    readonly failed: (e: Error) => void;
+  };
+  const waiting = new Map<number, Waiting>();
+  // What broke the session: it fails every request under way and every request after.
+  let broken: Error | undefined;
+  function breakTheSession(error: Error): void {
+    broken ??= error;
+    for (const { failed } of waiting.values()) {
+      failed(error);
+    }
+    waiting.clear();
+  }
+  server.stdin.on("error", (error) => {
+    breakTheSession(new Error(`comptoir-mcp's standard input failed: ${error.message}\n${said}`));
+  });
   createInterface({ input: server.stdout }).on("line", (line) => {
-    const message: unknown = JSON.parse(line);
+    let message: unknown;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      breakTheSession(new Error(`comptoir-mcp wrote a line that is no JSON: ${line}`));
+      return;
+    }
     // A notification of the server has no identifier and answers nothing the journeys asked.
     if (isJson(message) && typeof message.id === "number") {
-      waiting.get(message.id)?.(message);
+      waiting.get(message.id)?.answered(message);
       waiting.delete(message.id);
     }
   });
@@ -108,11 +154,14 @@ export async function connectTheAssistant(
 
   /** The result of a request, or a failure with what the server said, if it stopped. */
   async function request(method: string, params: Json): Promise<Json> {
+    if (broken !== undefined) {
+      throw broken;
+    }
     lastId += 1;
     const id = lastId;
-    const answer = new Promise<Json>((resolve) => waiting.set(id, resolve));
+    const answer = new Promise<Json>((answered, failed) => waiting.set(id, { answered, failed }));
     send({ id, method, params });
-    const message = await Promise.race([answer, ended.then(() => undefined)]);
+    const message = await Promise.race([answer, closed]);
     if (message === undefined) {
       throw new Error(`comptoir-mcp stopped before it answered ${method}.\n${said}`);
     }
@@ -122,12 +171,40 @@ export async function connectTheAssistant(
     return message.result;
   }
 
-  await request("initialize", {
-    protocolVersion: PROTOCOL_VERSION,
-    capabilities: {},
-    clientInfo: { name: ASSISTANT_NAME, version: "1.0.0" },
-  });
-  send({ method: "notifications/initialized" });
+  /**
+   * Ends the session by closing the standard input, as a client does; a server still running
+   * after `STOPPING_TIME` is killed. Fails unless it stopped by itself with status 0.
+   */
+  async function close(): Promise<void> {
+    server.stdin.end();
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), STOPPING_TIME);
+    });
+    const exitCode = await Promise.race([ended, late]);
+    clearTimeout(timer);
+    if (exitCode === "late") {
+      server.kill("SIGKILL");
+      await ended;
+      throw new Error(`comptoir-mcp did not stop within ${STOPPING_TIME} ms: killed.\n${said}`);
+    }
+    if (exitCode !== 0) {
+      throw new Error(`comptoir-mcp stopped with ${String(exitCode)}.\n${said}`);
+    }
+  }
+
+  try {
+    await request("initialize", {
+      protocolVersion: PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: ASSISTANT_NAME, version: "1.0.0" },
+    });
+    send({ method: "notifications/initialized" });
+  } catch (error) {
+    server.kill("SIGKILL");
+    await ended;
+    throw error;
+  }
 
   async function call(tool: string, args: Json = {}): Promise<Json> {
     const result = await request("tools/call", { name: tool, arguments: args });
@@ -158,16 +235,5 @@ export async function connectTheAssistant(
     return textOf(found, "id");
   }
 
-  return {
-    call,
-    listed,
-    idOf,
-    close: async () => {
-      server.stdin.end();
-      const [exitCode] = await ended;
-      if (exitCode !== 0) {
-        throw new Error(`comptoir-mcp stopped with ${String(exitCode)}.\n${said}`);
-      }
-    },
-  };
+  return { call, listed, idOf, close };
 }

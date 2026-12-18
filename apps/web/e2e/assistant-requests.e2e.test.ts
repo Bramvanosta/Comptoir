@@ -67,6 +67,8 @@ test("CPT-16.14 AC3 and AC4: Pâte sucrée duplicated from its page, the deletio
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(BASE);
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "before-copy-journey" });
   await page.getByRole("button", { name: "Autres actions" }).click();
+  await expect(page.getByRole("menu", { name: "Autres actions" })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "menu-journey" });
   await page.getByRole("menuitem", { name: "Dupliquer" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(COPY);
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "copy-journey" });
@@ -84,6 +86,8 @@ test("CPT-16.14 AC3 and AC4: Pâte sucrée duplicated from its page, the deletio
 
   await rowSaying(page, COPY).getByRole("button", { name: "Refuser" }).click();
   await expect(rowSaying(page, COPY)).toHaveCount(0);
+  await expect(toValidate(page).getByRole("listitem")).toHaveCount(1);
+  await checkAndKeepScreen(page, { screen: "activity", state: "request-refused-journey" });
   await rowSaying(page, TART).getByRole("button", { name: "Valider" }).click();
   await expect(toValidate(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "À valider" })).toHaveCount(0);
@@ -108,8 +112,10 @@ test("CPT-16.14 AC3 and AC4: Pâte sucrée duplicated from its page, the deletio
   // AC4: the screenshots written, at the width of the window.
   for (const file of [
     "recipe-editing-before-copy-journey",
+    "recipe-editing-menu-journey",
     "recipe-editing-copy-journey",
     "activity-requests-journey",
+    "activity-request-refused-journey",
     "activity-requests-answered-journey",
     "recipes-list-requests-answered-journey",
     "recipe-editing-tart-accepted-journey",
