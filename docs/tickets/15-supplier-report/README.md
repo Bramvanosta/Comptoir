@@ -17,5 +17,6 @@ The order inside the epic:
 5. The screens: the report under Achats, CPT-15.3; one supplier, CPT-15.12; the comparison of offers, CPT-15.1; what a price's last change did, in the inspector of an article, CPT-15.2; moving an offer and merging two articles from Articles, CPT-15.13.
 6. The tools of the assistant to move an offer and merge two articles, CPT-15.14, once the requests to validate exist (CPT-16.2, CPT-16.10, CPT-16.11, CPT-16.17).
 7. The journeys, CPT-15.15.
+8. A merge refused when a quantity of a component would not convert to the kept article, CPT-15.17, written on 2026-12-18 from Bram's answer to the question of CPT-15.16.
 
 The titled tickets were split by layer, as M2 was: CPT-15.1 and CPT-15.2 kept their screens, their computation going to CPT-15.7 and CPT-15.9; CPT-15.3 kept the screen of the report, its reads going to CPT-15.6 and CPT-15.8, and one supplier to CPT-15.12; CPT-15.4 kept the move of an offer, the merge going to CPT-15.16, their storage, commands, screens and tools to CPT-15.10, CPT-15.11, CPT-15.13 and CPT-15.14. The curve of the price of an article's preferred offer, which CPT-15.2 was to bring, was built at the acceptance of 0.1.0-rc.5 ([`../../decisions.md`](../../decisions.md), "The price history in the inspector of an article"); CPT-15.2 brings what the last change did. No ticket was canceled.
