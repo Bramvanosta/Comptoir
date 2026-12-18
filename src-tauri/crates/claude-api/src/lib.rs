@@ -1,8 +1,9 @@
 //! A small client of Anthropic's Claude API over HTTP: whether the API accepts a key
-//! (`GET /v1/models`, which reads nothing and costs nothing), and one message about an image,
-//! answered in a JSON schema (structured outputs), with what it took in and gave out as Anthropic
-//! bills it (`usage`), and its cost at the price of a model. A failure says what the person can do
-//! about it, never the API's own message.
+//! (`GET /v1/models`, which reads nothing and costs nothing), and one message about an image or a
+//! PDF, answered in a JSON schema (structured outputs), with what it took in and gave out as
+//! Anthropic bills it (`usage`), and its cost at the price of a model. A PDF past the limits of
+//! Anthropic's page on PDF support is refused before anything is sent. A failure says what the
+//! person can do about it, never the API's own message.
 
 use std::time::Duration;
 
@@ -33,7 +34,24 @@ pub enum Failure {
     Declined,
     /// The answer was cut at its most tokens (`stop_reason` `max_tokens`): never half an answer.
     Cut,
+    /// What was asked is past the limits of the API, a PDF of too many pages, encrypted, or one
+    /// that cannot be read as a PDF, or a request of too many bytes: refused before anything is
+    /// sent.
+    OutOfLimits,
 }
+
+/// The most pages of the PDFs of one request when the model's context window is of a million
+/// tokens, and when it is smaller: "Maximum pages per request", "600 (100 when the request's
+/// context window is under 1M tokens)", in the table "Check PDF requirements" of Anthropic's page
+/// PDF support (https://platform.claude.com/docs/en/build-with-claude/pdf-support), read on
+/// 2026-12-18.
+pub const MOST_PDF_PAGES: usize = 600;
+pub const MOST_PDF_PAGES_UNDER_A_MILLION_TOKENS: usize = 100;
+
+/// The most bytes of a request, its PDF or image in base 64 included: "Maximum request size",
+/// "128 MB on the first-party Claude API", in the same table, read on 2026-12-18; counted here in
+/// millions of bytes, the smaller reading of a megabyte.
+pub const MOST_REQUEST_BYTES: usize = 128_000_000;
 
 /// One question about an image: the answer held to a JSON schema (structured outputs).
 #[derive(Debug, Clone, Copy)]
@@ -48,6 +66,40 @@ pub struct ImageQuestion<'a> {
     pub schema: &'a serde_json::Value,
     /// The most tokens of the answer, its thinking included.
     pub max_tokens: u32,
+}
+
+/// One question about a PDF, sent as a `document` block: the answer held to a JSON schema
+/// (structured outputs).
+#[derive(Debug, Clone, Copy)]
+pub struct DocumentQuestion<'a> {
+    /// The model, by its identifier.
+    pub model: &'a str,
+    /// The PDF, byte for byte.
+    pub pdf: &'a [u8],
+    /// The most pages the model takes: `MOST_PDF_PAGES` for a context window of a million tokens,
+    /// `MOST_PDF_PAGES_UNDER_A_MILLION_TOKENS` otherwise.
+    pub most_pages: usize,
+    /// What the model is asked about the PDF.
+    pub question: &'a str,
+    /// The JSON schema of the answer, every object closed (`additionalProperties: false`).
+    pub schema: &'a serde_json::Value,
+    /// The most tokens of the answer, its thinking included.
+    pub max_tokens: u32,
+}
+
+/// The pages of a PDF, when it is one Anthropic takes: a PDF read whole, neither encrypted nor
+/// asking a password (the format "Standard PDF (no passwords/encryption)" of Anthropic's page),
+/// of `most_pages` at most. `OutOfLimits` otherwise.
+pub fn pages_of_a_pdf(pdf: &[u8], most_pages: usize) -> Result<usize, Failure> {
+    let document = lopdf::Document::load_mem(pdf).map_err(|_| Failure::OutOfLimits)?;
+    if document.was_encrypted() || document.is_encrypted() {
+        return Err(Failure::OutOfLimits);
+    }
+    let pages = document.page_iter().take(most_pages + 1).count();
+    if pages == 0 || pages > most_pages {
+        return Err(Failure::OutOfLimits);
+    }
+    Ok(pages)
 }
 
 /// What a message took in and gave out, as its `usage` says: the tokens Anthropic bills. The image
@@ -134,37 +186,86 @@ impl Client {
     /// Asks the model about an image: its answer, the JSON the schema holds it to, or why there
     /// is none, and what the message took.
     pub async fn ask_about_an_image(&self, key: &str, question: &ImageQuestion<'_>) -> Answered {
-        let unanswered = |failure| Answered {
-            usage: None,
-            answer: Err(failure),
-        };
+        let image = serde_json::json!({
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": "image/jpeg",
+                "data": BASE64.encode(question.jpeg),
+            },
+        });
+        self.ask(
+            key,
+            Asked {
+                model: question.model,
+                about: image,
+                question: question.question,
+                schema: question.schema,
+                max_tokens: question.max_tokens,
+            },
+        )
+        .await
+    }
+
+    /// Asks the model about a PDF, sent as a `document` block before the question, as Anthropic's
+    /// page on PDF support advises ("Place PDFs before text in your requests"): its answer, or why
+    /// there is none, and what the message took. A PDF past the limits of that page is refused
+    /// `OutOfLimits` before anything is sent.
+    pub async fn ask_about_a_pdf(&self, key: &str, question: &DocumentQuestion<'_>) -> Answered {
+        if let Err(failure) = pages_of_a_pdf(question.pdf, question.most_pages) {
+            return unanswered(failure);
+        }
+        let document = serde_json::json!({
+            "type": "document",
+            "source": {
+                "type": "base64",
+                "media_type": "application/pdf",
+                "data": BASE64.encode(question.pdf),
+            },
+        });
+        self.ask(
+            key,
+            Asked {
+                model: question.model,
+                about: document,
+                question: question.question,
+                schema: question.schema,
+                max_tokens: question.max_tokens,
+            },
+        )
+        .await
+    }
+
+    /// Sends one message about a block, the image or the document, followed by the question, its
+    /// answer held to the schema. A request past `MOST_REQUEST_BYTES` is refused before it is sent.
+    async fn ask(&self, key: &str, asked: Asked<'_>) -> Answered {
         let body = serde_json::json!({
-            "model": question.model,
-            "max_tokens": question.max_tokens,
+            "model": asked.model,
+            "max_tokens": asked.max_tokens,
             "messages": [{
                 "role": "user",
                 "content": [
-                    {
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": "image/jpeg",
-                            "data": BASE64.encode(question.jpeg),
-                        },
-                    },
-                    { "type": "text", "text": question.question },
+                    asked.about,
+                    { "type": "text", "text": asked.question },
                 ],
             }],
             "output_config": {
-                "format": { "type": "json_schema", "schema": question.schema },
+                "format": { "type": "json_schema", "schema": asked.schema },
             },
         });
+        let Ok(body) = serde_json::to_vec(&body) else {
+            return unanswered(Failure::Unexpected);
+        };
+        if body.len() > MOST_REQUEST_BYTES {
+            return unanswered(Failure::OutOfLimits);
+        }
         let Ok(response) = self
             .http
             .post(format!("{}/v1/messages", self.base))
             .header("x-api-key", key)
             .header("anthropic-version", API_VERSION)
-            .json(&body)
+            .header("content-type", "application/json")
+            .body(body)
             .send()
             .await
         else {
@@ -181,6 +282,24 @@ impl Client {
             usage: usage_of(&text),
             answer: answer_of(&text),
         }
+    }
+}
+
+/// What one message asks: the model, the block it is about, the question and the schema of the
+/// answer.
+struct Asked<'a> {
+    model: &'a str,
+    about: serde_json::Value,
+    question: &'a str,
+    schema: &'a serde_json::Value,
+    max_tokens: u32,
+}
+
+/// No answer, and nothing taken: the API answered no message.
+fn unanswered(failure: Failure) -> Answered {
+    Answered {
+        usage: None,
+        answer: Err(failure),
     }
 }
 

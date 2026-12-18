@@ -333,7 +333,7 @@ fn failure_of(failure: Failure) -> ReadingFailure {
         Failure::NoCredit => ReadingFailure::NoCredit,
         Failure::Busy => ReadingFailure::ProviderBusy,
         Failure::Unreachable => ReadingFailure::ProviderUnreachable,
-        Failure::Unexpected | Failure::Declined | Failure::Cut => {
+        Failure::Unexpected | Failure::Declined | Failure::Cut | Failure::OutOfLimits => {
             eprintln!("comptoir: the reading of a sheet failed: {failure:?}");
             ReadingFailure::PhotoUnreadable
         }

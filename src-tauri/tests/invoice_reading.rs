@@ -1,0 +1,587 @@
+//! The reading of the file of an invoice on Anthropic's API (CPT-29.2 AC1, AC3 and AC4), through
+//! the use case on the stores of Purchasing in memory holding the example data, the API played by
+//! a local server: the key of the store, the request sent with the PDF of EX-2041 as a document,
+//! the names of the station and no amount of it, the answer read into an invoice to review, a
+//! photo made ready and sent as an image, a PDF past the limits refused before anything is sent,
+//! and each failure, each message the API answered kept as a reading by AI of the invoice with its
+//! cost. A fictional key, the fictional files of the example data and of the tests.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod costs_support;
+
+use std::sync::Arc;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use comptoir_assistant::AiReading;
+use comptoir_assistant::testing::contract::instant;
+use comptoir_assistant::testing::{InMemoryKeyStore, InMemoryReadingLedger};
+use comptoir_example_data::{ExampleInvoiceAsRead, example_data, invoice_files};
+use comptoir_journal::Actor;
+use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, TheseIds};
+use comptoir_kernel::shown_amount_value;
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::assistant::{
+    ClaudeInvoiceReading, READING_MODEL, ReadingsKept, question_of_an_invoice, schema_of_an_invoice,
+};
+use comptoir_purchasing::testing::InMemoryPurchasing;
+use comptoir_purchasing::{
+    AddInvoicePorts, AddInvoiceRequest, Invoice, InvoiceId, InvoiceListing, InvoiceNamesKnown,
+    InvoiceReadingFailure, InvoiceState, ReadInvoiceFilePorts, ReadInvoiceFileRequest, ReadingByAi,
+    add_invoice_to_read, read_invoice_through,
+};
+use costs_support::the_example_set;
+use serde_json::json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+use uuid::Uuid;
+
+const KEY: &str = "sk-ant-exemple-0000-fictive-a1b2";
+
+/// The set's today, 30 November 2026, and the moment of the readings.
+const DAY: &str = "2026-11-30";
+const NOW: &str = "2026-11-30T12:00:00Z";
+
+/// The identifier of the reading kept, an example.
+const READING_ID: Uuid = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_0c01);
+
+/// A local server that answers one request with a status and a body, and gives the request back.
+async fn played(status: u16, body: String) -> (String, oneshot::Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let base = format!("http://{}", listener.local_addr().expect("an address"));
+    let (sent, request) = oneshot::channel();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.expect("a connection");
+        let mut read = Vec::new();
+        let mut buffer = [0u8; 65536];
+        loop {
+            let count = socket.read(&mut buffer).await.expect("a read");
+            read.extend_from_slice(&buffer[..count]);
+            let text = String::from_utf8_lossy(&read).to_string();
+            let Some(end) = text.find("\r\n\r\n") else {
+                continue;
+            };
+            let length = text[..end]
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length: "))
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            if count == 0 || read.len() >= end + 4 + length {
+                break;
+            }
+        }
+        let answer = format!(
+            "HTTP/1.1 {status} Played\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        socket
+            .write_all(answer.as_bytes())
+            .await
+            .expect("an answer");
+        let _ = sent.send(String::from_utf8_lossy(&read).to_string());
+    });
+    (base, request)
+}
+
+/// An address where nothing listens.
+async fn nowhere() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let base = format!("http://{}", listener.local_addr().expect("an address"));
+    drop(listener);
+    base
+}
+
+/// A message of the API whose answer is the JSON given, which took 4210 tokens in and 655 out.
+fn message(answer: &serde_json::Value) -> String {
+    json!({
+        "type": "message",
+        "role": "assistant",
+        "content": [{ "type": "text", "text": answer.to_string() }],
+        "stop_reason": "end_turn",
+        "usage": { "input_tokens": 4210, "output_tokens": 655 },
+    })
+    .to_string()
+}
+
+/// What the model answers of EX-2041, as the set writes its reading.
+fn the_answer_for_ex_2041() -> serde_json::Value {
+    let ExampleInvoiceAsRead {
+        supplier_written,
+        supplier_proposed,
+        number,
+        date,
+        amount_excluding_vat,
+        vat,
+        amount_including_vat,
+        lines,
+        ..
+    } = example_data().invoice_to_read.as_read;
+    let lines: Vec<serde_json::Value> = lines
+        .iter()
+        .map(|line| {
+            json!({
+                "label": line.label,
+                "quantity": line.quantity,
+                "pack": line.pack_name.unwrap_or(""),
+                "unitPrice": line.unit_price,
+                "amount": line.amount,
+                "vatRate": line.vat_rate,
+                "article": line.article_proposed.unwrap_or(""),
+            })
+        })
+        .collect();
+    json!({
+        "shows": "invoice",
+        "supplier": { "written": supplier_written, "proposed": supplier_proposed.unwrap_or("") },
+        "number": number,
+        "date": date,
+        "amountExcludingVat": amount_excluding_vat,
+        "vat": vat,
+        "amountIncludingVat": amount_including_vat,
+        "lines": lines,
+    })
+}
+
+/// The bytes of the file of EX-2041, the PDF of the example data.
+fn the_pdf_of_ex_2041() -> Vec<u8> {
+    let name = example_data().invoice_to_read.file_name;
+    invoice_files()
+        .into_iter()
+        .find(|file| file.name == name)
+        .expect("the file of EX-2041")
+        .bytes
+}
+
+/// Where `sips` is not, a preparation that makes any photo the same small JPEG.
+#[cfg(not(target_os = "macos"))]
+mod elsewhere {
+    use comptoir_assistant::{PhotoPreparation, PhotoUnreadable, PreparedPhoto};
+
+    pub struct AsAJpeg;
+
+    pub const PREPARED: &[u8] = b"\xff\xd8\xff exemple prepare";
+
+    impl PhotoPreparation for AsAJpeg {
+        async fn prepare(&self, _bytes: &[u8]) -> Result<PreparedPhoto, PhotoUnreadable> {
+            Ok(PreparedPhoto::of_jpeg(PREPARED.to_vec()))
+        }
+    }
+}
+
+/// The preparation of the application on macOS, `sips`; elsewhere one that makes any photo the
+/// same JPEG.
+#[cfg(target_os = "macos")]
+type Preparation = comptoir_lib::assistant::SipsPreparation;
+#[cfg(not(target_os = "macos"))]
+type Preparation = elsewhere::AsAJpeg;
+
+#[cfg(target_os = "macos")]
+fn preparation() -> Preparation {
+    comptoir_lib::assistant::SipsPreparation
+}
+#[cfg(not(target_os = "macos"))]
+fn preparation() -> Preparation {
+    elsewhere::AsAJpeg
+}
+
+type Reading = ClaudeInvoiceReading<InMemoryKeyStore, Arc<InMemoryReadingLedger>, Preparation>;
+
+/// The stores of Purchasing in memory holding the example data, its suppliers, its articles, its
+/// offers and their prices, the reading on the API at a base, and the readings it keeps.
+struct Given {
+    unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    ids: IdsInOrder,
+    station_time: FixedStationTime,
+    ledger: Arc<InMemoryReadingLedger>,
+}
+
+impl Given {
+    fn the_example_data() -> Self {
+        let station = the_example_set().on(DAY);
+        Self {
+            unit: station
+                .purchasing
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
+            ids: IdsInOrder::default(),
+            station_time: station.station_time,
+            ledger: Arc::default(),
+        }
+    }
+
+    fn reading_on(&self, base: &str, keys: InMemoryKeyStore) -> Reading {
+        ClaudeInvoiceReading::on(
+            base,
+            keys,
+            preparation(),
+            ReadingsKept {
+                ledger: Arc::clone(&self.ledger),
+                clock: Arc::new(FixedClock::at(instant(NOW))),
+                ids: Arc::new(TheseIds::new([READING_ID])),
+            },
+        )
+    }
+
+    async fn added(&self, name: &str, bytes: Vec<u8>) -> Invoice {
+        let ports = AddInvoicePorts {
+            writes: &self.unit,
+            ids: &self.ids,
+        };
+        let request = AddInvoiceRequest {
+            file_name: name.to_string(),
+            bytes,
+            actor: Actor::Person,
+        };
+        add_invoice_to_read(ports, request)
+            .await
+            .unwrap_or_else(|e| panic!("the unit: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+
+    async fn ex_2041_added(&self) -> Invoice {
+        self.added("EX-2041.pdf", the_pdf_of_ex_2041()).await
+    }
+
+    async fn read_through(&self, reading: &Reading, id: InvoiceId) -> Invoice {
+        let ports = ReadInvoiceFilePorts {
+            stored: &self.unit,
+            reading,
+            writes: &self.unit,
+            ids: &self.ids,
+            station_time: &self.station_time,
+        };
+        let request = ReadInvoiceFileRequest {
+            invoice_id: id,
+            actor: Actor::Person,
+        };
+        read_invoice_through(ports, request)
+            .await
+            .unwrap_or_else(|e| panic!("the unit: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+
+    async fn found(&self, id: InvoiceId) -> Invoice {
+        self.unit
+            .find_invoice(id)
+            .await
+            .unwrap_or_else(|e| panic!("the read: {e}"))
+            .expect("the invoice")
+    }
+}
+
+/// The reading kept of the message of the tests: at $4 and $20 per million tokens, 4210 tokens in
+/// and 655 out cost 16 840 and 13 100 millionths of a dollar.
+fn the_reading_kept() -> AiReading {
+    AiReading {
+        id: READING_ID,
+        at: instant(NOW),
+        model: READING_MODEL.to_string(),
+        input_tokens: 4210,
+        output_tokens: 655,
+        cost: 29_940,
+    }
+}
+
+const THE_READING: ReadingByAi = ReadingByAi {
+    id: READING_ID,
+    cost: 29_940,
+};
+
+fn body_of(request: &str) -> serde_json::Value {
+    serde_json::from_str(&request[request.find("\r\n\r\n").expect("a body") + 4..])
+        .expect("a JSON body")
+}
+
+/// Each name of a kind of the set, in no order.
+fn sorted(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut names: Vec<String> = names.into_iter().collect();
+    names.sort_unstable();
+    names
+}
+
+#[tokio::test]
+async fn ac1_the_pdf_of_ex_2041_is_sent_as_a_document_with_the_names_and_the_answer_is_to_review() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added().await;
+    let (base, request) = played(200, message(&the_answer_for_ex_2041())).await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    let read = given.read_through(&reading, added.id()).await;
+
+    assert_eq!(read, given.found(added.id()).await);
+    assert_eq!(read.state(), &InvoiceState::ToReview);
+    assert_eq!(read.supplier_written(), Some("LAITERIE EXEMPLE"));
+    assert_eq!(read.supplier_proposed(), Some("Laiterie exemple"));
+    assert_eq!(read.number(), Some("EX-2041"));
+    assert_eq!(read.lines().len(), 4);
+    assert_eq!(read.readings(), [THE_READING]);
+    assert_eq!(given.ledger.kept(), [the_reading_kept()]);
+
+    let request = request.await.expect("one request");
+    assert!(request.starts_with("POST /v1/messages "), "{request}");
+    assert!(request.contains(&format!("x-api-key: {KEY}\r\n")));
+    let body = body_of(&request);
+    assert_eq!(body["model"], READING_MODEL);
+    assert_eq!(
+        body["output_config"]["format"]["schema"],
+        schema_of_an_invoice()
+    );
+    let content = body["messages"][0]["content"]
+        .as_array()
+        .expect("its content");
+    assert_eq!(content.len(), 2, "the PDF and the question alone");
+    assert_eq!(content[0]["type"], "document");
+    assert_eq!(content[0]["source"]["media_type"], "application/pdf");
+    let sent = BASE64
+        .decode(content[0]["source"]["data"].as_str().expect("its data"))
+        .expect("base 64");
+    assert_eq!(sent, the_pdf_of_ex_2041(), "the PDF byte for byte");
+    let set = example_data();
+    let names = InvoiceNamesKnown {
+        suppliers: set.suppliers.iter().map(|s| s.name.to_string()).collect(),
+        articles: set.articles.iter().map(|a| a.name.to_string()).collect(),
+    };
+    assert_eq!((names.suppliers.len(), names.articles.len()), (6, 17));
+    let question = content[1]["text"].as_str().expect("the question");
+    let listed = |label: &str| {
+        let line = question
+            .lines()
+            .find_map(|line| line.strip_prefix(label))
+            .unwrap_or_else(|| panic!("{label} in the question"));
+        sorted(line.split(" | ").map(str::to_string))
+    };
+    assert_eq!(listed("Known suppliers: "), sorted(names.suppliers.clone()));
+    assert_eq!(listed("Known articles: "), sorted(names.articles.clone()));
+    let mut asked = body.clone();
+    asked["messages"][0]["content"][0]["source"]["data"] = json!("");
+    let asked = asked.to_string();
+    for price in &set.purchase_prices {
+        let amount = shown_amount_value(&price.amount);
+        assert!(
+            !asked.contains(&amount) && !asked.contains(&amount.replace(',', ".")),
+            "no amount of the station: {amount}"
+        );
+    }
+}
+
+#[test]
+fn ac1_the_question_lists_the_names_alone() {
+    let names = InvoiceNamesKnown {
+        suppliers: vec!["Laiterie exemple".to_string()],
+        articles: vec!["Beurre doux".to_string(), "Lait entier".to_string()],
+    };
+
+    let question = question_of_an_invoice(&names);
+
+    assert!(question.contains("Known suppliers: Laiterie exemple\n"));
+    assert!(question.ends_with("Known articles: Beurre doux | Lait entier"));
+}
+
+#[tokio::test]
+async fn ac1_an_answer_that_does_not_fit_the_schema_is_a_failure_never_half_an_invoice() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added().await;
+    let mut answer = the_answer_for_ex_2041();
+    answer["lines"][0] = json!({ "label": "BEURRE" });
+    let (base, _request) = played(200, message(&answer)).await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    let read = given.read_through(&reading, added.id()).await;
+
+    assert_eq!(
+        read.state(),
+        &InvoiceState::ToRead {
+            failure: Some(InvoiceReadingFailure::FileUnreadable)
+        }
+    );
+    assert!(read.lines().is_empty() && read.number().is_none());
+    assert_eq!(read.readings(), [THE_READING], "the message was billed");
+}
+
+#[tokio::test]
+async fn ac3_a_photo_in_heic_is_made_ready_and_sent_as_an_image() {
+    let given = Given::the_example_data();
+    let heic = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/photos/landscape-2000x1200.heic"),
+    )
+    .expect("the fixture");
+    let added = given.added("facture.heic", heic).await;
+    let (base, request) = played(200, message(&the_answer_for_ex_2041())).await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    let read = given.read_through(&reading, added.id()).await;
+
+    assert_eq!(read.state(), &InvoiceState::ToReview);
+    let body = body_of(&request.await.expect("one request"));
+    let image = &body["messages"][0]["content"][0];
+    assert_eq!(image["type"], "image");
+    assert_eq!(image["source"]["media_type"], "image/jpeg");
+    let sent = BASE64
+        .decode(image["source"]["data"].as_str().expect("its data"))
+        .expect("base 64");
+    assert!(sent.starts_with(&[0xFF, 0xD8, 0xFF]), "a JPEG");
+    #[cfg(target_os = "macos")]
+    {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("sent.jpg");
+        std::fs::write(&path, &sent).expect("written");
+        let output = std::process::Command::new("sips")
+            .args(["-g", "pixelWidth", "-g", "pixelHeight"])
+            .arg(&path)
+            .output()
+            .expect("sips runs");
+        let text = String::from_utf8_lossy(&output.stdout).to_string();
+        assert!(text.contains("pixelWidth: 1568"), "{text}");
+        assert!(text.contains("pixelHeight: 940"), "{text}");
+    }
+    #[cfg(not(target_os = "macos"))]
+    assert_eq!(sent, elsewhere::PREPARED);
+}
+
+/// A PDF of 601 blank pages, past the 600 of Anthropic's page on PDF support.
+fn a_pdf_of_601_pages() -> Vec<u8> {
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut offsets = Vec::new();
+    let pages = 601;
+    let kids: Vec<String> = (0..pages).map(|page| format!("{} 0 R", page + 3)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!(
+            "<< /Type /Pages /Kids [{}] /Count {pages} /MediaBox [0 0 595 842] >>",
+            kids.join(" ")
+        ),
+    ];
+    objects.extend((0..pages).map(|_| "<< /Type /Page /Parent 2 0 R >>".to_string()));
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+    }
+    let xref = pdf.len();
+    pdf.push_str(&format!(
+        "xref\n0 {}\n0000000000 65535 f \n",
+        objects.len() + 1
+    ));
+    for offset in offsets {
+        pdf.push_str(&format!("{offset:010} 00000 n \n"));
+    }
+    pdf.push_str(&format!(
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+        objects.len() + 1
+    ));
+    pdf.into_bytes()
+}
+
+#[tokio::test]
+async fn ac3_a_pdf_past_the_limits_of_anthropic_is_file_unreadable_and_nothing_is_sent() {
+    let given = Given::the_example_data();
+    let added = given.added("longue.pdf", a_pdf_of_601_pages()).await;
+    let (base, mut request) = played(200, message(&the_answer_for_ex_2041())).await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    let read = given.read_through(&reading, added.id()).await;
+
+    assert_eq!(
+        read.state(),
+        &InvoiceState::ToRead {
+            failure: Some(InvoiceReadingFailure::FileUnreadable)
+        }
+    );
+    assert!(read.readings().is_empty());
+    assert!(given.ledger.kept().is_empty());
+    assert!(request.try_recv().is_err(), "nothing sent");
+}
+
+#[tokio::test]
+async fn ac4_the_failures_of_the_api_are_said_and_each_message_answered_is_kept_with_its_cost() {
+    for (status, body, failure) in [
+        (
+            401,
+            r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#.to_string(),
+            InvoiceReadingFailure::KeyRefused,
+        ),
+        (
+            400,
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#.to_string(),
+            InvoiceReadingFailure::NoCredit,
+        ),
+        (
+            529,
+            r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#.to_string(),
+            InvoiceReadingFailure::ProviderBusy,
+        ),
+        (
+            200,
+            message(&json!({
+                "shows": "not_an_invoice",
+                "supplier": { "written": "", "proposed": "" },
+                "number": "", "date": "", "amountExcludingVat": "", "vat": "",
+                "amountIncludingVat": "", "lines": [],
+            })),
+            InvoiceReadingFailure::NotAnInvoice,
+        ),
+    ] {
+        let given = Given::the_example_data();
+        let added = given.ex_2041_added().await;
+        let (base, _request) = played(status, body).await;
+        let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+        let read = given.read_through(&reading, added.id()).await;
+
+        assert_eq!(
+            read.state(),
+            &InvoiceState::ToRead {
+                failure: Some(failure)
+            },
+            "{status}"
+        );
+        if failure == InvoiceReadingFailure::NotAnInvoice {
+            assert_eq!(read.readings(), [THE_READING], "a message answered");
+            assert_eq!(given.ledger.kept(), [the_reading_kept()]);
+        } else {
+            assert!(read.readings().is_empty(), "an error is no message: {status}");
+            assert!(given.ledger.kept().is_empty(), "{status}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn ac4_no_connection_is_provider_unreachable_and_keeps_no_reading_however_often_read() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added().await;
+    let base = nowhere().await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    for _ in 0..3 {
+        let read = given.read_through(&reading, added.id()).await;
+
+        assert_eq!(
+            read.state(),
+            &InvoiceState::ToRead {
+                failure: Some(InvoiceReadingFailure::ProviderUnreachable)
+            }
+        );
+        assert!(read.readings().is_empty());
+    }
+    assert!(given.ledger.kept().is_empty(), "the cost is unchanged");
+}
+
+#[tokio::test]
+async fn ac4_no_key_kept_is_key_missing_and_nothing_is_sent() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added().await;
+    let (base, mut request) = played(200, message(&the_answer_for_ex_2041())).await;
+    let reading = given.reading_on(&base, InMemoryKeyStore::default());
+
+    let read = given.read_through(&reading, added.id()).await;
+
+    assert_eq!(
+        read.state(),
+        &InvoiceState::ToRead {
+            failure: Some(InvoiceReadingFailure::KeyMissing)
+        }
+    );
+    assert!(read.readings().is_empty());
+    assert!(given.ledger.kept().is_empty());
+    assert!(request.try_recv().is_err(), "nothing sent");
+}

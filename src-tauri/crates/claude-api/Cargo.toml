@@ -1,10 +1,10 @@
 # A small client of Anthropic's Claude API over HTTP, which names nothing of Comptoir so that
-# another project can take it: the check of a key, and one message whose answer is held to a JSON
-# schema. Anthropic publishes no Rust SDK, so it calls the HTTP API through reqwest. An adapter of
-# I/O (see tests/dependency_rules.rs): only the app crate lists it.
+# another project can take it: the check of a key, and one message about an image or a PDF whose
+# answer is held to a JSON schema. Anthropic publishes no Rust SDK, so it calls the HTTP API
+# through reqwest. An adapter of I/O (see tests/dependency_rules.rs): only the app crate lists it.
 [package]
 name = "claude-api"
-description = "A small client of Anthropic's Claude API: the check of a key, and a message answered in a JSON schema"
+description = "A small client of Anthropic's Claude API: the check of a key, and a message about an image or a PDF answered in a JSON schema"
 version = "0.0.0"
 publish = false
 edition.workspace = true
@@ -15,8 +15,13 @@ license.workspace = true
 # Security.framework on macOS, so nothing is built in C; `json` for the bodies.
 reqwest = { version = "=0.13.5", default-features = false, features = ["native-tls", "json"] }
 serde_json = { workspace = true }
-# The image of a message, sent in base 64. Already in the lockfile.
+# The image or the PDF of a message, sent in base 64. Already in the lockfile.
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+# The pages of a PDF counted, and whether it is encrypted, before it is sent: Anthropic's page on
+# PDF support takes 600 pages at most and no password nor encryption. The widely used reader of PDF
+# in Rust, its latest release (0.48.0, 2026-12-04), without its default features (the clock of
+# chrono and the threads of rayon), which counting pages does not need.
+lopdf = { version = "=0.48.0", default-features = false }
 
 [dev-dependencies]
 # The local server that plays the API in the tests.
