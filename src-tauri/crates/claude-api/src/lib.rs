@@ -34,9 +34,9 @@ pub enum Failure {
     Declined,
     /// The answer was cut at its most tokens (`stop_reason` `max_tokens`): never half an answer.
     Cut,
-    /// What was asked is past the limits of the API, a PDF of too many pages, encrypted, or one
-    /// that cannot be read as a PDF, or a request of too many bytes: refused before anything is
-    /// sent.
+    /// What was asked is past the limits of the API, a PDF of too many pages, one that needs a
+    /// password to open, or one that cannot be read as a PDF, or a request of too many bytes:
+    /// refused before anything is sent.
     OutOfLimits,
 }
 
@@ -87,19 +87,41 @@ pub struct DocumentQuestion<'a> {
     pub max_tokens: u32,
 }
 
-/// The pages of a PDF, when it is one Anthropic takes: a PDF read whole, neither encrypted nor
-/// asking a password (the format "Standard PDF (no passwords/encryption)" of Anthropic's page),
-/// of `most_pages` at most. `OutOfLimits` otherwise.
-pub fn pages_of_a_pdf(pdf: &[u8], most_pages: usize) -> Result<usize, Failure> {
-    let document = lopdf::Document::load_mem(pdf).map_err(|_| Failure::OutOfLimits)?;
-    if document.was_encrypted() || document.is_encrypted() {
+/// A PDF as it is sent: its pages, and the copy decrypted when it was locked by an owner password
+/// alone, none when it is sent as it was given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfAsSent {
+    pub pages: usize,
+    pub decrypted: Option<Vec<u8>>,
+}
+
+/// The PDF as Anthropic takes it, "Standard PDF (no passwords/encryption)" of its page: one read
+/// whole, of one page at least and `most_pages` at most. A PDF locked by an owner password alone,
+/// which opens without a password and whose restrictions (printing, copying, changing) only say
+/// what a reader may do, is opened and written again decrypted, a standard PDF, its restrictions
+/// dropped; one that needs a user password to open is refused. `OutOfLimits` otherwise. Reading a
+/// PDF takes time: an async caller runs it off its executor (`Client::ask_about_a_pdf`).
+pub fn pdf_as_sent(pdf: &[u8], most_pages: usize) -> Result<PdfAsSent, Failure> {
+    let mut document = lopdf::Document::load_mem(pdf).map_err(|_| Failure::OutOfLimits)?;
+    // A PDF the empty user password opens is decrypted as it is read, its `/Encrypt` taken out of
+    // the trailer; one that needs a password keeps it.
+    if document.is_encrypted() {
         return Err(Failure::OutOfLimits);
     }
     let pages = document.page_iter().take(most_pages + 1).count();
     if pages == 0 || pages > most_pages {
         return Err(Failure::OutOfLimits);
     }
-    Ok(pages)
+    let decrypted = if document.was_encrypted() {
+        let mut bytes = Vec::new();
+        document
+            .save_to(&mut bytes)
+            .map_err(|_| Failure::OutOfLimits)?;
+        Some(bytes)
+    } else {
+        None
+    };
+    Ok(PdfAsSent { pages, decrypted })
 }
 
 /// What a message took in and gave out, as its `usage` says: the tokens Anthropic bills. The image
@@ -209,18 +231,29 @@ impl Client {
 
     /// Asks the model about a PDF, sent as a `document` block before the question, as Anthropic's
     /// page on PDF support advises ("Place PDFs before text in your requests"): its answer, or why
-    /// there is none, and what the message took. A PDF past the limits of that page is refused
-    /// `OutOfLimits` before anything is sent.
+    /// there is none, and what the message took. The PDF is read on a thread of the runtime's
+    /// blocking pool (`pdf_as_sent`), never on its executor, which a call outside a Tokio runtime
+    /// lacks. A PDF past the limits of that page is refused `OutOfLimits` before anything is sent;
+    /// one locked by an owner password alone is sent as its copy decrypted.
     pub async fn ask_about_a_pdf(&self, key: &str, question: &DocumentQuestion<'_>) -> Answered {
-        if let Err(failure) = pages_of_a_pdf(question.pdf, question.most_pages) {
-            return unanswered(failure);
-        }
+        let given = question.pdf.to_vec();
+        let most_pages = question.most_pages;
+        let read = tokio::task::spawn_blocking(move || {
+            pdf_as_sent(&given, most_pages).map(|sent| sent.decrypted.unwrap_or(given))
+        })
+        .await;
+        let pdf = match read {
+            Ok(Ok(pdf)) => pdf,
+            Ok(Err(failure)) => return unanswered(failure),
+            // The reading of the PDF stopped before its end: it is read as one past the limits.
+            Err(_) => return unanswered(Failure::OutOfLimits),
+        };
         let document = serde_json::json!({
             "type": "document",
             "source": {
                 "type": "base64",
                 "media_type": "application/pdf",
-                "data": BASE64.encode(question.pdf),
+                "data": BASE64.encode(&pdf),
             },
         });
         self.ask(

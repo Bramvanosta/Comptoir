@@ -17,11 +17,14 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["native-t
 serde_json = { workspace = true }
 # The image or the PDF of a message, sent in base 64. Already in the lockfile.
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
-# The pages of a PDF counted, and whether it is encrypted, before it is sent: Anthropic's page on
-# PDF support takes 600 pages at most and no password nor encryption. The widely used reader of PDF
-# in Rust, its latest release (0.48.0, 2026-12-04), without its default features (the clock of
-# chrono and the threads of rayon), which counting pages does not need.
+# The pages of a PDF counted, and one locked by an owner password alone decrypted, before it is
+# sent: Anthropic's page on PDF support takes 600 pages at most and no password nor encryption. The
+# widely used reader of PDF in Rust, its latest release (0.48.0, 2026-12-04), without its default
+# features (the clock of chrono and the threads of rayon), which reading pages does not need.
 lopdf = { version = "=0.48.0", default-features = false }
+# The blocking pool of the runtime, where a PDF is read off the executor (`spawn_blocking`): the
+# version the workspace pins, which reqwest already runs on.
+tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 # The local server that plays the API in the tests.
