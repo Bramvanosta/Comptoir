@@ -10,9 +10,9 @@ use std::cell::Cell;
 use comptoir_kernel::{Amount, CalendarDay, Ratio};
 use comptoir_purchasing::testing::{an_invoice_file, an_invoice_line, day};
 use comptoir_purchasing::{
-    Invoice, InvoiceAsRead, InvoiceFile, InvoiceFileKind, InvoiceFileOutcome, InvoiceLine,
-    InvoiceLineCorrection, InvoiceLineId, InvoiceReadingFailure, InvoiceState, LinePriceOutcome,
-    MAXIMUM_INVOICE_FILE_BYTES,
+    Invoice, InvoiceAsRead, InvoiceCorrectionOutcome, InvoiceFile, InvoiceFileKind,
+    InvoiceFileOutcome, InvoiceLine, InvoiceLineCorrection, InvoiceLineId, InvoiceReadingFailure,
+    InvoiceState, LinePriceOutcome, MAXIMUM_INVOICE_FILE_BYTES,
 };
 use invoices_support::{bytes_of, the_answer_for_ex_2041, the_file_of_ex_2041};
 use uuid::Uuid;
@@ -346,4 +346,74 @@ fn cpt_29_1_ac4_a_line_amount_is_checked_against_its_quantity_and_its_unit_price
         Some(&euros(9600)),
         "as printed"
     );
+}
+
+#[test]
+fn cpt_29_1_ac4_an_amount_agrees_with_its_quantity_times_its_unit_price_to_the_cent() {
+    // 3 at 1,2345 € is 3,7035 €, printed 3,70 €.
+    let line = an_invoice_line()
+        .of_packs(Some(Ratio::from(3)))
+        .at(Some(Amount::of_euros(Ratio::of(12_345, 10_000))))
+        .amounting_to(Some(euros(370)))
+        .build();
+    let invoice = comptoir_purchasing::testing::an_invoice()
+        .with_line(line)
+        .build();
+
+    assert_eq!(invoice.lines()[0].amount_agrees(), Some(true));
+}
+
+#[test]
+fn cpt_29_1_ac4_a_discount_line_takes_a_negative_unit_price_and_its_quantity_stays_above_zero() {
+    // A discount line, as printed: 1 at -5,00 €, -5,00 €.
+    let discount = an_invoice_line()
+        .labelled("REMISE EXEMPLE")
+        .of_packs(Some(Ratio::from(1)))
+        .at(None)
+        .amounting_to(Some(euros(-500)))
+        .build();
+    let invoice = comptoir_purchasing::testing::an_invoice()
+        .with_line(discount)
+        .build();
+    let line = invoice.lines()[0].id();
+
+    let typed = |correction: InvoiceLineCorrection| {
+        invoice
+            .line_corrected(line, &correction)
+            .unwrap_or_else(|| panic!("the line exists"))
+    };
+    let corrected = typed(InvoiceLineCorrection {
+        unit_price: Some("-5,00".to_string()),
+        ..InvoiceLineCorrection::default()
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(corrected.lines()[0].unit_price(), Some(&euros(-500)));
+    assert_eq!(corrected.lines()[0].amount_agrees(), Some(true));
+
+    for quantity in ["-1", "0"] {
+        let refused = typed(InvoiceLineCorrection {
+            quantity: Some(quantity.to_string()),
+            ..InvoiceLineCorrection::default()
+        });
+        assert_eq!(
+            refused.map(|_| ()).map_err(|refusal| refusal.outcome),
+            Err(InvoiceCorrectionOutcome::InvalidQuantity),
+            "{quantity}"
+        );
+    }
+}
+
+#[test]
+fn cpt_29_1_ac5_a_negative_price_of_half_a_cent_is_rounded_away_from_zero() {
+    // -5,00 € at 5,5 % is -5,275 €.
+    let discount = an_invoice_line()
+        .at(Some(euros(-500)))
+        .at_the_rate(Some(Ratio::of(55, 10)))
+        .build();
+    let invoice = comptoir_purchasing::testing::an_invoice()
+        .with_line(discount)
+        .build();
+
+    assert_eq!(invoice.lines()[0].price_given(false), Ok(euros(-528)));
+    assert_eq!(invoice.lines()[0].price_given(true), Ok(euros(-500)));
 }

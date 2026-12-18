@@ -47,6 +47,10 @@ impl WriteUnitHarness for Sqlite {
             .execute(database.pool())
             .await
             .expect("the example table");
+        sqlx::query("CREATE TABLE example_invoice (id TEXT PRIMARY KEY) STRICT")
+            .execute(database.pool())
+            .await
+            .expect("the example table of invoices");
         let unit = Arc::new(SqliteWriteUnit::new(database.pool().clone(), recorder));
         Self { unit, database }
     }
@@ -63,6 +67,13 @@ impl WriteUnitHarness for Sqlite {
             .into_iter()
             .map(|(id, text)| ExampleNote { id, text })
             .collect()
+    }
+
+    async fn invoices(&self) -> Vec<String> {
+        sqlx::query_scalar("SELECT id FROM example_invoice ORDER BY id")
+            .fetch_all(self.pool())
+            .await
+            .expect("the invoices")
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -88,7 +99,12 @@ contract_cases!(
     ac2_an_entry_refused_keeps_neither_the_change_nor_any_entry,
     a_refusal_given_as_a_value_undoes_the_unit_and_is_not_a_failure,
     a_work_that_writes_without_recording_keeps_nothing_and_fails,
-    a_work_kept_outside_the_journal_keeps_its_writes_without_an_entry,
+    an_invoice_kept_outside_the_journal_is_kept_without_an_entry,
+    a_write_beside_an_invoice_without_its_entry_keeps_nothing_and_fails,
+    an_invoice_written_without_the_mark_keeps_nothing_and_fails,
+    an_invoice_kept_outside_the_journal_is_undone_with_its_unit,
+    an_invoice_kept_outside_the_journal_beside_an_entry_refused_keeps_nothing,
+    an_invoice_kept_outside_the_journal_beside_a_recorded_write_keeps_both,
     a_work_that_changes_nothing_gives_its_value,
     a_unit_reads_what_a_unit_before_it_committed,
     the_entries_of_one_unit_share_one_time,

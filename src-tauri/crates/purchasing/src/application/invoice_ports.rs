@@ -9,8 +9,11 @@ use crate::domain::supplier::SupplierId;
 
 /// The invoices as a use case writes them, a port of the stores of a write unit. An invoice not
 /// recorded is written outside the change journal (decisions.md, "The choices of the tickets of
-/// M5", 2): its work marks it so (`Entries::keep_outside_the_journal`). Its methods name the invoice, so
-/// that one type of stores implements the ports of every object.
+/// M5", 2): its work marks it so (`Entries::keep_invoice_outside_the_journal`), and the store
+/// tells its unit what it changed, so that the unit keeps the invoice alone without an entry: an
+/// adapter of a database counts the rows each of its statements changed
+/// (`SqliteStores::changed_invoice_rows`), the stores in memory mask their invoices. Its methods
+/// name the invoice, so that one type of stores implements the ports of every object.
 pub trait InvoiceRepository {
     type Error;
 

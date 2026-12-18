@@ -87,6 +87,16 @@ impl InMemoryPurchasing {
         self
     }
 
+    /// These stores with their invoices masked: what the unit compares when its work keeps an
+    /// invoice outside the journal, so that any other write without its entry still fails
+    /// (`InMemoryWriteUnit::keeping_invoices_outside_the_journal`).
+    pub fn without_invoices(&self) -> Self {
+        Self {
+            invoices: Vec::new(),
+            ..self.clone()
+        }
+    }
+
     /// These stores with the component of a recipe kept: its article is among them.
     pub fn holding_component(mut self, component: ComponentOfRecipe) -> Self {
         self.components.push(component);

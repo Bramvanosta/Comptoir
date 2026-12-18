@@ -15,6 +15,7 @@ use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 /// the SQLite adapter, writes the implementation of each context's stores for this type.
 pub struct SqliteStores {
     transaction: Transaction<'static, Sqlite>,
+    invoice_rows: u64,
 }
 
 impl SqliteStores {
@@ -23,8 +24,20 @@ impl SqliteStores {
         &mut self.transaction
     }
 
+    /// Counts the rows an invoice store changed by one statement (its `rows_affected()`,
+    /// SQLite's `changes()`): a write the change journal does not tell, which the unit keeps
+    /// when its work marks it (`Entries::keep_invoice_outside_the_journal`) and every other row
+    /// it changed went with an entry. An invoice store calls it after each statement that
+    /// writes.
+    pub fn changed_invoice_rows(&mut self, rows: u64) {
+        self.invoice_rows += rows;
+    }
+
     pub(crate) fn of(transaction: Transaction<'static, Sqlite>) -> Self {
-        Self { transaction }
+        Self {
+            transaction,
+            invoice_rows: 0,
+        }
     }
 
     pub(crate) fn into_transaction(self) -> Transaction<'static, Sqlite> {
@@ -39,8 +52,12 @@ impl SqliteStores {
 /// entries it recorded are inserted and the transaction committed. On `Outcome::Undo`, on any
 /// failure, and when no entry was recorded, the transaction is rolled back; a work that changed
 /// rows (SQLite's `total_changes()` on the unit's connection, counted before and after it) but
-/// recorded no entry fails with `WriteFailure::Unrecorded`, unless it marked its write as kept
-/// outside the journal (`Entries::keep_outside_the_journal`), committed then without an entry.
+/// recorded no entry fails with `WriteFailure::Unrecorded`, unless it marked an invoice as kept
+/// outside the journal (`Entries::keep_invoice_outside_the_journal`) and every row it changed is
+/// one the invoice store counted (`SqliteStores::changed_invoice_rows`): it is committed then
+/// without an entry. SQLite's `total_changes()` counts the rows a trigger changes too, which
+/// `changes()` leaves out: an invoice store whose statement fires a trigger fails `Unrecorded`,
+/// never commits more than its invoice.
 pub struct SqliteWriteUnit {
     pool: SqlitePool,
     recorder: ChangeRecorder,
@@ -81,7 +98,7 @@ impl WriteUnit for SqliteWriteUnit {
             .begin_with("BEGIN IMMEDIATE")
             .await
             .map_err(failed)?;
-        let mut stores = SqliteStores { transaction };
+        let mut stores = SqliteStores::of(transaction);
         let changes_before = total_changes(stores.connection()).await.map_err(failed)?;
         // The station is read inside the unit, which holds the lock of writing: an import may
         // have replaced it since this unit was composed. A database that never made its station
@@ -96,20 +113,24 @@ impl WriteUnit for SqliteWriteUnit {
         };
         let mut entries = self.recorder.entries_on(actor, station);
         let outcome = work(&mut stores, &mut entries).await;
-        let outside_the_journal = entries.is_kept_outside_the_journal();
+        let outside_the_journal = entries.is_keeping_an_invoice_outside_the_journal();
+        let invoice_rows = stores.invoice_rows;
         let mut transaction = stores.transaction;
         // Whatever ends the unit without a commit, the rollback's own failure is not what the
         // unit returns: a transaction whose rollback fails is rolled back when it is dropped.
         let (value, entries) = match (outcome, entries.into_entries()) {
-            (Ok(Outcome::Commit(value)), Ok(entries))
-                if !entries.is_empty() || outside_the_journal =>
-            {
-                (value, entries)
-            }
+            (Ok(Outcome::Commit(value)), Ok(entries)) if !entries.is_empty() => (value, entries),
             (Ok(Outcome::Commit(value)), Ok(_)) => {
-                let changed = total_changes(&mut transaction).await.map_err(failed)?;
+                let changed =
+                    total_changes(&mut transaction).await.map_err(failed)? - changes_before;
+                // Kept without an entry only when every row it changed is a row of an invoice,
+                // as the invoice store counted them.
+                if outside_the_journal && i64::try_from(invoice_rows).ok() == Some(changed) {
+                    transaction.commit().await.map_err(failed)?;
+                    return Ok(value);
+                }
                 let _ = transaction.rollback().await;
-                if changed != changes_before {
+                if changed != 0 {
                     return Err(WriteFailure::Unrecorded);
                 }
                 return Ok(value);
@@ -222,5 +243,14 @@ impl comptoir_journal::testing::contract::ExampleNotes for SqliteStores {
             .into_iter()
             .map(|(id, text)| comptoir_journal::testing::contract::ExampleNote { id, text })
             .collect())
+    }
+
+    async fn write_invoice(&mut self, id: &str) -> Result<(), sqlx::Error> {
+        let written = sqlx::query("INSERT INTO example_invoice (id) VALUES (?)")
+            .bind(id)
+            .execute(self.connection())
+            .await?;
+        self.changed_invoice_rows(written.rows_affected());
+        Ok(())
     }
 }

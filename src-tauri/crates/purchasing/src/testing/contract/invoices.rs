@@ -80,7 +80,7 @@ where
         &actor,
         async |stores: &mut H::Stores, entries: &mut Entries| {
             let value = work(stores).await?;
-            entries.keep_outside_the_journal();
+            entries.keep_invoice_outside_the_journal();
             Ok(Outcome::Commit(value))
         },
     );

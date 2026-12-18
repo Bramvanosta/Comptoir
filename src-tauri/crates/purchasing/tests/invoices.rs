@@ -21,11 +21,10 @@ use comptoir_purchasing::{
     CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, CorrectedField,
     DiscardInvoiceOutcome, DiscardInvoicePorts, DiscardInvoiceRequest, Invoice, InvoiceAsRead,
     InvoiceChange, InvoiceCorrectionOutcome, InvoiceField, InvoiceFile, InvoiceFileKind, InvoiceId,
-    InvoiceLineCorrection, InvoiceLineField, InvoiceListing, InvoiceRead, InvoiceReadingFailure,
-    InvoiceState, KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
-    ListedInvoice, ReadInvoicePorts, ReadingByAi, add_invoice_to_read, change_invoice,
-    correct_invoice_line, discard_invoice, keep_invoice_reading, list_invoices, read_invoice,
-    read_invoice_file,
+    InvoiceLineCorrection, InvoiceListing, InvoiceRead, InvoiceReadingFailure, InvoiceState,
+    KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, ListedInvoice,
+    ReadInvoicePorts, ReadingByAi, add_invoice_to_read, change_invoice, correct_invoice_line,
+    discard_invoice, keep_invoice_reading, list_invoices, read_invoice, read_invoice_file,
 };
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
@@ -76,7 +75,8 @@ impl Given {
         );
         let stores = with_the_invoices_recorded(the_example_data());
         Self {
-            unit: InMemoryWriteUnit::new(stores, recorder),
+            unit: InMemoryWriteUnit::new(stores, recorder)
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
             ids: IdsInOrder::default(),
             station_time: FixedStationTime::at(time(NOW), 1),
             venue: InMemoryVenueVat::default(),
@@ -328,13 +328,14 @@ fn cpt_29_1_ac2_a_unit_price_written_9_6o_is_left_empty_and_its_line_gives_no_pr
 }
 
 #[test]
-fn cpt_29_1_ac2_a_reading_failed_before_the_answer_both_kept_and_the_cost_is_the_sum_of_theirs() {
+fn cpt_29_1_ac2_a_reading_failed_not_an_invoice_before_the_answer_both_kept_and_the_cost_is_the_sum_of_theirs()
+ {
     let given = Given::the_example_data();
     let added = given.ex_2041_added();
 
     let failed = given.keep(
         added.id(),
-        Err(InvoiceReadingFailure::ProviderUnreachable),
+        Err(InvoiceReadingFailure::NotAnInvoice),
         Some(FAILED),
     );
     let waiting = given
@@ -347,7 +348,7 @@ fn cpt_29_1_ac2_a_reading_failed_before_the_answer_both_kept_and_the_cost_is_the
     assert_eq!(
         failed.state(),
         &InvoiceState::ToRead {
-            failure: Some(InvoiceReadingFailure::ProviderUnreachable)
+            failure: Some(InvoiceReadingFailure::NotAnInvoice)
         }
     );
     assert_eq!(waiting.map(|listed| listed.state), Some(*failed.state()));
@@ -357,6 +358,69 @@ fn cpt_29_1_ac2_a_reading_failed_before_the_answer_both_kept_and_the_cost_is_the
     assert_eq!(invoice.readings(), [FAILED, ANSWERED]);
     assert_eq!(invoice.cost(), 22_600);
     given.assert_nothing_journaled();
+}
+
+#[test]
+fn cpt_29_1_ac2_a_provider_unreachable_or_a_key_missing_adds_no_reading_and_leaves_the_cost() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let failed = given.keep(
+        added.id(),
+        Err(InvoiceReadingFailure::NotAnInvoice),
+        Some(FAILED),
+    );
+    let failed = failed.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    for failure in [
+        InvoiceReadingFailure::ProviderUnreachable,
+        InvoiceReadingFailure::KeyMissing,
+    ] {
+        let kept = given.keep(added.id(), Err(failure), None);
+        let kept = kept.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        assert_eq!(
+            kept.state(),
+            &InvoiceState::ToRead {
+                failure: Some(failure)
+            }
+        );
+        assert_eq!(
+            kept.readings(),
+            [FAILED],
+            "{failure:?}: no reading is added"
+        );
+        assert_eq!(kept.cost(), 1_200, "{failure:?}: the cost is unchanged");
+
+        let with_a_reading = given.keep(added.id(), Err(failure), Some(ANSWERED));
+        assert_eq!(
+            outcome_of(with_a_reading),
+            KeepInvoiceReadingOutcome::ReadingWithoutAnAnswer,
+            "{failure:?}: a message that never reached the provider is no reading"
+        );
+    }
+    assert_eq!(
+        KeepInvoiceReadingOutcome::ReadingWithoutAnAnswer.word(),
+        "reading_without_an_answer"
+    );
+    assert_eq!(
+        given.found(added.id()).map(|invoice| invoice.cost()),
+        Some(failed.cost())
+    );
+    given.assert_nothing_journaled();
+}
+
+#[test]
+fn cpt_29_1_ac5_the_butter_read_at_a_venue_not_subject_to_vat_gives_10_13() {
+    let mut given = Given::the_example_data();
+    given.venue = InMemoryVenueVat::not_subject_to_vat();
+    let read = given.ex_2041_to_review();
+
+    let InvoiceRead { prices_given, .. } = given.read(read.id());
+
+    assert_eq!(
+        prices_given[0],
+        Ok(euros(1013)),
+        "9,60 € times 1,055 is 10,128 €"
+    );
 }
 
 #[test]
@@ -484,10 +548,6 @@ fn cpt_29_1_ac4_a_day_after_today_an_unknown_supplier_an_amount_below_zero_and_a
         amount_excluding_vat: Some("-126,10".to_string()),
         ..InvoiceChange::default()
     });
-    let price_below_zero = correct(InvoiceLineCorrection {
-        unit_price: Some("-9,50".to_string()),
-        ..InvoiceLineCorrection::default()
-    });
     let rate_out_of_bounds = correct(InvoiceLineCorrection {
         vat_rate: Some("100".to_string()),
         ..InvoiceLineCorrection::default()
@@ -507,11 +567,6 @@ fn cpt_29_1_ac4_a_day_after_today_an_unknown_supplier_an_amount_below_zero_and_a
         invalid(InvoiceCorrectionOutcome::InvalidAmount(excluding_vat))
     );
     assert_eq!(below_zero.word(), "invalid_amount");
-    let unit_price = CorrectedField::Line(InvoiceLineField::UnitPrice);
-    assert_eq!(
-        price_below_zero,
-        invalid(InvoiceCorrectionOutcome::InvalidAmount(unit_price))
-    );
     assert_eq!(
         rate_out_of_bounds,
         invalid(InvoiceCorrectionOutcome::InvalidVatRate)
@@ -562,6 +617,17 @@ fn cpt_29_1_ac4_ex_2041_discarded_is_gone_with_its_file_and_a_recorded_invoice_i
             ..InvoiceChange::default()
         },
     );
+    let recorded_invoice = recorded
+        .clone()
+        .unwrap_or_else(|| panic!("EX-2033 is kept"));
+    let correct_recorded = given.correct(
+        &recorded_invoice,
+        0,
+        InvoiceLineCorrection {
+            unit_price: Some("9,50".to_string()),
+            ..InvoiceLineCorrection::default()
+        },
+    );
 
     assert_eq!(discarded, Ok(()));
     assert_eq!(given.found(read.id()), None);
@@ -575,6 +641,9 @@ fn cpt_29_1_ac4_ex_2041_discarded_is_gone_with_its_file_and_a_recorded_invoice_i
         outcome_of(change_recorded),
         CorrectInvoiceOutcome::InvoiceRecorded
     );
+    let correct_recorded = outcome_of(correct_recorded);
+    assert_eq!(correct_recorded, CorrectInvoiceOutcome::InvoiceRecorded);
+    assert_eq!(correct_recorded.word(), "invoice_recorded");
     assert_eq!(given.found(ex_2033()), recorded);
     assert!(given.file(ex_2033()).is_some());
     assert_eq!(given.list().len(), 10);

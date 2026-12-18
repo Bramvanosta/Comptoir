@@ -88,6 +88,13 @@ impl InvoiceReadingFailure {
         }
     }
 
+    /// Whether the reading reached the provider, which answered it: a reading by AI it took, whose
+    /// cost counts. A reading never sent, the key missing, or that never reached the provider is
+    /// no reading and costs nothing.
+    pub fn reached_the_provider(self) -> bool {
+        !matches!(self, Self::KeyMissing | Self::ProviderUnreachable)
+    }
+
     /// The failure of a word, as `word` writes it.
     pub fn of_word(word: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|failure| failure.word() == word)

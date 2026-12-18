@@ -322,6 +322,18 @@ impl InvoiceLineBuilder {
         self
     }
 
+    /// Of this count of packs, or none.
+    pub fn of_packs(mut self, quantity: Option<Ratio>) -> Self {
+        self.0.quantity = quantity;
+        self
+    }
+
+    /// Of this amount as printed, or none.
+    pub fn amounting_to(mut self, amount: Option<Amount>) -> Self {
+        self.0.amount = amount;
+        self
+    }
+
     /// At this VAT rate in percent, or none.
     pub fn at_the_rate(mut self, rate: Option<Ratio>) -> Self {
         self.0.vat_rate = rate;

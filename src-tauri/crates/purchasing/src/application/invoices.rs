@@ -25,7 +25,7 @@ pub fn unknown_invoice_message(id: InvoiceId) -> String {
 
 /// The end of a work that keeps what it wrote outside the change journal.
 fn outside_the_journal<R>(entries: &mut Entries, value: R) -> Outcome<R> {
-    entries.keep_outside_the_journal();
+    entries.keep_invoice_outside_the_journal();
     Outcome::Commit(value)
 }
 
@@ -106,6 +106,21 @@ pub enum KeepInvoiceReadingOutcome {
     UnknownInvoice,
     /// `invoice_read_already`: the invoice is to review or recorded, not to read.
     InvoiceReadAlready,
+    /// `reading_without_an_answer`: a reading by AI is given with a failure that never reached
+    /// the provider, `provider_unreachable` or `key_missing`: a message never answered is no
+    /// reading, and costs nothing.
+    ReadingWithoutAnAnswer,
+}
+
+impl KeepInvoiceReadingOutcome {
+    /// Its word on the wire.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::UnknownInvoice => "unknown_invoice",
+            Self::InvoiceReadAlready => "invoice_read_already",
+            Self::ReadingWithoutAnAnswer => "reading_without_an_answer",
+        }
+    }
 }
 
 /// What keeping a reading goes through: the write unit, the generator of the identifiers of the
@@ -156,6 +171,17 @@ where
             return Ok(Outcome::Undo(Err(Refusal {
                 outcome: KeepInvoiceReadingOutcome::InvoiceReadAlready,
                 message: "the invoice is read already".to_string(),
+            })));
+        }
+        if let (Err(failure), Some(_)) = (&answer, &reading)
+            && !failure.reached_the_provider()
+        {
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: KeepInvoiceReadingOutcome::ReadingWithoutAnAnswer,
+                message: format!(
+                    "a reading failed {} never reached the provider: it took no reading by AI",
+                    failure.word()
+                ),
             })));
         }
         let read = match &answer {

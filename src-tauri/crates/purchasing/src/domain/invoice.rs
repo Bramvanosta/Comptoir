@@ -234,15 +234,15 @@ impl InvoiceLine {
         Ok(Amount::of_cents(with_its_vat.rounded_to_cents()))
     }
 
-    /// Whether its amount is its quantity times its unit price, as printed; none while one of the
-    /// three is empty.
+    /// Whether its amount is its quantity times its unit price to the cent, as printed (3 at
+    /// 1,2345 € agrees with 3,70 €); none while one of the three is empty.
     pub fn amount_agrees(&self) -> Option<bool> {
         let (Some(quantity), Some(unit_price), Some(amount)) =
             (&self.quantity, &self.unit_price, &self.amount)
         else {
             return None;
         };
-        Some(unit_price.times(quantity) == *amount)
+        Some(Amount::of_cents(unit_price.times(quantity).rounded_to_cents()) == *amount)
     }
 
     fn define(
@@ -373,7 +373,8 @@ pub enum InvoiceCorrectionOutcome {
     InvalidNumber,
     /// `invalid_date`: no day is read from the text, or it is after today at the venue.
     InvalidDate,
-    /// `invalid_amount`: the text is not an amount, or one below zero.
+    /// `invalid_amount`: the text is not an amount, or an amount of the invoice below zero; the
+    /// unit price of a line, a discount's, may be below zero.
     InvalidAmount(CorrectedField),
     /// `invalid_quantity`: the text is not a number above zero.
     InvalidQuantity,
@@ -785,7 +786,9 @@ fn typed_amount(
         message,
     };
     let amount = Amount::parse(text).map_err(|refusal| refused(refusal.message))?;
-    if amount.sign() == Sign::Negative {
+    // The unit price of a discount line is below zero (decisions.md, "The choices of the tickets
+    // of M5", 8); an amount of the invoice is not.
+    if matches!(field, CorrectedField::Invoice(_)) && amount.sign() == Sign::Negative {
         return Err(refused(
             "an amount of an invoice is 0 or more, such as 9,60".to_string(),
         ));

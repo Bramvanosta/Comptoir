@@ -95,7 +95,8 @@ impl PurchasingHarness for InMemory {
 
     async fn new(recorder: ChangeRecorder) -> Self {
         Self {
-            unit: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder),
+            unit: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder)
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
             uses: InMemoryArticleUses::default(),
         }
     }
