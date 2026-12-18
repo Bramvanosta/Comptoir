@@ -1106,8 +1106,14 @@ level that proves it (docs/rules/testing.md).
   journey's own on a data folder of its own in the system's temporary folder, the loader run on
   it before the shell starts and the clock started on the set's today with `--day`, and stops it
   and removes the folder when the journey ends; the other journeys keep the empty station of
-  the setup. `apps/web/e2e/testing/global-setup.test.ts` proves the setup on the real binary in
-  `pnpm check`, which therefore builds it. CI's job `check` runs the journeys after the Rust is
+  the setup. Since CPT-16.14 the setup also builds the development build of `comptoir-mcp`,
+  with the shell's feature so that it shares the shell's build of the app crate, and a journey of
+  the assistant takes the fixture `assistant`: that binary started on its station's data folder
+  (`COMPTOIR_DATA_FOLDER`, `COMPTOIR_MCP_DAY` on the station's day, its home the folder too) as the
+  client "Assistant exemple", spoken to in JSON-RPC a line at a time on its standard input and
+  output without a client library (`apps/web/e2e/testing/connector.ts`), its session closed
+  before the station stops. `apps/web/e2e/testing/global-setup.test.ts` proves the setup on the
+  real binary in `pnpm check`, which therefore builds it. CI's job `check` runs the journeys after the Rust is
   set up. A journey opens pages with
   `applicationAddress()` and keeps each screen through `checkAndKeepScreen()` of `apps/web/e2e/testing/screen.ts`, the only way to
   take a screenshot: at the width 1280 it runs axe (WCAG 2.0, 2.1 and 2.2 at A

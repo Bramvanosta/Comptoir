@@ -1230,3 +1230,31 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: The `Menu` of every screen, as wide as its entries and their keys, as G-16.22-5 follows for the menu of an appliance.
 - Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
 - Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png
+
+### G-16.14-1
+- Ticket: CPT-16.14
+- Gap: The undo asked shows no request waiting (the toolbar says "Ce qui a changé, du plus récent au plus ancien", no "À valider", no pill on Activité), the lines of the day are the example data's ("Données d'exemple a mis en vente…") under the assistant's price, and the sheet and the inspector read 9,40 € to 9,70 € "du 30 nov." and six recipes; `Activite-annuler` draws one request waiting, three lines of the day, 9,10 € to 9,40 € and four recipes.
+- Followed: The ticket's case (AC1 and AC2: 9,70 € from 30 November 2026 over 9,40 €, on the example data, no request asked), as G-16.13-1 and G-16.13-2 follow: the screen shows what the core writes of the journey's data.
+- Mockup: ../16-activity/assets/16.14/mockup-activity-undo-ask-light-1280.png
+- Built: ../16-activity/evidence/16.14/activity-undo-journey-light-1280.png
+
+### G-16.14-2
+- Ticket: CPT-16.14
+- Gap: Both screens show the line "Ouverture a créé l'établissement sans nom" under the day the journeys ran (18 déc. 2026, the day of this run), between two sections "Aujourd'hui", and the sidebar no name of the venue under "Comptoir"; the mockups draw one day and "Pâtisserie exemple".
+- Followed: The journeys' shell as CPT-05.10 built it: it makes the venue at its opening on the time of the system, while its clock starts on the set's today, and the example data names no venue. The application makes the venue and writes on one clock, so this shows in the journeys alone; out of the ticket.
+- Mockup: ../16-activity/assets/16.14/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.14/activity-requests-journey-light-1280.png
+
+### G-16.14-3
+- Ticket: CPT-16.14
+- Gap: The requests are the journey's two, the deletion of "Pâte sucrée (copie)" ("1,2 kg par fournée, sur aucun canal.") then "Tarte amandine exemple" ("6 composants dont 2 nouveaux articles, 4 étapes."), both "Demandé à 12:00.", with "À valider 2" and the pill 2; `Activite-demandes` draws three, with "Tarte fine aux pommes" sold on 2 channels, the six prices of Grossiste exemple and "Tarte amandine" with 7 components.
+- Followed: The ticket's AC3 and the core's order, the earliest asked first since CPT-16.21 (G-16.4-1, closed), as G-16.4-2 follows for the example data; the clock of the connector starts at noon of the set's today.
+- Mockup: ../16-activity/assets/16.14/mockup-activity-requests-light-1280.png
+- Built: ../16-activity/evidence/16.14/activity-requests-journey-light-1280.png
+
+### G-16.14-4
+- Ticket: CPT-16.14
+- Gap: "Qui" offers the actors of the journey's data ("Tout", "Assistant exemple" or "Ce poste", "Ouverture", "Données d'exemple") and the sidebar has no card of the connected assistant, where the mockups draw "Tout", "Ce poste", "Assistant exemple", "Système" and the card.
+- Followed: As G-16.4-4 and G-16.4-5 follow: the actors the core lists, only those that wrote, and no status card (P-13).
+- Mockup: ../16-activity/assets/16.14/mockup-activity-undo-ask-light-1280.png
+- Built: ../16-activity/evidence/16.14/activity-undo-journey-light-1280.png

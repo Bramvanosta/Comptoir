@@ -83,7 +83,9 @@ jobs:
       - name: Install the browser of the journeys
         run: pnpm e2e:browser --with-deps
       # On the Rust core, without PostgreSQL: the setup of the journeys builds
-      # `comptoir-journeys` with the Rust set up above and runs it on a SQLite of its own.
+      # `comptoir-journeys`, `comptoir-mcp` and `load-example-data` with the Rust set up above and
+      # runs the shell on a SQLite of its own, which the journeys of the assistant drive
+      # `comptoir-mcp` on.
       - name: Run the journeys
         id: journeys
         run: pnpm check:e2e
