@@ -31,6 +31,7 @@ import {
   commandsCalledBy,
   failCommand,
   failToReachCommand,
+  failToReachCommandOnceReleased,
 } from "../testing/command-answers.ts";
 import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
@@ -348,6 +349,39 @@ test("CPT-16.22: a deletion of a channel the core does not answer is said under 
   await channelChoice(page, "Marché").click();
   await expect(channelChoice(page, "Marché")).toHaveAttribute("aria-checked", "true");
   await expect(mainOf(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("CPT-16.22: a deletion asked before the products of the channel were read, and not done once they are, stays said under the toolbar", async ({
+  page,
+}) => {
+  answerTheChannelsScreen(page, {
+    preferences: { countedParts: COUNTING_EVERY_PART, channelId: EVENEMENT.id },
+  });
+  const products = answerCommandOnceReleased(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [EVENEMENT.id, COUNTING_EVERY_PART],
+    answer: NOTHING_SOLD,
+  });
+  const deletion = failToReachCommandOnceReleased(page, {
+    command: "deleteChannel",
+    arguments: [EVENEMENT.id],
+  });
+  await openScreen(page, { screen: Screen.Channel, state: "not-deleted-products-read-meanwhile" });
+  await expect(channelChoice(page, "Événement")).toHaveAttribute("aria-checked", "true");
+
+  await chooseInTheMenu(page, "delete");
+  await expect.poll(() => deletion.received.length).toBe(1);
+  products.release();
+  await products.handedBack();
+  deletion.release();
+  await deletion.handedBack();
+
+  const said = mainOf(page).getByRole("alert");
+  await expect(said).toHaveText(
+    "Le canal Événement n'a pas été supprimé. Comptoir ne répond pas. Réessaie dans un instant.",
+  );
+  await nextFrames(page);
+  await expect(said).toBeVisible();
 });
 
 test("CPT-16.22: deleting the only channel keeps the menu … with its entries greyed and the focus on it; Annuler brings the channel back with the focus there, and the banner closed leaves it there too", async ({

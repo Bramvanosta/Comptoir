@@ -386,3 +386,33 @@ export function failToReachCommand<Name extends CommandName>(
     Promise.resolve({ notAnswered: `The test made the command ${called.command} meet no answer.` }),
   );
 }
+
+/**
+ * Keeps the calls of a command without an answer until the test releases them, then makes them
+ * meet none, as `failToReachCommand` does: for a screen that moves on while the call is under way.
+ */
+export function failToReachCommandOnceReleased<Name extends CommandName>(
+  page: Page,
+  called: CommandCall<Name> & SingleName<Name>,
+) {
+  heldAnswers += 1;
+  const name = `held ${heldAnswers}`;
+  const held = Promise.withResolvers<void>();
+  const received = give(page, called, async () => {
+    await held.promise;
+    return {
+      notAnswered: `The test made the command ${called.command} meet no answer.`,
+      held: name,
+    };
+  });
+  return {
+    received,
+    release: () => held.resolve(),
+    handedBack: async (): Promise<void> => {
+      await page.waitForFunction(
+        (named) => window.comptoirStageHeldHandedBack?.includes(named) === true,
+        name,
+      );
+    },
+  };
+}

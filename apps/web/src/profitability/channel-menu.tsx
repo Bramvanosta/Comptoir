@@ -29,6 +29,8 @@ type Answered = {
   readonly onDeleted: (channel: ShownChannel) => void;
   /** "Annuler" brought the channel back. */
   readonly onBack: (channel: ShownChannel) => void;
+  /** Says why a deletion did not go through, or nothing when one is asked again. */
+  readonly onSaid: (said: string | undefined) => void;
 };
 
 /**
@@ -53,7 +55,6 @@ export function ChannelMenu({
   readonly channel: ShownChannel | undefined;
   /** The field "Nom" of the settings of the channel shown. */
   readonly nameField: RefObject<HTMLElement | null>;
-  readonly onSaid: (said: string | undefined) => void;
 } & Answered): ReactElement {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -65,9 +66,9 @@ export function ChannelMenu({
   // The deletion under way: another asked meanwhile, by the menu or ⌘⌫, is not sent.
   const underWay = useRef(false);
   // What the screen does with an answer, as its last render gives it.
-  const answered = useRef<Answered>({ onDeleted, onBack });
+  const answered = useRef<Answered>({ onDeleted, onBack, onSaid });
   useEffect(() => {
-    answered.current = { onDeleted, onBack };
+    answered.current = { onDeleted, onBack, onSaid };
   });
 
   async function remove(): Promise<void> {
@@ -76,7 +77,7 @@ export function ChannelMenu({
     }
     underWay.current = true;
     const removed = channel;
-    onSaid(undefined);
+    answered.current.onSaid(undefined);
     const deleted = await sent(() => answerOrError(desktopApi.deleteChannel(removed.id)));
     underWay.current = false;
     if (!isDrawn.current) {
@@ -125,7 +126,7 @@ export function ChannelMenu({
       "isUnreachable" in deleted
         ? t("profitability.channels.unreachable")
         : t("profitability.channels.changeFailed");
-    onSaid(t("profitability.channels.notDeleted", { name: removed.name, why }));
+    answered.current.onSaid(t("profitability.channels.notDeleted", { name: removed.name, why }));
   }
 
   // "Supprimer" (⌘⌫) in the menu Édition does what the entry of this menu does, but while a sheet
