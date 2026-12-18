@@ -10,11 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use comptoir_journal::{StationId, WriteFailure};
-use comptoir_kernel::{CalendarDay, TimeZone};
+use comptoir_kernel::{CalendarDay, Clock, TimeZone};
 use comptoir_sqlite::{Database, OpenError};
 
 use crate::PRODUCT_NAME;
-use crate::adapters::{ShellTime, SystemClock, UuidV7Generator, system_time_zone};
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
+use crate::adapters::ShellTime;
+use crate::adapters::{SystemClock, UuidV7Generator, system_time_zone};
 use crate::purchasing::SqliteFailure;
 use crate::venue::{MADE_AT_THE_OPENING, VenueMakingPorts, venue_made_when_none};
 
@@ -184,11 +186,9 @@ pub async fn opened_with_its_station(
             .station(&UuidV7Generator)
             .await
             .map_err(|e| reason_of(&OpenError::Database(e)))?;
-        let time = ShellTime::starting(day, SystemClock, &database)
-            .await
-            .map_err(|e| e.to_string())?;
+        let clock = clock_of_the_opening(day, &database).await?;
         let ports = VenueMakingPorts {
-            clock: time.clock,
+            clock,
             ids: Arc::new(UuidV7Generator),
             time_zone: system_zone,
         };
@@ -205,6 +205,29 @@ pub async fn opened_with_its_station(
             Err(reason)
         }
     }
+}
+
+/// The clock the venue is made on: the system's, or, given a day, the one that starts at noon of
+/// that day at the venue (`ShellTime`), which only the builds that carry `ShellTime` know: the
+/// development builds, the journeys' shell and the loader of the example data.
+#[cfg(any(debug_assertions, feature = "journeys", feature = "example-data"))]
+async fn clock_of_the_opening(
+    day: Option<CalendarDay>,
+    database: &Database,
+) -> Result<Arc<dyn Clock>, String> {
+    ShellTime::starting(day, SystemClock, database)
+        .await
+        .map(|time| time.clock)
+        .map_err(|e| e.to_string())
+}
+
+/// The clock the venue is made on in a release: the system's, a release never being given a day.
+#[cfg(not(any(debug_assertions, feature = "journeys", feature = "example-data")))]
+async fn clock_of_the_opening(
+    _day: Option<CalendarDay>,
+    _database: &Database,
+) -> Result<Arc<dyn Clock>, String> {
+    Ok(Arc::new(SystemClock))
 }
 
 /// Why the venue could not be made, in the words of the interface.
