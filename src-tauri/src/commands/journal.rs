@@ -21,7 +21,7 @@ use crate::assistant_names::AssistantNames;
 use crate::contract::{
     ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalEntry, JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery,
-    ShownJournalChange, ShownJournalDay, ShownJournalPage,
+    JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -395,7 +395,7 @@ fn change_of(
         action: action_of(entry.action()),
         object: object_of(entry.object_kind(), entry.object_id(), object_names),
         fields: entry.fields().iter().map(field_of).collect(),
-        source: entry.source().map(Into::into),
+        source: entry.source().and_then(JournalSource::of),
         entries: entries.into_iter().map(entry_of).collect(),
         undoes: entry.undoes().map(|undone| undone.to_string()),
         undone_by: undone.undone_by(write).map(|undo| undo.to_string()),
@@ -448,6 +448,7 @@ fn with_its_source(source: Option<Source>, detail: Option<String>) -> Option<Str
     };
     let said = match source {
         Source::Photo => "Depuis une photo.",
+        Source::Invoice => "Depuis une facture.",
     };
     Some(match detail {
         Some(detail) => format!("{said} {detail}"),

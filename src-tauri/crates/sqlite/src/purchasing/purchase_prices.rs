@@ -45,6 +45,7 @@ pub(super) fn price_of(row: PriceRow) -> Result<PurchasePrice, sqlx::Error> {
         offer_id,
         date,
         amount: Amount::of_euros(euros),
+        invoice_id: None,
     };
     PurchasePrice::define(description).map_err(|refusal| said(&refusal.message))
 }

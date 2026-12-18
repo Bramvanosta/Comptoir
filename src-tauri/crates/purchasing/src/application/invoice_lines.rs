@@ -20,8 +20,8 @@ use super::offer_ports::OfferRepository;
 use crate::domain::article::{Article, ArticleId, ArticleType};
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId};
 use crate::domain::invoice_line_link::{
-    ArticleFound, ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
-    line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
+    ArticleFound, ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink,
+    LeftBy, LinkedBy, line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
 };
 use crate::domain::invoice_line_price::{
     line_pack_for, line_pack_named, line_packs_in_one, line_packs_in_one_with, pack_of_a_unit,
@@ -57,6 +57,27 @@ pub trait InvoiceLineMatching {
         &mut self,
         supplier_id: SupplierId,
     ) -> impl Future<Output = Result<Vec<LabelConfirmed>, Self::Error>>;
+
+    /// The label confirmed of the identifier, as it is now; none when no label has it.
+    fn find_label_confirmed_for_change(
+        &mut self,
+        id: LabelConfirmedId,
+    ) -> impl Future<Output = Result<Option<LabelConfirmed>, Self::Error>>;
+
+    /// Keeps the label confirmed in the place of the one of its identifier, or adds it: the
+    /// recording that writes it reads the labels of the supplier first, so that a supplier has one
+    /// per label (CPT-29.4).
+    fn keep_label_confirmed(
+        &mut self,
+        label: &LabelConfirmed,
+    ) -> impl Future<Output = Result<(), Self::Error>>;
+
+    /// Removes the label confirmed, and says whether it did: `false` when none has the
+    /// identifier.
+    fn remove_label_confirmed(
+        &mut self,
+        id: LabelConfirmedId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// The link of a line the matching keeps: an article the person marked to create, or a line the

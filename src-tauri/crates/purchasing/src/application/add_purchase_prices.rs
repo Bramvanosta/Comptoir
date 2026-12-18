@@ -126,6 +126,7 @@ where
             offer_id: price.offer_id,
             date,
             amount: price.amount.clone(),
+            invoice_id: None,
         };
         match PurchasePrice::entered_on(&today, description) {
             Ok(price) => defined.push(price),

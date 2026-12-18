@@ -1005,6 +1005,7 @@ fn a_label_whose_offer_is_gone_is_matched_as_if_it_were_not_confirmed() {
     let unknown = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0399);
     let stores =
         with_the_invoices_recorded(the_example_data()).holding_label_confirmed(LabelConfirmed {
+            id: unknown.into(),
             supplier_id: laiterie(),
             label: "BEURRE DX 82% PLQ 1KG".to_string(),
             link: LabelLink::Offer(offer(unknown)),

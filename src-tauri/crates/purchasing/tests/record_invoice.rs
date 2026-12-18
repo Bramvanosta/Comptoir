@@ -1,0 +1,595 @@
+//! The recording of an invoice reviewed (CPT-29.4), on the stores of Purchasing in memory holding
+//! the example data, its ten invoices recorded with the labels they confirmed and the prices they
+//! gave, through a unit composed with the source `invoice` whose journal the stores read: in one
+//! write, the invoice recorded as its lead, each price that differs a dated price of its offer from
+//! the invoice's date whose source is the invoice, the article to create with its first offer and
+//! its first price, the labels it confirms; and its refusals, nothing written. The set's today is
+//! 30 November 2026 at the venue. Every name, label and figure is an example of a fictional pastry
+//! shop.
+
+mod invoices_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod recording_support;
+mod support;
+
+use std::sync::Arc;
+
+use comptoir_example_data::{article_id, invoice_id, offer_id, supplier_id};
+use comptoir_journal::testing::contract::{example_station, time};
+use comptoir_journal::testing::{
+    FixedClock, IdsInOrder, InMemoryJournal, InMemoryWriteUnit, at_once,
+};
+use comptoir_journal::{ChangeAction, ChangeEntry, ChangeRecorder, Source, WriteFailure};
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
+use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, a_purchase_price, day};
+use comptoir_purchasing::{
+    Article, ArticlePriced, ArticleReading, Invoice, InvoiceAsRead, InvoiceId,
+    InvoiceLineCorrection, InvoiceLineLink, InvoiceState, LinkedBy, Offer, OfferId, OfferReading,
+    PurchasePrice, PurchasePriceReading, ReadUnitPricePorts, RecordInvoiceOutcome,
+    read_unit_price_of_article,
+};
+use invoices_support::{the_answer_for_ex_2041, with_the_invoices_recorded};
+use recording_support::{Desk, MASCARPONE, Recorded};
+use support::the_example_data;
+
+/// The morning of 30 November 2026, the set's today, at the venue one hour ahead of UTC.
+const NOW: &str = "2026-11-30T08:30:00Z";
+
+fn euros(cents: i64) -> Amount {
+    Amount::of_cents(cents)
+}
+
+fn plaque_of_butter() -> OfferId {
+    offer_id::BEURRE_LAITERIE.into()
+}
+
+fn brique_of_milk() -> OfferId {
+    offer_id::LAIT_ENTIER.into()
+}
+
+fn today() -> CalendarDay {
+    day("2026-11-30")
+}
+
+/// The stores in memory, the unit whose journal they read, what gives the identifiers, the time
+/// at the venue of the set and the venue, subject to VAT.
+struct Given {
+    unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    ids: Arc<IdsInOrder>,
+    station_time: FixedStationTime,
+    venue: InMemoryVenueVat,
+}
+
+impl Given {
+    /// The example data, its ten invoices recorded with their labels and their prices.
+    fn the_example_data() -> Self {
+        Self::holding(with_the_invoices_recorded(the_example_data()))
+    }
+
+    fn holding(stores: InMemoryPurchasing) -> Self {
+        let journal = InMemoryJournal::default();
+        let ids = Arc::new(IdsInOrder::default());
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(NOW))),
+            ids.clone(),
+            example_station(),
+        );
+        Self {
+            unit: InMemoryWriteUnit::on(journal.clone(), stores.reading(journal), recorder)
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
+            ids,
+            station_time: FixedStationTime::at(time(NOW), 1),
+            venue: InMemoryVenueVat::default(),
+        }
+    }
+
+    fn desk(&self) -> Desk<'_> {
+        Desk {
+            unit: &self.unit,
+            ids: self.ids.as_ref(),
+            station_time: &self.station_time,
+            venue: &self.venue,
+        }
+    }
+
+    /// The invoice recorded, or the panic of a refusal.
+    fn recorded(&self, id: InvoiceId) -> Invoice {
+        self.desk()
+            .record(id)
+            .unwrap_or_else(|e| panic!("the unit: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+
+    /// The entries of the journal, in the order of their recording.
+    fn entries(&self) -> Vec<ChangeEntry> {
+        self.unit
+            .recorded()
+            .into_iter()
+            .map(|recorded| recorded.entry)
+            .collect()
+    }
+
+    fn prices_of(&self, offer: OfferId) -> Vec<PurchasePrice> {
+        at_once(self.unit.purchase_prices_of_offer(offer)).expect("the prices")
+    }
+
+    fn the_article_named(&self, name: &str) -> Option<Article> {
+        let articles = at_once(self.unit.list_articles()).expect("the articles");
+        articles
+            .into_iter()
+            .find(|article| article.name().value() == name)
+    }
+
+    fn offers_of(&self, article: comptoir_purchasing::ArticleId) -> Vec<Offer> {
+        let offers = at_once(self.unit.offers_of_article(article, &today())).expect("the offers");
+        offers.into_iter().map(|one| one.offer).collect()
+    }
+
+    fn unit_price_of(&self, article: comptoir_purchasing::ArticleId) -> ArticlePriced {
+        let ports = ReadUnitPricePorts {
+            articles: &self.unit,
+            offers: &self.unit,
+            station_time: &self.station_time,
+        };
+        at_once(read_unit_price_of_article(ports, article))
+            .unwrap_or_else(|e| panic!("the read: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .unwrap_or_else(|reason| panic!("no unit price: {reason:?}"))
+    }
+
+    /// Records the invoice and says that it was refused so, nothing written: neither the stores
+    /// but for the invoices kept outside the journal, nor the journal.
+    fn refused_with_nothing_written(&self, id: InvoiceId) -> RecordInvoiceOutcome {
+        let (stores, entries) = (self.unit.stores(), self.entries());
+        let recorded: Recorded = self.desk().record(id);
+        let refusal = recorded
+            .unwrap_or_else(|e| panic!("the unit: {e}"))
+            .expect_err("a refusal");
+        assert_eq!(self.unit.stores(), stores, "nothing is written");
+        assert_eq!(self.entries(), entries, "nothing is journaled");
+        refusal.outcome
+    }
+}
+
+fn mascarpone_label() -> &'static str {
+    "MASCARPONE 500G"
+}
+
+// AC1: EX-2041 recorded in one write.
+
+#[test]
+fn ac1_ex_2041_is_recorded_in_one_write_its_lead_the_invoice_every_entry_from_an_invoice() {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+    let before = given.entries().len();
+
+    let recorded = given.recorded(invoice.id());
+
+    let InvoiceState::Recorded { write, at } = recorded.state() else {
+        panic!("recorded: {:?}", recorded.state());
+    };
+    assert_eq!(at, &time(NOW));
+    let written = given.entries().split_off(before);
+    assert!(
+        written.iter().all(|entry| entry.write() == Some(*write)),
+        "one write"
+    );
+    assert!(
+        written
+            .iter()
+            .all(|entry| entry.source() == Some(Source::Invoice)),
+        "every entry carries the source invoice"
+    );
+    let lead = written
+        .iter()
+        .find(|entry| entry.id() == write.uuid())
+        .expect("the lead of the write");
+    assert_eq!(
+        (lead.object_kind(), lead.object_id(), lead.action()),
+        (
+            "invoice",
+            invoice.id().to_string().as_str(),
+            ChangeAction::Changed
+        )
+    );
+    let told: Vec<(&str, ChangeAction)> = written
+        .iter()
+        .map(|entry| (entry.object_kind(), entry.action()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("purchase-price", ChangeAction::Created),
+            ("article", ChangeAction::Created),
+            ("offer", ChangeAction::Created),
+            ("purchase-price", ChangeAction::Created),
+            ("invoice-label", ChangeAction::Created),
+            ("invoice", ChangeAction::Changed),
+        ],
+        "the butter's price, the mascarpone with its pot and its price, its label, the invoice"
+    );
+}
+
+#[test]
+fn ac1_the_butter_is_9_60_euros_from_28_november_its_source_ex_2041_its_plaque_still_preferred() {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+
+    given.recorded(invoice.id());
+
+    let prices = given.prices_of(plaque_of_butter());
+    let of_the_day = prices
+        .iter()
+        .find(|price| price.date() == &day("2026-11-28"))
+        .expect("the butter's price of 28 November 2026");
+    assert_eq!(of_the_day.amount(), &euros(960));
+    assert_eq!(of_the_day.invoice_id(), Some(invoice.id()));
+    let butter = article_id::BEURRE.into();
+    let preferred: Vec<OfferId> = given
+        .offers_of(butter)
+        .iter()
+        .filter(|offer| offer.is_preferred())
+        .map(Offer::id)
+        .collect();
+    assert_eq!(preferred, [plaque_of_butter()]);
+    let unit_price = given.unit_price_of(butter);
+    assert_eq!(unit_price.amount, euros(960));
+    assert_eq!(unit_price.per, Quantity::of(1, Unit::Kilogram));
+}
+
+#[test]
+fn ac1_the_mascarpone_is_created_with_its_pot_of_500_g_at_laiterie_exemple_preferred_at_3_40_euros()
+{
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+
+    let recorded = given.recorded(invoice.id());
+
+    let mascarpone = given
+        .the_article_named(MASCARPONE)
+        .expect("the mascarpone created");
+    let offers = given.offers_of(mascarpone.id());
+    let [pot] = offers.as_slice() else {
+        panic!("one offer: {offers:?}");
+    };
+    assert_eq!(pot.supplier_id(), supplier_id::LAITERIE.into());
+    assert_eq!(pot.pack().size(), &Quantity::of(500, Unit::Gram));
+    assert!(pot.is_preferred(), "the first offer of an article created");
+    let prices = given.prices_of(pot.id());
+    let [price] = prices.as_slice() else {
+        panic!("one price: {prices:?}");
+    };
+    assert_eq!(
+        (price.date(), price.amount(), price.invoice_id()),
+        (&day("2026-11-28"), &euros(340), Some(invoice.id()))
+    );
+    assert_eq!(
+        recorded.lines()[2].link(),
+        &InvoiceLineLink::Offer {
+            offer_id: pot.id(),
+            by: LinkedBy::Person,
+        },
+        "the line is linked to the offer it created"
+    );
+    let label = given
+        .unit
+        .stores()
+        .labels_confirmed()
+        .iter()
+        .find(|label| label.label == mascarpone_label())
+        .cloned()
+        .expect("the label of the mascarpone");
+    assert_eq!(label.link, comptoir_purchasing::LabelLink::Offer(pot.id()));
+}
+
+#[test]
+fn ac1_the_milk_writes_no_price_and_reads_as_unchanged_since_17_november_and_the_delivery_writes_nothing()
+ {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+    let milk_before = given.prices_of(brique_of_milk());
+
+    let recorded = given.recorded(invoice.id());
+
+    assert_eq!(given.prices_of(brique_of_milk()), milk_before);
+    assert_eq!(
+        recorded.lines()[1].link(),
+        invoice.lines()[1].link(),
+        "the milk keeps its link"
+    );
+    assert_eq!(recorded.lines()[3].link(), invoice.lines()[3].link());
+    let milk = comptoir_purchasing::current_price_among(&milk_before, &day("2026-11-28"))
+        .expect("the milk's price");
+    assert_eq!(milk.date(), &day("2026-11-17"));
+    assert_eq!(milk.amount(), &euros(100));
+}
+
+// AC2: the refusals, nothing written.
+
+#[test]
+fn ac2_the_mascarpone_still_to_link_is_refused_lines_to_link_with_1_line() {
+    let given = Given::the_example_data();
+    let invoice = given.desk().read_as(the_answer_for_ex_2041());
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(
+        refused,
+        RecordInvoiceOutcome::LinesToLink {
+            lines: vec![invoice.lines()[2].id()]
+        }
+    );
+}
+
+#[test]
+fn ac2_the_butter_without_its_unit_price_is_refused_line_price_missing_on_its_line() {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+    let butter = invoice.lines()[0].id();
+    let correction = InvoiceLineCorrection {
+        unit_price: Some(String::new()),
+        ..InvoiceLineCorrection::default()
+    };
+    given.desk().correct_line(&invoice, butter, correction);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(
+        refused,
+        RecordInvoiceOutcome::LinePriceMissing { line: butter }
+    );
+}
+
+#[test]
+fn ac2_a_second_line_of_the_butter_is_refused_offer_given_twice_naming_both_lines() {
+    let given = Given::the_example_data();
+    let mut answer = the_answer_for_ex_2041();
+    let second = answer.lines[0].clone();
+    answer.lines.push(second);
+    let invoice = given.desk().to_record_as(answer);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(
+        refused,
+        RecordInvoiceOutcome::OfferGivenTwice {
+            lines: vec![invoice.lines()[0].id(), invoice.lines()[4].id()]
+        }
+    );
+}
+
+#[test]
+fn ac2_ex_2041_read_again_once_recorded_is_refused_invoice_already_recorded_naming_30_november() {
+    let given = Given::the_example_data();
+    let first = given.desk().ex_2041_to_record();
+    given.recorded(first.id());
+    // Read again, its mascarpone is linked to the pot by the label the recording confirmed.
+    let again = given.desk().read_as(the_answer_for_ex_2041());
+
+    let refused = given.refused_with_nothing_written(again.id());
+
+    assert_eq!(
+        refused,
+        RecordInvoiceOutcome::InvoiceAlreadyRecorded {
+            invoice: first.id(),
+            on: day("2026-11-30"),
+        }
+    );
+}
+
+#[test]
+fn ac2_ex_2041_dated_1_december_a_day_after_today_is_refused_invalid_date() {
+    let given = Given::the_example_data();
+    let answer = InvoiceAsRead {
+        date: Some("01/12/2026".to_string()),
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.desk().to_record_as(answer);
+    assert_eq!(invoice.date(), Some(&day("2026-12-01")));
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(refused, RecordInvoiceOutcome::InvalidDate);
+}
+
+#[test]
+fn an_invoice_without_a_supplier_is_refused_supplier_missing() {
+    let given = Given::the_example_data();
+    let answer = InvoiceAsRead {
+        supplier_written: None,
+        supplier_proposed: None,
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.desk().read_as(answer);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(refused, RecordInvoiceOutcome::SupplierMissing);
+}
+
+#[test]
+fn an_invoice_without_a_date_is_refused_invalid_date() {
+    let given = Given::the_example_data();
+    let answer = InvoiceAsRead {
+        date: None,
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.desk().to_record_as(answer);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(refused, RecordInvoiceOutcome::InvalidDate);
+}
+
+#[test]
+fn at_a_venue_not_subject_to_vat_a_line_without_its_rate_is_refused_vat_rate_missing() {
+    let given = Given {
+        venue: InMemoryVenueVat::not_subject_to_vat(),
+        ..Given::the_example_data()
+    };
+    let invoice = given.desk().ex_2041_to_record();
+    let milk = invoice.lines()[1].id();
+    let correction = InvoiceLineCorrection {
+        vat_rate: Some(String::new()),
+        ..InvoiceLineCorrection::default()
+    };
+    given.desk().correct_line(&invoice, milk, correction);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(refused, RecordInvoiceOutcome::VatRateMissing { line: milk });
+}
+
+#[test]
+fn an_invoice_recorded_is_refused_invoice_recorded() {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+    given.recorded(invoice.id());
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(refused, RecordInvoiceOutcome::InvoiceRecorded);
+}
+
+// AC3: the price of the invoice's day.
+
+#[test]
+fn ac3_the_butter_at_9_20_euros_on_2_october_is_refused_date_priced_by_an_invoice_naming_ex_2012() {
+    let given = Given::the_example_data();
+    let mut answer = InvoiceAsRead {
+        date: Some("02/10/2026".to_string()),
+        ..the_answer_for_ex_2041()
+    };
+    answer.lines[0].unit_price = Some("9,20".to_string());
+    answer.lines[0].amount = Some("92,00".to_string());
+    let invoice = given.desk().to_record_as(answer);
+    let ex_2012: InvoiceId = invoice_id(2).into();
+
+    let recorded = given.desk().record(invoice.id());
+    let refusal = recorded
+        .unwrap_or_else(|e| panic!("the unit: {e}"))
+        .expect_err("a refusal");
+
+    assert_eq!(
+        refusal.outcome,
+        RecordInvoiceOutcome::DatePricedByAnInvoice {
+            line: invoice.lines()[0].id(),
+            invoice: ex_2012,
+        }
+    );
+    assert!(refusal.message.contains("EX-2012"), "{}", refusal.message);
+    given.refused_with_nothing_written(invoice.id());
+}
+
+fn the_milk_typed_by_hand_on_28_november_at(cents: i64) -> PurchasePrice {
+    a_purchase_price()
+        .with_id(uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0491).into())
+        .of_offer(brique_of_milk())
+        .dated("2026-11-28")
+        .of(euros(cents))
+        .build()
+}
+
+#[test]
+fn ac3_the_milk_typed_by_hand_at_1_10_euros_on_28_november_is_corrected_to_1_00_euros_its_source_ex_2041()
+ {
+    let typed = the_milk_typed_by_hand_on_28_november_at(110);
+    let given = Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed.clone()),
+    );
+    let invoice = given.desk().ex_2041_to_record();
+    let before = given.entries().len();
+
+    let recorded = given.recorded(invoice.id());
+
+    let corrected = given
+        .prices_of(brique_of_milk())
+        .into_iter()
+        .find(|price| price.id() == typed.id())
+        .expect("the milk's price of 28 November 2026");
+    assert_eq!(corrected.amount(), &euros(100));
+    assert_eq!(corrected.invoice_id(), Some(invoice.id()));
+    let InvoiceState::Recorded { write, .. } = recorded.state() else {
+        panic!("recorded");
+    };
+    let written = given.entries().split_off(before);
+    let correction = written
+        .iter()
+        .find(|entry| entry.object_id() == typed.id().to_string())
+        .expect("the correction in the write");
+    assert_eq!(correction.action(), ChangeAction::Changed);
+    assert_eq!(correction.write(), Some(*write));
+    let fields: Vec<&str> = correction.fields().iter().map(|f| f.name()).collect();
+    assert_eq!(fields, ["amount", "invoiceId"]);
+}
+
+#[test]
+fn ac3_the_milk_typed_by_hand_at_1_00_euros_writes_nothing() {
+    let typed = the_milk_typed_by_hand_on_28_november_at(100);
+    let given = Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed.clone()),
+    );
+    let invoice = given.desk().ex_2041_to_record();
+    let before = given.entries().len();
+
+    given.recorded(invoice.id());
+
+    assert!(
+        given.prices_of(brique_of_milk()).contains(&typed),
+        "the price typed by hand, as it was"
+    );
+    let written = given.entries().split_off(before);
+    assert!(
+        written
+            .iter()
+            .all(|entry| entry.object_id() != typed.id().to_string()),
+        "nothing about the milk's price"
+    );
+}
+
+// AC5: a fault keeps nothing; the label confirmed links the next invoice.
+
+#[test]
+fn ac5_a_fault_met_after_the_prices_are_written_keeps_nothing_of_the_recording() {
+    let given =
+        Given::holding(with_the_invoices_recorded(the_example_data()).failing_to_keep_labels());
+    let invoice = given.desk().ex_2041_to_record();
+    let (stores, entries) = (given.unit.stores(), given.entries());
+
+    let recorded = given.desk().record(invoice.id());
+
+    assert!(
+        matches!(recorded, Err(WriteFailure::Failed(_))),
+        "the fault: {recorded:?}"
+    );
+    assert_eq!(given.unit.stores(), stores, "nothing is kept");
+    assert_eq!(given.entries(), entries, "nothing is journaled");
+    assert!(given.the_article_named(MASCARPONE).is_none());
+}
+
+#[test]
+fn ac5_once_ex_2041_is_recorded_mascarpone_500g_on_another_invoice_of_laiterie_is_linked_to_the_pot_by_its_label()
+ {
+    let given = Given::the_example_data();
+    let invoice = given.desk().ex_2041_to_record();
+    let recorded = given.recorded(invoice.id());
+    let InvoiceLineLink::Offer { offer_id: pot, .. } = recorded.lines()[2].link() else {
+        panic!("the mascarpone linked to its pot");
+    };
+    let answer = InvoiceAsRead {
+        number: Some("EX-2049".to_string()),
+        date: Some("29/11/2026".to_string()),
+        ..the_answer_for_ex_2041()
+    };
+
+    let next = given.desk().read_as(answer);
+
+    assert_eq!(
+        next.lines()[2].link(),
+        &InvoiceLineLink::Offer {
+            offer_id: *pot,
+            by: LinkedBy::Label,
+        }
+    );
+}

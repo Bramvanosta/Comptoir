@@ -5,7 +5,9 @@
 //! as the assistant keeps it, which an adapter of a database reads its cost from.
 
 use comptoir_journal::testing::IdsInOrder;
-use comptoir_journal::{ChangeRecorder, Entries, Outcome, RecordedEntry, WriteFailure, WriteUnit};
+use comptoir_journal::{
+    ChangeRecorder, Entries, Outcome, RecordedEntry, WriteFailure, WriteId, WriteUnit,
+};
 use comptoir_kernel::{Amount, Name, Quantity, Ratio, Unit};
 
 use super::{InMemory, an_actor, an_example_write, example_id, read, recorder};
@@ -14,9 +16,9 @@ use crate::testing::{
 };
 use crate::{
     ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceId,
-    InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository, InvoiceState, LeftBy,
-    LinkedBy, ListedInvoice, OfferRepository, Pack, PackDescription, ReadingByAi,
-    SupplierRepository,
+    InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository, InvoiceState,
+    LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository, Pack,
+    PackDescription, ReadingByAi, SupplierRepository,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -510,6 +512,125 @@ pub async fn finds_a_supplier_and_an_article_by_their_names_whatever_the_case<
     assert!(found.4.is_empty(), "no label is confirmed: {:?}", found.4);
 }
 
+/// CPT-29.4: the recorded invoice of a supplier is found by its number, character for character;
+/// none of another number, of another supplier, or not recorded.
+pub async fn finds_the_recorded_invoice_of_a_supplier_by_its_number<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let other = a_supplier()
+        .with_id(example_id(0xf2).into())
+        .named("Grossiste exemple")
+        .build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_supplier(&other).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await.unwrap_or_else(|e| panic!("the suppliers: {e}"));
+    let file = an_invoice_file();
+    let recorded = an_invoice()
+        .with_id(invoice_id(0xa01))
+        .from_supplier(supplier.id())
+        .numbered("EX-9001")
+        .dated("2026-11-28")
+        .recorded_by(WriteId::new(example_id(0xe01)))
+        .build();
+    let to_review = an_invoice()
+        .with_id(invoice_id(0xa02))
+        .from_supplier(supplier.id())
+        .numbered("EX-9002")
+        .build();
+    add(&harness, &recorded, &file).await;
+    add(&harness, &to_review, &file).await;
+
+    let found = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores
+                .find_recorded_invoice(supplier.id(), "EX-9001")
+                .await?,
+            stores
+                .find_recorded_invoice(supplier.id(), "ex-9001")
+                .await?,
+            stores.find_recorded_invoice(other.id(), "EX-9001").await?,
+            stores
+                .find_recorded_invoice(supplier.id(), "EX-9002")
+                .await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(found.0, Some(recorded));
+    assert_eq!((found.1, found.2, found.3), (None, None, None));
+}
+
+/// CPT-29.4: a label confirmed is kept, found by its identifier and listed for its supplier; kept
+/// again under its identifier, it takes the place of the first; removed, it is gone, and removing
+/// it again removes none.
+pub async fn keeps_a_label_confirmed_in_the_place_of_its_identifier_and_removes_it<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let article = an_article().with_id(example_id(0x213).into()).build();
+    let offer = an_offer()
+        .with_id(example_id(0x301).into())
+        .of_article(article.id())
+        .from_supplier(supplier.id())
+        .preferred()
+        .build();
+    let label = LabelConfirmed {
+        id: example_id(0xc01).into(),
+        supplier_id: supplier.id(),
+        label: "MASCARPONE 500G".to_string(),
+        link: LabelLink::Offer(offer.id()),
+    };
+    let left = LabelConfirmed {
+        link: LabelLink::Left,
+        ..label.clone()
+    };
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_article(&article).await?;
+            stores.add_offer(&offer).await?;
+            stores.keep_label_confirmed(&label).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await.unwrap_or_else(|e| panic!("the label: {e}"));
+
+    // A label confirmed is journaled with the recording that writes it.
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            let first = stores.find_label_confirmed_for_change(label.id).await?;
+            stores.keep_label_confirmed(&left).await?;
+            let listed = stores.labels_confirmed_for(supplier.id()).await?;
+            let removed = stores.remove_label_confirmed(label.id).await?;
+            let again = stores.remove_label_confirmed(label.id).await?;
+            let gone = stores.find_label_confirmed_for_change(label.id).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit((first, listed, removed, again, gone)))
+        },
+    );
+    let kept = unit
+        .await
+        .unwrap_or_else(|e| panic!("the label kept again: {e}"));
+
+    assert_eq!(kept.0, Some(label.clone()));
+    assert_eq!(kept.1, [left]);
+    assert_eq!((kept.2, kept.3), (true, false));
+    assert_eq!(kept.4, None);
+}
+
 /// The tests of the contract of the invoices for a harness, in one of the two forms of
 /// `__purchasing_contract_tests`.
 #[macro_export]
@@ -526,6 +647,8 @@ macro_rules! invoices_contract {
             keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_them,
             replaces_an_invoice_with_what_each_of_its_lines_is_linked_to,
             finds_a_supplier_and_an_article_by_their_names_whatever_the_case,
+            finds_the_recorded_invoice_of_a_supplier_by_its_number,
+            keeps_a_label_confirmed_in_the_place_of_its_identifier_and_removes_it,
         );
     };
 }

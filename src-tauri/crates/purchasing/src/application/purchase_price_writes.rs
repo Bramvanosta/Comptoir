@@ -14,29 +14,50 @@ use crate::domain::purchase_price::{
 /// The kind of object a purchase price is in the change journal.
 pub const PURCHASE_PRICE_OBJECT_KIND: &str = "purchase-price";
 
-/// Every field of a purchase price, in the order the change journal lists them.
+/// The fields of every purchase price, in the order the change journal lists them.
 pub const PURCHASE_PRICE_FIELDS: [PurchasePriceField; 3] = [
     PurchasePriceField::OfferId,
     PurchasePriceField::Date,
     PurchasePriceField::Amount,
 ];
 
+/// Every field a purchase price may have, its invoice last: what its value before is read of.
+pub const EVERY_PURCHASE_PRICE_FIELD: [PurchasePriceField; 4] = [
+    PurchasePriceField::OfferId,
+    PurchasePriceField::Date,
+    PurchasePriceField::Amount,
+    PurchasePriceField::Invoice,
+];
+
+/// The fields of the price the change journal tells: its invoice only when it has one, so that a
+/// price typed by hand is journaled as it always was.
+pub fn fields_of(price: &PurchasePrice) -> &'static [PurchasePriceField] {
+    match price.invoice_id() {
+        Some(_) => &EVERY_PURCHASE_PRICE_FIELD,
+        None => &PURCHASE_PRICE_FIELDS,
+    }
+}
+
 fn name_of(field: PurchasePriceField) -> &'static str {
     match field {
         PurchasePriceField::OfferId => "offerId",
         PurchasePriceField::Date => "date",
         PurchasePriceField::Amount => "amount",
+        PurchasePriceField::Invoice => "invoiceId",
     }
 }
 
 /// The value of a field of a purchase price as the change journal keeps it: its offer by its
 /// identifier, its date as the text of the day, `2026-11-12`, and its amount, a number of euros,
-/// in the exact wire form of a ratio.
+/// in the exact wire form of a ratio, and its invoice by its identifier, `null` for none.
 fn value_of(price: &PurchasePrice, field: PurchasePriceField) -> Value {
     match field {
         PurchasePriceField::OfferId => json!(price.offer_id().to_string()),
         PurchasePriceField::Date => json!(price.date().to_string()),
         PurchasePriceField::Amount => journaled_ratio(Some(price.amount().euros())),
+        PurchasePriceField::Invoice => price
+            .invoice_id()
+            .map_or(Value::Null, |id| json!(id.to_string())),
     }
 }
 
@@ -111,7 +132,7 @@ where
         return Err(stores.purchase_price_fault(PurchasePriceFault::NotRemoved(removed.id())));
     }
     let id = removed.id().to_string();
-    entries.record(JOURNALED_PURCHASE_PRICE.deleted(id, &PURCHASE_PRICE_FIELDS, removed));
+    entries.record(JOURNALED_PURCHASE_PRICE.deleted(id, fields_of(removed), removed));
     Ok(())
 }
 

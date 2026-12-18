@@ -18,7 +18,10 @@
 //! articles alone; the lines of an invoice are matched by the core, its supplier found by the name
 //! proposed and each line linked by the label confirmed of a line of that supplier or by the
 //! article proposed, its price brought to the pack of its offer, then linked, marked to create or
-//! left by the person, its totals checked (`InvoiceLineMatching`).
+//! left by the person, its totals checked (`InvoiceLineMatching`); an invoice reviewed recorded in
+//! one write from the source `invoice`, each price it gives a dated price of its offer whose source
+//! is the invoice, the articles it creates and the labels of its lines confirmed for its supplier,
+//! and that write undone at once, its undo undone in turn while the invoice is as the undo left it.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -118,6 +121,9 @@ pub use application::invoice_reading::{
     InvoiceFileRead, InvoiceFileReading, InvoiceNamesKnown, ReadInvoiceFilePorts,
     ReadInvoiceFileRequest, read_invoice_through,
 };
+pub use application::invoice_writes::{
+    INVOICE_KINDS, INVOICE_OBJECT_KIND, LABEL_CONFIRMED_OBJECT_KIND,
+};
 pub use application::invoices::{
     AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ChangeInvoiceRequest,
     CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, DiscardInvoiceOutcome,
@@ -180,6 +186,9 @@ pub use application::read_unit_prices::{
     list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
     list_the_articles_kept, list_variants_with_their_unit_prices, read_unit_price_of_article,
 };
+pub use application::record_invoice::{
+    RecordInvoiceOutcome, RecordInvoicePorts, RecordInvoiceRequest, record_invoice,
+};
 pub use application::remove_purchase_price::{
     RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
     remove_purchase_price,
@@ -218,7 +227,7 @@ pub use domain::invoice_file::{
     MAXIMUM_INVOICE_FILE_BYTES,
 };
 pub use domain::invoice_line_link::{
-    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
+    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy,
 };
 pub use domain::named;
 pub use domain::offer::{

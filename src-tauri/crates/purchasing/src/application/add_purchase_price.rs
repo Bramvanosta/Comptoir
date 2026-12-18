@@ -6,7 +6,7 @@ use super::offer_ports::OfferRepository;
 use super::offer_writes::unknown_offer_message;
 use super::purchase_price_ports::{PurchasePriceAddition, PurchasePriceRepository};
 use super::purchase_price_writes::{
-    JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, date_already_priced_message,
+    JOURNALED_PURCHASE_PRICE, date_already_priced_message, fields_of,
     offer_for_change_of_its_prices,
 };
 use crate::domain::offer::OfferId;
@@ -97,6 +97,7 @@ where
         offer_id,
         date,
         amount,
+        invoice_id: None,
     };
     let price = match PurchasePrice::entered_on(&ports.station_time.today(), description) {
         Ok(price) => price,
@@ -146,7 +147,7 @@ where
         }
     }
     let id = price.id().to_string();
-    entries.record(JOURNALED_PURCHASE_PRICE.created(id, &PURCHASE_PRICE_FIELDS, price));
+    entries.record(JOURNALED_PURCHASE_PRICE.created(id, fields_of(price), price));
     Ok(Outcome::Commit(Ok(price.clone())))
 }
 

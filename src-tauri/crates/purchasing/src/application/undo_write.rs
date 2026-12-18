@@ -1,7 +1,7 @@
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, FieldChange, Journaled, Outcome,
-    OwnedBy, UndoOutcome, ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit,
-    undo_refused, unless_it_wrote_nothing,
+    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, FieldChange, Journaled,
+    LaterChange, Outcome, OwnedBy, UndoOutcome, ValuesBefore, WriteFailure, WriteId,
+    WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::Refusal;
 use uuid::Uuid;
@@ -15,15 +15,22 @@ use super::delete_article::{self, DeleteArticleOutcome};
 use super::delete_offer::{self, DeleteOfferOutcome};
 use super::delete_supplier::{self, DeleteSupplierOutcome};
 use super::delete_variant::{self, DeleteVariantOutcome};
+use super::invoice_lines::InvoiceLineMatching;
+use super::invoice_ports::InvoiceRepository;
+use super::invoice_writes::{
+    INVOICE_KINDS, INVOICE_OBJECT_KIND, JOURNALED_LABEL, LABEL_CONFIRMED_OBJECT_KIND, LABEL_FIELDS,
+    LabelField, invoice_changed, is_as_journaled, label_of, linked_as_journaled,
+};
 use super::move_offer::MoveOfferOutcome;
 use super::offer_ports::{OfferFault, OfferRepository};
 use super::offer_writes::{
     JOURNALED_OFFER, OFFER_OBJECT_KIND, article_for_change_with_its_offers,
     offers_and_variants_for_change_of, write_with_their_entries,
 };
-use super::purchase_price_ports::PurchasePriceRepository;
+use super::purchase_price_ports::{PurchasePriceFault, PurchasePriceRepository};
 use super::purchase_price_writes::{
-    JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_FIELDS, PURCHASE_PRICE_OBJECT_KIND,
+    EVERY_PURCHASE_PRICE_FIELD, JOURNALED_PURCHASE_PRICE, PURCHASE_PRICE_OBJECT_KIND,
+    price_for_change,
 };
 use super::remove_purchase_price;
 use super::sale_ports::ArticleSales;
@@ -37,6 +44,8 @@ use super::variant_writes::{
     JOURNALED_VARIANT, VARIANT_OBJECT_KIND, write_variants_with_their_entries,
 };
 use crate::domain::article::{Article, ArticleChange, ArticleField, ArticleId};
+use crate::domain::invoice::{InvoiceId, InvoiceState};
+use crate::domain::invoice_line_link::{LabelConfirmed, LabelLink};
 use crate::domain::offer::{
     ArticleOffers, Offer, OfferField, OfferMoveOutcome, OfferVariantOutcome, VariantsOutcome,
 };
@@ -138,7 +147,9 @@ where
         + SupplierRepository<Error = U::Error>
         + SupplierUses<Error = U::Error>
         + DeletionReading<Error = U::Error>
-        + WriteToUndoReading<Error = U::Error>,
+        + WriteToUndoReading<Error = U::Error>
+        + InvoiceRepository<Error = U::Error>
+        + InvoiceLineMatching<Error = U::Error>,
     A: ArticleUses<U::Stores, Error = U::Error>,
     C: ArticleSales<U::Stores, Error = U::Error>,
 {
@@ -192,7 +203,9 @@ where
         + SupplierRepository<Error = E>
         + SupplierUses<Error = E>
         + DeletionReading<Error = E>
-        + WriteToUndoReading<Error = E>,
+        + WriteToUndoReading<Error = E>
+        + InvoiceRepository<Error = E>
+        + InvoiceLineMatching<Error = E>,
     A: ArticleUses<S, Error = E>,
     C: ArticleSales<S, Error = E>,
 {
@@ -212,6 +225,13 @@ where
         .into_iter()
         .map(|recorded| recorded.entry)
         .collect();
+    if written
+        .iter()
+        .any(|entry| INVOICE_KINDS.contains(&entry.object_kind()))
+    {
+        entries.undoing(write);
+        return undo_a_recording(stores, entries, ports, write, &written).await;
+    }
     if written
         .iter()
         .any(|entry| !PURCHASING_KINDS.contains(&entry.object_kind()))
@@ -730,17 +750,31 @@ where
             Ok(Outcome::Commit(Ok(())))
         }
         _ => {
-            // A correction changes the amount of a price alone: its amount before comes back.
+            // A correction by hand changes the amount of a price alone: its amount before comes
+            // back. One by the recording of an invoice changes its source too, which comes back
+            // with it.
             let Some(now) = stores.find_purchase_price_for_change(id.into()).await? else {
                 return Ok(undone_with(gone("the price")));
             };
-            let (values, _) = as_it_was(
+            let (values, changed) = as_it_was(
                 &JOURNALED_PURCHASE_PRICE,
                 &now,
-                &PURCHASE_PRICE_FIELDS,
+                &EVERY_PURCHASE_PRICE_FIELD,
                 entry,
             );
             let was = read_or_refuse!(price_of(&ValuesBefore::of(kind, object_id, &values)));
+            if was.invoice_id() != now.invoice_id() {
+                if price_for_change(stores, now.id()).await?.is_none() {
+                    return Ok(undone_with(gone("the price")));
+                }
+                if !stores.replace_purchase_price(&was).await? {
+                    let fault = PurchasePriceFault::NotReplaced(was.id());
+                    return Err(stores.purchase_price_fault(fault));
+                }
+                let id = id.to_string();
+                entries.record(JOURNALED_PURCHASE_PRICE.changed(id, &changed, &now, &was));
+                return Ok(Outcome::Commit(Ok(())));
+            }
             let amount = was.amount().clone();
             let correcting =
                 correct_purchase_price::correct_with_its_entry(stores, entries, id.into(), amount)
@@ -751,4 +785,222 @@ where
             ))
         }
     }
+}
+
+/// The undo of a write that holds an invoice (CPT-29.4): a recording, or the undo of one.
+///
+/// A recording, its invoice gone to recorded, is taken back: the invoice back to review as it was
+/// confirmed, each label it confirmed as it was before, and every other entry undone as
+/// `undo_purchasing_entries` undoes it, the latest first, a price it corrected taking back its
+/// amount and its source.
+///
+/// The undo of a recording, its invoice gone back to review, is undone so that the invoice is
+/// recorded again with what its recording wrote: only while the invoice is as that undo left it,
+/// the corrections and the discarding of an invoice being written outside the journal, which
+/// `changed_since` would not see otherwise; it is refused `changed_since` naming the undo then.
+/// What the undo deleted comes back as `undo_purchasing_deletion` brings it back, what it changed
+/// takes the value it had before, and each label as it was.
+async fn undo_a_recording<S, A, C, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    ports: (&A, &C),
+    write: WriteId,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>
+        + SupplierRepository<Error = E>
+        + SupplierUses<Error = E>
+        + DeletionReading<Error = E>
+        + InvoiceRepository<Error = E>
+        + InvoiceLineMatching<Error = E>,
+    A: ArticleUses<S, Error = E>,
+    C: ArticleSales<S, Error = E>,
+{
+    let unreadable = |what: &str| {
+        undone_with(undo_refused(
+            UndoOutcome::Unreadable,
+            format!("the write records an invoice and {what}: no recording does"),
+        ))
+    };
+    let of_the_invoice: Vec<&ChangeEntry> = written
+        .iter()
+        .filter(|entry| entry.object_kind() == INVOICE_OBJECT_KIND)
+        .collect();
+    let [invoice_entry] = of_the_invoice.as_slice() else {
+        return Ok(unreadable("holds another invoice"));
+    };
+    if invoice_entry.action() != ChangeAction::Changed {
+        return Ok(unreadable("creates or deletes it"));
+    }
+    let labels: Vec<&ChangeEntry> = written
+        .iter()
+        .filter(|entry| entry.object_kind() == LABEL_CONFIRMED_OBJECT_KIND)
+        .collect();
+    let purchasing: Vec<ChangeEntry> = written
+        .iter()
+        .filter(|entry| !INVOICE_KINDS.contains(&entry.object_kind()))
+        .cloned()
+        .collect();
+    if purchasing
+        .iter()
+        .any(|entry| !PURCHASING_KINDS.contains(&entry.object_kind()))
+    {
+        return Ok(across_contexts(
+            "the write holds an object of another context: it is undone across the contexts",
+        ));
+    }
+    let id: InvoiceId = read_or_refuse!(ValuesBefore::of_the_entry(invoice_entry).id()).into();
+    let state_after = invoice_entry
+        .fields()
+        .iter()
+        .find(|field| field.name() == "state")
+        .and_then(FieldChange::after)
+        .and_then(|value| value.as_str());
+    let fields = invoice_entry.fields();
+    match state_after {
+        Some("recorded") => {
+            let Some(now) = stores.find_invoice_for_change(id).await? else {
+                return Ok(undone_with(gone("the invoice")));
+            };
+            let was = read_or_refuse!(linked_as_journaled(
+                &now,
+                fields,
+                false,
+                InvoiceState::ToReview
+            ));
+            if !stores.replace_invoice(&was).await? {
+                return Ok(undone_with(gone("the invoice")));
+            }
+            entries.record_lead(invoice_changed(&now, &was));
+            for label in labels.iter().rev() {
+                let undone = label_back(stores, entries, label).await?;
+                if !matches!(undone, Outcome::Commit(Ok(()))) {
+                    return Ok(undone);
+                }
+            }
+            undo_purchasing_entries(stores, entries, ports, &purchasing).await
+        }
+        Some("to_review") => {
+            let changed_since = || {
+                let later = LaterChange {
+                    write,
+                    object_kind: INVOICE_OBJECT_KIND.to_string(),
+                    object_id: id.to_string(),
+                    happened_at: invoice_entry.happened_at(),
+                };
+                undone_with(undo_refused(
+                    UndoOutcome::ChangedSince(later),
+                    format!(
+                        "the invoice {id} was corrected or discarded since the undo of its \
+                         recording: it is recorded again from its screen"
+                    ),
+                ))
+            };
+            let Some(now) = stores.find_invoice_for_change(id).await? else {
+                return Ok(changed_since());
+            };
+            if !is_as_journaled(&now, fields, true) {
+                return Ok(changed_since());
+            }
+            let (deleted, others): (Vec<ChangeEntry>, Vec<ChangeEntry>) = purchasing
+                .into_iter()
+                .partition(|entry| entry.action() == ChangeAction::Deleted);
+            if !deleted.is_empty() {
+                let restored = undo_the_deletion(stores, entries, &deleted).await?;
+                if !matches!(restored, Outcome::Commit(Ok(()))) {
+                    return Ok(restored);
+                }
+            }
+            for entry in others.iter().rev() {
+                let undone = match entry.action() {
+                    ChangeAction::Created => {
+                        delete_what_it_created(stores, entries, ports, entry).await?
+                    }
+                    _ => change_back(stores, entries, ports, entry).await?,
+                };
+                if !matches!(undone, Outcome::Commit(Ok(()))) {
+                    return Ok(undone);
+                }
+            }
+            for label in labels.iter().rev() {
+                let undone = label_back(stores, entries, label).await?;
+                if !matches!(undone, Outcome::Commit(Ok(()))) {
+                    return Ok(undone);
+                }
+            }
+            let at = entries.time();
+            // The state is journaled by its word: the write that records it again is its lead,
+            // whose identifier the unit gives once the lead is recorded.
+            let recorded_again = InvoiceState::Recorded { write, at };
+            let again = read_or_refuse!(linked_as_journaled(&now, fields, false, recorded_again));
+            entries.record_lead(invoice_changed(&now, &again));
+            let write = entries
+                .write()
+                .unwrap_or_else(|| panic!("A write without its lead."));
+            let again = again.in_the_state(InvoiceState::Recorded { write, at });
+            if !stores.replace_invoice(&again).await? {
+                return Ok(changed_since());
+            }
+            Ok(Outcome::Commit(Ok(())))
+        }
+        _ => Ok(unreadable("does not record it nor put it back to review")),
+    }
+}
+
+/// What an entry of a label confirmed did, taken back: a label confirmed first is removed, one
+/// whose link changed links what it linked before, one removed comes back, unless the supplier
+/// has that label confirmed again since (`place_taken`).
+async fn label_back<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    entry: &ChangeEntry,
+) -> Result<Outcome<Undoing>, E>
+where
+    S: InvoiceLineMatching<Error = E>,
+{
+    let before = ValuesBefore::of_the_entry(entry);
+    let id = read_or_refuse!(before.id()).into();
+    let object_id = entry.object_id().to_string();
+    match entry.action() {
+        ChangeAction::Created => {
+            let Some(now) = stores.find_label_confirmed_for_change(id).await? else {
+                return Ok(undone_with(gone("the label")));
+            };
+            if !stores.remove_label_confirmed(id).await? {
+                return Ok(undone_with(gone("the label")));
+            }
+            entries.record(JOURNALED_LABEL.deleted(object_id, &LABEL_FIELDS, &now));
+        }
+        ChangeAction::Changed => {
+            let Some(now) = stores.find_label_confirmed_for_change(id).await? else {
+                return Ok(undone_with(gone("the label")));
+            };
+            let link = match read_or_refuse!(before.optional_uuid("offerId")) {
+                Some(offer_id) => LabelLink::Offer(offer_id.into()),
+                None => LabelLink::Left,
+            };
+            let was = LabelConfirmed {
+                link,
+                ..now.clone()
+            };
+            stores.keep_label_confirmed(&was).await?;
+            entries.record(JOURNALED_LABEL.changed(object_id, &[LabelField::Offer], &now, &was));
+        }
+        ChangeAction::Deleted => {
+            let was = read_or_refuse!(label_of(&before));
+            let of_the_supplier = stores.labels_confirmed_for(was.supplier_id).await?;
+            if of_the_supplier.iter().any(|kept| kept.label == was.label) {
+                return Ok(undone_with(undo_refused(
+                    UndoOutcome::PlaceTaken,
+                    "the supplier has that label confirmed again since",
+                )));
+            }
+            stores.keep_label_confirmed(&was).await?;
+            entries.record(JOURNALED_LABEL.created(object_id, &LABEL_FIELDS, &was));
+        }
+    }
+    Ok(Outcome::Commit(Ok(())))
 }
