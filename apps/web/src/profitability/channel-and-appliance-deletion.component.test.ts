@@ -116,7 +116,7 @@ const OVEN_IN_USE: RecipesUsingTheAppliance = {
   ],
   recipesShown:
     "« Cookie chocolat noisette », « Financier noisette », « Flan vanille », « Paris-brest individuel » et « Tartelette citron meringuée »",
-  said: "Les étapes de ces 5 recettes l'utilisent. Retire-le de leurs étapes d'abord.",
+  said: "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord.",
 };
 
 /** Appareils without the cooling cell, as the core reads it once the cell is deleted. */
@@ -596,7 +596,7 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
     "Four ventilé ne peut pas être supprimé",
   );
   await expect(sheet).toContainText(
-    "Les étapes de ces 5 recettes l'utilisent. Retire-le de leurs étapes d'abord.",
+    "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord.",
   );
   await expect(sheet.getByRole("link")).toHaveText(OVEN_IN_USE.recipes.map(({ name }) => name));
   await expect(sheet.getByRole("link").first()).toHaveAttribute(

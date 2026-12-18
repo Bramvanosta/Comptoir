@@ -603,7 +603,7 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
     assert_eq!(
         refused["data"]["said"],
         json!(
-            "Les \u{E9}tapes de ces 5 recettes l'utilisent. Retire-le de leurs \u{E9}tapes d'abord."
+            "Ces 5 recettes l'utilisent dans leurs \u{E9}tapes. Retire-le de leurs \u{E9}tapes d'abord."
         )
     );
     assert_eq!(on.entries().await, entries);

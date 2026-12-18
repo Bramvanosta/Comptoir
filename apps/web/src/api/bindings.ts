@@ -2824,8 +2824,8 @@ export type RecipesInTheSidebar = {
  *  The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
  *  each once, in the order of their names, by its identifier and its name as it is written, and
  *  their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
- *  says, and what the sheet of the refusal says of them (CPT-16.22): `Les étapes de ces 5 recettes
- *  l'utilisent. Retire-le de leurs étapes d'abord.`
+ *  says, and what the sheet of the refusal says of them (CPT-16.22): `Ces 5 recettes l'utilisent
+ *  dans leurs étapes. Retire-le de leurs étapes d'abord.`
  */
 export type RecipesUsingTheAppliance = {
 	recipes: Named[],

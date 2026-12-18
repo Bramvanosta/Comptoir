@@ -108,7 +108,7 @@ test.describe("on 1 December 2026", () => {
       "Four ventilé ne peut pas être supprimé",
     );
     await expect(sheet).toContainText(
-      "Les étapes de ces 5 recettes l'utilisent. Retire-le de leurs étapes d'abord.",
+      "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord.",
     );
     await expect(sheet.getByRole("link")).toHaveText([
       "Cookie chocolat noisette",

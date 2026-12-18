@@ -1967,6 +1967,7 @@ Claude's calls, 2026-12-17, for CPT-16.22, on what no mockup draws; Bram can rev
 - ⌘⌫ (Édition, "Supprimer") deletes the channel shown on Canaux, but while the focus is in a field (its "Nom", the search of what to sell), where it deletes the line typed; on Appareils it deletes the appliance whose "…" or menu has the focus, and does nothing elsewhere. It does nothing while a sheet or a popover is open.
 - The menu "…" of the toolbar is named "Autres actions, le canal Événement" for assistive technology; the entry "Modifier…" of an appliance now reads "Modifier l'appareil…", as `Appareil-menu-supprimer` writes it.
 - The sheet of a refusal is one component for the article, the channel and the appliance (`removal/deletion-refused.tsx`), the article's sheet unchanged.
+- 2026-12-18: the sentence for an appliance no longer counts steps it does not know, since one step may use it: "Ces 5 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord." ("Cette recette l'utilise dans ses étapes. Retire-le de ses étapes d'abord." for one), the count the core's as before. It replaces the sentence of the first call above.
 
 ### The parts a cost counts, chosen in Réglages
 
