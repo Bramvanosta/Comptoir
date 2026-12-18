@@ -15,7 +15,8 @@ use comptoir_journal::{Actor, FieldChange, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
-    list_recipe_tiles_inner, read_full_cost_inner, read_margins_of_product_inner, read_venue_inner,
+    change_venue_inner, list_recipe_tiles_inner, read_full_cost_inner,
+    read_margins_of_product_inner, read_venue_inner,
 };
 use comptoir_lib::contract::{CountedParts, ShownVenue};
 use comptoir_lib::example_data::{
@@ -24,6 +25,7 @@ use comptoir_lib::example_data::{
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_lib::startup::{OpenedData, opened_with_its_station};
 use comptoir_lib::venue::{
     MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
 };
@@ -1139,6 +1141,57 @@ async fn a_folder_loaded_holds_the_venue_named_as_the_set_names_it() {
     let venue = the_venue_read(&database, station).await;
     database.close().await;
     assert_eq!(venue.name.as_deref(), Some("Pâtisserie exemple"));
+}
+
+/// A venue a person named is data: the loader refuses the folder whose only data it is, and leaves
+/// it as it was, the venue keeping the person's name and zone.
+#[tokio::test]
+async fn a_folder_whose_only_data_is_a_venue_a_person_named_is_refused_and_left_as_it_was() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let folder = temporary.path().join("data");
+    std::fs::create_dir_all(&folder).expect("the folder");
+    // An example of a zone and of a name a person gave the venue.
+    let zone = comptoir_kernel::TimeZone::parse("Pacific/Kiritimati").expect("an example zone");
+    let OpenedData { database, station } = opened_with_its_station(&folder, &zone, None)
+        .await
+        .expect("the data opened");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        &database,
+        station,
+        Arc::new(SystemClock),
+        Arc::new(UuidV7Generator),
+        Arc::new(VenueTime::of(&database, Arc::new(SystemClock)).await),
+    );
+    let change = serde_json::from_value(serde_json::json!({
+        "name": "Salon exemple",
+        "timeZone": "America/Montreal",
+    }))
+    .expect("a change of the venue");
+    change_venue_inner(&venue.ports().await, change)
+        .await
+        .expect("the venue changed");
+    database.close().await;
+    let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
+
+    let refused = load_example_data_into(&folder, Path::new("/nowhere"), &example_data()).await;
+
+    assert!(
+        matches!(refused, Err(LoadFailure::OtherData(_))),
+        "{refused:?}"
+    );
+    assert_eq!(
+        std::fs::read(folder.join("comptoir.db")).expect("the database file"),
+        before
+    );
+    let database = Database::open(&folder).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let venue = the_venue_read(&database, station).await;
+    database.close().await;
+    assert_eq!(venue.name.as_deref(), Some("Salon exemple"));
+    assert_eq!(venue.time_zone, "America/Montreal");
 }
 
 #[tokio::test]
