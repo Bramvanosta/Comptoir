@@ -23,7 +23,7 @@ The tickets of M0, M1, M2, M3, IA1 and UI are written in full; the mockups of M1
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
-The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile.
+The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile. Since 2026-12-18 M5 comes right after M3 ([`../decisions.md`](../decisions.md), "Invoice reading before the forecast"): R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile.
 
 ## Epics
 
