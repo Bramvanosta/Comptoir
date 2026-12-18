@@ -1400,3 +1400,99 @@ async fn cpt_15_14_ac4_a_merge_asked_by_the_assistant_changes_nothing_and_waits_
         "{answer}"
     );
 }
+
+/// What a merge of "Oeufs exemple" into "Oeufs entiers exemple" is refused with, once the omelette
+/// holds it as 2 pieces: the article kept has no weight of a piece.
+const EGGS_NOT_CONVERTING: &str = "La quantit\u{E9} de l'article fusionn\u{E9} dans la recette \u{AB}\u{202F}Omelette exemple\u{202F}\u{BB} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}\u{202F}: il lui manque le poids d'une pi\u{E8}ce.";
+
+/// CPT-15.17 AC5: "Oeufs exemple", counted in pieces and used as 120 g in the omelette, asked by
+/// the assistant to be merged into "Oeufs entiers exemple", dosed by mass without the weight of a
+/// piece; the omelette then holds it as 2 pieces: accepted on Activité, the request is refused as
+/// every request one of whose objects changed since it was asked (`changed_since`, the component
+/// of "Oeufs exemple" named), before its merge is judged, nothing is written and the request still
+/// waits; asked again, the tool refuses the merge with the kind `quantity_does_not_convert` and its
+/// sentence, and asks nothing.
+#[tokio::test]
+async fn cpt_15_17_ac5_a_merge_asked_by_the_assistant_whose_quantity_no_longer_converts_is_refused_at_its_acceptance_and_by_the_tool()
+ {
+    use comptoir_lib::commands::{
+        accept_request_inner, add_component_inner, change_component_inner, create_recipe_inner,
+    };
+    use comptoir_requests::list_waiting_requests;
+    let folder = mcp_example_support::example_folder().await;
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let mut created = Vec::new();
+    for creation in [
+        json!({"name": "Oeufs exemple", "type": "ingredient", "unit": "piece",
+               "pieceWeight": {"value": "50", "unit": "gram"}}),
+        json!({"name": "Oeufs entiers exemple", "type": "ingredient", "unit": "gram"}),
+    ] {
+        let creation = serde_json::from_value(creation).expect("a creation");
+        let article = create_article_inner(&station.purchasing.ports().await, creation).await;
+        created.push(id_of(&article.expect("the article").id));
+    }
+    let [eggs, whole_eggs] = created[..] else {
+        panic!("two articles: {created:?}");
+    };
+    let creation = json!({"name": "Omelette exemple", "yield": {"value": "1", "unit": "kilogram"}});
+    let creation = serde_json::from_value(creation).expect("a creation");
+    let omelette = create_recipe_inner(&station.recipes.ports(), creation).await;
+    let omelette = id_of(&omelette.expect("the recipe").id);
+    let addition = json!({"articleId": eggs, "quantity": {"value": "120", "unit": "gram"}});
+    let addition = serde_json::from_value(addition).expect("an addition");
+    let component = add_component_inner(&station.recipes.ports(), omelette, addition).await;
+    let component = json_of(component.expect("the component"));
+    let component = id_of(component["id"].as_str().expect("an id"));
+    station.closed().await;
+    let merge = json!({"keptArticleId": whole_eggs, "mergedArticleId": eggs});
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let asked = answered(&client, "merge_articles", merge.clone()).await;
+    closed(client).await;
+
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let change = json!({"quantity": {"value": "2", "unit": "piece"}});
+    let change = serde_json::from_value(change).expect("a change");
+    change_component_inner(&station.recipes.ports(), omelette, component, change)
+        .await
+        .expect("the omelette holds 2 pieces");
+    station.closed().await;
+    let journaled = entries_journaled(folder.path()).await.len();
+    let station = mcp_example_support::Station::opened(folder.path()).await;
+    let journal = station.journal.ports().await.expect("the journal");
+    let request = asked["requestId"].as_str().expect("an identifier");
+    let accepted =
+        accept_request_inner(&station.purchasing.ports().await, &journal, id_of(request)).await;
+    drop(journal);
+    let eggs_kept = read_article_inner(&station.purchasing.ports().await, eggs).await;
+    let waiting = list_waiting_requests(station.purchasing.ports().await.unit)
+        .await
+        .expect("the requests");
+    station.closed().await;
+    let after_acceptance = entries_journaled(folder.path()).await.len();
+    let client = mcp_example_support::client_on(folder.path()).await;
+    let refused_now = called(&client, "merge_articles", merge).await;
+    closed(client).await;
+
+    let refusal = json_of(&accepted.expect_err("refused"));
+    assert_eq!(refusal["kind"], "changed_since", "{refusal}");
+    assert_eq!(
+        refusal["data"]["said"],
+        "Oeufs exemple a chang\u{E9} depuis, \u{E0} 12:00. La demande ne peut plus qu'\u{EA}tre refus\u{E9}e.",
+        "{refusal}"
+    );
+    assert_eq!(after_acceptance, journaled);
+    assert!(eggs_kept.is_ok(), "{eggs_kept:?}");
+    let [still] = waiting.as_slice() else {
+        panic!("one request waits: {waiting:?}");
+    };
+    assert_eq!(still.id.to_string(), request);
+    let (refused, message) = refusal_of(&refused_now);
+    assert_eq!(refused["kind"], "quantity_does_not_convert", "{refused}");
+    assert_eq!(refused["data"]["field"], "mergedArticleId", "{refused}");
+    assert_eq!(
+        refused["data"]["recipesShown"],
+        "\u{AB}\u{202F}Omelette exemple\u{202F}\u{BB}"
+    );
+    assert_eq!(message, EGGS_NOT_CONVERTING);
+    assert_eq!(entries_journaled(folder.path()).await.len(), journaled);
+}
