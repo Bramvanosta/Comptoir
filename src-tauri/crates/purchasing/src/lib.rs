@@ -62,7 +62,7 @@ pub use application::compare_offers::{
     OffersCompared, ReadLastPriceChangeOutcome, compare_offers_of_article,
     read_last_price_change_of_article,
 };
-pub use application::component_ports::ArticleComponents;
+pub use application::component_ports::{ArticleComponents, QuantityNotConverting};
 pub use application::correct_purchase_price::{
     CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
     correct_purchase_price,

@@ -8,6 +8,7 @@ import {
 } from "../testing/command-answers.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import {
+  A_QUANTITY_NOT_CONVERTING,
   answerTheCartonMoved,
   answerTheMerge,
   answerTheMergeOfBeurreDoux,
@@ -392,4 +393,27 @@ test("CPT-15.13: Supprimer (⌘⌫) of the menu Édition, while the merge sheet 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(banner(page)).toHaveCount(0);
+});
+
+test("CPT-15.17 AC4: the butter chosen in Garder, the preview refused as a quantity of Beurre doux would not convert, the sheet says the core's sentence naming the recipe and Fusionner sends nothing", async ({
+  page,
+}) => {
+  await openTheMerge(page, "merge-quantity-refused");
+  failCommand(page, {
+    command: "previewArticleMerge",
+    arguments: [BUTTER, BEURRE_DOUX, null],
+    refusal: A_QUANTITY_NOT_CONVERTING,
+  });
+
+  await choose(page, "Garder", "", "Beurre doux 82 %");
+
+  const sheet = sheetOf(page);
+  await expect(sheet.getByRole("alert")).toHaveText(A_QUANTITY_NOT_CONVERTING.message);
+  await expect(sheet.getByRole("alert")).toContainText("Recette exemple");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Ce que la fusion change")).toHaveCount(0);
+  const merge = sheet.getByRole("button", { name: "Fusionner", exact: true });
+  await expect(merge).toBeDisabled();
+  expect(commandsCalledBy(page)).not.toContain("merge_articles");
+  await keepScreen(page);
 });

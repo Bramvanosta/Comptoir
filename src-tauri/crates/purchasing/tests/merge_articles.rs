@@ -721,3 +721,217 @@ fn names_the_field_of_each_refusal_the_article_kept_the_article_merged_or_the_of
     };
     assert_eq!(unknown.field(), ArticleMergeField::MergedArticleId);
 }
+
+/// "Oeufs exemple", an article made for the test counted in pieces, merged.
+fn oeufs() -> ArticleId {
+    id(0xc4).into()
+}
+
+/// "Oeufs entiers exemple", an article made for the test dosed by mass, kept.
+fn oeufs_entiers() -> ArticleId {
+    id(0xc5).into()
+}
+
+/// The omelette's eggs, "Oeufs exemple", 2 pieces.
+fn eggs_of_the_omelette() -> ComponentOfRecipe {
+    ComponentOfRecipe {
+        id: id(0xa4),
+        recipe_id: id(0xd4).into(),
+        recipe_name: "Omelette exemple".to_string(),
+        article_id: oeufs(),
+        quantity: Quantity::of(2, Unit::Piece),
+        ..a_component()
+    }
+}
+
+fn the_omelette() -> ArticleUse {
+    ArticleUse::Recipe {
+        id: id(0xd4).into(),
+        name: "Omelette exemple".to_string(),
+    }
+}
+
+/// The example data with "Oeufs exemple", counted in pieces and used by the component given, and
+/// "Oeufs entiers exemple", dosed by mass, without the weight of a piece unless one is given.
+fn with_the_eggs(
+    kept_piece_weight: Option<Quantity>,
+    eggs: ComponentOfRecipe,
+) -> InMemoryPurchasing {
+    let kept = an_article()
+        .with_id(oeufs_entiers())
+        .named("Oeufs entiers exemple")
+        .dosed_in(Unit::Gram);
+    let kept = match kept_piece_weight {
+        Some(weight) => kept.with_piece_weight(weight),
+        None => kept,
+    };
+    the_example_data()
+        .holding_article(
+            an_article()
+                .with_id(oeufs())
+                .named("Oeufs exemple")
+                .dosed_in(Unit::Piece)
+                .with_piece_weight(Quantity::of(50, Unit::Gram))
+                .build(),
+        )
+        .holding_article(kept.build())
+        .holding_component(eggs)
+}
+
+/// The refusal of the merge of "Oeufs exemple" into "Oeufs entiers exemple", for so many
+/// quantities in these recipes, as its message says them.
+fn eggs_not_converting(
+    recipes: Vec<ArticleUse>,
+    quantities: usize,
+    said: &str,
+) -> Refusal<MergeArticlesOutcome> {
+    let (its_quantity, does) = if quantities == 1 {
+        ("its quantity", "does")
+    } else {
+        ("its quantities", "do")
+    };
+    Refusal {
+        outcome: MergeArticlesOutcome::QuantityDoesNotConvert {
+            recipes,
+            quantities,
+            from: vec![Dimension::Piece],
+            to: Dimension::Mass,
+        },
+        message: format!(
+            "the article \"Oeufs exemple\" cannot be merged: {its_quantity} in {said} {does} not convert to the unit of the article kept, the conversion from piece to mass is missing"
+        ),
+    }
+}
+
+/// CPT-15.17 AC1.
+#[test]
+fn cpt_15_17_ac1_eggs_counted_in_pieces_merged_into_eggs_dosed_by_mass_without_a_piece_weight_are_refused_naming_the_recipe()
+ {
+    let stores = with_the_eggs(None, eggs_of_the_omelette());
+    let given = Given::with(stores.clone());
+
+    let refused = given.merging(oeufs_entiers(), oeufs(), None);
+
+    assert_eq!(
+        refused,
+        Err(eggs_not_converting(
+            vec![the_omelette()],
+            1,
+            "the recipe \"Omelette exemple\""
+        ))
+    );
+    assert_eq!(given.unit.stores(), stores);
+    assert_eq!(given.entries(), []);
+}
+
+#[test]
+fn the_recipes_whose_quantities_do_not_convert_are_named_each_once_in_the_order_of_their_names_and_no_other()
+ {
+    let flan = ComponentOfRecipe {
+        id: id(0xa5),
+        recipe_id: id(0xd5).into(),
+        recipe_name: "Flan exemple".to_string(),
+        quantity: Quantity::of(1, Unit::Piece),
+        ..eggs_of_the_omelette()
+    };
+    let flan_again = ComponentOfRecipe {
+        id: id(0xa6),
+        position: 2,
+        ..flan.clone()
+    };
+    let by_mass = ComponentOfRecipe {
+        id: id(0xa7),
+        recipe_id: id(0xd6).into(),
+        recipe_name: "Crêpes exemple".to_string(),
+        quantity: Quantity::of(100, Unit::Gram),
+        ..eggs_of_the_omelette()
+    };
+    let stores = with_the_eggs(None, eggs_of_the_omelette())
+        .holding_component(flan)
+        .holding_component(flan_again)
+        .holding_component(by_mass);
+    let given = Given::with(stores.clone());
+
+    let refused = given.merging(oeufs_entiers(), oeufs(), None);
+
+    let the_flan = ArticleUse::Recipe {
+        id: id(0xd5).into(),
+        name: "Flan exemple".to_string(),
+    };
+    assert_eq!(
+        refused,
+        Err(eggs_not_converting(
+            vec![the_flan, the_omelette()],
+            3,
+            "the recipes \"Flan exemple\", \"Omelette exemple\""
+        ))
+    );
+    assert_eq!(given.unit.stores(), stores);
+    assert_eq!(given.entries(), []);
+}
+
+/// CPT-15.17 AC2.
+#[test]
+fn cpt_15_17_ac2_the_preview_of_that_merge_answers_the_same_refusal_and_writes_nothing() {
+    let stores = with_the_eggs(None, eggs_of_the_omelette());
+    let given = Given::with(stores.clone());
+
+    let previewed = given.previewing(oeufs_entiers(), oeufs(), None);
+
+    assert_eq!(
+        previewed,
+        Err(eggs_not_converting(
+            vec![the_omelette()],
+            1,
+            "the recipe \"Omelette exemple\""
+        ))
+    );
+    assert_eq!(given.unit.stores(), stores);
+    assert_eq!(given.entries(), []);
+}
+
+/// CPT-15.17 AC3.
+#[test]
+fn cpt_15_17_ac3_the_article_kept_with_a_piece_weight_or_the_quantity_by_mass_is_merged_as_a_merge_does()
+ {
+    let weighed = Given::with(with_the_eggs(
+        Some(Quantity::of(55, Unit::Gram)),
+        eggs_of_the_omelette(),
+    ));
+    let by_mass = ComponentOfRecipe {
+        quantity: Quantity::of(110, Unit::Gram),
+        ..eggs_of_the_omelette()
+    };
+    let in_grams = Given::with(with_the_eggs(None, by_mass.clone()));
+
+    let with_a_piece_weight = weighed.merging(oeufs_entiers(), oeufs(), None);
+    let with_a_mass = in_grams.merging(oeufs_entiers(), oeufs(), None);
+
+    for (given, merged, component) in [
+        (&weighed, with_a_piece_weight, eggs_of_the_omelette()),
+        (&in_grams, with_a_mass, by_mass),
+    ] {
+        let merged = merged.unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        assert_eq!(merged.recipes_following, [the_omelette()]);
+        assert_eq!(given.article(oeufs()), None);
+        assert_eq!(
+            given.components().last(),
+            Some(&ComponentOfRecipe {
+                article_id: oeufs_entiers(),
+                ..component
+            })
+        );
+    }
+}
+
+#[test]
+fn a_quantity_that_does_not_convert_is_refused_on_the_field_of_the_article_merged() {
+    let outcome = MergeArticlesOutcome::QuantityDoesNotConvert {
+        recipes: vec![the_omelette()],
+        quantities: 1,
+        from: vec![Dimension::Piece],
+        to: Dimension::Mass,
+    };
+
+    assert_eq!(outcome.field(), ArticleMergeField::MergedArticleId);
+}

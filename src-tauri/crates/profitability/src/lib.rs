@@ -222,7 +222,7 @@ pub use domain::full_cost::{
     full_costs_of,
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
-pub use domain::ingredients_weight::IngredientsWeight;
+pub use domain::ingredients_weight::{IngredientsWeight, quantity_converts_to};
 pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
 pub use domain::labour_cost::{
     ApplianceOfAStepToCost, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE, StepApplianceToCost,

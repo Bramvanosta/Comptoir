@@ -1271,6 +1271,11 @@ export type ErrorDto =
  *  are named.
  */
 { kind: "article_on_a_channel"; message: string; data: ChannelsOfAField } | 
+/**
+ *  Recipes hold the article merged in a quantity that does not convert to the unit of the
+ *  article kept, whose cost the merge would leave incomplete: they are named.
+ */
+{ kind: "quantity_does_not_convert"; message: string; data: QuantitiesNotConverting } | 
 /**  No variant has the identifier, or the article has no variant that has it. */
 { kind: "unknown_variant"; message: string } | 
 /**  Another variant of the article has the name, whatever the case of its letters. */
@@ -2381,6 +2386,18 @@ export type PurchasePriceCorrection = {
 export type PurchasingInTheSidebar = {
 	articlesShown: string,
 	suppliersShown: string,
+};
+
+/**
+ *  The recipes that hold the article merged in a quantity that does not convert to the unit of the
+ *  article kept, which a merge is refused for, on the field of the form it is about,
+ *  `mergedArticleId`: each once, in the order of their names, by its identifier and its name, their
+ *  names joined as French writes a list (`« Flan exemple » et « Omelette exemple »`).
+ */
+export type QuantitiesNotConverting = {
+	field: string,
+	recipes: Named[],
+	recipesShown: string,
 };
 
 /**  An exact value in a unit. */

@@ -12,7 +12,7 @@ mod support;
 
 use comptoir_journal::{Actor, ActorKind, ChangeAction};
 use comptoir_kernel::Unit;
-use comptoir_lib::commands::create_variants_inner;
+use comptoir_lib::commands::{add_component_inner, create_recipe_inner, create_variants_inner};
 use comptoir_lib::commands::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     create_supplier_inner, delete_article_inner, list_articles_inner, list_shown_articles_inner,
@@ -1878,6 +1878,127 @@ async fn cpt_15_11_ac2_a_merge_the_domain_refuses_is_refused_previewed_and_sent_
     assert_eq!(set.entries().await, entries_before);
     let offers = set.offers_of(beurre_doux).await;
     assert_eq!(offers["offers"][0]["id"], json!(motte));
+}
+
+/// CPT-15.17 AC1 and AC2: "Oeufs exemple", counted in pieces and used as 2 pieces in "Omelette
+/// exemple", merged into "Oeufs entiers exemple", dosed by mass without the weight of a piece:
+/// previewed then sent, refused as `quantity_does_not_convert` on the article merged, the recipe
+/// named, its sentence in French, and nothing is kept; with the weight of a piece the preview
+/// answers the merge.
+#[tokio::test]
+async fn cpt_15_17_a_merge_that_would_leave_a_quantity_unconverted_is_refused_previewed_and_sent_naming_the_recipe_and_nothing_is_kept()
+ {
+    let set = moves_support::MovesOnSqlite::new().await;
+    let eggs = set
+        .article(json!({
+            "name": "Oeufs exemple", "type": "ingredient", "unit": "piece",
+            "pieceWeight": { "value": "50", "unit": "gram" },
+        }))
+        .await;
+    let whole_eggs = set
+        .article(json!({ "name": "Oeufs entiers exemple", "type": "ingredient", "unit": "gram" }))
+        .await;
+    let weighed = set
+        .article(json!({
+            "name": "Oeufs pes\u{E9}s exemple", "type": "ingredient", "unit": "gram",
+            "pieceWeight": { "value": "55", "unit": "gram" },
+        }))
+        .await;
+    let creation =
+        json!({ "name": "Omelette exemple", "yield": { "value": "1", "unit": "kilogram" } });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let omelette = id_of(&created.expect("the recipe").id);
+    let component = json!({
+        "articleId": eggs,
+        "quantity": { "value": "2", "unit": "piece" },
+    });
+    add_component_inner(&set.recipes.ports(), omelette, arguments(component))
+        .await
+        .expect("the component");
+    let entries_before = set.entries().await;
+
+    let previewed = set.merge_previewed(whole_eggs, eggs, None).await;
+    let sent = set.merged(whole_eggs, eggs, None).await;
+    let with_a_piece_weight = set.merge_previewed(weighed, eggs, None).await;
+
+    let refusal = json!({
+        "kind": "quantity_does_not_convert",
+        "message": "La quantit\u{E9} de l'article fusionn\u{E9} dans la recette \u{AB}\u{202F}Omelette exemple\u{202F}\u{BB} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}\u{202F}: il lui manque le poids d'une pi\u{E8}ce.",
+        "data": {
+            "field": "mergedArticleId",
+            "recipes": [{ "id": omelette, "name": "Omelette exemple" }],
+            "recipesShown": "\u{AB}\u{202F}Omelette exemple\u{202F}\u{BB}",
+        },
+    });
+    assert_eq!(json_of(previewed.expect_err("refused")), refusal);
+    assert_eq!(json_of(sent.expect_err("refused")), refusal);
+    let merge = with_a_piece_weight.expect("the merge previewed");
+    let following: Vec<&str> = merge
+        .recipes_following
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    assert_eq!(following, ["Omelette exemple"]);
+    assert_eq!(set.entries().await, entries_before);
+}
+
+/// CPT-15.17: the sentence of the refusal is in the plural when several quantities do not
+/// convert, even in one recipe, says each weight the article kept lacks once, and says that a
+/// volume does not convert to pieces, which no weight converts, rather than a weight missing.
+#[tokio::test]
+async fn cpt_15_17_the_refusal_says_each_weight_lacking_once_in_the_number_of_the_quantities_and_a_volume_never_in_pieces()
+ {
+    let set = moves_support::MovesOnSqlite::new().await;
+    let cream = set
+        .article(json!({
+            "name": "Cr\u{E8}me exemple", "type": "ingredient", "unit": "piece",
+            "pieceWeight": { "value": "200", "unit": "gram" },
+            "litreWeight": { "value": "1010", "unit": "gram" },
+        }))
+        .await;
+    let by_mass = set
+        .article(
+            json!({ "name": "Cr\u{E8}me en masse exemple", "type": "ingredient", "unit": "gram" }),
+        )
+        .await;
+    let in_pieces = set
+        .article(json!({
+            "name": "Cr\u{E8}me en pots exemple", "type": "ingredient", "unit": "piece",
+            "pieceWeight": { "value": "200", "unit": "gram" },
+            "litreWeight": { "value": "1010", "unit": "gram" },
+        }))
+        .await;
+    let creation = json!({ "name": "Flan exemple", "yield": { "value": "1", "unit": "kilogram" } });
+    let created = create_recipe_inner(&set.recipes.ports(), arguments(creation)).await;
+    let flan = id_of(&created.expect("the recipe").id);
+    for quantity in [
+        json!({ "value": "2", "unit": "piece" }),
+        json!({ "value": "1", "unit": "piece" }),
+        json!({ "value": "1", "unit": "litre" }),
+    ] {
+        let component = json!({ "articleId": cream, "quantity": quantity });
+        add_component_inner(&set.recipes.ports(), flan, arguments(component))
+            .await
+            .expect("the component");
+    }
+
+    let into_a_mass = set.merge_previewed(by_mass, cream, None).await;
+    let into_pieces = set.merge_previewed(in_pieces, cream, None).await;
+
+    let message = |refused: Result<_, ErrorDto>| {
+        json_of(refused.expect_err("refused"))["message"]
+            .as_str()
+            .expect("a sentence")
+            .to_string()
+    };
+    assert_eq!(
+        message(into_a_mass),
+        "Les quantit\u{E9}s de l'article fusionn\u{E9} dans la recette \u{AB}\u{202F}Flan exemple\u{202F}\u{BB} ne se convertissent pas dans l'unit\u{E9} de l'article gard\u{E9}\u{202F}: il lui manque le poids d'une pi\u{E8}ce et le poids d'un litre."
+    );
+    assert_eq!(
+        message(into_pieces),
+        "La quantit\u{E9} de l'article fusionn\u{E9} dans la recette \u{AB}\u{202F}Flan exemple\u{202F}\u{BB} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}\u{202F}: un volume ne se convertit pas en pi\u{E8}ces."
+    );
 }
 
 /// CPT-15.11, for CPT-15.13 AC4: "Beurre doux 82 %" merged into a "Beurre doux" whose motte costs

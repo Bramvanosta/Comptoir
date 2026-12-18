@@ -6,7 +6,7 @@ use comptoir_journal::{
     ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion,
     WriteId, WriteToUndo, WriteToUndoReading,
 };
-use comptoir_kernel::{CalendarDay, Name, Quantity, Ratio, Unit};
+use comptoir_kernel::{CalendarDay, Conversion, Name, Quantity, Ratio, Unit};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -17,9 +17,9 @@ use crate::{
     EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
     OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, OfferToMove,
     PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
-    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, RecipeId, Supplier,
-    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
-    SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
+    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
+    RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
+    SupplierRepository, SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
     in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
@@ -895,9 +895,38 @@ pub fn a_component() -> ComponentOfRecipe {
 const COMPONENT_OBJECT_KIND: &str = "recipe-component";
 
 /// The components pointed at another article in the stores in memory, so that a unit that keeps
-/// nothing keeps none of their changes either.
+/// nothing keeps none of their changes either, and their quantities converted as the cost of a
+/// recipe converts them, which the app crate asks of Profitability: exactly inside a dimension,
+/// otherwise with the first of the conversions that links the two.
 impl ArticleComponents<InMemoryPurchasing> for InMemoryArticleUses {
     type Error = InMemoryFailure;
+
+    async fn quantities_not_converting(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        article_id: ArticleId,
+        unit: Unit,
+        conversions: &[Conversion],
+    ) -> Result<Vec<QuantityNotConverting>, InMemoryFailure> {
+        let converts = |quantity: &Quantity| {
+            quantity.dimension() == unit.dimension()
+                || conversions
+                    .iter()
+                    .any(|conversion| quantity.in_unit(unit, Some(conversion)).is_ok())
+        };
+        let not_converting = stores
+            .components
+            .iter()
+            .filter(|c| c.article_id == article_id && !converts(&c.quantity))
+            .map(|c| QuantityNotConverting {
+                recipe: ArticleUse::Recipe {
+                    id: c.recipe_id,
+                    name: c.recipe_name.clone(),
+                },
+                from: c.quantity.dimension(),
+            });
+        Ok(not_converting.collect())
+    }
 
     async fn point_components_at(
         &self,

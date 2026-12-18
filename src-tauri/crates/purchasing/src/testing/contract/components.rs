@@ -1,6 +1,7 @@
 //! The contract of the components of the recipes that name an article, pointed at another article
 //! by a merge (`ArticleComponents`, CPT-15.16): every field of a component but its article kept,
-//! and an entry for each, all kept with the unit or not at all; then the merge itself, through
+//! and an entry for each, all kept with the unit or not at all; the recipes that hold an article in
+//! a quantity that does not convert to the unit of another (CPT-15.17); then the merge itself, through
 //! what uses an article and where it is sold as the adapter composes them. It runs on the stores
 //! in memory here, and on SQLite where the app crate composes the port from Recipes (CPT-15.10),
 //! whose harness keeps the recipes its components need.
@@ -9,7 +10,7 @@ use comptoir_journal::testing::{IdsInOrder, InMemoryWriteUnit};
 use comptoir_journal::{
     Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, Outcome, RecordedEntry, WriteUnit,
 };
-use comptoir_kernel::{Quantity, Ratio, Unit};
+use comptoir_kernel::{Conversion, Dimension, Quantity, Ratio, Unit};
 use serde_json::json;
 
 use super::{example_id, recorder};
@@ -19,8 +20,8 @@ use crate::testing::{
 };
 use crate::{
     Article, ArticleComponents, ArticleId, ArticleMerge, ArticleRepository, ArticleSales,
-    ArticleUse, ArticleUses, MergeArticlesPorts, MergeArticlesRequest, Offer, OfferRepository,
-    Supplier, Variant, merge_articles,
+    ArticleUse, ArticleUses, MergeArticlesOutcome, MergeArticlesPorts, MergeArticlesRequest, Offer,
+    OfferRepository, Supplier, Variant, merge_articles,
 };
 
 /// What the stores of a case hold before it runs: the suppliers, the articles, the offers and the
@@ -447,6 +448,166 @@ pub async fn merges_an_article_into_another_its_offer_moved_its_components_point
     );
 }
 
+/// "Oeufs exemple", counted in pieces, and "Oeufs entiers exemple", dosed by mass without the
+/// weight of a piece.
+fn oeufs() -> ArticleId {
+    example_id(0x6a04).into()
+}
+
+fn oeufs_entiers() -> ArticleId {
+    example_id(0x6a05).into()
+}
+
+/// "Oeufs exemple" in the omelette as 2 pieces, in the flan as 1 piece twice, in the custard as
+/// 1 litre and in the crêpes as 100 g, and "Farine exemple" in the crêpes as 3 pieces.
+fn held_with_eggs() -> Held {
+    let articles = vec![
+        an_article()
+            .with_id(oeufs())
+            .named("Oeufs exemple")
+            .dosed_in(Unit::Piece)
+            .with_piece_weight(Quantity::of(50, Unit::Gram))
+            .with_litre_weight(Quantity::of(1030, Unit::Gram))
+            .build(),
+        an_article()
+            .with_id(oeufs_entiers())
+            .named("Oeufs entiers exemple")
+            .dosed_in(Unit::Gram)
+            .build(),
+        an_article()
+            .with_id(farine())
+            .named("Farine exemple")
+            .build(),
+    ];
+    let line = |last, recipe: (u128, &str), article, quantity, position| ComponentOfRecipe {
+        id: example_id(last),
+        recipe_id: example_id(recipe.0).into(),
+        recipe_name: recipe.1.to_string(),
+        article_id: article,
+        quantity,
+        position,
+        ..a_component()
+    };
+    let omelette = (0x6d03, "Omelette exemple");
+    let flan = (0x6d04, "Flan exemple");
+    let custard = (0x6d05, "Crème exemple");
+    let crepes = (0x6d06, "Crêpes exemple");
+    let pieces = |n| Quantity::of(n, Unit::Piece);
+    Held {
+        suppliers: Vec::new(),
+        articles,
+        offers: Vec::new(),
+        variants: Vec::new(),
+        components: vec![
+            line(0x6c05, omelette, oeufs(), pieces(2), 1),
+            line(0x6c06, flan, oeufs(), pieces(1), 1),
+            line(0x6c07, flan, oeufs(), pieces(1), 2),
+            line(0x6c08, custard, oeufs(), Quantity::of(1, Unit::Litre), 1),
+            line(0x6c09, crepes, oeufs(), Quantity::of(100, Unit::Gram), 1),
+            line(0x6c0a, crepes, farine(), pieces(3), 2),
+        ],
+    }
+}
+
+/// The recipes that hold "Oeufs exemple" in a quantity that does not convert to grams with the
+/// conversions given, read in a unit that keeps nothing, each with the dimension of the quantity,
+/// sorted by the name of the recipe.
+async fn not_converting<H: ComponentsHarness>(
+    harness: &H,
+    conversions: &[Conversion],
+) -> Vec<(String, Dimension)> {
+    let components = harness.components();
+    let read = async |stores: &mut H::Stores, _: &mut Entries| {
+        let read = components
+            .quantities_not_converting(stores, oeufs(), Unit::Gram, conversions)
+            .await?;
+        Ok(Outcome::Undo(read))
+    };
+    let read = harness.unit().run(&an_actor(), read).await;
+    let read = read.unwrap_or_else(|e| panic!("the quantities: {e}"));
+    let mut said: Vec<(String, Dimension)> = read
+        .into_iter()
+        .map(|quantity| (quantity.recipe.name().to_string(), quantity.from))
+        .collect();
+    said.sort_by(|first, second| first.0.cmp(&second.0));
+    said
+}
+
+/// CPT-15.17: the components of "Oeufs exemple" whose quantity does not convert to grams, each
+/// with its recipe and the dimension of its quantity, none of another article; none once the
+/// conversions are given.
+pub async fn tells_the_recipes_holding_an_article_in_a_quantity_that_does_not_convert_to_a_unit<
+    H: ComponentsHarness,
+>() {
+    let harness = H::holding(recorder(IdsInOrder::default()), held_with_eggs()).await;
+    let a_piece = Conversion::between(Quantity::of(1, Unit::Piece), Quantity::of(55, Unit::Gram));
+    let a_litre = Conversion::between(Quantity::of(1, Unit::Litre), Quantity::of(1030, Unit::Gram));
+    let both = [a_piece, a_litre]
+        .map(|conversion| conversion.unwrap_or_else(|refusal| panic!("{}", refusal.message)));
+
+    let without = not_converting(&harness, &[]).await;
+    let with_both = not_converting(&harness, &both).await;
+
+    assert_eq!(
+        without,
+        [
+            ("Crème exemple".to_string(), Dimension::Volume),
+            ("Flan exemple".to_string(), Dimension::Piece),
+            ("Flan exemple".to_string(), Dimension::Piece),
+            ("Omelette exemple".to_string(), Dimension::Piece),
+        ]
+    );
+    assert_eq!(with_both, []);
+}
+
+/// CPT-15.17 AC1: "Oeufs exemple" merged into "Oeufs entiers exemple", which has no weight of a
+/// piece nor of a litre: refused as `quantity_does_not_convert`, naming the recipes in the order
+/// of their names, and nothing is kept.
+pub async fn refuses_a_merge_that_would_leave_a_quantity_unconverted_and_keeps_nothing<
+    H: ComponentsHarness,
+>() {
+    let harness = H::holding(recorder(IdsInOrder::default()), held_with_eggs()).await;
+    let before = harness.components_kept().await;
+
+    let ports = MergeArticlesPorts {
+        writes: harness.unit(),
+        uses: harness.components(),
+        sales: harness.sales(),
+    };
+    let request = MergeArticlesRequest {
+        kept_article_id: oeufs_entiers(),
+        merged_article_id: oeufs(),
+        preferred_offer_id: None,
+        actor: an_actor(),
+    };
+    let merged = merge_articles(ports, request).await;
+    let refusal = match merged {
+        Ok(Err(refusal)) => refusal,
+        Ok(Ok(_)) => panic!("the merge is kept"),
+        Err(e) => panic!("the merge: {e}"),
+    };
+
+    let recipe = |last, name: &str| ArticleUse::Recipe {
+        id: example_id(last).into(),
+        name: name.to_string(),
+    };
+    assert_eq!(
+        refusal.outcome,
+        MergeArticlesOutcome::QuantityDoesNotConvert {
+            recipes: vec![
+                recipe(0x6d05, "Crème exemple"),
+                recipe(0x6d04, "Flan exemple"),
+                recipe(0x6d03, "Omelette exemple"),
+            ],
+            quantities: 4,
+            from: vec![Dimension::Volume, Dimension::Piece],
+            to: Dimension::Mass,
+        }
+    );
+    assert_eq!(harness.components_kept().await, before);
+    assert_eq!(harness.recorded().await, []);
+}
+
 /// The tests of every case of this suite for a harness: `components_contract!(Harness, #[test]
 /// with at_once)` or `components_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -456,6 +617,8 @@ macro_rules! components_contract {
             points_every_component_of_an_article_at_another_keeping_every_other_field_each_with_its_entry,
             keeps_no_component_pointed_and_no_entry_when_the_unit_keeps_nothing,
             merges_an_article_into_another_its_offer_moved_its_components_pointed_and_it_deleted,
+            tells_the_recipes_holding_an_article_in_a_quantity_that_does_not_convert_to_a_unit,
+            refuses_a_merge_that_would_leave_a_quantity_unconverted_and_keeps_nothing,
         );
     };
 }

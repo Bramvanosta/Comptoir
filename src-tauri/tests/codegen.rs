@@ -443,6 +443,8 @@ fn cpt_15_11_ac4_the_bindings_carry_the_move_of_an_offer_and_the_merge_of_two_ar
         "{ kind: \"articles_of_different_types\"; message: string; data: RefusedField }",
         "{ kind: \"article_with_variants\"; message: string; data: RefusedField }",
         "{ kind: \"article_on_a_channel\"; message: string; data: ChannelsOfAField }",
+        "{ kind: \"quantity_does_not_convert\"; message: string; data: QuantitiesNotConverting }",
+        "export type QuantitiesNotConverting = {\n\tfield: string,\n\trecipes: Named[],\n\trecipesShown: string,\n};",
         "{ kind: \"unknown_offer\"; message: string }",
         "{ kind: \"unknown_article\"; message: string }",
         "{ kind: \"unknown_variant\"; message: string }",

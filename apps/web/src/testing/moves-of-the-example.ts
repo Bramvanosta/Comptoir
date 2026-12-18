@@ -315,6 +315,22 @@ export const BEURRE_DOUX_INTO_THE_BUTTER: ShownArticleMerge = {
 };
 
 /** The refusal of the merge of "Beurre doux" into an article of another type. */
+/**
+ * The refusal of a merge into the butter whose recipe would hold "Beurre doux" in a quantity the
+ * butter does not convert to its unit, as the core says it (CPT-15.17): "Recette exemple" taken, for
+ * the test, as holding "Beurre doux" in pieces, the butter having no weight of a piece.
+ */
+export const A_QUANTITY_NOT_CONVERTING: ErrorDto = {
+  kind: "quantity_does_not_convert",
+  message:
+    "La quantité de l'article fusionné dans la recette « Recette exemple » ne se convertit pas dans l'unité de l'article gardé : il lui manque le poids d'une pièce.",
+  data: {
+    field: "mergedArticleId",
+    recipes: [{ id: RECIPE, name: "Recette exemple" }],
+    recipesShown: "« Recette exemple »",
+  },
+};
+
 export const OF_ANOTHER_TYPE: ErrorDto = {
   kind: "articles_of_different_types",
   message: "Les deux articles ne sont pas du même type : garde un article du même type.",

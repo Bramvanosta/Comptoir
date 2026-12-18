@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use comptoir_example_data::{article_id, example_data, offer_id, recipe_id, supplier_id};
 use comptoir_journal::WriteUnit;
 use comptoir_journal::{Actor, ChangeRecorder, Entries, Outcome, RecordedEntry, WriteFailure};
+use comptoir_kernel::{Conversion, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, change_component_inner, create_article_inner,
@@ -31,8 +32,8 @@ use comptoir_purchasing::{
     ArticleRepository, ArticleUse, ArticleUses, MergeArticlesOutcome, MergeArticlesPorts,
     MergeArticlesRequest, MoveOfferOutcome, MoveOfferPorts, MoveOfferRequest, NamedChannel, Offer,
     OfferId, OfferReading, OfferRepository, PreviewArticleMergeRequest, PreviewOfferMoveRequest,
-    PurchasePriceReading, SupplierRepository, VariantId, merge_articles, move_offer,
-    preview_article_merge, preview_offer_move,
+    PurchasePriceReading, QuantityNotConverting, SupplierRepository, VariantId, merge_articles,
+    move_offer, preview_article_merge, preview_offer_move,
 };
 use comptoir_recipes::testing::a_recipe;
 use comptoir_recipes::{
@@ -440,6 +441,18 @@ impl ArticleUses<SqliteStores> for FailingOncePointed {
 
 impl ArticleComponents<SqliteStores> for FailingOncePointed {
     type Error = sqlx::Error;
+
+    async fn quantities_not_converting(
+        &self,
+        stores: &mut SqliteStores,
+        id: ArticleId,
+        unit: Unit,
+        conversions: &[Conversion],
+    ) -> Result<Vec<QuantityNotConverting>, sqlx::Error> {
+        WhatUsesAnArticle
+            .quantities_not_converting(stores, id, unit, conversions)
+            .await
+    }
 
     async fn point_components_at(
         &self,

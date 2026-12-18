@@ -35,8 +35,8 @@ use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sent
 use super::supplier_report::{WITHOUT_A_PRICE, pack_priced, type_said};
 use crate::contract::{
     ChannelsNamed, ChannelsOfAField, CountedParts, ErrorDto, InvalidInput, Named, OfferMovedShown,
-    OfferWithItsUnitPrice, PackNotConverting, RefusedField, ShownArticleMerge, ShownChange,
-    ShownOfferMove,
+    OfferWithItsUnitPrice, PackNotConverting, QuantitiesNotConverting, RefusedField,
+    ShownArticleMerge, ShownChange, ShownOfferMove,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings, price_to_cost, priced_on};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
@@ -87,17 +87,66 @@ fn on_the_field(field: &str) -> RefusedField {
     }
 }
 
-/// The conversion an article lacks for a pack of the dimension `from` to convert to its
-/// dimension `to`, as a person gives it: the weight of a piece, of a litre, or both.
-fn conversion_lacking(from: Dimension, to: Dimension) -> &'static str {
+/// What keeps quantities of the dimensions `from` from converting to the dimension `to` of an
+/// article, as a refusal says it after its colon: the weights the article lacks, each once (`il lui
+/// manque le poids d'une pi\u{E8}ce et le poids d'un litre`), then the conversions no weight gives,
+/// since a cost converts with one weight at a time: a volume and pieces never convert into each
+/// other (`un volume ne se convertit pas en pi\u{E8}ces`).
+fn conversion_lacking(from: &[Dimension], to: Dimension) -> String {
+    let lacks = |weight| {
+        from.iter()
+            .any(|dimension| needs(*dimension, to) == Some(weight))
+    };
+    let weights: Vec<&str> = [
+        (Weight::OfAPiece, "le poids d'une pi\u{E8}ce"),
+        (Weight::OfALitre, "le poids d'un litre"),
+    ]
+    .into_iter()
+    .filter(|(weight, _)| lacks(*weight))
+    .map(|(_, said)| said)
+    .collect();
+    let mut clauses = Vec::new();
+    if !weights.is_empty() {
+        clauses.push(format!(
+            "il lui manque {}",
+            comptoir_kernel::joined_in_french(&weights)
+        ));
+    }
+    for (never, said) in [
+        (
+            (Dimension::Volume, Dimension::Piece),
+            "un volume ne se convertit pas en pi\u{E8}ces",
+        ),
+        (
+            (Dimension::Piece, Dimension::Volume),
+            "des pi\u{E8}ces ne se convertissent pas en volume",
+        ),
+    ] {
+        if never.1 == to && from.contains(&never.0) {
+            clauses.push(said.to_string());
+        }
+    }
+    comptoir_kernel::joined_in_french(&clauses)
+}
+
+/// A weight an article holds, which converts a mass to its pieces or to its litres.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Weight {
+    OfAPiece,
+    OfALitre,
+}
+
+/// The weight a quantity of the dimension `from` needs to convert to the dimension `to`: none
+/// inside a dimension, nor between a volume and pieces, which no weight converts.
+fn needs(from: Dimension, to: Dimension) -> Option<Weight> {
     match (from, to) {
+        (Dimension::Mass, Dimension::Piece) | (Dimension::Piece, Dimension::Mass) => {
+            Some(Weight::OfAPiece)
+        }
         (Dimension::Mass, Dimension::Volume) | (Dimension::Volume, Dimension::Mass) => {
-            "le poids d'un litre"
+            Some(Weight::OfALitre)
         }
-        (Dimension::Volume, Dimension::Piece) | (Dimension::Piece, Dimension::Volume) => {
-            "le poids d'une pi\u{E8}ce et celui d'un litre"
-        }
-        _ => "le poids d'une pi\u{E8}ce",
+        _ => None,
     }
 }
 
@@ -166,8 +215,8 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
         },
         MoveOfferOutcome::PackDoesNotConvert { from, to } => ErrorDto::PackDoesNotConvert {
             message: format!(
-                "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{BEFORE_A_COLON} il lui manque {}.",
-                conversion_lacking(from, to)
+                "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{BEFORE_A_COLON} {}.",
+                conversion_lacking(&[from], to)
             ),
             data: PackNotConverting {
                 field: field.to_string(),
@@ -479,8 +528,8 @@ pub(super) fn merge_refused(
         MergeArticlesOutcome::PackDoesNotConvert { offer_id, from, to } => {
             ErrorDto::PackDoesNotConvert {
                 message: format!(
-                    "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} il lui manque {}.",
-                    conversion_lacking(from, to)
+                    "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} {}.",
+                    conversion_lacking(&[from], to)
                 ),
                 data: PackNotConverting {
                     field: field.to_string(),
@@ -490,6 +539,12 @@ pub(super) fn merge_refused(
                 },
             }
         }
+        MergeArticlesOutcome::QuantityDoesNotConvert {
+            recipes,
+            quantities,
+            from,
+            to,
+        } => quantity_does_not_convert(field, &recipes, quantities, &from, to),
         MergeArticlesOutcome::ArticleOnAChannel { channels } => {
             let named = ChannelsNamed::of(
                 channels
@@ -509,6 +564,46 @@ pub(super) fn merge_refused(
                 data: ChannelsOfAField::on(field, named),
             }
         }
+    }
+}
+
+/// The refusal of a merge whose article merged is held by recipes in a quantity the article kept
+/// does not convert to its unit, in French: the recipes named, then what the article kept lacks,
+/// `La quantité de l'article fusionné dans la recette « Omelette exemple » ne se convertit pas dans
+/// l'unité de l'article gardé : il lui manque le poids d'une pièce.`, in the plural when several
+/// quantities do not convert.
+fn quantity_does_not_convert(
+    field: &str,
+    recipes: &[ArticleUse],
+    quantities: usize,
+    from: &[Dimension],
+    to: Dimension,
+) -> ErrorDto {
+    let named: Vec<Named> = recipes.iter().map(recipe_named).collect();
+    let names: Vec<&str> = named.iter().map(|recipe| recipe.name.as_str()).collect();
+    let recipes_shown = listed_in_french(&names);
+    let in_recipes = if named.len() >= 2 {
+        format!("dans les recettes {recipes_shown}")
+    } else {
+        format!("dans la recette {recipes_shown}")
+    };
+    let said = if quantities >= 2 {
+        format!(
+            "Les quantit\u{E9}s de l'article fusionn\u{E9} {in_recipes} ne se convertissent pas"
+        )
+    } else {
+        format!("La quantit\u{E9} de l'article fusionn\u{E9} {in_recipes} ne se convertit pas")
+    };
+    ErrorDto::QuantityDoesNotConvert {
+        message: format!(
+            "{said} dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} {}.",
+            conversion_lacking(from, to)
+        ),
+        data: QuantitiesNotConverting {
+            field: field.to_string(),
+            recipes: named,
+            recipes_shown,
+        },
     }
 }
 

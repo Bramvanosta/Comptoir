@@ -198,6 +198,7 @@ const KINDS_OF_THE_CORE = {
   articles_of_different_types: "articles_of_different_types",
   article_with_variants: "article_with_variants",
   article_on_a_channel: "article_on_a_channel",
+  quantity_does_not_convert: "quantity_does_not_convert",
   unknown_variant: "unknown_variant",
   variant_name_already_used: "variant_name_already_used",
   article_has_variants: "article_has_variants",

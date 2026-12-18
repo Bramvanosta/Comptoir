@@ -1076,6 +1076,15 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
 - Built: ../15-supplier-report/evidence/15.13/article-merge-light-1280.png
 
+## CPT-15.17, a merge refused when a quantity would not convert
+
+### G-15.17-1
+- Ticket: CPT-15.17
+- Gap: No mockup draws the sheet saying this refusal; the screenshot shows "Beurre doux" merged into "Beurre doux 82 %", its preview refused as the core says it for "Recette exemple" taken as holding "Beurre doux" in pieces, where the ticket's case is "Oeufs exemple" into "Oeufs entiers exemple"; "Ce que la fusion change" is not shown and "Fusionner" is disabled, as for every refusal of a preview.
+- Followed: The sheet as CPT-15.13 built it, which says a refusal of the core in its text (the ticket's mockup line); the component stage answers the merge of "Beurre doux" and has no eggs, and the sentence is the core's (CPT-15.17 tests on SQLite).
+- Mockup: ../15-supplier-report/assets/15.13/mockup-article-merge-light-1280.png
+- Built: ../15-supplier-report/evidence/15.17/article-merge-quantity-refused-light-1280.png
+
 ## CPT-16.4, the requests on Activité and its toolbar
 
 ### G-16.4-1
