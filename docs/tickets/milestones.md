@@ -106,6 +106,7 @@ M3 runs in this order, written on 2026-12-07 for the Rust core and on the Prune 
 4. The tools of the local MCP server: CPT-16.3, CPT-16.12, CPT-16.15, CPT-15.14, CPT-16.5.
 5. The screens: CPT-15.3, CPT-15.12, CPT-15.1, CPT-15.2, CPT-15.13, then CPT-16.4, CPT-16.21, CPT-16.13, CPT-16.22.
 6. The journeys: CPT-15.15, CPT-16.14.
+7. Added on 2026-12-18, from Bram's answer to the question of CPT-15.16: CPT-15.17, a merge refused when a quantity would not convert.
 
 The tickets of M3 were read by an independent agent on 2026-12-07 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M3").
 

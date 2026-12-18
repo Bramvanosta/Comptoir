@@ -1993,3 +1993,7 @@ Claude's calls, 2026-12-18, for CPT-16.14; Bram can reverse each. Where the scre
 - The journeys read the ids they send through the connector's own listing tools (`list_articles`, `read_article`, `list_recipes`, `list_categories`), as an assistant does, rather than the ids of the example data.
 - The journeys' shell does not watch `PRAGMA data_version` as the desktop shell does, so a journey opens Activité after the connector wrote, as AC1 says ("when Activité opens"), and opens each screen again by its address after a write of the other process. That the open screens follow the other process stays the desktop shell's, and the human test's.
 - Each journey keeps every screen it crosses, checked by axe, beside the two the evidence compares: Activité before the undo and once undone, the butter's page at 9,70 € and at 9,40 €, the page of Pâte sucrée, its menu "Autres actions" open, the page of its copy, Activité once the deletion is refused and once both are answered, Recettes, and the tart's page.
+
+### A merge that would leave a quantity unconverted
+
+Decided by Bram on 2026-12-18, answering the question of CPT-15.16: a merge of two articles where a component of the merged article holds a quantity the kept article does not convert to its unit (pieces where it is dosed by mass without a piece weight) is refused, rather than done with the cost of the recipe left incomplete or the recipes named in the preview. The refusal names the recipes concerned; the preview answers it too, so that the sheet says it before anything is sent. CPT-15.17 applies it.
