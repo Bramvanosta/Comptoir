@@ -1184,8 +1184,8 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 
 ### G-16.22-1
 - Ticket: CPT-16.22
-- Gap: The banner "Canal Événement supprimé" has no bin before its message, no ⌘Z beside "Annuler", and a close button at its end; `Canal-supprime` draws the bin and ⌘Z, without a close button.
-- Followed: The banner of every deletion of the application, unchanged (CPT-16.13 kept them as they were): ⌘Z stays the undo of the field being typed in, and the close button lets the person keep the deletion without waiting.
+- Gap: The banner "Canal Événement supprimé" has no bin before its message, no ⌘Z beside "Annuler", a close button at its end, and is about 560 points wide; `Canal-supprime` draws the bin and ⌘Z, without a close button, in a banner about 340 points wide.
+- Followed: The banner of every deletion of the application, unchanged (CPT-16.13 kept them as they were, G-16.13-4 for its width): ⌘Z stays the undo of the field being typed in, and the close button lets the person keep the deletion without waiting.
 - Mockup: ../16-activity/assets/16.22/mockup-channel-deleted-light-1280.png
 - Built: ../16-activity/evidence/16.22/channel-deleted-light-1280.png
 
@@ -1221,5 +1221,12 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Ticket: CPT-16.22
 - Gap: The sidebar shows no pill "3" on Activité and no card of the connected assistant at its foot.
 - Followed: As G-16.4-5 follows: the stage has no request waiting, and the card is not built (P-13).
+- Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png
+
+### G-16.22-7
+- Ticket: CPT-16.22
+- Gap: The menu "…" of the channel is about 220 points wide; `Canal-menu-supprimer` draws it about 264 points wide.
+- Followed: The `Menu` of every screen, as wide as its entries and their keys, as G-16.22-5 follows for the menu of an appliance.
 - Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
 - Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png
