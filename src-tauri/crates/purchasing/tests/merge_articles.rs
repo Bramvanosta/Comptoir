@@ -778,17 +778,27 @@ fn with_the_eggs(
         .holding_component(eggs)
 }
 
-/// The refusal of the merge of "Oeufs exemple" into "Oeufs entiers exemple", naming these recipes,
-/// as its message says them.
-fn eggs_not_converting(recipes: Vec<ArticleUse>, said: &str) -> Refusal<MergeArticlesOutcome> {
+/// The refusal of the merge of "Oeufs exemple" into "Oeufs entiers exemple", for so many
+/// quantities in these recipes, as its message says them.
+fn eggs_not_converting(
+    recipes: Vec<ArticleUse>,
+    quantities: usize,
+    said: &str,
+) -> Refusal<MergeArticlesOutcome> {
+    let (its_quantity, does) = if quantities == 1 {
+        ("its quantity", "does")
+    } else {
+        ("its quantities", "do")
+    };
     Refusal {
         outcome: MergeArticlesOutcome::QuantityDoesNotConvert {
             recipes,
+            quantities,
             from: vec![Dimension::Piece],
             to: Dimension::Mass,
         },
         message: format!(
-            "the article \"Oeufs exemple\" cannot be merged: its quantity in {said} does not convert to the unit of the article kept, the conversion from piece to mass is missing"
+            "the article \"Oeufs exemple\" cannot be merged: {its_quantity} in {said} {does} not convert to the unit of the article kept, the conversion from piece to mass is missing"
         ),
     }
 }
@@ -806,6 +816,7 @@ fn cpt_15_17_ac1_eggs_counted_in_pieces_merged_into_eggs_dosed_by_mass_without_a
         refused,
         Err(eggs_not_converting(
             vec![the_omelette()],
+            1,
             "the recipe \"Omelette exemple\""
         ))
     );
@@ -851,6 +862,7 @@ fn the_recipes_whose_quantities_do_not_convert_are_named_each_once_in_the_order_
         refused,
         Err(eggs_not_converting(
             vec![the_flan, the_omelette()],
+            3,
             "the recipes \"Flan exemple\", \"Omelette exemple\""
         ))
     );
@@ -870,6 +882,7 @@ fn cpt_15_17_ac2_the_preview_of_that_merge_answers_the_same_refusal_and_writes_n
         previewed,
         Err(eggs_not_converting(
             vec![the_omelette()],
+            1,
             "the recipe \"Omelette exemple\""
         ))
     );
@@ -915,6 +928,7 @@ fn cpt_15_17_ac3_the_article_kept_with_a_piece_weight_or_the_quantity_by_mass_is
 fn a_quantity_that_does_not_convert_is_refused_on_the_field_of_the_article_merged() {
     let outcome = MergeArticlesOutcome::QuantityDoesNotConvert {
         recipes: vec![the_omelette()],
+        quantities: 1,
         from: vec![Dimension::Piece],
         to: Dimension::Mass,
     };

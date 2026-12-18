@@ -599,6 +599,7 @@ pub async fn refuses_a_merge_that_would_leave_a_quantity_unconverted_and_keeps_n
                 recipe(0x6d04, "Flan exemple"),
                 recipe(0x6d03, "Omelette exemple"),
             ],
+            quantities: 4,
             from: vec![Dimension::Volume, Dimension::Piece],
             to: Dimension::Mass,
         }

@@ -41,11 +41,12 @@ pub enum MergeArticlesOutcome {
     },
     /// `quantity_does_not_convert`: components of these recipes name the article merged in a
     /// quantity that does not convert to the unit of the article kept, which would leave their
-    /// cost incomplete; the recipes are named each once, in the order of their names, with the
-    /// dimensions of those quantities, each once in that order, and the dimension the article kept
-    /// is dosed in.
+    /// cost incomplete; the recipes are named each once, in the order of their names, with how
+    /// many quantities do not convert, the dimensions of those quantities, each once in that
+    /// order, and the dimension the article kept is dosed in.
     QuantityDoesNotConvert {
         recipes: Vec<ArticleUse>,
+        quantities: usize,
         from: Vec<Dimension>,
         to: Dimension,
     },
@@ -465,6 +466,12 @@ fn quantity_does_not_convert(
         .iter()
         .map(|recipe| format!("\"{}\"", recipe.name()))
         .collect();
+    let quantities = not_converting.len();
+    let (its_quantity, does) = if quantities == 1 {
+        ("its quantity", "does")
+    } else {
+        ("its quantities", "do")
+    };
     let in_recipes = if said.len() == 1 {
         format!("the recipe {}", said.join(", "))
     } else {
@@ -480,11 +487,16 @@ fn quantity_does_not_convert(
         format!("the conversions {} are missing", conversions.join(" and "))
     };
     let message = format!(
-        "the article \"{}\" cannot be merged: its quantity in {in_recipes} does not convert to the unit of the article kept, {missing}",
+        "the article \"{}\" cannot be merged: {its_quantity} in {in_recipes} {does} not convert to the unit of the article kept, {missing}",
         merged.name().value()
     );
     refused(
-        MergeArticlesOutcome::QuantityDoesNotConvert { recipes, from, to },
+        MergeArticlesOutcome::QuantityDoesNotConvert {
+            recipes,
+            quantities,
+            from,
+            to,
+        },
         message,
     )
 }
