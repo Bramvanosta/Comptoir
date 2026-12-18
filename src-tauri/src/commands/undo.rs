@@ -312,7 +312,7 @@ fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
 }
 
 /// What was done to the object a title names, as the participle of the verb its line says,
-/// agreeing with what the title shows: a recipe, a component (by its name), a step, a category,
+/// agreeing with what the title shows: a recipe, a component (by its recipe), a step, a category,
 /// a fixed charge and its amount, and a request are feminine; a setting by its day, a sale and a
 /// packaging by their channel, and every other object are masculine. An undo is `Annulé`.
 fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'static str {
