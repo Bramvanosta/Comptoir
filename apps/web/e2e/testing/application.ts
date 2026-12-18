@@ -6,10 +6,11 @@ export const APPLICATION_ADDRESS_VARIABLE = "COMPTOIR_E2E_APPLICATION_ADDRESS";
 /**
  * The variables the setup of the journeys leaves what it built in, for a journey that starts a
  * shell of its own on the example data (`example-data.ts`): the shell, the loader of the example
- * data and the web application for the journeys.
+ * data, the web application for the journeys and the connector the assistant's journeys drive.
  */
 export const BUILT_VARIABLES = {
   shell: "COMPTOIR_E2E_SHELL",
+  connector: "COMPTOIR_E2E_CONNECTOR",
   loader: "COMPTOIR_E2E_LOADER",
   webFolder: "COMPTOIR_E2E_WEB_FOLDER",
 } as const;

@@ -18,6 +18,7 @@ const WEB_APPLICATION_FOR_THE_JOURNEYS = fileURLToPath(
 );
 const BINARY = "comptoir-journeys";
 const LOADER = "load-example-data";
+const CONNECTOR = "comptoir-mcp";
 
 /**
  * The start of the name of a data folder of the journeys, followed by the pid of the run that
@@ -138,6 +139,16 @@ async function buildTheBinary(binary: string, feature: string): Promise<string> 
 /** Builds `comptoir-journeys` as the journeys run it, and answers where cargo wrote it. */
 export function buildTheShell(): Promise<string> {
   return buildTheBinary(BINARY, "journeys");
+}
+
+/**
+ * Builds the development build of `comptoir-mcp`, the local MCP server, which the journeys of the
+ * assistant drive (CPT-16.14), and answers where cargo wrote it. It needs no feature: built with
+ * the shell's, it shares the shell's build of the app crate, which a build without would make
+ * again.
+ */
+export function buildTheConnector(): Promise<string> {
+  return buildTheBinary(CONNECTOR, "journeys");
 }
 
 /**
@@ -278,8 +289,9 @@ export function stopOnEndSignals(stop: Stop): void {
 
 /**
  * Run once by Playwright before the journeys: empties the folder of the screenshots, builds the
- * shell, the loader of the example data and the web application for the journeys, leaves where
- * for the journeys that start a shell of their own on the example data (`example-data.ts`), and
+ * shell, the connector, the loader of the example data and the web application for the journeys,
+ * leaves where for the journeys that start a shell of their own on the example data
+ * (`example-data.ts`) and for the journeys of the assistant (`connector.ts`), and
  * starts the shell of an empty station on a data folder of its own in the system's temporary
  * folder. What it returns is run once after the journeys, whether
  * they passed or failed: it stops the shell, then removes the folder. A run ended by SIGTERM or
@@ -296,16 +308,19 @@ export default async function startTheApplication(): Promise<Stop> {
   });
   process.once("exit", endTheBuilds);
   await rm(SCREENSHOTS_FOLDER, { recursive: true, force: true });
-  // A build that fails ends the other one, rather than leaving it to run on. The two binaries
+  // A build that fails ends the other one, rather than leaving it to run on. The three binaries
   // share cargo's folder of builds, which cargo builds into one at a time.
-  const [[binary, loader], webFolder] = await Promise.all([
-    buildTheShell().then(async (shell) => [shell, await buildTheLoader()] as const),
+  const [[binary, connector, loader], webFolder] = await Promise.all([
+    buildTheShell().then(
+      async (shell) => [shell, await buildTheConnector(), await buildTheLoader()] as const,
+    ),
     buildTheWebApplication(),
   ]).catch((error: unknown) => {
     endTheBuilds();
     throw error;
   });
   process.env[BUILT_VARIABLES.shell] = binary;
+  process.env[BUILT_VARIABLES.connector] = connector;
   process.env[BUILT_VARIABLES.loader] = loader;
   process.env[BUILT_VARIABLES.webFolder] = webFolder;
   const shell = await startTheShell(binary, webFolder, tmpdir());
