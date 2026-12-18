@@ -1042,7 +1042,7 @@ async fn cpt_12_5_ac4_the_binary_started_with_a_day_writes_at_noon_at_the_venue(
 async fn the_binary_started_with_a_day_makes_the_venue_at_noon_at_the_venue_on_its_own_clock() {
     let folder = TempDir::new().expect("a temporary folder");
     let data = folder.path().join("data");
-    // A data folder without a venue, as the example data leaves it (G-16.14-2): the shell makes it.
+    // A data folder without a venue: the shell makes it (G-16.14-2).
     let (_shell, address) = binary_with_a_day_in(folder.path(), "2027-03-28", Some(FAR_ZONE)).await;
     let venue = invoke(address, "read_venue", &json!({})).await;
     assert_eq!(venue.status, 200, "{}", venue.body);
@@ -1066,6 +1066,28 @@ async fn the_binary_started_with_a_day_makes_the_venue_at_noon_at_the_venue_on_i
         noon <= made && made < noon + TimeDelta::minutes(5),
         "{made} is not noon at the venue"
     );
+}
+
+/// G-16.14-2, decision of 2026-12-18: the example data loaded as the journeys load it, the binary
+/// started on the set's today reads the venue named as the set names it.
+#[tokio::test]
+async fn the_binary_on_the_example_data_reads_the_venue_named_as_the_set_names_it() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let set = comptoir_example_data::example_data();
+    comptoir_lib::example_data::load_example_data_into(
+        &folder.path().join("data"),
+        Path::new("/nowhere"),
+        &set,
+    )
+    .await
+    .expect("the set loaded");
+    let (_shell, address) = binary_with_a_day(folder.path(), "2026-11-30").await;
+
+    let venue = invoke(address, "read_venue", &json!({})).await;
+
+    assert_eq!(venue.status, 200, "{}", venue.body);
+    assert_eq!(venue.json()["name"], "Pâtisserie exemple", "{}", venue.body);
+    assert_eq!(venue.json()["name"], set.venue.name, "{}", venue.body);
 }
 
 #[tokio::test]

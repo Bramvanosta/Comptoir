@@ -281,9 +281,12 @@ line from the set. The crate is a test crate (`TEST_CRATES` of
 `dev-dependencies`, or by the app crate as an optional dependency behind the feature
 `example-data` that no feature of the release turns on. Its tests hold the set, one object a
 line, to a literal of the set as the TypeScript wrote it, and every rule of the domain the
-loader meets to accept it. Every e-mail of the set ends in `exemple.test`, the venue and every
-supplier are named as examples, the channels, appliances and fixed charges bear common names
-(`fictional_only.rs`), the articles and recipes being ordinary products of a fictional shop. What the mockups do not show is an example of the set: the compositions of the recipes
+loader meets to accept it. The loader opens a folder as the application does, the core making
+its venue, and names that venue as the set does ("Pâtisserie exemple", decided on 2026-12-18),
+its zone left as the core made it. Every e-mail of the set ends in `exemple.test`, the venue and
+every supplier are named as examples, the channels, appliances and fixed charges bear common
+names (`fictional_only.rs`), the articles and recipes being ordinary products of a fictional
+shop. What the mockups do not show is an example of the set: the compositions of the recipes
 other than the tart are invented to land on the mockups' figures, and the price that waits sits
 on an offer that is not preferred (the butter at Grossiste exemple), so it changes no cost. The
 history the mockup's Activity screen shows (the Financier's 8 components and 5 steps, the Flan's
