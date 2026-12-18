@@ -1,13 +1,17 @@
 //! For tests only (feature `test-support`): the builders of an article, a supplier, an offer, a
 //! purchase price and an invoice, valid by default and changed by one call, the stores of the
 //! articles, the suppliers, the offers, the purchase prices and the invoices in memory, whether the
-//! venue is subject to VAT, and what uses an article: its offers,
+//! venue is subject to VAT, a reading of the file of an invoice that answers as it is told, and
+//! what uses an article: its offers,
 //! then what a test tells; the contract suites of the articles and the suppliers that every adapter
 //! of their ports passes (`contract`). The time at the station a test fixes is the kernel's
 //! (`comptoir_kernel::testing::FixedStationTime`), which this feature turns on.
 
 pub mod contract;
 mod in_memory;
+mod invoice_reading;
+
+pub use invoice_reading::ScriptedInvoiceReading;
 
 pub use in_memory::{
     ComponentOfRecipe, InMemoryArticleMergeReading, InMemoryArticleSales, InMemoryArticleUses,
