@@ -694,7 +694,7 @@ Decided by Bram on 2026-12-04, on Claude's recommendations of the same day: "Pou
   - the product label of AL serves direct sale; a product prepacked for any other sale needs the net quantity, the date, the storage and the operator's address, left out of AL;
   - "peut contenir" is voluntary and must not mislead; the text of the product label is at least 1.2 mm high (x-height);
   - the articles of the regulation are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
-- **M5.** The mockups are validated. The price kept from an invoice follows the venue: including VAT for a venue without VAT, which cannot recover it, excluding VAT otherwise. A photo from the iPhone arrives as in IA1, by AirDrop then a drop on the window; the menu loses the capture from the iPhone. The files of the invoices are kept beside the database and carried by the export of the data, as the proof of each price.
+- **M5.** The mockups are validated. The price kept from an invoice follows the venue: including VAT for a venue without VAT, which cannot recover it, excluding VAT otherwise. A photo from the iPhone arrives as in IA1, by AirDrop then a drop on the window; the menu loses the capture from the iPhone. The files of the invoices are kept beside the database and carried by the export of the data, as the proof of each price. Amended on 2026-12-18 ("The choices of the tickets of M5", 1): the file is kept in the database itself, as a BLOB in a table of its own, rather than beside it.
 
 ### The forecast, redrawn from a spreadsheet
 
@@ -2036,3 +2036,25 @@ Decided by Bram on 2026-12-18, once M3 was done ("Ok go M5 maintenant !"): M5, i
 
 - Why: M5 builds on what is there, the offers, the dated prices, the undo of a whole write and the supplier report of M3, and the AI port, the key in the Keychain and the file dropped on the window of IA1. It feeds the prices that were typed by hand, which the acceptance of 0.2.0 found the weakest step, so the margins of M2 and M3 and the spending per supplier rest on real invoices; M4 then forecasts on real costs.
 - The mockups of M5 (validated on 2026-12-04) and the choices of "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5" stand. The tickets of epic 29, titled until now, are written in full before M5 starts (Q-603).
+
+### The choices of the tickets of M5
+
+Decided by Bram on 2026-12-18 ("ok"), on the recommendations given with the tickets of M5 (epic 29), once an independent agent had read them:
+
+1. The file of an invoice is a BLOB in a table of its own in the database, written in the same transaction as what keeps it, and carried by the export through `VACUUM INTO`. This amends "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5", which kept the files beside the database (CPT-29.1, CPT-29.12).
+2. An invoice dropped and read is kept in the database, with its readings and the person's corrections, outside the change journal, as the readings by AI are; only its recording is journaled. This reads "nothing is written before the person confirms" of the epic as nothing of the purchases (CPT-29.1, CPT-29.4).
+3. An offer priced on the invoice's day at another price: a price typed by hand is corrected by the recording in the same write; a price that came from another invoice refuses the line, said on it (`date_priced_by_an_invoice`); the same price writes nothing (CPT-29.4).
+4. A line linked to an article without an offer of the invoice's supplier: the recording adds an offer of that supplier in the line's pack, not preferred unless the article had none, so the preferred offer never moves (CPT-29.3, CPT-29.4).
+5. Recording is refused (`lines_to_link`) until every line is linked, created or left, and the button says so, where the mockup draws it available with a line to link (CPT-29.4, CPT-29.7).
+6. An invoice of a supplier whose number is recorded already is refused (`invoice_already_recorded`), naming the day it was recorded (CPT-29.4).
+7. At a venue not subject to VAT, each line's rate is read and its price is the unit price times one plus the rate, rounded to the cent (9,60 € at 5,5 % gives 10,13 €); a line without a rate is refused (`vat_rate_missing`) until corrected. This applies "the price kept follows the venue" of 2026-12-04, which the glossary's purchase price now says (CPT-29.1).
+8. A negative line, a discount, is left and counts in the totals; credit notes stay out of M5 (CPT-29.3).
+9. Two lines of one offer on one invoice are refused (`offer_given_twice`), said on both lines (CPT-29.3, CPT-29.4).
+10. A supplier the station does not have is created from "Nouveau fournisseur…" in the supplier's `PopUpButton` of the invoice (CPT-29.14, CPT-29.7).
+11. "Factures" comes in the sidebar after Fournisseurs and before Rapport, which M3 added after the mockup was drawn (CPT-29.6).
+12. The count beside "Factures" is the invoices to read or to review, where the mockup `M5-factures` counts every invoice; the gap is G-29.6-1 of `tickets/29-invoice-reading/gaps.md` (CPT-29.13, CPT-29.6).
+13. With at least one invoice recorded, Fournisseurs shows the spending as `M5-depenses` draws it, the suppliers without an invoice in the period last, muted, "aucune facture"; with none, the screen stays as it is. The period is a month chosen, by default the last month that has invoices, the three months that end with it, or the twelve (CPT-29.5, CPT-29.15, CPT-29.9).
+14. Once the spending is shown, a supplier is edited from a menu "…" in its inspector: "Renommer…", "Modifier la note…" and "Supprimer…" (CPT-29.9).
+15. What no mockup draws is built without one: "Laisser la ligne"; the menu "…" of an invoice, "Ouvrir dans Aperçu", and "Supprimer la facture…" only before its recording, a recorded invoice being undone, never deleted; a recorded invoice opened read-only, its subtitle saying when it was recorded (CPT-29.7).
+16. The cost of a reading is said in the words of Réglages ("environ 0,02 $", "The trial of the assistant on real recipes", 2026-12-05), where the mockups write "2 centimes"; the veil of a drop says no cost (CPT-29.14, CPT-29.6).
+17. Claude's technical calls, kept: invoices are a module of `comptoir-purchasing`; a file waiting for the network is read again at the next start, every minute and on "Réessayer"; at start, every invoice still to read is read again (CPT-29.1, CPT-29.13).
