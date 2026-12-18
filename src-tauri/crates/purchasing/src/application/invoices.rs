@@ -8,7 +8,10 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::{IdGenerator, Refusal, StationTime};
 
+use super::article_ports::ArticleRepository;
+use super::invoice_lines::{InvoiceLineMatching, matched};
 use super::invoice_ports::InvoiceRepository;
+use super::offer_ports::OfferRepository;
 use super::supplier_ports::SupplierRepository;
 use super::supplier_writes::unknown_supplier_message;
 use crate::domain::invoice::{
@@ -24,12 +27,12 @@ pub fn unknown_invoice_message(id: InvoiceId) -> String {
 }
 
 /// The end of a work that keeps what it wrote outside the change journal.
-fn outside_the_journal<R>(entries: &mut Entries, value: R) -> Outcome<R> {
+pub(super) fn outside_the_journal<R>(entries: &mut Entries, value: R) -> Outcome<R> {
     entries.keep_invoice_outside_the_journal();
     Outcome::Commit(value)
 }
 
-const INVOICE_RECORDED: &str =
+pub(super) const INVOICE_RECORDED: &str =
     "the invoice is recorded: undo its recording from the journal to change it";
 
 // Adding an invoice to read.
@@ -142,16 +145,19 @@ pub struct KeepInvoiceReadingRequest {
 }
 
 /// Keeps on an invoice to read what its reading gave: the invoice as the answer reads it, to
-/// review, or still to read with the failure, a file that shows no invoice failed
-/// `not_an_invoice`; and the reading by AI it took, after those it took before, so that its cost
-/// adds to theirs. Nothing is journaled.
+/// review, its supplier found by the name proposed and its lines matched (CPT-29.3), or still to
+/// read with the failure, a file that shows no invoice failed `not_an_invoice`; and the reading by
+/// AI it took, after those it took before, so that its cost adds to theirs. Nothing is journaled.
 pub async fn keep_invoice_reading<U>(
     ports: KeepInvoiceReadingPorts<'_, U>,
     request: KeepInvoiceReadingRequest,
 ) -> Result<Result<Invoice, Refusal<KeepInvoiceReadingOutcome>>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: InvoiceRepository<Error = U::Error>,
+    U::Stores: InvoiceRepository<Error = U::Error>
+        + InvoiceLineMatching<Error = U::Error>
+        + OfferRepository<Error = U::Error>
+        + ArticleRepository<Error = U::Error>,
 {
     let KeepInvoiceReadingRequest {
         invoice_id,
@@ -185,7 +191,13 @@ where
             })));
         }
         let read = match &answer {
-            Ok(answer) => before.read_as(answer, &today, || ports.ids.new_id().into()),
+            Ok(answer) => {
+                let read = before.read_as(answer, &today, || ports.ids.new_id().into());
+                match read.state() {
+                    InvoiceState::ToReview => matched(stores, &read).await?,
+                    _ => read,
+                }
+            }
             Err(failure) => before.failed(*failure),
         };
         let read = match reading {
@@ -307,14 +319,19 @@ async fn kept<S: InvoiceRepository>(
 
 /// Corrects the supplier, the number, the date and the amounts of an invoice not recorded, each
 /// read as typed: a day after today at the venue is refused `invalid_date`, a supplier the station
-/// does not have `unknown_supplier`, an amount below zero `invalid_amount`. Nothing is journaled.
+/// does not have `unknown_supplier`, an amount below zero `invalid_amount`. Another supplier chosen
+/// matches every line again, the person's links among them (CPT-29.3). Nothing is journaled.
 pub async fn change_invoice<U>(
     ports: CorrectInvoicePorts<'_, U>,
     request: ChangeInvoiceRequest,
 ) -> Result<Result<Invoice, Refusal<CorrectInvoiceOutcome>>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: InvoiceRepository<Error = U::Error> + SupplierRepository<Error = U::Error>,
+    U::Stores: InvoiceRepository<Error = U::Error>
+        + SupplierRepository<Error = U::Error>
+        + InvoiceLineMatching<Error = U::Error>
+        + OfferRepository<Error = U::Error>
+        + ArticleRepository<Error = U::Error>,
 {
     let ChangeInvoiceRequest { id, change, actor } = request;
     let today = ports.station_time.today();
@@ -332,10 +349,19 @@ where
             let message = unknown_supplier_message(supplier_id);
             return Ok(refused(CorrectInvoiceOutcome::UnknownSupplier, message));
         }
-        match before.changed_by(&change, &today) {
-            Ok(changed) => kept(stores, entries, changed).await,
-            Err(refusal) => Ok(Outcome::Undo(Err(invalid(refusal)))),
-        }
+        let changed = match before.changed_by(&change, &today) {
+            Ok(changed) => changed,
+            Err(refusal) => return Ok(Outcome::Undo(Err(invalid(refusal)))),
+        };
+        let another_supplier = change
+            .supplier_id
+            .is_some_and(|supplier_id| before.supplier_id() != Some(supplier_id));
+        let changed = if another_supplier && changed.state() == &InvoiceState::ToReview {
+            matched(stores, &changed).await?
+        } else {
+            changed
+        };
+        kept(stores, entries, changed).await
     };
     ports.writes.run(&actor, work).await
 }

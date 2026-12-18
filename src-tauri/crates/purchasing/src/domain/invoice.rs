@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use super::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadingFailure};
 use super::invoice_file::{InvoiceFile, InvoiceFileKind, MAXIMUM_FILE_NAME_LENGTH};
+use super::invoice_line_link::InvoiceLineLink;
 use super::supplier::SupplierId;
 
 /// The most characters a text of an invoice keeps: a label, a name, a number, a pack.
@@ -143,6 +144,8 @@ pub struct InvoiceLineDescription {
     pub vat_rate: Option<Ratio>,
     /// The article the reading proposed, by its name.
     pub article_proposed: Option<String>,
+    /// What it is linked to.
+    pub link: InvoiceLineLink,
 }
 
 /// A line of an invoice, as read and as the person corrected it: a figure not read is none.
@@ -156,6 +159,7 @@ pub struct InvoiceLine {
     amount: Option<Amount>,
     vat_rate: Option<Ratio>,
     article_proposed: Option<String>,
+    link: InvoiceLineLink,
 }
 
 impl InvoiceLine {
@@ -196,6 +200,20 @@ impl InvoiceLine {
     /// The article the reading proposed, by its name.
     pub fn article_proposed(&self) -> Option<&str> {
         self.article_proposed.as_deref()
+    }
+
+    /// What it is linked to.
+    pub fn link(&self) -> &InvoiceLineLink {
+        &self.link
+    }
+
+    /// Whether it is a discount: its amount is below zero, or, without an amount, its unit price
+    /// (decisions.md, "The choices of the tickets of M5", 8).
+    pub fn is_a_discount(&self) -> bool {
+        self.amount
+            .as_ref()
+            .or(self.unit_price.as_ref())
+            .is_some_and(|amount| amount.sign() == Sign::Negative)
     }
 
     /// The price of one pack the line gives at the venue: its unit price at a venue subject to
@@ -271,6 +289,7 @@ impl InvoiceLine {
             amount: description.amount,
             vat_rate: description.vat_rate,
             article_proposed,
+            link: description.link,
         })
     }
 
@@ -286,6 +305,7 @@ impl InvoiceLine {
             amount: read_amount(line.amount.as_deref()),
             vat_rate: read_ratio(line.vat_rate.as_deref()).filter(is_a_vat_rate),
             article_proposed: fitted(line.article_proposed.as_deref()),
+            link: InvoiceLineLink::ToLink,
         }
     }
 }
@@ -700,6 +720,40 @@ impl Invoice {
     /// Its lines, in the order the invoice prints them.
     pub fn lines(&self) -> &[InvoiceLine] {
         &self.lines
+    }
+
+    /// The line of the identifier, if it has one.
+    pub fn line(&self, line_id: InvoiceLineId) -> Option<&InvoiceLine> {
+        self.lines.iter().find(|line| line.id == line_id)
+    }
+
+    /// The invoice of the supplier given, none to choose, each line linked as given, in the order
+    /// of its lines: what the matching of its lines proposes (CPT-29.3).
+    #[must_use]
+    pub fn matched(&self, supplier_id: Option<SupplierId>, links: Vec<InvoiceLineLink>) -> Self {
+        let lines = self
+            .lines
+            .iter()
+            .zip(links)
+            .map(|(line, link)| InvoiceLine {
+                link,
+                ..line.clone()
+            })
+            .collect();
+        Self {
+            supplier_id,
+            lines,
+            ..self.clone()
+        }
+    }
+
+    /// The invoice with the line linked as given, or none when it has no such line.
+    #[must_use]
+    pub fn with_line_linked(&self, line_id: InvoiceLineId, link: InvoiceLineLink) -> Option<Self> {
+        let at = self.lines.iter().position(|line| line.id == line_id)?;
+        let mut changed = self.clone();
+        changed.lines[at].link = link;
+        Some(changed)
     }
 }
 

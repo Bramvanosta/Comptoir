@@ -1,0 +1,627 @@
+//! The lines of an invoice matched by the core (CPT-29.3): the reading proposes, the core decides
+//! (decisions.md, "The reading of a sheet proposes"). When a reading is kept, and when another
+//! supplier is chosen, the core finds the supplier by the name proposed and links each line, by the
+//! label of a line of that supplier confirmed by an invoice recorded, else by the article proposed
+//! and its offer at that supplier whose pack the line's converts to; a discount is left. The person
+//! then links a line to an offer of that supplier or to an article without one, marks it to create
+//! with its article and its first offer, or leaves it. Each runs in a write unit and keeps what it
+//! writes outside the change journal, as every write of an invoice before its recording
+//! (decisions.md, "The choices of the tickets of M5", 2).
+
+use std::future::Future;
+
+use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
+use comptoir_kernel::{Name, Quantity, Refusal, Unit};
+
+use super::article_ports::ArticleRepository;
+use super::invoice_ports::InvoiceRepository;
+use super::invoices::{INVOICE_RECORDED, outside_the_journal, unknown_invoice_message};
+use super::offer_ports::OfferRepository;
+use crate::domain::article::{Article, ArticleId, ArticleType};
+use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId};
+use crate::domain::invoice_line_link::{
+    ArticleFound, ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
+    line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
+};
+use crate::domain::invoice_line_price::{
+    line_pack_for, line_pack_named, line_packs_in_one, line_packs_in_one_with, pack_of_a_unit,
+};
+use crate::domain::named;
+use crate::domain::offer::OfferId;
+use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
+use crate::domain::pack::{Pack, PackDefinitionOutcome, PackDescription};
+use crate::domain::supplier::{Supplier, SupplierId};
+
+/// What the matching of the lines of an invoice reads inside its unit, a port of the stores: the
+/// supplier and the article of a name, as names compare, whatever the case of their letters, and
+/// the labels confirmed of a supplier. Its methods name what they read, so that one type of stores
+/// implements the ports of every object.
+pub trait InvoiceLineMatching {
+    type Error;
+
+    /// The supplier whose name is this one, whatever the case of its letters.
+    fn supplier_by_name(
+        &mut self,
+        name: &Name,
+    ) -> impl Future<Output = Result<Option<Supplier>, Self::Error>>;
+
+    /// The article whose name is this one, whatever the case of its letters.
+    fn article_by_name(
+        &mut self,
+        name: &Name,
+    ) -> impl Future<Output = Result<Option<Article>, Self::Error>>;
+
+    /// The labels confirmed for the supplier by the invoices recorded, in no order that is
+    /// promised: one per label.
+    fn labels_confirmed_for(
+        &mut self,
+        supplier_id: SupplierId,
+    ) -> impl Future<Output = Result<Vec<LabelConfirmed>, Self::Error>>;
+}
+
+/// The link of a line the matching keeps: an article the person marked to create, or a line the
+/// person left; another supplier chosen matches every other line again (decisions.md, "The lines
+/// matched by the core").
+fn kept_by_the_person(line: &InvoiceLine) -> Option<InvoiceLineLink> {
+    match line.link() {
+        kept @ (InvoiceLineLink::ToCreate(_) | InvoiceLineLink::Left { by: LeftBy::Person }) => {
+            Some(kept.clone())
+        }
+        _ => None,
+    }
+}
+
+/// The invoice with its supplier, the one it has or else the one of the name proposed, none to
+/// choose, and each of its lines linked as the core proposes (`link_proposed`): every line to
+/// link without a supplier, but those the person keeps (`kept_by_the_person`).
+pub(super) async fn matched<S, E>(stores: &mut S, invoice: &Invoice) -> Result<Invoice, E>
+where
+    S: InvoiceLineMatching<Error = E> + OfferRepository<Error = E> + ArticleRepository<Error = E>,
+{
+    let supplier_id = match invoice.supplier_id() {
+        Some(supplier_id) => Some(supplier_id),
+        None => match invoice
+            .supplier_proposed()
+            .and_then(|name| Name::parse(name, named::OF_A_SUPPLIER).ok())
+        {
+            Some(name) => stores.supplier_by_name(&name).await?.map(|s| s.id()),
+            None => None,
+        },
+    };
+    let Some(supplier_id) = supplier_id else {
+        let links = invoice
+            .lines()
+            .iter()
+            .map(|line| kept_by_the_person(line).unwrap_or(InvoiceLineLink::ToLink))
+            .collect();
+        return Ok(invoice.matched(None, links));
+    };
+    let labels = stores.labels_confirmed_for(supplier_id).await?;
+    let mut links = Vec::with_capacity(invoice.lines().len());
+    for line in invoice.lines() {
+        if let Some(kept) = kept_by_the_person(line) {
+            links.push(kept);
+            continue;
+        }
+        let label = labels
+            .iter()
+            .find(|confirmed| confirmed.label == line.label())
+            .map(|confirmed| confirmed.link);
+        let label = match label {
+            Some(LabelLink::Offer(offer_id)) => {
+                still_linking(stores, supplier_id, line, offer_id).await?
+            }
+            other => other,
+        };
+        let proposed = match line
+            .article_proposed()
+            .and_then(|name| Name::parse(name, named::OF_AN_ARTICLE).ok())
+        {
+            Some(name) => match stores.article_by_name(&name).await? {
+                Some(article) => {
+                    let offers = stores.list_offers_of_article(article.id()).await?;
+                    Some(ArticleFound { article, offers })
+                }
+                None => None,
+            },
+            None => None,
+        };
+        links.push(link_proposed(line, supplier_id, label, proposed.as_ref()));
+    }
+    Ok(invoice.matched(Some(supplier_id), links))
+}
+
+/// The link of a label to an offer, while the offer is still of the supplier and the line's pack
+/// converts to its pack; none otherwise, the line matched as if its label were not confirmed.
+async fn still_linking<S, E>(
+    stores: &mut S,
+    supplier_id: SupplierId,
+    line: &InvoiceLine,
+    offer_id: OfferId,
+) -> Result<Option<LabelLink>, E>
+where
+    S: OfferRepository<Error = E> + ArticleRepository<Error = E>,
+{
+    let Some(offer) = stores.find_offer_for_change(offer_id).await? else {
+        return Ok(None);
+    };
+    if offer.supplier_id() != supplier_id {
+        return Ok(None);
+    }
+    let Some(article) = stores.find_article_for_change(offer.article_id()).await? else {
+        return Ok(None);
+    };
+    let offers = stores.list_offers_of_article(article.id()).await?;
+    let found = ArticleFound { article, offers };
+    Ok(line_converts_to(line, &offer, &found).then_some(LabelLink::Offer(offer_id)))
+}
+
+/// Why linking, creating or leaving a line of an invoice is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LinkInvoiceLineOutcome {
+    /// `unknown_invoice`: no invoice has the identifier.
+    UnknownInvoice,
+    /// `unknown_invoice_line`: the invoice has no line of the identifier.
+    UnknownInvoiceLine,
+    /// `invoice_recorded`: the invoice is recorded.
+    InvoiceRecorded,
+    /// `supplier_missing`: the invoice has no supplier, to choose before its lines are linked.
+    SupplierMissing,
+    /// `unknown_offer`: no offer has the identifier.
+    UnknownOffer,
+    /// `unknown_article`: no article has the identifier.
+    UnknownArticle,
+    /// `offer_of_another_supplier`: the offer is not of the invoice's supplier.
+    OfferOfAnotherSupplier,
+    /// `pack_does_not_convert`: the line's pack does not convert to the pack of the offer, or to
+    /// the unit of the article: the conversion the article lacks.
+    PackDoesNotConvert(PackDoesNotConvert),
+    /// `pack_size_missing`: the article has no offer of the supplier and the line's pack says no
+    /// size, which the person gives.
+    PackSizeMissing,
+    /// `invalid_pack_size` or `invalid_pack_name`: the pack of the offer to gain or to create is
+    /// not one.
+    InvalidPack(PackDefinitionOutcome),
+    /// `invalid_name`: the text is not the name of an article.
+    InvalidName,
+    /// `name_already_used`: an article has the name, whatever the case of its letters, or another
+    /// line of the invoice creates one of it; the commands say `article_name_already_used`, as they
+    /// say a name used on the creation of an article (CPT-29.14).
+    NameAlreadyUsed,
+}
+
+impl LinkInvoiceLineOutcome {
+    /// Its word on the wire.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::UnknownInvoice => "unknown_invoice",
+            Self::UnknownInvoiceLine => "unknown_invoice_line",
+            Self::InvoiceRecorded => "invoice_recorded",
+            Self::SupplierMissing => "supplier_missing",
+            Self::UnknownOffer => "unknown_offer",
+            Self::UnknownArticle => "unknown_article",
+            Self::OfferOfAnotherSupplier => "offer_of_another_supplier",
+            Self::PackDoesNotConvert(_) => "pack_does_not_convert",
+            Self::PackSizeMissing => "pack_size_missing",
+            Self::InvalidPack(PackDefinitionOutcome::InvalidPackSize) => "invalid_pack_size",
+            Self::InvalidPack(PackDefinitionOutcome::InvalidPackName) => "invalid_pack_name",
+            Self::InvalidName => "invalid_name",
+            Self::NameAlreadyUsed => "name_already_used",
+        }
+    }
+}
+
+/// What linking, creating or leaving a line goes through: the write unit.
+pub struct LinkInvoiceLinePorts<'a, U> {
+    pub writes: &'a U,
+}
+
+/// What a line is linked to by the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LineLinkedTo {
+    /// An offer of the invoice's supplier.
+    Offer(OfferId),
+    /// An article of the station: its offer at the invoice's supplier whose pack the line's
+    /// converts to, or, when it has none of that supplier, an offer to gain in the line's pack,
+    /// of the size given, or else of the size the line's pack says (a unit, or the pack of an
+    /// offer of the article of that name).
+    Article {
+        article_id: ArticleId,
+        pack_size: Option<Quantity>,
+    },
+}
+
+/// The line of an invoice a person links, what to, and who links it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkInvoiceLineRequest {
+    pub invoice_id: InvoiceId,
+    pub line_id: InvoiceLineId,
+    pub to: LineLinkedTo,
+    pub actor: Actor,
+}
+
+/// The line of an invoice a person marks to create with its article and its first offer at the
+/// invoice's supplier, in the line's pack of the size given, and who marks it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkInvoiceLineToCreateRequest {
+    pub invoice_id: InvoiceId,
+    pub line_id: InvoiceLineId,
+    /// As typed.
+    pub name: String,
+    pub article_type: ArticleType,
+    /// The unit it is dosed in.
+    pub unit: Unit,
+    /// The size of the pack of its first offer, the line's pack: 500 g for a pot.
+    pub pack_size: Quantity,
+    pub actor: Actor,
+}
+
+/// The line of an invoice a person leaves, and who leaves it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeaveInvoiceLineRequest {
+    pub invoice_id: InvoiceId,
+    pub line_id: InvoiceLineId,
+    pub actor: Actor,
+}
+
+type Linking = Result<Invoice, Refusal<LinkInvoiceLineOutcome>>;
+
+fn refusal(outcome: LinkInvoiceLineOutcome, message: String) -> Refusal<LinkInvoiceLineOutcome> {
+    Refusal { outcome, message }
+}
+
+fn pack_does_not_convert(
+    PackDoesNotConvert { from, to }: PackDoesNotConvert,
+    what: &str,
+) -> Refusal<LinkInvoiceLineOutcome> {
+    refusal(
+        LinkInvoiceLineOutcome::PackDoesNotConvert(PackDoesNotConvert { from, to }),
+        format!("the pack of the line does not convert to {what}: from {from} to {to}"),
+    )
+}
+
+/// The invoice and the line, read for a change: or the refusal of an identifier none has, or of a
+/// recorded invoice.
+async fn invoice_and_line<S: InvoiceRepository>(
+    stores: &mut S,
+    invoice_id: InvoiceId,
+    line_id: InvoiceLineId,
+) -> Result<Result<(Invoice, InvoiceLine), Refusal<LinkInvoiceLineOutcome>>, S::Error> {
+    let Some(invoice) = stores.find_invoice_for_change(invoice_id).await? else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownInvoice,
+            unknown_invoice_message(invoice_id),
+        )));
+    };
+    if invoice.state().is_recorded() {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::InvoiceRecorded,
+            INVOICE_RECORDED.to_string(),
+        )));
+    }
+    let Some(line) = invoice.line(line_id).cloned() else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownInvoiceLine,
+            format!("the invoice has no line of the identifier {line_id}"),
+        )));
+    };
+    Ok(Ok((invoice, line)))
+}
+
+fn supplier_of(invoice: &Invoice) -> Result<SupplierId, Refusal<LinkInvoiceLineOutcome>> {
+    invoice.supplier_id().ok_or_else(|| {
+        refusal(
+            LinkInvoiceLineOutcome::SupplierMissing,
+            "the invoice has no supplier: choose it before its lines are linked".to_string(),
+        )
+    })
+}
+
+/// The pack of an offer the line gives to an article: the line's pack name, unless it is a unit,
+/// of the size given.
+fn pack_of_the_line(
+    line: &InvoiceLine,
+    size: Quantity,
+) -> Result<Pack, Refusal<LinkInvoiceLineOutcome>> {
+    let name = line
+        .pack_name()
+        .filter(|name| pack_of_a_unit(name).is_none())
+        .map(str::to_string);
+    Pack::define(PackDescription { size, name }).map_err(|refused| {
+        refusal(
+            LinkInvoiceLineOutcome::InvalidPack(refused.outcome),
+            refused.message,
+        )
+    })
+}
+
+/// Keeps the invoice with the line linked so, outside the change journal; or the refusal of an
+/// identifier no invoice has any longer.
+async fn kept_linked<S: InvoiceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    invoice: &Invoice,
+    line_id: InvoiceLineId,
+    link: InvoiceLineLink,
+) -> Result<Outcome<Linking>, S::Error> {
+    let Some(linked) = invoice.with_line_linked(line_id, link) else {
+        return Ok(Outcome::Undo(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownInvoiceLine,
+            format!("the invoice has no line of the identifier {line_id}"),
+        ))));
+    };
+    if !stores.replace_invoice(&linked).await? {
+        return Ok(Outcome::Undo(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownInvoice,
+            unknown_invoice_message(linked.id()),
+        ))));
+    }
+    Ok(outside_the_journal(entries, Ok(linked)))
+}
+
+/// The link of a line to an offer the person chose: an offer of the invoice's supplier whose pack
+/// the line's converts to.
+async fn link_to_offer<S, E>(
+    stores: &mut S,
+    supplier_id: SupplierId,
+    line: &InvoiceLine,
+    offer_id: OfferId,
+) -> Result<Result<InvoiceLineLink, Refusal<LinkInvoiceLineOutcome>>, E>
+where
+    S: OfferRepository<Error = E> + ArticleRepository<Error = E>,
+{
+    let Some(offer) = stores.find_offer_for_change(offer_id).await? else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownOffer,
+            format!("no offer has the identifier {offer_id}"),
+        )));
+    };
+    if offer.supplier_id() != supplier_id {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::OfferOfAnotherSupplier,
+            "the offer is of another supplier than the invoice's".to_string(),
+        )));
+    }
+    let Some(article) = stores.find_article_for_change(offer.article_id()).await? else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownOffer,
+            format!("no offer has the identifier {offer_id}"),
+        )));
+    };
+    let offers = stores.list_offers_of_article(article.id()).await?;
+    let line_pack = line_pack_for(line.pack_name(), &offer, &offers);
+    Ok(
+        match line_packs_in_one(&article, offer.pack().size(), line_pack.as_ref()) {
+            Ok(_) => Ok(InvoiceLineLink::Offer {
+                offer_id,
+                by: LinkedBy::Person,
+            }),
+            Err(missing) => Err(pack_does_not_convert(missing, "the pack of the offer")),
+        },
+    )
+}
+
+/// The link of a line to an article the person chose: its offer at the supplier whose pack the
+/// line's converts to; or, when it has no offer of the supplier, an offer to gain in the line's
+/// pack, which converts to its unit.
+async fn link_to_article<S, E>(
+    stores: &mut S,
+    supplier_id: SupplierId,
+    line: &InvoiceLine,
+    article_id: ArticleId,
+    pack_size: Option<Quantity>,
+) -> Result<Result<InvoiceLineLink, Refusal<LinkInvoiceLineOutcome>>, E>
+where
+    S: OfferRepository<Error = E> + ArticleRepository<Error = E>,
+{
+    let Some(article) = stores.find_article_for_change(article_id).await? else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::UnknownArticle,
+            format!("no article has the identifier {article_id}"),
+        )));
+    };
+    let offers = stores.list_offers_of_article(article_id).await?;
+    let of_the_supplier = offers_of_the_supplier(&offers, supplier_id);
+    if let Some(first) = of_the_supplier.first() {
+        return Ok(
+            match offer_converting(line, supplier_id, &article, &offers) {
+                Some(offer) => Ok(InvoiceLineLink::Offer {
+                    offer_id: offer.id(),
+                    by: LinkedBy::Person,
+                }),
+                None => {
+                    let line_pack = line_pack_for(line.pack_name(), first, &offers);
+                    let missing =
+                        line_packs_in_one(&article, first.pack().size(), line_pack.as_ref())
+                            .err()
+                            .unwrap_or_else(|| panic!("An offer converts that none converted."));
+                    Err(pack_does_not_convert(
+                        missing,
+                        "the pack of an offer of the supplier",
+                    ))
+                }
+            },
+        );
+    }
+    let Some(size) = pack_size.or_else(|| line_pack_named(line.pack_name(), &offers)) else {
+        return Ok(Err(refusal(
+            LinkInvoiceLineOutcome::PackSizeMissing,
+            "the pack of the line says no size: give the size of the offer it gains".to_string(),
+        )));
+    };
+    let pack = match pack_of_the_line(line, size) {
+        Ok(pack) => pack,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    if let Err(missing) = pack_in_the_unit_of(&article, pack.size()) {
+        return Ok(Err(pack_does_not_convert(
+            missing,
+            "the unit of the article",
+        )));
+    }
+    let unit_printed = line.pack_name().and_then(pack_of_a_unit);
+    if let Err(missing) = line_packs_in_one(&article, pack.size(), unit_printed.as_ref()) {
+        return Ok(Err(pack_does_not_convert(missing, "the pack given")));
+    }
+    Ok(Ok(InvoiceLineLink::Article { article_id, pack }))
+}
+
+/// Links a line of an invoice not recorded to an offer of its supplier, or to an article of the
+/// station (`LineLinkedTo`), as the person chose: refused `supplier_missing` before a supplier is
+/// chosen, `offer_of_another_supplier`, `pack_does_not_convert`, `pack_size_missing`, and
+/// `unknown_offer` or `unknown_article`. Nothing is journaled: nothing of the purchases is written
+/// before the recording (CPT-29.4).
+pub async fn link_invoice_line<U>(
+    ports: LinkInvoiceLinePorts<'_, U>,
+    request: LinkInvoiceLineRequest,
+) -> Result<Linking, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: InvoiceRepository<Error = U::Error>
+        + OfferRepository<Error = U::Error>
+        + ArticleRepository<Error = U::Error>,
+{
+    let LinkInvoiceLineRequest {
+        invoice_id,
+        line_id,
+        to,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let (invoice, line) = match invoice_and_line(stores, invoice_id, line_id).await? {
+            Ok(found) => found,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        let supplier_id = match supplier_of(&invoice) {
+            Ok(supplier_id) => supplier_id,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        let link = match &to {
+            LineLinkedTo::Offer(offer_id) => {
+                link_to_offer(stores, supplier_id, &line, *offer_id).await?
+            }
+            LineLinkedTo::Article {
+                article_id,
+                pack_size,
+            } => {
+                link_to_article(stores, supplier_id, &line, *article_id, pack_size.clone()).await?
+            }
+        };
+        match link {
+            Ok(link) => kept_linked(stores, entries, &invoice, line_id, link).await,
+            Err(refused) => Ok(Outcome::Undo(Err(refused))),
+        }
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Marks a line of an invoice not recorded to create, at its recording, its article under a name
+/// no article has, of its type and its unit, with its first offer at the invoice's supplier in the
+/// line's pack of the size given, which converts to that unit: refused `supplier_missing`,
+/// `invalid_name`, `article_name_already_used` (also for the name of an article another line of
+/// the invoice creates), `invalid_pack_size` and `pack_does_not_convert`. Nothing is journaled.
+pub async fn mark_invoice_line_to_create<U>(
+    ports: LinkInvoiceLinePorts<'_, U>,
+    request: MarkInvoiceLineToCreateRequest,
+) -> Result<Linking, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: InvoiceRepository<Error = U::Error> + InvoiceLineMatching<Error = U::Error>,
+{
+    let MarkInvoiceLineToCreateRequest {
+        invoice_id,
+        line_id,
+        name,
+        article_type,
+        unit,
+        pack_size,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let (invoice, line) = match invoice_and_line(stores, invoice_id, line_id).await? {
+            Ok(found) => found,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        if let Err(refused) = supplier_of(&invoice) {
+            return Ok(Outcome::Undo(Err(refused)));
+        }
+        let name = match Name::parse(&name, named::OF_AN_ARTICLE) {
+            Ok(name) => name,
+            Err(refused) => {
+                let outcome = LinkInvoiceLineOutcome::InvalidName;
+                return Ok(Outcome::Undo(Err(refusal(outcome, refused.message))));
+            }
+        };
+        if let Some(existing) = stores.article_by_name(&name).await? {
+            let message = format!(
+                "the name is already used by the article \"{}\"",
+                existing.name().value()
+            );
+            let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
+            return Ok(Outcome::Undo(Err(refusal(outcome, message))));
+        }
+        let created_by_another = invoice.lines().iter().find(|other| {
+            other.id() != line_id
+                && matches!(other.link(), InvoiceLineLink::ToCreate(to_create)
+                    if to_create.name.is_same_as(&name))
+        });
+        if let Some(other) = created_by_another {
+            let message = format!(
+                "the name is already given to the article the line \"{}\" creates",
+                other.label()
+            );
+            let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
+            return Ok(Outcome::Undo(Err(refusal(outcome, message))));
+        }
+        let pack = match pack_of_the_line(&line, pack_size.clone()) {
+            Ok(pack) => pack,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        let reference = unit.reference_quantity().unit();
+        if let Err(refused) = pack.size().in_unit(reference, None) {
+            let comptoir_kernel::QuantityOutcome::MissingConversion { from, to } = refused.outcome;
+            let missing = PackDoesNotConvert { from, to };
+            let refused = pack_does_not_convert(missing, "the unit of the article");
+            return Ok(Outcome::Undo(Err(refused)));
+        }
+        let unit_printed = line.pack_name().and_then(pack_of_a_unit);
+        if let Err(missing) = line_packs_in_one_with(&[], pack.size(), unit_printed.as_ref()) {
+            let refused = pack_does_not_convert(missing, "the pack given");
+            return Ok(Outcome::Undo(Err(refused)));
+        }
+        let link = InvoiceLineLink::ToCreate(ArticleToCreate {
+            name,
+            article_type,
+            unit,
+            pack,
+        });
+        kept_linked(stores, entries, &invoice, line_id, link).await
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Leaves a line of an invoice not recorded: no article, counted in its totals alone, such as a
+/// delivery charge. Nothing is journaled.
+pub async fn leave_invoice_line<U>(
+    ports: LinkInvoiceLinePorts<'_, U>,
+    request: LeaveInvoiceLineRequest,
+) -> Result<Linking, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: InvoiceRepository<Error = U::Error>,
+{
+    let LeaveInvoiceLineRequest {
+        invoice_id,
+        line_id,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let invoice = match invoice_and_line(stores, invoice_id, line_id).await? {
+            Ok((invoice, _)) => invoice,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        let left = InvoiceLineLink::Left { by: LeftBy::Person };
+        kept_linked(stores, entries, &invoice, line_id, left).await
+    };
+    ports.writes.run(&actor, work).await
+}

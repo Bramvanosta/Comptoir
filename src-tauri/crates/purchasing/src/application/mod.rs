@@ -22,6 +22,7 @@ pub mod delete_article;
 pub mod delete_offer;
 pub mod delete_supplier;
 pub mod delete_variant;
+pub mod invoice_lines;
 pub mod invoice_ports;
 pub mod invoice_reading;
 pub mod invoices;
