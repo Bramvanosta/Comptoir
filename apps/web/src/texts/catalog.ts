@@ -629,6 +629,7 @@ export const catalog = {
       // The menu "…" of the channel shown (CPT-16.22), its deletion behind its banner, and the
       // sheet of a deletion the core refused, under its sentence.
       actions: "Autres actions, le canal {{name}}",
+      actionsWithoutChannel: "Autres actions",
       rename: "Renommer le canal…",
       delete: "Supprimer le canal…",
       deleted: "Canal {{name}} supprimé",

@@ -27,7 +27,8 @@ const keyOf = (channelId: string, countedParts: CountedParts): string =>
  * The channels shown, and the one chosen: the one chosen here last, or the one the station keeps
  * (CPT-14.8), or the first; none while there is none. A channel created here, or brought back by
  * the undo of its deletion, is shown at once, after the others, until the core lists it; a channel
- * deleted leaves at once, the one before it chosen, or the one after it when it was the first.
+ * deleted leaves at once and, when it is still the one shown, the one before it is chosen, or the
+ * one after it when it was the first: a channel chosen while the deletion was under way stays.
  */
 function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
   const station = useStationPreferences();
@@ -52,11 +53,14 @@ function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
     choose(channel.id);
   };
   const chooseBeside = (deleted: ShownChannel): void => {
-    const at = channels?.findIndex(({ id }) => id === deleted.id) ?? -1;
-    const beside = at < 0 ? undefined : (channels?.[at - 1] ?? channels?.[at + 1]);
     if (shownAtOnce?.id === deleted.id) {
       setShownAtOnce(undefined);
     }
+    if (chosen?.id !== deleted.id) {
+      return;
+    }
+    const at = channels?.findIndex(({ id }) => id === deleted.id) ?? -1;
+    const beside = at < 0 ? undefined : (channels?.[at - 1] ?? channels?.[at + 1]);
     if (beside !== undefined) {
       choose(beside.id);
     }
@@ -88,7 +92,11 @@ export function ChannelsScreen(): ReactElement {
     chooseBeside,
   } = useChosenChannel(listed?.channels);
   const nameField = useRef<HTMLElement>(null);
-  const [said, setSaid] = useState<string | undefined>(undefined);
+  // What is said of a deletion that did not go through, on the channel and the products it was
+  // said with: another channel chosen, or the products read again after a write, take it away.
+  const [failure, setFailure] = useState<
+    { readonly said: string; readonly on: string; readonly with: unknown } | undefined
+  >(undefined);
   const countedParts = station?.preferences?.countedParts;
   const key =
     chosen === undefined || countedParts === undefined ? "" : keyOf(chosen.id, countedParts);
@@ -124,6 +132,10 @@ export function ChannelsScreen(): ReactElement {
     );
   }
   const sold = products.listed?.key === key ? products.listed.sold : undefined;
+  const said =
+    failure !== undefined && failure.on === chosen?.id && failure.with === sold
+      ? failure.said
+      : undefined;
   const changed = (): void => {
     channels.readAgain();
     products.readAgain();
@@ -177,18 +189,22 @@ export function ChannelsScreen(): ReactElement {
             channels.readAgain();
           }}
         />
-        {chosen === undefined ? null : (
-          <ChannelMenu
-            channel={chosen}
-            nameField={nameField}
-            onDeleted={(deleted) => {
-              chooseBeside(deleted);
-              channels.readAgain();
-            }}
-            onBack={chooseAtOnce}
-            onSaid={setSaid}
-          />
-        )}
+        <ChannelMenu
+          channel={chosen}
+          nameField={nameField}
+          onDeleted={(deleted) => {
+            chooseBeside(deleted);
+            channels.readAgain();
+          }}
+          onBack={chooseAtOnce}
+          onSaid={(text) =>
+            setFailure(
+              text === undefined || chosen === undefined
+                ? undefined
+                : { said: text, on: chosen.id, with: sold },
+            )
+          }
+        />
       </ScreenToolbar>
       {said === undefined ? null : (
         <p className="channel-deletion-failure" role="alert">
