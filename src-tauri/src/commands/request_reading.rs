@@ -335,8 +335,10 @@ where
             "Fusionner".to_string()
         }
     };
-    let (icon, opens) = icon_and_opens(purchasing, journal, &request).await?;
+    let refused = request.state.kind() == RequestStateKind::Refused;
+    let (icon, opens) = icon_and_opens(purchasing, journal, &request, refused).await?;
     shown.icon = shown.icon.or(icon);
+    shown.opens = opens;
     match request.state.kind() {
         RequestStateKind::Waiting if not_accepted.is_none() => {
             shown.accept_shown = Some(accept_shown);
@@ -344,9 +346,6 @@ where
         RequestStateKind::Waiting => {}
         RequestStateKind::Accepted | RequestStateKind::Refused => {
             decided(journal, &request, &name, &when, &mut shown).await?;
-            if request.state.kind() == RequestStateKind::Refused {
-                shown.opens = opens;
-            }
         }
     }
     shown.not_accepted = not_accepted;
@@ -524,15 +523,17 @@ where
         .and_then(|value| value.as_str().map(str::to_string)))
 }
 
-/// The icon of the object of a request, as the catalogue keys it, and what opens it once refused,
-/// while it and what it belongs to are there (`opened_for`). A recipe or an article deleted has
-/// its icon, the article a merge merges its own; an object gone has none, nor a recipe written
-/// whole, whose icon its request gives (`whole_recipe_icon`), nor the prices of a supplier, which
-/// the badge of a supplier draws.
+/// The icon of the object of a request, as the catalogue keys it, and, once `refused`, what opens
+/// it, while it and what it belongs to are there (`opened_for`); a request waiting or accepted
+/// opens nothing, so what would open is not read. A recipe or an article deleted has its icon,
+/// the article a merge merges its own; an object gone has none, nor a recipe written whole, whose
+/// icon its request gives (`whole_recipe_icon`), nor the prices of a supplier, which the badge of
+/// a supplier draws.
 async fn icon_and_opens<J>(
     purchasing: &SqlitePurchasingPorts<'_>,
     journal: &JournalPorts<'_, J>,
     request: &Request,
+    refused: bool,
 ) -> Result<(Option<String>, Option<RequestOpens>), ErrorDto>
 where
     J: ChangeJournalReading,
@@ -545,10 +546,14 @@ where
                 ARTICLE_OBJECT_KIND => article_icon(purchasing, &object.id).await?,
                 _ => None,
             };
+            if !refused {
+                return Ok((icon, None));
+            }
             let opens = deletion_opens(purchasing, journal, &object.kind, &object.id).await?;
             Ok((icon, opens))
         }
         Asked::WholeRecipe { .. } => Ok((None, None)),
+        Asked::SupplierPrices { .. } if !refused => Ok((None, None)),
         Asked::SupplierPrices { supplier_id, .. } => Ok((
             None,
             page_opens(
@@ -563,6 +568,7 @@ where
         } => {
             let merged = merged_article_id.to_string();
             match article_icon(purchasing, &merged).await? {
+                Some(icon) if !refused => Ok((Some(icon), None)),
                 Some(icon) => Ok((
                     Some(icon),
                     page_opens(purchasing, RequestObjectOpened::Article, &merged).await?,
