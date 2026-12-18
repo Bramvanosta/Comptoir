@@ -195,6 +195,43 @@
   align-items: start;
 }
 
+/* The fields of the price give their label, their input and their refusal to the row, so that a
+   refusal, of the amount or of the day, spans both columns under them. */
+.offer-addition-price .article-figure-field,
+.offer-addition-price .ui-field {
+  display: contents;
+}
+
+.offer-addition-price > :first-child .ui-label {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.offer-addition-price > :first-child .ui-input-with-after {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.offer-addition-price > :first-child [aria-live] {
+  grid-row: 3;
+  grid-column: 1 / -1;
+}
+
+.offer-addition-price > :last-child .ui-label {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.offer-addition-price > :last-child .ui-input {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.offer-addition-price > :last-child [aria-live] {
+  grid-row: 4;
+  grid-column: 1 / -1;
+}
+
 /* The format of a pack: its label over its size and its unit side by side, the size a figure. */
 .pack-format-set {
   min-width: 0;

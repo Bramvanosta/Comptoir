@@ -1488,3 +1488,75 @@ async fn acceptance_0_2_0_the_offers_of_an_article_say_today_as_the_day_of_a_pri
 
     assert_eq!(shown["todayShown"], json!("2 mars 2026"));
 }
+
+/// The example flour with two variants, "Blanche" then "Bise": the identifiers of both.
+async fn with_two_variants(station: &InMemory) -> (Value, Value) {
+    let article = comptoir_lib::commands::create_variants_inner(
+        &station.ports(),
+        id_of(ARTICLE),
+        arguments(json!({ "firstName": "Blanche", "name": "Bise" })),
+    )
+    .await
+    .map(json_of)
+    .expect("the variants");
+    (
+        article["variants"][0]["id"].clone(),
+        article["variants"][1]["id"].clone(),
+    )
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_an_offer_added_with_its_price_to_a_variant_lands_in_it_retained_and_priced()
+ {
+    let station = with_an_article_and_suppliers().await;
+    let (_, bise) = with_two_variants(&station).await;
+
+    let addition = added(
+        &station,
+        ARTICLE,
+        with(
+            plaque_at("9,40", "2 mars 2026"),
+            json!({ "variantId": bise }),
+        ),
+    )
+    .await
+    .expect("the offer and its price");
+    let shown = shown(&station, ARTICLE).await;
+
+    assert_eq!(addition["variantId"], bise);
+    // The first offer of its variant: the variant retains it.
+    assert_eq!(addition["isPreferredInVariant"], json!(true));
+    assert_eq!(addition["currentPrice"]["date"], json!("2026-03-02"));
+    assert_eq!(
+        addition["currentPrice"]["amount"],
+        json!({ "numerator": "47", "denominator": "5" })
+    );
+    let offer = offer_in(&shown, addition["id"].as_str().expect("its identifier"));
+    assert_eq!(offer["variantId"], bise);
+    assert_eq!(offer["currentPrice"], json!("9,40\u{a0}€"));
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_an_offer_refused_in_the_write_with_a_valid_price_keeps_neither() {
+    let station = with_an_article_and_suppliers().await;
+    with_two_variants(&station).await;
+    let before = station.entries().len();
+
+    let no_variant = added(&station, ARTICLE, plaque_at("9,40", "2 mars 2026")).await;
+    let unknown_supplier = added(
+        &station,
+        ARTICLE,
+        with(
+            plaque_at("9,40", "2 mars 2026"),
+            json!({ "supplierId": UNKNOWN }),
+        ),
+    )
+    .await;
+
+    let refusal = no_variant.expect_err("refused");
+    assert_eq!(refusal["kind"], json!("invalid_input"));
+    assert_eq!(refusal["data"]["field"], json!("variantId"));
+    assert_eq!(unknown_supplier, Err(unknown("supplier")));
+    assert_eq!(listed(&station, ARTICLE).await, Ok(json!({ "offers": [] })));
+    assert_eq!(station.entries().len(), before);
+}

@@ -771,9 +771,9 @@ impl ComptoirMcp {
                 amount: price.amount,
             }),
         };
-        answer_of(
-            add_offer_inner(&self.purchasing().ports().await, input.article_id, addition).await,
-        )
+        let added =
+            add_offer_inner(&self.purchasing().ports().await, input.article_id, addition).await;
+        aged_answer_of(added, &self.today().await)
     }
 
     /// `change_offer_inner`.

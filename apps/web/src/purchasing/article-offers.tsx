@@ -493,7 +493,7 @@ export function ArticleOffers({
           {compare}
           <VariantAddition
             article={article}
-            offers={offers}
+            offers={shown}
             kind={NewVariant.Another}
             onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
           />
@@ -533,7 +533,7 @@ export function ArticleOffers({
           {shown.length === 0 ? null : (
             <VariantAddition
               article={article}
-              offers={offers}
+              offers={shown}
               kind={NewVariant.First}
               onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
             />

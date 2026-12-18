@@ -810,6 +810,44 @@ test("Acceptance 0.2.0: the first variants of an article of several offers name 
   await keepScreen(page);
 });
 
+test("Acceptance 0.2.0: an offer being deleted, still undoable, is not among the offers the first variants name", async ({
+  page,
+}) => {
+  const twoOffers = {
+    ...THE_FLOUR,
+    offers: [MILL, { ...MILL, id: SECOND_OFFER_OF_THE_FLOUR, isPreferred: false }],
+  };
+  const { row, articles } = withTheRowOf(twoOffers);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, twoOffers);
+  const deleted = answerCommand(page, {
+    command: "deleteOffer",
+    arguments: [SECOND_OFFER_OF_THE_FLOUR],
+    answer: null,
+  });
+  await openTheArticles(page, "first-variants-after-a-deletion", row);
+
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await offers
+    .getByRole("button", { name: "Autres actions, l'offre Minoterie exemple" })
+    .nth(1)
+    .click();
+  await page.getByRole("menuitem", { name: "Supprimer l'offre" }).click();
+  await expect.poll(() => deleted.length).toBe(1);
+  // The deletion can still be undone: the offer is hidden, and the first variants leave it out.
+  await expect(page.getByRole("button", { name: "Annuler", exact: true })).toBeVisible();
+  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
+
+  await expect(form).toContainText(
+    "L'offre de Minoterie exemple passe dans la première variante, l'autre commence sans offre, et les recettes qui demandent Farine gardent leur prix.",
+  );
+  await expect(
+    form.getByRole("textbox", { name: "Variante de l'offre de Minoterie exemple" }),
+  ).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Variante des offres actuelles" })).toHaveCount(0);
+});
+
 test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the variant of the current offer and the new one, as in the mockup Variante-premiere, and Créer les variantes sends them", async ({
   page,
 }) => {

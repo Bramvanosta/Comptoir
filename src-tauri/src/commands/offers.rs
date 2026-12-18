@@ -190,7 +190,7 @@ where
         variant_id: addition.variant_id.map(Into::into),
         actor: ports.actor.clone(),
     };
-    let offer_refused = |refusal| offer_refused(refusal, &typed_pack_name, &typed);
+    let the_offer_refused = |refusal| offer_refused(refusal, &typed_pack_name, &typed);
     let Some(price) = addition.price else {
         let ports = AddOfferPorts {
             writes: ports.unit,
@@ -199,7 +199,7 @@ where
         let added = add_offer(ports, request).await.map_err(failed)?;
         return added
             .map(|added| offer_of(&added.offer, &added.supplier_name, None))
-            .map_err(offer_refused);
+            .map_err(the_offer_refused);
     };
     let price = FirstPrice {
         date: typed_date("date", &price.date, &ports.station_time.today())?,
@@ -223,7 +223,7 @@ where
         })
         .map_err(|Refusal { outcome, message }| match outcome {
             AddOfferWithItsPriceOutcome::Offer(outcome) => {
-                offer_refused(Refusal { outcome, message })
+                the_offer_refused(Refusal { outcome, message })
             }
             AddOfferWithItsPriceOutcome::Price(outcome) => {
                 price_refused(&Refusal { outcome, message })

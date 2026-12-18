@@ -964,6 +964,12 @@ async fn an_offer_is_added_with_its_first_price_and_a_price_refused_keeps_neithe
     assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
     assert_eq!(refusal["data"]["field"], "amount", "{refusal}");
     assert_eq!(added["currentPrice"]["date"], "2025-11-12", "{added}");
+    // Like every price the tools answer, with how many days before today it is.
+    assert_eq!(
+        added["currentPrice"]["daysOld"],
+        json!(days_old("2025-11-12")),
+        "{added}"
+    );
     assert_eq!(read["offers"].as_array().map(Vec::len), Some(1), "{read}");
     assert_eq!(
         read["offers"][0]["currentPrice"]["amount"]["rounded"], "23,50",

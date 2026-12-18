@@ -114,7 +114,7 @@ const FIELDS: readonly AdditionField[] = ["supplier", "size", "packName", "amoun
  * The form that adds an offer to the article, Prune A's `ListFormRow` at the end of the offers:
  * "Nouvelle offre", its supplier, chosen among the suppliers, the format of its pack, a size in a
  * unit, the reference unit of the article at first, and its container, the name of the pack,
- * optional, then its first price, optional too: "Prix", the amount of the pack before tax, and
+ * optional, then its first price, optional too: "Prix HT", the amount of the pack before tax, and
  * "Depuis le", today at the venue as the core writes it until the person types another day, sent
  * with the offer once an amount is typed, so that the core adds both in one write or neither. The
  * unit price of the article is not shown while it is typed: no command computes it for a price

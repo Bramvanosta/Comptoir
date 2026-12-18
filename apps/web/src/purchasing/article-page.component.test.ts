@@ -940,7 +940,7 @@ test("Acceptance 0.2.0: Nouvelle offre adds the offer with its first price, from
   const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
 
   await typeTheCartonAt(page, "89,00");
-  // "Prix" and "Depuis le", optional, after the pack; the day is today until another is typed.
+  // "Prix HT" and "Depuis le", optional, after the pack; the day is today until another is typed.
   await expect(priceOfTheOffer(page)).toHaveValue("89,00");
   await expect(dayOfThePrice(page)).toHaveValue("30 nov. 2026");
   await expect(priceOfTheOffer(page)).not.toHaveAttribute("required");
