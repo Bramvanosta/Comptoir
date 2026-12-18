@@ -12,7 +12,7 @@ use comptoir_kernel::{Amount, Name, Quantity, Ratio, Unit};
 
 use super::{InMemory, an_actor, an_example_write, example_id, read, recorder};
 use crate::testing::{
-    a_supplier, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer,
+    a_supplier, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer, day,
 };
 use crate::{
     ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceId,
@@ -631,6 +631,76 @@ pub async fn keeps_a_label_confirmed_in_the_place_of_its_identifier_and_removes_
     assert_eq!(kept.4, None);
 }
 
+// The real spending (CPT-29.5).
+
+/// CPT-29.5 AC1: the invoices recorded dated from one day to the other, both included, are read
+/// with their lines, whatever their supplier; neither one recorded the day before or the day
+/// after, nor one to review dated between them.
+pub async fn reads_the_invoices_recorded_between_two_days_with_their_lines<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let other = a_supplier()
+        .with_id(example_id(0xf2).into())
+        .named("Grossiste exemple")
+        .build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_supplier(&other).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await.unwrap_or_else(|e| panic!("the suppliers: {e}"));
+    let recorded = |last: u128, supplier_id, date: &str, lines: usize| {
+        let built = an_invoice()
+            .with_id(invoice_id(last))
+            .from_supplier(supplier_id)
+            .numbered(&format!("EX-{last:x}"))
+            .dated(date)
+            .recorded_by(WriteId::new(example_id(0xe00 + last)));
+        (0..lines)
+            .fold(built, |built, at| {
+                built.with_line(
+                    an_invoice_line()
+                        .with_id(example_id((last << 4) + at as u128).into())
+                        .linked(InvoiceLineLink::Left { by: LeftBy::Person })
+                        .build(),
+                )
+            })
+            .build()
+    };
+    let before = recorded(0xa01, supplier.id(), "2026-10-31", 1);
+    let first_day = recorded(0xa02, supplier.id(), "2026-11-01", 2);
+    let between = recorded(0xa03, other.id(), "2026-11-17", 3);
+    let last_day = recorded(0xa04, other.id(), "2026-11-30", 1);
+    let after = recorded(0xa05, supplier.id(), "2026-12-01", 1);
+    let to_review = an_invoice()
+        .with_id(invoice_id(0xa06))
+        .from_supplier(supplier.id())
+        .numbered("EX-a06")
+        .dated("2026-11-20")
+        .build();
+    let file = an_invoice_file();
+    for invoice in [&before, &first_day, &between, &last_day, &after, &to_review] {
+        add(&harness, invoice, &file).await;
+    }
+
+    let mut found = read(
+        harness
+            .unit()
+            .recorded_invoices_between(&day("2026-11-01"), &day("2026-11-30"))
+            .await,
+        "the invoices recorded between two days",
+    );
+
+    found.sort_by_key(|invoice| invoice.id().to_string());
+    assert_eq!(found, [first_day, between, last_day]);
+    assert_eq!(found[1].lines().len(), 3, "each with its lines");
+}
+
 /// The tests of the contract of the invoices for a harness, in one of the two forms of
 /// `__purchasing_contract_tests`.
 #[macro_export]
@@ -649,6 +719,7 @@ macro_rules! invoices_contract {
             finds_a_supplier_and_an_article_by_their_names_whatever_the_case,
             finds_the_recorded_invoice_of_a_supplier_by_its_number,
             keeps_a_label_confirmed_in_the_place_of_its_identifier_and_removes_it,
+            reads_the_invoices_recorded_between_two_days_with_their_lines,
         );
     };
 }

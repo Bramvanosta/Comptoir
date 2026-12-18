@@ -14,5 +14,6 @@ pub mod pack;
 pub mod price_change;
 pub mod purchase_price;
 pub mod recipe;
+pub mod spending;
 pub mod supplier;
 pub mod variant;
