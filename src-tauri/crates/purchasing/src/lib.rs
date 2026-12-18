@@ -175,6 +175,11 @@ pub use application::read_purchase_prices::{
 pub use application::read_spending::{
     ReadSpendingPorts, ReadSpendingRequest, Spending, SupplierSpending, read_spending,
 };
+pub use application::read_spending_of_supplier::{
+    ArticleBought, MonthSpent, PacksBought, ReadSpendingOfSupplierOutcome,
+    ReadSpendingOfSupplierPorts, ReadSpendingOfSupplierRequest, RestBought, SpendingOfSupplier,
+    read_spending_of_supplier,
+};
 pub use application::read_supplier_report::{
     BoughtFromSupplier, ChangedPrice, CheaperElsewhere, OfferBought, PriceSince,
     PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, ReadSupplierReportOutcome, SupplierReport,

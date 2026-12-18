@@ -9,8 +9,10 @@ mod recording_support;
 mod support;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use comptoir_example_data::supplier_id;
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::WriteId;
 use comptoir_journal::testing::contract::{example_station, time};
@@ -18,14 +20,18 @@ use comptoir_journal::testing::{
     FixedClock, IdsInOrder, InMemoryFailure, InMemoryJournal, InMemoryWriteUnit, at_once,
 };
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Amount, CalendarDay, Name, Ratio, Sign};
+use comptoir_kernel::{Amount, CalendarDay, Name, Ratio, Refusal, Sign};
 use comptoir_purchasing::testing::{
-    InMemoryPurchasing, InMemoryVenueVat, a_supplier, an_invoice, an_invoice_file, an_invoice_line,
+    InMemoryPurchasing, InMemoryVenueVat, a_supplier, an_article, an_invoice, an_invoice_file,
+    an_invoice_line, an_offer,
 };
 use comptoir_purchasing::{
-    Invoice, InvoiceFile, InvoiceId, InvoiceLineLink, InvoiceListing, LeftBy, ListedInvoice, Month,
-    ReadSpendingPorts, ReadSpendingRequest, Spending, SpendingPeriod, Supplier, SupplierId,
-    SupplierReading, read_spending,
+    Article, ArticleBought, ArticleId, ArticleReading, Invoice, InvoiceFile, InvoiceId,
+    InvoiceLineLink, InvoiceListing, LeftBy, LinkedBy, ListedInvoice, Month, Offer, OfferCounts,
+    OfferId, OfferOfArticle, OfferReading, PreferredOfferOfArticle, ReadSpendingOfSupplierOutcome,
+    ReadSpendingOfSupplierPorts, ReadSpendingOfSupplierRequest, ReadSpendingPorts,
+    ReadSpendingRequest, Spending, SpendingOfSupplier, SpendingPeriod, Supplier, SupplierId,
+    SupplierReading, Variant, read_spending, read_spending_of_supplier,
 };
 use invoices_support::with_the_invoices_recorded;
 use recording_support::Desk;
@@ -103,6 +109,35 @@ impl Given {
         };
         at_once(read_spending(ports, ReadSpendingRequest { month, period }))
             .unwrap_or_else(|e| panic!("the spending: {e}"))
+    }
+
+    fn spending_of_or_its_refusal(
+        &self,
+        supplier_id: SupplierId,
+        month: Option<Month>,
+        period: SpendingPeriod,
+    ) -> Result<Option<SpendingOfSupplier>, Refusal<ReadSpendingOfSupplierOutcome>> {
+        let ports = ReadSpendingOfSupplierPorts {
+            suppliers: &self.unit,
+            invoices: &self.unit,
+            articles: &self.unit,
+            offers: &self.unit,
+            venue: &self.venue,
+            station_time: &self.station_time,
+        };
+        let request = ReadSpendingOfSupplierRequest {
+            supplier_id,
+            month,
+            period,
+        };
+        at_once(read_spending_of_supplier(ports, request))
+            .unwrap_or_else(|e| panic!("the spending of the supplier: {e}"))
+    }
+
+    fn spending_of(&self, supplier_id: SupplierId, period: SpendingPeriod) -> SpendingOfSupplier {
+        self.spending_of_or_its_refusal(supplier_id, None, period)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .expect("the station has invoices recorded")
     }
 
     fn spending(&self, month: Option<Month>, period: SpendingPeriod) -> Spending {
@@ -354,6 +389,200 @@ fn ac4_an_invoice_that_prints_no_amount_counts_the_sum_of_its_lines() {
     assert_amount(&including.total, &euros(20_256), "two lines including VAT");
 }
 
+// AC3: one supplier's months and what is bought there most.
+
+fn laiterie() -> SupplierId {
+    supplier_id::LAITERIE.into()
+}
+
+/// Each month as the criteria write it, the latest first, in cents.
+#[track_caller]
+fn assert_months(spending: &SpendingOfSupplier, expected: &[(Month, i64)], total: i64) {
+    let months: Vec<Month> = spending.months.iter().map(|one| one.month).collect();
+    let expected_months: Vec<Month> = expected.iter().map(|(month, _)| *month).collect();
+    assert_eq!(months, expected_months);
+    for (one, (month, cents)) in spending.months.iter().zip(expected) {
+        assert_amount(&one.amount, &euros(*cents), &month.to_string());
+    }
+    assert_amount(&spending.months_total, &euros(total), "the months' total");
+}
+
+/// An article bought as the criteria write it: its name, the packs counted by their name, and
+/// its amount in cents.
+#[track_caller]
+fn assert_bought(bought: &ArticleBought, name: &str, packs: &[(&str, i64)], cents: i64) {
+    assert_eq!(bought.article.name().value(), name);
+    let seen: Vec<(Option<&str>, Ratio)> = bought
+        .packs
+        .iter()
+        .map(|one| (one.pack.name(), one.count.clone()))
+        .collect();
+    let expected: Vec<(Option<&str>, Ratio)> = packs
+        .iter()
+        .map(|(pack, count)| (Some(*pack), Ratio::from(*count)))
+        .collect();
+    assert_eq!(seen, expected, "the packs of {name}");
+    assert_amount(&bought.amount, &euros(cents), name);
+}
+
+#[test]
+fn ac3_laiterie_exemple_s_month_is_310_50_with_october_and_september_671_50_over_the_three() {
+    let given = Given::the_example_data();
+
+    let spending = given.spending_of(laiterie(), SpendingPeriod::Month);
+
+    assert_eq!(
+        spending.spending.supplier.name().value(),
+        "Laiterie exemple"
+    );
+    assert_eq!(spending.month, november());
+    assert_eq!(spending.spending.invoice_count, 2);
+    assert_amount(&spending.spending.amount, &euros(31_050), "its November");
+    assert_eq!(spending.spending.share, Some(Ratio::of(31_050, 56_130)));
+    assert_amount(
+        &spending.period_total,
+        &euros(56_130),
+        "the total of November",
+    );
+    assert_months(
+        &spending,
+        &[
+            (november(), 31_050),
+            (month(2026, 10), 18_200),
+            (month(2026, 9), 17_900),
+        ],
+        67_150,
+    );
+}
+
+#[test]
+fn ac3_bought_most_in_november_the_butter_30_plaques_282_00_the_milk_24_briques_24_00_and_the_delivery_left()
+ {
+    let given = Given::the_example_data();
+
+    let spending = given.spending_of(laiterie(), SpendingPeriod::Month);
+
+    assert_eq!(spending.bought_most.len(), 2);
+    assert_bought(
+        &spending.bought_most[0],
+        "Beurre doux 82 %",
+        &[("plaque", 30)],
+        28_200,
+    );
+    assert_bought(
+        &spending.bought_most[1],
+        "Lait entier",
+        &[("brique", 24)],
+        2_400,
+    );
+    let rest = spending.rest.expect("the delivery");
+    assert_amount(&rest.amount, &euros(450), "the rest");
+    assert_eq!(rest.article_count, 0);
+    assert_eq!(rest.lines_left, ["PARTICIPATION LIVRAISON"]);
+}
+
+#[test]
+fn ac3_over_three_months_grossiste_exemple_names_three_articles_and_leaves_three_to_the_rest() {
+    let given = Given::the_example_data();
+
+    let spending = given.spending_of(supplier_id::GROSSISTE.into(), SpendingPeriod::ThreeMonths);
+
+    assert_amount(
+        &spending.spending.amount,
+        &euros(27_780),
+        "its three months",
+    );
+    assert_eq!(spending.bought_most.len(), 3);
+    assert_bought(
+        &spending.bought_most[0],
+        "Beurre doux 82 %",
+        &[("carton", 1)],
+        8_900,
+    );
+    assert_bought(
+        &spending.bought_most[1],
+        "Limonade 33 cl",
+        &[("pack", 2)],
+        5_280,
+    );
+    assert_bought(
+        &spending.bought_most[2],
+        "Café en grains",
+        &[("sachet", 2)],
+        5_000,
+    );
+    let rest = spending.rest.expect("the eggs, the sugar and the matcha");
+    assert_amount(&rest.amount, &euros(8_600), "the rest");
+    assert_eq!(rest.article_count, 3);
+    assert!(rest.lines_left.is_empty(), "no line left");
+}
+
+#[test]
+fn ac3_twelve_months_are_read_the_latest_first_a_month_without_an_invoice_at_zero() {
+    let given = Given::the_example_data();
+
+    let spending = given.spending_of(laiterie(), SpendingPeriod::TwelveMonths);
+
+    assert_eq!(spending.months.len(), 12);
+    assert_eq!(spending.months[0].month, november());
+    assert_eq!(spending.months[11].month, month(2025, 12));
+    assert_amount(&spending.months[3].amount, &Amount::zero(), "August");
+    assert_amount(&spending.months_total, &euros(67_150), "the twelve months");
+    assert_bought(
+        &spending.bought_most[0],
+        "Beurre doux 82 %",
+        &[("plaque", 70)],
+        64_300,
+    );
+}
+
+#[test]
+fn ac3_a_supplier_none_has_is_refused_unknown_supplier() {
+    let given = Given::the_example_data();
+    let unknown: SupplierId = uuid(0xf_ffff).into();
+
+    let refusal = given
+        .spending_of_or_its_refusal(unknown, None, SpendingPeriod::Month)
+        .expect_err("an unknown supplier is refused");
+
+    assert_eq!(
+        refusal.outcome,
+        ReadSpendingOfSupplierOutcome::UnknownSupplier
+    );
+    assert!(
+        refusal.message.contains(&unknown.to_string()),
+        "{}",
+        refusal.message
+    );
+    let without = Given::holding(the_example_data());
+    assert_eq!(
+        without.spending_of_or_its_refusal(laiterie(), None, SpendingPeriod::Month),
+        Ok(None),
+        "a station without an invoice recorded has no spending"
+    );
+}
+
+#[test]
+fn ac4_at_a_venue_not_subject_to_vat_laiterie_exemple_s_month_and_its_articles_include_vat() {
+    let given = Given::the_example_data().not_subject_to_vat();
+
+    let spending = given.spending_of(laiterie(), SpendingPeriod::Month);
+
+    assert!(!spending.excluding_vat);
+    assert_amount(&spending.spending.amount, &euros(32_758), "its November");
+    assert_amount(&spending.months[0].amount, &euros(32_758), "November");
+    // 188,00 € and 94,00 € at 5,5 %, each line to the cent.
+    assert_bought(
+        &spending.bought_most[0],
+        "Beurre doux 82 %",
+        &[("plaque", 30)],
+        29_751,
+    );
+    assert_amount(&spending.bought_most[1].amount, &euros(2_532), "the milk");
+    let rest = spending.rest.expect("the delivery");
+    assert_amount(&rest.amount, &euros(475), "the delivery at 5,5 %");
+}
+
 // AC5: the reads asked of the stores do not grow with what they hold.
 
 fn uuid(last: u128) -> uuid::Uuid {
@@ -413,12 +642,80 @@ impl<T: InvoiceListing> InvoiceListing for Counted<'_, T> {
     }
 }
 
-/// So many suppliers, each with an invoice recorded on 17 November 2026 of one line of 10,00 €.
+impl<T: ArticleReading> ArticleReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn find_article(&self, id: ArticleId) -> Result<Option<Article>, T::Error> {
+        self.read().find_article(id).await
+    }
+
+    async fn find_article_by_name(&self, name: &Name) -> Result<Option<Article>, T::Error> {
+        self.read().find_article_by_name(name).await
+    }
+
+    async fn list_articles(&self) -> Result<Vec<Article>, T::Error> {
+        self.read().list_articles().await
+    }
+}
+
+impl<T: OfferCounts> OfferCounts for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn offer_count_of_each_supplier(&self) -> Result<HashMap<SupplierId, usize>, T::Error> {
+        self.read().offer_count_of_each_supplier().await
+    }
+}
+
+impl<T: OfferReading> OfferReading for Counted<'_, T> {
+    async fn find_offer(&self, id: OfferId) -> Result<Option<Offer>, T::Error> {
+        self.read().find_offer(id).await
+    }
+
+    async fn offers_of_article(
+        &self,
+        article_id: ArticleId,
+        today: &CalendarDay,
+    ) -> Result<Vec<OfferOfArticle>, T::Error> {
+        self.read().offers_of_article(article_id, today).await
+    }
+
+    async fn preferred_offers(
+        &self,
+        today: &CalendarDay,
+    ) -> Result<Vec<PreferredOfferOfArticle>, T::Error> {
+        self.read().preferred_offers(today).await
+    }
+
+    async fn every_offer(&self, today: &CalendarDay) -> Result<Vec<OfferOfArticle>, T::Error> {
+        self.read().every_offer(today).await
+    }
+
+    async fn variants_of_article(&self, article_id: ArticleId) -> Result<Vec<Variant>, T::Error> {
+        self.read().variants_of_article(article_id).await
+    }
+
+    async fn every_variant(&self) -> Result<Vec<Variant>, T::Error> {
+        self.read().every_variant().await
+    }
+}
+
+/// So many suppliers, each with an article, its offer from the supplier, and an invoice recorded
+/// on 17 November 2026 of one line linked to that offer, 10,00 € the invoice.
 fn so_many(count: u128) -> InMemoryPurchasing {
     (0..count).fold(InMemoryPurchasing::default(), |stores, n| {
         let supplier = a_supplier()
             .with_id(uuid(0xf_0000 | n).into())
             .named(&format!("Fournisseur exemple {n}"))
+            .build();
+        let article = an_article()
+            .with_id(uuid(0xc_0000 | n).into())
+            .named(&format!("Article exemple {n}"))
+            .build();
+        let offer = an_offer()
+            .with_id(uuid(0xd_0000 | n).into())
+            .of_article(article.id())
+            .from_supplier(supplier.id())
+            .preferred()
             .build();
         let invoice = an_invoice()
             .with_id(uuid(0xa_0000 | n).into())
@@ -429,20 +726,26 @@ fn so_many(count: u128) -> InMemoryPurchasing {
             .with_line(
                 an_invoice_line()
                     .with_id(uuid(0xb_0000 | n).into())
-                    .linked(InvoiceLineLink::Left { by: LeftBy::Person })
+                    .in_the_pack(None)
+                    .linked(InvoiceLineLink::Offer {
+                        offer_id: offer.id(),
+                        by: LinkedBy::Person,
+                    })
                     .build(),
             )
             .recorded_by(WriteId::new(uuid(0xe_0000 | n)))
             .build();
         stores
             .holding_supplier(supplier)
+            .holding_article(article)
+            .holding_offer(offer)
             .holding_invoice(invoice, an_invoice_file())
     })
 }
 
-/// The reads the spending of the month asks of the stores, and the spending, so that a count is
-/// of a read that did its work.
-fn reads_of_so_many(count: u128) -> (usize, Spending) {
+/// The reads the spending of the month, then that of the first supplier, ask of the stores, and
+/// both spendings, so that a count is of a read that did its work.
+fn reads_of_so_many(count: u128) -> ((usize, usize), Spending, SpendingOfSupplier) {
     let given = Given::holding(so_many(count));
     let reads = Cell::new(0);
     let counted = Counted {
@@ -461,13 +764,31 @@ fn reads_of_so_many(count: u128) -> (usize, Spending) {
     let spending: Result<Option<Spending>, InMemoryFailure> =
         at_once(read_spending(ports, request));
     let spending = spending.expect("the spending").expect("invoices recorded");
-    (reads.get(), spending)
+    let of_the_spending = reads.replace(0);
+    let ports = ReadSpendingOfSupplierPorts {
+        suppliers: &counted,
+        invoices: &counted,
+        articles: &counted,
+        offers: &counted,
+        venue: &given.venue,
+        station_time: &given.station_time,
+    };
+    let request = ReadSpendingOfSupplierRequest {
+        supplier_id: uuid(0xf_0000).into(),
+        month: None,
+        period: SpendingPeriod::Month,
+    };
+    let of_supplier = at_once(read_spending_of_supplier(ports, request))
+        .expect("the spending of the supplier")
+        .expect("a supplier of the station")
+        .expect("invoices recorded");
+    ((of_the_spending, reads.get()), spending, of_supplier)
 }
 
 #[test]
 fn ac5_ten_then_a_hundred_suppliers_and_invoices_ask_the_same_number_of_reads() {
-    let (of_ten, ten) = reads_of_so_many(10);
-    let (of_a_hundred, a_hundred) = reads_of_so_many(100);
+    let (of_ten, ten, first_of_ten) = reads_of_so_many(10);
+    let (of_a_hundred, a_hundred, first_of_a_hundred) = reads_of_so_many(100);
 
     assert_eq!((ten.suppliers.len(), ten.invoice_count), (10, 10));
     assert_eq!(
@@ -475,6 +796,10 @@ fn ac5_ten_then_a_hundred_suppliers_and_invoices_ask_the_same_number_of_reads() 
         (100, 100)
     );
     assert_amount(&a_hundred.total, &euros(100_000), "a hundred invoices");
+    for first in [&first_of_ten, &first_of_a_hundred] {
+        assert_eq!(first.bought_most.len(), 1, "its article");
+        assert_amount(&first.spending.amount, &euros(1_000), "the first supplier");
+    }
     assert_eq!(of_ten, of_a_hundred);
-    assert_eq!(of_ten, 3);
+    assert_eq!(of_ten, (3, 5));
 }

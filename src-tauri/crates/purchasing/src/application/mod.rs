@@ -39,6 +39,7 @@ pub mod read_invoices;
 pub mod read_offers;
 pub mod read_purchase_prices;
 pub mod read_spending;
+pub mod read_spending_of_supplier;
 pub mod read_supplier_report;
 pub mod read_suppliers;
 pub mod read_unit_prices;
