@@ -2029,3 +2029,10 @@ Decided by Bram on 2026-12-18 ("Pâtisserie exemple oui"), closing the name part
 - The time zone stays the one the core made the venue in, the system's: the decision names the name alone, and a zone the loader set would move the clock of the journeys from the zone of the machine they run on. The set's `Europe/Paris` is still written nowhere.
 - A database given to the loader without a venue (tests that make it after the load) keeps none: there is nothing to name.
 - A database that holds the set already is left as it is, named or not; the entry of the name, by a system on the venue, is no data (`held_data`), so a second load still finds the set alone.
+
+### Invoice reading before the forecast
+
+Decided by Bram on 2026-12-18, once M3 was done ("Ok go M5 maintenant !"): M5, invoice reading, comes right after M3, before M4, the forecast. The order after M1 becomes R1, IA1, UI, M2, M3, M5, M4, AL, IA, S, Mobile. It changes Q-602 ("after it, the forecast first (M4), then invoice reading (M5)") and "The order of the milestones after M1".
+
+- Why: M5 builds on what is there, the offers, the dated prices, the undo of a whole write and the supplier report of M3, and the AI port, the key in the Keychain and the file dropped on the window of IA1. It feeds the prices that were typed by hand, which the acceptance of 0.2.0 found the weakest step, so the margins of M2 and M3 and the spending per supplier rest on real invoices; M4 then forecasts on real costs.
+- The mockups of M5 (validated on 2026-12-04) and the choices of "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5" stand. The tickets of epic 29, titled until now, are written in full before M5 starts (Q-603).
