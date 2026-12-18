@@ -1,9 +1,9 @@
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use comptoir_kernel::{Amount, CalendarDay, Ratio, Sign, compare_texts, in_french_order};
 
-use super::invoice_ports::{InvoiceListing, VenueVat};
+use super::invoice_ports::{InvoiceListing, ListedInvoice, VenueVat};
 use super::supplier_ports::SupplierReading;
 use crate::domain::invoice::{Invoice, InvoiceLine};
 use crate::domain::spending::{Month, SpendingPeriod};
@@ -97,13 +97,25 @@ pub(crate) fn invoice_amount(invoice: &Invoice, excluding_vat: bool) -> Amount {
     })
 }
 
-/// The months that have an invoice recorded, the earliest first, read from the list of the
-/// invoices.
-async fn months_with_invoices<I: InvoiceListing>(invoices: &I) -> Result<Vec<Month>, I::Error> {
+/// The months that have an invoice recorded of a supplier the station has, the earliest first,
+/// read from the list of the invoices: a month made only of invoices of a supplier deleted since
+/// is none of them.
+async fn months_with_invoices<I: InvoiceListing>(
+    invoices: &I,
+    suppliers: &[Supplier],
+) -> Result<Vec<Month>, I::Error> {
     let listed = invoices.list_invoices().await?;
+    let ids: HashSet<SupplierId> = suppliers.iter().map(Supplier::id).collect();
+    let of_the_station = |invoice: &&ListedInvoice| {
+        invoice
+            .supplier
+            .as_ref()
+            .is_some_and(|(id, _)| ids.contains(id))
+    };
     let mut months: Vec<Month> = listed
         .iter()
         .filter(|invoice| invoice.state.is_recorded())
+        .filter(of_the_station)
         .filter_map(|invoice| invoice.date.as_ref().map(Month::of))
         .collect();
     months.sort_by(|first, second| first.compare(second).into());
@@ -112,7 +124,7 @@ async fn months_with_invoices<I: InvoiceListing>(invoices: &I) -> Result<Vec<Mon
 }
 
 /// The period read, ending with the month asked, else the last month that has invoices: its
-/// months, the latest first; none when no invoice is recorded and no month is asked.
+/// months, the latest first; none when no invoice of a supplier the station has is recorded.
 pub(crate) struct PeriodRead {
     pub month: Month,
     pub months: Vec<Month>,
@@ -122,9 +134,10 @@ pub(crate) struct PeriodRead {
 impl PeriodRead {
     pub(crate) async fn read<I: InvoiceListing>(
         invoices: &I,
+        suppliers: &[Supplier],
         request: &ReadSpendingRequest,
     ) -> Result<Option<Self>, I::Error> {
-        let months_with_invoices = months_with_invoices(invoices).await?;
+        let months_with_invoices = months_with_invoices(invoices, suppliers).await?;
         let Some(last) = months_with_invoices.last().copied() else {
             return Ok(None);
         };
@@ -234,8 +247,9 @@ fn by_spending(first: &SupplierSpending, second: &SupplierSpending) -> Ordering 
 /// of M5", 13). Each supplier with its invoices recorded dated in the period, their count, their
 /// amount, excluding VAT at a venue subject to VAT, including it at one that is not, and its share
 /// of the period's total, exact; those bought from first by their amount, then those without an
-/// invoice in the period by their name. None when the station has no invoice recorded. Four reads
-/// whatever the number of suppliers and invoices: the suppliers, the list of the invoices, the
+/// invoice in the period by their name. None when the station has no invoice recorded of a supplier
+/// it has. Four reads whatever the number of suppliers and invoices: the suppliers, the list of the
+/// invoices, the
 /// invoices recorded of the period with their lines, and the venue; they are not one unit, and an
 /// invoice recorded between them is counted at the next read.
 pub async fn read_spending<S, I, V>(
@@ -247,12 +261,12 @@ where
     I: InvoiceListing<Error = S::Error>,
     V: VenueVat<Error = S::Error>,
 {
-    let Some(period) = PeriodRead::read(ports.invoices, &request).await? else {
+    let suppliers = ports.suppliers.list_suppliers().await?;
+    let Some(period) = PeriodRead::read(ports.invoices, &suppliers, &request).await? else {
         return Ok(None);
     };
     let (from, to) = (period.from(), period.to());
     let invoices = ports.invoices.recorded_invoices_between(&from, &to).await?;
-    let suppliers = ports.suppliers.list_suppliers().await?;
     let excluding_vat = ports.venue.venue_is_subject_to_vat().await?;
     let (suppliers, invoice_count, total) =
         spending_of_each(suppliers, &invoices, (&from, &to), excluding_vat);

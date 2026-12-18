@@ -79,16 +79,20 @@ pub struct ArticleBought {
     pub amount: Amount,
 }
 
-/// What is bought from the supplier beyond the articles named: the other articles and the lines
-/// left, together.
+/// What is bought from the supplier beyond the articles named: the other articles, the lines left
+/// and the lines whose offer or article is gone since, together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestBought {
+    /// The amount of all of them.
     pub amount: Amount,
     /// How many other articles it holds.
     pub article_count: usize,
-    /// The labels of the lines left (the delivery), and of those whose offer or article is gone
-    /// since, each once, in the order of their invoices and of their lines.
+    /// The labels as printed of the lines left, by their label confirmed, by the person or as a
+    /// discount (the delivery), each once, in the order of their invoices and of their lines.
     pub lines_left: Vec<String>,
+    /// How many lines are linked to an offer or an article gone since, and their amount.
+    pub lines_gone_count: usize,
+    pub lines_gone_amount: Amount,
 }
 
 /// The real spending of one supplier over a period, as the inspector of the supplier reads it.
@@ -146,7 +150,7 @@ where
         month: request.month,
         period: request.period,
     };
-    let Some(period) = PeriodRead::read(ports.invoices, &asked).await? else {
+    let Some(period) = PeriodRead::read(ports.invoices, &suppliers, &asked).await? else {
         return Ok(Ok(None));
     };
     let (from, to) = (period.from(), period.to());
@@ -285,7 +289,7 @@ impl Bought {
     }
 
     /// The offer and the article a line is counted for: none for a line left, and for one whose
-    /// offer or article is gone since.
+    /// offer or article is gone since (or, never on an invoice recorded, not linked to an offer).
     fn offer_and_article_of(&self, line: &InvoiceLine) -> Option<(&Offer, &Article)> {
         let InvoiceLineLink::Offer { offer_id, .. } = line.link() else {
             return None;
@@ -318,12 +322,18 @@ impl Bought {
         let mut at: HashMap<ArticleId, usize> = HashMap::new();
         let mut rest_amount = Amount::zero();
         let mut lines_left: Vec<String> = Vec::new();
+        let (mut lines_gone_count, mut lines_gone_amount) = (0, Amount::zero());
         for line in invoices.flat_map(Invoice::lines) {
             let amount = line_amount(line, excluding_vat);
             let Some((offer, article)) = self.offer_and_article_of(line) else {
                 rest_amount = rest_amount.plus(&amount);
-                if !lines_left.iter().any(|label| label == line.label()) {
-                    lines_left.push(line.label().to_string());
+                if matches!(line.link(), InvoiceLineLink::Left { .. }) {
+                    if !lines_left.iter().any(|label| label == line.label()) {
+                        lines_left.push(line.label().to_string());
+                    }
+                } else {
+                    lines_gone_count += 1;
+                    lines_gone_amount = lines_gone_amount.plus(&amount);
                 }
                 continue;
             };
@@ -354,12 +364,15 @@ impl Bought {
         }
         summed.sort_by(by_largest_amount);
         let others = summed.split_off(summed.len().min(ARTICLES_NAMED));
-        let rest = (!others.is_empty() || !lines_left.is_empty()).then(|| RestBought {
+        let has_a_rest = !others.is_empty() || !lines_left.is_empty() || lines_gone_count > 0;
+        let rest = has_a_rest.then(|| RestBought {
             amount: others
                 .iter()
                 .fold(rest_amount, |sum, one| sum.plus(&one.amount)),
             article_count: others.len(),
             lines_left,
+            lines_gone_count,
+            lines_gone_amount,
         });
         let most = summed
             .into_iter()

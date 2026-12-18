@@ -271,6 +271,39 @@ fn ac1_an_invoice_to_review_dated_in_the_month_does_not_count() {
     assert_eq!(spending.invoice_count, 6);
 }
 
+#[test]
+fn ac1_a_month_made_only_of_invoices_of_a_supplier_deleted_since_is_neither_the_default_nor_offered()
+ {
+    let deleted: SupplierId = uuid(0xf_dead).into();
+    let given = with_one_more_invoice(deleted, "2026-12-03", uuid(0xd_ffff).into());
+
+    let spending = given.spending(None, SpendingPeriod::Month);
+    let of_laiterie = given.spending_of(laiterie(), SpendingPeriod::Month);
+
+    assert_eq!(spending.month, november());
+    assert_eq!(
+        spending.months_with_invoices,
+        [month(2026, 9), month(2026, 10), november()]
+    );
+    assert_amount(&spending.total, &euros(56_130), "the total of November");
+    assert_eq!(of_laiterie.month, november());
+
+    let alone = an_invoice()
+        .with_id(uuid(0xa_f002).into())
+        .from_supplier(deleted)
+        .numbered("EX-9902")
+        .dated("2026-11-20")
+        .recorded_by(WriteId::new(uuid(0xe_f002)))
+        .build();
+    let only_of_the_deleted =
+        Given::holding(the_example_data().holding_invoice(alone, an_invoice_file()));
+    assert_eq!(
+        only_of_the_deleted.spending_or_none(None, SpendingPeriod::Month),
+        None,
+        "no invoice of a supplier the station has"
+    );
+}
+
 // AC2: three months and twelve.
 
 #[test]
@@ -479,6 +512,50 @@ fn ac3_bought_most_in_november_the_butter_30_plaques_282_00_the_milk_24_briques_
     assert_amount(&rest.amount, &euros(450), "the rest");
     assert_eq!(rest.article_count, 0);
     assert_eq!(rest.lines_left, ["PARTICIPATION LIVRAISON"]);
+    assert_eq!(rest.lines_gone_count, 0);
+    assert_amount(&rest.lines_gone_amount, &Amount::zero(), "no line gone");
+}
+
+/// The example data, its ten invoices recorded, and one more recorded invoice of the supplier on
+/// a day, of one line of 96,00 € linked to an offer, 96,00 € the invoice.
+fn with_one_more_invoice(supplier: SupplierId, date: &str, offer: OfferId) -> Given {
+    let invoice = an_invoice()
+        .with_id(uuid(0xa_f001).into())
+        .from_supplier(supplier)
+        .numbered("EX-9901")
+        .dated(date)
+        .totalling(euros(9_600), euros(528), euros(10_128))
+        .with_line(
+            an_invoice_line()
+                .with_id(uuid(0xb_f001).into())
+                .labelled("ARTICLE RETIRE EXEMPLE")
+                .linked(InvoiceLineLink::Offer {
+                    offer_id: offer,
+                    by: LinkedBy::Person,
+                })
+                .build(),
+        )
+        .recorded_by(WriteId::new(uuid(0xe_f001)))
+        .build();
+    Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_invoice(invoice, an_invoice_file()),
+    )
+}
+
+#[test]
+fn ac3_a_line_whose_offer_is_gone_since_is_counted_apart_from_the_lines_left() {
+    let gone: OfferId = uuid(0xd_ffff).into();
+    let given = with_one_more_invoice(laiterie(), "2026-11-20", gone);
+
+    let spending = given.spending_of(laiterie(), SpendingPeriod::Month);
+
+    assert_amount(&spending.spending.amount, &euros(40_650), "its November");
+    let rest = spending.rest.expect("the delivery and the line gone");
+    assert_amount(&rest.amount, &euros(10_050), "the rest");
+    assert_eq!(rest.article_count, 0);
+    assert_eq!(rest.lines_left, ["PARTICIPATION LIVRAISON"]);
+    assert_eq!(rest.lines_gone_count, 1);
+    assert_amount(&rest.lines_gone_amount, &euros(9_600), "the line gone");
 }
 
 #[test]
@@ -515,6 +592,7 @@ fn ac3_over_three_months_grossiste_exemple_names_three_articles_and_leaves_three
     assert_amount(&rest.amount, &euros(8_600), "the rest");
     assert_eq!(rest.article_count, 3);
     assert!(rest.lines_left.is_empty(), "no line left");
+    assert_eq!(rest.lines_gone_count, 0);
 }
 
 #[test]
