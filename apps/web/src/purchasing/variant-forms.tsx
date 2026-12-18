@@ -75,10 +75,13 @@ export type VariantFormProps = {
   readonly title: string;
   /** A text under the title, if any. */
   readonly text?: string;
-  /** The label of the field of the current offer's variant, for the first variants alone. */
-  readonly firstName?: string;
-  /** The label of the field of the name, and the name it first holds. */
-  readonly name: { readonly label: string; readonly value?: string };
+  /**
+   * The label of the field of the variant the current offers go into, for the first variants
+   * alone, and the example of a name it shows while empty.
+   */
+  readonly firstName?: { readonly label: string; readonly placeholder: string };
+  /** The label of the field of the name, the name it first holds, and an example of one. */
+  readonly name: { readonly label: string; readonly value?: string; readonly placeholder?: string };
   /** Whether the form asks for the weight a new variant holds of its own. */
   readonly hasWeight?: boolean;
   /** The button that sends the form, and what it says while the core answers. */
@@ -158,14 +161,20 @@ export function VariantForm({
   const errorOf = (field: VariantField) =>
     refusal[field] === undefined ? {} : { error: refusal[field] };
   return (
-    <form className="variant-form ui-fields-beside" noValidate onSubmit={sendTheForm}>
+    <form
+      className="variant-form ui-fields-beside"
+      data-first={firstName === undefined ? undefined : ""}
+      noValidate
+      onSubmit={sendTheForm}
+    >
       <p className="variant-form-title" aria-hidden="true">
         {title}
       </p>
       {text === undefined ? null : <p className="variant-form-text">{text}</p>}
       {firstName === undefined ? null : (
         <Field
-          label={firstName}
+          label={firstName.label}
+          placeholder={firstName.placeholder}
           value={typed.firstName}
           onValueChange={set("firstName")}
           maxLength={LONGEST_NAME}
@@ -176,6 +185,7 @@ export function VariantForm({
       )}
       <Field
         label={name.label}
+        {...(name.placeholder === undefined ? {} : { placeholder: name.placeholder })}
         value={typed.name}
         onValueChange={set("name")}
         maxLength={LONGEST_NAME}

@@ -1277,9 +1277,18 @@ export const catalog = {
         // The first variants of an article that had none.
         first: {
           title: "Des variantes pour {{name}}",
-          text: "L'offre actuelle va dans une première variante. Les recettes qui demandent {{name}} gardent leur prix.",
-          current: "Offre actuelle",
-          name: "Nouvelle variante",
+          // What happens, in one sentence (decisions.md, 2026-12-18): the current offers go
+          // into the first variant, named by the supplier of the offer when it is one.
+          text_one:
+            "L'offre de {{supplier}} passe dans la première variante, l'autre commence sans offre, et les recettes qui demandent {{name}} gardent leur prix.",
+          text_other:
+            "Les {{count}} offres actuelles passent dans la première variante, l'autre commence sans offre, et les recettes qui demandent {{name}} gardent leur prix.",
+          ofTheOffer: "Variante de l'offre de {{supplier}}",
+          ofTheOffers: "Variante des offres actuelles",
+          // Examples of names, in the fields.
+          firstPlaceholder: "En sachet",
+          name: "Autre variante",
+          namePlaceholder: "En vrac",
           create: "Créer les variantes",
           creating: "Création en cours…",
         },

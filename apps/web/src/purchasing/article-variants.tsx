@@ -24,7 +24,7 @@ import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { ConversionsForm } from "./article-conversions.tsx";
-import type { Article, Variant } from "./article-page.ts";
+import type { Article, Offer, Variant } from "./article-page.ts";
 import { VariantForm, weightOfANewVariant, weightTyped } from "./variant-forms.tsx";
 
 /** The entries of the menu "…" of a variant. */
@@ -218,15 +218,19 @@ export type NewVariant = (typeof NewVariant)[keyof typeof NewVariant];
 /**
  * "Ajouter une variante", at the end of the offers of an article, and the form it opens in a
  * popover beside it (mockup Variante-premiere): for an article without variants, the variant its
- * current offer goes into, the new one and the weight it holds of its own, sent together; for an
+ * current offers go into, named by the supplier of the offer when it is one, the other one and
+ * the weight it holds of its own, sent together, each name with an example; for an
  * article that has variants, the new one and its weight.
  */
 export function VariantAddition({
   article,
+  offers,
   kind,
   onAdded,
 }: {
   readonly article: Article;
+  /** The offers of the article, which go into the first of its first variants. */
+  readonly offers: readonly Offer[];
   readonly kind: NewVariant;
   /** The article as the core answered it, and what to say. */
   readonly onAdded: (article: Article, said: string) => void;
@@ -238,6 +242,8 @@ export function VariantAddition({
   const title = isFirst
     ? t("purchasing.article.variants.first.title", { name: article.name })
     : t("purchasing.article.variants.addition.title", { name: article.name });
+  // The supplier of the offer that goes into the first variant, when it is one.
+  const supplierOfTheOffer = offers[0]?.supplier.name ?? "";
   const weight = weightOfANewVariant(article);
   return (
     <>
@@ -251,15 +257,30 @@ export function VariantAddition({
           title={title}
           {...(isFirst
             ? {
-                text: t("purchasing.article.variants.first.text", { name: article.name }),
-                firstName: t("purchasing.article.variants.first.current"),
+                text: t("purchasing.article.variants.first.text", {
+                  count: offers.length,
+                  supplier: supplierOfTheOffer,
+                  name: article.name,
+                }),
+                firstName: {
+                  label:
+                    offers.length === 1
+                      ? t("purchasing.article.variants.first.ofTheOffer", {
+                          supplier: supplierOfTheOffer,
+                        })
+                      : t("purchasing.article.variants.first.ofTheOffers"),
+                  placeholder: t("purchasing.article.variants.first.firstPlaceholder"),
+                },
               }
             : {})}
-          name={{
-            label: isFirst
-              ? t("purchasing.article.variants.first.name")
-              : t("purchasing.article.variants.addition.name"),
-          }}
+          name={
+            isFirst
+              ? {
+                  label: t("purchasing.article.variants.first.name"),
+                  placeholder: t("purchasing.article.variants.first.namePlaceholder"),
+                }
+              : { label: t("purchasing.article.variants.addition.name") }
+          }
           hasWeight
           submit={
             isFirst

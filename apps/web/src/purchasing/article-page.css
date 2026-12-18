@@ -529,6 +529,12 @@
   max-width: 100%;
 }
 
+/* The first variants of an article: their labels name the supplier of the offer, so wider. */
+.variant-form[data-first] {
+  --fields-label-width: 168px;
+  width: 420px;
+}
+
 .variant-form-title {
   margin: 0 0 var(--space-4);
   font-weight: 600;

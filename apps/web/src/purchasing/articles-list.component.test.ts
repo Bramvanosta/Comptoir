@@ -44,6 +44,8 @@ import {
 // the stage. The core keeps, orders and writes the articles; the screen shows what it answers.
 const MESSAGE = "An example of a message.";
 const OLD_PRICE_ID = "00000000-0000-4000-8000-0000000007c9";
+// A second offer of the flour, of the same mill, for its first variants.
+const SECOND_OFFER_OF_THE_FLOUR = "00000000-0000-4000-8000-0000000007d9";
 
 const table = (page: Page) => page.getByRole("table", { name: "Articles" });
 const rows = (page: Page) => table(page).getByRole("row");
@@ -783,6 +785,31 @@ test("Recette rc.5 J: an article with variants says how many in its line and its
   await keepScreen(page);
 });
 
+test("Acceptance 0.2.0: the first variants of an article of several offers name the variant the current offers go into", async ({
+  page,
+}) => {
+  const twoOffers = {
+    ...THE_FLOUR,
+    offers: [MILL, { ...MILL, id: SECOND_OFFER_OF_THE_FLOUR, isPreferred: false }],
+  };
+  const { row, articles } = withTheRowOf(twoOffers);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, twoOffers);
+  await openTheArticles(page, "first-variants-of-two-offers", row);
+
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
+
+  await expect(form).toContainText(
+    "Les 2 offres actuelles passent dans la première variante, l'autre commence sans offre, et les recettes qui demandent Farine gardent leur prix.",
+  );
+  await expect(form.getByRole("textbox", { name: "Variante des offres actuelles" })).toBeVisible();
+  await expect(form.getByRole("textbox", { name: "Autre variante" })).toBeVisible();
+  // Empty, each name shows its example.
+  await keepScreen(page);
+});
+
 test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the variant of the current offer and the new one, as in the mockup Variante-premiere, and Créer les variantes sends them", async ({
   page,
 }) => {
@@ -799,11 +826,18 @@ test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
   await offers.getByRole("button", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
+  // What happens, in one sentence, and the first variant named by the supplier of the offer.
   await expect(form).toContainText(
-    "L'offre actuelle va dans une première variante. Les recettes qui demandent Farine gardent leur prix.",
+    "L'offre de Minoterie exemple passe dans la première variante, l'autre commence sans offre, et les recettes qui demandent Farine gardent leur prix.",
   );
-  await form.getByRole("textbox", { name: "Offre actuelle" }).fill("T55");
-  await form.getByRole("textbox", { name: "Nouvelle variante" }).fill("T45");
+  const first = form.getByRole("textbox", { name: "Variante de l'offre de Minoterie exemple" });
+  const other = form.getByRole("textbox", { name: "Autre variante" });
+  await expect(first).toHaveAttribute("placeholder", "En sachet");
+  await expect(other).toHaveAttribute("placeholder", "En vrac");
+  await expect(form.getByText("Offre actuelle")).toHaveCount(0);
+  await expect(form.getByText("Nouvelle variante")).toHaveCount(0);
+  await first.fill("T55");
+  await other.fill("T45");
   await expect(form.getByRole("textbox", { name: "Poids d'un litre" })).toHaveAttribute(
     "placeholder",
     "comme l'article",

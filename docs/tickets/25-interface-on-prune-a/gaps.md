@@ -1292,3 +1292,10 @@ Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../dec
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0; the unit price is left out because no command of the core computes it for a price typed, and the screen computes nothing.
 - Mockup: assets/25.21/mockup-articles-list-offer-light-1280.png
 - Built: evidence/0.2.0/article-offers-addition-priced-light-1280.png, evidence/0.2.0/article-offers-addition-price-refused-light-1280.png
+
+### G-0.2.0-4
+- Ticket: Acceptance of 0.2.0, the first variants
+- Gap: "Des variantes pour Farine" says in one sentence that the offer of Minoterie exemple goes into the first variant, that the other starts without an offer and that the recipes keep their price; its fields read "Variante de l'offre de Minoterie exemple" ("Variante des offres actuelles" when several offers move) and "Autre variante", with the examples "En sachet" and "En vrac", in a form 420 points wide whose labels are 168 wide. `Variante-premiere` draws "Offre actuelle" and "Nouvelle variante" in the form of 352 points.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the two labels did not say they were the names of two variants; the wider labels keep the name of a supplier on two lines at most.
+- Mockup: assets/rc5/Variante-premiere.png
+- Built: evidence/0.2.0/articles-list-first-variant-light-1280.png, evidence/0.2.0/articles-list-first-variants-of-two-offers-light-1280.png
