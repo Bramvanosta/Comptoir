@@ -1,6 +1,6 @@
 //! The recording of an invoice reviewed (CPT-29.4), on the stores of Purchasing in memory holding
 //! the example data, its ten invoices recorded with the labels they confirmed and the prices they
-//! gave, through a unit composed with the source `invoice` whose journal the stores read: in one
+//! gave, through a unit composed without a source whose journal the stores read: in one
 //! write, the invoice recorded as its lead, each price that differs a dated price of its offer from
 //! the invoice's date whose source is the invoice, the article to create with its first offer and
 //! its first price, the labels it confirms; and its refusals, nothing written. The set's today is
@@ -591,5 +591,101 @@ fn ac5_once_ex_2041_is_recorded_mascarpone_500g_on_another_invoice_of_laiterie_i
             offer_id: *pot,
             by: LinkedBy::Label,
         }
+    );
+}
+
+// After the review of PR #180.
+
+#[test]
+fn a_line_still_to_link_is_refused_lines_to_link_before_an_earlier_line_without_its_price() {
+    let given = Given::the_example_data();
+    // The mascarpone still to link, after a butter whose unit price is emptied.
+    let invoice = given.desk().read_as(the_answer_for_ex_2041());
+    let correction = InvoiceLineCorrection {
+        unit_price: Some(String::new()),
+        ..InvoiceLineCorrection::default()
+    };
+    given
+        .desk()
+        .correct_line(&invoice, invoice.lines()[0].id(), correction);
+
+    let refused = given.refused_with_nothing_written(invoice.id());
+
+    assert_eq!(
+        refused,
+        RecordInvoiceOutcome::LinesToLink {
+            lines: vec![invoice.lines()[2].id()]
+        }
+    );
+}
+
+/// An invoice of Grossiste exemple, of the number and the day given, whose one line of whole milk
+/// in bricks of 1 l, at the unit price given, is linked by the person to the article Lait entier,
+/// which has no offer of Grossiste exemple when it is linked.
+fn milk_of_grossiste_exemple(given: &Given, number: &str, date: &str, unit_price: &str) -> Invoice {
+    let mut answer = InvoiceAsRead {
+        supplier_written: Some("GROSSISTE EXEMPLE".to_string()),
+        supplier_proposed: Some("Grossiste exemple".to_string()),
+        number: Some(number.to_string()),
+        date: Some(date.to_string()),
+        amount_excluding_vat: None,
+        vat: None,
+        amount_including_vat: None,
+        ..the_answer_for_ex_2041()
+    };
+    let mut milk = answer.lines[1].clone();
+    milk.label = "LAIT ENTIER UHT 1L".to_string();
+    milk.unit_price = Some(unit_price.to_string());
+    milk.amount = None;
+    answer.lines = vec![milk];
+    let invoice = given.desk().read_as(answer);
+    let line = invoice.lines()[0].id();
+    given
+        .desk()
+        .link_to_article(&invoice, line, article_id::LAIT_ENTIER.into())
+}
+
+#[test]
+fn a_line_linked_to_an_article_that_gained_an_offer_of_the_supplier_since_prices_that_offer() {
+    let given = Given::the_example_data();
+    let first = milk_of_grossiste_exemple(&given, "GR-9001", "27/11/2026", "0,95");
+    let second = milk_of_grossiste_exemple(&given, "GR-9002", "28/11/2026", "0,97");
+    let milk = article_id::LAIT_ENTIER.into();
+    let grossiste: comptoir_purchasing::SupplierId = supplier_id::GROSSISTE.into();
+    let of_grossiste = |given: &Given| -> Vec<Offer> {
+        let offers = given.offers_of(milk).into_iter();
+        offers
+            .filter(|offer| offer.supplier_id() == grossiste)
+            .collect()
+    };
+    given.recorded(first.id());
+    let [gained] = of_grossiste(&given).try_into().expect("the offer gained");
+
+    let recorded = given.recorded(second.id());
+
+    assert_eq!(
+        of_grossiste(&given),
+        std::slice::from_ref(&gained),
+        "no second offer of Grossiste exemple"
+    );
+    assert_eq!(
+        recorded.lines()[0].link(),
+        &InvoiceLineLink::Offer {
+            offer_id: gained.id(),
+            by: LinkedBy::Person,
+        }
+    );
+    let mut prices: Vec<(CalendarDay, Amount)> = given
+        .prices_of(gained.id())
+        .iter()
+        .map(|price| (*price.date(), price.amount().clone()))
+        .collect();
+    prices.sort_by_key(|(date, _)| date.to_string());
+    assert_eq!(
+        prices,
+        [
+            (day("2026-11-27"), euros(95)),
+            (day("2026-11-28"), euros(97))
+        ]
     );
 }

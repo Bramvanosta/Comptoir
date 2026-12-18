@@ -1,10 +1,10 @@
 //! What the tests of the recording of an invoice share (CPT-29.4): EX-2041 added, read as the set
-//! answers it and its lines matched, its mascarpone marked to create, then recorded through a unit
-//! composed with the source `invoice`, as the composition root composes it. Every label, number
-//! and figure is an example of a fictional pastry shop.
+//! answers it and its lines matched, its mascarpone marked to create, then recorded through the
+//! unit as any other write is composed: the use case gives its writes the source `invoice` itself.
+//! Every label, number and figure is an example of a fictional pastry shop.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit, at_once};
-use comptoir_journal::{Actor, Source, WriteFailure};
+use comptoir_journal::{Actor, WriteFailure};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{IdGenerator, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat};
@@ -12,11 +12,11 @@ use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, ArticleType, ChangeInvoiceRequest,
     CorrectInvoiceLineRequest, CorrectInvoicePorts, DiscardInvoicePorts, DiscardInvoiceRequest,
     Invoice, InvoiceAsRead, InvoiceChange, InvoiceId, InvoiceLineCorrection, InvoiceLineId,
-    KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, LeaveInvoiceLineRequest,
-    LinkInvoiceLinePorts, MarkInvoiceLineToCreateRequest, RecordInvoiceOutcome, RecordInvoicePorts,
-    RecordInvoiceRequest, add_invoice_to_read, change_invoice, correct_invoice_line,
-    discard_invoice, keep_invoice_reading, leave_invoice_line, mark_invoice_line_to_create,
-    record_invoice,
+    KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, LeaveInvoiceLineRequest, LineLinkedTo,
+    LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest,
+    RecordInvoiceOutcome, RecordInvoicePorts, RecordInvoiceRequest, add_invoice_to_read,
+    change_invoice, correct_invoice_line, discard_invoice, keep_invoice_reading,
+    leave_invoice_line, link_invoice_line, mark_invoice_line_to_create, record_invoice,
 };
 
 use super::invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041};
@@ -101,6 +101,28 @@ impl Desk<'_> {
             .unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 
+    /// The line linked by the person to an article, the size of its pack the one its pack says.
+    pub fn link_to_article(
+        &self,
+        invoice: &Invoice,
+        line: InvoiceLineId,
+        article_id: comptoir_purchasing::ArticleId,
+    ) -> Invoice {
+        let ports = LinkInvoiceLinePorts { writes: self.unit };
+        let request = LinkInvoiceLineRequest {
+            invoice_id: invoice.id(),
+            line_id: line,
+            to: LineLinkedTo::Article {
+                article_id,
+                pack_size: None,
+            },
+            actor: Actor::Person,
+        };
+        at_once(link_invoice_line(ports, request))
+            .unwrap_or_else(|e| panic!("the unit: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+
     /// The line left by the person.
     pub fn leave(&self, invoice: &Invoice, line: InvoiceLineId) -> Invoice {
         let ports = LinkInvoiceLinePorts { writes: self.unit };
@@ -163,12 +185,11 @@ impl Desk<'_> {
             .unwrap_or_else(|refusal| panic!("{}", refusal.message));
     }
 
-    /// The invoice recorded by the person at the station, through the unit composed with the
-    /// source `invoice`.
+    /// The invoice recorded by the person at the station, through the unit as it is composed for
+    /// any write, without a source.
     pub fn record(&self, id: InvoiceId) -> Recorded {
-        let writes = self.unit.from_source(Source::Invoice);
         let ports = RecordInvoicePorts {
-            writes: &writes,
+            writes: self.unit,
             venue: self.venue,
             ids: self.ids,
             station_time: self.station_time,

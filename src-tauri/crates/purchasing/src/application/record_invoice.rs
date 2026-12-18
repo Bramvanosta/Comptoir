@@ -7,7 +7,7 @@
 //! article never moves, but that of an article created, which is its first (decisions.md, "The
 //! choices of the tickets of M5", 3 to 7 and 9).
 
-use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
+use comptoir_journal::{Actor, Entries, Outcome, Source, WriteFailure, WriteUnit};
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Quantity, Refusal, Sign, StationTime};
 
 use super::add_offer::{self, AddOfferOutcome};
@@ -105,8 +105,8 @@ impl RecordInvoiceOutcome {
     }
 }
 
-/// What recording an invoice goes through: the write unit, composed with the source `invoice`
-/// where it is composed, whether the venue is subject to VAT, which the price of each line
+/// What recording an invoice goes through: the write unit, whose entries the use case gives the
+/// source `invoice` itself, whether the venue is subject to VAT, which the price of each line
 /// follows, what gives the identifiers of what it creates, and the time at the station, whose
 /// today is the latest day an invoice may be dated.
 pub struct RecordInvoicePorts<'a, U, V> {
@@ -163,8 +163,8 @@ enum OnTheDay {
     Correct(PurchasePrice),
 }
 
-/// Records an invoice reviewed, in one unit journaled from the source `invoice` the unit is
-/// composed with, the invoice its lead: refused, nothing written, `unknown_invoice`,
+/// Records an invoice reviewed, in one unit whose entries all carry the source `invoice`, which
+/// the use case gives them itself, the invoice its lead: refused, nothing written, `unknown_invoice`,
 /// `invoice_to_read`, `invoice_recorded`, `supplier_missing` without a supplier, `invalid_date`
 /// without a date or dated after today at the venue, `invoice_already_recorded` when the
 /// supplier's invoice of that number is recorded, naming the day it was, `lines_to_link` while a
@@ -200,6 +200,8 @@ where
     let today = ports.station_time.today();
     let (ids, station_time) = (ports.ids, ports.station_time);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        // A recording always starts from the invoice: the use case says it, not its caller.
+        entries.from_source(Source::Invoice);
         let Some(invoice) = stores.find_invoice_for_change(invoice_id).await? else {
             let message = unknown_invoice_message(invoice_id);
             return Ok(refused(RecordInvoiceOutcome::UnknownInvoice, message));
@@ -208,18 +210,27 @@ where
             Ok(reviewed) => reviewed,
             Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
         };
+        // Every line is read: a line to link refuses the recording before the first line refused,
+        // wherever it is.
         let mut given = Vec::with_capacity(invoice.lines().len());
         let mut to_link = Vec::new();
+        let mut first_refused = None;
         for line in invoice.lines() {
             match line_given(stores, supplier_id, line, subject_to_vat).await? {
                 Ok(line_gives) => given.push((line, line_gives)),
                 Err(NotGiven::ToLink) => to_link.push(line.id()),
-                Err(NotGiven::Refused(outcome)) if to_link.is_empty() => {
-                    let message = said_of_the_line(&outcome, line);
-                    return Ok(refused(outcome, message));
+                Err(NotGiven::Refused(outcome)) => {
+                    if first_refused.is_none() {
+                        let message = said_of_the_line(&outcome, line);
+                        first_refused = Some((outcome, message));
+                    }
                 }
-                Err(NotGiven::Refused(_)) => {}
             }
+        }
+        if to_link.is_empty()
+            && let Some((outcome, message)) = first_refused
+        {
+            return Ok(refused(outcome, message));
         }
         if !to_link.is_empty() {
             let message = format!(
@@ -273,6 +284,11 @@ where
             let Some(line_gives) = line_gives else {
                 continue;
             };
+            // A line linked to an article that prices an offer the article has is linked to it.
+            let priced_offer = match (&line_gives, line.link()) {
+                (Given::Offer { offer_id, .. }, InvoiceLineLink::Article { .. }) => Some(*offer_id),
+                _ => None,
+            };
             let writing = Writing {
                 invoice: &invoice,
                 supplier_id,
@@ -289,7 +305,17 @@ where
                         .with_line_linked(line.id(), link)
                         .unwrap_or_else(|| panic!("The invoice lost a line it had."));
                 }
-                Ok(None) => {}
+                Ok(None) => {
+                    if let Some(offer_id) = priced_offer {
+                        let link = InvoiceLineLink::Offer {
+                            offer_id,
+                            by: LinkedBy::Person,
+                        };
+                        recorded = recorded
+                            .with_line_linked(line.id(), link)
+                            .unwrap_or_else(|| panic!("The invoice lost a line it had."));
+                    }
+                }
                 Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
             }
         }
@@ -481,6 +507,33 @@ where
                 Ok(price) => price,
                 Err(refused) => return Ok(Err(refused)),
             };
+            // The article may have gained an offer of the supplier since the line was linked,
+            // from another invoice recorded meanwhile: the line prices it, the preferred first,
+            // rather than add a second; to link when none of them converts.
+            let mut of_the_supplier: Vec<&Offer> = offers
+                .iter()
+                .filter(|offer| offer.supplier_id() == supplier_id)
+                .collect();
+            if !of_the_supplier.is_empty() {
+                of_the_supplier.sort_by_key(|offer| !offer.is_preferred());
+                for offer in of_the_supplier {
+                    let line_pack = line_pack_for(line.pack_name(), offer, &offers);
+                    let priced = price_in_the_pack(
+                        &article,
+                        offer.pack().size(),
+                        line_pack.as_ref(),
+                        &price,
+                        line.quantity(),
+                    );
+                    if let Ok(priced) = priced {
+                        return Ok(Ok(Some(Given::Offer {
+                            offer_id: offer.id(),
+                            price: priced.price,
+                        })));
+                    }
+                }
+                return Ok(Err(NotGiven::ToLink));
+            }
             let unit = line.pack_name().and_then(pack_of_a_unit);
             let named = line_pack_named(line.pack_name(), &offers);
             let line_pack: Option<&Quantity> = unit

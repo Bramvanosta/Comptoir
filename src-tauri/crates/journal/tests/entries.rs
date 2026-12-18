@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{AdvancingClock, IdsInOrder};
-use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange, WriteId};
+use comptoir_journal::{
+    Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange, Source, WriteId,
+};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -63,4 +65,27 @@ fn a_work_reads_the_time_the_station_the_write_and_the_objects_of_its_entries() 
             .map(|(kind, id)| (kind.to_string(), id.to_string()))
     );
     assert_eq!(station, example_station());
+}
+
+/// CPT-29.4: a use case whose writes always start from a source says it itself, so that no caller
+/// can forget it: every entry of the unit holds it, those recorded before as those after.
+#[test]
+fn a_work_that_says_its_writes_start_from_an_invoice_gives_that_source_to_every_entry() {
+    let recorder = ChangeRecorder::new(
+        Arc::new(AdvancingClock::from(time("2026-12-04T15:40:00Z"))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    );
+    let mut entries = recorder.entries_for(&Actor::Person);
+
+    entries.record(created("article", "a-1"));
+    entries.from_source(Source::Invoice);
+    entries.record_lead(created("invoice", "i-1"));
+    let made: Vec<Option<Source>> = entries.made().iter().map(|e| e.source()).collect();
+    let kept = entries
+        .into_entries()
+        .unwrap_or_else(|r| panic!("{}", r.message));
+
+    assert_eq!(made, [Some(Source::Invoice), Some(Source::Invoice)]);
+    assert!(kept.iter().all(|e| e.source() == Some(Source::Invoice)));
 }
