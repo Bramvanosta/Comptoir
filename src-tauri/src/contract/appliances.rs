@@ -14,8 +14,8 @@ use super::venue::HeldStanding;
 /// The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
 /// each once, in the order of their names, by its identifier and its name as it is written, and
 /// their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
-/// says, and what the sheet of the refusal says of them (CPT-16.22): `Les étapes de ces 5 recettes
-/// l'utilisent. Retire-le de leurs étapes d'abord.`
+/// says, and what the sheet of the refusal says of them (CPT-16.22): `Ces 5 recettes l'utilisent
+/// dans leurs étapes. Retire-le de leurs étapes d'abord.`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipesUsingTheAppliance {
@@ -30,14 +30,16 @@ impl RecipesUsingTheAppliance {
     pub fn of(recipes: Vec<Named>) -> Self {
         let names: Vec<&str> = recipes.iter().map(|recipe| recipe.name.as_str()).collect();
         let said = if recipes.len() == 1 {
-            "Les étapes de cette recette l'utilisent. Retire-le de ses étapes d'abord.".to_string()
+            "Cette recette l'utilise dans ses étapes. Retire-le de ses étapes d'abord.".to_string()
         } else {
             let counted = comptoir_kernel::shown_count(
                 u64::try_from(recipes.len()).unwrap_or(u64::MAX),
                 "recette",
                 "recettes",
             );
-            format!("Les étapes de ces {counted} l'utilisent. Retire-le de leurs étapes d'abord.")
+            format!(
+                "Ces {counted} l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord."
+            )
         };
         Self {
             recipes_shown: comptoir_kernel::listed_in_french(&names),
@@ -225,12 +227,12 @@ mod tests {
     fn said_of_one_recipe_and_of_two() {
         assert_eq!(
             RecipesUsingTheAppliance::of(vec![recipe("Flan exemple")]).said,
-            "Les étapes de cette recette l'utilisent. Retire-le de ses étapes d'abord."
+            "Cette recette l'utilise dans ses étapes. Retire-le de ses étapes d'abord."
         );
         assert_eq!(
             RecipesUsingTheAppliance::of(vec![recipe("Flan exemple"), recipe("Tarte exemple")])
                 .said,
-            "Les étapes de ces 2 recettes l'utilisent. Retire-le de leurs étapes d'abord."
+            "Ces 2 recettes l'utilisent dans leurs étapes. Retire-le de leurs étapes d'abord."
         );
     }
 }

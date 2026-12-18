@@ -381,8 +381,8 @@ function focusOn(element: HTMLElement): void {
  * actors, the pill and the inspector are read again, the line of the undo (or of the change back)
  * selected unless another was meanwhile, and focused once read when the focus was nowhere, or,
  * while it is still selected, in the inspector, in the banner or on either line. While the core
- * has not answered an undo, the inspector of its change waits. A refusal of the core is said under the banner, or in the inspector for
- * "Rétablir le changement" sent without one.
+ * has not answered an undo, the inspector of its change waits. A refusal of the core is said
+ * under the banner, or in the inspector for "Rétablir le changement" sent without one.
  */
 export function ActivityScreen(): ReactElement {
   const { t } = useTranslation();
