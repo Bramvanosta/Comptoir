@@ -18,9 +18,10 @@ import { useTranslation } from "react-i18next";
 import type { FirstOfferCreation, Unit } from "../api/bindings.ts";
 import type { CreationRefusal } from "../creation/use-creation.ts";
 import { ListingStatus } from "../listing/listing.ts";
-import { LONGEST_NAME, LONGEST_PACK_NAME } from "../typed-lengths.ts";
+import { LONGEST_NAME } from "../typed-lengths.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
 import { useListedSuppliers } from "./listed-suppliers.ts";
+import { PackFormat, PackNameField } from "./pack-fields.tsx";
 import "../creation/creation.css";
 import {
   ARTICLE_FIELDS,
@@ -31,9 +32,6 @@ import {
 
 /** The units a new article is dosed in, as the sheet offers them: grams, pieces, litres. */
 const DOSED_IN = ["gram", "piece", "litre"] as const satisfies readonly Unit[];
-
-/** The units of the pack of a first offer, in their order. */
-const PACK_UNITS: readonly Unit[] = ["gram", "kilogram", "millilitre", "litre", "piece"];
 
 // The supplier of no first offer, chosen until another is.
 const NO_SUPPLIER = "none";
@@ -130,7 +128,7 @@ type CreationFormProps = {
 /**
  * The form of the sheet, mounted as the sheet opens, so that it opens empty: the name, the type
  * and the unit the article is dosed in, then, apart, its first offer, optional: its supplier, its
- * pack (its size, its unit and its name) and its price before tax. What was typed is sent as
+ * pack (its format, a size in a unit, and its container) and its price before tax. What was typed is sent as
  * typed: the field the core refuses is said on it and takes the focus, and nothing is created;
  * any other failure is said under the fields. Once created, the article's row is selected.
  */
@@ -227,33 +225,19 @@ function CreationForm({ nameField, onCancel, onCreated }: CreationFormProps): Re
             }}
             {...errorOf(refusal, "supplier")}
           />
-          <div className="article-figure-field">
-            <Field
-              label={t("purchasing.article.packSize")}
-              type={FieldType.Decimal}
-              value={typed.size}
-              onValueChange={(size) => setTyped({ ...typed, size })}
-              ref={inputs.size}
-              {...errorOf(refusal, "size")}
-            />
-          </div>
-          <Select
-            label={t("purchasing.article.packUnit")}
-            options={PACK_UNITS.map((unit) => ({
-              value: unit,
-              label: t(`purchasing.article.unitShort.${unit}`),
-            }))}
-            value={typed.packUnit ?? typed.unit}
-            onValueChange={(packUnit) =>
-              isUnitOf(PACK_UNITS, packUnit) && setTyped({ ...typed, packUnit })
-            }
+          <PackFormat
+            size={typed.size}
+            unit={typed.packUnit ?? typed.unit}
+            onSizeChange={(size) => setTyped({ ...typed, size })}
+            onUnitChange={(packUnit) => setTyped({ ...typed, packUnit })}
+            isRequired={false}
+            sizeRef={inputs.size}
+            {...errorOf(refusal, "size")}
           />
-          <Field
-            label={t("purchasing.article.packName")}
-            maxLength={LONGEST_PACK_NAME}
+          <PackNameField
             value={typed.packName}
             onValueChange={(packName) => setTyped({ ...typed, packName })}
-            ref={inputs.packName}
+            inputRef={inputs.packName}
             {...errorOf(refusal, "packName")}
           />
           <div className="article-figure-field">

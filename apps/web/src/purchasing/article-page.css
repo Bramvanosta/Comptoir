@@ -175,17 +175,45 @@
   min-width: 0;
 }
 
-.offer-addition > .ui-label,
-.offer-addition > .ui-hint {
+.offer-addition > .ui-label {
   margin: 0;
 }
 
-/* The size, the unit and the name of the pack side by side, in the widths of the mockup. */
+/* The format and the container of the pack side by side, in the widths of the mockup. */
 .offer-addition-pack {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.7fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr);
   grid-column-gap: var(--space-12);
   align-items: start;
+}
+
+/* The format of a pack: its label over its size and its unit side by side, the size a figure. */
+.pack-format-set {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pack-format {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pack-format > .ui-label {
+  margin-bottom: var(--space-6);
+}
+
+.pack-format-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-column-gap: var(--space-6);
+  align-items: start;
+}
+
+.pack-format-fields > .ui-field:first-child .ui-input {
+  text-align: right;
 }
 
 .offer-addition > .article-inspector-actions {
@@ -193,7 +221,7 @@
 }
 
 /* The sheet of a new article: the type and the unit side by side under the name, then its first
-   offer in one line, in the widths of the mockup with the size and the unit of the pack. */
+   offer in one line, in the widths of the mockup with the format and the container of the pack. */
 .article-creation-kind {
   display: flex;
   flex-wrap: wrap;
@@ -206,9 +234,7 @@
 
 .article-creation-offer {
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.2fr) minmax(0, 0.5fr) minmax(0, 0.5fr) minmax(0, 1fr)
-    minmax(0, 0.7fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr);
   grid-column-gap: var(--space-12);
   align-items: start;
 }
@@ -388,36 +414,30 @@
   font-weight: 600;
 }
 
-.offer-edit-pack-set {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.offer-edit-pack {
+/* The format of the pack in the form of an offer, its label on the left as the others'. */
+.offer-edit .pack-format {
   display: grid;
   grid-template-columns: var(--fields-label-width, 112px) minmax(0, 1fr);
   grid-column-gap: var(--space-8);
   align-items: start;
 }
 
-.offer-edit-pack > .ui-label {
+.offer-edit .pack-format > .ui-label {
   justify-self: end;
+  margin-bottom: 0;
   padding-top: var(--space-6);
   color: var(--menu-fg);
   font-weight: 400;
   text-align: right;
 }
 
-.offer-edit-pack-fields {
-  display: grid;
-  grid-template-columns: 56px 72px minmax(0, 1fr);
-  grid-column-gap: var(--space-6);
+.offer-edit .pack-format-fields {
+  grid-template-columns: 72px 72px;
 }
 
-.offer-edit .offer-edit-pack .ui-field {
+.offer-edit .pack-format .ui-field {
   display: flex;
+  flex-direction: column;
 }
 
 .offer-edit-actions {
@@ -431,10 +451,6 @@
 }
 
 /* The size of the pack, a figure, aligned on the right of its field as the mockup draws it. */
-.offer-edit-pack-fields > .ui-field:first-child .ui-input {
-  text-align: right;
-}
-
 /* The day of a price grown old, under the pack, in the tone of a warning. */
 .offer-card-old {
   display: block;

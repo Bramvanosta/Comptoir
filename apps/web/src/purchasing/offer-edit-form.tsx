@@ -1,23 +1,16 @@
-import { Button, ButtonType, ButtonVariant, Field, FieldType, Select } from "@comptoir/ui";
+import { Button, ButtonType, ButtonVariant, Field } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type SubmitEvent, useId, useRef, useState } from "react";
+import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import {
-  LONGEST_LINK,
-  LONGEST_OFFER_DETAIL,
-  LONGEST_OFFER_NOTE,
-  LONGEST_PACK_NAME,
-} from "../typed-lengths.ts";
+import { LONGEST_LINK, LONGEST_OFFER_DETAIL, LONGEST_OFFER_NOTE } from "../typed-lengths.ts";
 import type { Offer } from "./article-page.ts";
+import { PackFormat, PackNameField } from "./pack-fields.tsx";
 
 type Unit = Bindings.Unit;
 type OfferChange = Bindings.OfferChange;
-
-const UNITS: readonly Unit[] = ["gram", "kilogram", "millilitre", "litre", "piece"];
-const isUnit = (value: string): value is Unit => UNITS.some((unit) => unit === value);
 
 /** A detail of an offer, as its field and the argument of its change name it. */
 const DETAILS = ["brand", "range", "label", "link", "note"] as const;
@@ -89,7 +82,8 @@ export type OfferEditFormProps = {
 
 /**
  * The form of an offer in its popover (mockup Offre-modifier): "Offre de" and its supplier, then,
- * each label on the left of its field, its pack (size, unit and name), its brand, its range, its
+ * each label on the left of its field, its pack in two rows, "Format" (its size and its unit) and
+ * "Contenant" (its name), its brand, its range, its
  * label as a free text, the page of its product and its note, every one optional but the size.
  * What differs is sent as typed; what the core refuses is said beside its field, which takes the
  * focus.
@@ -101,7 +95,6 @@ export function OfferEditForm({ offer, onChanged, onCancel }: OfferEditFormProps
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isSending, setIsSending] = useState(false);
   const inputs = useRef<Partial<Record<EditField, HTMLElement | null>>>({});
-  const packId = useId();
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -157,45 +150,20 @@ export function OfferEditForm({ offer, onChanged, onCancel }: OfferEditFormProps
       <p className="offer-edit-title" aria-hidden="true">
         {t("purchasing.article.offerEdit.title", { supplier: offer.supplier.name })}
       </p>
-      <fieldset className="offer-edit-pack-set" aria-labelledby={packId}>
-        <div className="offer-edit-pack">
-          <span id={packId} className="ui-label">
-            {t("purchasing.article.packName")}
-          </span>
-          <div className="offer-edit-pack-fields">
-            <Field
-              label={t("purchasing.article.packSize")}
-              isLabelHidden
-              type={FieldType.Decimal}
-              value={typed.packSize}
-              onValueChange={set("packSize")}
-              required
-              ref={held("packSize")}
-              {...errorOf("packSize")}
-            />
-            <Select
-              label={t("purchasing.article.packUnit")}
-              isLabelHidden
-              options={UNITS.map((unit) => ({
-                value: unit,
-                label: t(`purchasing.article.unitShort.${unit}`),
-              }))}
-              value={typed.unit}
-              onValueChange={(unit) => isUnit(unit) && setTyped({ ...typed, unit })}
-              required
-            />
-            <Field
-              label={t("purchasing.article.offerEdit.packName")}
-              isLabelHidden
-              value={typed.packName}
-              onValueChange={set("packName")}
-              maxLength={LONGEST_PACK_NAME}
-              ref={held("packName")}
-              {...errorOf("packName")}
-            />
-          </div>
-        </div>
-      </fieldset>
+      <PackFormat
+        size={typed.packSize}
+        unit={typed.unit}
+        onSizeChange={set("packSize")}
+        onUnitChange={(unit) => setTyped({ ...typed, unit })}
+        sizeRef={held("packSize")}
+        {...errorOf("packSize")}
+      />
+      <PackNameField
+        value={typed.packName}
+        onValueChange={set("packName")}
+        inputRef={held("packName")}
+        {...errorOf("packName")}
+      />
       {detail("brand", LONGEST_OFFER_DETAIL)}
       {detail("range", LONGEST_OFFER_DETAIL)}
       {detail("label", LONGEST_OFFER_DETAIL, t("purchasing.article.offerEdit.labelHint"))}

@@ -1,13 +1,4 @@
-import {
-  Button,
-  ButtonSize,
-  ButtonType,
-  ButtonVariant,
-  Field,
-  FieldType,
-  ListFormRow,
-  Select,
-} from "@comptoir/ui";
+import { Button, ButtonSize, ButtonType, ButtonVariant, ListFormRow, Select } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,9 +8,9 @@ import "../creation/creation.css";
 import { sent } from "../api/sent.ts";
 import type { CreationRefusal } from "../creation/use-creation.ts";
 import { ListingStatus } from "../listing/listing.ts";
-import { LONGEST_PACK_NAME } from "../typed-lengths.ts";
 import type { Article } from "./article-page.ts";
 import { useListedSuppliers } from "./listed-suppliers.ts";
+import { PackFormat, PackNameField } from "./pack-fields.tsx";
 
 type OfferAddition = Bindings.OfferAddition;
 /** An offer as the core answers its addition. */
@@ -27,15 +18,12 @@ export type AddedOffer = Bindings.Offer;
 type Unit = Bindings.Unit;
 type AdditionField = "supplier" | "size" | "packName";
 
-const UNITS: readonly Unit[] = ["gram", "kilogram", "millilitre", "litre", "piece"];
 // The arguments the core names in a refusal, and the field of the form each one is.
 const FIELD_OF: Readonly<Record<string, AdditionField>> = {
   supplierId: "supplier",
   packSize: "size",
   packName: "packName",
 };
-
-const isUnit = (value: string): value is Unit => UNITS.some((unit) => unit === value);
 
 /** What a person typed and chose in the form. */
 type Typed = {
@@ -96,8 +84,9 @@ const FIELDS: readonly AdditionField[] = ["supplier", "size", "packName"];
 
 /**
  * The form that adds an offer to the article, Prune A's `ListFormRow` at the end of the offers:
- * "Nouvelle offre", its supplier, chosen among the suppliers, the size of its pack in a unit, the
- * reference unit of the article at first, and the name of its pack, optional. A supplier not chosen is said beside its select before anything is sent; what the
+ * "Nouvelle offre", its supplier, chosen among the suppliers, the format of its pack, a size in a
+ * unit, the reference unit of the article at first, and its container, the name of the pack,
+ * optional. A supplier not chosen is said beside its select before anything is sent; what the
  * core refuses of what was typed is said beside its field, and the first field refused takes the
  * focus; once the core has the offer, the form closes. An offer of an article with variants is
  * added to the variant it was asked from.
@@ -193,37 +182,21 @@ export function OfferAdditionForm({
           {...(refusal.supplier === undefined ? {} : { error: refusal.supplier })}
         />
         <div className="offer-addition-pack">
-          <div className="article-figure-field">
-            <Field
-              label={t("purchasing.article.packSize")}
-              type={FieldType.Decimal}
-              value={typed.size}
-              onValueChange={(size) => setTyped({ ...typed, size })}
-              required
-              ref={sizeInput}
-              {...(refusal.size === undefined ? {} : { error: refusal.size })}
-            />
-          </div>
-          <Select
-            label={t("purchasing.article.packUnit")}
-            options={UNITS.map((unit) => ({
-              value: unit,
-              label: t(`purchasing.article.unitShort.${unit}`),
-            }))}
-            value={typed.unit}
-            onValueChange={(unit) => isUnit(unit) && setTyped({ ...typed, unit })}
-            required
+          <PackFormat
+            size={typed.size}
+            unit={typed.unit}
+            onSizeChange={(size) => setTyped({ ...typed, size })}
+            onUnitChange={(unit) => setTyped({ ...typed, unit })}
+            sizeRef={sizeInput}
+            {...(refusal.size === undefined ? {} : { error: refusal.size })}
           />
-          <Field
-            label={t("purchasing.article.packName")}
-            maxLength={LONGEST_PACK_NAME}
+          <PackNameField
             value={typed.packName}
             onValueChange={(packName) => setTyped({ ...typed, packName })}
-            ref={packNameInput}
+            inputRef={packNameInput}
             {...(refusal.packName === undefined ? {} : { error: refusal.packName })}
           />
         </div>
-        <p className="ui-hint">{t("purchasing.article.packNameHint")}</p>
         {suppliers.status === ListingStatus.Failed ? (
           <p className="creation-form-refusal" role="alert">
             {t("purchasing.article.suppliersFailed")}

@@ -1267,3 +1267,21 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-16.4-4 and G-16.4-5 follow: the actors the core lists, only those that wrote, and no status card (P-13).
 - Mockup: ../16-activity/assets/16.14/mockup-activity-undo-ask-light-1280.png
 - Built: ../16-activity/evidence/16.14/activity-undo-journey-light-1280.png
+
+## Acceptance of 0.2.0, the forms of an offer and of the first variants
+
+Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../decisions.md), "The forms of an offer and of the first variants, made clearer"): each entry compares the form with the mockup it was built from.
+
+### G-0.2.0-1
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: The form "Offre de Épicerie fine exemple" shows the pack in two rows, "Format" with its size and its unit (`3` `kg`), then "Contenant" with its name and the placeholder "sachet, plaque, carton…"; `Offre-modifier` draws one row "Conditionnement" of three inputs.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the three inputs of one row could not be read.
+- Mockup: assets/rc5/Offre-modifier.png
+- Built: evidence/0.2.0/article-offers-offer-edit-light-1280.png
+
+### G-0.2.0-2
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: The first offer of a new article reads "Format", its size and its unit under one label, then "Contenant"; the mockup draws one field "Conditionnement" ("pot de 1 kg"), and the sheet of 25.21 had "Taille", "Unité" and "Conditionnement" (G-25.21-5).
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the pack is typed with the same labels wherever it is typed.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/0.2.0/articles-list-new-light-1280.png

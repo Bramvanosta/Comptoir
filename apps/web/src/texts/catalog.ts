@@ -1147,7 +1147,6 @@ export const catalog = {
       offerEdit: {
         open: "Modifier l'offre…",
         title: "Offre de {{supplier}}",
-        packName: "Nom du conditionnement",
         brand: "Marque",
         range: "Gamme",
         label: "Label",
@@ -1217,9 +1216,12 @@ export const catalog = {
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
       newOffer: "Nouvelle offre",
-      packSize: "Taille",
-      packUnit: "Unité",
-      packName: "Conditionnement",
+      // The pack of an offer, wherever it is typed (decisions.md, 2026-12-18): its format, the
+      // size and its unit, then its container, the name of the pack.
+      packSize: "Format",
+      packUnit: "Unité du format",
+      packName: "Contenant",
+      packNamePlaceholder: "sachet, plaque, carton…",
       // The unit of a pack, in its pop-up, as the mockup writes it.
       unitShort: {
         gram: "g",
@@ -1228,11 +1230,10 @@ export const catalog = {
         litre: "l",
         piece: "pièce",
       },
-      packNameHint: "Comme plaque, sac ou carton.",
       supplierMissing: "Choisis le fournisseur de l'offre.",
       supplierUnknown: "Ce fournisseur n'existe plus. Choisis-en un autre.",
-      sizeMissing: "Écris la taille du conditionnement, comme 10 ou 2,5.",
-      sizeRefused: "Écris une taille plus grande que zéro, comme 10 ou 2,5.",
+      sizeMissing: "Écris le format, comme 10 ou 2,5.",
+      sizeRefused: "Écris un format plus grand que zéro, comme 10 ou 2,5.",
       packNameRefused: "Écris un nom d'une ligne, de 60 caractères au plus.",
       suppliersFailed: "Les fournisseurs n'ont pas pu être chargés.",
       noSupplier: "Aucun fournisseur pour l'instant.",
