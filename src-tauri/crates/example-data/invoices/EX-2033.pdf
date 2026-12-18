@@ -1,0 +1,73 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 1834 >>
+stream
+BT /F1 18 Tf 50.000 790 Td (LAITERIE EXEMPLE) Tj ET
+BT /F1 18 Tf 380.000 790 Td (FACTURE) Tj ET
+BT /F1 10 Tf 380.000 766 Td (N°) Tj ET
+BT /F1 10 Tf 430.000 766 Td (EX-2033) Tj ET
+BT /F1 10 Tf 380.000 750 Td (Date) Tj ET
+BT /F1 10 Tf 430.000 750 Td (17/11/2026) Tj ET
+BT /F1 10 Tf 50.000 720 Td (Client) Tj ET
+BT /F1 10 Tf 100.000 720 Td (Pâtisserie exemple) Tj ET
+BT /F1 8 Tf 50.000 680 Td (Désignation) Tj ET
+BT /F1 8 Tf 316.656 680 Td (Qté) Tj ET
+BT /F1 8 Tf 340.000 680 Td (Unité) Tj ET
+BT /F1 8 Tf 415.536 680 Td (P.U. HT) Tj ET
+BT /F1 8 Tf 476.656 680 Td (TVA) Tj ET
+BT /F1 8 Tf 502.744 680 Td (Montant HT) Tj ET
+0.5 w 50 674 m 545 674 l S
+BT /F1 10 Tf 50.000 658 Td (BEURRE DX 82% PLQ 1KG) Tj ET
+BT /F1 10 Tf 318.880 658 Td (10) Tj ET
+BT /F1 10 Tf 340.000 658 Td (plaque) Tj ET
+BT /F1 10 Tf 412.200 658 Td (9,40 €) Tj ET
+BT /F1 10 Tf 464.430 658 Td (5,5 %) Tj ET
+BT /F1 10 Tf 511.640 658 Td (94,00 €) Tj ET
+BT /F1 10 Tf 50.000 642 Td (LAIT ENTIER 1L) Tj ET
+BT /F1 10 Tf 318.880 642 Td (24) Tj ET
+BT /F1 10 Tf 340.000 642 Td (brique) Tj ET
+BT /F1 10 Tf 412.200 642 Td (1,00 €) Tj ET
+BT /F1 10 Tf 464.430 642 Td (5,5 %) Tj ET
+BT /F1 10 Tf 511.640 642 Td (24,00 €) Tj ET
+BT /F1 10 Tf 50.000 626 Td (PARTICIPATION LIVRAISON) Tj ET
+BT /F1 10 Tf 324.440 626 Td (1) Tj ET
+BT /F1 10 Tf 412.200 626 Td (4,50 €) Tj ET
+BT /F1 10 Tf 464.430 626 Td (5,5 %) Tj ET
+BT /F1 10 Tf 517.200 626 Td (4,50 €) Tj ET
+0.5 w 50 618 m 545 618 l S
+BT /F1 10 Tf 380.000 600 Td (Total HT) Tj ET
+BT /F1 10 Tf 506.080 600 Td (122,50 €) Tj ET
+BT /F1 10 Tf 380.000 584 Td (TVA 5,5 %) Tj ET
+BT /F1 10 Tf 517.200 584 Td (6,74 €) Tj ET
+BT /F1 10 Tf 380.000 568 Td (Total TTC) Tj ET
+BT /F1 10 Tf 506.080 568 Td (129,24 €) Tj ET
+BT /F1 8 Tf 50.000 60 Td (Facture fictive, écrite pour les données d'exemple de Comptoir : aucun nom, numéro ni prix n'y est réel.) Tj ET
+
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000002133 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2230
+%%EOF

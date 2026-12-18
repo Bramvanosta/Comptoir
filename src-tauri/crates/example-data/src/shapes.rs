@@ -338,6 +338,133 @@ pub struct ExampleSale {
     pub packaging: Vec<ExamplePackaging>,
 }
 
+/// A rate of VAT on an invoice and the VAT it charges at that rate, on the sum of its lines at it,
+/// rounded to the cent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleVatAtRate {
+    /// In percent: 5,5 for 5,5 %.
+    pub rate: Ratio,
+    pub amount: Amount,
+}
+
+/// What a line of an invoice recorded is linked to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleInvoiceLineLink {
+    /// An offer, and the price of that offer dated the invoice's day, which the line gives: its
+    /// recording changed the offer's price or started it.
+    Gives {
+        offer_id: Uuid,
+        purchase_price_id: Uuid,
+    },
+    /// An offer, and its price on the invoice's day, dated earlier, which the line's price matches:
+    /// its recording wrote no price.
+    Matches {
+        offer_id: Uuid,
+        purchase_price_id: Uuid,
+    },
+    /// Left: no article, counted in the invoice's totals alone.
+    Left,
+}
+
+/// A line of an invoice recorded, as the invoice prints it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleInvoiceLine {
+    pub id: Uuid,
+    /// The label as printed.
+    pub label: &'static str,
+    /// The count of packs.
+    pub quantity: u32,
+    /// The pack as printed, that of the offer the line is linked to; none for a line left.
+    pub pack_name: Option<&'static str>,
+    /// Excluding VAT.
+    pub unit_price: Amount,
+    /// In percent: 5,5 for 5,5 %.
+    pub vat_rate: Ratio,
+    /// The quantity times the unit price, excluding VAT.
+    pub amount: Amount,
+    pub link: ExampleInvoiceLineLink,
+}
+
+/// A supplier invoice recorded: its lines, each at the price the set has for its offer on its day,
+/// and its totals as it prints them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleInvoice {
+    pub id: Uuid,
+    pub supplier_id: Uuid,
+    pub number: &'static str,
+    pub date: CalendarDay,
+    /// The name of its file, a PDF of the folder `invoices` beside this crate's sources.
+    pub file_name: &'static str,
+    pub lines: Vec<ExampleInvoiceLine>,
+    /// The sum of its lines.
+    pub amount_excluding_vat: Amount,
+    /// In the order the rates first come on its lines.
+    pub vat: Vec<ExampleVatAtRate>,
+    pub amount_including_vat: Amount,
+}
+
+impl ExampleInvoice {
+    /// The prices the invoice gives, in the order of its lines.
+    pub fn prices_given(&self) -> Vec<Uuid> {
+        self.lines
+            .iter()
+            .filter_map(|line| match line.link {
+                ExampleInvoiceLineLink::Gives {
+                    purchase_price_id, ..
+                } => Some(purchase_price_id),
+                ExampleInvoiceLineLink::Matches { .. } | ExampleInvoiceLineLink::Left => None,
+            })
+            .collect()
+    }
+}
+
+/// A line of an invoice as a reading answers it, each figure as written, without its unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleLineAsRead {
+    /// The label as printed.
+    pub label: &'static str,
+    /// `10`.
+    pub quantity: &'static str,
+    /// The pack as printed, `plaque`; none when the line prints none.
+    pub pack_name: Option<&'static str>,
+    /// Excluding VAT: `9,60`.
+    pub unit_price: &'static str,
+    /// Excluding VAT: `96,00`.
+    pub amount: &'static str,
+    /// In percent: `5,5`.
+    pub vat_rate: &'static str,
+    /// The article of the set the reading proposes, by its name; none when it proposes none.
+    pub article_proposed: Option<&'static str>,
+}
+
+/// An invoice as a reading answers it: what the file shows, as written, and what the reading
+/// proposes of the set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleInvoiceAsRead {
+    /// Whether the file shows an invoice.
+    pub is_an_invoice: bool,
+    /// The supplier as the invoice writes it.
+    pub supplier_written: &'static str,
+    /// The supplier of the set the reading proposes, by its name.
+    pub supplier_proposed: Option<&'static str>,
+    pub number: &'static str,
+    /// As written: `28/11/2026`.
+    pub date: &'static str,
+    /// Each total as written, without its unit: `126,10`.
+    pub amount_excluding_vat: &'static str,
+    pub vat: &'static str,
+    pub amount_including_vat: &'static str,
+    pub lines: Vec<ExampleLineAsRead>,
+}
+
+/// An invoice to read: its file, which a person or a journey drops, and what its reading answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleInvoiceToRead {
+    /// The name of its file, a PDF of the folder `invoices` beside this crate's sources.
+    pub file_name: &'static str,
+    pub as_read: ExampleInvoiceAsRead,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExampleData {
     pub venue: ExampleVenue,
@@ -360,4 +487,9 @@ pub struct ExampleData {
     /// In the order they are created, which is the order they are read in.
     pub channels: Vec<ExampleChannel>,
     pub sales: Vec<ExampleSale>,
+    /// The invoices recorded, by their day, then by their supplier's place in the set; each gives
+    /// the prices it changes or starts.
+    pub invoices: Vec<ExampleInvoice>,
+    /// The invoice to read, which no loader records: a person or a journey drops its file.
+    pub invoice_to_read: ExampleInvoiceToRead,
 }

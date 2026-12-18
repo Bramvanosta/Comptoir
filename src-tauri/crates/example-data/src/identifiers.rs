@@ -3,9 +3,11 @@
 //! a supplier, 2 an article, 3 an offer, 4 a purchase price, 5 a category, 6 a recipe, 7 a
 //! component, 8 a step, 9 an object of Profitability, whose second digit says which: 1 a fixed
 //! charge, 2 an amount of a fixed charge, 3 a target hourly rate, 4 production hours, 5 an
-//! appliance, 6 a price of the kWh, 7 a channel, 8 a sale, 9 a packaging) and the last twelve
-//! count, written in decimal digits: `70000000-0000-4000-8000-000000000105` is the fifth component
-//! of the first recipe, `97000000-0000-4000-8000-000000000002` the second channel.
+//! appliance, 6 a price of the kWh, 7 a channel, 8 a sale, 9 a packaging, then, past the decimal
+//! digits, a an invoice and b a line of an invoice) and the last twelve count, written in decimal
+//! digits: `70000000-0000-4000-8000-000000000105` is the fifth component of the first recipe,
+//! `97000000-0000-4000-8000-000000000002` the second channel, `b0000000-0000-4000-8000-000000000903`
+//! the third line of the ninth invoice.
 
 use uuid::Uuid;
 
@@ -18,6 +20,8 @@ const RECIPE: u128 = 6;
 const COMPONENT: u128 = 7;
 const STEP: u128 = 8;
 const PROFITABILITY: u128 = 9;
+const INVOICE: u128 = 0xa;
+const INVOICE_LINE: u128 = 0xb;
 const FIXED_CHARGE: u128 = 1;
 const FIXED_CHARGE_AMOUNT: u128 = 2;
 const TARGET_HOURLY_RATE: u128 = 3;
@@ -27,8 +31,8 @@ const KWH_PRICE: u128 = 6;
 const CHANNEL: u128 = 7;
 const SALE: u128 = 8;
 const PACKAGING: u128 = 9;
-/// A recipe counts its components and its steps from 1 to 99.
-const PLACES_IN_A_RECIPE: u128 = 100;
+/// A recipe counts its components and its steps from 1 to 99, an invoice its lines.
+const PLACES: u128 = 100;
 
 /// The place of the first digit, the kind, in the 128 bits of a UUID.
 const KIND_AT: u32 = 124;
@@ -163,14 +167,25 @@ pub const fn purchase_price_id(count: u128) -> Uuid {
     identifier(PURCHASE_PRICE, count)
 }
 
+/// The identifier of an invoice recorded, by its count.
+pub const fn invoice_id(count: u128) -> Uuid {
+    identifier(INVOICE, count)
+}
+
+/// The identifier of a line of an invoice recorded, by the count of its invoice and its place on
+/// it, from 1.
+pub const fn invoice_line_id(invoice: u128, position: u128) -> Uuid {
+    identifier(INVOICE_LINE, invoice * PLACES + position)
+}
+
 /// The identifier of a component, by the count of its recipe and its place in it, from 1.
 pub const fn component_id(recipe: u128, position: u128) -> Uuid {
-    identifier(COMPONENT, recipe * PLACES_IN_A_RECIPE + position)
+    identifier(COMPONENT, recipe * PLACES + position)
 }
 
 /// The identifier of a step, by the count of its recipe and its place in it, from 1.
 pub const fn step_id(recipe: u128, position: u128) -> Uuid {
-    identifier(STEP, recipe * PLACES_IN_A_RECIPE + position)
+    identifier(STEP, recipe * PLACES + position)
 }
 
 /// The fixed charges.

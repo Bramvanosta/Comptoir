@@ -545,7 +545,7 @@ Minimum price: 1,58 €, rounded up to the cent
 
 # Reference cases of a price that changes
 
-Each case of this third part is a unit price of the butter, Beurre doux 82 %, that goes from one price to another, everything else as on the day of the set, 30 November 2026: the recipes that hold the butter at any depth, the full cost of each before and after, and the margin rate of each of their products on each channel it is sold on, before and after (`src/purchases.rs` and `src/profitability.rs` of this crate). The comparison of offers says what making another offer preferred would change, and the evolution of prices what a price's last change did (docs/decisions.md, Q-316; the mockups `Article-comparer-offres` and `Article-hausse`): both are proven against it.
+Each case of this third part is a unit price of the butter, Beurre doux 82 %, that goes from one price to another, everything else as on the day of the set, 30 November 2026: the recipes that hold the butter at any depth, the full cost of each before and after, and the margin rate of each of their products on each channel it is sold on, before and after (`src/purchases.rs` and `src/profitability.rs` of this crate). The comparison of offers says what making another offer preferred would change, and the evolution of prices what a price's last change did (docs/decisions.md, Q-316; the mockups `Article-comparer-offres` and `Article-hausse`): both are proven against it. The reading of an invoice says what the price it gives changes (Q-109; the mockup `M5-hausse`), proven against the third case, the price of the invoice to read, EX-2041 (`src/invoices.rs`).
 
 How a case is computed:
 
@@ -624,3 +624,33 @@ Article: Beurre doux 82 %
 | Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,85 € | 0,86 € | 43,9 % | 43,5 % | reached | reached |
 | Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,86 € | 2,88 € | 31,5 % | 31,2 % | under it | under it |
 | Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,14 € | 3,16 € | 30,9 % | 30,6 % | under it | under it |
+
+## The butter at 9,60 € read on EX-2041
+
+The price of the butter the invoice to read gives, EX-2041 of Laiterie exemple, 28 November 2026: the plaque of 1 kg from 9,40 € on 12 November 2026, its current price, to 9,60 € on the invoice's day, read on its line "BEURRE DX 82% PLQ 1KG", 10 at 9,60 €. Each of the six recipes gets dearer by 0,20 € a kilogram of the butter it takes, the tart by 0,0678 € the batch, which takes its price per piece from 3,74 € to 3,75 €. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,3 % to 40,2 %, still at its target.
+
+Article: Beurre doux 82 %
+
+| Price | Supplier | Pack | From | Amount | Unit price |
+| --- | --- | --- | --- | --- | --- |
+| Before | Laiterie exemple | plaque of 1 kg | 2026-11-12 | 9,40 € | 9,40 € / kg |
+| After | Laiterie exemple | plaque of 1 kg | 2026-11-28 | 9,60 € | 9,60 € / kg |
+
+| Recipe | Yield | Takes | Change | Batch before | Batch after | Per unit before | Per unit after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pâte sucrée | 1,2 kg | 450 g | 0,09 € | 11399/750 € | 22933/1500 € | 12,67 € per kg | 12,74 € per kg |
+| Crème citron | 1,5 kg | 460 g | 0,092 € | 1441/48 € | 180677/6000 € | 20,01 € per kg | 20,08 € per kg |
+| Tartelette citron meringuée | 12 pieces | 339 g | 0,0678 € | 44,92885 € | 44,99665 € | 3,74 € per piece | 3,75 € per piece |
+| Cookie chocolat noisette | 24 pieces | 330 g | 0,066 € | 23,07 € | 23,136 € | 0,96 € per piece | 0,96 € per piece |
+| Financier noisette | 30 pieces | 500 g | 0,10 € | 2543/120 € | 511/24 € | 0,71 € per piece | 0,71 € per piece |
+| Paris-brest individuel | 10 pieces | 450 g | 0,09 € | 863/30 € | 8657/300 € | 2,88 € per piece | 2,89 € per piece |
+
+| Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | Salon de thé | 6,90 € | 10 % | 0 € | 40 % | 3,74 € | 3,75 € | 40,3 % | 40,2 % | reached | reached |
+| Tartelette citron meringuée | Commande | 5,50 € | 5,5 % | 0,28 € | 35 % | 4,02 € | 4,03 € | 22,8 % | 22,7 % | under it | under it |
+| Tartelette citron meringuée | Marché | 5,00 € | 5,5 % | 0,43 € | 35 % | 4,17 € | 4,18 € | 11,9 % | 11,8 % | under it | under it |
+| Cookie chocolat noisette | Marché | 2,20 € | 5,5 % | 0,20 € | 35 % | 1,16 € | 1,16 € | 44,3 % | 44,2 % | reached | reached |
+| Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,86 € | 43,5 % | 43,3 % | reached | reached |
+| Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,88 € | 2,89 € | 31,2 % | 31,0 % | under it | under it |
+| Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,16 € | 3,17 € | 30,6 % | 30,4 % | under it | under it |

@@ -249,7 +249,7 @@ fn refuses_a_case_without_a_yield_a_line_a_total_or_a_cost_per_unit_naming_its_h
 // each line written out from the set, and names only objects of the set.
 
 use comptoir_example_data::{
-    Bound, Bounded, ChannelCase, CostPart, ExampleArticleType, ExampleChargePeriod,
+    Bound, Bounded, ChannelCase, CostPart, ExampleArticle, ExampleArticleType, ExampleChargePeriod,
     ExampleComponent, ExampleData, ExampleProduct, ExampleRecipe, FULL_COST_PART, FullCostCase,
     MissingReason, ProductKind, TargetState, example_data, full_cost_cases, parse_reference_file,
     reference_cases,
@@ -1166,6 +1166,7 @@ use comptoir_example_data::{
 
 const GROSSISTE_CARTON: &str = "The butter at the unit price of Grossiste exemple's carton";
 const LAST_CHANGE: &str = "The butter's last change at Laiterie exemple";
+const READ_ON_EX_2041: &str = "The butter at 9,60 € read on EX-2041";
 const THE_TART: &str = "Tartelette citron meringuée";
 const THE_PARIS_BREST: &str = "Paris-brest individuel";
 const THE_SIX_RECIPES: [&str; 6] = [
@@ -1353,6 +1354,123 @@ fn cpt_15_5_ac4_the_butters_last_change_takes_no_margin_below_its_target_and_low
         (&salon.rate_before, &salon.rate_after, salon.state_after),
         (&percent(404), &percent(403), TargetState::Reached)
     );
+}
+
+/// CPT-29.11 AC3: the butter at 9,60 € the plaque from 28 November 2026, the price EX-2041 gives.
+#[test]
+fn cpt_29_11_ac3_the_butter_at_9_60_euros_read_on_ex_2041_makes_six_recipes_dearer_the_tart_at_3_75_a_piece_and_no_margin_below_its_target()
+ {
+    let case = price_change_case(READ_ON_EX_2041);
+    let per_unit = |recipe: &str| {
+        let line = recipe_line(&case, recipe);
+        (line.per_unit_before.clone(), line.per_unit_after.clone())
+    };
+    let per_kg = |cents| PerUnit {
+        amount: Amount::of_cents(cents),
+        unit: Unit::Kilogram,
+    };
+    let tart = recipe_line(&case, THE_TART);
+    let salon = margin_line(&case, THE_TART, "Salon de thé");
+
+    assert_eq!(case.article, "Beurre doux 82 %");
+    assert_eq!(
+        [&case.before, &case.after].map(|price| (
+            price.supplier.as_str(),
+            price.from.to_string(),
+            price.amount.clone()
+        )),
+        [
+            ("Laiterie exemple", "2026-11-12", 940),
+            ("Laiterie exemple", "2026-11-28", 960),
+        ]
+        .map(|(supplier, from, cents)| (
+            supplier,
+            from.to_string(),
+            Amount::of_cents(cents)
+        ))
+    );
+    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    for line in &case.recipes {
+        assert_eq!(
+            line.change,
+            Amount::of_cents(20).times(&quantity_in(&line.takes, Unit::Kilogram)),
+            "{} is not dearer by 0,20 € a kilogram of what it takes",
+            line.recipe
+        );
+    }
+    assert_eq!(
+        (&tart.batch_before, &tart.batch_after),
+        (&euros("44,92885"), &euros("44,99665"))
+    );
+    assert_eq!(per_unit(THE_TART), (per_piece(374), per_piece(375)));
+    assert_eq!(per_unit(THE_PARIS_BREST), (per_piece(288), per_piece(289)));
+    assert_eq!(per_unit("Pâte sucrée"), (per_kg(1267), per_kg(1274)));
+    assert_eq!(per_unit("Crème citron"), (per_kg(2001), per_kg(2008)));
+    assert_eq!(
+        per_unit("Cookie chocolat noisette"),
+        (per_piece(96), per_piece(96))
+    );
+    assert_eq!(
+        per_unit("Financier noisette"),
+        (per_piece(71), per_piece(71))
+    );
+    assert_eq!(
+        fell_below_the_target(&case),
+        Vec::<&MarginChangeLine>::new()
+    );
+    assert_eq!(
+        lowered_under_the_target(&case),
+        [
+            (THE_TART, "Commande", 228, 227),
+            (THE_TART, "Marché", 119, 118),
+            (THE_PARIS_BREST, "Salon de thé", 312, 310),
+            (THE_PARIS_BREST, "Commande", 306, 304),
+        ]
+        .map(|(product, channel, before, after)| (
+            product,
+            channel,
+            percent(before),
+            percent(after)
+        ))
+    );
+    assert_eq!(
+        (&salon.rate_before, &salon.rate_after, salon.state_after),
+        (&percent(403), &percent(402), TargetState::Reached)
+    );
+}
+
+/// The price the invoice to read gives on one side of a case, named as a side names it: its
+/// supplier as the reading proposes it, the pack of the offer its line is linked to, the invoice's
+/// day and the line's unit price.
+fn side_read_on_the_invoice(data: &ExampleData, article: &ExampleArticle) -> Vec<PriceNamed> {
+    let read = &data.invoice_to_read.as_read;
+    let (day, month, year) = match read.date.split('/').collect::<Vec<_>>().as_slice() {
+        [day, month, year] => (*day, *month, *year),
+        _ => panic!("{} is no day as an invoice writes it", read.date),
+    };
+    let from = CalendarDay::parse(&format!("{year}-{month}-{day}")).expect("a day");
+    read.lines
+        .iter()
+        .filter(|line| line.article_proposed == Some(article.name))
+        .filter_map(|line| {
+            let supplier = data
+                .suppliers
+                .iter()
+                .find(|supplier| Some(supplier.name) == read.supplier_proposed)?;
+            let offer = data.offers.iter().find(|offer| {
+                offer.article_id == article.id
+                    && offer.supplier_id == supplier.id
+                    && Some(offer.pack_name) == line.pack_name
+            })?;
+            Some((
+                supplier.name.to_string(),
+                offer.pack_name.to_string(),
+                offer.pack_size.clone(),
+                from,
+                euros(line.unit_price),
+            ))
+        })
+        .collect()
 }
 
 /// What a batch of a recipe of the set buys of an article, in the unit given: its own lines, their
@@ -1568,7 +1686,7 @@ fn cpt_15_5_ac3_ac4_each_case_of_a_price_that_changes_names_its_prices_its_recip
             .iter()
             .map(|case| case.name.as_str())
             .collect::<Vec<_>>(),
-        [GROSSISTE_CARTON, LAST_CHANGE]
+        [GROSSISTE_CARTON, LAST_CHANGE, READ_ON_EX_2041]
     );
     for case in &cases {
         let name = &case.name;
@@ -1595,13 +1713,12 @@ fn cpt_15_5_ac3_ac4_each_case_of_a_price_that_changes_names_its_prices_its_recip
                 .unwrap_or_else(|| {
                     panic!("{name}: no offer {} of {}", price.pack_name, price.supplier)
                 });
+            let held = data.purchase_prices.iter().any(|held| {
+                held.offer_id == offer.id && held.date == price.from && held.amount == price.amount
+            });
             assert!(
-                data.purchase_prices
-                    .iter()
-                    .any(|held| held.offer_id == offer.id
-                        && held.date == price.from
-                        && held.amount == price.amount),
-                "{name}: no price of {} on {}",
+                held || side_read_on_the_invoice(&data, article).contains(&named_side(price)),
+                "{name}: no price of {} on {}, held or read on the invoice to read",
                 price.supplier,
                 price.from
             );

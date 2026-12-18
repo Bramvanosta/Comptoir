@@ -3,7 +3,7 @@
 //! bears a common name, no brand nor business. The cases of `fictional-only.test.ts`, and CPT-14.9
 //! AC5.
 
-use comptoir_example_data::{REFERENCE_CASES_FILE, example_data};
+use comptoir_example_data::{REFERENCE_CASES_FILE, example_data, invoice_files};
 
 const EXAMPLE_DOMAIN: &str = "exemple.test";
 const EXAMPLE_NAME: &str = " exemple";
@@ -122,6 +122,60 @@ fn cpt_14_9_ac5_names_no_supplier_venue_channel_appliance_or_charge_other_than_a
             data.fixed_charges.len()
         ),
         (4, 5, 7)
+    );
+}
+
+/// CPT-29.11 AC4: each invoice is of a supplier of the set, each file of an invoice names it as an
+/// example, says it is fictional and writes no e-mail but in the example domain.
+#[test]
+fn cpt_29_11_ac4_every_invoice_and_its_file_name_a_supplier_of_the_set_as_an_example() {
+    let data = example_data();
+    let supplier_of = |id| {
+        data.suppliers
+            .iter()
+            .find(|supplier| supplier.id == id)
+            .map(|supplier| supplier.name)
+    };
+    let mut written: Vec<(&str, &str)> = data
+        .invoices
+        .iter()
+        .map(|invoice| {
+            (
+                invoice.file_name,
+                supplier_of(invoice.supplier_id).unwrap_or("no supplier of the set"),
+            )
+        })
+        .collect();
+    written.push((
+        data.invoice_to_read.file_name,
+        data.invoice_to_read
+            .as_read
+            .supplier_proposed
+            .unwrap_or("no supplier proposed"),
+    ));
+
+    assert_eq!(written.len(), invoice_files().len());
+    for (file, supplier) in written {
+        let bytes = &invoice_files()
+            .into_iter()
+            .find(|written| written.name == file)
+            .unwrap_or_else(|| panic!("no file {file}"))
+            .bytes;
+        let text = String::from_utf8_lossy(bytes);
+        assert!(supplier.ends_with(EXAMPLE_NAME), "{file}: {supplier}");
+        assert!(
+            text.contains(&format!("({})", supplier.to_uppercase())),
+            "{file} does not name {supplier}"
+        );
+        assert!(text.contains("(Facture fictive"), "{file}");
+        assert!(
+            e_mails_in(&text).into_iter().all(is_an_example),
+            "{file} writes an e-mail outside the example domain"
+        );
+    }
+    assert_eq!(
+        data.invoice_to_read.as_read.supplier_written,
+        "LAITERIE EXEMPLE"
     );
 }
 

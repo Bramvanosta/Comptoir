@@ -276,7 +276,15 @@ goes from one price to another, the two prices with their offer and their day, t
 hold the article at any depth with what their batch takes of it, the change, the full cost of the
 batch before and after, exact, and per unit, and the margin rate of each of their products on each
 channel before and after with its state; `price_change_cases()` reads it, and the tests prove each
-line from the set. The crate is a test crate (`TEST_CRATES` of
+line from the set. Since CPT-29.11 the set holds, appended after its other data, the supplier
+invoices recorded (`invoices`), each line at the price the set has for its offer on the
+invoice's day and linked to that price, which it gives when the price is dated that day and
+matches otherwise, or left, with each invoice's VAT at each rate rounded to the cent; and the
+invoice to read (`invoice_to_read`), as a reading answers it, each figure as written. The crate
+writes the PDF of each (`invoice_files()`, one page in PDF 1.4, an uncompressed stream, Helvetica
+in WinAnsiEncoding, nothing embedded, no date), committed in `invoices/` and checked equal to what
+it writes, written again by `COMPTOIR_UPDATE_SNAPSHOTS=1`; the third part holds the case of the
+price that invoice gives. The crate is a test crate (`TEST_CRATES` of
 `tests/dependency_rules.rs`): it lists only what a context may list, and is listed only among
 `dev-dependencies`, or by the app crate as an optional dependency behind the feature
 `example-data` that no feature of the release turns on. Its tests hold the set, one object a

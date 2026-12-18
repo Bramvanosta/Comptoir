@@ -5,8 +5,9 @@
 
 use comptoir_example_data::{
     ExampleArticle, ExampleArticleType, ExampleChargePeriod, ExampleComponent, ExampleData,
-    ExampleOffer, ExampleProduct, ExamplePurchasePrice, ExampleRecipe, ReferenceCase,
-    ReferenceLine, example_data, reference_cases,
+    ExampleInvoice, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleOffer, ExampleProduct,
+    ExamplePurchasePrice, ExampleRecipe, ReferenceCase, ReferenceLine, example_data,
+    reference_cases,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
@@ -1842,4 +1843,543 @@ fn sells_each_product_once_on_a_channel_a_recipe_in_pieces_with_working_time_or_
 
     assert_eq!(refused, Vec::<String>::new());
     assert_eq!(sold.len(), count, "a product sold twice on a channel");
+}
+
+// CPT-29.11 AC1: the invoices recorded, appended after the other data, each line at the price the
+// set has for its offer on the invoice's day, and the invoice to read as a reading answers it.
+
+/// The price of an offer on a day: the latest dated on that day or before.
+fn price_on<'set>(
+    data: &'set ExampleData,
+    offer_id: Uuid,
+    on: &CalendarDay,
+) -> Option<&'set ExamplePurchasePrice> {
+    prices_of(data, offer_id)
+        .into_iter()
+        .filter(|price| price.date.compare(on) != Sign::Positive)
+        .max_by(|first, second| first.date.compare(&second.date).into())
+}
+
+/// An amount an example writes: `amount("126,10")`.
+fn amount(text: &str) -> Amount {
+    Amount::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+const PERCENT: i32 = 100;
+
+/// The VAT of an amount at a rate in percent, rounded to the cent.
+fn vat_of(amount: &Amount, rate: &Ratio) -> Amount {
+    Amount::of_cents(
+        amount
+            .times(&rate.times(&Ratio::of(1, PERCENT)))
+            .rounded_to_cents(),
+    )
+}
+
+fn sum_of<'amount>(amounts: impl IntoIterator<Item = &'amount Amount>) -> Amount {
+    amounts
+        .into_iter()
+        .fold(Amount::zero(), |sum, amount| sum.plus(amount))
+}
+
+fn offer_of(data: &ExampleData, id: Uuid) -> &ExampleOffer {
+    found(
+        data.offers.iter().find(|offer| offer.id == id),
+        &format!("offer {id}"),
+    )
+}
+
+const REDUCED_RATE: &str = "5,5";
+const STANDARD_RATE: &str = "20";
+
+#[test]
+fn cpt_29_11_ac1_holds_ten_invoices_recorded_1_131_30_euros_excluding_vat_561_30_of_them_in_november_2026()
+ {
+    let data = example_data();
+    let listed: Vec<(&str, &str, String, String, String)> = data
+        .invoices
+        .iter()
+        .map(|invoice| {
+            (
+                name_of(&data, invoice.supplier_id),
+                invoice.number,
+                invoice.date.to_string(),
+                shown(&invoice.amount_excluding_vat),
+                shown(&invoice.amount_including_vat),
+            )
+        })
+        .collect();
+    let november = data
+        .invoices
+        .iter()
+        .filter(|invoice| invoice.date.year() == 2026 && invoice.date.month() == 11)
+        .map(|invoice| &invoice.amount_excluding_vat);
+    let identified: Vec<(Uuid, String)> = data
+        .invoices
+        .iter()
+        .map(|invoice| (invoice.id, invoice.file_name.to_string()))
+        .collect();
+
+    assert_eq!(
+        listed,
+        [
+            (
+                "Laiterie exemple",
+                "EX-2001",
+                "2026-09-04",
+                "179,00 €",
+                "188,85 €"
+            ),
+            (
+                "Laiterie exemple",
+                "EX-2012",
+                "2026-10-02",
+                "182,00 €",
+                "192,01 €"
+            ),
+            (
+                "Chocolatier exemple",
+                "CH-331",
+                "2026-10-02",
+                "74,00 €",
+                "78,07 €"
+            ),
+            (
+                "Grossiste exemple",
+                "GR-54870",
+                "2026-10-20",
+                "135,00 €",
+                "142,43 €"
+            ),
+            (
+                "Grossiste exemple",
+                "GR-55102",
+                "2026-11-03",
+                "142,80 €",
+                "150,65 €"
+            ),
+            (
+                "Minoterie exemple",
+                "MX-7702",
+                "2026-11-03",
+                "46,00 €",
+                "48,53 €"
+            ),
+            (
+                "Emballages exemple",
+                "EM-1201",
+                "2026-11-03",
+                "24,00 €",
+                "28,80 €"
+            ),
+            (
+                "Laiterie exemple",
+                "EX-2026",
+                "2026-11-12",
+                "188,00 €",
+                "198,34 €"
+            ),
+            (
+                "Laiterie exemple",
+                "EX-2033",
+                "2026-11-17",
+                "122,50 €",
+                "129,24 €"
+            ),
+            (
+                "Primeur exemple",
+                "PR-0898",
+                "2026-11-17",
+                "38,00 €",
+                "40,09 €"
+            ),
+        ]
+        .map(|(supplier, number, date, excluding, including)| (
+            supplier,
+            number,
+            date.to_string(),
+            excluding.to_string(),
+            including.to_string()
+        ))
+    );
+    assert_eq!(
+        sum_of(
+            data.invoices
+                .iter()
+                .map(|invoice| &invoice.amount_excluding_vat)
+        ),
+        amount("1131,30")
+    );
+    assert_eq!(sum_of(november), amount("561,30"));
+    assert_eq!(
+        identified,
+        data.invoices
+            .iter()
+            .zip(1..)
+            .map(|(invoice, count)| (
+                comptoir_example_data::invoice_id(count),
+                format!("{}.pdf", invoice.number)
+            ))
+            .collect::<Vec<_>>()
+    );
+}
+
+/// What a line of an invoice is linked to: its offer, its price and whether it gives it.
+fn linked(link: ExampleInvoiceLineLink) -> Option<(Uuid, Uuid, bool)> {
+    match link {
+        ExampleInvoiceLineLink::Gives {
+            offer_id,
+            purchase_price_id,
+        } => Some((offer_id, purchase_price_id, true)),
+        ExampleInvoiceLineLink::Matches {
+            offer_id,
+            purchase_price_id,
+        } => Some((offer_id, purchase_price_id, false)),
+        ExampleInvoiceLineLink::Left => None,
+    }
+}
+
+/// What is wrong with a line of an invoice of the set: its identifier, its amount, its offer, its
+/// rate or its price on the invoice's day.
+fn refusals_of_a_line(
+    data: &ExampleData,
+    invoice: &ExampleInvoice,
+    line: &ExampleInvoiceLine,
+    id: Uuid,
+) -> Vec<String> {
+    let mut refused = Vec::new();
+    let mut refuse =
+        |what: &str| refused.push(format!("{}, {}: {what}", invoice.number, line.label));
+    if line.id != id {
+        refuse("its identifier");
+    }
+    if line.amount
+        != line
+            .unit_price
+            .times(&Ratio::from(i64::from(line.quantity)))
+    {
+        refuse("its amount");
+    }
+    let Some((offer_id, price_id, gives)) = linked(line.link) else {
+        if line.pack_name.is_some() {
+            refuse("a pack on a line left");
+        }
+        return refused;
+    };
+    let offer = offer_of(data, offer_id);
+    let rate = if offer.id == comptoir_example_data::offer_id::GOBELET {
+        STANDARD_RATE
+    } else {
+        REDUCED_RATE
+    };
+    if line.vat_rate != ratio(rate) {
+        refuse("its VAT rate");
+    }
+    if offer.supplier_id != invoice.supplier_id || line.pack_name != Some(offer.pack_name) {
+        refuse("an offer of another supplier or pack");
+    }
+    match price_on(data, offer.id, &invoice.date) {
+        None => refuse("no price on its day"),
+        Some(price) => {
+            if price.id != price_id || price.amount != line.unit_price {
+                refuse("not the price of its day");
+            }
+            if gives != (price.date == invoice.date) {
+                refuse("gives a price of another day or matches one of its day");
+            }
+        }
+    }
+    refused
+}
+
+/// The VAT of an invoice at each of its rates, in the order they first come on its lines.
+fn vat_by_rate(invoice: &ExampleInvoice) -> Vec<(Ratio, Amount)> {
+    let mut rates: Vec<&Ratio> = Vec::new();
+    for line in &invoice.lines {
+        if !rates.contains(&&line.vat_rate) {
+            rates.push(&line.vat_rate);
+        }
+    }
+    rates
+        .into_iter()
+        .map(|rate| {
+            let at_rate = sum_of(
+                invoice
+                    .lines
+                    .iter()
+                    .filter(|line| &line.vat_rate == rate)
+                    .map(|line| &line.amount),
+            );
+            (rate.clone(), vat_of(&at_rate, rate))
+        })
+        .collect()
+}
+
+#[test]
+fn cpt_29_11_ac1_prices_every_line_at_the_price_the_set_has_for_its_offer_on_the_invoices_day_with_its_totals()
+ {
+    let data = example_data();
+    let mut refused = Vec::new();
+    for (invoice, count) in data.invoices.iter().zip(1..) {
+        for (line, position) in invoice.lines.iter().zip(1..) {
+            let id = comptoir_example_data::invoice_line_id(count, position);
+            refused.extend(refusals_of_a_line(&data, invoice, line, id));
+        }
+        let lines = sum_of(invoice.lines.iter().map(|line| &line.amount));
+        let written: Vec<(Ratio, Amount)> = invoice
+            .vat
+            .iter()
+            .map(|at_rate| (at_rate.rate.clone(), at_rate.amount.clone()))
+            .collect();
+        let including = lines.plus(&sum_of(invoice.vat.iter().map(|at_rate| &at_rate.amount)));
+        if invoice.amount_excluding_vat != lines
+            || written != vat_by_rate(invoice)
+            || invoice.amount_including_vat != including
+        {
+            refused.push(format!("{}: its totals", invoice.number));
+        }
+    }
+
+    assert_eq!(refused, Vec::<String>::new());
+}
+
+#[test]
+fn cpt_29_11_ac1_prints_ex_2033_with_its_labels_the_delivery_left_and_its_vat_6_74_euros() {
+    let data = example_data();
+    let invoice = found(
+        data.invoices
+            .iter()
+            .find(|invoice| invoice.number == "EX-2033"),
+        "invoice EX-2033",
+    );
+    let lines: Vec<(&str, u32, String, bool)> = invoice
+        .lines
+        .iter()
+        .map(|line| {
+            (
+                line.label,
+                line.quantity,
+                shown(&line.unit_price),
+                line.link == ExampleInvoiceLineLink::Left,
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        lines,
+        [
+            ("BEURRE DX 82% PLQ 1KG", 10, "9,40 €", false),
+            ("LAIT ENTIER 1L", 24, "1,00 €", false),
+            ("PARTICIPATION LIVRAISON", 1, "4,50 €", true),
+        ]
+        .map(|(label, quantity, price, left)| (label, quantity, price.to_string(), left))
+    );
+    assert_eq!(
+        vat_by_rate(invoice)
+            .into_iter()
+            .map(|(rate, vat)| (rate, shown(&vat)))
+            .collect::<Vec<_>>(),
+        [(ratio(REDUCED_RATE), "6,74 €".to_string())]
+    );
+    assert_eq!(
+        invoice.lines.first().map(|line| line.link),
+        Some(ExampleInvoiceLineLink::Matches {
+            offer_id: comptoir_example_data::offer_id::BEURRE_LAITERIE,
+            purchase_price_id: comptoir_example_data::purchase_price_id(3),
+        })
+    );
+}
+
+#[test]
+fn cpt_29_11_ac1_gives_15_of_the_23_prices_each_by_one_invoice_and_the_8_others_by_none() {
+    let data = example_data();
+    let count_of = |id: Uuid| {
+        (1..=23)
+            .find(|count| comptoir_example_data::purchase_price_id(*count) == id)
+            .unwrap_or_else(|| panic!("{id} is no price of the set"))
+    };
+    let mut by_price: Vec<(u128, &str)> = data
+        .invoices
+        .iter()
+        .flat_map(|invoice| {
+            invoice
+                .prices_given()
+                .into_iter()
+                .map(|price| (count_of(price), invoice.number))
+        })
+        .collect();
+    by_price.sort_unstable();
+    let none: Vec<u128> = (1..=23)
+        .filter(|count| !by_price.iter().any(|(given, _)| given == count))
+        .collect();
+
+    assert_eq!(
+        by_price,
+        [
+            (1, "EX-2001"),
+            (2, "EX-2012"),
+            (3, "EX-2026"),
+            (4, "GR-54870"),
+            (6, "MX-7702"),
+            (7, "GR-55102"),
+            (8, "GR-54870"),
+            (9, "PR-0898"),
+            (10, "CH-331"),
+            (13, "PR-0898"),
+            (15, "GR-55102"),
+            (16, "EX-2033"),
+            (17, "EM-1201"),
+            (18, "GR-55102"),
+            (20, "GR-55102"),
+        ]
+    );
+    assert_eq!(none, [5, 11, 12, 14, 19, 21, 22, 23]);
+}
+
+#[test]
+fn cpt_29_11_ac1_keeps_17_articles_23_prices_and_the_current_price_of_every_offer_on_its_today() {
+    let data = example_data();
+    let current: Vec<Option<Uuid>> = data
+        .offers
+        .iter()
+        .map(|offer| current_price_of(&data, offer).map(|price| price.id))
+        .collect();
+
+    assert_eq!(data.today, day("2026-11-30"));
+    assert_eq!((data.articles.len(), data.purchase_prices.len()), (17, 23));
+    assert_eq!(
+        current,
+        [3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+            .map(|count| Some(comptoir_example_data::purchase_price_id(count)))
+    );
+}
+
+/// A line of the invoice to read as the test lists it: its label, quantity, pack, unit price,
+/// amount, VAT rate and the article proposed.
+type LineAsRead = (
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+);
+
+const EX_2041_AS_READ: [LineAsRead; 4] = [
+    (
+        "BEURRE DX 82% PLQ 1KG",
+        "10",
+        Some("plaque"),
+        "9,60",
+        "96,00",
+        REDUCED_RATE,
+        Some("Beurre doux 82 %"),
+    ),
+    (
+        "LAIT ENTIER 1L",
+        "12",
+        Some("brique"),
+        "1,00",
+        "12,00",
+        REDUCED_RATE,
+        Some("Lait entier"),
+    ),
+    (
+        "MASCARPONE 500G",
+        "4",
+        Some("pot"),
+        "3,40",
+        "13,60",
+        REDUCED_RATE,
+        None,
+    ),
+    (
+        "PARTICIPATION LIVRAISON",
+        "1",
+        None,
+        "4,50",
+        "4,50",
+        REDUCED_RATE,
+        None,
+    ),
+];
+
+#[test]
+fn cpt_29_11_ac1_holds_ex_2041_to_read_as_a_reading_answers_it_its_lines_summing_to_126_10_euros() {
+    let data = example_data();
+    let to_read = &data.invoice_to_read;
+    let read = &to_read.as_read;
+    let lines: Vec<LineAsRead> = read
+        .lines
+        .iter()
+        .map(|line| {
+            (
+                line.label,
+                line.quantity,
+                line.pack_name,
+                line.unit_price,
+                line.amount,
+                line.vat_rate,
+                line.article_proposed,
+            )
+        })
+        .collect();
+    let amounts: Vec<Amount> = read.lines.iter().map(|line| amount(line.amount)).collect();
+    let lines_sum = sum_of(&amounts);
+    let butter_on_its_day = price_on(
+        &data,
+        comptoir_example_data::offer_id::BEURRE_LAITERIE,
+        &day("2026-11-28"),
+    )
+    .map(|price| shown(&price.amount));
+
+    assert_eq!(to_read.file_name, "EX-2041.pdf");
+    assert!(read.is_an_invoice);
+    assert_eq!(
+        (
+            read.supplier_written,
+            read.supplier_proposed,
+            read.number,
+            read.date
+        ),
+        (
+            "LAITERIE EXEMPLE",
+            Some("Laiterie exemple"),
+            "EX-2041",
+            "28/11/2026"
+        )
+    );
+    assert_eq!(
+        (
+            read.amount_excluding_vat,
+            read.vat,
+            read.amount_including_vat
+        ),
+        ("126,10", "6,94", "133,04")
+    );
+    assert_eq!(lines, EX_2041_AS_READ);
+    for line in &read.lines {
+        assert_eq!(
+            amount(line.unit_price).times(&ratio(line.quantity)),
+            amount(line.amount),
+            "{}",
+            line.label
+        );
+    }
+    assert_eq!(lines_sum, amount(read.amount_excluding_vat));
+    assert_eq!(vat_of(&lines_sum, &ratio(REDUCED_RATE)), amount(read.vat));
+    assert_eq!(
+        lines_sum.plus(&amount(read.vat)),
+        amount(read.amount_including_vat)
+    );
+    assert_eq!(butter_on_its_day.as_deref(), Some("9,40 €"));
+    for proposed in read.lines.iter().filter_map(|line| line.article_proposed) {
+        article_named(&data, proposed);
+    }
+    assert!(
+        data.suppliers
+            .iter()
+            .any(|supplier| Some(supplier.name) == read.supplier_proposed)
+    );
 }
