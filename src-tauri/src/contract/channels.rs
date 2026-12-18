@@ -82,13 +82,15 @@ pub struct NamedProduct {
 }
 
 /// The products a channel sells, as the refusal to delete it names them (CPT-16.20): each once, in
-/// the order of their names, by its kind, its identifier and its name, and their names joined as
-/// French writes a list (`« Flan vanille » et « Limonade 33 cl »`), which a page says.
+/// the order of their names, by its kind, its identifier and its name, their names joined as
+/// French writes a list (`« Flan vanille » et « Limonade 33 cl »`), and what the sheet of the
+/// refusal says of them (CPT-16.22): `Ces 5 produits y sont vendus. Retire-les du canal d'abord.`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductsSold {
     pub products: Vec<NamedProduct>,
     pub products_shown: String,
+    pub said: String,
 }
 
 impl ProductsSold {
@@ -98,9 +100,20 @@ impl ProductsSold {
             .iter()
             .map(|product| product.name.as_str())
             .collect();
+        let said = if products.len() == 1 {
+            "Ce produit y est vendu. Retire-le du canal d'abord.".to_string()
+        } else {
+            let counted = comptoir_kernel::shown_count(
+                u64::try_from(products.len()).unwrap_or(u64::MAX),
+                "produit",
+                "produits",
+            );
+            format!("Ces {counted} y sont vendus. Retire-les du canal d'abord.")
+        };
         Self {
             products_shown: comptoir_kernel::listed_in_french(&names),
             products,
+            said,
         }
     }
 }
@@ -218,5 +231,32 @@ impl ChannelsNamed {
             channels_shown: comptoir_kernel::listed_in_french(&names),
             channels: named,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NamedProduct, ProductKind, ProductsSold};
+
+    fn product(name: &str) -> NamedProduct {
+        NamedProduct {
+            kind: ProductKind::Recipe,
+            id: name.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    /// CPT-16.22: the sheet of a refusal says the product a channel sells in the singular, and
+    /// counts them from two.
+    #[test]
+    fn said_of_one_product_and_of_two() {
+        assert_eq!(
+            ProductsSold::of(vec![product("Flan exemple")]).said,
+            "Ce produit y est vendu. Retire-le du canal d'abord."
+        );
+        assert_eq!(
+            ProductsSold::of(vec![product("Flan exemple"), product("Tarte exemple")]).said,
+            "Ces 2 produits y sont vendus. Retire-les du canal d'abord."
+        );
     }
 }

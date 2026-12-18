@@ -5,6 +5,7 @@ import { useLocation } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ApplianceRows, type NameGiven } from "./appliance-rows.tsx";
 import { AppliancesInspector } from "./kwh-price.tsx";
@@ -27,6 +28,8 @@ export function AppliancesScreen(): ReactElement {
   const asked = useAskedListing(() => desktopApi.readAppliancesPage());
   const page = asked.listed;
   useProfitabilityInTheSidebar(ProfitabilityEntry.Appliances, page?.subtitle ?? "");
+  // An appliance deleted, or brought back by "Annuler": the screen is read again.
+  useReadAfterARemoval(asked.readAgain);
   const [focusAsked, setFocusAsked] = useState(0);
   const [nameGiven, setNameGiven] = useState<NameGiven>({ name: "", times: 0 });
   const title = t("profitability.entries.appliances.title");

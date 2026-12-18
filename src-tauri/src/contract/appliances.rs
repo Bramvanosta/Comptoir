@@ -14,12 +14,14 @@ use super::venue::HeldStanding;
 /// The recipes whose steps use an appliance, as the refusal to delete it names them (CPT-16.20):
 /// each once, in the order of their names, by its identifier and its name as it is written, and
 /// their names joined as French writes a list (`« Flan vanille » et « Tartelette »`), which a page
-/// says.
+/// says, and what the sheet of the refusal says of them (CPT-16.22): `Les étapes de ces 5 recettes
+/// l'utilisent. Retire-le de leurs étapes d'abord.`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipesUsingTheAppliance {
     pub recipes: Vec<Named>,
     pub recipes_shown: String,
+    pub said: String,
 }
 
 impl RecipesUsingTheAppliance {
@@ -27,9 +29,20 @@ impl RecipesUsingTheAppliance {
     /// identifiers and their names.
     pub fn of(recipes: Vec<Named>) -> Self {
         let names: Vec<&str> = recipes.iter().map(|recipe| recipe.name.as_str()).collect();
+        let said = if recipes.len() == 1 {
+            "Les étapes de cette recette l'utilisent. Retire-le de ses étapes d'abord.".to_string()
+        } else {
+            let counted = comptoir_kernel::shown_count(
+                u64::try_from(recipes.len()).unwrap_or(u64::MAX),
+                "recette",
+                "recettes",
+            );
+            format!("Les étapes de ces {counted} l'utilisent. Retire-le de leurs étapes d'abord.")
+        };
         Self {
             recipes_shown: comptoir_kernel::listed_in_french(&names),
             recipes,
+            said,
         }
     }
 }
@@ -193,4 +206,31 @@ pub struct AppliancesOnTheirPage {
     pub appliances: Vec<ApplianceOnItsPage>,
     pub kwh_price: Option<KwhPriceOnTheAppliances>,
     pub example_step: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Named, RecipesUsingTheAppliance};
+
+    fn recipe(name: &str) -> Named {
+        Named {
+            id: name.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    /// CPT-16.22: the sheet of a refusal says the recipe whose steps use an appliance in the
+    /// singular, and counts them from two.
+    #[test]
+    fn said_of_one_recipe_and_of_two() {
+        assert_eq!(
+            RecipesUsingTheAppliance::of(vec![recipe("Flan exemple")]).said,
+            "Les étapes de cette recette l'utilisent. Retire-le de ses étapes d'abord."
+        );
+        assert_eq!(
+            RecipesUsingTheAppliance::of(vec![recipe("Flan exemple"), recipe("Tarte exemple")])
+                .said,
+            "Les étapes de ces 2 recettes l'utilisent. Retire-le de leurs étapes d'abord."
+        );
+    }
 }

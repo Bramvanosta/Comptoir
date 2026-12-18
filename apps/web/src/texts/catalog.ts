@@ -61,6 +61,8 @@ export const catalog = {
     notBack: "La suppression n'a pas été annulée. {{why}}",
     unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
     failed: "Ce n'est pas de ton fait.",
+    // The sheet of a deletion refused closes with it.
+    ok: "OK",
   },
   listing: {
     retry: "Réessayer",
@@ -624,6 +626,15 @@ export const catalog = {
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
       channel: "Canal",
       newChannel: "Nouveau canal",
+      // The menu "…" of the channel shown (CPT-16.22), its deletion behind its banner, and the
+      // sheet of a deletion the core refused, under its sentence.
+      actions: "Autres actions, le canal {{name}}",
+      actionsWithoutChannel: "Autres actions",
+      rename: "Renommer le canal…",
+      delete: "Supprimer le canal…",
+      deleted: "Canal {{name}} supprimé",
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      notDeleted: "Le canal {{name}} n'a pas été supprimé. {{why}}",
       // The sheet of a new channel.
       creation: {
         name: "Nom",
@@ -815,7 +826,13 @@ export const catalog = {
       // The bar of a row, said with the core's figure: `Utilisation 60 %`.
       utilisationBar: "Utilisation {{utilisation}}",
       actions: "Actions de {{name}}",
-      edit: "Modifier…",
+      edit: "Modifier l'appareil…",
+      // Its deletion behind its banner (CPT-16.22), and the sheet of a deletion the core refused,
+      // under its sentence.
+      delete: "Supprimer l'appareil…",
+      deleted: "Appareil {{name}} supprimé",
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      notDeleted: "L'appareil {{name}} n'a pas été supprimé. {{why}}",
       // The form of a new appliance, the last row of the list, and of an appliance changed.
       name: "Nom",
       power: "Puissance",
@@ -1234,7 +1251,6 @@ export const catalog = {
       recipesUseIt_one: "Cette recette l'utilise.",
       recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
       offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
-      ok: "OK",
       // The tag of the variants of an article, in its head: `3 variantes`.
       variantsTag_one: "{{count}} variante",
       variantsTag_other: "{{count}} variantes",

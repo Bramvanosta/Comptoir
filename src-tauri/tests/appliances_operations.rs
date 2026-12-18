@@ -599,6 +599,13 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
              citron meringu\u{E9}e\u{202F}\u{BB}"
         )
     );
+    // CPT-16.22: what the sheet of the refusal says of them.
+    assert_eq!(
+        refused["data"]["said"],
+        json!(
+            "Les \u{E9}tapes de ces 5 recettes l'utilisent. Retire-le de leurs \u{E9}tapes d'abord."
+        )
+    );
     assert_eq!(on.entries().await, entries);
     assert_eq!(names_listed(&on).await, names);
 

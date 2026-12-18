@@ -250,7 +250,7 @@ test("CPT-11.6 AC3: the oven's utilisation changed to 50 % from Modifier… is k
   await openScreen(page, { screen: Screen.ProfitabilityAppliances, state: "edited" });
 
   await rowOf(page, OVEN.name).getByRole("button", { name: "Actions de Four ventilé" }).click();
-  await page.getByRole("menuitem", { name: "Modifier…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'appareil…" }).click();
   const editing = appliancesOf(page).getByRole("form", { name: "Modification de Four ventilé" });
   await expect(editing.getByRole("textbox", { name: "Nom" })).toBeFocused();
   await expect(editing.getByRole("textbox", { name: "Nom" })).toHaveValue(OVEN.name);

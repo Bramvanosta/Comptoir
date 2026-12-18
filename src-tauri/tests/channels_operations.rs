@@ -341,6 +341,11 @@ async fn cpt_16_20_ac2_evenement_is_deleted_and_commande_refused_as_channel_sell
              \u{AB}\u{202F}Tartelette citron meringu\u{E9}e\u{202F}\u{BB}"
         )
     );
+    // CPT-16.22: what the sheet of the refusal says of them.
+    assert_eq!(
+        refused["data"]["said"],
+        json!("Ces 5 produits y sont vendus. Retire-les du canal d'abord.")
+    );
     assert_eq!(on.entries().await, entries);
     assert_eq!(
         as_json(list_channels_inner(&ports).await).expect("the channels"),

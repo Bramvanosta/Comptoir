@@ -29,8 +29,11 @@ const IS_PRESSED: Readonly<Record<BannerKeys, (event: KeyboardEvent) => boolean>
     event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyZ",
 };
 
-/** Whether the focus is in a field, whose own keys a banner leaves to it: ⇧⌘Z redoes the typing. */
-function isInAField(target: EventTarget | null): boolean {
+/**
+ * Whether the focus is in a field, whose own keys a banner leaves to it: ⇧⌘Z redoes the typing,
+ * ⌘⌫ deletes the line typed.
+ */
+export function isInAField(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable || target.closest("input, textarea, select") !== null)

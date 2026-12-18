@@ -1179,3 +1179,54 @@ The mockup and the screenshot are those of epic 15, under `../15-supplier-report
 - Followed: As G-16.4-4 and G-16.4-5 follow.
 - Mockup: ../16-activity/assets/16.13/mockup-activity-undo-ask-light-1280.png
 - Built: ../16-activity/evidence/16.13/activity-undo-ask-light-1280.png
+
+## CPT-16.22, deleting a channel or an appliance
+
+### G-16.22-1
+- Ticket: CPT-16.22
+- Gap: The banner "Canal Événement supprimé" has no bin before its message, no ⌘Z beside "Annuler", a close button at its end, and is about 560 points wide; `Canal-supprime` draws the bin and ⌘Z, without a close button, in a banner about 340 points wide.
+- Followed: The banner of every deletion of the application, unchanged (CPT-16.13 kept them as they were, G-16.13-4 for its width): ⌘Z stays the undo of the field being typed in, and the close button lets the person keep the deletion without waiting.
+- Mockup: ../16-activity/assets/16.22/mockup-channel-deleted-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-deleted-light-1280.png
+
+### G-16.22-2
+- Ticket: CPT-16.22
+- Gap: Once Événement is deleted, Marché shows its settings and its five products under them; `Canal-supprime` draws its settings alone.
+- Followed: Canaux shows the channel chosen whole, its products with its settings, as `Canaux` draws Marché; the mockup crops what the banner is about.
+- Mockup: ../16-activity/assets/16.22/mockup-channel-deleted-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-deleted-light-1280.png
+
+### G-16.22-3
+- Ticket: CPT-16.22
+- Gap: The cases are the tests': Événement aims at 40 % and its "Forfait par pièce" shows its placeholder "0,00 €"; the refusal is Commande's, whose products the core names in the order of their names (Entremets framboise pistache first), above the products of the fixture; the sidebar counts 3 channels once one is deleted. The mockups draw Événement at 30 % with an empty flat amount, the refusal of Marché with the tart first, and 4 channels in the sidebar under a toolbar of 3.
+- Followed: The ticket: Commande sells in the example data and Événement does not; the screen shows the names in the core's order, and counts as the core does (the ticket says the sidebar follows the core).
+- Mockup: ../16-activity/assets/16.22/mockup-channel-deletion-refused-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-deletion-refused-light-1280.png
+
+### G-16.22-4
+- Ticket: CPT-16.22
+- Gap: Événement, which sells nothing, shows the search row "Vendre une recette ou un article revendu sur ce canal" under "Produits vendus sur ce canal"; `Canal-menu-supprimer` draws the empty state "Rien n'est vendu ici".
+- Followed: Canaux as CPT-13.x built it, out of the ticket: the row that sells is the way to sell the first product.
+- Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png
+
+### G-16.22-5
+- Ticket: CPT-16.22
+- Gap: Appareils shows the name without an appliance above the list, the inspector of the price of the kWh, every appliance with the flame badge and the figures of the example ("Sert dans 1 recette"), and the row whose menu is open is not tinted; `Appareil-menu-supprimer` draws the list alone, an icon per appliance, other figures and the row tinted. The menus are a little narrower than the mockups'.
+- Followed: Appareils as CPT-11.6 built it, out of the ticket (an appliance has no icon of its own); the menus are the `Menu` of every screen, as wide as their entries.
+- Mockup: ../16-activity/assets/16.22/mockup-appliance-menu-delete-light-1280.png
+- Built: ../16-activity/evidence/16.22/appliance-menu-delete-light-1280.png
+
+### G-16.22-6
+- Ticket: CPT-16.22
+- Gap: The sidebar shows no pill "3" on Activité and no card of the connected assistant at its foot.
+- Followed: As G-16.4-5 follows: the stage has no request waiting, and the card is not built (P-13).
+- Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png
+
+### G-16.22-7
+- Ticket: CPT-16.22
+- Gap: The menu "…" of the channel is about 220 points wide; `Canal-menu-supprimer` draws it about 264 points wide.
+- Followed: The `Menu` of every screen, as wide as its entries and their keys, as G-16.22-5 follows for the menu of an appliance.
+- Mockup: ../16-activity/assets/16.22/mockup-channel-menu-delete-light-1280.png
+- Built: ../16-activity/evidence/16.22/channel-menu-delete-light-1280.png

@@ -61,7 +61,8 @@
 }
 
 .channel-selling-refusal,
-.channel-products-failure {
+.channel-products-failure,
+.channel-deletion-failure {
   margin: 0;
   color: var(--bad);
   font-size: var(--caption-size);
