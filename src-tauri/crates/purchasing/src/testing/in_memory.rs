@@ -14,13 +14,14 @@ use crate::{
     Article, ArticleAddition, ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading,
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
-    EveryPurchasePrice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
+    EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceListing, InvoiceRepository,
+    ListedInvoice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
     OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, OfferToMove,
     PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
     PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
     RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
-    SupplierRepository, SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
-    in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
+    SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
+    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -45,6 +46,8 @@ pub struct InMemoryPurchasing {
     write_nothing_of_purchase_prices: bool,
     /// The journal of the unit, read inside a unit by the undo of a deletion and of a write.
     journal: InMemoryJournal,
+    /// The invoices, each with its file, in the order they were kept.
+    invoices: Vec<(Invoice, InvoiceFile)>,
 }
 
 impl InMemoryPurchasing {
@@ -75,6 +78,12 @@ impl InMemoryPurchasing {
     /// These stores with the purchase price kept: its offer is among them.
     pub fn holding_purchase_price(mut self, price: PurchasePrice) -> Self {
         self.purchase_prices.push(price);
+        self
+    }
+
+    /// These stores with the invoice kept with its file, as if it had been added and read.
+    pub fn holding_invoice(mut self, invoice: Invoice, file: InvoiceFile) -> Self {
+        self.invoices.push((invoice, file));
         self
     }
 
@@ -563,6 +572,125 @@ impl PurchasePriceRepository for InMemoryPurchasing {
 
     fn purchase_price_fault(&self, fault: PurchasePriceFault) -> InMemoryFailure {
         failure_of(fault)
+    }
+}
+
+impl InvoiceRepository for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_invoice_for_change(
+        &mut self,
+        id: InvoiceId,
+    ) -> Result<Option<Invoice>, InMemoryFailure> {
+        let invoices = self.invoices.iter();
+        Ok(invoices.map(|(i, _)| i).find(|i| i.id() == id).cloned())
+    }
+
+    async fn add_invoice(
+        &mut self,
+        invoice: &Invoice,
+        file: &InvoiceFile,
+    ) -> Result<(), InMemoryFailure> {
+        if self.invoices.iter().any(|(i, _)| i.id() == invoice.id()) {
+            let id = invoice.id();
+            return Err(InMemoryFailure(format!(
+                "an invoice has the identifier {id} already"
+            )));
+        }
+        self.invoices.push((invoice.clone(), file.clone()));
+        Ok(())
+    }
+
+    async fn replace_invoice(&mut self, invoice: &Invoice) -> Result<bool, InMemoryFailure> {
+        let kept = self
+            .invoices
+            .iter_mut()
+            .find(|(i, _)| i.id() == invoice.id());
+        let Some((kept, _)) = kept else {
+            return Ok(false);
+        };
+        *kept = invoice.clone();
+        Ok(true)
+    }
+
+    async fn remove_invoice(&mut self, id: InvoiceId) -> Result<bool, InMemoryFailure> {
+        let before = self.invoices.len();
+        self.invoices.retain(|(invoice, _)| invoice.id() != id);
+        Ok(self.invoices.len() != before)
+    }
+}
+
+/// The invoices as the units committed them, read outside any unit, each listed with the name of
+/// its supplier.
+impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn find_invoice(&self, id: InvoiceId) -> Result<Option<Invoice>, InMemoryFailure> {
+        let invoices = self.stores().invoices.into_iter();
+        Ok(invoices.map(|(i, _)| i).find(|i| i.id() == id))
+    }
+
+    async fn find_invoice_file(
+        &self,
+        id: InvoiceId,
+    ) -> Result<Option<InvoiceFile>, InMemoryFailure> {
+        let mut invoices = self.stores().invoices.into_iter();
+        Ok(invoices.find(|(i, _)| i.id() == id).map(|(_, file)| file))
+    }
+
+    async fn list_invoices(&self) -> Result<Vec<ListedInvoice>, InMemoryFailure> {
+        let stores = self.stores();
+        let supplier_of = |id: SupplierId| {
+            let supplier = stores.suppliers.iter().find(|s| s.id() == id);
+            supplier.map(|s| (id, s.name().clone()))
+        };
+        Ok(stores
+            .invoices
+            .iter()
+            .map(|(invoice, _)| ListedInvoice {
+                id: invoice.id(),
+                state: *invoice.state(),
+                supplier: invoice.supplier_id().and_then(supplier_of),
+                supplier_proposed: invoice.supplier_proposed().map(str::to_string),
+                supplier_written: invoice.supplier_written().map(str::to_string),
+                number: invoice.number().map(str::to_string),
+                date: invoice.date().copied(),
+                line_count: invoice.lines().len(),
+                amount_excluding_vat: invoice.amount_excluding_vat().cloned(),
+            })
+            .collect())
+    }
+}
+
+/// Whether the venue is subject to VAT, as a test tells: it is by default, as the venue of the
+/// example data is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InMemoryVenueVat {
+    pub subject_to_vat: bool,
+}
+
+impl Default for InMemoryVenueVat {
+    fn default() -> Self {
+        Self {
+            subject_to_vat: true,
+        }
+    }
+}
+
+impl InMemoryVenueVat {
+    /// A venue not subject to VAT, which cannot recover it.
+    pub fn not_subject_to_vat() -> Self {
+        Self {
+            subject_to_vat: false,
+        }
+    }
+}
+
+impl VenueVat for InMemoryVenueVat {
+    type Error = InMemoryFailure;
+
+    async fn venue_is_subject_to_vat(&self) -> Result<bool, InMemoryFailure> {
+        Ok(self.subject_to_vat)
     }
 }
 

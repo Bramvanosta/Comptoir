@@ -1,0 +1,391 @@
+//! The contract of the invoices: their repository, written inside a unit outside the change
+//! journal, and their listing outside any unit (`InvoiceRepository`, `InvoiceListing`). An adapter
+//! gives a harness of its own, since the invoices are a port of the stores that the suite of the
+//! other objects of Purchasing does not ask of it. A reading by AI an invoice names is kept first
+//! as the assistant keeps it, which an adapter of a database reads its cost from.
+
+use comptoir_journal::testing::IdsInOrder;
+use comptoir_journal::{ChangeRecorder, Entries, Outcome, RecordedEntry, WriteFailure, WriteUnit};
+use comptoir_kernel::{Amount, Ratio};
+
+use super::{InMemory, an_actor, an_example_write, example_id, read, recorder};
+use crate::testing::{a_supplier, an_invoice, an_invoice_file, an_invoice_line};
+use crate::{
+    Invoice, InvoiceFile, InvoiceId, InvoiceListing, InvoiceRepository, InvoiceState,
+    ListedInvoice, ReadingByAi, SupplierRepository,
+};
+
+/// What the contract of the invoices needs of an adapter.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait InvoicesHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: InvoiceRepository<Error = Self::Error> + SupplierRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + InvoiceListing<Error = Self::Error>;
+
+    /// Empty stores, and the unit that writes into them, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// Keeps the reading by AI as the assistant keeps it, before an invoice names it.
+    async fn keep_reading_by_ai(&self, reading: &ReadingByAi);
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+impl InvoicesHarness for InMemory {
+    type Error = <Self as super::PurchasingHarness>::Error;
+    type Stores = <Self as super::PurchasingHarness>::Stores;
+    type Unit = <Self as super::PurchasingHarness>::Unit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        <Self as super::PurchasingHarness>::new(recorder).await
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        <Self as super::PurchasingHarness>::unit(self)
+    }
+
+    fn a_failure(&self) -> Self::Error {
+        <Self as super::PurchasingHarness>::a_failure(self)
+    }
+
+    /// In memory, an invoice holds the cost of its readings itself.
+    async fn keep_reading_by_ai(&self, _: &ReadingByAi) {}
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        <Self as super::PurchasingHarness>::recorded(self).await
+    }
+}
+
+async fn harness<H: InvoicesHarness>() -> H {
+    H::new(recorder(IdsInOrder::default())).await
+}
+
+/// Runs a work of the stores in a unit that keeps it outside the change journal, as the use cases
+/// of an invoice not recorded do, and gives what the work gave, or the failure of the unit.
+async fn tried_outside_the_journal<H, R>(
+    harness: &H,
+    work: impl AsyncFnOnce(&mut H::Stores) -> Result<R, H::Error>,
+) -> Result<R, WriteFailure<H::Error>>
+where
+    H: InvoicesHarness,
+{
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            let value = work(stores).await?;
+            entries.keep_outside_the_journal();
+            Ok(Outcome::Commit(value))
+        },
+    );
+    unit.await
+}
+
+/// As `tried_outside_the_journal`, and panics when the unit fails, as the case cannot go on.
+async fn outside_the_journal<H, R>(
+    harness: &H,
+    work: impl AsyncFnOnce(&mut H::Stores) -> Result<R, H::Error>,
+) -> R
+where
+    H: InvoicesHarness,
+{
+    let unit = tried_outside_the_journal(harness, work).await;
+    unit.unwrap_or_else(|e| panic!("the unit: {e}"))
+}
+
+async fn add<H: InvoicesHarness>(harness: &H, invoice: &Invoice, file: &InvoiceFile) {
+    outside_the_journal(harness, async |stores: &mut H::Stores| {
+        stores.add_invoice(invoice, file).await
+    })
+    .await;
+}
+
+async fn find<H: InvoicesHarness>(harness: &H, id: InvoiceId) -> Option<Invoice> {
+    read(harness.unit().find_invoice(id).await, "the invoice")
+}
+
+async fn file_of<H: InvoicesHarness>(harness: &H, id: InvoiceId) -> Option<InvoiceFile> {
+    read(harness.unit().find_invoice_file(id).await, "its file")
+}
+
+async fn listed<H: InvoicesHarness>(harness: &H) -> Vec<ListedInvoice> {
+    let mut listed = read(harness.unit().list_invoices().await, "the invoices");
+    listed.sort_by_key(|invoice| invoice.id.to_string());
+    listed
+}
+
+fn invoice_id(last: u128) -> InvoiceId {
+    example_id(last).into()
+}
+
+/// An example file of bytes of every value, so that one byte changed or dropped shows.
+fn a_file_of_every_byte() -> InvoiceFile {
+    let mut bytes = b"%PDF-1.4\n".to_vec();
+    bytes.extend((0..=u8::MAX).cycle().take(4096));
+    InvoiceFile::of("Facture exemple n°1.pdf", bytes)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+// The repository and the listing of the invoices.
+
+/// CPT-29.1 AC1: an invoice added to read is found as it was kept, and its file byte for byte with
+/// its name and its kind; the list shows it to read.
+pub async fn keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let file = a_file_of_every_byte();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+
+    add(&harness, &invoice, &file).await;
+
+    assert_eq!(find(&harness, invoice.id()).await, Some(invoice.clone()));
+    let kept = file_of(&harness, invoice.id()).await;
+    assert_eq!(kept.as_ref().map(InvoiceFile::bytes), Some(file.bytes()));
+    assert_eq!(kept, Some(file));
+    let listed = listed(&harness).await;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, invoice.id());
+    assert_eq!(listed[0].state, InvoiceState::ToRead { failure: None });
+    assert_eq!(listed[0].line_count, 0);
+}
+
+/// CPT-29.1 AC3: an invoice is listed with the name of its supplier, its number, its date, its
+/// count of lines and its amount excluding VAT.
+pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_amount<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await.unwrap_or_else(|e| panic!("the supplier: {e}"));
+    let second_line = an_invoice_line().with_id(example_id(0xb02).into());
+    let invoice = an_invoice()
+        .with_id(invoice_id(0xa01))
+        .from_supplier(supplier.id())
+        .numbered("EX-2041")
+        .dated("2026-11-28")
+        .totalling(
+            Amount::of_cents(12_610),
+            Amount::of_cents(694),
+            Amount::of_cents(13_304),
+        )
+        .with_line(an_invoice_line().build())
+        .with_line(second_line.build())
+        .build();
+
+    add(&harness, &invoice, &an_invoice_file()).await;
+
+    let listed = listed(&harness).await;
+    assert_eq!(listed.len(), 1);
+    let listed = &listed[0];
+    let supplier_named = listed
+        .supplier
+        .as_ref()
+        .map(|(id, name)| (*id, name.value()));
+    assert_eq!(supplier_named, Some((supplier.id(), "Grossiste exemple")));
+    assert_eq!(listed.supplier_name(), Some("Grossiste exemple"));
+    assert_eq!(listed.number.as_deref(), Some("EX-2041"));
+    assert_eq!(listed.date, invoice.date().copied());
+    assert_eq!(listed.line_count, 2);
+    assert_eq!(listed.amount_excluding_vat, Some(Amount::of_cents(12_610)));
+    assert_eq!(listed.state, InvoiceState::ToReview);
+}
+
+/// CPT-29.1 AC2: an invoice replaced keeps what was read of it, its lines and its readings by AI
+/// with their cost, its file unchanged.
+pub async fn replaces_an_invoice_with_its_lines_and_its_readings_by_ai_its_file_unchanged<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let file = a_file_of_every_byte();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    add(&harness, &invoice, &file).await;
+    let failed = ReadingByAi {
+        id: example_id(0x501),
+        cost: 18_250,
+    };
+    let answered = ReadingByAi {
+        id: example_id(0x502),
+        cost: 21_400,
+    };
+    harness.keep_reading_by_ai(&failed).await;
+    harness.keep_reading_by_ai(&answered).await;
+    let without_a_rate = an_invoice_line()
+        .with_id(example_id(0xb02).into())
+        .labelled("PARTICIPATION LIVRAISON")
+        .at_the_rate(None);
+    let read = an_invoice()
+        .with_id(invoice.id())
+        .of_the_file(file.name())
+        .with_reading(failed)
+        .with_reading(answered)
+        .with_line(an_invoice_line().at(Some(Amount::of_cents(950))).build())
+        .with_line(without_a_rate.build())
+        .build();
+
+    let replaced = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.replace_invoice(&read).await
+    })
+    .await;
+
+    assert!(replaced, "it says it replaced the invoice");
+    let found = find(&harness, invoice.id()).await;
+    assert_eq!(found, Some(read.clone()));
+    assert_eq!(found.map(|found| found.cost()), Some(39_650));
+    assert_eq!(read.lines()[0].vat_rate(), Some(&Ratio::of(55, 10)));
+    assert_eq!(file_of(&harness, invoice.id()).await, Some(file));
+}
+
+/// CPT-29.1 AC4: an invoice removed is gone with its file, and a second removal says it removed
+/// none.
+pub async fn removes_an_invoice_with_its_file_and_says_it_removed_none_the_second_time<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let file = a_file_of_every_byte();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let other = Invoice::to_read(invoice_id(0xa02), &an_invoice_file());
+    add(&harness, &invoice, &file).await;
+    add(&harness, &other, &an_invoice_file()).await;
+    let id = invoice.id();
+
+    let first = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.remove_invoice(id).await
+    })
+    .await;
+    let second = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.remove_invoice(id).await
+    })
+    .await;
+
+    assert_eq!((first, second), (true, false));
+    assert_eq!(find(&harness, invoice.id()).await, None);
+    assert_eq!(file_of(&harness, invoice.id()).await, None);
+    assert_eq!(find(&harness, other.id()).await, Some(other.clone()));
+    let ids: Vec<InvoiceId> = listed(&harness).await.iter().map(|i| i.id).collect();
+    assert_eq!(ids, [other.id()]);
+}
+
+/// No invoice and no file is found for an identifier no invoice has, and a replacement of one says
+/// it replaced none and keeps nothing.
+pub async fn finds_no_invoice_for_an_identifier_no_invoice_has_and_replaces_none<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let unknown = an_invoice().with_id(invoice_id(0xa09)).build();
+
+    let replaced = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        let read = stores.find_invoice_for_change(unknown.id()).await?;
+        let replaced = stores.replace_invoice(&unknown).await?;
+        Ok((read, replaced))
+    })
+    .await;
+
+    assert_eq!(replaced, (None, false));
+    assert_eq!(find(&harness, unknown.id()).await, None);
+    assert_eq!(file_of(&harness, unknown.id()).await, None);
+    assert!(listed(&harness).await.is_empty(), "no invoice is listed");
+}
+
+/// CPT-29.1 AC1: an invoice is kept outside the change journal: no entry is recorded.
+pub async fn keeps_an_invoice_outside_the_change_journal<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+
+    add(&harness, &invoice, &file).await;
+    outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores
+            .replace_invoice(&invoice.with_reading(ReadingByAi {
+                id: example_id(0x501),
+                cost: 0,
+            }))
+            .await
+    })
+    .await;
+
+    assert!(
+        harness.recorded().await.is_empty(),
+        "no entry is recorded: {:?}",
+        harness.recorded().await
+    );
+    assert!(find(&harness, invoice.id()).await.is_some());
+}
+
+/// The unit of an invoice added under an identifier an invoice has fails, and the first is kept
+/// with its file.
+pub async fn fails_the_unit_of_an_invoice_added_under_an_identifier_an_invoice_has_and_keeps_the_first<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let file = a_file_of_every_byte();
+    let first = Invoice::to_read(invoice_id(0xa01), &file);
+    add(&harness, &first, &file).await;
+    let second = an_invoice().with_id(first.id()).build();
+
+    let unit = tried_outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.add_invoice(&second, &an_invoice_file()).await
+    })
+    .await;
+
+    assert!(
+        matches!(unit, Err(WriteFailure::Failed(_))),
+        "the unit fails: {unit:?}"
+    );
+    assert_eq!(find(&harness, first.id()).await, Some(first.clone()));
+    assert_eq!(file_of(&harness, first.id()).await, Some(file));
+}
+
+/// A unit that fails after an invoice was added keeps neither the invoice nor its file.
+pub async fn keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_them<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let failure = harness.a_failure();
+
+    let unit = tried_outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.add_invoice(&invoice, &file).await?;
+        Err::<(), _>(failure)
+    })
+    .await;
+
+    assert!(
+        matches!(unit, Err(WriteFailure::Failed(_))),
+        "the unit fails: {unit:?}"
+    );
+    assert_eq!(find(&harness, invoice.id()).await, None);
+    assert_eq!(file_of(&harness, invoice.id()).await, None);
+}
+
+/// The tests of the contract of the invoices for a harness, in one of the two forms of
+/// `__purchasing_contract_tests`.
+#[macro_export]
+macro_rules! invoices_contract {
+    ($($form:tt)*) => {
+        $crate::__purchasing_contract_tests!(invoices; [$($form)*];
+            keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it,
+            lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_amount,
+            replaces_an_invoice_with_its_lines_and_its_readings_by_ai_its_file_unchanged,
+            removes_an_invoice_with_its_file_and_says_it_removed_none_the_second_time,
+            finds_no_invoice_for_an_identifier_no_invoice_has_and_replaces_none,
+            keeps_an_invoice_outside_the_change_journal,
+            fails_the_unit_of_an_invoice_added_under_an_identifier_an_invoice_has_and_keeps_the_first,
+            keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_them,
+        );
+    };
+}

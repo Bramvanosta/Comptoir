@@ -2,8 +2,15 @@
 //! EX-2041 to read, as the core keeps them and as a reading answers them. Every label, number and
 //! figure is an example of a fictional pastry shop.
 
-use comptoir_example_data::{ExampleInvoiceAsRead, ExampleLineAsRead, example_data, invoice_files};
-use comptoir_purchasing::{InvoiceAsRead, InvoiceLineAsRead};
+use comptoir_example_data::{
+    ExampleInvoice, ExampleInvoiceAsRead, ExampleLineAsRead, example_data, invoice_files,
+};
+use comptoir_journal::WriteId;
+use comptoir_kernel::{Amount, Ratio};
+use comptoir_purchasing::testing::{InMemoryPurchasing, an_invoice};
+use comptoir_purchasing::{
+    Invoice, InvoiceAsRead, InvoiceFile, InvoiceLineAsRead, InvoiceLineDescription,
+};
 
 /// The bytes of the file of the set of this name, `EX-2041.pdf`.
 pub fn bytes_of(name: &str) -> Vec<u8> {
@@ -47,4 +54,52 @@ pub fn the_answer_for_ex_2041() -> InvoiceAsRead {
 pub fn the_file_of_ex_2041() -> (String, Vec<u8>) {
     let name = example_data().invoice_to_read.file_name;
     (name.to_string(), bytes_of(name))
+}
+
+/// A recorded invoice of the set as the core keeps it, recorded by an example write, with its
+/// file.
+fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
+    let lines = invoice.lines.iter().map(|line| InvoiceLineDescription {
+        id: line.id.into(),
+        label: line.label.to_string(),
+        quantity: Some(Ratio::from(line.quantity)),
+        pack_name: line.pack_name.map(str::to_string),
+        unit_price: Some(line.unit_price.clone()),
+        amount: Some(line.amount.clone()),
+        vat_rate: Some(line.vat_rate.clone()),
+        article_proposed: None,
+    });
+    let vat = invoice
+        .vat
+        .iter()
+        .fold(Amount::zero(), |sum, at_rate| sum.plus(&at_rate.amount));
+    let built = an_invoice()
+        .with_id(invoice.id.into())
+        .of_the_file(invoice.file_name)
+        .from_supplier(invoice.supplier_id.into())
+        .numbered(invoice.number)
+        .dated(&invoice.date.to_string())
+        .totalling(
+            invoice.amount_excluding_vat.clone(),
+            vat,
+            invoice.amount_including_vat.clone(),
+        )
+        .recorded_by(WriteId::new(invoice.id));
+    let invoice_built = lines
+        .fold(built, |built, line| built.with_line(line))
+        .build();
+    let file = InvoiceFile::of(invoice.file_name, bytes_of(invoice.file_name))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    (invoice_built, file)
+}
+
+/// The stores given, holding the ten invoices of the set recorded, with their files.
+pub fn with_the_invoices_recorded(stores: InMemoryPurchasing) -> InMemoryPurchasing {
+    let invoices = example_data().invoices;
+    invoices
+        .iter()
+        .map(recorded)
+        .fold(stores, |stores, (invoice, file)| {
+            stores.holding_invoice(invoice, file)
+        })
 }
