@@ -11,6 +11,9 @@ const TART_ID = "60000000-0000-4000-8000-000000000005";
 
 const NAME_OF_THE_LONG_ONE = "Entremets exemple";
 
+/** The name the example data gives the venue. */
+const VENUE = "Pâtisserie exemple";
+
 // A step of several sentences, as a real one is: about nine fit on the first page and ten on a
 // next one, so fourteen run well past one page and well short of two.
 const LONG_STEP =
@@ -21,7 +24,8 @@ const sheetOf = (id: string) => `/recettes/${id}/fiche`;
 
 /**
  * The text of the one page the tart prints on, as CPT-07.7 laid it out and the branch of CPT-25.18
- * printed it, read back word for word: the sheet on Prune A (CPT-25.19) leaves it unchanged.
+ * printed it, read back word for word: the sheet on Prune A (CPT-25.19) leaves it unchanged. Its
+ * foot names the venue, which the example data names (CPT-12.6 AC4).
  */
 const PRINTED_TART = [
   "Tartelette citron meringuée Tartes et flans",
@@ -35,7 +39,7 @@ const PRINTED_TART = [
   "4 Laisser prendre au froid, à 4 °C, sans couvrir, pour que la surface croûte légèrement. Repos 2 h",
   "5 Pocher la meringue italienne en flammes serrées à la douille Saint-Honoré, en partant du bord. Colorer au chalumeau en gardant la flamme en mouvement. Travail 15 min",
   "6 Au moment de servir, zester le citron vert à la râpe fine au-dessus de chaque tartelette.",
-  "Comptoir Fiche du 30 nov. 2026",
+  `Comptoir ${VENUE}, fiche du 30 nov. 2026`,
 ].join(" ");
 
 /** Waits for the printed page laid out in its pages, once the fonts have loaded. */
@@ -88,7 +92,7 @@ test("CPT-07.7 AC4: the first printed page holds the title, the times, the quant
     "Four ventilé 25 min",
     "Repos 2 h",
     "au-dessus de chaque tartelette.",
-    "Comptoir Fiche du 30 nov. 2026",
+    `Comptoir ${VENUE}, fiche du 30 nov. 2026`,
   ]) {
     expect(first, said).toContain(said);
   }
@@ -146,9 +150,9 @@ test("CPT-07.7 AC5: a recipe too long for one page prints on two, the second sta
   const [first = "", second = ""] = pages;
   expect(first.startsWith(NAME_OF_THE_LONG_ONE)).toBe(true);
   expect(first).toContain("(étape 1)");
-  expect(first).toContain("Fiche du 30 nov. 2026");
+  expect(first).toContain(`${VENUE}, fiche du 30 nov. 2026`);
   expect(second.startsWith(NAME_OF_THE_LONG_ONE)).toBe(true);
-  expect(second).toContain("Fiche du 30 nov. 2026");
+  expect(second).toContain(`${VENUE}, fiche du 30 nov. 2026`);
   // Each step on one page alone, and the second page holding several: far from either edge.
   const stepsOn = (text: string) => text.match(/\(étape \d+\)/gu) ?? [];
   expect(stepsOn(first).length + stepsOn(second).length).toBe(STEPS_OF_THE_LONG_ONE);
@@ -164,24 +168,16 @@ test("CPT-07.7 AC5: a recipe too long for one page prints on two, the second sta
   expect(onTheWindow).toEqual(pages);
 });
 
-test("CPT-12.6 AC4: the venue named, its name sits at the foot of the printed page beside the date, and under Comptoir in the sidebar", async ({
+test("CPT-12.6 AC4: the venue named by the example data, its name sits at the foot of the printed page beside the date, and under Comptoir in the sidebar", async ({
   page,
   exampleStation,
 }) => {
-  const address = exampleStation.address();
-  await invoke(page, address, "change_venue", { change: { name: "Pâtisserie exemple" } });
   await page.goto(exampleStation.address(sheetOf(TART_ID)));
-  await expect(
-    page.getByRole("navigation", { name: "Navigation" }).getByText("Pâtisserie exemple"),
-  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigation" }).getByText(VENUE)).toBeVisible();
   await laidOut(page);
 
   const pages = await printedPages(page, { screen: "recipe-printed", state: "venue" });
 
-  expect(pages).toEqual([
-    PRINTED_TART.replace(
-      "Comptoir Fiche du 30 nov. 2026",
-      "Comptoir Pâtisserie exemple, fiche du 30 nov. 2026",
-    ),
-  ]);
+  expect(pages).toEqual([PRINTED_TART]);
+  expect(PRINTED_TART.endsWith(`Comptoir ${VENUE}, fiche du 30 nov. 2026`)).toBe(true);
 });

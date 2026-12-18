@@ -74,8 +74,10 @@ impl ExampleCategoryIcon {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExampleVenue {
+    /// Its name, which the loader gives the venue the core made.
     pub name: &'static str,
-    /// Its time zone, an IANA name, which says what day it is at the venue.
+    /// Its time zone, an IANA name, which says what day it is at the venue. The loader leaves the
+    /// venue in the zone the core made it in.
     pub time_zone: &'static str,
 }
 

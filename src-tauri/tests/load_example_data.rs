@@ -11,13 +11,13 @@ use std::sync::Arc;
 use comptoir_example_data::{
     ExampleComponent, ExampleData, ExampleProduct, example_data, purchase_price_id,
 };
-use comptoir_journal::{Actor, StationId};
+use comptoir_journal::{Actor, FieldChange, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
-    list_recipe_tiles_inner, read_full_cost_inner, read_margins_of_product_inner,
+    list_recipe_tiles_inner, read_full_cost_inner, read_margins_of_product_inner, read_venue_inner,
 };
-use comptoir_lib::contract::CountedParts;
+use comptoir_lib::contract::{CountedParts, ShownVenue};
 use comptoir_lib::example_data::{
     LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
 };
@@ -1038,6 +1038,107 @@ async fn ac3_a_database_freshly_opened_with_its_row_of_station_alone_loads() {
     let loaded = load_example_data(database.database(), station, &example_data()).await;
 
     assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+}
+
+/// The venue of `database` as the screens read it, at the set's today.
+async fn the_venue_read(database: &Database, station: StationId) -> ShownVenue {
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        database,
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+    );
+    read_venue_inner(&venue.ports().await)
+        .await
+        .expect("the venue")
+}
+
+/// Decision of 2026-12-18: the venue the core made at the opening is named as the set names it,
+/// through the change of the venue, journaled by the system `example-data`; its zone stays the one
+/// the core made it in.
+#[tokio::test]
+async fn the_venue_made_at_the_opening_is_named_as_the_set_names_it_by_example_data_its_zone_kept()
+{
+    let (database, station) = a_fresh_station().await;
+    // An example of a zone other than the set's, which the load leaves as it is.
+    let zone = comptoir_kernel::TimeZone::parse("Pacific/Kiritimati").expect("an example zone");
+    let made = venue_made_when_none(
+        database.database(),
+        station,
+        MADE_AT_THE_OPENING,
+        VenueMakingPorts {
+            clock: Arc::new(SystemClock),
+            ids: Arc::new(UuidV7Generator),
+            time_zone: &zone,
+        },
+    )
+    .await
+    .expect("the venue made");
+    let comptoir_profitability::VenueMaking::Made(made) = made else {
+        panic!("a venue was there already");
+    };
+    let set = example_data();
+
+    let loaded = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    let venue = the_venue_read(database.database(), station).await;
+    assert_eq!(venue.name.as_deref(), Some("Pâtisserie exemple"));
+    assert_eq!(venue.name.as_deref(), Some(set.venue.name));
+    assert_eq!(venue.time_zone, "Pacific/Kiritimati");
+    let named: Vec<_> = database
+        .recorded()
+        .await
+        .into_iter()
+        .map(|recorded| recorded.entry)
+        .filter(|entry| {
+            entry.object_kind() == "venue" && entry.object_id() == made.id().to_string()
+        })
+        .filter(|entry| {
+            entry.actor()
+                == &Actor::System {
+                    name: LOADER.to_string(),
+                }
+        })
+        .collect();
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert_eq!(
+        named[0].fields(),
+        [FieldChange::changed(
+            "name",
+            serde_json::Value::Null,
+            serde_json::json!("Pâtisserie exemple")
+        )]
+    );
+    let again = load_example_data(database.database(), station, &set).await;
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+}
+
+/// The loader opens the database of a folder as the application opens it: the core makes its venue,
+/// which the set then names.
+#[tokio::test]
+async fn a_folder_loaded_holds_the_venue_named_as_the_set_names_it() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let folder = temporary.path().join("data");
+
+    let loaded = load_example_data_into(&folder, Path::new("/nowhere"), &example_data()).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    let database = Database::open(&folder).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let venue = the_venue_read(&database, station).await;
+    database.close().await;
+    assert_eq!(venue.name.as_deref(), Some("Pâtisserie exemple"));
 }
 
 #[tokio::test]

@@ -1,20 +1,20 @@
 //! The loading of the example data (feature `example-data`, binary `load-example-data`): the set of
 //! `comptoir-example-data` written into the database of a data folder through the use cases of
-//! Purchasing, Recipes and Profitability, as a person would enter it: the settings of the venue and
-//! its appliances first, so that the steps naming an appliance are linked to it as they are added,
-//! then the articles and the recipes, then the channels and what they sell. Each object is under
-//! the set's identifier,
-//! every entry of the change journal naming the system `example-data`. The set's today is the day of
-//! the load: the clock starts at noon of that day at the station and today at the station answers
-//! it, so the price that waits, dated the day after, is accepted whatever the day the load runs.
+//! Purchasing, Recipes and Profitability, as a person would enter it: the name of the venue the
+//! core made, the settings of the venue and its appliances first, so that the steps naming an
+//! appliance are linked to it as they are added, then the articles and the recipes, then the
+//! channels and what they sell. Each object is under the set's identifier, every entry of the
+//! change journal naming the system `example-data`. The set's today is the day of the load: the
+//! clock starts at noon of that day at the station and today at the station answers it, so the
+//! price that waits, dated the day after, is accepted whatever the day the load runs.
 //!
 //! It loads into a database that holds no data, the row of `station` being none; on a database
 //! that holds the set already, every object of the set and no other, it writes nothing; it refuses
 //! any other, saying why, before writing anything. What the database of a folder holds is read
-//! before the database is opened for writing, which migrates it: a database it refuses, at any
-//! schema, is left as it was, and the application's own folder of data is refused whatever it
-//! holds. Each object is written in a unit of its own: a load stopped half way leaves part of the
-//! set, which a later load refuses as other data.
+//! before the database is opened for writing as the application opens it, which migrates it and
+//! makes its venue: a database it refuses, at any schema, is left as it was, and the application's
+//! own folder of data is refused whatever it holds. Each object is written in a unit of its own: a
+//! load stopped half way leaves part of the set, which a later load refuses as other data.
 //!
 //! The decision and the writes are not one transaction: run it on a folder no application, MCP
 //! server or other loader has open.
@@ -34,13 +34,15 @@ use comptoir_example_data::{
 use comptoir_journal::{Actor, StationId, WriteFailure};
 use comptoir_kernel::{IdGenerator, Refusal};
 use comptoir_profitability::{
-    AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChannelChange,
-    ChannelPorts, ChannelWithIdsPorts, ChargePeriod, CreateApplianceRequest, CreateChannelRequest,
-    CreateFixedChargeRequest, FixedChargeWithIdsPorts, PackagingToAdd, Product, SellProductPorts,
+    AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChangeVenueOutcome,
+    ChangeVenuePorts, ChangeVenueRequest, ChannelChange, ChannelPorts, ChannelWithIdsPorts,
+    ChargePeriod, CreateApplianceRequest, CreateChannelRequest, CreateFixedChargeRequest,
+    FixedChargeWithIdsPorts, PackagingToAdd, Product, SellProductPorts,
     SellProductWithItsPackagingRequest, SetKwhPriceRequest, SetProductionHoursRequest,
-    SetTargetHourlyRateRequest, TypedFixedChargeAmount, WorkSettingWithIdsPorts,
-    add_fixed_charge_amount, change_channel, create_appliance, create_channel, create_fixed_charge,
-    sell_product_with_its_packaging, set_kwh_price, set_production_hours, set_target_hourly_rate,
+    SetTargetHourlyRateRequest, TypedFixedChargeAmount, VenueChange, WorkSettingWithIdsPorts,
+    add_fixed_charge_amount, change_channel, change_the_venue, create_appliance, create_channel,
+    create_fixed_charge, sell_product_with_its_packaging, set_kwh_price, set_production_hours,
+    set_target_hourly_rate,
 };
 use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleType,
@@ -58,9 +60,10 @@ use comptoir_recipes::{
 use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
 use uuid::Uuid;
 
-use crate::adapters::{ShellTime, SystemClock, UuidV7Generator};
+use crate::adapters::{ShellTime, SystemClock, UuidV7Generator, system_time_zone};
 use crate::purchasing::{Purchasing, SqliteFailure};
 use crate::recipes::Recipes;
+use crate::startup::{OpenedData, opened_with_its_station};
 use crate::venue::VenueSettings;
 
 /// The name of the system that writes the example data, which every entry of its load names.
@@ -119,9 +122,10 @@ impl fmt::Display for LoadFailure {
 impl std::error::Error for LoadFailure {}
 
 /// Loads `set` into the database of `folder`, created when missing and opened as the application
-/// opens it, unless `folder` is `own`, the application's own folder of data in a release. What its
-/// database holds is read first, without migrating it: one that holds the set is left as it is, one
-/// that holds other data, or data at another schema, is refused and left as it was.
+/// opens it, its venue made by the core in the zone of the system on the set's today, unless
+/// `folder` is `own`, the application's own folder of data in a release. What its database holds
+/// is read first, without migrating it: one that holds the set is left as it is, one that holds
+/// other data, or data at another schema, is refused and left as it was.
 pub async fn load_example_data_into(
     folder: &Path,
     own: &Path,
@@ -146,17 +150,11 @@ pub async fn load_example_data_into(
     }
     std::fs::create_dir_all(folder)
         .map_err(|e| LoadFailure::Failed(format!("the folder could not be created: {e}")))?;
-    let database = Database::open(folder)
-        .await
-        .map_err(|e| LoadFailure::Failed(e.to_string()))?;
-    let loaded = async {
-        let station = database
-            .station(&UuidV7Generator)
+    let OpenedData { database, station } =
+        opened_with_its_station(folder, &system_time_zone(), Some(set.today))
             .await
-            .map_err(|e| LoadFailure::Failed(format!("the station: {e}")))?;
-        load_example_data(&database, station, set).await
-    }
-    .await;
+            .map_err(LoadFailure::Failed)?;
+    let loaded = load_example_data(&database, station, set).await;
     database.close().await;
     loaded
 }
@@ -174,7 +172,8 @@ fn is_the_same_folder(folder: &Path, own: &Path) -> bool {
 }
 
 /// Loads `set` into `database`, of `station`, unless it holds the set already; refuses a database
-/// holding other data before writing anything.
+/// holding other data before writing anything. The venue the core made is named as the set names
+/// it; a database without a venue keeps none.
 pub async fn load_example_data(
     database: &Database,
     station: StationId,
@@ -466,9 +465,10 @@ impl Loader {
         Ok(())
     }
 
-    /// The target hourly rates, the production hours, the fixed charges, the appliances and the
-    /// price of the kWh, each dated value from its day.
+    /// The name of the venue, then the target hourly rates, the production hours, the fixed
+    /// charges, the appliances and the price of the kWh, each dated value from its day.
     async fn load_the_settings_of_the_venue(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+        self.name_the_venue(set).await?;
         let ports = self.venue.ports().await;
         let with_ids = || WorkSettingWithIdsPorts {
             writes: ports.unit,
@@ -628,6 +628,33 @@ impl Loader {
     fn actor(&self) -> Actor {
         Actor::System {
             name: LOADER.to_string(),
+        }
+    }
+
+    /// Names the venue the core made as the set names it, through the change a person makes of it,
+    /// its zone left as the core made it (decision of 2026-12-18); a database without a venue keeps
+    /// none.
+    async fn name_the_venue(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+        let request = ChangeVenueRequest {
+            change: VenueChange {
+                name: Some(set.venue.name.to_string()),
+                time_zone: None,
+                subject_to_vat: None,
+            },
+            actor: self.actor(),
+        };
+        let ports = self.venue.ports().await;
+        let named = change_the_venue(ChangeVenuePorts { writes: ports.unit }, request).await;
+        match named {
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(refusal)) if refusal.outcome == ChangeVenueOutcome::NoVenue => Ok(()),
+            Ok(Err(refusal)) => Err(LoadFailure::Refused {
+                object: "the name of the venue".to_string(),
+                message: refusal.message,
+            }),
+            Err(failure) => Err(LoadFailure::Failed(format!(
+                "the name of the venue: {failure}"
+            ))),
         }
     }
 
