@@ -6,7 +6,7 @@ use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticl
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::{ChannelsNamed, ProductsSold};
 use super::deletions::{DeletionNotUndone, WriteNotUndone};
-use super::moves::{ChannelsOfAField, PackNotConverting};
+use super::moves::{ChannelsOfAField, PackNotConverting, QuantitiesNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
@@ -103,6 +103,12 @@ pub enum ErrorDto {
     ArticleOnAChannel {
         message: String,
         data: ChannelsOfAField,
+    },
+    /// Recipes hold the article merged in a quantity that does not convert to the unit of the
+    /// article kept, whose cost the merge would leave incomplete: they are named.
+    QuantityDoesNotConvert {
+        message: String,
+        data: QuantitiesNotConverting,
     },
     /// No variant has the identifier, or the article has no variant that has it.
     UnknownVariant { message: String },

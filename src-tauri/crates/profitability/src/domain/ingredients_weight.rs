@@ -21,6 +21,14 @@ pub(crate) fn converted_to(
         .find_map(|conversion| quantity.in_unit(unit, Some(conversion)).ok())
 }
 
+/// Whether the quantity counts in the unit, by the one rule a line of a cost converts its quantity
+/// to the unit of its price with (`converted_to`): what a merge of two articles asks of each
+/// component of the article merged before it names the article kept (CPT-15.17), so that no merge
+/// leaves the cost of a recipe incomplete.
+pub fn quantity_converts_to(quantity: &Quantity, unit: Unit, conversions: &[Conversion]) -> bool {
+    converted_to(quantity, unit, conversions).is_some()
+}
+
 /// What an ingredient weighs, in grams: its quantity when it is a mass, otherwise its quantity
 /// converted with the conversions its cost converts with; none when none converts it.
 pub(crate) fn weight_of_an_ingredient(

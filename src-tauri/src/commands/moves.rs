@@ -35,8 +35,8 @@ use super::offers::{listed_offer, offers_of_article, shown_pack, starting_a_sent
 use super::supplier_report::{WITHOUT_A_PRICE, pack_priced, type_said};
 use crate::contract::{
     ChannelsNamed, ChannelsOfAField, CountedParts, ErrorDto, InvalidInput, Named, OfferMovedShown,
-    OfferWithItsUnitPrice, PackNotConverting, RefusedField, ShownArticleMerge, ShownChange,
-    ShownOfferMove,
+    OfferWithItsUnitPrice, PackNotConverting, QuantitiesNotConverting, RefusedField,
+    ShownArticleMerge, ShownChange, ShownOfferMove,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings, price_to_cost, priced_on};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
@@ -490,6 +490,9 @@ pub(super) fn merge_refused(
                 },
             }
         }
+        MergeArticlesOutcome::QuantityDoesNotConvert { recipes, from, to } => {
+            quantity_does_not_convert(field, &recipes, &from, to)
+        }
         MergeArticlesOutcome::ArticleOnAChannel { channels } => {
             let named = ChannelsNamed::of(
                 channels
@@ -509,6 +512,50 @@ pub(super) fn merge_refused(
                 data: ChannelsOfAField::on(field, named),
             }
         }
+    }
+}
+
+/// The refusal of a merge whose article merged is held by recipes in a quantity the article kept
+/// does not convert to its unit, in French: the recipes named, then what the article kept lacks,
+/// `La quantité de l'article fusionné dans la recette « Omelette exemple » ne se convertit pas dans
+/// l'unité de l'article gardé : il lui manque le poids d'une pièce.`
+fn quantity_does_not_convert(
+    field: &str,
+    recipes: &[ArticleUse],
+    from: &[Dimension],
+    to: Dimension,
+) -> ErrorDto {
+    let named: Vec<Named> = recipes.iter().map(recipe_named).collect();
+    let names: Vec<&str> = named.iter().map(|recipe| recipe.name.as_str()).collect();
+    let recipes_shown = listed_in_french(&names);
+    let mut lacking: Vec<&str> = Vec::new();
+    for dimension in from {
+        let lacks = conversion_lacking(*dimension, to);
+        if !lacking.contains(&lacks) {
+            lacking.push(lacks);
+        }
+    }
+    let said = if named.len() >= 2 {
+        format!(
+            "Les quantit\u{E9}s de l'article fusionn\u{E9} dans les recettes {recipes_shown} ne se convertissent pas"
+        )
+    } else {
+        format!(
+            "La quantit\u{E9} de l'article fusionn\u{E9} dans la recette {recipes_shown} ne se convertit pas"
+        )
+    };
+    ErrorDto::QuantityDoesNotConvert {
+        message: format!(
+            "{said} dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} il lui manque {}.",
+            comptoir_kernel::joined_in_french(&lacking)
+        ),
+        data: QuantitiesNotConverting {
+            field: field.to_string(),
+            recipes: named,
+            recipes_shown,
+            from: from.iter().copied().map(dimension_key).collect(),
+            to: dimension_key(to),
+        },
     }
 }
 

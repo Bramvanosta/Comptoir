@@ -93,6 +93,21 @@ pub struct PackNotConverting {
     pub to: String,
 }
 
+/// The recipes that hold the article merged in a quantity that does not convert to the unit of the
+/// article kept, which a merge is refused for, on the field of the form it is about,
+/// `mergedArticleId`: each once, in the order of their names, by its identifier and its name, their
+/// names joined as French writes a list (`« Flan exemple » et « Omelette exemple »`), the
+/// dimensions of those quantities, each once, and the dimension the article kept is dosed in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct QuantitiesNotConverting {
+    pub field: String,
+    pub recipes: Vec<Named>,
+    pub recipes_shown: String,
+    pub from: Vec<String>,
+    pub to: String,
+}
+
 /// The channels the article merged is sold or packaging on, which a merge is refused for, on the
 /// field of the form it is about, `mergedArticleId`: each once, in the order of their names, and
 /// their names joined as French writes a list, as `ChannelsNamed` writes them.

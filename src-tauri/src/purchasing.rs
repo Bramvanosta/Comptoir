@@ -15,13 +15,14 @@
 use std::sync::Arc;
 
 use comptoir_journal::{Actor, ChangeRecorder, Entries, StationId, WriteUnit};
-use comptoir_kernel::{Clock, IdGenerator, StationTime};
+use comptoir_kernel::{Clock, Conversion, IdGenerator, StationTime, Unit};
+use comptoir_profitability::quantity_converts_to;
 use comptoir_purchasing::{
     ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading, ArticleRepository,
     ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, OfferCounts, OfferId,
     OfferMoveReading, OfferReading, OfferRepository, OfferToMove, PurchasePriceReading,
-    PurchasePriceRepository, SupplierReading, SupplierRepository, SupplierUses, VariantId,
-    read_articles_to_merge, read_offer_to_move,
+    PurchasePriceRepository, QuantityNotConverting, SupplierReading, SupplierRepository,
+    SupplierUses, VariantId, read_articles_to_merge, read_offer_to_move,
 };
 use comptoir_recipes::{NamedRecipe, RecipeRepository, point_components_at_article};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
@@ -163,14 +164,46 @@ where
     }
 }
 
-/// The components of the recipes that name an article, pointed at another by the unit that merges
-/// two articles: Recipes points them and journals each (`point_components_at_article`), through
-/// the stores of that unit, so that Purchasing never learns what a component is.
+/// The components of the recipes that name an article, as a merge of two articles reads and points
+/// them: their quantities read from the recipes Recipes keeps and converted by the rule of the cost
+/// of Profitability (`quantity_converts_to`, CPT-15.17), then pointed at the article kept and each
+/// journaled by Recipes (`point_components_at_article`), through the stores of the unit, so that
+/// Purchasing never learns what a component is.
 impl<S> ArticleComponents<S> for WhatUsesAnArticle
 where
     S: OfferRepository + RecipeRepository<Error = <S as OfferRepository>::Error>,
 {
     type Error = <S as OfferRepository>::Error;
+
+    async fn quantities_not_converting(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        unit: Unit,
+        conversions: &[Conversion],
+    ) -> Result<Vec<QuantityNotConverting>, Self::Error> {
+        let article = Uuid::from(article_id).into();
+        let mut not_converting = Vec::new();
+        for NamedRecipe { id, name } in stores.recipes_using_article(article).await? {
+            let Some(recipe) = stores.find_recipe_for_change(id).await? else {
+                continue;
+            };
+            let quantities = recipe
+                .components()
+                .iter()
+                .filter(|component| component.article_id() == Some(article))
+                .map(comptoir_recipes::Component::quantity)
+                .filter(|quantity| !quantity_converts_to(quantity, unit, conversions));
+            not_converting.extend(quantities.map(|quantity| QuantityNotConverting {
+                recipe: ArticleUse::Recipe {
+                    id: Uuid::from(id).into(),
+                    name: name.clone(),
+                },
+                from: quantity.dimension(),
+            }));
+        }
+        Ok(not_converting)
+    }
 
     async fn point_components_at(
         &self,

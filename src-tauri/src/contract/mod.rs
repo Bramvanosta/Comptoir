@@ -109,8 +109,8 @@ pub use journal::{
 };
 pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
 pub use moves::{
-    ChannelsOfAField, OfferMovedShown, PackNotConverting, ShownArticleMerge, ShownChange,
-    ShownOfferMove,
+    ChannelsOfAField, OfferMovedShown, PackNotConverting, QuantitiesNotConverting,
+    ShownArticleMerge, ShownChange, ShownOfferMove,
 };
 pub use offer_comparison::{
     CalloutTone, FigureShown, IfChosen, RecipeChanged, RecipeIfChosen, ShownComparedOffer,

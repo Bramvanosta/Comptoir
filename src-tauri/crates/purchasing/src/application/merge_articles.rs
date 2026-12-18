@@ -7,7 +7,7 @@ use super::article_ports::{
     ArticleRepository, ArticleUse, ArticleUses, in_the_order_of_their_names,
 };
 use super::article_writes::{JOURNALED_ARTICLE, unknown_article_message};
-use super::component_ports::ArticleComponents;
+use super::component_ports::{ArticleComponents, QuantityNotConverting};
 use super::offer_ports::OfferRepository;
 use super::offer_writes::{article_for_change_with_its_offers, write_with_their_entries};
 use super::sale_ports::ArticleSales;
@@ -39,6 +39,16 @@ pub enum MergeArticlesOutcome {
         from: Dimension,
         to: Dimension,
     },
+    /// `quantity_does_not_convert`: components of these recipes name the article merged in a
+    /// quantity that does not convert to the unit of the article kept, which would leave their
+    /// cost incomplete; the recipes are named each once, in the order of their names, with the
+    /// dimensions of those quantities, each once in that order, and the dimension the article kept
+    /// is dosed in.
+    QuantityDoesNotConvert {
+        recipes: Vec<ArticleUse>,
+        from: Vec<Dimension>,
+        to: Dimension,
+    },
     /// `article_on_a_channel`: the article merged, which would be deleted, is sold or packaging on
     /// these channels; they are named each once, in the order of their names in French.
     ArticleOnAChannel { channels: Vec<NamedChannel> },
@@ -53,7 +63,9 @@ impl MergeArticlesOutcome {
             Self::SameArticle
             | Self::ArticlesOfDifferentTypes
             | Self::PackDoesNotConvert { .. } => ArticleMergeField::KeptArticleId,
-            Self::ArticleOnAChannel { .. } => ArticleMergeField::MergedArticleId,
+            Self::QuantityDoesNotConvert { .. } | Self::ArticleOnAChannel { .. } => {
+                ArticleMergeField::MergedArticleId
+            }
             Self::UnknownOffer => ArticleMergeField::PreferredOfferId,
         }
     }
@@ -139,13 +151,16 @@ pub struct ArticleToMerge {
 }
 
 /// What a merge of two articles is judged by, read at one time: each article, none when no article
-/// has its identifier, and the channels the article merged is sold or packaging on.
+/// has its identifier, the channels the article merged is sold or packaging on, and the recipes
+/// that hold it in a quantity that does not convert to the unit of the article kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticlesToMerge {
     pub merged: Option<ArticleToMerge>,
     pub kept: Option<ArticleToMerge>,
     pub merged_sold_on: Vec<NamedChannel>,
     pub merged_packaging_on: Vec<NamedChannel>,
+    /// None unless both articles are known.
+    pub merged_quantities_not_converting: Vec<QuantityNotConverting>,
 }
 
 /// What a merge of two articles is judged by, read outside any write unit at one time, so that a
@@ -166,9 +181,10 @@ pub trait ArticleMergeReading {
 
 /// Reads what a merge is judged by through the stores it is given: the article merged for a
 /// change, then the article kept, each with its offers, its variants and what uses it as an
-/// ingredient, then, when the article merged is known, where it is sold or packaging. A merge reads
-/// it in its unit, and what answers `ArticleMergeReading` in a read transaction, so that a preview
-/// reads what the merge reads.
+/// ingredient, then, when the article merged is known, where it is sold or packaging, and, when
+/// both are, the recipes that hold the article merged in a quantity the article kept does not
+/// convert to its unit. A merge reads it in its unit, and what answers `ArticleMergeReading` in a
+/// read transaction, so that a preview reads what the merge reads.
 pub async fn read_articles_to_merge<S, E, A, C>(
     stores: &mut S,
     (uses, sales): (&A, &C),
@@ -177,7 +193,7 @@ pub async fn read_articles_to_merge<S, E, A, C>(
 ) -> Result<ArticlesToMerge, E>
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
-    A: ArticleUses<S, Error = E>,
+    A: ArticleUses<S, Error = E> + ArticleComponents<S, Error = E>,
     C: ArticleSales<S, Error = E>,
 {
     let merged = article_to_merge(stores, uses, merged_id).await?;
@@ -189,11 +205,19 @@ where
             .channels_using_article_as_packaging(stores, merged_id)
             .await?;
     }
+    let mut merged_quantities_not_converting = Vec::new();
+    if let (Some(_), Some(kept)) = (&merged, &kept) {
+        let (unit, conversions) = (kept.article.unit(), kept.article.conversions());
+        merged_quantities_not_converting = uses
+            .quantities_not_converting(stores, merged_id, unit, &conversions)
+            .await?;
+    }
     Ok(ArticlesToMerge {
         merged,
         kept,
         merged_sold_on,
         merged_packaging_on,
+        merged_quantities_not_converting,
     })
 }
 
@@ -231,8 +255,9 @@ type Merging = Result<ArticleMerge, Refusal<MergeArticlesOutcome>>;
 /// their offers meanwhile, and judged as `preview_article_merge` judges it. When two refusals
 /// could apply, each article is judged known first, the article merged then the one kept, then
 /// what their offers refuse (`ArticleOffers::merge_into`), one article given twice among it, then
-/// where the article merged is sold or packaging, which the refusal names. Gives what the merge
-/// did.
+/// the quantities of the article merged in recipes that do not convert to the unit of the article
+/// kept, then where the article merged is sold or packaging; each refusal names what it is about.
+/// Gives what the merge did.
 pub async fn merge_articles<U, A, C>(
     ports: MergeArticlesPorts<'_, U, A, C>,
     request: MergeArticlesRequest,
@@ -299,7 +324,8 @@ struct Judged {
 }
 
 /// The one judgment of a merge, the merge's and the preview's: each article known, the article
-/// merged first, then what their offers refuse, then where the article merged is sold or
+/// merged first, then what their offers refuse, then the quantities of the article merged that do
+/// not convert to the unit of the article kept, then where the article merged is sold or
 /// packaging; then what the merge does.
 fn judged(
     read: ArticlesToMerge,
@@ -311,6 +337,7 @@ fn judged(
         kept,
         merged_sold_on,
         merged_packaging_on,
+        merged_quantities_not_converting,
     } = read;
     let Some(merged) = merged else {
         return Err(unknown_article(
@@ -326,6 +353,13 @@ fn judged(
     let offers = here
         .merge_into(&merged.article, &kept.article, &there, preferred_offer_id)
         .map_err(|refusal| refused(refusal.outcome.into(), refusal.message))?;
+    if !merged_quantities_not_converting.is_empty() {
+        return Err(quantity_does_not_convert(
+            &merged.article,
+            &kept.article,
+            &merged_quantities_not_converting,
+        ));
+    }
     if !merged_sold_on.is_empty() || !merged_packaging_on.is_empty() {
         return Err(article_on_a_channel(
             &merged.article,
@@ -398,6 +432,59 @@ fn article_on_a_channel(
     let channels = channels_in_the_order_of_their_names([sold, packing].concat());
     refused(
         MergeArticlesOutcome::ArticleOnAChannel { channels },
+        message,
+    )
+}
+
+/// The refusal of an article merged that recipes hold in a quantity the article kept does not
+/// convert to its unit: it names those recipes, each once in the order of their names, and the
+/// conversions the article kept lacks.
+fn quantity_does_not_convert(
+    merged: &Article,
+    kept: &Article,
+    not_converting: &[QuantityNotConverting],
+) -> Refusal<MergeArticlesOutcome> {
+    let recipes = recipes_of(
+        not_converting
+            .iter()
+            .map(|quantity| quantity.recipe.clone())
+            .collect(),
+    );
+    // The dimensions of the quantities, each once, in the order of the recipes that hold them.
+    let mut from: Vec<Dimension> = Vec::new();
+    for recipe in &recipes {
+        let of_the_recipe = not_converting.iter().filter(|held| held.recipe == *recipe);
+        for quantity in of_the_recipe {
+            if !from.contains(&quantity.from) {
+                from.push(quantity.from);
+            }
+        }
+    }
+    let to = kept.unit().dimension();
+    let said: Vec<String> = recipes
+        .iter()
+        .map(|recipe| format!("\"{}\"", recipe.name()))
+        .collect();
+    let in_recipes = if said.len() == 1 {
+        format!("the recipe {}", said.join(", "))
+    } else {
+        format!("the recipes {}", said.join(", "))
+    };
+    let conversions: Vec<String> = from
+        .iter()
+        .map(|dimension| format!("from {dimension} to {to}"))
+        .collect();
+    let missing = if conversions.len() == 1 {
+        format!("the conversion {} is missing", conversions[0])
+    } else {
+        format!("the conversions {} are missing", conversions.join(" and "))
+    };
+    let message = format!(
+        "the article \"{}\" cannot be merged: its quantity in {in_recipes} does not convert to the unit of the article kept, {missing}",
+        merged.name().value()
+    );
+    refused(
+        MergeArticlesOutcome::QuantityDoesNotConvert { recipes, from, to },
         message,
     )
 }

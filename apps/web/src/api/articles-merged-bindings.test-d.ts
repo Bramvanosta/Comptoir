@@ -7,6 +7,7 @@ import type {
   OfferMovedShown,
   OfferWithItsUnitPrice,
   PackNotConverting,
+  QuantitiesNotConverting,
   RefusedField,
   ShownArticleMerge,
   ShownChange,
@@ -85,6 +86,7 @@ describe("the commands of the merge of two articles", () => {
       | "articles_of_different_types"
       | "article_with_variants"
       | "article_on_a_channel"
+      | "quantity_does_not_convert"
       | "unknown_offer"
       | "unknown_article"
       | "unknown_variant"
@@ -94,5 +96,6 @@ describe("the commands of the merge of two articles", () => {
     expectTypeOf<DataOf<"pack_does_not_convert">>().toEqualTypeOf<PackNotConverting>();
     expectTypeOf<DataOf<"offer_pinned">>().toEqualTypeOf<UsesOfAnArticle>();
     expectTypeOf<DataOf<"article_on_a_channel">>().toEqualTypeOf<ChannelsOfAField>();
+    expectTypeOf<DataOf<"quantity_does_not_convert">>().toEqualTypeOf<QuantitiesNotConverting>();
   });
 });
