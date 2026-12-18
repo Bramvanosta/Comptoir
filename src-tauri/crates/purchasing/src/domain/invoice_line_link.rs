@@ -1,0 +1,216 @@
+//! What a line of an invoice is linked to before its recording: an offer of the invoice's
+//! supplier, an article of the station without an offer of that supplier, which gains one in the
+//! line's pack at the recording, an article to create with its first offer, or nothing, the line
+//! left or still to link (CPT-29.3; decisions.md, "The choices of the tickets of M5", 4 and 8). The
+//! core proposes the link when the invoice is read and when its supplier is chosen, the person
+//! changes it; nothing of the purchases is written before the recording.
+
+use comptoir_kernel::{Name, Unit};
+
+use super::article::{Article, ArticleId, ArticleType};
+use super::invoice::InvoiceLine;
+use super::invoice_line_price::{line_pack_for, line_packs_in_one};
+use super::offer::{Offer, OfferId};
+use super::pack::Pack;
+use super::supplier::SupplierId;
+
+/// How a line came to be linked to its offer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LinkedBy {
+    /// By the label of a line of its supplier confirmed by an invoice recorded.
+    Label,
+    /// By the article the reading proposed, and its offer at the supplier whose pack the line's
+    /// converts to.
+    ArticleProposed,
+    /// By the person.
+    Person,
+}
+
+impl LinkedBy {
+    /// Its word on the wire and in a store.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Label => "label",
+            Self::ArticleProposed => "article_proposed",
+            Self::Person => "person",
+        }
+    }
+}
+
+/// Why a line is left: counted in the invoice's totals, written nowhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LeftBy {
+    /// Its label was left on an invoice of its supplier recorded, such as a delivery charge.
+    Label,
+    /// Its amount is below zero, a discount (decisions.md, "The choices of the tickets of M5", 8).
+    Discount,
+    /// The person left it.
+    Person,
+}
+
+impl LeftBy {
+    /// Its word on the wire and in a store.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Label => "label",
+            Self::Discount => "discount",
+            Self::Person => "person",
+        }
+    }
+}
+
+/// An article to create at the recording of the invoice, with its first offer at the invoice's
+/// supplier in the pack of the line: its name, which no article has, its type, its unit, and that
+/// pack, the line's pack name with the size the person gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleToCreate {
+    pub name: Name,
+    pub article_type: ArticleType,
+    /// The unit it is dosed in.
+    pub unit: Unit,
+    /// The pack of its first offer.
+    pub pack: Pack,
+}
+
+/// What a line of an invoice not recorded is linked to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InvoiceLineLink {
+    /// Nothing yet: the person links it, creates its article or leaves it before the recording
+    /// (`lines_to_link`, CPT-29.4).
+    ToLink,
+    /// An offer of the invoice's supplier.
+    Offer { offer_id: OfferId, by: LinkedBy },
+    /// An article of the station without an offer of the invoice's supplier, which gains one in
+    /// the line's pack at the recording, not preferred unless the article had none
+    /// (decisions.md, "The choices of the tickets of M5", 4).
+    Article { article_id: ArticleId, pack: Pack },
+    /// An article to create at the recording, with its first offer.
+    ToCreate(ArticleToCreate),
+    /// No article: counted in the invoice's totals alone.
+    Left { by: LeftBy },
+}
+
+impl InvoiceLineLink {
+    /// Its word on the wire and in a store.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::ToLink => "to_link",
+            Self::Offer { .. } => "offer",
+            Self::Article { .. } => "article",
+            Self::ToCreate(_) => "to_create",
+            Self::Left { .. } => "left",
+        }
+    }
+
+    /// Whether the line is still to link.
+    pub fn is_to_link(&self) -> bool {
+        matches!(self, Self::ToLink)
+    }
+
+    /// The offer the line is linked to, if it is.
+    pub fn offer_id(&self) -> Option<OfferId> {
+        match self {
+            Self::Offer { offer_id, .. } => Some(*offer_id),
+            _ => None,
+        }
+    }
+}
+
+/// What a label confirmed links the same line of its supplier's next invoice to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LabelLink {
+    /// The offer its line was linked to.
+    Offer(OfferId),
+    /// Nothing: its line was left.
+    Left,
+}
+
+/// The label of a line of a supplier, as printed, confirmed by an invoice recorded, and what it
+/// links (glossary, "Label as printed"). A supplier has one per label: the latest recording
+/// replaces it (CPT-29.4).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LabelConfirmed {
+    pub supplier_id: SupplierId,
+    /// As printed: `BEURRE DX 82% PLQ 1KG`.
+    pub label: String,
+    pub link: LabelLink,
+}
+
+/// The article the reading proposed for a line, found among the station's by its name, with every
+/// offer it has, of any supplier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleFound {
+    pub article: Article,
+    pub offers: Vec<Offer>,
+}
+
+/// What the core links a line of an invoice of a supplier to (CPT-29.3): the link of its label
+/// confirmed for that supplier, given only while its offer is still of that supplier and the
+/// line's pack converts to that offer's; else, a line below zero left, a discount; else the offer
+/// at that supplier of the article proposed, its preferred one first, whose pack the line's
+/// converts to; else nothing, to link.
+pub fn link_proposed(
+    line: &InvoiceLine,
+    supplier_id: SupplierId,
+    label: Option<LabelLink>,
+    proposed: Option<&ArticleFound>,
+) -> InvoiceLineLink {
+    match label {
+        Some(LabelLink::Left) => return InvoiceLineLink::Left { by: LeftBy::Label },
+        Some(LabelLink::Offer(offer_id)) => {
+            return InvoiceLineLink::Offer {
+                offer_id,
+                by: LinkedBy::Label,
+            };
+        }
+        None => {}
+    }
+    if line.is_a_discount() {
+        return InvoiceLineLink::Left {
+            by: LeftBy::Discount,
+        };
+    }
+    let Some(ArticleFound { article, offers }) = proposed else {
+        return InvoiceLineLink::ToLink;
+    };
+    match offer_converting(line, supplier_id, article, offers) {
+        Some(offer) => InvoiceLineLink::Offer {
+            offer_id: offer.id(),
+            by: LinkedBy::ArticleProposed,
+        },
+        None => InvoiceLineLink::ToLink,
+    }
+}
+
+/// Whether a line converts to the pack of the offer of the article: its pack is the offer's, or
+/// converts to it with the conversion the article holds.
+pub fn line_converts_to(line: &InvoiceLine, offer: &Offer, found: &ArticleFound) -> bool {
+    let line_pack = line_pack_for(line.pack_name(), offer, &found.offers);
+    line_packs_in_one(&found.article, offer.pack().size(), line_pack.as_ref()).is_ok()
+}
+
+/// The offers of the article at the supplier, its preferred one first.
+pub fn offers_of_the_supplier(offers: &[Offer], supplier_id: SupplierId) -> Vec<&Offer> {
+    let mut of_the_supplier: Vec<&Offer> = offers
+        .iter()
+        .filter(|offer| offer.supplier_id() == supplier_id)
+        .collect();
+    of_the_supplier.sort_by_key(|offer| !offer.is_preferred());
+    of_the_supplier
+}
+
+/// The first offer of the article at the supplier, its preferred one first, whose pack the line's
+/// converts to.
+pub fn offer_converting<'offers>(
+    line: &InvoiceLine,
+    supplier_id: SupplierId,
+    article: &Article,
+    offers: &'offers [Offer],
+) -> Option<&'offers Offer> {
+    offers_of_the_supplier(offers, supplier_id)
+        .into_iter()
+        .find(|offer| {
+            let line_pack = line_pack_for(line.pack_name(), offer, offers);
+            line_packs_in_one(article, offer.pack().size(), line_pack.as_ref()).is_ok()
+        })
+}

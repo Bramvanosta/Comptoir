@@ -15,7 +15,10 @@
 //! and discarded, kept outside the change journal until its recording; whether the venue is subject
 //! to VAT is asked of Profitability through a port of its own (`VenueVat`); the file of an invoice
 //! is read behind the AI port (`InvoiceFileReading`), given the names of the suppliers and of the
-//! articles alone.
+//! articles alone; the lines of an invoice are matched by the core, its supplier found by the name
+//! proposed and each line linked by the label confirmed of a line of that supplier or by the
+//! article proposed, its price brought to the pack of its offer, then linked, marked to create or
+//! left by the person, its totals checked (`InvoiceLineMatching`).
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -103,6 +106,11 @@ pub use application::delete_supplier::{
 pub use application::delete_variant::{
     DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
 };
+pub use application::invoice_lines::{
+    InvoiceLineMatching, LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLineOutcome,
+    LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest,
+    leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
+};
 pub use application::invoice_ports::{
     InvoiceListing, InvoiceRepository, ListedInvoice, VenueVat, in_the_order_listed,
 };
@@ -144,7 +152,8 @@ pub use application::read_articles::{
     ReadArticleOutcome, list_articles, read_article, read_article_uses,
 };
 pub use application::read_invoices::{
-    InvoiceRead, ReadInvoiceOutcome, ReadInvoicePorts, list_invoices, read_invoice,
+    InvoiceRead, LineMatched, LineNotPriced, LinePriced, LineRead, LineToLink, PriceCompared,
+    ReadInvoiceOutcome, ReadInvoicePorts, TotalsChecked, list_invoices, read_invoice,
     read_invoice_file,
 };
 pub use application::read_offers::{
@@ -207,6 +216,14 @@ pub use domain::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadi
 pub use domain::invoice_file::{
     InvoiceFile, InvoiceFileKind, InvoiceFileOutcome, MAXIMUM_FILE_NAME_LENGTH,
     MAXIMUM_INVOICE_FILE_BYTES,
+};
+pub use domain::invoice_line_link::{
+    ArticleFound, ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
+    line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
+};
+pub use domain::invoice_line_price::{
+    PriceInThePack, line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
+    price_in_the_pack,
 };
 pub use domain::named;
 pub use domain::offer::{

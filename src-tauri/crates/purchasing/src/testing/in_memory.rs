@@ -14,10 +14,10 @@ use crate::{
     Article, ArticleAddition, ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading,
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
-    EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceListing, InvoiceRepository,
-    ListedInvoice, NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading,
-    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, OfferToMove,
-    PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
+    EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceLineMatching, InvoiceListing,
+    InvoiceRepository, LabelConfirmed, ListedInvoice, NamedChannel, Offer, OfferCounts, OfferFault,
+    OfferId, OfferMoveReading, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository,
+    OfferToMove, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition, PurchasePriceFault,
     PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
     RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
     SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
@@ -48,6 +48,8 @@ pub struct InMemoryPurchasing {
     journal: InMemoryJournal,
     /// The invoices, each with its file, in the order they were kept.
     invoices: Vec<(Invoice, InvoiceFile)>,
+    /// The labels confirmed of each supplier, one per label.
+    labels_confirmed: Vec<LabelConfirmed>,
 }
 
 impl InMemoryPurchasing {
@@ -84,6 +86,16 @@ impl InMemoryPurchasing {
     /// These stores with the invoice kept with its file, as if it had been added and read.
     pub fn holding_invoice(mut self, invoice: Invoice, file: InvoiceFile) -> Self {
         self.invoices.push((invoice, file));
+        self
+    }
+
+    /// These stores with the label confirmed for its supplier, in the place of the one of the same
+    /// label, as if an invoice of that supplier had been recorded.
+    pub fn holding_label_confirmed(mut self, label: LabelConfirmed) -> Self {
+        self.labels_confirmed.retain(|kept| {
+            (kept.supplier_id, kept.label.as_str()) != (label.supplier_id, label.label.as_str())
+        });
+        self.labels_confirmed.push(label);
         self
     }
 
@@ -627,6 +639,29 @@ impl InvoiceRepository for InMemoryPurchasing {
         let before = self.invoices.len();
         self.invoices.retain(|(invoice, _)| invoice.id() != id);
         Ok(self.invoices.len() != before)
+    }
+}
+
+impl InvoiceLineMatching for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn supplier_by_name(&mut self, name: &Name) -> Result<Option<Supplier>, InMemoryFailure> {
+        Ok(self.supplier_named(name).cloned())
+    }
+
+    async fn article_by_name(&mut self, name: &Name) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.article_named(name).cloned())
+    }
+
+    async fn labels_confirmed_for(
+        &mut self,
+        supplier_id: SupplierId,
+    ) -> Result<Vec<LabelConfirmed>, InMemoryFailure> {
+        let labels = self.labels_confirmed.iter();
+        Ok(labels
+            .filter(|label| label.supplier_id == supplier_id)
+            .cloned()
+            .collect())
     }
 }
 

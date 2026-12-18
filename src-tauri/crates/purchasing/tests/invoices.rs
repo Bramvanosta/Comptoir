@@ -140,6 +140,7 @@ impl Given {
         let ports = ReadInvoicePorts {
             invoices: &self.unit,
             venue: &self.venue,
+            station_time: &self.station_time,
         };
         let read = at_once(read_invoice(ports, id)).unwrap_or_else(|e| panic!("the read: {e}"));
         read.unwrap_or_else(|refusal| panic!("{}", refusal.message))
@@ -271,6 +272,7 @@ fn cpt_29_1_ac2_the_answer_of_the_set_kept_reads_back_to_review_with_its_figures
     let InvoiceRead {
         invoice,
         prices_given,
+        ..
     } = given.read(read.id());
 
     assert_eq!(invoice.state(), &InvoiceState::ToReview);

@@ -9,12 +9,14 @@ use std::future::Future;
 use comptoir_journal::{Actor, WriteFailure, WriteUnit};
 use comptoir_kernel::{IdGenerator, Refusal, StationTime};
 
-use super::article_ports::ArticleReading;
+use super::article_ports::{ArticleReading, ArticleRepository};
+use super::invoice_lines::InvoiceLineMatching;
 use super::invoice_ports::{InvoiceListing, InvoiceRepository};
 use super::invoices::{
     KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
     keep_invoice_reading, unknown_invoice_message,
 };
+use super::offer_ports::OfferRepository;
 use super::read_articles::list_articles;
 use super::read_suppliers::list_suppliers;
 use super::supplier_ports::SupplierReading;
@@ -85,7 +87,10 @@ where
         + SupplierReading<Error = U::Error>
         + ArticleReading<Error = U::Error>,
     U: WriteUnit,
-    U::Stores: InvoiceRepository<Error = U::Error>,
+    U::Stores: InvoiceRepository<Error = U::Error>
+        + InvoiceLineMatching<Error = U::Error>
+        + OfferRepository<Error = U::Error>
+        + ArticleRepository<Error = U::Error>,
     R: InvoiceFileReading,
 {
     let ReadInvoiceFileRequest { invoice_id, actor } = request;

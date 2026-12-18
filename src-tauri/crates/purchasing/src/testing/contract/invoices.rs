@@ -6,13 +6,17 @@
 
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, Entries, Outcome, RecordedEntry, WriteFailure, WriteUnit};
-use comptoir_kernel::{Amount, Ratio};
+use comptoir_kernel::{Amount, Name, Quantity, Ratio, Unit};
 
 use super::{InMemory, an_actor, an_example_write, example_id, read, recorder};
-use crate::testing::{a_supplier, an_invoice, an_invoice_file, an_invoice_line};
+use crate::testing::{
+    a_supplier, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer,
+};
 use crate::{
-    Invoice, InvoiceFile, InvoiceId, InvoiceListing, InvoiceRepository, InvoiceState,
-    ListedInvoice, ReadingByAi, SupplierRepository,
+    ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceId,
+    InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository, InvoiceState, LeftBy,
+    LinkedBy, ListedInvoice, OfferRepository, Pack, PackDescription, ReadingByAi,
+    SupplierRepository,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -21,7 +25,11 @@ use crate::{
 pub trait InvoicesHarness: Sized {
     type Error: std::error::Error + Send + Sync + 'static;
     /// The stores of a unit.
-    type Stores: InvoiceRepository<Error = Self::Error> + SupplierRepository<Error = Self::Error>;
+    type Stores: InvoiceRepository<Error = Self::Error>
+        + SupplierRepository<Error = Self::Error>
+        + ArticleRepository<Error = Self::Error>
+        + OfferRepository<Error = Self::Error>
+        + InvoiceLineMatching<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
         + InvoiceListing<Error = Self::Error>;
@@ -372,6 +380,136 @@ pub async fn keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_th
     assert_eq!(file_of(&harness, invoice.id()).await, None);
 }
 
+// The matching of the lines (CPT-29.3).
+
+fn a_pack(size: Quantity, name: &str) -> Pack {
+    Pack::define(PackDescription {
+        size,
+        name: Some(name.to_string()),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// CPT-29.3: an invoice replaced keeps what each of its lines is linked to: an offer and how, an
+/// article to gain an offer in a pack, an article to create with its first offer, left and why,
+/// or nothing.
+pub async fn replaces_an_invoice_with_what_each_of_its_lines_is_linked_to<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let article = an_article().with_id(example_id(0x213).into()).build();
+    let offer = an_offer()
+        .with_id(example_id(0x301).into())
+        .of_article(article.id())
+        .from_supplier(supplier.id())
+        .preferred()
+        .build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_article(&article).await?;
+            stores.add_offer(&offer).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await
+        .unwrap_or_else(|e| panic!("the supplier, the article and the offer: {e}"));
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    add(&harness, &invoice, &file).await;
+    let mascarpone = Name::parse("Mascarpone 40 %", "the name of an article")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let links = [
+        InvoiceLineLink::Offer {
+            offer_id: offer.id(),
+            by: LinkedBy::Label,
+        },
+        InvoiceLineLink::Article {
+            article_id: article.id(),
+            pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+        },
+        InvoiceLineLink::ToCreate(ArticleToCreate {
+            name: mascarpone,
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+        }),
+        InvoiceLineLink::Left {
+            by: LeftBy::Discount,
+        },
+        InvoiceLineLink::ToLink,
+    ];
+    let read = (1..)
+        .zip(links.iter().cloned())
+        .fold(an_invoice().with_id(invoice.id()), |built, (at, link)| {
+            built.with_line(
+                an_invoice_line()
+                    .with_id(example_id(0xb00 + at).into())
+                    .linked(link)
+                    .build(),
+            )
+        })
+        .build();
+
+    outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.replace_invoice(&read).await
+    })
+    .await;
+
+    let found = find(&harness, invoice.id()).await.expect("the invoice");
+    let kept: Vec<InvoiceLineLink> = found.lines().iter().map(|l| l.link().clone()).collect();
+    assert_eq!(kept, links);
+}
+
+/// CPT-29.3: inside a unit, the supplier and the article of a name are found whatever the case of
+/// its letters, none for a name none has; a supplier without an invoice recorded has no label
+/// confirmed.
+pub async fn finds_a_supplier_and_an_article_by_their_names_whatever_the_case<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let article = an_article().with_id(example_id(0xf2).into()).build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_article(&article).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await
+        .unwrap_or_else(|e| panic!("the supplier and the article: {e}"));
+    let named = |text: &str| {
+        Name::parse(text, "a name").unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    };
+    let (supplier_name, article_name) = (
+        named(&supplier.name().value().to_uppercase()),
+        named(&article.name().value().to_lowercase()),
+    );
+    let unknown = named("Fournisseur inconnu");
+
+    let found = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.supplier_by_name(&supplier_name).await?,
+            stores.article_by_name(&article_name).await?,
+            stores.supplier_by_name(&unknown).await?,
+            stores.article_by_name(&unknown).await?,
+            stores.labels_confirmed_for(supplier.id()).await?,
+        ))
+    })
+    .await;
+
+    assert_eq!(found.0, Some(supplier.clone()));
+    assert_eq!(found.1, Some(article.clone()));
+    assert_eq!((found.2, found.3), (None, None));
+    assert!(found.4.is_empty(), "no label is confirmed: {:?}", found.4);
+}
+
 /// The tests of the contract of the invoices for a harness, in one of the two forms of
 /// `__purchasing_contract_tests`.
 #[macro_export]
@@ -386,6 +524,8 @@ macro_rules! invoices_contract {
             keeps_an_invoice_outside_the_change_journal,
             fails_the_unit_of_an_invoice_added_under_an_identifier_an_invoice_has_and_keeps_the_first,
             keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_them,
+            replaces_an_invoice_with_what_each_of_its_lines_is_linked_to,
+            finds_a_supplier_and_an_article_by_their_names_whatever_the_case,
         );
     };
 }

@@ -3,13 +3,15 @@
 //! figure is an example of a fictional pastry shop.
 
 use comptoir_example_data::{
-    ExampleInvoice, ExampleInvoiceAsRead, ExampleLineAsRead, example_data, invoice_files,
+    ExampleInvoice, ExampleInvoiceAsRead, ExampleInvoiceLineLink, ExampleLineAsRead, example_data,
+    invoice_files,
 };
 use comptoir_journal::WriteId;
 use comptoir_kernel::{Amount, Ratio};
 use comptoir_purchasing::testing::{InMemoryPurchasing, an_invoice};
 use comptoir_purchasing::{
     Invoice, InvoiceAsRead, InvoiceFile, InvoiceLineAsRead, InvoiceLineDescription,
+    InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
 };
 
 /// The bytes of the file of the set of this name, `EX-2041.pdf`.
@@ -56,6 +58,26 @@ pub fn the_file_of_ex_2041() -> (String, Vec<u8>) {
     (name.to_string(), bytes_of(name))
 }
 
+/// What a line of the set recorded is linked to, as its label confirms it.
+fn label_link(link: ExampleInvoiceLineLink) -> LabelLink {
+    match link {
+        ExampleInvoiceLineLink::Gives { offer_id, .. }
+        | ExampleInvoiceLineLink::Matches { offer_id, .. } => LabelLink::Offer(offer_id.into()),
+        ExampleInvoiceLineLink::Left => LabelLink::Left,
+    }
+}
+
+/// What a line of the set recorded was linked to by the person who confirmed it.
+fn line_link(link: ExampleInvoiceLineLink) -> InvoiceLineLink {
+    match label_link(link) {
+        LabelLink::Offer(offer_id) => InvoiceLineLink::Offer {
+            offer_id,
+            by: LinkedBy::Person,
+        },
+        LabelLink::Left => InvoiceLineLink::Left { by: LeftBy::Person },
+    }
+}
+
 /// A recorded invoice of the set as the core keeps it, recorded by an example write, with its
 /// file.
 fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
@@ -68,6 +90,7 @@ fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
         amount: Some(line.amount.clone()),
         vat_rate: Some(line.vat_rate.clone()),
         article_proposed: None,
+        link: line_link(line.link),
     });
     let vat = invoice
         .vat
@@ -93,13 +116,20 @@ fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
     (invoice_built, file)
 }
 
-/// The stores given, holding the ten invoices of the set recorded, with their files.
+/// The stores given, holding the ten invoices of the set recorded, with their files, and the label
+/// of each of their lines confirmed for its supplier, as their recordings in the order of their
+/// days confirm them: EX-2033's for the butter of Laiterie exemple.
 pub fn with_the_invoices_recorded(stores: InMemoryPurchasing) -> InMemoryPurchasing {
     let invoices = example_data().invoices;
-    invoices
-        .iter()
-        .map(recorded)
-        .fold(stores, |stores, (invoice, file)| {
-            stores.holding_invoice(invoice, file)
+    invoices.iter().fold(stores, |stores, invoice| {
+        let (kept, file) = recorded(invoice);
+        let stores = stores.holding_invoice(kept, file);
+        invoice.lines.iter().fold(stores, |stores, line| {
+            stores.holding_label_confirmed(LabelConfirmed {
+                supplier_id: invoice.supplier_id.into(),
+                label: line.label.to_string(),
+                link: label_link(line.link),
+            })
         })
+    })
 }

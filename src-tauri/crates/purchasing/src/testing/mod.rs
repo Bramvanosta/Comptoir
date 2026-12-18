@@ -25,10 +25,10 @@ use uuid::Uuid;
 
 use crate::{
     Article, ArticleDescription, ArticleId, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
-    InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId, InvoiceState, Offer,
-    OfferDescription, OfferDetails, OfferId, OfferVariant, PurchasePrice, PurchasePriceDescription,
-    PurchasePriceId, ReadingByAi, Supplier, SupplierDescription, SupplierId, Variant,
-    VariantDescription, VariantId,
+    InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId, InvoiceLineLink,
+    InvoiceState, Offer, OfferDescription, OfferDetails, OfferId, OfferVariant, PurchasePrice,
+    PurchasePriceDescription, PurchasePriceId, ReadingByAi, Supplier, SupplierDescription,
+    SupplierId, Variant, VariantDescription, VariantId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
@@ -304,6 +304,7 @@ pub fn an_invoice_line() -> InvoiceLineBuilder {
         amount: Some(Amount::of_cents(9600)),
         vat_rate: Some(Ratio::of(55, 10)),
         article_proposed: None,
+        link: InvoiceLineLink::ToLink,
     })
 }
 
@@ -341,6 +342,24 @@ impl InvoiceLineBuilder {
     /// At this VAT rate in percent, or none.
     pub fn at_the_rate(mut self, rate: Option<Ratio>) -> Self {
         self.0.vat_rate = rate;
+        self
+    }
+
+    /// In this pack as printed, or none.
+    pub fn in_the_pack(mut self, pack_name: Option<&str>) -> Self {
+        self.0.pack_name = pack_name.map(str::to_string);
+        self
+    }
+
+    /// Proposing the article of this name.
+    pub fn proposing(mut self, article: &str) -> Self {
+        self.0.article_proposed = Some(article.to_string());
+        self
+    }
+
+    /// Linked so.
+    pub fn linked(mut self, link: InvoiceLineLink) -> Self {
+        self.0.link = link;
         self
     }
 
