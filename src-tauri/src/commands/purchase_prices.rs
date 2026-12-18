@@ -6,9 +6,9 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Amount, CalendarDay, Ratio as Exact, Sign, shown_amount, shown_amount_value, shown_day,
-    shown_day_beside, shown_day_of_the_year, shown_month, shown_month_of_the_year, shown_number,
-    shown_percentage, shown_reference_unit, shown_unit_price_amount,
+    Amount, CalendarDay, Ratio as Exact, Refusal, Sign, shown_amount, shown_amount_value,
+    shown_day, shown_day_beside, shown_day_of_the_year, shown_month, shown_month_of_the_year,
+    shown_number, shown_percentage, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
     self as purchasing, AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest,
@@ -332,23 +332,26 @@ where
         station_time: ports.station_time,
     };
     let added = add_purchase_price(ports, request).await.map_err(failed)?;
-    added.map(|price| price_of(&price)).map_err(|refusal| {
-        let message = sentence_of(&refusal.message);
-        match refusal.outcome {
-            AddPurchasePriceOutcome::InvalidDate => {
-                ErrorDto::invalid_input("date", &refusal.message)
-            }
-            AddPurchasePriceOutcome::InvalidAmount => amount_refused(&refusal.message),
-            AddPurchasePriceOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
-            AddPurchasePriceOutcome::DateAlreadyPriced { date } => ErrorDto::DateAlreadyPriced {
-                message,
-                data: DateAlreadyPriced {
-                    date: date.to_string(),
-                    day: shown_day(&date),
-                },
+    added
+        .map(|price| price_of(&price))
+        .map_err(|refusal| price_refused(&refusal))
+}
+
+/// What a refusal of a price added says: on its day or its amount, or of its offer.
+pub(super) fn price_refused(refusal: &Refusal<AddPurchasePriceOutcome>) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    match refusal.outcome {
+        AddPurchasePriceOutcome::InvalidDate => ErrorDto::invalid_input("date", &refusal.message),
+        AddPurchasePriceOutcome::InvalidAmount => amount_refused(&refusal.message),
+        AddPurchasePriceOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
+        AddPurchasePriceOutcome::DateAlreadyPriced { date } => ErrorDto::DateAlreadyPriced {
+            message,
+            data: DateAlreadyPriced {
+                date: date.to_string(),
+                day: shown_day(&date),
             },
-        }
-    })
+        },
+    }
 }
 
 /// Corrects the amount of the purchase price that has the identifier, the correction journaled

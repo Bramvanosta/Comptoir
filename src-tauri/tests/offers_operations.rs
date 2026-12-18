@@ -1373,3 +1373,118 @@ async fn cpt_15_11_the_preview_of_a_move_of_an_offer_without_a_price_says_it_goe
         )
     );
 }
+
+/// The plaque of the wholesaler with a price typed in "Nouvelle offre": its amount and its day as
+/// the person typed them.
+fn plaque_at(amount: &str, date: &str) -> Value {
+    with(
+        plaque(),
+        json!({ "price": { "amount": amount, "date": date } }),
+    )
+}
+
+/// The kind of a refusal, the field it is about and why.
+fn kind_field_and_reason(refused: &Result<Value, Value>) -> (Value, Value, Value) {
+    let refusal = refused.as_ref().expect_err("refused");
+    (
+        refusal["kind"].clone(),
+        refusal["data"]["field"].clone(),
+        refusal["data"]["reason"].clone(),
+    )
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_adds_an_offer_with_its_first_price_in_one_write_named_by_the_offer_and_answers_it_priced()
+ {
+    let station = with_an_article_and_suppliers().await;
+    let before = station.entries().len();
+
+    let addition = added(&station, ARTICLE, plaque_at("9,40", "2 mars 2026"))
+        .await
+        .expect("the offer and its price");
+    let shown = shown(&station, ARTICLE).await;
+
+    assert_eq!(addition["id"], json!(FIRST_OFFER));
+    assert_eq!(addition["isPreferred"], json!(true));
+    assert_eq!(addition["currentPrice"]["date"], json!("2026-03-02"));
+    assert_eq!(
+        addition["currentPrice"]["amount"],
+        json!({ "numerator": "47", "denominator": "5" })
+    );
+    assert_eq!(shown["offers"][0]["pack"], json!("plaque de 1 kg"));
+    assert_eq!(shown["offers"][0]["currentPrice"], json!("9,40\u{a0}€"));
+    let entries: Vec<_> = station.entries().into_iter().skip(before).collect();
+    let kinds: Vec<(String, String)> = entries
+        .iter()
+        .map(|recorded| {
+            (
+                recorded.entry.object_kind().to_string(),
+                recorded.entry.object_id().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(kinds.len(), 2);
+    assert_eq!(kinds[0], ("offer".to_string(), FIRST_OFFER.to_string()));
+    assert_eq!(kinds[1].0, "purchase-price");
+    // One write, named by the entry of the offer: Activité tells it as the offer added.
+    let write = entries[0].entry.write();
+    assert_eq!(
+        write.map(|id| id.to_string()),
+        Some(entries[0].entry.id().to_string())
+    );
+    assert!(
+        entries
+            .iter()
+            .all(|recorded| recorded.entry.write() == write)
+    );
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_an_offer_without_a_price_typed_is_added_alone_as_before() {
+    let station = with_an_article_and_suppliers().await;
+    let before = station.entries().len();
+
+    let addition = added(&station, ARTICLE, plaque()).await.expect("the offer");
+
+    assert_eq!(addition["currentPrice"], Value::Null);
+    assert_eq!(station.entries().len(), before + 1);
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_a_price_refused_with_its_offer_is_said_on_its_field_and_keeps_neither() {
+    let station = with_an_article_and_suppliers().await;
+    let before = station.entries().len();
+
+    let below_zero = added(&station, ARTICLE, plaque_at("-1", "2 mars 2026")).await;
+    let unread = added(&station, ARTICLE, plaque_at("abc", "2 mars 2026")).await;
+    let after_tomorrow = added(&station, ARTICLE, plaque_at("9,40", "4 mars 2026")).await;
+    let no_day = added(&station, ARTICLE, plaque_at("9,40", "demain")).await;
+    let empty_day = added(&station, ARTICLE, plaque_at("9,40", "")).await;
+
+    let invalid = json!("invalid_input");
+    assert_eq!(
+        (
+            kind_field_and_reason(&below_zero).0,
+            kind_field_and_reason(&below_zero).1
+        ),
+        (invalid.clone(), json!("amount"))
+    );
+    assert_eq!(kind_field_and_reason(&unread).1, json!("amount"));
+    assert_eq!(kind_field_and_reason(&after_tomorrow).1, json!("date"));
+    assert_eq!(kind_field_and_reason(&no_day).1, json!("date"));
+    assert_eq!(
+        kind_field_and_reason(&empty_day),
+        (invalid, json!("date"), json!("empty"))
+    );
+    assert_eq!(listed(&station, ARTICLE).await, Ok(json!({ "offers": [] })));
+    assert_eq!(station.entries().len(), before);
+}
+
+#[tokio::test]
+async fn acceptance_0_2_0_the_offers_of_an_article_say_today_as_the_day_of_a_price_holds_it() {
+    let station = with_an_article_and_suppliers().await;
+
+    let shown = shown(&station, ARTICLE).await;
+
+    assert_eq!(shown["todayShown"], json!("2 mars 2026"));
+}

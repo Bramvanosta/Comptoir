@@ -548,6 +548,7 @@ export const OFFERS_OF_THE_BUTTER: ShownOffers = {
   ],
   variants: [],
   canBeCompared: true,
+  todayShown: "30 nov. 2026",
 };
 
 /** What uses the butter: its two offers and six recipes. */
@@ -1652,6 +1653,7 @@ const OFFERS_OF_THE_CUP: ShownOffers = {
   ],
   variants: [],
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
 };
 
 /** What uses the paper cup: its offer alone. */

@@ -376,13 +376,14 @@ mod the_other_writes {
     use comptoir_journal::FieldChange;
     use comptoir_journal::testing::a_change_entry;
     use comptoir_purchasing::{
-        Article, ArticleChange, ArticleReading, ChangeArticleOutcome, ChangeArticlePorts,
-        ChangeArticleRequest, ChangeVariantPorts, ChangeVariantRequest, ChoosePreferredOfferPorts,
-        ChoosePreferredOfferRequest, CreateArticleWithAnOfferPorts, CreateVariantsPorts,
-        CreateVariantsRequest, DeleteOfferPorts, DeleteOfferRequest, FirstOffer, MoveOfferPorts,
-        MoveOfferRequest, Offer, OfferReading, OfferVariantOutcome, RecipeId, Variant,
-        VariantChange, change_article, change_variant, choose_preferred_offer,
-        create_article_with_an_offer, create_variants, delete_offer, move_offer,
+        AddOfferWithItsPricePorts, Article, ArticleChange, ArticleReading, ChangeArticleOutcome,
+        ChangeArticlePorts, ChangeArticleRequest, ChangeVariantPorts, ChangeVariantRequest,
+        ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticleWithAnOfferPorts,
+        CreateVariantsPorts, CreateVariantsRequest, DeleteOfferPorts, DeleteOfferRequest,
+        FirstOffer, FirstPrice, MoveOfferPorts, MoveOfferRequest, Offer, OfferReading,
+        OfferVariantOutcome, RecipeId, Variant, VariantChange, add_offer_with_its_price,
+        change_article, change_variant, choose_preferred_offer, create_article_with_an_offer,
+        create_variants, delete_offer, move_offer,
     };
     use uuid::Uuid;
 
@@ -807,6 +808,49 @@ mod the_other_writes {
             .map(|recorded| recorded.entry.object_kind().to_string())
             .collect();
         assert_eq!(deleted, ["purchase-price", "offer", "article"]);
+    }
+
+    /// An offer added with its first price (acceptance of 0.2.0), undone: as one, its price
+    /// deleted, then the offer.
+    #[test]
+    fn an_offer_added_with_its_price_is_undone_as_one() {
+        let given = Given::new();
+        let ports = AddOfferWithItsPricePorts {
+            writes: &given.unit,
+            ids: given.ids.as_ref(),
+            station_time: &given.station_time,
+        };
+        let request = AddOfferRequest {
+            article_id: butter(),
+            supplier_id: supplier_id::LAITERIE.into(),
+            pack_size: Quantity::of(5, Unit::Kilogram),
+            pack_name: Some("motte".to_string()),
+            details: OfferDetails::default(),
+            variant_id: None,
+            actor: assistant(),
+        };
+        let price = FirstPrice {
+            date: day("2026-11-30"),
+            amount: Amount::of_cents(4_200),
+        };
+        let added = at_once(add_offer_with_its_price(ports, request, price))
+            .expect("no failure")
+            .expect("the offer");
+        let addition = given.latest_write();
+
+        let undone = given.undo(addition);
+
+        assert_eq!(undone.expect("no failure"), Ok(()));
+        assert_eq!(given.offer(added.offer.id()), None);
+        assert!(given.prices_of(added.offer.id()).is_empty());
+        let deleted: Vec<String> = given
+            .unit
+            .recorded()
+            .into_iter()
+            .filter(|recorded| recorded.entry.undoes() == Some(addition))
+            .map(|recorded| recorded.entry.object_kind().to_string())
+            .collect();
+        assert_eq!(deleted, ["purchase-price", "offer"]);
     }
 
     /// The carton of butter deleted with its prices, undone: the offer comes back with them, as

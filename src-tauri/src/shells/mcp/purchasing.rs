@@ -180,6 +180,24 @@ pub struct OfferAdditionInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String", extend("format" = "uuid"))]
     pub variant_id: Option<Uuid>,
+    /// Its first price, added with the offer in one write: the offer is not added when the price
+    /// is refused. Left out for an offer without a price yet.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "FirstPriceInput")]
+    pub price: Option<FirstPriceInput>,
+}
+
+/// The first price of an offer added with it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct FirstPriceInput {
+    /// The day the price applies from, `2025-11-12` for example: 2000-01-01 or later, tomorrow at
+    /// the latest.
+    pub date: String,
+    /// The amount of the pack in euros, excluding tax, zero or more, as a decimal text such as
+    /// `9,40`.
+    pub amount: String,
 }
 
 /// A change of the pack and the details of an offer: only the fields given change.
@@ -721,7 +739,7 @@ impl ComptoirMcp {
         name = "add_offer",
         input_schema = input_schema_of::<OfferAdditionInput>(),
         title = "Add an offer",
-        description = "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. An article with variants takes it in one of them (`variantId`, required then, refused for an article without variants). The first offer of an article becomes its preferred one, the first of a variant the preferred one of its variant. Answers the offer. Kept in the change journal with your name.",
+        description = "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. An article with variants takes it in one of them (`variantId`, required then, refused for an article without variants). With `price`, its day and the amount of its pack, the offer and its first price are added together, or neither when the price is refused (on `date` or `amount`). The first offer of an article becomes its preferred one, the first of a variant the preferred one of its variant. Answers the offer, with its current price. Kept in the change journal with your name.",
         annotations(
             title = "Add an offer",
             read_only_hint = false,
@@ -748,6 +766,10 @@ impl ComptoirMcp {
             link: input.link,
             note: input.note,
             variant_id: input.variant_id,
+            price: input.price.map(|price| PurchasePriceAddition {
+                date: price.date,
+                amount: price.amount,
+            }),
         };
         answer_of(
             add_offer_inner(&self.purchasing().ports().await, input.article_id, addition).await,

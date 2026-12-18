@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import type { ArticleOnItsPage as Article, ArticleChange, ErrorDto } from "../api/bindings.ts";
+import type {
+  ArticleOnItsPage as Article,
+  ArticleChange,
+  ErrorDto,
+  OfferAddition,
+} from "../api/bindings.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import {
   type ArticleHeld,
@@ -771,6 +776,7 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
       offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
       variants: [],
       canBeCompared: true,
+      todayShown: "30 nov. 2026",
     },
   });
 
@@ -897,6 +903,104 @@ test("CPT-06.7 AC3 and CPT-23.6 AC4: a pack size the core refuses as no number a
   expect(refused).toHaveLength(1);
 });
 
+// The first price of a new offer (decisions.md, 2026-12-18): today as the core writes it, the
+// day of the offers answered.
+const priceOfTheOffer = (page: Page) => page.getByRole("textbox", { name: "Prix HT", exact: true });
+const dayOfThePrice = (page: Page) => page.getByRole("textbox", { name: "Depuis le", exact: true });
+
+/** The carton of the wholesaler at 89,00 € as the form sends it, from the day given. */
+const theCartonAt = (amount: string, date: string): OfferAddition => ({
+  supplierId: WHOLESALER.supplier.id,
+  packSize: { value: "10", unit: "kilogram" },
+  packName: "carton",
+  price: { date, amount },
+});
+
+/** Types the carton of the wholesaler and its price in "Nouvelle offre". */
+async function typeTheCartonAt(page: Page, amount: string): Promise<void> {
+  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await supplierSelect(page).click();
+  await page.getByRole("option", { name: "Grossiste exemple" }).click();
+  await packSize(page).fill("10");
+  await page.getByRole("textbox", { name: "Contenant", exact: true }).fill("carton");
+  await priceOfTheOffer(page).fill(amount);
+}
+
+test("Acceptance 0.2.0: Nouvelle offre adds the offer with its first price, from today unless another day is typed, in one call", async ({
+  page,
+}) => {
+  await openTheArticle(page, "addition-priced", { ...OF_THE_MOCKUP, offers: [DAIRY] });
+  listingTheSuppliers(page);
+  const { unitPrice: _, ...added } = WHOLESALER_HELD;
+  const sent = answerCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("89,00", "30 nov. 2026")],
+    answer: added,
+  });
+  const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
+
+  await typeTheCartonAt(page, "89,00");
+  // "Prix" and "Depuis le", optional, after the pack; the day is today until another is typed.
+  await expect(priceOfTheOffer(page)).toHaveValue("89,00");
+  await expect(dayOfThePrice(page)).toHaveValue("30 nov. 2026");
+  await expect(priceOfTheOffer(page)).not.toHaveAttribute("required");
+  await expect(dayOfThePrice(page)).not.toHaveAttribute("required");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect(offerLines(page)).toHaveCount(2);
+  await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
+  expect(sent).toHaveLength(1);
+  expect(readAgain).toHaveLength(1);
+});
+
+test("Acceptance 0.2.0: an offer whose price is refused is not added, the refusal said on the price or on its day, which takes the focus", async ({
+  page,
+}) => {
+  await openTheArticle(page, "addition-price-refused", OF_THE_MOCKUP);
+  listingTheSuppliers(page);
+  const amountRefused = failCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("-1", "30 nov. 2026")],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "amount", reason: "below_zero" },
+    },
+  });
+  const dayRefused = failCommand(page, {
+    command: "addOffer",
+    arguments: [BUTTER.id, theCartonAt("89,00", "demain")],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "date", reason: "not_a_day" },
+    },
+  });
+
+  await typeTheCartonAt(page, "-1");
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+  await expect(priceOfTheOffer(page)).toHaveAccessibleDescription(
+    "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+  );
+  await expect(priceOfTheOffer(page)).toBeFocused();
+  await keepScreen(page);
+  await priceOfTheOffer(page).fill("89,00");
+  await dayOfThePrice(page).fill("demain");
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect(dayOfThePrice(page)).toHaveAccessibleDescription(
+    "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+  );
+  await expect(dayOfThePrice(page)).toBeFocused();
+  await expect(priceOfTheOffer(page)).toHaveAccessibleDescription("");
+  // Nothing added: the two offers, and the form still open under them.
+  await expect(offerLines(page)).toHaveCount(3);
+  await expect(offerLines(page).last()).toContainText("Nouvelle offre");
+  expect(amountRefused).toHaveLength(1);
+  expect(dayRefused).toHaveLength(1);
+});
+
 test("CPT-06.7 AC3: when another offer is made the preferred one, the selection moves to it and the offers are read again with their unit prices", async ({
   page,
 }) => {
@@ -985,7 +1089,12 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   const firstRead = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: wholesalerChosen, variants: [], canBeCompared: true },
+    answer: {
+      offers: wholesalerChosen,
+      variants: [],
+      canBeCompared: true,
+      todayShown: "30 nov. 2026",
+    },
   });
 
   await page
@@ -995,7 +1104,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: thirdChosen, variants: [], canBeCompared: true },
+    answer: { offers: thirdChosen, variants: [], canBeCompared: true, todayShown: "30 nov. 2026" },
   });
   await page
     .getByRole("button", { name: "Retenir l'offre Crémerie exemple, plaquette de 500 g" })

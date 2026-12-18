@@ -1006,7 +1006,12 @@ test("Recette rc.5 A: the offer of an ingredient is said under the pointer, its 
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [DAIRY_PLAQUE, WHOLESALER_CARTON], variants: [], canBeCompared: true },
+    answer: {
+      offers: [DAIRY_PLAQUE, WHOLESALER_CARTON],
+      variants: [],
+      canBeCompared: true,
+      todayShown: "30 nov. 2026",
+    },
   });
   const pinnedLine: ComponentOnItsPage =
     BUTTER_LINE.kind === "ingredient"
@@ -1067,7 +1072,12 @@ async function openTheTartPinnedOnTheCarton(page: Page, state: string): Promise<
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [NOTED_PLAQUE, DETAILED_CARTON], variants: [], canBeCompared: true },
+    answer: {
+      offers: [NOTED_PLAQUE, DETAILED_CARTON],
+      variants: [],
+      canBeCompared: true,
+      todayShown: "30 nov. 2026",
+    },
   });
   await openTheFullTart(page, state, { ...THE_FULL_TART, recipe });
 }
@@ -2037,11 +2047,13 @@ const OFFERS_OF_THE_DARK_CHOCOLATE = {
   offers: [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
   variants: [SIXTY_FOUR, FIFTY, SEVENTY],
   canBeCompared: true,
+  todayShown: "30 nov. 2026",
 };
 const OFFERS_OF_THE_FLOUR = {
   offers: [{ ...MILL, variantId: T55.id, isPreferredInVariant: true }],
   variants: [T55, T45],
   canBeCompared: false,
+  todayShown: "30 nov. 2026",
 };
 
 /** The tart whose shavings of dark chocolate ask for any variant, as Variante-recette-choix. */

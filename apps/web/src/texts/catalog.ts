@@ -1222,6 +1222,9 @@ export const catalog = {
       packUnit: "Unité du format",
       packName: "Contenant",
       packNamePlaceholder: "sachet, plaque, carton…",
+      // The first price of a new offer, optional, its amount before tax and its day.
+      price: "Prix HT",
+      priceSince: "Depuis le",
       // The unit of a pack, in its pop-up, as the mockup writes it.
       unitShort: {
         gram: "g",

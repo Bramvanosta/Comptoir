@@ -1285,3 +1285,10 @@ Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../dec
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the pack is typed with the same labels wherever it is typed.
 - Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
 - Built: evidence/0.2.0/articles-list-new-light-1280.png
+
+### G-0.2.0-3
+- Ticket: Acceptance of 0.2.0, the forms of an offer
+- Gap: "Nouvelle offre" has, under the pack, "Prix HT" and "Depuis le" (today at the venue, `30 nov. 2026`), both optional, and the core adds the offer and its first price in one write; `Article-offre` draws neither, and the offer took its price afterwards, in its prices. No unit price of the article is shown while the price is typed.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0; the unit price is left out because no command of the core computes it for a price typed, and the screen computes nothing.
+- Mockup: assets/25.21/mockup-articles-list-offer-light-1280.png
+- Built: evidence/0.2.0/article-offers-addition-priced-light-1280.png, evidence/0.2.0/article-offers-addition-price-refused-light-1280.png

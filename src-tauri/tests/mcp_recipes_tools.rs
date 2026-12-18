@@ -122,6 +122,7 @@ impl Station {
                 link: None,
                 note: None,
                 variant_id: None,
+                price: None,
             },
         )
         .await

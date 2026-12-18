@@ -1983,8 +1983,8 @@ export type Offer = {
 /**
  *  What adds an offer to an article: its supplier, which does not change afterwards, the quantity
  *  it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
- *  anything, empty for nothing, and its details as typed, each left out or empty for none, and the variant of the article it
- *  belongs to.
+ *  anything, empty for nothing, and its details as typed, each left out or empty for none, the variant of the article it
+ *  belongs to, and its first price.
  */
 export type OfferAddition = {
 	supplierId: string,
@@ -2000,6 +2000,11 @@ export type OfferAddition = {
 	 *  refused when it has none.
 	 */
 	variantId?: string,
+	/**
+	 *  Its first price, its day and its amount as typed, added with the offer in one write: the
+	 *  offer is not added when the price is refused. Left out for an offer without a price yet.
+	 */
+	price?: PurchasePriceAddition,
 };
 
 /**
@@ -3605,6 +3610,11 @@ export type ShownOffers = {
 	 *  two offers or more, of one variant or of an article without variants (CPT-15.1).
 	 */
 	canBeCompared: boolean,
+	/**
+	 *  Today at the venue as the field of the day of a price holds it (`30 nov. 2026`), the day
+	 *  the price of a new offer applies from unless the person types another.
+	 */
+	todayShown: string,
 };
 
 /**
