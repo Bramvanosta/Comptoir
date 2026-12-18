@@ -1,5 +1,8 @@
 pub mod article;
 pub mod channel;
+pub mod invoice;
+pub mod invoice_as_read;
+pub mod invoice_file;
 pub mod named;
 pub mod offer;
 pub mod offer_comparison;

@@ -1,6 +1,6 @@
-//! For tests only (feature `test-support`): the builders of an article, a supplier, an offer and a
-//! purchase price, valid by default and changed by one call, the stores of the articles, the
-//! suppliers, the offers and the purchase prices in memory, and what uses an article: its offers,
+//! For tests only (feature `test-support`): the builders of an article, a supplier, an offer, a
+//! purchase price and an invoice, valid by default and changed by one call, the stores of the
+//! articles, the suppliers, the offers, the purchase prices in memory, and what uses an article: its offers,
 //! then what a test tells; the contract suites of the articles and the suppliers that every adapter
 //! of their ports passes (`contract`). The time at the station a test fixes is the kernel's
 //! (`comptoir_kernel::testing::FixedStationTime`), which this feature turns on.
@@ -13,13 +13,16 @@ pub use in_memory::{
     InMemoryArticleUsesReading, InMemoryOfferMoveReading, InMemoryPurchasing, a_component,
 };
 
-use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
+use comptoir_journal::WriteId;
+use comptoir_kernel::{Amount, CalendarDay, Quantity, Ratio, Unit};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleDescription, ArticleId, ArticleType, Offer, OfferDescription, OfferDetails,
-    OfferId, OfferVariant, PurchasePrice, PurchasePriceDescription, PurchasePriceId, Supplier,
-    SupplierDescription, SupplierId, Variant, VariantDescription, VariantId,
+    Article, ArticleDescription, ArticleId, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
+    InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineId, InvoiceState, Offer,
+    OfferDescription, OfferDetails, OfferId, OfferVariant, PurchasePrice, PurchasePriceDescription,
+    PurchasePriceId, ReadingByAi, Supplier, SupplierDescription, SupplierId, Variant,
+    VariantDescription, VariantId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
@@ -270,5 +273,150 @@ impl PurchasePriceBuilder {
     /// The purchase price, or a panic: a builder builds no price the domain refuses.
     pub fn build(self) -> PurchasePrice {
         PurchasePrice::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// An example file of an invoice, valid as it is: a few bytes that start as a PDF does, named
+/// `facture-exemple.pdf`.
+pub fn an_invoice_file() -> InvoiceFile {
+    InvoiceFile::of(
+        "facture-exemple.pdf",
+        b"%PDF-1.4\n% Facture exemple\n".to_vec(),
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// An example line of an invoice, valid as it is: 10 plaques of an example butter at 9,60 €, 96,00
+/// €, at 5,5 %, no article proposed. `an_invoice_line().at(Some(Amount::of_cents(950))).build()`.
+pub fn an_invoice_line() -> InvoiceLineBuilder {
+    InvoiceLineBuilder(InvoiceLineDescription {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0b01).into(),
+        label: "BEURRE EXEMPLE PLQ 1KG".to_string(),
+        quantity: Some(Ratio::from(10)),
+        pack_name: Some("plaque".to_string()),
+        unit_price: Some(Amount::of_cents(960)),
+        amount: Some(Amount::of_cents(9600)),
+        vat_rate: Some(Ratio::of(55, 10)),
+        article_proposed: None,
+    })
+}
+
+pub struct InvoiceLineBuilder(InvoiceLineDescription);
+
+impl InvoiceLineBuilder {
+    pub fn with_id(mut self, id: InvoiceLineId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn labelled(mut self, label: &str) -> Self {
+        self.0.label = label.to_string();
+        self
+    }
+
+    /// At this unit price, or none.
+    pub fn at(mut self, unit_price: Option<Amount>) -> Self {
+        self.0.unit_price = unit_price;
+        self
+    }
+
+    /// At this VAT rate in percent, or none.
+    pub fn at_the_rate(mut self, rate: Option<Ratio>) -> Self {
+        self.0.vat_rate = rate;
+        self
+    }
+
+    /// The description of the line, which an invoice built defines.
+    pub fn build(self) -> InvoiceLineDescription {
+        self.0
+    }
+}
+
+/// An example invoice, valid as it is: `facture-exemple.pdf` to review, numbered `EX-0001` and
+/// dated 28 November 2026, without a supplier, a total or a line.
+/// `an_invoice().with_line(an_invoice_line().build()).recorded_by(write).build()`.
+pub fn an_invoice() -> InvoiceBuilder {
+    InvoiceBuilder(InvoiceDescription {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a01).into(),
+        file_name: "facture-exemple.pdf".to_string(),
+        file_kind: InvoiceFileKind::Pdf,
+        state: InvoiceState::ToReview,
+        readings: Vec::new(),
+        supplier_id: None,
+        supplier_written: None,
+        supplier_proposed: None,
+        number: Some("EX-0001".to_string()),
+        date: Some(day("2026-11-28")),
+        amount_excluding_vat: None,
+        vat: None,
+        amount_including_vat: None,
+        lines: Vec::new(),
+    })
+}
+
+pub struct InvoiceBuilder(InvoiceDescription);
+
+impl InvoiceBuilder {
+    pub fn with_id(mut self, id: InvoiceId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    /// Its file under this name.
+    pub fn of_the_file(mut self, name: &str) -> Self {
+        self.0.file_name = name.to_string();
+        self
+    }
+
+    pub fn from_supplier(mut self, supplier_id: SupplierId) -> Self {
+        self.0.supplier_id = Some(supplier_id);
+        self
+    }
+
+    pub fn numbered(mut self, number: &str) -> Self {
+        self.0.number = Some(number.to_string());
+        self
+    }
+
+    /// The date, written as it travels: `2026-11-28`.
+    pub fn dated(mut self, date: &str) -> Self {
+        self.0.date = Some(day(date));
+        self
+    }
+
+    /// Its three totals: excluding VAT, the VAT and including VAT.
+    pub fn totalling(mut self, excluding_vat: Amount, vat: Amount, including_vat: Amount) -> Self {
+        self.0.amount_excluding_vat = Some(excluding_vat);
+        self.0.vat = Some(vat);
+        self.0.amount_including_vat = Some(including_vat);
+        self
+    }
+
+    /// With the line after those it has.
+    pub fn with_line(mut self, line: InvoiceLineDescription) -> Self {
+        self.0.lines.push(line);
+        self
+    }
+
+    /// With the reading by AI after those it took.
+    pub fn with_reading(mut self, reading: ReadingByAi) -> Self {
+        self.0.readings.push(reading);
+        self
+    }
+
+    /// In this state.
+    pub fn in_the_state(mut self, state: InvoiceState) -> Self {
+        self.0.state = state;
+        self
+    }
+
+    /// Recorded by the write.
+    pub fn recorded_by(self, write: WriteId) -> Self {
+        self.in_the_state(InvoiceState::Recorded { write })
+    }
+
+    /// The invoice, or a panic: a builder builds no invoice the domain refuses.
+    pub fn build(self) -> Invoice {
+        Invoice::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
