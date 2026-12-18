@@ -3,7 +3,8 @@
 //! comptoir-journeys --data <folder> --web <folder> [--day YYYY-MM-DD]
 //!
 //! Opens the SQLite of the data folder as the application does, creating it when missing and making
-//! the venue in the time zone of the system when it has none, listens on the loopback alone
+//! the venue in the time zone of the system when it has none, on its own clock (at noon of the day
+//! given at the venue, as everything it writes), listens on the loopback alone
 //! (127.0.0.1, on a free port), writes its address on its standard output, one
 //! line, then serves the built interface of the web folder and the commands until its standard
 //! input closes.
@@ -78,7 +79,7 @@ async fn run(options: Options) -> Result<(), String> {
     let folder = &options.data;
     std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let OpenedData { database, station } =
-        startup::opened_with_its_station(folder, &system_time_zone())
+        startup::opened_with_its_station(folder, &system_time_zone(), options.day)
             .await
             .map_err(|e| format!("{}: {e}", folder.display()))?;
     let shell = Arc::new(
