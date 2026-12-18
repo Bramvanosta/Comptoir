@@ -61,7 +61,9 @@ pub enum Outcome<R> {
 /// `Outcome::Commit`, the writes and the entries are kept together; on `Outcome::Undo`, on a
 /// failure of the work or of an entry, and when the work recorded no entry, nothing is kept. A
 /// work that commits what it wrote without recording an entry fails with
-/// `WriteFailure::Unrecorded`; one that neither wrote nor recorded gives its value.
+/// `WriteFailure::Unrecorded`; one that neither wrote nor recorded gives its value. A work that
+/// keeps an invoice outside the journal (`Entries::keep_invoice_outside_the_journal`) commits the
+/// invoice without an entry, and nothing else: any other write without its entry still fails.
 ///
 /// The work holds the lock of writing for as long as it runs: it does nothing slow and waits on
 /// nothing but its stores, reads and writes only through the unit's stores, and never runs another
@@ -139,6 +141,7 @@ impl ChangeRecorder {
             undoes: None,
             made: Vec::new(),
             refusal: None,
+            outside_the_journal: false,
         }
     }
 }
@@ -157,6 +160,7 @@ pub struct Entries {
     undoes: Option<WriteId>,
     made: Vec<ChangeEntry>,
     refusal: Option<Refusal<EntryOutcome>>,
+    outside_the_journal: bool,
 }
 
 impl Entries {
@@ -241,6 +245,22 @@ impl Entries {
     /// keeps its own refusal, which the unit gives when the work ends.
     pub fn is_empty(&self) -> bool {
         self.made.is_empty() && self.refusal.is_none()
+    }
+
+    /// Marks the invoice the work writes as a write the change journal does not tell, by
+    /// decision: an invoice dropped, read and corrected before its recording (decisions.md, "The
+    /// choices of the tickets of M5", 2). On `Outcome::Commit` the unit keeps it although the work
+    /// recorded no entry; it tells the invoice from any other write by its store, which masks the
+    /// invoices in memory and counts the rows they changed on SQLite. Any other write without its
+    /// entry still fails `WriteFailure::Unrecorded`; `Outcome::Undo` and an entry refused keep
+    /// nothing, the invoice neither.
+    pub fn keep_invoice_outside_the_journal(&mut self) {
+        self.outside_the_journal = true;
+    }
+
+    /// Whether the work marked an invoice it writes as kept outside the journal.
+    pub fn is_keeping_an_invoice_outside_the_journal(&self) -> bool {
+        self.outside_the_journal
     }
 
     /// The entries recorded, in order, each in the write of the lead, or of the first when the work

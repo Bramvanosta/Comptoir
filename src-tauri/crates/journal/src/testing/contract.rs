@@ -47,7 +47,9 @@ pub fn note_created(note: &ExampleNote) -> ObjectChange {
 }
 
 /// The example store a context would declare: the notes, read and written inside a unit. Writing
-/// a note whose identifier is taken fails, as a primary key refuses it.
+/// a note whose identifier is taken fails, as a primary key refuses it. Beside them, example
+/// invoices, which the change journal does not tell (decisions.md, "The choices of the tickets of
+/// M5", 2): their store tells the unit what it changed, as an invoice store does.
 // Test support only, awaited where it is called: no bound on its futures is needed.
 #[allow(async_fn_in_trait)]
 pub trait ExampleNotes {
@@ -55,26 +57,48 @@ pub trait ExampleNotes {
     async fn write(&mut self, note: &ExampleNote) -> Result<(), Self::Error>;
     /// The notes, in the order of their identifiers.
     async fn all(&mut self) -> Result<Vec<ExampleNote>, Self::Error>;
+    /// Writes the example invoice of this identifier, a write kept outside the journal.
+    async fn write_invoice(&mut self, id: &str) -> Result<(), Self::Error>;
 }
 
 /// The example store in memory.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct InMemoryNotes(pub Vec<ExampleNote>);
+pub struct InMemoryNotes {
+    pub notes: Vec<ExampleNote>,
+    pub invoices: Vec<String>,
+}
+
+impl InMemoryNotes {
+    /// The store with its invoices masked: what the unit compares when its work keeps an invoice
+    /// outside the journal (`InMemoryWriteUnit::keeping_invoices_outside_the_journal`).
+    pub fn without_invoices(&self) -> Self {
+        Self {
+            notes: self.notes.clone(),
+            invoices: Vec::new(),
+        }
+    }
+}
 
 impl ExampleNotes for InMemoryNotes {
     type Error = InMemoryFailure;
 
     async fn write(&mut self, note: &ExampleNote) -> Result<(), InMemoryFailure> {
-        if self.0.iter().any(|kept| kept.id == note.id) {
+        if self.notes.iter().any(|kept| kept.id == note.id) {
             return Err(InMemoryFailure(format!("the note {} exists", note.id)));
         }
-        self.0.push(note.clone());
-        self.0.sort_by(|a, b| a.id.cmp(&b.id));
+        self.notes.push(note.clone());
+        self.notes.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(())
     }
 
     async fn all(&mut self) -> Result<Vec<ExampleNote>, InMemoryFailure> {
-        Ok(self.0.clone())
+        Ok(self.notes.clone())
+    }
+
+    async fn write_invoice(&mut self, id: &str) -> Result<(), InMemoryFailure> {
+        self.invoices.push(id.to_string());
+        self.invoices.sort();
+        Ok(())
     }
 }
 
@@ -91,6 +115,8 @@ pub trait WriteUnitHarness: Sized {
     fn unit(&self) -> &Self::Unit;
     /// The notes kept, in the order of their identifiers, read back from the store.
     async fn notes(&self) -> Vec<ExampleNote>;
+    /// The identifiers of the example invoices kept, in their order, read back from the store.
+    async fn invoices(&self) -> Vec<String>;
     /// The entries kept, in the order of their recording numbers, read back from the store.
     async fn recorded(&self) -> Vec<RecordedEntry>;
 }
@@ -243,6 +269,7 @@ async fn assert_nothing_kept<H: WriteUnitHarness>(
     recorded: &[RecordedEntry],
 ) {
     assert_eq!(harness.notes().await, notes, "the notes are those before");
+    assert!(harness.invoices().await.is_empty(), "no invoice is kept");
     assert_eq!(
         harness.recorded().await,
         recorded,
@@ -362,6 +389,181 @@ pub async fn a_work_that_writes_without_recording_keeps_nothing_and_fails<H: Wri
         "the unit fails: {given:?}"
     );
     assert_nothing_kept(&harness, &notes, &recorded).await;
+}
+
+/// A unit whose work wrote an invoice and keeps it outside the journal keeps it without an entry:
+/// a write the change journal does not tell by decision, an invoice not recorded (CPT-29.1).
+pub async fn an_invoice_kept_outside_the_journal_is_kept_without_an_entry<H: WriteUnitHarness>() {
+    let (harness, notes, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                entries.keep_invoice_outside_the_journal();
+                Ok(Outcome::Commit("kept"))
+            },
+        )
+        .await;
+    assert!(matches!(given, Ok("kept")), "the value is given: {given:?}");
+    assert_eq!(
+        harness.invoices().await,
+        ["invoice-1"],
+        "the invoice is kept"
+    );
+    assert_eq!(harness.notes().await, notes, "the notes are those before");
+    assert_eq!(
+        harness.recorded().await,
+        recorded,
+        "the entries are those before"
+    );
+}
+
+/// A unit whose work keeps an invoice outside the journal, and wrote a note without recording its
+/// entry, keeps nothing and fails: only the invoice is kept outside the journal.
+pub async fn a_write_beside_an_invoice_without_its_entry_keeps_nothing_and_fails<
+    H: WriteUnitHarness,
+>() {
+    let (harness, notes, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let second = example_note("note-2");
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                stores.write(&second).await?;
+                entries.keep_invoice_outside_the_journal();
+                Ok(Outcome::Commit("nothing recorded"))
+            },
+        )
+        .await;
+    assert!(
+        matches!(given, Err(WriteFailure::Unrecorded)),
+        "the unit fails: {given:?}"
+    );
+    assert_nothing_kept(&harness, &notes, &recorded).await;
+}
+
+/// A unit whose work wrote an invoice without keeping it outside the journal keeps nothing and
+/// fails: the invoice is kept outside only when the work says so.
+pub async fn an_invoice_written_without_the_mark_keeps_nothing_and_fails<H: WriteUnitHarness>() {
+    let (harness, notes, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, _: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                Ok(Outcome::Commit("nothing recorded"))
+            },
+        )
+        .await;
+    assert!(
+        matches!(given, Err(WriteFailure::Unrecorded)),
+        "the unit fails: {given:?}"
+    );
+    assert_nothing_kept(&harness, &notes, &recorded).await;
+}
+
+/// A unit whose work keeps an invoice outside the journal and ends with `Outcome::Undo` keeps
+/// nothing, the invoice neither.
+pub async fn an_invoice_kept_outside_the_journal_is_undone_with_its_unit<H: WriteUnitHarness>() {
+    let (harness, notes, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                entries.keep_invoice_outside_the_journal();
+                Ok(Outcome::Undo("an example refusal"))
+            },
+        )
+        .await;
+    assert!(
+        matches!(given, Ok("an example refusal")),
+        "the refusal is given back: {given:?}"
+    );
+    assert_nothing_kept(&harness, &notes, &recorded).await;
+}
+
+/// A unit whose work keeps an invoice outside the journal and records an entry that cannot be
+/// made keeps nothing, the invoice neither, and returns the refusal.
+pub async fn an_invoice_kept_outside_the_journal_beside_an_entry_refused_keeps_nothing<
+    H: WriteUnitHarness,
+>() {
+    let (harness, notes, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let second = example_note("note-2");
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                entries.keep_invoice_outside_the_journal();
+                stores.write(&second).await?;
+                let mut refused = note_created(&second);
+                refused.action = ChangeAction::Changed;
+                entries.record(refused);
+                Ok(Outcome::Commit(()))
+            },
+        )
+        .await;
+    assert!(
+        matches!(&given, Err(WriteFailure::Refused(refusal))
+            if refusal.outcome == EntryOutcome::ValuesAgainstAction),
+        "the refusal of the entry is returned: {given:?}"
+    );
+    assert_nothing_kept(&harness, &notes, &recorded).await;
+}
+
+/// A unit whose work keeps an invoice outside the journal and records the entry of another write
+/// keeps both, with that entry only.
+pub async fn an_invoice_kept_outside_the_journal_beside_a_recorded_write_keeps_both<
+    H: WriteUnitHarness,
+>() {
+    let (harness, _, recorded) =
+        with_one_unit_committed::<H>(Arc::new(IdsInOrder::default())).await;
+    let second = example_note("note-2");
+    let given = harness
+        .unit()
+        .run(
+            &Actor::Person,
+            async |stores: &mut H::Notes, entries: &mut Entries| {
+                stores.write_invoice("invoice-1").await?;
+                entries.keep_invoice_outside_the_journal();
+                stores.write(&second).await?;
+                entries.record(note_created(&second));
+                Ok(Outcome::Commit("kept"))
+            },
+        )
+        .await;
+    assert!(matches!(given, Ok("kept")), "the value is given: {given:?}");
+    assert_eq!(
+        harness.invoices().await,
+        ["invoice-1"],
+        "the invoice is kept"
+    );
+    assert_eq!(
+        harness.notes().await,
+        [example_note("note-1"), second.clone()],
+        "the note is kept"
+    );
+    let changes: Vec<_> = harness
+        .recorded()
+        .await
+        .iter()
+        .skip(recorded.len())
+        .map(|r| r.entry.object_change())
+        .collect();
+    assert_eq!(changes, [note_created(&second)], "the note's entry only");
 }
 
 /// A unit whose work neither wrote nor recorded anything gives its value: nothing changed.

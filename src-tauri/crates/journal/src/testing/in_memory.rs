@@ -143,6 +143,7 @@ pub struct InMemoryWriteUnit<S> {
     recorder: ChangeRecorder,
     kept: Arc<Mutex<Kept<S>>>,
     journal: InMemoryJournal,
+    without_invoices: Option<fn(&S) -> S>,
 }
 
 impl<S> Clone for InMemoryWriteUnit<S> {
@@ -151,6 +152,7 @@ impl<S> Clone for InMemoryWriteUnit<S> {
             recorder: self.recorder.clone(),
             kept: Arc::clone(&self.kept),
             journal: self.journal.clone(),
+            without_invoices: self.without_invoices,
         }
     }
 }
@@ -167,7 +169,19 @@ impl<S: Clone> InMemoryWriteUnit<S> {
             recorder,
             kept: Arc::new(Mutex::new(Kept { stores })),
             journal,
+            without_invoices: None,
         }
+    }
+
+    /// This unit, whose works may keep an invoice outside the journal
+    /// (`Entries::keep_invoice_outside_the_journal`): `without_invoices` gives the stores with
+    /// their invoices masked, which the unit compares to tell a work that wrote anything else
+    /// without recording an entry. A unit composed without it keeps no invoice outside the
+    /// journal: a work that wrote one without an entry fails `WriteFailure::Unrecorded`.
+    #[must_use]
+    pub fn keeping_invoices_outside_the_journal(mut self, without_invoices: fn(&S) -> S) -> Self {
+        self.without_invoices = Some(without_invoices);
+        self
     }
 
     /// The stores, as the units committed them.
@@ -227,18 +241,28 @@ impl<S: Clone + PartialEq + Send> WriteUnit for InMemoryWriteUnit<S> {
         let outcome = work(&mut stores, &mut entries)
             .await
             .map_err(WriteFailure::Failed)?;
+        let outside_the_journal = entries.is_keeping_an_invoice_outside_the_journal();
         let entries = entries.into_entries().map_err(WriteFailure::Refused)?;
         let value = match outcome {
             Outcome::Undo(value) => return Ok(value),
             Outcome::Commit(value) => value,
         };
         if entries.is_empty() {
-            // A work that changed its stores without recording an entry is undone.
-            return if stores == kept.stores {
-                Ok(value)
-            } else {
-                Err(WriteFailure::Unrecorded)
+            // A work that changed its stores without recording an entry is undone, unless all it
+            // changed is an invoice it keeps outside the journal.
+            let unchanged = match self.without_invoices {
+                Some(without_invoices) if outside_the_journal => {
+                    without_invoices(&stores) == without_invoices(&kept.stores)
+                }
+                _ => stores == kept.stores,
             };
+            if !unchanged {
+                return Err(WriteFailure::Unrecorded);
+            }
+            if outside_the_journal {
+                kept.stores = stores;
+            }
+            return Ok(value);
         }
         let mut journal = self.journal.lock();
         let mut recorded = journal.clone();

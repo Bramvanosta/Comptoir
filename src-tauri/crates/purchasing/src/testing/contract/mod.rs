@@ -9,7 +9,8 @@
 //! database.
 //!
 //! The names of the cases are written once, in the macro of each suite (`articles_contract!`,
-//! `suppliers_contract!`, `offers_contract!`, `purchase_prices_contract!`, `components_contract!`),
+//! `suppliers_contract!`, `offers_contract!`, `purchase_prices_contract!`, `components_contract!`,
+//! `invoices_contract!`, the last on a harness of its own, `invoices::InvoicesHarness`),
 //! which an adapter's test file calls with its harness and the form of its
 //! tests: a case added to a suite runs on every adapter.
 //!
@@ -21,6 +22,7 @@
 
 pub mod articles;
 pub mod components;
+pub mod invoices;
 pub mod offers;
 pub mod purchase_prices;
 pub mod suppliers;
@@ -93,7 +95,8 @@ impl PurchasingHarness for InMemory {
 
     async fn new(recorder: ChangeRecorder) -> Self {
         Self {
-            unit: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder),
+            unit: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder)
+                .keeping_invoices_outside_the_journal(InMemoryPurchasing::without_invoices),
             uses: InMemoryArticleUses::default(),
         }
     }

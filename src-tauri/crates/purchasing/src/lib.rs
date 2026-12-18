@@ -10,6 +10,10 @@
 //! read the supplier report since a day and the purchases of one supplier, and that undo a write
 //! from the change journal, each write with its entries in the change journal, and the ports they
 //! read and write through.
+//! The supplier invoices (M5): an invoice added to read from its file, what a reading by AI answers
+//! of it read into its lines, corrected, listed, read with the price each line gives at the venue,
+//! and discarded, kept outside the change journal until its recording; whether the venue is subject
+//! to VAT is asked of Profitability through a port of its own (`VenueVat`).
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -97,6 +101,16 @@ pub use application::delete_supplier::{
 pub use application::delete_variant::{
     DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
 };
+pub use application::invoice_ports::{
+    InvoiceListing, InvoiceRepository, ListedInvoice, VenueVat, in_the_order_listed,
+};
+pub use application::invoices::{
+    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ChangeInvoiceRequest,
+    CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, DiscardInvoiceOutcome,
+    DiscardInvoicePorts, DiscardInvoiceRequest, KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts,
+    KeepInvoiceReadingRequest, add_invoice_to_read, change_invoice, correct_invoice_line,
+    discard_invoice, keep_invoice_reading, unknown_invoice_message,
+};
 pub use application::merge_articles::{
     ArticleMerge, ArticleMergeReading, ArticleToMerge, ArticlesToMerge, MergeArticlesOutcome,
     MergeArticlesPorts, MergeArticlesRequest, PreviewArticleMergeRequest, merge_articles,
@@ -122,6 +136,10 @@ pub use application::purchase_price_ports::{
 pub use application::purchase_price_writes::PURCHASE_PRICE_OBJECT_KIND;
 pub use application::read_articles::{
     ReadArticleOutcome, list_articles, read_article, read_article_uses,
+};
+pub use application::read_invoices::{
+    InvoiceRead, ReadInvoiceOutcome, ReadInvoicePorts, list_invoices, read_invoice,
+    read_invoice_file,
 };
 pub use application::read_offers::{
     ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, ListedVariant, OffersAndVariants,
@@ -173,6 +191,17 @@ pub use domain::article::{
 /// How the names of what Purchasing names are called in a refusal, for an adapter that reads a
 /// name alone through `Name::parse`.
 pub use domain::channel::{ChannelId, NamedChannel, channels_in_the_order_of_their_names};
+pub use domain::invoice::{
+    CorrectedField, Invoice, InvoiceChange, InvoiceCorrectionOutcome, InvoiceDefinitionOutcome,
+    InvoiceDescription, InvoiceField, InvoiceId, InvoiceLine, InvoiceLineCorrection,
+    InvoiceLineDescription, InvoiceLineField, InvoiceLineId, InvoiceState, LinePriceOutcome,
+    MAXIMUM_INVOICE_TEXT_LENGTH, ReadingByAi,
+};
+pub use domain::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadingFailure};
+pub use domain::invoice_file::{
+    InvoiceFile, InvoiceFileKind, InvoiceFileOutcome, MAXIMUM_FILE_NAME_LENGTH,
+    MAXIMUM_INVOICE_FILE_BYTES,
+};
 pub use domain::named;
 pub use domain::offer::{
     ArticleMergeField, ArticleMergeOutcome, ArticleMerging, ArticleOffers, ArticleOffersOutcome,
