@@ -22,6 +22,8 @@
 //! one write from the source `invoice`, each price it gives a dated price of its offer whose source
 //! is the invoice, the articles it creates and the labels of its lines confirmed for its supplier,
 //! and that write undone at once, its undo undone in turn while the invoice is as the undo left it.
+//! The real spending read from the invoices recorded: per supplier over a month, three or twelve,
+//! and for one supplier its months and what is bought there most.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
 //! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
 //! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
@@ -170,6 +172,9 @@ pub use application::read_purchase_prices::{
     ListPurchasePricesOfOfferPorts, ListPurchasePricesOutcome, PurchasePricesOfOffer,
     list_purchase_prices_of_offer,
 };
+pub use application::read_spending::{
+    ReadSpendingPorts, ReadSpendingRequest, Spending, SupplierSpending, read_spending,
+};
 pub use application::read_supplier_report::{
     BoughtFromSupplier, ChangedPrice, CheaperElsewhere, OfferBought, PriceSince,
     PurchasesOfSupplier, ReadPurchasesOfSupplierOutcome, ReadSupplierReportOutcome, SupplierReport,
@@ -255,6 +260,7 @@ pub use domain::purchase_price::{
     current_price_among, from_the_latest,
 };
 pub use domain::recipe::RecipeId;
+pub use domain::spending::{Month, SpendingPeriod};
 pub use domain::supplier::{
     MAXIMUM_NOTE_LENGTH, Supplier, SupplierChange, SupplierChanging, SupplierDefinitionOutcome,
     SupplierDescription, SupplierField, SupplierId,

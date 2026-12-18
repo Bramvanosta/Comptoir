@@ -6,7 +6,7 @@ use comptoir_journal::{
     ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion,
     WriteId, WriteToUndo, WriteToUndoReading,
 };
-use comptoir_kernel::{CalendarDay, Conversion, Name, Quantity, Ratio, Unit};
+use comptoir_kernel::{CalendarDay, Conversion, Name, Quantity, Ratio, Sign, Unit};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -791,6 +791,24 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
                 line_count: invoice.lines().len(),
                 amount_excluding_vat: invoice.amount_excluding_vat().cloned(),
             })
+            .collect())
+    }
+
+    async fn recorded_invoices_between(
+        &self,
+        from: &CalendarDay,
+        to: &CalendarDay,
+    ) -> Result<Vec<Invoice>, InMemoryFailure> {
+        let within = |date: &CalendarDay| {
+            date.compare(from) != Sign::Negative && date.compare(to) != Sign::Positive
+        };
+        let invoices = self
+            .stores()
+            .invoices
+            .into_iter()
+            .map(|(invoice, _)| invoice);
+        Ok(invoices
+            .filter(|invoice| invoice.state().is_recorded() && invoice.date().is_some_and(within))
             .collect())
     }
 }

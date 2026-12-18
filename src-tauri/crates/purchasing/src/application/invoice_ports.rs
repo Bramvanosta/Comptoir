@@ -103,6 +103,15 @@ pub trait InvoiceListing {
 
     /// Every invoice as the list shows it, in no order that is promised, without reading a file.
     fn list_invoices(&self) -> impl Future<Output = Result<Vec<ListedInvoice>, Self::Error>>;
+
+    /// The invoices recorded dated from one day to the other, both included, each with its lines
+    /// and without its file's bytes, in no order that is promised: one read whatever their number,
+    /// as the real spending reads them (CPT-29.5).
+    fn recorded_invoices_between(
+        &self,
+        from: &CalendarDay,
+        to: &CalendarDay,
+    ) -> impl Future<Output = Result<Vec<Invoice>, Self::Error>>;
 }
 
 /// Whether the venue is subject to VAT, which Profitability keeps (`Venue::is_subject_to_vat`):
