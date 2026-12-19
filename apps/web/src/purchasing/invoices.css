@@ -1,0 +1,82 @@
+/* Factures (CPT-29.6), as `M5-factures` and `M5-deposer` draw them. */
+
+/* The state of an invoice in its cell: what the core says, what the person can do under it, and
+   "Réessayer" 8 points after it; margins, as Safari 13.1 has no gap in a flex line. */
+.invoices-state {
+  display: inline-flex;
+  align-items: center;
+}
+
+.invoices-state-said {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.invoices-state-hint {
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.invoices-state > .ui-button {
+  flex: none;
+  margin-left: var(--space-8);
+}
+
+/* The refusal of a file, above the table, 16 points over it. */
+.invoices-refused {
+  margin-bottom: var(--space-16);
+}
+
+.invoices-refused p {
+  margin: 0;
+}
+
+/* The veil of files dragged over the screen: over the content under the toolbar, 16 points in
+   from its edges, dashed in the accent on the selected ground, the badge, the title and the hints
+   12 points apart in its middle; a grid, whose gap Safari 13.1 has. The drag passes through it. */
+.invoices-veil {
+  position: fixed;
+  z-index: calc(var(--layer-overlay) - 1);
+  top: calc(var(--size-toolbar) + var(--space-16));
+  right: var(--space-16);
+  bottom: var(--space-16);
+  left: calc(var(--size-sidebar) + var(--space-16));
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  grid-row-gap: var(--space-12);
+  box-sizing: border-box;
+  padding: var(--space-24);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-12);
+  background: var(--selected);
+  opacity: 0.96;
+  text-align: center;
+  pointer-events: none;
+}
+
+.invoices-veil p {
+  margin: 0;
+}
+
+/* Prune A's `pa-display` at 20 points. */
+.invoices-veil-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Prune A's `pa-hint`. */
+.invoices-veil-hint {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.invoices-veil-leaves {
+  max-width: 420px;
+}

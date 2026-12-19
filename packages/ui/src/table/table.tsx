@@ -76,7 +76,9 @@ export function Table({
 
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, index: number): void {
     const row = rows[index];
-    if (action === undefined || row === undefined || event.altKey || event.metaKey) {
+    // A key pressed on a control of a cell is the control's: Enter on a button presses it alone.
+    const isOnTheRow = event.target === event.currentTarget;
+    if (!isOnTheRow || action === undefined || row === undefined || event.altKey || event.metaKey) {
       return;
     }
     if (event.key === "Enter") {
