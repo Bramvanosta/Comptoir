@@ -19,6 +19,7 @@ mod fixed_charges;
 mod full_costs;
 mod icons;
 mod input;
+mod invoice_reviewed;
 mod invoices;
 mod journal;
 mod journal_said;
@@ -109,6 +110,12 @@ pub use full_costs::{
     read_margins_of_product_with_exact_inner, read_margins_on_channel_inner,
 };
 pub use icons::search_icons_inner;
+pub use invoice_reviewed::{
+    FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
+    correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
+    leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
+    read_invoice_preview_inner,
+};
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
 pub use invoices::{
@@ -395,6 +402,15 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoices::tauri_commands::read_invoice_files,
             invoices::tauri_commands::retry_invoice_reading,
             invoices::tauri_commands::list_invoices,
+            invoice_reviewed::tauri_commands::read_invoice,
+            invoice_reviewed::tauri_commands::read_invoice_preview,
+            invoice_reviewed::tauri_commands::open_invoice_file,
+            invoice_reviewed::tauri_commands::change_invoice,
+            invoice_reviewed::tauri_commands::correct_invoice_line,
+            invoice_reviewed::tauri_commands::link_invoice_line,
+            invoice_reviewed::tauri_commands::create_article_for_invoice_line,
+            invoice_reviewed::tauri_commands::leave_invoice_line,
+            invoice_reviewed::tauri_commands::discard_invoice,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

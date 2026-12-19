@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::api_key::ApiKey;
 use crate::domain::reading::AiReading;
@@ -51,6 +52,13 @@ pub trait ReadingLedger: Send + Sync {
         &self,
         since: DateTime<Utc>,
     ) -> impl Future<Output = Result<Vec<AiReading>, Self::Error>> + Send;
+
+    /// The reading of the identifier, none when no reading has it: when an invoice was last read
+    /// (CPT-29.14).
+    fn find_reading(
+        &self,
+        id: Uuid,
+    ) -> impl Future<Output = Result<Option<AiReading>, Self::Error>> + Send;
 }
 
 /// A ledger shared, as one ledger.
@@ -69,5 +77,12 @@ impl<L: ReadingLedger> ReadingLedger for std::sync::Arc<L> {
         since: DateTime<Utc>,
     ) -> impl Future<Output = Result<Vec<AiReading>, Self::Error>> + Send {
         self.as_ref().readings_since(since)
+    }
+
+    fn find_reading(
+        &self,
+        id: Uuid,
+    ) -> impl Future<Output = Result<Option<AiReading>, Self::Error>> + Send {
+        self.as_ref().find_reading(id)
     }
 }

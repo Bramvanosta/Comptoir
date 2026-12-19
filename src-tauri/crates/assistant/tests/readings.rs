@@ -30,6 +30,13 @@ fn recette_rc5_k_the_ledger_in_memory_reads_the_readings_since_an_instant_in_the
 }
 
 #[test]
+fn cpt_29_14_the_ledger_in_memory_finds_a_reading_by_its_identifier() {
+    at_once(contract::a_reading_is_found_by_its_identifier(
+        InMemoryReadingLedger::default(),
+    ));
+}
+
+#[test]
 fn recette_rc5_k_a_reading_is_kept_now_under_a_new_identifier_with_what_it_took_and_cost() {
     let ledger = InMemoryReadingLedger::default();
     let id = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_0a01);

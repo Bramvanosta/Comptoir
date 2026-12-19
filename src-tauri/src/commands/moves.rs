@@ -92,7 +92,7 @@ fn on_the_field(field: &str) -> RefusedField {
 /// manque le poids d'une pi\u{E8}ce et le poids d'un litre`), then the conversions no weight gives,
 /// since a cost converts with one weight at a time: a volume and pieces never convert into each
 /// other (`un volume ne se convertit pas en pi\u{E8}ces`).
-fn conversion_lacking(from: &[Dimension], to: Dimension) -> String {
+pub(super) fn conversion_lacking(from: &[Dimension], to: Dimension) -> String {
     let lacks = |weight| {
         from.iter()
             .any(|dimension| needs(*dimension, to) == Some(weight))
@@ -151,7 +151,7 @@ fn needs(from: Dimension, to: Dimension) -> Option<Weight> {
 }
 
 /// A dimension as the wire names it.
-fn dimension_key(dimension: Dimension) -> String {
+pub(super) fn dimension_key(dimension: Dimension) -> String {
     match dimension {
         Dimension::Mass => "mass",
         Dimension::Volume => "volume",
@@ -220,7 +220,7 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
             ),
             data: PackNotConverting {
                 field: field.to_string(),
-                offer_id: asked.offer_id.to_string(),
+                offer_id: Some(asked.offer_id.to_string()),
                 from: dimension_key(from),
                 to: dimension_key(to),
             },
@@ -533,7 +533,7 @@ pub(super) fn merge_refused(
                 ),
                 data: PackNotConverting {
                     field: field.to_string(),
-                    offer_id: offer_id.to_string(),
+                    offer_id: Some(offer_id.to_string()),
                     from: dimension_key(from),
                     to: dimension_key(to),
                 },

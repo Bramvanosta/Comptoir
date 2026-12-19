@@ -2,14 +2,21 @@
 //! read as its reading answers it, matched by the labels its supplier's invoices confirmed, its
 //! lines left that match nothing, then recorded in one write unit, kept whole with its entries of
 //! the source `invoice`; or kept not at all when the unit fails after its prices; and recorded once
-//! when two units record it from two connections. Every label, number and figure is an example of
-//! a fictional pastry shop.
+//! when two units record it from two connections. And EX-2041 reviewed on the commands (CPT-29.14):
+//! read on the wire with its words, a line created, a price corrected and a rate refused from the
+//! JSON a shell sends, kept on SQLite, and the invoice discarded with its file and its lines. Every
+//! label, number and figure is an example of a fictional pastry shop.
 
 use std::sync::Arc;
 
 use comptoir_example_data::{ExampleInvoiceAsRead, example_data, invoice_files, offer_id};
 use comptoir_journal::{Actor, Source, StationId};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
+use comptoir_lib::commands::{
+    correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
+    read_invoice_inner,
+};
+use comptoir_lib::contract::{ArticleOfAnInvoiceLine, InvoiceLineCorrectionGiven};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::venue::VatOfTheVenue;
@@ -21,8 +28,10 @@ use comptoir_purchasing::{
     add_invoice_to_read, keep_invoice_reading, leave_invoice_line, list_purchase_prices_of_offer,
     record_invoice,
 };
+use comptoir_sqlite::SqliteReadingLedger;
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::testing::one_after_the_other;
+use serde_json::json;
 
 /// The example data loaded on a database of its own, and Purchasing of the person at the station
 /// on it, at the set's today.
@@ -306,4 +315,153 @@ async fn ac3_two_recordings_of_ex_2041_by_two_units_on_two_connections_keep_one_
         .filter(|price| price.date().to_string() == "2026-11-28")
         .count();
     assert_eq!(of_28_november, 1);
+}
+
+/// EX-2041 as `read_invoice` answers it on the wire, read without a reading of the ledger.
+async fn on_the_wire(loaded: &Loaded, id: InvoiceId) -> serde_json::Value {
+    let ports = loaded.purchasing.ports().await;
+    let ledger = SqliteReadingLedger::on(loaded.database.database());
+    let read = read_invoice_inner(
+        ports.unit,
+        &VatOfTheVenue(ports.unit),
+        &ledger,
+        ports.station_time,
+        id.into(),
+    )
+    .await
+    .expect("the invoice read");
+    serde_json::to_value(read).expect("JSON")
+}
+
+#[tokio::test]
+async fn cpt_29_14_ac1_ex_2041_read_on_sqlite_goes_on_the_wire_with_its_words() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+
+    let read = on_the_wire(&loaded, id).await;
+
+    assert_eq!(read["state"], json!("to_review"));
+    assert_eq!(read["title"], json!("Facture EX-2041"));
+    assert_eq!(read["fields"]["number"], json!("EX-2041"));
+    assert_eq!(read["fields"]["canChange"], json!(true));
+    assert_eq!(read["linesMeta"], json!("4, dont 1 hausse"));
+    assert_eq!(
+        read["lines"][0]["price"],
+        json!({ "kind": "change", "before": "9,40\u{A0}\u{20AC}", "after": "9,60\u{A0}\u{20AC}", "tone": "bad" })
+    );
+    assert_eq!(read["lines"][0]["state"], json!("linked"));
+    assert_eq!(read["lines"][2]["state"], json!("left"));
+    assert_eq!(read["total"]["heading"], json!("Total des lignes"));
+    assert_eq!(
+        read["total"]["checked"],
+        json!({ "shown": "\u{E9}gal au montant de la facture", "tone": "good" })
+    );
+    assert_eq!(read["recordShown"], json!("Enregistrer 1 prix"));
+    assert_eq!(read["canRecord"], json!(true));
+    assert_eq!(read["recordHelp"], json!(null));
+    assert_eq!(read["file"]["isAPhoto"], json!(false));
+    assert_eq!(read["file"]["readShown"], json!(null));
+    assert_eq!(read["file"]["costShown"], json!(null));
+}
+
+#[tokio::test]
+async fn cpt_29_14_ac2_the_mascarpone_created_from_the_wire_is_kept_on_sqlite_to_create() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let mascarpone = loaded.invoice(id).await.lines()[2].id();
+    let ports = loaded.purchasing.ports().await;
+    let article: ArticleOfAnInvoiceLine = serde_json::from_value(json!({
+        "name": "Mascarpone 40 %",
+        "type": "ingredient",
+        "unit": "gram",
+        "packSize": { "value": "500", "unit": "gram" },
+    }))
+    .expect("an article from the wire");
+
+    create_article_for_invoice_line_inner(&ports, id.into(), mascarpone.into(), article)
+        .await
+        .expect("the line marked to create its article");
+
+    let kept = loaded.invoice(id).await;
+    let InvoiceLineLink::ToCreate(to_create) = kept.lines()[2].link() else {
+        panic!("not to create: {:?}", kept.lines()[2].link());
+    };
+    assert_eq!(to_create.name.value(), "Mascarpone 40 %");
+    let read = on_the_wire(&loaded, id).await;
+    assert_eq!(read["lines"][2]["state"], json!("to_create"));
+    assert_eq!(read["recordShown"], json!("Enregistrer 2 prix"));
+}
+
+#[tokio::test]
+async fn cpt_29_14_ac3_the_butter_corrected_from_the_wire_is_kept_on_sqlite_and_a_rate_refused_on_its_field()
+ {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let butter = loaded.invoice(id).await.lines()[0].id();
+    let ports = loaded.purchasing.ports().await;
+    let correction: InvoiceLineCorrectionGiven =
+        serde_json::from_value(json!({ "unitPrice": "9,70 \u{20AC}" })).expect("from the wire");
+
+    correct_invoice_line_inner(&ports, id.into(), butter.into(), correction)
+        .await
+        .expect("the price corrected");
+
+    let kept = loaded.invoice(id).await;
+    let read = on_the_wire(&loaded, id).await;
+    assert_eq!(read["lines"][0]["unitPrice"], json!("9,70"));
+    assert!(kept.lines()[0].unit_price().is_some());
+    let refused: InvoiceLineCorrectionGiven =
+        serde_json::from_value(json!({ "vatRate": "250" })).expect("from the wire");
+    let refused = correct_invoice_line_inner(&ports, id.into(), butter.into(), refused)
+        .await
+        .expect_err("a rate of 250 refused");
+    let refused = serde_json::to_value(refused).expect("JSON");
+    assert_eq!(refused["kind"], json!("invalid_input"));
+    assert_eq!(refused["data"]["field"], json!("vatRate"));
+    let unknown_field =
+        serde_json::from_value::<InvoiceLineCorrectionGiven>(json!({ "rate": "5,5" }));
+    assert!(unknown_field.is_err());
+}
+
+/// Aperçu in these tests, which opens nothing and keeps no copy.
+struct NothingOpened;
+
+impl comptoir_lib::commands::InvoiceFileOpening for NothingOpened {
+    async fn open_in_preview(
+        &self,
+        _id: uuid::Uuid,
+        _name: &str,
+        _bytes: &[u8],
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
+    async fn forget(&self, _id: uuid::Uuid) {}
+}
+
+#[tokio::test]
+async fn cpt_29_14_ac4_ex_2041_discarded_on_sqlite_keeps_neither_its_rows_nor_its_file() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let (invoices, files, lines) = (
+        loaded.rows_of("invoice").await,
+        loaded.rows_of("invoice_file").await,
+        loaded.rows_of("invoice_line").await,
+    );
+    let ports = loaded.purchasing.ports().await;
+
+    discard_invoice_inner(&ports, &NothingOpened, id.into())
+        .await
+        .expect("the invoice discarded");
+
+    assert_eq!(loaded.rows_of("invoice").await, invoices - 1);
+    assert_eq!(loaded.rows_of("invoice_file").await, files - 1);
+    assert_eq!(loaded.rows_of("invoice_line").await, lines - 4);
+    let again = discard_invoice_inner(&ports, &NothingOpened, id.into())
+        .await
+        .expect_err("discarded once");
+    assert_eq!(
+        serde_json::to_value(again).expect("JSON")["kind"],
+        json!("unknown_invoice")
+    );
 }

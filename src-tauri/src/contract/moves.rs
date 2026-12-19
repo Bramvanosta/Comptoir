@@ -82,13 +82,15 @@ pub struct ShownArticleMerge {
 }
 
 /// The pack of an offer that does not convert to the unit of an article: the field of the form
-/// it is about (`articleId` for a move, `keptArticleId` for a merge), the offer, and the
-/// conversion the article lacks, from the dimension of the pack to the dimension it is dosed in.
+/// it is about (`articleId` for a move, `keptArticleId` for a merge, `offerId`, `articleId` or
+/// `packSize` for a line of an invoice), the offer, `null` for a line linked to an article or
+/// created, and the conversion the article lacks, from the dimension of the pack to the dimension
+/// it is dosed in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackNotConverting {
     pub field: String,
-    pub offer_id: String,
+    pub offer_id: Option<String>,
     pub from: String,
     pub to: String,
 }

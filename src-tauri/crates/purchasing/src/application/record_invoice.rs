@@ -21,6 +21,7 @@ use super::invoices::unknown_invoice_message;
 use super::offer_ports::OfferRepository;
 use super::purchase_price_ports::{PurchasePriceFault, PurchasePriceRepository};
 use super::purchase_price_writes::{JOURNALED_PURCHASE_PRICE, price_for_change};
+use super::read_invoices::{PriceOnTheDay, price_on_the_day};
 use super::supplier_ports::SupplierRepository;
 use crate::domain::article::{Article, ArticleDescription};
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId, InvoiceState};
@@ -153,16 +154,6 @@ enum NotGiven {
     Refused(RecordInvoiceOutcome),
 }
 
-/// What the price of an offer of the invoice's day asks of the recording.
-enum OnTheDay {
-    /// The offer has that price that day already: nothing is written.
-    Nothing,
-    /// A price of the offer from the invoice's day.
-    Add,
-    /// The price of that day typed by hand, corrected.
-    Correct(PurchasePrice),
-}
-
 /// Records an invoice reviewed, in one unit whose entries all carry the source `invoice`, which
 /// the use case gives them itself, the invoice its lead: refused, nothing written, `unknown_invoice`,
 /// `invoice_to_read`, `invoice_recorded`, `supplier_missing` without a supplier, `invalid_date`
@@ -254,12 +245,11 @@ where
         let mut on_the_day = Vec::with_capacity(given.len());
         for (line, line_gives) in &given {
             let Some(Given::Offer { offer_id, price }) = line_gives else {
-                on_the_day.push(OnTheDay::Add);
+                on_the_day.push(PriceOnTheDay::Add);
                 continue;
             };
             match priced_that_day(stores, &invoice, *offer_id, price, &day).await? {
-                Ok(asked) => on_the_day.push(asked),
-                Err(other) => {
+                PriceOnTheDay::Refused { invoice: other } => {
                     let number = stores
                         .find_invoice_for_change(other)
                         .await?
@@ -276,6 +266,7 @@ where
                     };
                     return Ok(refused(outcome, message));
                 }
+                asked => on_the_day.push(asked),
             }
         }
         let mut recorded = invoice.clone();
@@ -604,34 +595,21 @@ fn offer_given_twice(given: &[(&InvoiceLine, Option<Given>)]) -> Option<Vec<Invo
     None
 }
 
-/// What the price a line gives for an offer asks on the invoice's day: nothing when it is the
-/// price the offer has that day; the correction of a price of that day typed by hand at another
-/// price; else a price from that day. A price of that day another invoice gave at another price
-/// refuses the line, naming that invoice.
+/// What the price a line gives for an offer asks on the invoice's day, by the rule the reading
+/// of the invoice shows (`price_on_the_day`).
 async fn priced_that_day<S, E>(
     stores: &mut S,
     invoice: &Invoice,
     offer_id: OfferId,
     price: &Amount,
     day: &CalendarDay,
-) -> Result<Result<OnTheDay, InvoiceId>, E>
+) -> Result<PriceOnTheDay, E>
 where
     S: PurchasePriceRepository<Error = E>,
 {
     let prices = stores.list_purchase_prices_of_offer(offer_id).await?;
-    let Some(that_day) = current_price_among(&prices, day) else {
-        return Ok(Ok(OnTheDay::Add));
-    };
-    if that_day.amount() == price {
-        return Ok(Ok(OnTheDay::Nothing));
-    }
-    if that_day.date() != day {
-        return Ok(Ok(OnTheDay::Add));
-    }
-    Ok(match that_day.invoice_id() {
-        Some(other) if other != invoice.id() => Err(other),
-        _ => Ok(OnTheDay::Correct(that_day.clone())),
-    })
+    let current = current_price_among(&prices, day);
+    Ok(price_on_the_day(invoice.id(), current, price, day))
 }
 
 /// What the writes of the lines of one invoice share.
@@ -695,7 +673,7 @@ impl Writing<'_> {
         stores: &mut S,
         entries: &mut Entries,
         given: Given,
-        asked: OnTheDay,
+        asked: PriceOnTheDay,
     ) -> Result<Result<Option<OfferId>, Refusal<RecordInvoiceOutcome>>, E>
     where
         S: ArticleRepository<Error = E>
@@ -714,12 +692,15 @@ impl Writing<'_> {
         match given {
             Given::Offer { offer_id, price } => {
                 match asked {
-                    OnTheDay::Nothing => {}
-                    OnTheDay::Add => {
+                    PriceOnTheDay::Nothing => {}
+                    PriceOnTheDay::Refused { .. } => {
+                        panic!("A line refused for its price of the day is written.")
+                    }
+                    PriceOnTheDay::Add => {
                         let price = or_refused!(self.price_of(offer_id, &price));
                         or_refused!(add_price(stores, entries, &price).await?);
                     }
-                    OnTheDay::Correct(typed) => {
+                    PriceOnTheDay::Correct(typed) => {
                         or_refused!(self.correct(stores, entries, &typed, price).await?);
                     }
                 }

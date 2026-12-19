@@ -1,14 +1,33 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  ArticleOfAnInvoiceLine,
+  ArticleType,
   commands,
   ErrorDto,
+  InvoiceChangeGiven,
   InvoiceFileGiven,
   InvoiceFilter,
+  InvoiceLineCorrectionGiven,
+  InvoiceLineLinkGiven,
+  InvoicePreview,
+  PackNotConverting,
   PurchasingInTheSidebar,
+  RefusedField,
   RefusedFile,
   ShownInvoice,
+  ShownInvoiceFields,
+  ShownInvoiceFile,
+  ShownInvoiceLine,
+  ShownInvoiceLinePrice,
+  ShownInvoiceLineState,
+  ShownInvoiceRead,
   ShownInvoiceState,
+  ShownInvoiceTotal,
   ShownInvoices,
+  Tone,
+  Toned,
+  TypedQuantity,
+  Unit,
 } from "./bindings.ts";
 
 // CPT-29.13 AC5: the reading of the invoices, generated from the core. The window opens the panel
@@ -97,5 +116,126 @@ describe("the commands of the reading of the invoices", () => {
 
   it("CPT-29.13 AC1: the sidebar counts the invoices to read or to review beside Factures", () => {
     expectTypeOf<PurchasingInTheSidebar["invoicesShown"]>().toEqualTypeOf<string>();
+  });
+});
+
+// CPT-29.14 AC5: an invoice reviewed, generated from the core. The window reads an invoice with
+// the words the core writes, the picture of its first page, opens its file in Aperçu, changes its
+// fields, corrects, links, creates and leaves its lines, and discards it; each refusal of CPT-29.1
+// and CPT-29.3 is a member of the typed error.
+
+describe("the commands of an invoice reviewed", () => {
+  it("CPT-29.14 AC5: an invoice is read by its identifier, with its fields, lines, total and file", () => {
+    expectTypeOf<Parameters<typeof commands.readInvoice>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.readInvoice>>().toEqualTypeOf<ShownInvoiceRead>();
+    expectTypeOf<Failure<typeof commands.readInvoice>>().toEqualTypeOf<ErrorDto>();
+    expectTypeOf<ShownInvoiceRead["state"]>().toEqualTypeOf<ShownInvoiceState>();
+    expectTypeOf<ShownInvoiceRead["fields"]>().toEqualTypeOf<ShownInvoiceFields>();
+    expectTypeOf<ShownInvoiceRead["lines"][number]>().toEqualTypeOf<ShownInvoiceLine>();
+    expectTypeOf<ShownInvoiceRead["total"]>().toEqualTypeOf<ShownInvoiceTotal>();
+    expectTypeOf<ShownInvoiceRead["file"]>().toEqualTypeOf<ShownInvoiceFile>();
+    expectTypeOf<ShownInvoiceRead["recordHelp"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceRead["canRecord"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ShownInvoiceFields["supplierId"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceFields["canChange"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ShownInvoiceLine["state"]>().toEqualTypeOf<ShownInvoiceLineState>();
+    expectTypeOf<ShownInvoiceLineState>().toEqualTypeOf<
+      "linked" | "to_gain_an_offer" | "to_create" | "to_link" | "left"
+    >();
+    expectTypeOf<ShownInvoiceLine["price"]>().toEqualTypeOf<ShownInvoiceLinePrice>();
+    expectTypeOf<ShownInvoiceLinePrice>().toEqualTypeOf<
+      | { kind: "change"; before: string; after: string; tone: Tone }
+      | { kind: "rate"; shown: string; tone: Tone }
+      | { kind: "tagged"; tag: string; shown: string }
+      | { kind: "to_link" }
+    >();
+    expectTypeOf<ShownInvoiceLine["said"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceTotal["checked"]>().toEqualTypeOf<Toned>();
+    expectTypeOf<ShownInvoiceFile["costShown"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-29.14 AC5: the first page is a picture in base 64, the file opened in Aperçu", () => {
+    expectTypeOf<Parameters<typeof commands.readInvoicePreview>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.readInvoicePreview>>().toEqualTypeOf<InvoicePreview>();
+    expectTypeOf<InvoicePreview>().toEqualTypeOf<{
+      mediaType: string;
+      base64: string;
+      pagesShown: string;
+    }>();
+    expectTypeOf<Parameters<typeof commands.openInvoiceFile>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.openInvoiceFile>>().toEqualTypeOf<null>();
+  });
+
+  it("CPT-29.14 AC5: the fields and a line are changed as typed, only those given", () => {
+    expectTypeOf<
+      Parameters<typeof commands.changeInvoice>[1]
+    >().toEqualTypeOf<InvoiceChangeGiven>();
+    expectTypeOf<InvoiceChangeGiven>().toEqualTypeOf<{
+      supplierId?: string;
+      number?: string;
+      date?: string;
+      amount?: string;
+    }>();
+    expectTypeOf<Answer<typeof commands.changeInvoice>>().toEqualTypeOf<null>();
+    expectTypeOf<
+      Parameters<typeof commands.correctInvoiceLine>[2]
+    >().toEqualTypeOf<InvoiceLineCorrectionGiven>();
+    expectTypeOf<InvoiceLineCorrectionGiven>().toEqualTypeOf<{
+      quantity?: string;
+      unitPrice?: string;
+      vatRate?: string;
+    }>();
+    expectTypeOf<Answer<typeof commands.correctInvoiceLine>>().toEqualTypeOf<null>();
+  });
+
+  it("CPT-29.14 AC5: a line is linked, created or left, and the invoice discarded", () => {
+    expectTypeOf<
+      Parameters<typeof commands.linkInvoiceLine>[2]
+    >().toEqualTypeOf<InvoiceLineLinkGiven>();
+    expectTypeOf<InvoiceLineLinkGiven>().toEqualTypeOf<
+      | { kind: "offer"; offerId: string }
+      | { kind: "article"; articleId: string; packSize: TypedQuantity | null }
+    >();
+    expectTypeOf<
+      Parameters<typeof commands.createArticleForInvoiceLine>[2]
+    >().toEqualTypeOf<ArticleOfAnInvoiceLine>();
+    expectTypeOf<ArticleOfAnInvoiceLine>().toEqualTypeOf<{
+      name: string;
+      type: ArticleType;
+      unit: Unit;
+      packSize: TypedQuantity;
+    }>();
+    expectTypeOf<Parameters<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<
+      [invoiceId: string, lineId: string, options?: Parameters<typeof commands.leaveInvoiceLine>[2]]
+    >();
+    expectTypeOf<Answer<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<null>();
+    expectTypeOf<Parameters<typeof commands.discardInvoice>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.discardInvoice>>().toEqualTypeOf<null>();
+  });
+
+  it("CPT-29.14 AC5: each refusal of CPT-29.1 and CPT-29.3 is a member of the typed error", () => {
+    expectTypeOf<
+      | "unknown_invoice"
+      | "unknown_invoice_line"
+      | "invoice_recorded"
+      | "unknown_supplier"
+      | "supplier_missing"
+      | "unknown_offer"
+      | "unknown_article"
+      | "offer_of_another_supplier"
+      | "pack_does_not_convert"
+      | "pack_size_missing"
+      | "article_name_already_used"
+      | "invalid_input"
+    >().toExtend<ErrorDto["kind"]>();
+    expectTypeOf<DataOf<"supplier_missing">>().toEqualTypeOf<RefusedField>();
+    expectTypeOf<DataOf<"offer_of_another_supplier">>().toEqualTypeOf<RefusedField>();
+    expectTypeOf<DataOf<"pack_size_missing">>().toEqualTypeOf<RefusedField>();
+    expectTypeOf<DataOf<"pack_does_not_convert">>().toEqualTypeOf<PackNotConverting>();
+    expectTypeOf<PackNotConverting["offerId"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Extract<ErrorDto, { kind: "invoice_recorded" }>>().toEqualTypeOf<{
+      kind: "invoice_recorded";
+      message: string;
+    }>();
   });
 });

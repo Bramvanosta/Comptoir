@@ -31,6 +31,11 @@ use comptoir_lib::commands::{
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::commands::{
+    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
+    discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner, read_invoice_inner,
+    read_invoice_preview_inner,
+};
+use comptoir_lib::commands::{
     delete_appliance_inner, delete_channel_inner, list_channels_inner, read_channel_inner,
 };
 use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
@@ -3219,4 +3224,197 @@ async fn cpt_29_13_ac5_each_command_of_the_invoices_asked_over_the_loopback_answ
     assert_eq!(refused.status, 422);
     assert_eq!(refused.json(), refused_by_the_operation);
     assert_eq!(refused.json()["kind"], json!("file_unreadable"));
+}
+
+/// EX-2041 as `read_invoice` answers it, on the shell's ports.
+async fn ex_2041_read_by_the_operation(shell: &Shell, id: &str) -> Value {
+    let ports = shell.purchasing.ports().await;
+    let venue = comptoir_lib::venue::VatOfTheVenue(ports.unit);
+    let id = id.parse().expect("an identifier");
+    let ledger = &shell.readings.ledger;
+    as_json(read_invoice_inner(ports.unit, &venue, ledger, ports.station_time, id).await)
+}
+
+#[tokio::test]
+async fn cpt_29_14_ac5_each_command_of_an_invoice_reviewed_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on(folder.path()).await;
+    let set = comptoir_example_data::example_data();
+    let ex_2041 = comptoir_example_data::invoice_files()
+        .into_iter()
+        .find(|file| file.name == set.invoice_to_read.file_name)
+        .expect("the file of EX-2041");
+    let files = json!({ "files": [given_by_its_bytes("EX-2041.pdf", &ex_2041.bytes)] });
+    let given = invoke(address, "read_invoice_files", &files).await;
+    once_the_shell_has_read(&shell).await;
+    let ids: Vec<String> =
+        serde_json::from_value(given.json()).expect("the identifiers of the files given");
+    let id = ids[0].clone();
+    let invoice_id: uuid::Uuid = id.parse().expect("an identifier");
+    let of_the_invoice = json!({ "invoiceId": id });
+
+    let read = invoke(address, "read_invoice", &of_the_invoice).await;
+    assert_eq!(read.status, 200, "{}", read.body);
+    assert_eq!(
+        read.json(),
+        ex_2041_read_by_the_operation(&shell, &id).await
+    );
+    assert_eq!(read.json()["title"], json!("Facture EX-2041"));
+    let line_of = |label: &str| -> String {
+        read.json()["lines"]
+            .as_array()
+            .expect("the lines")
+            .iter()
+            .find(|line| line["label"] == json!(label))
+            .and_then(|line| line["id"].as_str().map(str::to_string))
+            .expect("the line")
+    };
+    let (butter, mascarpone) = (line_of("BEURRE DX 82% PLQ 1KG"), line_of("MASCARPONE 500G"));
+    let ports = shell.purchasing.ports().await;
+    let line_id = |line: &str| -> uuid::Uuid { line.parse().expect("an identifier") };
+
+    let preview = invoke(address, "read_invoice_preview", &of_the_invoice).await;
+    let preview_by_the_operation = as_json(
+        read_invoice_preview_inner(
+            ports.unit,
+            &journeys::JourneysFirstPage,
+            &journeys::JourneysPreparation,
+            invoice_id,
+        )
+        .await,
+    );
+    assert_eq!(
+        (preview.status, preview.json()),
+        (200, preview_by_the_operation)
+    );
+    assert_eq!(preview.json()["mediaType"], json!("image/png"));
+    let opened = invoke(address, "open_invoice_file", &of_the_invoice).await;
+    assert_eq!((opened.status, opened.json()), (200, Value::Null));
+
+    let date = json!({ "date": "pas une date" });
+    let change = json!({ "invoiceId": id, "change": date });
+    let refused = invoke(address, "change_invoice", &change).await;
+    let refused_by_the_operation = as_json(
+        change_invoice_inner(
+            &ports,
+            &comptoir_lib::venue::VatOfTheVenue(ports.unit),
+            invoice_id,
+            serde_json::from_value(date).expect("a change"),
+        )
+        .await,
+    );
+    assert_eq!(
+        (refused.status, refused.json()),
+        (422, refused_by_the_operation)
+    );
+    assert_eq!(refused.json()["data"]["field"], json!("date"));
+    let number = json!({ "invoiceId": id, "change": { "number": "EX-2042" } });
+    let changed = invoke(address, "change_invoice", &number).await;
+    assert_eq!((changed.status, changed.json()), (200, Value::Null));
+
+    let rate = json!({ "vatRate": "250" });
+    let correction = json!({ "invoiceId": id, "lineId": butter, "correction": rate });
+    let refused = invoke(address, "correct_invoice_line", &correction).await;
+    let refused_by_the_operation = as_json(
+        correct_invoice_line_inner(
+            &ports,
+            invoice_id,
+            line_id(&butter),
+            serde_json::from_value(rate).expect("a correction"),
+        )
+        .await,
+    );
+    assert_eq!(
+        (refused.status, refused.json()),
+        (422, refused_by_the_operation)
+    );
+    let price = json!({ "invoiceId": id, "lineId": butter, "correction": { "unitPrice": "9,60" } });
+    let corrected = invoke(address, "correct_invoice_line", &price).await;
+    assert_eq!((corrected.status, corrected.json()), (200, Value::Null));
+
+    let other = json!({
+        "kind": "offer",
+        "offerId": comptoir_example_data::offer_id::BEURRE_GROSSISTE,
+    });
+    let link = json!({ "invoiceId": id, "lineId": mascarpone, "link": other });
+    let refused = invoke(address, "link_invoice_line", &link).await;
+    let refused_by_the_operation = as_json(
+        link_invoice_line_inner(
+            &ports,
+            invoice_id,
+            line_id(&mascarpone),
+            serde_json::from_value(other).expect("a link"),
+        )
+        .await,
+    );
+    assert_eq!(
+        (refused.status, refused.json()),
+        (422, refused_by_the_operation)
+    );
+    assert_eq!(refused.json()["kind"], json!("offer_of_another_supplier"));
+
+    let used = json!({
+        "name": "Beurre doux 82 %",
+        "type": "ingredient",
+        "unit": "gram",
+        "packSize": { "value": "500", "unit": "gram" },
+    });
+    let creation = json!({ "invoiceId": id, "lineId": mascarpone, "article": used });
+    let refused = invoke(address, "create_article_for_invoice_line", &creation).await;
+    let refused_by_the_operation = as_json(
+        create_article_for_invoice_line_inner(
+            &ports,
+            invoice_id,
+            line_id(&mascarpone),
+            serde_json::from_value(used).expect("an article"),
+        )
+        .await,
+    );
+    assert_eq!(
+        (refused.status, refused.json()),
+        (422, refused_by_the_operation)
+    );
+    assert_eq!(refused.json()["kind"], json!("article_name_already_used"));
+    let created = json!({ "invoiceId": id, "lineId": mascarpone, "article": {
+        "name": "Mascarpone 40 %",
+        "type": "ingredient",
+        "unit": "gram",
+        "packSize": { "value": "500", "unit": "gram" },
+    } });
+    let created = invoke(address, "create_article_for_invoice_line", &created).await;
+    assert_eq!((created.status, created.json()), (200, Value::Null));
+
+    let unknown_line = uuid::Uuid::now_v7();
+    let leave = json!({ "invoiceId": id, "lineId": unknown_line });
+    let refused = invoke(address, "leave_invoice_line", &leave).await;
+    let refused_by_the_operation =
+        as_json(leave_invoice_line_inner(&ports, invoice_id, unknown_line).await);
+    assert_eq!(
+        (refused.status, refused.json()),
+        (422, refused_by_the_operation)
+    );
+    let leave = json!({ "invoiceId": id, "lineId": mascarpone });
+    let left = invoke(address, "leave_invoice_line", &leave).await;
+    assert_eq!((left.status, left.json()), (200, Value::Null));
+
+    let reviewed = invoke(address, "read_invoice", &of_the_invoice).await;
+    assert_eq!(
+        reviewed.json(),
+        ex_2041_read_by_the_operation(&shell, &id).await
+    );
+    assert_eq!(reviewed.json()["title"], json!("Facture EX-2042"));
+
+    let discarded = invoke(address, "discard_invoice", &of_the_invoice).await;
+    assert_eq!((discarded.status, discarded.json()), (200, Value::Null));
+    let again = invoke(address, "discard_invoice", &of_the_invoice).await;
+    let opening = journeys::JourneysOpening;
+    let again_by_the_operation = as_json(discard_invoice_inner(&ports, &opening, invoice_id).await);
+    assert_eq!((again.status, again.json()), (422, again_by_the_operation));
+    let gone = invoke(address, "read_invoice", &of_the_invoice).await;
+    assert_eq!(gone.status, 422);
+    assert_eq!(
+        gone.json(),
+        ex_2041_read_by_the_operation(&shell, &id).await
+    );
 }

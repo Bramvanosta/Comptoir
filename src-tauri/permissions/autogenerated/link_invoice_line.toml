@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-link-invoice-line"
+description = "Enables the link_invoice_line command without any pre-configured scope."
+commands.allow = ["link_invoice_line"]
+
+[[permission]]
+identifier = "deny-link-invoice-line"
+description = "Denies the link_invoice_line command without any pre-configured scope."
+commands.deny = ["link_invoice_line"]

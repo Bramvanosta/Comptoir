@@ -28,6 +28,10 @@ use comptoir_purchasing::{
     SameDayPriceBy, SupplierId, add_invoice_to_read, change_invoice, keep_invoice_reading,
     leave_invoice_line, link_invoice_line, mark_invoice_line_to_create, read_invoice,
 };
+use comptoir_purchasing::{
+    CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts, DeleteSupplierRequest,
+    PriceOnTheDay, create_supplier, delete_supplier,
+};
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
 
@@ -997,7 +1001,10 @@ fn a_price_of_the_day_from_another_invoice_names_it() {
     let same_day = butter.same_day.expect("the price of EX-2026");
     assert_eq!(
         same_day.set_by,
-        SameDayPriceBy::AnotherInvoice(comptoir_example_data::invoice_id(8).into())
+        SameDayPriceBy::AnotherInvoice {
+            invoice: comptoir_example_data::invoice_id(8).into(),
+            number: Some("EX-2026".to_string()),
+        }
     );
 }
 
@@ -1033,4 +1040,197 @@ fn a_label_whose_pack_no_longer_converts_is_matched_as_if_it_were_not_confirmed(
     let invoice = given.read_as(answer);
 
     assert_eq!(invoice.lines()[0].link(), &InvoiceLineLink::ToLink);
+}
+
+#[test]
+fn cpt_29_14_at_a_venue_not_subject_to_vat_the_lines_with_their_vat_are_checked_against_133_04_euros()
+ {
+    let mut given = Given::the_example_data();
+    given.venue = InMemoryVenueVat::not_subject_to_vat();
+    // The amount excluding VAT left blank: the venue's field holds the amount including VAT.
+    let answer = InvoiceAsRead {
+        amount_excluding_vat: None,
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.read_as(answer);
+
+    let read = given.read(invoice.id());
+
+    // 101,28 € + 12,66 € + 14,35 € + 4,75 €, each line at 5,5 % rounded to the cent.
+    assert!(!read.subject_to_vat);
+    assert_eq!(read.totals.lines, Some(euros(13_304)));
+    assert_eq!(read.totals.difference, Some(Amount::zero()));
+
+    given.change(
+        invoice.id(),
+        InvoiceChange {
+            amount_including_vat: Some("135,00".to_string()),
+            ..InvoiceChange::default()
+        },
+    );
+    let totals = given.read(invoice.id()).totals;
+    assert_eq!(totals.difference, Some(euros(-196)));
+}
+
+#[test]
+fn cpt_29_14_at_a_venue_subject_to_vat_the_lines_are_checked_against_the_amount_excluding_vat() {
+    let given = Given::the_example_data();
+    let answer = InvoiceAsRead {
+        amount_including_vat: None,
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.read_as(answer);
+
+    let read = given.read(invoice.id());
+
+    assert!(read.subject_to_vat);
+    assert_eq!(read.totals.lines, Some(euros(12_610)));
+    assert_eq!(read.totals.difference, Some(Amount::zero()));
+}
+
+#[test]
+fn cpt_29_14_a_line_whose_price_the_day_has_already_writes_nothing() {
+    let typed = a_purchase_price()
+        .with_id(uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0492).into())
+        .of_offer(offer(offer_id::LAIT_ENTIER))
+        .dated("2026-11-28")
+        .of(euros(100))
+        .build();
+    let given = Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed),
+    );
+    let invoice = given.ex_2041();
+
+    let read = given.read(invoice.id());
+
+    assert_eq!(
+        priced_of(&read.lines[1].matched).on_the_day,
+        PriceOnTheDay::Nothing
+    );
+    assert!(!read.lines[1].writes_a_price());
+}
+
+#[test]
+fn cpt_29_14_a_rise_adds_a_price_and_an_unchanged_price_writes_nothing() {
+    let given = Given::the_example_data();
+    let invoice = given.ex_2041();
+
+    let read = given.read(invoice.id());
+
+    assert_eq!(
+        priced_of(&read.lines[0].matched).on_the_day,
+        PriceOnTheDay::Add
+    );
+    assert!(read.lines[0].writes_a_price());
+    assert_eq!(
+        priced_of(&read.lines[1].matched).on_the_day,
+        PriceOnTheDay::Nothing
+    );
+    assert!(!read.lines[1].writes_a_price());
+    assert!(!read.lines[2].writes_a_price(), "to link");
+    assert!(!read.lines[3].writes_a_price(), "left");
+}
+
+#[test]
+fn cpt_29_14_a_price_of_the_day_typed_by_hand_is_corrected() {
+    let typed = a_purchase_price()
+        .with_id(uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0493).into())
+        .of_offer(offer(offer_id::LAIT_ENTIER))
+        .dated("2026-11-28")
+        .of(euros(110))
+        .build();
+    let given = Given::holding(
+        with_the_invoices_recorded(the_example_data()).holding_purchase_price(typed.clone()),
+    );
+    let invoice = given.ex_2041();
+
+    let read = given.read(invoice.id());
+
+    assert_eq!(
+        priced_of(&read.lines[1].matched).on_the_day,
+        PriceOnTheDay::Correct(typed)
+    );
+    assert!(read.lines[1].writes_a_price());
+}
+
+#[test]
+fn cpt_29_14_a_price_of_the_day_from_another_invoice_refuses_the_line_and_names_its_number() {
+    let given = Given::the_example_data();
+    let ex_2026: InvoiceId = comptoir_example_data::invoice_id(8).into();
+    let answer = InvoiceAsRead {
+        date: Some("12/11/2026".to_string()),
+        ..the_answer_for_ex_2041()
+    };
+    let invoice = given.read_as(answer);
+
+    let read = given.read(invoice.id());
+
+    let butter = priced_of(&read.lines[0].matched);
+    assert_eq!(
+        butter.on_the_day,
+        PriceOnTheDay::Refused { invoice: ex_2026 }
+    );
+    assert_eq!(
+        butter.same_day.expect("the price of EX-2026").set_by,
+        SameDayPriceBy::AnotherInvoice {
+            invoice: ex_2026,
+            number: Some("EX-2026".to_string()),
+        }
+    );
+    assert!(!read.lines[0].writes_a_price());
+}
+
+#[test]
+fn cpt_29_14_an_invoice_whose_supplier_is_deleted_reads_its_supplier_to_choose() {
+    let given = Given::the_example_data();
+    let invoice = given.ex_2041();
+    let created = at_once(create_supplier(
+        CreateSupplierPorts {
+            suppliers: &given.unit,
+            writes: &given.unit,
+            ids: &given.ids,
+        },
+        CreateSupplierRequest {
+            name: "Cr\u{E8}merie exemple".to_string(),
+            note: None,
+            actor: Actor::Person,
+        },
+    ))
+    .unwrap_or_else(|e| panic!("the unit: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    given.change(
+        invoice.id(),
+        InvoiceChange {
+            supplier_id: Some(created.id()),
+            ..InvoiceChange::default()
+        },
+    );
+    at_once(delete_supplier(
+        DeleteSupplierPorts {
+            writes: &given.unit,
+        },
+        DeleteSupplierRequest {
+            id: created.id(),
+            actor: Actor::Person,
+        },
+    ))
+    .unwrap_or_else(|e| panic!("the unit: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let read = given.read(invoice.id());
+
+    assert_eq!(read.supplier, None);
+    let to_link: Vec<&LineMatched> = read
+        .lines
+        .iter()
+        .map(|line| &line.matched)
+        .filter(|matched| matches!(matched, LineMatched::ToLink(_)))
+        .collect();
+    assert!(!to_link.is_empty(), "{:?}", read.lines);
+    assert!(
+        to_link
+            .iter()
+            .all(|matched| **matched == LineMatched::ToLink(LineToLink::SupplierToChoose)),
+        "{to_link:?}"
+    );
 }

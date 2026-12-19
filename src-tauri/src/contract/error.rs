@@ -251,6 +251,20 @@ pub enum ErrorDto {
     UnknownInvoice { message: String },
     /// The invoice is read already: to review or recorded, it is not read again.
     InvoiceReadAlready { message: String },
+    /// The invoice has no line that has the identifier.
+    UnknownInvoiceLine { message: String },
+    /// The invoice is recorded: it is neither changed nor discarded, its recording being undone
+    /// from the journal instead.
+    InvoiceRecorded { message: String },
+    /// The invoice has no supplier, which is chosen before its lines are linked: the field it is
+    /// on, `supplierId`.
+    SupplierMissing { message: String, data: RefusedField },
+    /// The offer a line is linked to is of another supplier than the invoice's: the field it is
+    /// on, `offerId`.
+    OfferOfAnotherSupplier { message: String, data: RefusedField },
+    /// The article a line is linked to has no offer of the invoice's supplier and the line says no
+    /// size for the one it gains: the field it is on, `packSize`.
+    PackSizeMissing { message: String, data: RefusedField },
     /// The Keychain of macOS refused a read or a write of the key.
     Keychain { message: String },
     /// A preference of the station could not be written to the folder of the data: it holds until

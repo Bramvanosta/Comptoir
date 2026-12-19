@@ -224,7 +224,9 @@ where
 /// What the row of an invoice to read says of the failure of its last reading, as the screen of
 /// the photo of a recipe says it (`photo_reading::failure_shown`): what happened, then what the
 /// person can do; and whether "Réessayer" can ask it again, for a reading that was not answered.
-fn failure_said(failure: InvoiceReadingFailure) -> (&'static str, Option<&'static str>, bool) {
+pub(super) fn failure_said(
+    failure: InvoiceReadingFailure,
+) -> (&'static str, Option<&'static str>, bool) {
     match failure {
         InvoiceReadingFailure::ProviderUnreachable => ("Attend le réseau", None, true),
         InvoiceReadingFailure::KeyMissing => (
