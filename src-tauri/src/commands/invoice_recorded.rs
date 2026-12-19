@@ -195,8 +195,11 @@ where
 /// and after, one sentence for each margin it lowers under its target or raises to it, on every
 /// channel, as the last change of a price says them, and the offers of the article that cost less
 /// per unit. The recipes change only when that price would be the current price: a price of the
-/// offer dated after the invoice's day leaves them. `null` for a line that changes no price: to
-/// link, left, to create or to gain an offer, without its price, or at the price before. Refused
+/// offer dated after the invoice's day leaves them. `null` for a line whose recording writes no
+/// price (`LineRead::writes_a_price`, the rule of "Enregistrer N prix"): to link, left, without its
+/// price, given twice, at a price the day has already or one another invoice gave that day, and
+/// every line of an invoice recorded; and `null` for a first price, a line to create or to gain an
+/// offer, or a price equal to the one before, which change no price. Refused
 /// `unknown_invoice`, `unknown_invoice_line`, then `no_venue` when a recipe costed is sold. The
 /// reads do not grow with the invoices, the offers and the recipes.
 pub async fn read_invoice_line_change_inner<P, R, I, A, V, W, E>(
@@ -246,6 +249,15 @@ where
             )),
         });
     };
+    // Only a line whose recording writes a price changes one, as "Enregistrer N prix" counts it:
+    // not a line of an invoice recorded, nor a price the day has already, nor one refused.
+    let recorded = matches!(
+        read.invoice.state(),
+        purchasing::InvoiceState::Recorded { .. }
+    );
+    if recorded || !read.lines[place].writes_a_price() {
+        return Ok(None);
+    }
     let LineMatched::Offer {
         offer,
         article,

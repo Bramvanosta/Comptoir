@@ -1411,3 +1411,50 @@ async fn cpt_29_17_ac4_a_day_another_invoice_priced_refuses_the_recording_on_its
         ShownInvoiceState::ToReview
     );
 }
+
+/// CPT-29.17: what a line changes is answered only for a line whose recording writes a price, as
+/// "Enregistrer N prix" counts it: the butter's line refused `date_priced_by_an_invoice` (EX-2041
+/// dated 2 October 2026, its butter at 9,20 €, a price EX-2012 gave that day) and the butter's
+/// line once EX-2041 is recorded each answer none, where before both it says its rise.
+#[tokio::test]
+async fn cpt_29_17_a_line_whose_recording_writes_no_price_says_no_change() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+    let butter = line(&loaded.read(id).await.expect("read"), BUTTER).id;
+    let rise = loaded.line_change(id, butter).await.expect("the change");
+    assert!(rise.is_some(), "the butter rises before its recording");
+
+    loaded.record(id).await.expect("EX-2041 recorded");
+
+    let once_recorded = loaded.line_change(id, butter).await.expect("the change");
+    assert_eq!(once_recorded, None, "a line of an invoice recorded");
+
+    let other = Loaded::new().await;
+    let id = other.ex_2041_with_its_mascarpone_created().await;
+    let butter = line(&other.read(id).await.expect("read"), BUTTER).id;
+    let ports = other.purchasing.ports().await;
+    let dated = InvoiceChangeGiven {
+        supplier_id: None,
+        number: None,
+        date: Some("2026-10-02".to_string()),
+        amount: None,
+    };
+    change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, dated)
+        .await
+        .expect("dated 2 October 2026");
+    let priced = InvoiceLineCorrectionGiven {
+        quantity: None,
+        unit_price: Some("9,20".to_string()),
+        vat_rate: None,
+    };
+    correct_invoice_line_inner(&ports, id, butter, priced)
+        .await
+        .expect("the butter at 9,20 \u{20AC}");
+    assert!(matches!(
+        other.record(id).await,
+        Err(ErrorDto::DatePricedByAnInvoice { .. })
+    ));
+
+    let refused = other.line_change(id, butter).await.expect("the change");
+    assert_eq!(refused, None, "a line the recording refuses");
+}
