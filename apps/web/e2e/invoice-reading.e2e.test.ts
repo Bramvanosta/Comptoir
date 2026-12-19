@@ -287,6 +287,11 @@ test("CPT-29.8 AC1 and AC3: EX-2041 recorded with its mascarpone created opens A
   await expect(butter).toContainText("9,40 €");
   await expect(butter).toContainText("depuis le 12 nov.");
   await expect(mascarpone).toHaveCount(0);
+  const prices = page.getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.locator(".ui-figure > b")).toContainText("9,40");
+  await expect(page.getByRole("region", { name: "D'où vient ce prix" })).toContainText(
+    "Facture EX-2026",
+  );
   await checkAndKeepScreen(page, { screen: "articles", state: "journey-recording-undone" });
   await subEntry(page, "Factures").click();
   const ex2041 = rowsOf(page).filter({ hasText: "EX-2041" });

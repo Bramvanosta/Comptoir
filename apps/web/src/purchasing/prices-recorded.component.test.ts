@@ -44,11 +44,6 @@ const sourceOf = (page: Page) => page.getByRole("region", { name: "D'où vient c
 const curveOf = (page: Page) =>
   page.getByRole("figure", { name: "Courbe des prix de l'offre retenue" });
 
-/** The database changed, as the window is told by the core. */
-async function dataChanged(page: Page): Promise<void> {
-  await page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
-}
-
 /**
  * Opens EX-2041 with its mascarpone created, records it as the core answers it, and names the
  * screen Articles opens: the butter selected, the banner over it.
@@ -121,6 +116,9 @@ test("CPT-29.8 AC2: the butter's inspector says 9,60 € / kg, its pack, a curve
   await expect(sourceOf(page).locator(".ui-line").last()).toHaveText(
     "Enregistré parCe poste, aujourd'hui à 14:12",
   );
+  // The part of the source and the mascarpone shown, for the evidence.
+  await sourceOf(page).scrollIntoViewIfNeeded();
+  await rowOf(page, "Mascarpone 40 %").scrollIntoViewIfNeeded();
   await keepScreen(page);
 
   answerTheInvoiceScreen(page, EX_2041_MASCARPONE_CREATED);
@@ -151,8 +149,7 @@ test("CPT-29.8 AC3: Annuler undoes the recording, the butter at 9,40 € since 1
   await expect(rowOf(page, "Mascarpone 40 %")).toHaveCount(0);
   expect(undone).toHaveLength(1);
   await expect(bannerOf(page)).toHaveCount(0);
-  // The core tells the window its database changed: the inspector reads the butter again.
-  await dataChanged(page);
+  // The inspector reads the butter again once the undo is done.
   await expect(pricesOf(page).locator(".ui-figure > b")).toHaveText("9,40\u00a0€");
   await expect(sourceOf(page).getByRole("link")).toHaveText("Facture EX-2026");
   await keepScreen(page);
@@ -215,6 +212,7 @@ test("CPT-29.8 AC4: before any recording, the butter's price says it came from F
   await expect(sourceOf(page).locator(".ui-line").last()).toHaveText(
     "Enregistré parDonnées d'exemple, aujourd'hui à 12:00",
   );
+  await sourceOf(page).scrollIntoViewIfNeeded();
   await keepScreen(page);
 
   const added = answerCommand(page, {

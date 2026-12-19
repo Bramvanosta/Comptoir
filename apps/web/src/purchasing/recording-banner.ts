@@ -4,6 +4,7 @@ import { matchPath } from "react-router";
 import type { ShownInvoiceRecording } from "../api/bindings.ts";
 import { UndoSaid, undoneWriteOrSaid } from "../activity/undo-write.ts";
 import { BannerKeys, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { DATA_CHANGED_EVENT } from "../data/data-changed.ts";
 import { Path } from "../routes/paths.ts";
 
 /** Whether the path is Articles, with an article selected or none. */
@@ -16,7 +17,8 @@ function isArticles(path: string): boolean {
  * `M5-prix-enregistres`): the check, the core's sentence and "Annuler" with ⌘Z, which undoes the
  * recording through `undo_write`, the invoice back to review. The recording is written already:
  * the banner sends nothing. It goes as a banner of the removals does, Articles keeping it whichever
- * article is selected; an undo refused is said under it in the core's words.
+ * article is selected; an undo refused is said under it in the core's words, and an undo done reads
+ * again what the screen shows of the database.
  */
 export function useRecordingBanner(): (recording: ShownInvoiceRecording, page: string) => void {
   const { t } = useTranslation();
@@ -32,7 +34,13 @@ export function useRecordingBanner(): (recording: ShownInvoiceRecording, page: s
       send: () => Promise.resolve(undefined),
       undo: async () => {
         const undone = await undoneWriteOrSaid(t, recording.write, UndoSaid.RecordingNotUndone);
-        return "said" in undone ? undone.said : undefined;
+        if ("said" in undone) {
+          return undone.said;
+        }
+        // What the inspector shows is read again at once, without waiting for the core to tell
+        // the window its database changed.
+        window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+        return undefined;
       },
     });
 }
