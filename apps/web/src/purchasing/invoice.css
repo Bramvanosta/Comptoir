@@ -1,0 +1,144 @@
+/* The screen of an invoice read (CPT-29.7), as `M5-lecture`, `M5-ligne-inconnue` and `M5-hausse`
+   draw it. A column is a grid of one column, whose gap Safari 13.1 has; a row takes margins
+   between what it holds, since Safari 13.1 has no gap in a flex container. */
+
+/* A refusal of the core above "La facture", 16 points over it. */
+.invoice-refused {
+  margin-bottom: var(--space-16);
+}
+
+/* "La facture": the supplier, the number, the day and the amount, side by side, in the widths of
+   the mockup's `FieldGrid` (1.3, 0.9, 1.1 and 0.9). */
+.invoice-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-column-gap: var(--space-16);
+  align-items: start;
+}
+
+.invoice-fields .ui-select {
+  width: 100%;
+}
+
+/* A field of an invoice recorded: its label over its value, which nothing types. */
+.invoice-field-read {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.invoice-field-read > .ui-label {
+  margin-bottom: var(--space-6);
+}
+
+.invoice-field-read > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The quantity of a line before its price, muted, as the mockup's `qty`. */
+.invoice-line-quantity {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The total of the lines, 12 points under them. */
+.invoice-total {
+  margin-top: var(--space-12);
+}
+
+/* The inspector: its parts a space apart, the first without the hairline above it. */
+.invoice-inspector > .article-inspector-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The first page of the file, as Aperçu shows it, its edge drawn. */
+.invoice-picture {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-6);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.invoice-hint {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The label of a line as printed, in a well of the monospaced face of the system. */
+.invoice-label {
+  margin: 0 0 var(--space-12);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
+  background: var(--surface-sunken);
+  box-shadow: 0 0 0 1px var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--caption-size);
+  overflow-wrap: break-word;
+}
+
+/* The search of an article as wide as the inspector, and the articles found under it. */
+.invoice-link .ui-search {
+  width: 100%;
+}
+
+.invoice-link .ui-list {
+  margin-top: var(--space-8);
+}
+
+/* "Ou le créer": its fields one under the other, then the first offer. */
+.invoice-creation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+}
+
+.invoice-new-price {
+  margin-bottom: var(--space-12);
+}
+
+.invoice-said {
+  margin-top: var(--space-16);
+}
+
+/* The head of a line: the badge of its article, its title and its subtitle under it. */
+.invoice-line-head {
+  display: flex;
+  align-items: center;
+}
+
+.invoice-line-head > div {
+  min-width: 0;
+  margin-left: var(--space-12);
+}
+
+.invoice-line-name {
+  margin: 0;
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
+  word-break: break-word;
+}
+
+.invoice-line-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+/* The figure after the tag of a line created: its price per unit, bold. */
+.invoice-line-figure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

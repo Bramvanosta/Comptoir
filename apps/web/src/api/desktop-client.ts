@@ -12,6 +12,7 @@ import {
   type ArticleChange,
   type ArticleCreation,
   type ArticleFilter,
+  type ArticleOfAnInvoiceLine,
   type ArticleOnItsPage,
   type ArticleUses,
   type AssistantSettings,
@@ -28,6 +29,7 @@ import {
   type ComponentMenu,
   type ComponentOnItsPage,
   type ComponentProposals,
+  type CountedParts,
   commands,
   type DeletionToUndo,
   type DraftCreation,
@@ -39,12 +41,15 @@ import {
   type HoursCorrection,
   type HoursSetting,
   type InvalidInput,
+  type InvoiceChangeGiven,
   type InvoiceFileGiven,
   type InvoiceFilter,
+  type InvoiceLineCorrectionGiven,
+  type InvoiceLineLinkGiven,
+  type InvoicePreview,
   type JournalActors,
   type JournalQuery,
   type KwhPriceSetting,
-  type CountedParts,
   type LastExportShown,
   type NameLinking,
   type Offer,
@@ -96,6 +101,9 @@ import {
   type ShownChannelsOfARecipe,
   type ShownFixedCharges,
   type ShownFullCost,
+  type ShownInvoiceLineChange,
+  type ShownInvoiceRead,
+  type ShownInvoiceRecording,
   type ShownInvoices,
   type ShownJournalPage,
   type ShownKwhPrice,
@@ -485,6 +493,49 @@ export const desktopApi = {
   /** Reads again an invoice to read, as "Réessayer" asks it. */
   retryInvoiceReading: (invoiceId: string): Promise<null> =>
     answered(() => commands.retryInvoiceReading(invoiceId)),
+  /** An invoice as its screen shows it, every word written by the core (CPT-29.14). */
+  readInvoice: (invoiceId: string): Promise<ShownInvoiceRead> =>
+    answered(() => commands.readInvoice(invoiceId)),
+  /** The picture of the first page of the file of an invoice, with its pages counted. */
+  readInvoicePreview: (invoiceId: string): Promise<InvoicePreview> =>
+    answered(() => commands.readInvoicePreview(invoiceId)),
+  /** The file of an invoice opened in Aperçu. */
+  openInvoiceFile: (invoiceId: string): Promise<null> =>
+    answered(() => commands.openInvoiceFile(invoiceId)),
+  /** The supplier, the number, the date or the amount of an invoice changed, as typed. */
+  changeInvoice: (invoiceId: string, change: InvoiceChangeGiven): Promise<null> =>
+    answered(() => commands.changeInvoice(invoiceId, change)),
+  /** The quantity, the unit price or the rate of VAT of a line corrected, as typed. */
+  correctInvoiceLine: (
+    invoiceId: string,
+    lineId: string,
+    correction: InvoiceLineCorrectionGiven,
+  ): Promise<null> => answered(() => commands.correctInvoiceLine(invoiceId, lineId, correction)),
+  /** A line linked to an offer of the invoice's supplier or to an article of the station. */
+  linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven): Promise<null> =>
+    answered(() => commands.linkInvoiceLine(invoiceId, lineId, link)),
+  /** A line marked to create its article, with its first offer, at the recording. */
+  createArticleForInvoiceLine: (
+    invoiceId: string,
+    lineId: string,
+    article: ArticleOfAnInvoiceLine,
+  ): Promise<null> =>
+    answered(() => commands.createArticleForInvoiceLine(invoiceId, lineId, article)),
+  /** A line left: no article, counted in the totals alone. */
+  leaveInvoiceLine: (invoiceId: string, lineId: string): Promise<null> =>
+    answered(() => commands.leaveInvoiceLine(invoiceId, lineId)),
+  /** An invoice not recorded discarded with its file. */
+  discardInvoice: (invoiceId: string): Promise<null> =>
+    answered(() => commands.discardInvoice(invoiceId)),
+  /** What the price a line gives changes, `null` for a line that writes no price (CPT-29.17). */
+  readInvoiceLineChange: (
+    invoiceId: string,
+    lineId: string,
+  ): Promise<ShownInvoiceLineChange | null> =>
+    answered(() => commands.readInvoiceLineChange(invoiceId, lineId)),
+  /** An invoice reviewed recorded: the write, the sentence of its banner, the article to open. */
+  recordInvoice: (invoiceId: string): Promise<ShownInvoiceRecording> =>
+    answered(() => commands.recordInvoice(invoiceId)),
   /**
    * The purchases of one supplier since a day (`null` for the day the core reads it since when
    * none is asked): every figure, day, curve and sentence written by the core.

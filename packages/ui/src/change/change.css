@@ -26,3 +26,11 @@
 .ui-change-after {
   font-weight: 700;
 }
+
+.ui-change[data-tone="good"] > .ui-change-after {
+  color: var(--good);
+}
+
+.ui-change[data-tone="bad"] > .ui-change-after {
+  color: var(--bad);
+}
