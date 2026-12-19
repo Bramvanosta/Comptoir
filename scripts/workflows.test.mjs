@@ -39,7 +39,7 @@ const RULES = {
       const used = new Set();
       for (const [path, text] of Object.entries(files)) {
         for (const line of text.split("\n").filter((l) => /^\s*-?\s*uses:/.test(l))) {
-          const m = /uses:\s*([\w.-]+\/[\w.-]+)@([0-9a-f]{40})\s+#\s+(v\d+\.\d+\.\d+)\s*$/.exec(
+          const m = /uses:\s*([\w.-]+\/[\w.-]+)(?:\/[\w.-]+)*@([0-9a-f]{40})\s+#\s+(v\d+\.\d+\.\d+)\s*$/.exec(
             line,
           );
           if (!m) p.push(`${path}: not pinned to an exact release: ${line.trim()}`);
@@ -104,8 +104,8 @@ const MUTATIONS = {
   ),
   "no ${{ }} inside a script: values come through env": mutate(
     ".github/workflows/ci.yml",
-    "run: pnpm check\n",
-    `run: pnpm check ${expr("github.head_ref")}\n`,
+    "run: pnpm check:format\n",
+    `run: pnpm check:format ${expr("github.head_ref")}\n`,
   ),
   "the workflow reads by default; a write permission belongs to the job that needs it": mutate(
     ".github/workflows/ci.yml",
