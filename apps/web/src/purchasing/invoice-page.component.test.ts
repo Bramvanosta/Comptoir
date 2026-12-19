@@ -167,9 +167,8 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
   const name = inspector.getByRole("textbox", { name: "Nom" });
   await name.fill("Beurre doux 82 %");
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
-  await expect(name).toHaveAccessibleDescription(
-    'The name is already used by the article "Beurre doux 82 %".',
-  );
+  // The core's message is a developer's: the screen says why in its own words.
+  await expect(name).toHaveAccessibleDescription("Ce nom est déjà celui d'un autre article.");
   await checkScreen(page);
 
   const created = answerCommand(page, {
@@ -411,4 +410,42 @@ test("CPT-29.7: Supprimer la facture… asks first, then discards the invoice an
   await asked.getByRole("button", { name: "Supprimer" }).click();
   await expect(page).toHaveURL(/\/achats\/factures$/u);
   expect(discarded).toHaveLength(1);
+});
+
+test("CPT-29.7: a value the core refuses is said on its field in the screen's words, the field keeping what was typed", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "refused");
+  await selectLine(page, "Beurre doux 82 %", LINE.butter);
+  failCommand(page, {
+    command: "correctInvoiceLine",
+    arguments: [EX_2041, LINE.butter, { vatRate: "150" }],
+    refusal: {
+      kind: "invalid_input",
+      message: "A VAT rate is 0 % or more and below 100 %.",
+      data: { field: "vatRate" },
+    },
+  });
+  const rate = inspectorOf(page).getByRole("textbox", { name: "TVA" });
+  await rate.fill("150");
+  await rate.press("Enter");
+  await expect(rate).toHaveAccessibleDescription("Écris un taux de 0 à moins de 100 %, comme 5,5.");
+  await expect(rate).toHaveValue("150");
+  await checkScreen(page);
+
+  failCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { date: "31/12/2026" }],
+    refusal: {
+      kind: "invalid_input",
+      message: "The date of an invoice is a day, today or before.",
+      data: { field: "date" },
+    },
+  });
+  const date = mainOf(page).getByRole("textbox", { name: "Prix valables à partir du" });
+  await date.fill("31/12/2026");
+  await date.press("Enter");
+  await expect(date).toHaveAccessibleDescription(
+    "Écris un jour passé ou aujourd'hui, comme 28/11/2026.",
+  );
 });
