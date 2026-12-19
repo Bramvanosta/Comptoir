@@ -22,6 +22,8 @@ export default defineConfig({
     ["@comptoir/browser-testing/quiet-reporter"],
     // Fails a full run that opened every view but one (see the file).
     ["./src/harness/testing/visited-views.ts"],
+    // How long the run took and its slowest tests, which CI prints (see the file).
+    ["@comptoir/browser-testing/durations-reporter"],
     ...(USE === ReferencesUse.None
       ? []
       : [["html", { outputFolder: `${LEFT_FOLDER}/report`, open: "never" }] as const]),

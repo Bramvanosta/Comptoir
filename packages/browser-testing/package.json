@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./quiet-reporter": "./src/quiet-reporter.ts"
+    "./quiet-reporter": "./src/quiet-reporter.ts",
+    "./durations-reporter": "./src/durations-reporter.ts"
   },
   "dependencies": {
     "@axe-core/playwright": "4.14.0",

@@ -151,6 +151,11 @@ jobs:
       - name: Run the component tests
         id: component
         run: pnpm --config.verify-deps-before-run=false check:component
+      # How long each phase of the check took (the pull of the image, the install, the builds and
+      # each run of Playwright) and the slowest tests, which the check writes and prints nowhere.
+      - name: Show the time of each phase
+        if: always()
+        run: cat node_modules/.comptoir/component-timings.txt 2>/dev/null || true
       # The screenshots the component tests of the screens wrote in the container, which the check
       # copied out of it, kept with the run as the artifact `component-screenshots`, also when a
       # test failed: the step runs once the check ran, whatever its result. They are compared

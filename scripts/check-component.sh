@@ -46,6 +46,10 @@ LEFT=node_modules/.comptoir/component
 # Where the component tests of the screens keep their screenshots (apps/web/src/testing/stage.ts):
 # compared with nothing, the evidence of a ticket, as the container drew them.
 SCREENSHOTS=apps/web/component-screenshots
+# How long each phase took, here and in the container (scripts/component-in-container.sh), and the
+# slowest tests of each run: written on every run, printed by CI alone, so that a check that
+# passes stays silent.
+TIMINGS=node_modules/.comptoir/component-timings.txt
 
 mode=${1:-compare}
 
@@ -63,6 +67,17 @@ key=$({
   echo "$IMAGE $PLATFORM $user"
 } | git hash-object --stdin | cut -c 1-12) || exit 1
 volume="comptoir-component-cache-$key"
+
+# Runs a command ($2 and after) and adds how long it took to the timings, named by $1.
+timed() {
+  what=$1
+  shift
+  started=$(date +%s)
+  "$@"
+  code=$?
+  echo "$what: $(($(date +%s) - started)) s" >> "$TIMINGS"
+  return "$code"
+}
 
 remove() {
   docker rm --force --volumes "$container" > /dev/null 2>&1
@@ -134,6 +149,13 @@ remove_old_volumes() {
   done
 }
 
+mkdir -p "$(dirname "$TIMINGS")"
+rm -f "$TIMINGS"
+# The image, pulled here when this machine does not hold it, so that its time is told apart.
+if ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
+  timed "Pull of the image" docker pull --quiet --platform "$PLATFORM" "$IMAGE" > /dev/null || exit 1
+fi
+
 # A volume that exists is taken as filled, which the run says when it is not: a fill that was
 # interrupted, or never started, is done again, in a volume given again to the user of the runs.
 status=$NOT_FILLED
@@ -146,10 +168,14 @@ else
 fi
 if [ "$status" -eq "$NOT_FILLED" ]; then
   own_volume || exit 1
-  in_container bridge fill || exit 1
+  timed "Install of the dependencies into the cache volume" in_container bridge fill || exit 1
   in_container none test "$mode"
   status=$?
 fi
+
+docker cp --quiet "$container:/tmp/component-timings.txt" "$TIMINGS.container" > /dev/null 2>&1 &&
+  cat "$TIMINGS.container" >> "$TIMINGS"
+rm -f "$TIMINGS.container"
 
 # What the last run left here is this script's to replace.
 rm -rf "$LEFT"
