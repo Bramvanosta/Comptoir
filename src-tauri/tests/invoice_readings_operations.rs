@@ -1013,3 +1013,94 @@ async fn an_invoice_to_read_of_the_data_imported_is_read_at_once_after_the_impor
     let read = station.row(waiting[0]).await;
     assert_eq!(read.state, ShownInvoiceState::ToReview, "{read:?}");
 }
+
+/// CPT-29.16, from the review of CPT-29.10: an import lands while invoice A of the data replaced
+/// is under way, asked again besides, and invoice B waits behind it. A, out already, is sent once
+/// and never again; B is never sent; the photo waiting for the network in the data imported is
+/// read once, after A, never two at once. The message of A was answered and billed: its row of the
+/// ledger is kept in the data imported, on no invoice, as any answer whose invoice is gone.
+#[tokio::test]
+async fn an_import_landing_while_a_reading_is_out_sends_the_replaced_invoices_once_at_most() {
+    let exported = Loaded::new().await;
+    exported.readings.reading().network(false);
+    let waiting = exported
+        .give(vec![a_photo("photo-exemple.jpg", b"")])
+        .await
+        .expect("a photo given");
+    once_read(&exported.readings).await;
+    let elsewhere = tempfile::TempDir::new().expect("a folder");
+    let file = elsewhere.path().join("Comptoir 2026-11-30.comptoir");
+    exported
+        .database
+        .database()
+        .export(&file, &SystemClock, "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let station = Loaded::new().await;
+    station.hold();
+    let replaced = station
+        .give(vec![
+            a_photo("photo-a-exemple.jpg", b"a"),
+            a_photo("photo-b-exemple.jpg", b"b"),
+        ])
+        .await
+        .expect("two photos given");
+    until_asked(&station.readings, 1).await;
+    retry_invoice_reading_inner(&station.readings, replaced[0])
+        .await
+        .expect("A asked again while it is out");
+    let zone = TimeZone::parse("Europe/Paris").expect("an example zone");
+    let venue = VenueMakingPorts {
+        clock: Arc::new(SystemClock),
+        ids: Arc::new(UuidV7Generator),
+        time_zone: &zone,
+    };
+    let ports = station.purchasing.ports().await;
+
+    let imported = import_from_the_menu(
+        station.database.database(),
+        &Confirming(file),
+        ports.station_time,
+        venue,
+    )
+    .await;
+    station
+        .readings
+        .read_again_after_an_import()
+        .await
+        .expect("read again after the import");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(
+        station.readings.reading().asked(),
+        1,
+        "nothing sent while A is out"
+    );
+    station.readings.reading().release(4);
+    once_read(&station.readings).await;
+
+    assert!(imported);
+    assert_eq!(
+        station.readings.reading().asked(),
+        2,
+        "A once, B never, the photo imported once"
+    );
+    assert_eq!(station.readings.reading().most_out(), 1);
+    let read = station.row(waiting[0]).await;
+    assert_eq!(read.state, ShownInvoiceState::ToReview, "{read:?}");
+    assert_eq!(station.invoice(waiting[0]).await.readings().len(), 1);
+    let listed = station.every_invoice().await.invoices;
+    assert_eq!(
+        listed.len(),
+        11,
+        "the ten of the set and the photo imported"
+    );
+    assert!(
+        listed.iter().all(|invoice| !replaced.contains(&invoice.id)),
+        "A and B left with the data replaced"
+    );
+    assert_eq!(
+        station.readings_in_the_ledger().await,
+        2,
+        "the answer of A, billed, kept on no invoice, and the photo's"
+    );
+}
