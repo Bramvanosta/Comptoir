@@ -17,7 +17,7 @@ export function PriceSource({ source }: { readonly source: ShownPriceSource }): 
   const headingId = useId();
   const { recordedBy, recordedWhen } = source;
   return (
-    <section className="article-inspector-section" aria-labelledby={headingId}>
+    <section className="article-inspector-section price-source" aria-labelledby={headingId}>
       <h2 id={headingId} className="article-inspector-heading">
         {t("purchasing.article.source.title")}
       </h2>

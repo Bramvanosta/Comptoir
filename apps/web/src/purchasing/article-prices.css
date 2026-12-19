@@ -270,3 +270,13 @@
   width: 14px;
   height: 14px;
 }
+
+/* Who recorded the price: its label on one line, a long actor and time wrapping at the end. */
+.price-source .ui-line-label {
+  white-space: nowrap;
+}
+
+.price-source .ui-line-value {
+  white-space: normal;
+  text-align: right;
+}
