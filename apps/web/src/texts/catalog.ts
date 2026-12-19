@@ -992,7 +992,6 @@ export const catalog = {
       unitPrice: "Prix unitaire HT",
       vatRate: "TVA",
       linkTo: "Relier à un article",
-      linkToNamed: "Relier à {{name}}",
       searchArticle: "Chercher un article",
       noArticle: "Aucun article de ce nom.",
       orCreate: "Ou le créer",

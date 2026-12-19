@@ -339,8 +339,8 @@ function LineCorrections({
     return (
       <Lines>
         <Line label={t("purchasing.invoice.quantity")} value={line.quantity} />
-        <Line label={t("purchasing.invoice.unitPrice")} value={line.unitPrice} />
-        <Line label={t("purchasing.invoice.vatRate")} value={line.vatRate} />
+        <Line label={t("purchasing.invoice.unitPrice")} value={`${line.unitPrice}\u00a0€`} />
+        <Line label={t("purchasing.invoice.vatRate")} value={`${line.vatRate}\u00a0%`} />
       </Lines>
     );
   }

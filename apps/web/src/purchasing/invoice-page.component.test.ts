@@ -329,7 +329,10 @@ test("CPT-29.7 AC5: EX-2041 recorded shows no field to type and no button, its s
   await expect(inspectorOf(page).getByRole("textbox")).toHaveCount(0);
   await expect(
     inspectorOf(page).locator(".ui-line").filter({ hasText: "Prix unitaire HT" }),
-  ).toHaveText("Prix unitaire HT1,00");
+  ).toHaveText("Prix unitaire HT1,00\u00a0€");
+  await expect(inspectorOf(page).locator(".ui-line").filter({ hasText: "TVA" })).toHaveText(
+    "TVA5,5\u00a0%",
+  );
   await keepScreen(page);
 });
 
