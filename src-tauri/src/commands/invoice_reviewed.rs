@@ -961,12 +961,13 @@ fn link_refused(
             };
             ErrorDto::PackDoesNotConvert {
                 message,
-                data: PackNotConverting {
+                data: Box::new(PackNotConverting {
                     field: field.to_string(),
                     offer_id,
+                    line_id: None,
                     from: dimension_key(from),
                     to: dimension_key(to),
-                },
+                }),
             }
         }
         LinkInvoiceLineOutcome::PackSizeMissing => ErrorDto::PackSizeMissing {
@@ -982,7 +983,10 @@ fn link_refused(
         LinkInvoiceLineOutcome::InvalidName => name_refused("name", typed_name, &refusal.message),
         LinkInvoiceLineOutcome::NameAlreadyUsed => ErrorDto::ArticleNameAlreadyUsed {
             message,
-            data: ArticleNameAlreadyUsed { article: None },
+            data: ArticleNameAlreadyUsed {
+                article: None,
+                line_id: None,
+            },
         },
     }
 }

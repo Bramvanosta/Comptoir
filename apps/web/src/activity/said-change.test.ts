@@ -86,6 +86,12 @@ describe("a change of the venue and its settings", () => {
     expect(said(undo)).toBe("a annulé un changement de Beurre doux 82 %");
   });
 
+  it("CPT-29.17 AC3: the recording of an invoice is said by its number", () => {
+    const recording = aShownChange().saying("invoice", "changed", { name: "EX-2041" }).build();
+
+    expect(said(recording)).toBe("a enregistré la facture EX-2041");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

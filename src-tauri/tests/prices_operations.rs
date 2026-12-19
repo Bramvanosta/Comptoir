@@ -341,7 +341,12 @@ async fn cpt_25_12_ac1_a_day_typed_in_french_saves_the_price_on_the_day_meant() 
 
         assert_eq!(price["date"], json!(meant), "{typed}");
         let shown = as_json(
-            list_shown_purchase_prices_of_offer_inner(&station.ports(), id_of(OFFER)).await,
+            list_shown_purchase_prices_of_offer_inner(
+                &station.ports(),
+                &station.journal(),
+                id_of(OFFER),
+            )
+            .await,
         )
         .expect("the prices shown");
         assert_eq!(shown["prices"][0]["day"], json!(day), "{typed}");
@@ -1089,8 +1094,15 @@ async fn answers_the_kind_of_an_unknown_article_to_its_unit_price() {
 
 /// The prices of the offer as the panel of the prices asks for them.
 async fn shown(station: &InMemory, offer: &str) -> Value {
-    as_json(list_shown_purchase_prices_of_offer_inner(&station.ports(), id_of(offer)).await)
-        .expect("the prices")
+    as_json(
+        list_shown_purchase_prices_of_offer_inner(
+            &station.ports(),
+            &station.journal(),
+            id_of(offer),
+        )
+        .await,
+    )
+    .expect("the prices")
 }
 
 /// A price as the panel shows it, where it stands, written and drawn, its amount in the unit of
@@ -1115,6 +1127,7 @@ fn shown_price(
         "change": change,
         "drawnDay": drawn.0,
         "drawnShown": drawn.1,
+        "source": null,
     })
 }
 

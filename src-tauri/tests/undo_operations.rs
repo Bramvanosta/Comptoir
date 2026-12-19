@@ -501,3 +501,47 @@ async fn an_unknown_write_says_it_is_not_in_the_journal() {
     assert_eq!(refusal_of(read), expected);
     assert_eq!(refusal_of(undone), expected);
 }
+
+/// CPT-29.17 AC3: the recording of EX-2041 read to undo says the invoice back to review, the two
+/// prices taken away and the article that goes; its undo read to undo, Rétablir, says them back.
+#[tokio::test]
+async fn cpt_29_17_ac3_the_undo_of_a_recording_says_its_prices_and_the_article_that_goes() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let write = set.ex_2041_recorded().await;
+
+    let shown = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(shown.title, "Facture EX-2041");
+    assert!(
+        shown
+            .subtitle
+            .starts_with("Enregistr\u{E9}e par ce poste aujourd'hui \u{E0} "),
+        "{}",
+        shown.subtitle
+    );
+    assert_eq!(shown.not_undone, None);
+    let said = shown.said.expect("what comes back");
+    assert!(
+        said.starts_with(
+            "La facture EX-2041 revient \u{E0} relire. 2 prix sont retir\u{E9}s : Beurre doux \
+             82 % \u{E0} 9,60\u{A0}\u{20AC} du 28 nov. et Mascarpone 40 % \u{E0} \
+             3,40\u{A0}\u{20AC} du 28 nov. L'article Mascarpone 40 % est supprim\u{E9}."
+        ),
+        "{said}"
+    );
+
+    let undone = set.undo_of(write).await.expect("the recording undone");
+    let again = set
+        .read_to_undo(undone.write.parse().expect("a UUID"))
+        .await
+        .expect("the undo read");
+    let said = again.said.expect("what comes back");
+    assert!(
+        said.starts_with(
+            "La facture EX-2041 est enregistr\u{E9}e \u{E0} nouveau. 2 prix reviennent : Beurre \
+             doux 82 % \u{E0} 9,60\u{A0}\u{20AC} du 28 nov. et Mascarpone 40 % \u{E0} \
+             3,40\u{A0}\u{20AC} du 28 nov. L'article Mascarpone 40 % revient."
+        ),
+        "{said}"
+    );
+}

@@ -1093,3 +1093,25 @@ async fn cpt_16_11_ac2_ac3_a_request_is_named_by_what_it_asks_of() {
         .count();
     assert_eq!(requests, 2);
 }
+
+/// CPT-29.17 AC3: EX-2041 recorded, the journal's first change is the recording by this station,
+/// named by the invoice's number, `Depuis une facture.` opening its detail, which counts what it
+/// wrote; the screen says it `a enregistré la facture EX-2041` (`activity.said.invoice`).
+#[tokio::test]
+async fn cpt_29_17_ac3_the_journal_says_a_recording_by_its_invoice() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let write = set.ex_2041_recorded().await;
+
+    let changes = set.changes_as_json().await;
+
+    let recording = &changes[0];
+    assert_eq!(recording["write"], write.to_string());
+    assert_eq!(recording["actor"]["nameShown"], "Ce poste");
+    assert_eq!(recording["said"], "invoice");
+    assert_eq!(recording["action"], "changed");
+    assert_eq!(recording["namesShown"]["name"], "EX-2041");
+    assert_eq!(
+        recording["detailShown"],
+        "Depuis une facture. 2 prix, 1 article, 1 offre, 1 libell\u{E9}."
+    );
+}

@@ -6,26 +6,33 @@
 
 use std::sync::Arc;
 
-use comptoir_example_data::{component_id, example_data, offer_id, recipe_id};
+use comptoir_example_data::{component_id, example_data, invoice_files, offer_id, recipe_id};
 use comptoir_journal::Actor;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     UndoReadPorts, add_purchase_price_inner, change_component_inner, correct_purchase_price_inner,
-    list_shown_changes_inner, read_full_cost_inner, read_write_to_undo_inner,
+    create_article_for_invoice_line_inner, list_shown_changes_inner, read_full_cost_inner,
+    read_invoice_inner, read_write_to_undo_inner, record_invoice_inner,
     remove_purchase_price_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
-    CountedParts, ErrorDto, ShownJournalChange, ShownWriteToUndo, WriteUndone,
+    ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, ShownJournalChange,
+    ShownWriteToUndo, TypedQuantity, Unit, WriteUndone,
 };
-use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::venue::{
-    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
+    MADE_AT_THE_OPENING, VatOfTheVenue, VenueMakingPorts, VenueSettings, venue_made_when_none,
 };
+use comptoir_purchasing::{
+    AddInvoicePorts, AddInvoiceRequest, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
+    add_invoice_to_read, keep_invoice_reading,
+};
+use comptoir_sqlite::SqliteReadingLedger;
 use comptoir_sqlite::test_database::TestDatabase;
 use serde_json::json;
 use uuid::Uuid;
@@ -208,6 +215,82 @@ impl UndoOnSqlite {
         .await
         .expect("the component changed");
         self.latest_write().await
+    }
+
+    /// EX-2041 dropped, read as its reading answers it, its mascarpone marked to create Mascarpone
+    /// 40 % in pots of 500 g, and recorded by the person at the station: the write of its
+    /// recording, as `record_invoice` answers it (CPT-29.17).
+    pub async fn ex_2041_recorded(&self) -> Uuid {
+        let set = example_data();
+        let ports = self.purchasing.ports().await;
+        let file = invoice_files()
+            .into_iter()
+            .find(|file| file.name == set.invoice_to_read.file_name)
+            .expect("the file of EX-2041");
+        let added = add_invoice_to_read(
+            AddInvoicePorts {
+                writes: ports.unit,
+                ids: ports.ids,
+                clock: &SystemClock,
+            },
+            AddInvoiceRequest {
+                file_name: file.name.to_string(),
+                bytes: file.bytes,
+                actor: Actor::Person,
+            },
+        )
+        .await
+        .expect("the unit")
+        .expect("the invoice dropped");
+        keep_invoice_reading(
+            KeepInvoiceReadingPorts {
+                writes: ports.unit,
+                ids: ports.ids,
+                station_time: ports.station_time,
+            },
+            KeepInvoiceReadingRequest {
+                invoice_id: added.id(),
+                answer: Ok(the_invoice_to_read_as_read(&set)),
+                reading: None,
+                actor: Actor::Person,
+            },
+        )
+        .await
+        .expect("the unit")
+        .expect("the reading kept");
+        let id = Uuid::from(added.id());
+        let ledger = SqliteReadingLedger::on(self.database.database());
+        let read = read_invoice_inner(
+            ports.unit,
+            &VatOfTheVenue(ports.unit),
+            &ledger,
+            ports.station_time,
+            id,
+        )
+        .await
+        .expect("the invoice read");
+        let mascarpone = read
+            .lines
+            .iter()
+            .find(|line| line.label == "MASCARPONE 500G")
+            .expect("the mascarpone")
+            .id;
+        let article = ArticleOfAnInvoiceLine {
+            name: "Mascarpone 40 %".to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            pack_size: TypedQuantity {
+                value: "500".to_string(),
+                unit: Unit::Gram,
+            },
+        };
+        create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
+            .await
+            .expect("the mascarpone to create");
+        let recorded = record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id)
+            .await
+            .expect("EX-2041 recorded");
+        recorded.write.parse().expect("a UUID")
     }
 
     /// The write read to undo, as the command answers it.

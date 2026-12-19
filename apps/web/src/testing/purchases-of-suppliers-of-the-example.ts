@@ -96,6 +96,7 @@ export const LAITERIE_SINCE_SEPTEMBER: ShownPurchasesOfSupplier = {
             change: null,
             drawnDay: 20700,
             drawnShown: 89500,
+            source: null,
           },
           {
             id: "40000000-0000-4000-8000-000000000002",
@@ -113,6 +114,7 @@ export const LAITERIE_SINCE_SEPTEMBER: ShownPurchasesOfSupplier = {
             },
             drawnDay: 20728,
             drawnShown: 91000,
+            source: null,
           },
           {
             id: "40000000-0000-4000-8000-000000000003",
@@ -130,6 +132,7 @@ export const LAITERIE_SINCE_SEPTEMBER: ShownPurchasesOfSupplier = {
             },
             drawnDay: 20769,
             drawnShown: 94000,
+            source: null,
           },
         ],
         countShown: "3",
@@ -248,6 +251,7 @@ export const LAITERIE_SINCE_OCTOBER: ShownPurchasesOfSupplier = {
             change: null,
             drawnDay: 20700,
             drawnShown: 89500,
+            source: null,
           },
           {
             id: "40000000-0000-4000-8000-000000000002",
@@ -265,6 +269,7 @@ export const LAITERIE_SINCE_OCTOBER: ShownPurchasesOfSupplier = {
             },
             drawnDay: 20728,
             drawnShown: 91000,
+            source: null,
           },
           {
             id: "40000000-0000-4000-8000-000000000003",
@@ -282,6 +287,7 @@ export const LAITERIE_SINCE_OCTOBER: ShownPurchasesOfSupplier = {
             },
             drawnDay: 20769,
             drawnShown: 94000,
+            source: null,
           },
         ],
         countShown: "3",

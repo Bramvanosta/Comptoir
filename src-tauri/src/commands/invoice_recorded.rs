@@ -1,34 +1,51 @@
 //! The operations of an invoice recorded (CPT-29.17): what the price a line gives changes, composed
 //! with Recipes and Profitability as the last change of a price is (CPT-15.9), with the offers of
-//! the article that cost less (`M5-hausse`). Every figure, day, count and sentence is written here;
-//! the interface computes nothing.
+//! the article that cost less (`M5-hausse`); the recording, its banner and its refusals, each on
+//! its line where it is about one (`M5-prix-enregistres`). Every figure, day, count and sentence
+//! is written here; the interface computes nothing.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
+use comptoir_journal::{ActorKey, WriteId, WriteReading, WriteUnit};
+use comptoir_kernel::Refusal;
 use comptoir_kernel::{
-    Amount, CalendarDay, Ratio, Sign, UnitPrice, shown_amount, shown_amount_per_reference_unit,
-    shown_day, shown_per_reference_unit, shown_percentage, shown_unit_price_amount,
+    Amount, CalendarDay, Ratio, Sign, UnitPrice, said_day_beside, shown_amount,
+    shown_amount_per_reference_unit, shown_day, shown_per_reference_unit, shown_percentage,
+    shown_unit_price_amount,
 };
 use comptoir_profitability::{
     ApplianceReading, OfferAtAnotherPrice, PricesToChange, SideOfThePricesGiven,
 };
 use comptoir_purchasing::{
-    self as purchasing, ArticleReading, CompareOffersPorts, InvoiceLineId, InvoiceListing,
-    LineMatched, LinePriced, OfferReading, PriceCompared, PurchasePriceReading, ReadInvoicePorts,
-    SupplierReading, VenueVat, compare_offers_of_article, read_invoice,
+    self as purchasing, ArticleReading, CompareOffersPorts, CreateArticleOutcome, InvoiceId,
+    InvoiceLineId, InvoiceLineLink, InvoiceListing, InvoiceRead, InvoiceState, LineMatched,
+    LinePriced, ListedInvoice, OfferReading, PackDoesNotConvert, PriceCompared,
+    PurchasePriceReading, PurchasePriceRepository, ReadInvoicePorts, RecordInvoiceOutcome,
+    RecordInvoicePorts, RecordInvoiceRequest, SupplierReading, VenueVat, compare_offers_of_article,
+    read_invoice, record_invoice,
 };
 use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
 
+use super::invoice_reviewed::InvoiceStores;
+use super::journal::actor_of;
+use super::moves::dimension_key;
 use super::offer_comparison::{
     changed, channels_of, detail_of, margins_said, per_unit_shown, recipes_counted,
 };
 use super::offers::shown_pack;
+use super::supplier_report::number_shown;
+use super::undo::when_said;
 use crate::contract::{
-    CountedParts, ErrorDto, RecipeChanged, ShownCheaperOffer, ShownInvoiceLineChange, Tone, Toned,
-    sentence_of,
+    ArticleNameAlreadyUsed, CountedParts, ErrorDto, InvoiceRecordedAlready, JournalActor,
+    LinePricedByAnInvoice, LinesRefused, Named, PackNotConverting, RecipeChanged, RefusedField,
+    ShownCheaperOffer, ShownInvoiceLineChange, ShownInvoiceRecording, ShownPriceSource, Tone,
+    Toned, sentence_of,
 };
+use crate::journal::JournalPorts;
 use crate::profitability::{FullCostsPorts, VenueReadings};
+use crate::purchasing::PurchasingPorts;
 
 /// The price a line gives in the unit of the figure: the unit price for the reference quantity of
 /// the article (`9,60 €`, `/ kg`), or the price of the pack without a unit when its pack does not
@@ -326,6 +343,385 @@ where
     }))
 }
 
+/// The invoices some prices came from, by their identifier, read once when one did, none read
+/// otherwise: the reads do not grow with the prices.
+pub(super) async fn invoices_of_the_prices<'a, U, E>(
+    unit: &U,
+    prices: impl IntoIterator<Item = &'a purchasing::PurchasePrice>,
+) -> Result<HashMap<InvoiceId, ListedInvoice>, ErrorDto>
+where
+    U: InvoiceListing<Error = E>,
+    E: Display,
+{
+    let wanted: Vec<InvoiceId> = prices
+        .into_iter()
+        .filter_map(purchasing::PurchasePrice::invoice_id)
+        .collect();
+    if wanted.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let listed = unit.list_invoices().await.map_err(ErrorDto::database)?;
+    Ok(listed
+        .into_iter()
+        .filter(|invoice| wanted.contains(&invoice.id))
+        .map(|invoice| (invoice.id, invoice))
+        .collect())
+}
+
+/// Since when a current price applies, as the list of the articles says it, with the invoice it
+/// came from: `depuis le 28 nov., facture EX-2041`; `depuis le 12 nov.` for a price typed by hand.
+pub(super) fn since_said(
+    price: &purchasing::PurchasePrice,
+    today: &CalendarDay,
+    invoices: &HashMap<InvoiceId, ListedInvoice>,
+) -> String {
+    let since = format!("depuis le {}", said_day_beside(price.date(), today));
+    let invoice = price.invoice_id().and_then(|id| invoices.get(&id));
+    match invoice {
+        Some(invoice) => match &invoice.number {
+            Some(number) => format!("{since}, facture {number}"),
+            None => format!("{since}, facture sans num\u{E9}ro"),
+        },
+        None => since,
+    }
+}
+
+/// The name of an actor as the screens show it: `Ce poste`, an assistant by its name.
+fn name_shown(actor: &JournalActor) -> String {
+    match actor {
+        JournalActor::Person { name_shown, .. }
+        | JournalActor::Assistant { name_shown, .. }
+        | JournalActor::System { name_shown, .. } => name_shown.clone(),
+    }
+}
+
+/// The source of each invoice some prices came from (`ShownPriceSource`): its title, its supplier
+/// and its day, and who recorded it and when, read from the write of its recording. The invoices
+/// and the writes are each read once, none when no price came from an invoice.
+pub(super) async fn sources_of_the_prices<'a, U, J, E>(
+    unit: &U,
+    journal: &JournalPorts<'_, J>,
+    prices: impl IntoIterator<Item = &'a purchasing::PurchasePrice>,
+) -> Result<HashMap<InvoiceId, ShownPriceSource>, ErrorDto>
+where
+    U: InvoiceListing<Error = E>,
+    E: Display,
+    J: WriteReading,
+    J::Error: Display,
+{
+    let invoices = invoices_of_the_prices(unit, prices).await?;
+    let recordings: Vec<WriteId> = invoices
+        .values()
+        .filter_map(|invoice| match invoice.state {
+            InvoiceState::Recorded { write, .. } => Some(write),
+            _ => None,
+        })
+        .collect();
+    let writes = if recordings.is_empty() {
+        Vec::new()
+    } else {
+        journal
+            .journal
+            .writes_of_the_ids(&recordings)
+            .await
+            .map_err(ErrorDto::database)?
+    };
+    let station_time = journal.station_time;
+    Ok(invoices
+        .into_values()
+        .map(|invoice| {
+            let detail = [
+                invoice.supplier_name().map(str::to_string),
+                invoice.date.as_ref().map(shown_day),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(", ");
+            let recording = match invoice.state {
+                InvoiceState::Recorded { write, at } => writes
+                    .iter()
+                    .find(|one| one.id() == write)
+                    .map(|one| (one, at)),
+                _ => None,
+            };
+            let (recorded_by, recorded_when) = match recording {
+                Some((one, at)) => {
+                    let actor = ActorKey::of_entry(&one.subject().entry);
+                    let actor = actor_of(&actor, journal.station, &journal.assistant_names);
+                    let when = when_said(station_time, &station_time.at_the_station(at));
+                    (Some(name_shown(&actor)), Some(when))
+                }
+                None => (None, None),
+            };
+            let source = ShownPriceSource {
+                invoice_id: invoice.id.to_string(),
+                title: match &invoice.number {
+                    Some(number) => format!("Facture {number}"),
+                    None => "Facture sans num\u{E9}ro".to_string(),
+                },
+                detail,
+                recorded_by,
+                recorded_when,
+            };
+            (invoice.id, source)
+        })
+        .collect())
+}
+
+/// How a sentence names an invoice: by its number, `la facture EX-2041`, or `la facture sans
+/// numéro`.
+pub(crate) fn invoice_named(number: Option<&str>) -> String {
+    number.map_or_else(
+        || "la facture sans num\u{E9}ro".to_string(),
+        |number| format!("la facture {number}"),
+    )
+}
+
+/// The banner's sentence of a recording, by the prices it wrote: `2 prix enregistrés depuis la
+/// facture EX-2041`, `1 prix enregistré…`, `Aucun prix enregistré…` for an invoice whose prices
+/// the offers had already.
+fn recording_said(prices: usize, number: Option<&str>) -> String {
+    let named = invoice_named(number);
+    match prices {
+        0 => format!("Aucun prix enregistr\u{E9} depuis {named}"),
+        1 => format!("1 prix enregistr\u{E9} depuis {named}"),
+        _ => format!(
+            "{} prix enregistr\u{E9}s depuis {named}",
+            number_shown(prices)
+        ),
+    }
+}
+
+/// The lines a refusal is about, by their identifiers.
+fn lines_refused(lines: impl IntoIterator<Item = InvoiceLineId>) -> LinesRefused {
+    LinesRefused {
+        line_ids: lines.into_iter().map(Uuid::from).collect(),
+    }
+}
+
+/// The field of the form of a line whose pack does not convert, as `link_invoice_line` names it:
+/// its offer, the article it gains an offer of, or the pack of the article it creates.
+fn pack_field_of(read: &InvoiceRead, line: InvoiceLineId) -> (&'static str, Option<String>) {
+    let link = read
+        .invoice
+        .lines()
+        .iter()
+        .find(|one| one.id() == line)
+        .map(purchasing::InvoiceLine::link);
+    match link {
+        Some(InvoiceLineLink::Offer { offer_id, .. }) => ("offerId", Some(offer_id.to_string())),
+        Some(InvoiceLineLink::Article { .. }) => ("articleId", None),
+        _ => ("packSize", None),
+    }
+}
+
+/// The line that creates the article whose name the refusal says is used: the core names it
+/// between quotes in its message.
+fn line_creating(read: &InvoiceRead, message: &str) -> Option<String> {
+    read.invoice
+        .lines()
+        .iter()
+        .find(|line| match line.link() {
+            InvoiceLineLink::ToCreate(to_create) => {
+                message.contains(&format!("\"{}\"", to_create.name.value()))
+            }
+            _ => false,
+        })
+        .map(|line| line.id().to_string())
+}
+
+/// A refusal of the recording in the typed error, each said on its line where it is about one:
+/// a name used by the article it creates, an offer or a price refused, which the review has
+/// already refused at the link, said as `invalid_input` on the field of the line.
+fn recording_refused(refusal: Refusal<RecordInvoiceOutcome>, read: &InvoiceRead) -> ErrorDto {
+    let message = sentence_of(&refusal.message);
+    let on = |field: &str| RefusedField {
+        field: field.to_string(),
+    };
+    match refusal.outcome {
+        RecordInvoiceOutcome::UnknownInvoice => ErrorDto::UnknownInvoice { message },
+        RecordInvoiceOutcome::InvoiceToRead => ErrorDto::InvoiceToRead { message },
+        RecordInvoiceOutcome::InvoiceRecorded => ErrorDto::InvoiceRecorded { message },
+        RecordInvoiceOutcome::SupplierMissing => ErrorDto::SupplierMissing {
+            message,
+            data: on("supplierId"),
+        },
+        RecordInvoiceOutcome::InvalidDate => ErrorDto::InvalidDate {
+            message,
+            data: on("date"),
+        },
+        RecordInvoiceOutcome::InvoiceAlreadyRecorded { invoice, on } => {
+            ErrorDto::InvoiceAlreadyRecorded {
+                message,
+                data: InvoiceRecordedAlready {
+                    invoice_id: invoice.into(),
+                    day: on.to_string(),
+                },
+            }
+        }
+        RecordInvoiceOutcome::LinesToLink { lines } => ErrorDto::LinesToLink {
+            message,
+            data: lines_refused(lines),
+        },
+        RecordInvoiceOutcome::LinePriceMissing { line } => ErrorDto::LinePriceMissing {
+            message,
+            data: lines_refused([line]),
+        },
+        RecordInvoiceOutcome::VatRateMissing { line } => ErrorDto::VatRateMissing {
+            message,
+            data: lines_refused([line]),
+        },
+        RecordInvoiceOutcome::PackDoesNotConvert {
+            line,
+            missing: PackDoesNotConvert { from, to },
+        } => {
+            let (field, offer_id) = pack_field_of(read, line);
+            ErrorDto::PackDoesNotConvert {
+                message,
+                data: Box::new(PackNotConverting {
+                    field: field.to_string(),
+                    offer_id,
+                    line_id: Some(line.to_string()),
+                    from: dimension_key(from),
+                    to: dimension_key(to),
+                }),
+            }
+        }
+        RecordInvoiceOutcome::OfferGivenTwice { lines } => ErrorDto::OfferGivenTwice {
+            message,
+            data: lines_refused(lines),
+        },
+        RecordInvoiceOutcome::DatePricedByAnInvoice { line, invoice } => {
+            ErrorDto::DatePricedByAnInvoice {
+                message,
+                data: LinePricedByAnInvoice {
+                    line_id: line.into(),
+                    invoice_id: invoice.into(),
+                },
+            }
+        }
+        RecordInvoiceOutcome::Article(CreateArticleOutcome::NameAlreadyUsed { existing }) => {
+            ErrorDto::ArticleNameAlreadyUsed {
+                data: ArticleNameAlreadyUsed {
+                    article: existing.map(|article| Named {
+                        id: article.id().to_string(),
+                        name: article.name().value().to_string(),
+                    }),
+                    line_id: line_creating(read, &refusal.message),
+                },
+                message,
+            }
+        }
+        RecordInvoiceOutcome::Article(_) => ErrorDto::invalid_input("name", &refusal.message),
+        RecordInvoiceOutcome::Offer(_) => ErrorDto::invalid_input("packSize", &refusal.message),
+        RecordInvoiceOutcome::Price(_) => ErrorDto::invalid_input("unitPrice", &refusal.message),
+    }
+}
+
+/// The first article, in the order of the lines, whose price the recording wrote: of the offer a
+/// line is linked to or the article that gains one, as read before the recording, or of the offer
+/// the article created got, read once recorded.
+async fn first_article_priced<U, E>(
+    unit: &U,
+    read: &InvoiceRead,
+    recorded: &purchasing::Invoice,
+) -> Result<Option<String>, ErrorDto>
+where
+    U: OfferReading<Error = E>,
+    E: Display,
+{
+    let Some(line) = read.lines.iter().find(|line| line.writes_a_price()) else {
+        return Ok(None);
+    };
+    match &line.matched {
+        LineMatched::Offer { article, .. } | LineMatched::ArticleToGainAnOffer { article, .. } => {
+            Ok(Some(article.id().to_string()))
+        }
+        _ => {
+            let offer_id = recorded
+                .lines()
+                .iter()
+                .find(|one| one.id() == line.line_id)
+                .and_then(|one| one.link().offer_id());
+            let Some(offer_id) = offer_id else {
+                return Ok(None);
+            };
+            let offer = unit
+                .find_offer(offer_id)
+                .await
+                .map_err(ErrorDto::database)?;
+            Ok(offer.map(|offer| offer.article_id().to_string()))
+        }
+    }
+}
+
+/// Records an invoice reviewed, in one write whose entries carry the source `invoice`, the
+/// invoice its lead (CPT-29.4): its write, which `undo_write` undoes, the banner's sentence, by
+/// the prices it wrote as the review counted them (`2 prix enregistrés depuis la facture
+/// EX-2041`), and the first article whose price it wrote. Refused, nothing written, as the core
+/// refuses, in the typed error: `unknown_invoice`, `invoice_to_read`, `invoice_recorded`,
+/// `supplier_missing` and `invalid_date` on their field, `invoice_already_recorded` with that
+/// invoice and its day, `lines_to_link`, `line_price_missing`, `vat_rate_missing`,
+/// `offer_given_twice` with their lines, `pack_does_not_convert` and `article_name_already_used`
+/// on their line, `date_priced_by_an_invoice` with the line and the invoice that priced the day.
+pub async fn record_invoice_inner<U, V, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    venue: &V,
+    invoice_id: Uuid,
+) -> Result<ShownInvoiceRecording, ErrorDto>
+where
+    U: WriteUnit<Error = E, Stores: InvoiceStores<E> + PurchasePriceRepository<Error = E>>
+        + InvoiceListing<Error = E>
+        + ArticleReading<Error = E>
+        + OfferReading<Error = E>
+        + SupplierReading<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
+    let read = read_invoice(
+        ReadInvoicePorts {
+            invoices: ports.unit,
+            venue,
+            station_time: ports.station_time,
+        },
+        invoice_id.into(),
+    )
+    .await
+    .map_err(ErrorDto::database)?
+    .map_err(|refusal| ErrorDto::UnknownInvoice {
+        message: sentence_of(&refusal.message),
+    })?;
+    let recorded = record_invoice(
+        RecordInvoicePorts {
+            writes: ports.unit,
+            venue,
+            ids: ports.ids,
+            station_time: ports.station_time,
+        },
+        RecordInvoiceRequest {
+            invoice_id: invoice_id.into(),
+            actor: ports.actor.clone(),
+        },
+    )
+    .await
+    .map_err(ErrorDto::database)?
+    .map_err(|refusal| recording_refused(refusal, &read))?;
+    let InvoiceState::Recorded { write, .. } = recorded.state() else {
+        panic!("An invoice recorded is in the state recorded.");
+    };
+    let prices = read
+        .lines
+        .iter()
+        .filter(|line| line.writes_a_price())
+        .count();
+    Ok(ShownInvoiceRecording {
+        write: write.to_string(),
+        said: recording_said(prices, recorded.number()),
+        article_id: first_article_priced(ports.unit, &read, &recorded).await?,
+    })
+}
+
 /// The Tauri commands of an invoice recorded, each its operation on the contexts of the
 /// application.
 #[cfg(feature = "desktop")]
@@ -335,7 +731,7 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::commands::sidebar::ShownOn;
-    use crate::contract::{ErrorDto, ShownInvoiceLineChange};
+    use crate::contract::{ErrorDto, ShownInvoiceLineChange, ShownInvoiceRecording};
     use crate::export::folder_of_the_data;
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
@@ -361,5 +757,16 @@ pub mod tauri_commands {
         let counted_parts = ShownOn::kept_in(folder_of_the_data(database.inner())).counted_parts;
         super::read_invoice_line_change_inner(&ports, &vat, invoice_id, line_id, counted_parts)
             .await
+    }
+
+    /// An invoice reviewed recorded by the person at the station: `record_invoice_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn record_invoice(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+    ) -> Result<ShownInvoiceRecording, ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), invoice_id).await
     }
 }

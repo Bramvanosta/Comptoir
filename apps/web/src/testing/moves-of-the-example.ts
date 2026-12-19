@@ -72,6 +72,7 @@ const BEURRE_DOUX_WITH_THE_CARTON: ShownArticle = {
     referenceUnitShown: "kg",
     sinceBeside: "20 oct.",
     daysOld: 41,
+    sinceShown: "depuis le 20 oct.",
   },
 };
 

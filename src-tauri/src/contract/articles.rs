@@ -193,7 +193,8 @@ pub enum ShownUnitPrice {
     /// applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
     /// its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
     /// beside the price, without its year when it is of this year at the venue (`12 nov.`), and
-    /// how many days before today that day is.
+    /// how many days before today that day is; and since when, as a sentence says it, with the
+    /// invoice its price came from (`depuis le 28 nov., facture EX-2041`, CPT-29.17).
     Priced {
         outcome: Priced,
         shown: String,
@@ -208,6 +209,8 @@ pub enum ShownUnitPrice {
         /// days the station sets.
         #[serde(rename = "daysOld")]
         days_old: u32,
+        #[serde(rename = "sinceShown")]
+        since_shown: String,
     },
     /// The kind of the reason the article has no unit price.
     NotPriced {
@@ -391,12 +394,16 @@ pub struct ArticleUses {
 }
 
 /// The article that has the name, as it is written; absent when it was deleted while the refusal
-/// was written.
+/// was written. At the recording of an invoice, the line that creates the article of the name;
+/// absent otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct ArticleNameAlreadyUsed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(type = Named, optional)]
     pub article: Option<Named>,
+    #[serde(rename = "lineId", skip_serializing_if = "Option::is_none")]
+    #[specta(type = String, optional)]
+    pub line_id: Option<String>,
 }
 
 /// The recipes that use an article as an ingredient, which a change to packaging is refused for:

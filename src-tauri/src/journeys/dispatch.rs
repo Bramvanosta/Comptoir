@@ -73,7 +73,7 @@ use crate::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_preview_inner,
+    read_invoice_preview_inner, record_invoice_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -253,9 +253,10 @@ routes! { shell;
             product_page_of_offer_inner(&shell.purchasing.ports().await, id).await.map(|_link| ()),
         )
     };
-    "list_purchase_prices_of_offer" (offer_id) => {
-        answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports().await, offer_id).await)
-    };
+    "list_purchase_prices_of_offer" (offer_id) => answer(match shell.journal.ports().await {
+        Ok(journal) => list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports().await, &journal, offer_id).await,
+        Err(failure) => Err(failure),
+    });
     "add_purchase_price" (offer_id, addition) => {
         answer(add_purchase_price_inner(&shell.purchasing.ports().await, offer_id, addition).await)
     };
@@ -830,6 +831,10 @@ routes! { shell;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         answer(read_invoice_line_change_inner(&ports, &vat, invoice_id, line_id, counted_parts).await)
+    };
+    "record_invoice" (invoice_id) => {
+        let ports = shell.purchasing.ports().await;
+        answer(record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), invoice_id).await)
     };
 }
 

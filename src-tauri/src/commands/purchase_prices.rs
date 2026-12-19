@@ -4,7 +4,7 @@
 
 use std::fmt::Display;
 
-use comptoir_journal::WriteFailure;
+use comptoir_journal::{WriteFailure, WriteReading};
 use comptoir_kernel::{
     Amount, CalendarDay, Ratio as Exact, Refusal, Sign, shown_amount, shown_amount_value,
     shown_day, shown_day_beside, shown_day_of_the_year, shown_month, shown_month_of_the_year,
@@ -21,11 +21,13 @@ use comptoir_purchasing::{
 use uuid::Uuid;
 
 use super::input::{typed_amount, typed_date};
+use super::invoice_recorded::sources_of_the_prices;
 use crate::contract::{
     DateAlreadyPriced, DifferenceWay, ErrorDto, MarkOfTheAxis, OfferPurchasePrices, PriceChange,
     PriceStanding, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, Ratio,
-    ShownPurchasePrice, ShownPurchasePrices, TypedRefusal, sentence_of,
+    ShownPriceSource, ShownPurchasePrice, ShownPurchasePrices, TypedRefusal, sentence_of,
 };
+use crate::journal::JournalPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
 /// The purchase prices of the offer that has the identifier, from the latest to the earliest, the
@@ -54,16 +56,22 @@ where
 /// those after it waiting, every price waiting when none is current. Each is also said in the
 /// unit of the figure of the section, the unit price it gives the article, and with its change
 /// from the one before it (recette rc.5, entry 32); a pack that does not convert to the unit of
-/// the article leaves them in the amounts of the pack.
-pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, C, E>(
+/// the article leaves them in the amounts of the pack. A price an invoice recorded wrote or
+/// corrected says its source, the invoice and who recorded it, read from the journal (CPT-29.17):
+/// the invoices and the writes are each read once, none without such a price.
+pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, C, J, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
+    journal: &JournalPorts<'_, J>,
     offer_id: Uuid,
 ) -> Result<ShownPurchasePrices, ErrorDto>
 where
     U: PurchasingUnit<E>,
     E: Display,
+    J: WriteReading,
+    J::Error: Display,
 {
     let of_the_offer = prices_of_offer(ports, offer_id).await?;
+    let sources = sources_of_the_prices(ports.unit, journal, &of_the_offer.prices).await?;
     let current = of_the_offer.current_price.as_ref().and_then(|current| {
         of_the_offer
             .prices
@@ -92,6 +100,10 @@ where
             figure: in_the_unit
                 .as_ref()
                 .map_or_else(|| price.amount().clone(), |unit| unit.of(price)),
+            source: price
+                .invoice_id()
+                .and_then(|invoice| sources.get(&invoice))
+                .cloned(),
             price,
             standing,
         })
@@ -105,11 +117,13 @@ where
 
 /// A price of an offer to show: the price, where it stands today at the venue, and its amount in
 /// the unit of the figure, the unit price it gives the article, or the amount of the pack when the
-/// pack does not convert.
+/// pack does not convert; and its source, the invoice it came from, none on the curves of the
+/// supplier report.
 pub(super) struct PriceToShow<'a> {
     pub price: &'a purchasing::PurchasePrice,
     pub standing: PriceStanding,
     pub figure: Amount,
+    pub source: Option<ShownPriceSource>,
 }
 
 /// Prices of one offer as the price history of an article sends them, from the earliest to the
@@ -134,11 +148,15 @@ pub(super) fn shown_purchase_prices(
                 price,
                 standing,
                 figure,
+                source,
             } = to_show;
             let change = before
                 .as_ref()
                 .and_then(|before| change_from(before, &figure));
-            let shown = shown_price(price, standing, today, &figure, change);
+            let shown = ShownPurchasePrice {
+                source,
+                ..shown_price(price, standing, today, &figure, change)
+            };
             before = Some(figure);
             shown
         })
@@ -456,6 +474,7 @@ fn shown_price(
         change,
         drawn_day: price.date().days_since_1970(),
         drawn_shown: drawn_hundredths_of_a_cent(figure),
+        source: None,
     }
 }
 
@@ -487,16 +506,25 @@ pub mod tauri_commands {
         ErrorDto, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection,
         ShownPurchasePrices,
     };
+    use crate::journal::Journal;
     use crate::purchasing::Purchasing;
 
-    /// The purchase prices of an offer as the panel of the prices shows them, from the earliest.
+    /// The purchase prices of an offer as the panel of the prices shows them, from the earliest,
+    /// each with its source read from the journal.
     #[tauri::command]
     #[specta::specta]
     pub async fn list_purchase_prices_of_offer(
         purchasing: State<'_, Purchasing>,
+        journal: State<'_, Journal>,
         offer_id: Uuid,
     ) -> Result<ShownPurchasePrices, ErrorDto> {
-        super::list_shown_purchase_prices_of_offer_inner(&purchasing.ports().await, offer_id).await
+        let journal = journal.ports().await?;
+        super::list_shown_purchase_prices_of_offer_inner(
+            &purchasing.ports().await,
+            &journal,
+            offer_id,
+        )
+        .await
     }
 
     /// Adds a dated purchase price to an offer.

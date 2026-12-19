@@ -26,16 +26,18 @@ use comptoir_lib::commands::{
     FirstPage, InvoiceFileOpening, InvoiceFirstPage, add_purchase_price_inner,
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
-    link_invoice_line_inner, list_changes_inner, list_invoices_inner, open_invoice_file_inner,
-    read_invoice_inner, read_invoice_line_change_inner, read_invoice_preview_inner,
+    link_invoice_line_inner, list_changes_inner, list_invoices_inner, list_shown_articles_inner,
+    list_shown_purchase_prices_of_offer_inner, open_invoice_file_inner, read_invoice_inner,
+    read_invoice_line_change_inner, read_invoice_preview_inner, record_invoice_inner,
     undo_write_inner,
 };
 use comptoir_lib::contract::{
-    ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvalidInput, InvoiceChangeGiven,
-    InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, JournalQuery,
-    PurchasePriceAddition, RecipeChanged, RefusedField, ShownCheaperOffer, ShownInvoiceLine,
-    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
-    SupplierCreation, Tone, Toned, TypedQuantity, Unit,
+    ArticleFilter, ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvalidInput,
+    InvoiceChangeGiven, InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven,
+    JournalQuery, JournalSource, PurchasePriceAddition, RecipeChanged, RefusedField,
+    ShownCheaperOffer, ShownInvoiceLine, ShownInvoiceLineChange, ShownInvoiceLinePrice,
+    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState,
+    SupplierCreation, Tone, Toned, TypedQuantity, UndoReason, Unit, WriteUndone,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
@@ -316,6 +318,74 @@ impl Loaded {
         add_purchase_price_inner(&ports, offer_id, addition)
             .await
             .expect("the price typed");
+    }
+
+    /// The journal of the database, as the screens read it.
+    fn journal(&self) -> Journal {
+        Journal::on(
+            self.database.database(),
+            self.station,
+            Arc::clone(&self.station_time),
+        )
+    }
+
+    /// EX-2041 recorded as the person records it.
+    async fn record(&self, id: Uuid) -> Result<ShownInvoiceRecording, ErrorDto> {
+        let ports = self.purchasing.ports().await;
+        record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id).await
+    }
+
+    /// EX-2041 with its mascarpone marked to create its article, Mascarpone 40 % in pots of 500 g.
+    async fn ex_2041_with_its_mascarpone_created(&self) -> Uuid {
+        let id = self.ex_2041().await;
+        let mascarpone = line(&self.read(id).await.expect("read"), MASCARPONE).id;
+        let ports = self.purchasing.ports().await;
+        let article = ArticleOfAnInvoiceLine {
+            name: "Mascarpone 40 %".to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            pack_size: TypedQuantity {
+                value: "500".to_string(),
+                unit: Unit::Gram,
+            },
+        };
+        create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
+            .await
+            .expect("the line marked to create its article");
+        id
+    }
+
+    /// Undoes the write, as the person asks it from the journal or the banner.
+    async fn undo(&self, write: Uuid) -> Result<WriteUndone, ErrorDto> {
+        let journal = self.journal();
+        let journal = journal.ports().await.expect("the journal");
+        let ports = self.purchasing.ports().await;
+        undo_write_inner(&journal, ports.unit, ports.actor, write).await
+    }
+
+    /// The prices of an offer as the inspector of an article shows them, as JSON.
+    async fn prices_of(&self, offer: Uuid) -> serde_json::Value {
+        let journal = self.journal();
+        let journal = journal.ports().await.expect("the journal");
+        let ports = self.purchasing.ports().await;
+        let shown = list_shown_purchase_prices_of_offer_inner(&ports, &journal, offer)
+            .await
+            .expect("the prices");
+        serde_json::to_value(shown).expect("JSON")
+    }
+
+    /// The articles as the list of Articles shows them, as JSON.
+    async fn articles(&self) -> serde_json::Value {
+        let ports = self.purchasing.ports().await;
+        let filter = ArticleFilter {
+            search: String::new(),
+            article_type: None,
+            without: None,
+        };
+        let shown = list_shown_articles_inner(&ports, filter)
+            .await
+            .expect("the articles");
+        serde_json::to_value(shown).expect("JSON")
     }
 
     /// Undoes the last write of the journal, as the person asks it.
@@ -1092,5 +1162,252 @@ async fn cpt_29_17_a_line_that_changes_no_price_says_none_and_an_unknown_line_is
     assert!(
         matches!(unknown, Err(ErrorDto::UnknownInvoiceLine { .. })),
         "{unknown:?}"
+    );
+}
+
+/// The price of a day among the prices of an offer as JSON, by its day written.
+fn price_of_the_day<'a>(prices: &'a serde_json::Value, day: &str) -> &'a serde_json::Value {
+    prices["prices"]
+        .as_array()
+        .expect("the prices")
+        .iter()
+        .find(|price| price["day"] == day)
+        .unwrap_or_else(|| panic!("the price of {day}: {prices}"))
+}
+
+/// CPT-29.17 AC2: EX-2041 recorded with its mascarpone created says its two prices on the banner,
+/// opens Articles on the butter; the butter's price of 28 November 2026 answers EX-2041 of
+/// Laiterie exemple, recorded by this station; the price of 12 November 2026 answers EX-2026; the
+/// list of the articles says the butter's invoice.
+#[tokio::test]
+async fn cpt_29_17_ac2_the_recording_says_its_prices_and_each_price_its_invoice() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+
+    assert_eq!(
+        recorded.said,
+        "2 prix enregistr\u{E9}s depuis la facture EX-2041"
+    );
+    assert_eq!(
+        recorded.article_id.as_deref(),
+        Some(
+            comptoir_example_data::article_id::BEURRE
+                .to_string()
+                .as_str()
+        )
+    );
+    let journal = loaded.journal();
+    let journal = journal.ports().await.expect("the journal");
+    let query = JournalQuery {
+        actor: None,
+        after: None,
+        search: None,
+    };
+    let page = list_changes_inner(&journal, query)
+        .await
+        .expect("the changes");
+    assert_eq!(page.changes[0].write, recorded.write);
+    assert_eq!(page.changes[0].source, Some(JournalSource::Invoice));
+    let read = loaded.read(id).await.expect("read");
+    assert_eq!(read.state, ShownInvoiceState::Recorded);
+
+    let prices = loaded
+        .prices_of(comptoir_example_data::offer_id::BEURRE_LAITERIE)
+        .await;
+    let source = &price_of_the_day(&prices, "28 nov. 2026")["source"];
+    assert_eq!(source["invoiceId"], id.to_string());
+    assert_eq!(source["title"], "Facture EX-2041");
+    assert_eq!(source["detail"], "Laiterie exemple, 28 nov. 2026");
+    assert_eq!(source["recordedBy"], "Ce poste");
+    let when = source["recordedWhen"].as_str().expect("its time");
+    assert!(when.starts_with("aujourd'hui \u{E0} "), "{when}");
+    let before = &price_of_the_day(&prices, "12 nov. 2026")["source"];
+    assert_eq!(before["title"], "Facture EX-2026");
+    assert_eq!(before["detail"], "Laiterie exemple, 12 nov. 2026");
+    let articles = loaded.articles().await;
+    let butter = articles["articles"]
+        .as_array()
+        .expect("the articles")
+        .iter()
+        .find(|article| article["name"] == "Beurre doux 82 %")
+        .expect("the butter");
+    assert_eq!(butter["unitPrice"]["shown"], "9,60\u{A0}\u{20AC} / kg");
+    assert_eq!(
+        butter["unitPrice"]["sinceShown"],
+        "depuis le 28 nov., facture EX-2041"
+    );
+}
+
+/// CPT-29.17 AC3: the recording undone puts EX-2041 back to review, its prices and its article
+/// gone; its undo undone, Rétablir, records it again while it is as the undo left it.
+#[tokio::test]
+async fn cpt_29_17_ac3_the_recording_undone_goes_back_to_review_and_retablir_records_it_again() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+    let write: Uuid = recorded.write.parse().expect("a UUID");
+
+    let undone = loaded.undo(write).await.expect("the recording undone");
+
+    let read = loaded.read(id).await.expect("read");
+    assert_eq!(read.state, ShownInvoiceState::ToReview);
+    assert_eq!(
+        line(&read, MASCARPONE).state,
+        ShownInvoiceLineState::ToCreate
+    );
+    let prices = loaded
+        .prices_of(comptoir_example_data::offer_id::BEURRE_LAITERIE)
+        .await;
+    assert!(
+        prices["prices"]
+            .as_array()
+            .expect("the prices")
+            .iter()
+            .all(|price| price["day"] != "28 nov. 2026"),
+        "{prices}"
+    );
+    let articles = loaded.articles().await;
+    assert!(
+        articles["articles"]
+            .as_array()
+            .expect("the articles")
+            .iter()
+            .all(|article| article["name"] != "Mascarpone 40 %"),
+        "the mascarpone created is gone"
+    );
+
+    let again: Uuid = undone.write.parse().expect("a UUID");
+    loaded.undo(again).await.expect("the recording again");
+    let read = loaded.read(id).await.expect("read");
+    assert_eq!(read.state, ShownInvoiceState::Recorded);
+    let prices = loaded
+        .prices_of(comptoir_example_data::offer_id::BEURRE_LAITERIE)
+        .await;
+    assert_eq!(
+        price_of_the_day(&prices, "28 nov. 2026")["source"]["title"],
+        "Facture EX-2041"
+    );
+}
+
+/// CPT-29.17 AC3: EX-2041 corrected, then discarded, after the undo of its recording: Rétablir
+/// answers `changed_since`, the invoice as it is now not the one the undo left.
+#[tokio::test]
+async fn cpt_29_17_ac3_retablir_after_a_correction_or_a_discarding_answers_changed_since() {
+    for discarded in [false, true] {
+        let loaded = Loaded::new().await;
+        let id = loaded.ex_2041_with_its_mascarpone_created().await;
+        let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+        let undone = loaded
+            .undo(recorded.write.parse().expect("a UUID"))
+            .await
+            .expect("the recording undone");
+        let ports = loaded.purchasing.ports().await;
+        if discarded {
+            discard_invoice_inner(&ports, &TestOpening::default(), id)
+                .await
+                .expect("EX-2041 discarded");
+        } else {
+            let given = InvoiceChangeGiven {
+                supplier_id: None,
+                number: Some("EX-2042".to_string()),
+                date: None,
+                amount: None,
+            };
+            change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, given)
+                .await
+                .expect("EX-2041 corrected");
+        }
+
+        let again = loaded.undo(undone.write.parse().expect("a UUID")).await;
+
+        let Err(ErrorDto::WriteNotUndone { data, .. }) = &again else {
+            panic!("Rétablir is refused: {again:?}");
+        };
+        assert_eq!(
+            data.reason,
+            UndoReason::ChangedSince,
+            "discarded: {discarded}"
+        );
+    }
+}
+
+/// CPT-29.17 AC4: with its mascarpone still to link, EX-2041 is refused `lines_to_link` with the
+/// core's sentence on that line, and nothing is written.
+#[tokio::test]
+async fn cpt_29_17_ac4_a_line_to_link_refuses_the_recording_on_its_line() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let journal = loaded.journal();
+    let journal = journal.ports().await.expect("the journal");
+    let query = || JournalQuery {
+        actor: None,
+        after: None,
+        search: None,
+    };
+    let before = list_changes_inner(&journal, query())
+        .await
+        .expect("the changes");
+
+    let refused = loaded.record(id).await;
+
+    let Err(ErrorDto::LinesToLink { message, data }) = refused else {
+        panic!("a line to link refuses: {refused:?}");
+    };
+    assert_eq!(
+        message,
+        "1 line(s) of the invoice are still to link: link each, create its article or leave it \
+         before the recording."
+    );
+    assert_eq!(data.line_ids, [mascarpone]);
+    let after = list_changes_inner(&journal, query())
+        .await
+        .expect("the changes");
+    assert_eq!(after, before, "nothing written");
+    assert_eq!(
+        loaded.read(id).await.expect("read").state,
+        ShownInvoiceState::ToReview
+    );
+}
+
+/// CPT-29.17 AC4: EX-2041 dated 2 October 2026, its butter at 9,20 €: the price of that day came
+/// from EX-2012 at 9,10 €, refused `date_priced_by_an_invoice` on the butter's line, naming it.
+#[tokio::test]
+async fn cpt_29_17_ac4_a_day_another_invoice_priced_refuses_the_recording_on_its_line() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+    let butter = line(&loaded.read(id).await.expect("read"), BUTTER).id;
+    let ports = loaded.purchasing.ports().await;
+    let dated = InvoiceChangeGiven {
+        supplier_id: None,
+        number: None,
+        date: Some("2026-10-02".to_string()),
+        amount: None,
+    };
+    change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, dated)
+        .await
+        .expect("dated 2 October 2026");
+    let priced = InvoiceLineCorrectionGiven {
+        quantity: None,
+        unit_price: Some("9,20".to_string()),
+        vat_rate: None,
+    };
+    correct_invoice_line_inner(&ports, id, butter, priced)
+        .await
+        .expect("the butter at 9,20 \u{20AC}");
+
+    let refused = loaded.record(id).await;
+
+    let Err(ErrorDto::DatePricedByAnInvoice { message, data }) = refused else {
+        panic!("the day priced by EX-2012 refuses: {refused:?}");
+    };
+    assert!(message.contains("EX-2012"), "{message}");
+    assert_eq!(data.line_id, butter);
+    assert_eq!(data.invoice_id, comptoir_example_data::invoice_id(2));
+    assert_eq!(
+        loaded.read(id).await.expect("read").state,
+        ShownInvoiceState::ToReview
     );
 }

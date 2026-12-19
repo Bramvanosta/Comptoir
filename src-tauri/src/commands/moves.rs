@@ -218,12 +218,13 @@ fn move_refused(refusal: Refusal<MoveOfferOutcome>, asked: OfferMoveAsked) -> Er
                 "Le conditionnement de l'offre ne se convertit pas dans l'unit\u{E9} de cet article{BEFORE_A_COLON} {}.",
                 conversion_lacking(&[from], to)
             ),
-            data: PackNotConverting {
+            data: Box::new(PackNotConverting {
                 field: field.to_string(),
                 offer_id: Some(asked.offer_id.to_string()),
+                line_id: None,
                 from: dimension_key(from),
                 to: dimension_key(to),
-            },
+            }),
         },
         MoveOfferOutcome::OfferPinned { uses } => {
             let data = uses_of_an_article(&uses, &[]);
@@ -531,12 +532,13 @@ pub(super) fn merge_refused(
                     "Le conditionnement d'une offre de l'article fusionn\u{E9} ne se convertit pas dans l'unit\u{E9} de l'article gard\u{E9}{BEFORE_A_COLON} {}.",
                     conversion_lacking(&[from], to)
                 ),
-                data: PackNotConverting {
+                data: Box::new(PackNotConverting {
                     field: field.to_string(),
                     offer_id: Some(offer_id.to_string()),
+                    line_id: None,
                     from: dimension_key(from),
                     to: dimension_key(to),
-                },
+                }),
             }
         }
         MergeArticlesOutcome::QuantityDoesNotConvert {

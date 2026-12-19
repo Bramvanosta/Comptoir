@@ -464,8 +464,13 @@ export const commands = {
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
 	discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("discard_invoice", { invoiceId }, options)),
-	/**   */
+	/**
+	 *  What the price a line of an invoice gives changes, with the labour the station keeps:
+	 *  `read_invoice_line_change_inner`; `null` for a line that changes no price.
+	 */
 	readInvoiceLineChange: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<ShownInvoiceLineChange | null, ErrorDto>(__TAURI_INVOKE("read_invoice_line_change", { invoiceId, lineId }, options)),
+	/**  An invoice reviewed recorded by the person at the station: `record_invoice_inner`. */
+	recordInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRecording, ErrorDto>(__TAURI_INVOKE("record_invoice", { invoiceId }, options)),
 };
 
 /* Types */
@@ -650,10 +655,12 @@ export type ArticleFilter = {
 
 /**
  *  The article that has the name, as it is written; absent when it was deleted while the refusal
- *  was written.
+ *  was written. At the recording of an invoice, the line that creates the article of the name;
+ *  absent otherwise.
  */
 export type ArticleNameAlreadyUsed = {
 	article?: Named,
+	lineId?: string,
 };
 
 /**
@@ -1482,6 +1489,28 @@ export type ErrorDto =
  *  size for the one it gains: the field it is on, `packSize`.
  */
 { kind: "pack_size_missing"; message: string; data: RefusedField } | 
+/**  The invoice is not read yet: it is recorded once read and reviewed. */
+{ kind: "invoice_to_read"; message: string } | 
+/**  The invoice has no date, or is dated after today at the venue: the field it is on, `date`. */
+{ kind: "invalid_date"; message: string; data: RefusedField } | 
+/**
+ *  The supplier's invoice of that number is recorded already: that invoice, and the day it
+ *  was.
+ */
+{ kind: "invoice_already_recorded"; message: string; data: InvoiceRecordedAlready } | 
+/**  Lines of the invoice are still to link, or what they were linked to is gone: those lines. */
+{ kind: "lines_to_link"; message: string; data: LinesRefused } | 
+/**  The line linked has no unit price: that line. */
+{ kind: "line_price_missing"; message: string; data: LinesRefused } | 
+/**  At a venue not subject to VAT, the line linked has no VAT rate: that line. */
+{ kind: "vat_rate_missing"; message: string; data: LinesRefused } | 
+/**  Lines of the invoice give one offer, or gain one article the same offer: those lines. */
+{ kind: "offer_given_twice"; message: string; data: LinesRefused } | 
+/**
+ *  The offer of the line has a price of the invoice's day that another invoice recorded gave,
+ *  at another price: the line and that invoice.
+ */
+{ kind: "date_priced_by_an_invoice"; message: string; data: LinePricedByAnInvoice } | 
 /**  The Keychain of macOS refused a read or a write of the key. */
 { kind: "keychain"; message: string } | 
 /**
@@ -1853,6 +1882,15 @@ export type InvoicePreview = {
 	pagesShown: string,
 };
 
+/**
+ *  The invoice of the supplier and of the number already recorded, and the day it was, as the
+ *  wire writes it (`2026-11-28`).
+ */
+export type InvoiceRecordedAlready = {
+	invoiceId: string,
+	day: string,
+};
+
 /**  What happened to the object. */
 export type JournalAction = "created" | "changed" | "deleted";
 
@@ -1921,7 +1959,9 @@ export type JournalQuery = {
  */
 export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "channel" | "sale" | "salePackaging" | 
 /**  A request of an assistant, its asking or its refusal, said by `verbShown` (CPT-16.11). */
-"request" | "other";
+"request" | 
+/**  An invoice, recorded or put back to review (CPT-29.17), named by its number. */
+"invoice" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -1964,6 +2004,23 @@ export type LineOfTiles = {
 	category: Category | null,
 	countShown: string,
 	recipes: TileOfARecipe[],
+};
+
+/**
+ *  The line whose offer has a price of the invoice's day another invoice recorded gave, at
+ *  another price, and that invoice, which the message names by its number.
+ */
+export type LinePricedByAnInvoice = {
+	lineId: string,
+	invoiceId: string,
+};
+
+/**
+ *  The lines a refusal of the recording is about, in the order of the invoice: each is said on
+ *  its line.
+ */
+export type LinesRefused = {
+	lineIds: string[],
 };
 
 /**
@@ -2280,12 +2337,13 @@ export type PackDoesNotConvert = "pack_does_not_convert";
  *  The pack of an offer that does not convert to the unit of an article: the field of the form
  *  it is about (`articleId` for a move, `keptArticleId` for a merge, `offerId`, `articleId` or
  *  `packSize` for a line of an invoice), the offer, `null` for a line linked to an article or
- *  created, and the conversion the article lacks, from the dimension of the pack to the dimension
- *  it is dosed in.
+ *  created, the line of the invoice it is on, absent but at the recording of an invoice, and the
+ *  conversion the article lacks, from the dimension of the pack to the dimension it is dosed in.
  */
 export type PackNotConverting = {
 	field: string,
 	offerId: string | null,
+	lineId?: string,
 	from: string,
 	to: string,
 };
@@ -3667,6 +3725,18 @@ export type ShownInvoiceRead = {
 };
 
 /**
+ *  An invoice recorded (`M5-prix-enregistres`): the write of its recording, which `undo_write`
+ *  undoes and the banner's "Annuler" asks; the banner's sentence (`2 prix enregistrés depuis la
+ *  facture EX-2041`); and the first article, in the order of the lines, whose price it wrote,
+ *  which Articles opens on, `null` when it wrote none.
+ */
+export type ShownInvoiceRecording = {
+	write: string,
+	said: string,
+	articleId: string | null,
+};
+
+/**
  *  Where an invoice stands, as its row shows it: not read yet (or under way), waiting for the
  *  network, failed for another reason, to review, recorded.
  */
@@ -3987,6 +4057,21 @@ export type ShownPriceChange = {
 };
 
 /**
+ *  Where a price came from, as "D'où vient ce prix" shows it (`M5-prix-enregistres`): the invoice
+ *  whose recording wrote or corrected it, which the line opens, its title (`Facture EX-2041`), its
+ *  supplier and its day (`Laiterie exemple, 28 nov. 2026`); and, as "Enregistré par" shows it, who
+ *  recorded it (`Ce poste`) and when (`aujourd'hui à 14:12`), `null` when the journal holds no
+ *  write of the recording, an invoice of the example data loaded without one.
+ */
+export type ShownPriceSource = {
+	invoiceId: string,
+	title: string,
+	detail: string,
+	recordedBy: string | null,
+	recordedWhen: string | null,
+};
+
+/**
  *  The production hours as Établissement shows them: the hours of a month on the day read
  *  (`115 h`) with how they are counted (`30 h par semaine × 46 semaines travaillées ÷ 12 mois…`),
  *  or, without production hours that day, both `null` and what is said in their place; and their
@@ -4008,7 +4093,8 @@ export type ShownProductionHours = {
  *  its change from the price before it in that unit, `null` for the first; and what its point
  *  is drawn with, never shown: its day as a whole number of days since 1 January 1970 and its
  *  amount in the unit of the figure as a whole number of hundredths of a cent, rounded half away
- *  from zero.
+ *  from zero. Its source, for a price an invoice recorded wrote or corrected (CPT-29.17), `null`
+ *  for a price typed by hand and on the curves of the supplier report.
  */
 export type ShownPurchasePrice = {
 	id: string,
@@ -4022,6 +4108,7 @@ export type ShownPurchasePrice = {
 	change: PriceChange | null,
 	drawnDay: number,
 	drawnShown: number,
+	source: ShownPriceSource | null,
 };
 
 /**
@@ -4319,16 +4406,17 @@ export type ShownUnitPrice =
  *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
  *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
  *  beside the price, without its year when it is of this year at the venue (`12 nov.`), and
- *  how many days before today that day is.
+ *  how many days before today that day is; and since when, as a sentence says it, with the
+ *  invoice its price came from (`depuis le 28 nov., facture EX-2041`, CPT-29.17).
  */
 ({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string; 
 /**
  *  How many days before today at the venue its price is: the window says it old past the
  *  days the station sets.
  */
-daysOld: number }) & { reason?: never } | 
+daysOld: number; sinceShown: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never; sinceShown?: never };
 
 /**
  *  A value of an object, written, before and after the write: `Prix`, `9,40 €`, `9,70 €`; `null`

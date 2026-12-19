@@ -55,6 +55,7 @@ export function aShownPrice(
     change,
     drawnDay,
     drawnShown,
+    source: null,
   };
 }
 

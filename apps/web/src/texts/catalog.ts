@@ -1732,6 +1732,11 @@ export const catalog = {
         changed: "a modifié l'emballage {{article}} de {{product}} sur le canal",
         deleted: "a retiré l'emballage {{article}} de {{product}} sur le canal",
       },
+      invoice: {
+        created: "a ajouté la facture",
+        changed: "a enregistré la facture",
+        deleted: "a supprimé la facture",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",

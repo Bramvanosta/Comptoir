@@ -20,6 +20,7 @@ export function pricedUnit(shown: string, since: string, daysOld = 30): ShownUni
     referenceUnitShown,
     sinceBeside: since.replace(/ 2026$/u, ""),
     daysOld,
+    sinceShown: `depuis le ${since.replace(/ 2026$/u, "")}`,
   };
 }
 

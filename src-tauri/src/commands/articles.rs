@@ -2,6 +2,7 @@
 //! one, each answering the JSON of the route of the TypeScript server it replaced (removed in
 //! CPT-06.20) and its refusals as the typed error, with the code of the route as its kind.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
@@ -15,10 +16,11 @@ use comptoir_purchasing::{
     ArticleUsesReading, ArticleWithItsUnitPrice, ArticlesKept, ChangeArticleOutcome,
     ChangeArticlePorts, ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts,
     CreateArticleRequest, CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts,
-    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer,
-    NoUnitPriceReason, OfferDetails, OfferField, ReadArticleOutcome, ReadUnitPricePorts,
-    WeightField, change_article, create_article, create_article_with_an_offer, delete_article,
-    list_articles_with_their_unit_prices, list_the_articles_kept, read_article, read_article_uses,
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, FirstOffer, InvoiceId,
+    ListedInvoice, ListedOffer, NoUnitPriceReason, OfferDetails, OfferField, ReadArticleOutcome,
+    ReadUnitPricePorts, WeightField, change_article, create_article, create_article_with_an_offer,
+    delete_article, list_articles_with_their_unit_prices, list_the_articles_kept, read_article,
+    read_article_uses,
 };
 use uuid::Uuid;
 
@@ -26,6 +28,7 @@ use super::input::{
     LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
     typed_quantity,
 };
+use super::invoice_recorded::{invoices_of_the_prices, since_said};
 use super::offers::{detail_refused, pack_name_refused, pack_size_refused};
 use super::offers::{offers_of_article, shown_pack};
 use super::purchase_prices::amount_refused;
@@ -93,11 +96,20 @@ where
         let without = ArticleId::from(without);
         list.kept.retain(|listed| listed.article.id() != without);
     }
+    // The invoices the current prices came from, read once when one did.
+    let invoices = invoices_of_the_prices(
+        ports.unit,
+        list.kept
+            .iter()
+            .filter_map(|listed| listed.unit_price.as_ref().ok())
+            .map(|priced| &priced.price),
+    )
+    .await?;
     Ok(ShownArticles {
         articles: list
             .kept
             .iter()
-            .map(|listed| shown_article(listed, &today))
+            .map(|listed| shown_article(listed, &today, &invoices))
             .collect(),
         count: counted(list.count),
         count_shown: articles_shown(list.count),
@@ -122,8 +134,13 @@ fn articles_shown(count: usize) -> String {
     shown_count(counted(count).into(), "article", "articles")
 }
 
-/// An article as its line in the list shows it.
-fn shown_article(listed: &ArticleWithItsUnitPrice, today: &CalendarDay) -> ShownArticle {
+/// An article as its line in the list shows it, the invoices its current price may come from
+/// given.
+fn shown_article(
+    listed: &ArticleWithItsUnitPrice,
+    today: &CalendarDay,
+    invoices: &HashMap<InvoiceId, ListedInvoice>,
+) -> ShownArticle {
     ShownArticle {
         id: listed.article.id().to_string(),
         name: listed.article.name().value().to_string(),
@@ -151,17 +168,19 @@ fn shown_article(listed: &ArticleWithItsUnitPrice, today: &CalendarDay) -> Shown
                     .as_ref()
                     .map(|name| name.value().to_string()),
             }),
-        unit_price: shown_unit_price_of(&listed.unit_price, today),
+        unit_price: shown_unit_price_of(&listed.unit_price, today, invoices),
     }
 }
 
 /// The unit price of an article as its line shows it: for its reference quantity and from the day
-/// of its price, written, or the kind of the reason it has none. A pack that does not convert
-/// lacks the weight of a piece when a mass meets pieces, of a litre when a mass meets a volume,
-/// and no weight converts a volume and pieces.
+/// of its price, written, with the invoice that price came from among those given, or the kind of
+/// the reason it has none. A pack that does not convert lacks the weight of a piece when a mass
+/// meets pieces, of a litre when a mass meets a volume, and no weight converts a volume and
+/// pieces.
 pub(super) fn shown_unit_price_of(
     unit_price: &purchasing::ArticleUnitPrice,
     today: &CalendarDay,
+    invoices: &HashMap<InvoiceId, ListedInvoice>,
 ) -> ShownUnitPrice {
     let reason = match unit_price {
         Ok(priced) => {
@@ -173,6 +192,7 @@ pub(super) fn shown_unit_price_of(
                 reference_unit_shown: shown_reference_unit(priced.per.unit()).to_string(),
                 since_beside: shown_day_beside(priced.price.date(), today),
                 days_old: priced.price.date().days_before(today),
+                since_shown: since_said(&priced.price, today, invoices),
             };
         }
         Err(NoUnitPriceReason::NoOffer) => NoUnitPriceKind::NoOffer,
@@ -601,6 +621,7 @@ fn name_already_used(message: String, existing: Option<Box<purchasing::Article>>
                 id: article.id().to_string(),
                 name: article.name().value().to_string(),
             }),
+            line_id: None,
         },
     }
 }

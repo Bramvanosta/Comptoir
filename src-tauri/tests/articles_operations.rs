@@ -1196,6 +1196,7 @@ async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity
             "sinceBeside": "12 févr.",
             // 12 February is 18 days before the day at the station.
             "daysOld": 18,
+            "sinceShown": "depuis le 12 févr.",
         })
     };
     let not_priced = |reason: &str| json!({ "outcome": "not_priced", "reason": reason });

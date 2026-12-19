@@ -82,20 +82,20 @@ pub struct JournalEntry {
 }
 
 /// Where the write of an entry started: `photo` for a recipe created from a draft read from a
-/// photo of its sheet.
+/// photo of its sheet, `invoice` for the recording of an invoice and its undo (CPT-29.17).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum JournalSource {
     Photo,
+    Invoice,
 }
 
 impl JournalSource {
-    /// The source of the write on the wire, none for the source `invoice` of a recording, which
-    /// the commands of an invoice recorded put on the wire (CPT-29.17).
-    pub fn of(source: comptoir_journal::Source) -> Option<Self> {
+    /// The source of the write on the wire.
+    pub fn of(source: comptoir_journal::Source) -> Self {
         match source {
-            comptoir_journal::Source::Photo => Some(Self::Photo),
-            comptoir_journal::Source::Invoice => None,
+            comptoir_journal::Source::Photo => Self::Photo,
+            comptoir_journal::Source::Invoice => Self::Invoice,
         }
     }
 }
@@ -252,6 +252,8 @@ pub enum JournalSaid {
     SalePackaging,
     /// A request of an assistant, its asking or its refusal, said by `verbShown` (CPT-16.11).
     Request,
+    /// An invoice, recorded or put back to review (CPT-29.17), named by its number.
+    Invoice,
     Other,
 }
 

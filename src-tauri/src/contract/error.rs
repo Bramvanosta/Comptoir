@@ -6,7 +6,7 @@ use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticl
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::{ChannelsNamed, ProductsSold};
 use super::deletions::{DeletionNotUndone, WriteNotUndone};
-use super::invoices::RefusedFile;
+use super::invoices::{InvoiceRecordedAlready, LinePricedByAnInvoice, LinesRefused, RefusedFile};
 use super::moves::{ChannelsOfAField, PackNotConverting, QuantitiesNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
@@ -84,10 +84,10 @@ pub enum ErrorDto {
     /// which would be left without one: the field it is about, `isPreferred`.
     PreferredOfferWithOthers { message: String, data: RefusedField },
     /// The pack of an offer does not convert to the unit of the article it would be on: the
-    /// offer and the conversion that article lacks.
+    /// offer and the conversion that article lacks. Boxed, so that the typed error stays small.
     PackDoesNotConvert {
         message: String,
-        data: PackNotConverting,
+        data: Box<PackNotConverting>,
     },
     /// Recipes are costed at the offer, one of their components pinned on it: it is not moved, and
     /// they are named.
@@ -265,6 +265,30 @@ pub enum ErrorDto {
     /// The article a line is linked to has no offer of the invoice's supplier and the line says no
     /// size for the one it gains: the field it is on, `packSize`.
     PackSizeMissing { message: String, data: RefusedField },
+    /// The invoice is not read yet: it is recorded once read and reviewed.
+    InvoiceToRead { message: String },
+    /// The invoice has no date, or is dated after today at the venue: the field it is on, `date`.
+    InvalidDate { message: String, data: RefusedField },
+    /// The supplier's invoice of that number is recorded already: that invoice, and the day it
+    /// was.
+    InvoiceAlreadyRecorded {
+        message: String,
+        data: InvoiceRecordedAlready,
+    },
+    /// Lines of the invoice are still to link, or what they were linked to is gone: those lines.
+    LinesToLink { message: String, data: LinesRefused },
+    /// The line linked has no unit price: that line.
+    LinePriceMissing { message: String, data: LinesRefused },
+    /// At a venue not subject to VAT, the line linked has no VAT rate: that line.
+    VatRateMissing { message: String, data: LinesRefused },
+    /// Lines of the invoice give one offer, or gain one article the same offer: those lines.
+    OfferGivenTwice { message: String, data: LinesRefused },
+    /// The offer of the line has a price of the invoice's day that another invoice recorded gave,
+    /// at another price: the line and that invoice.
+    DatePricedByAnInvoice {
+        message: String,
+        data: LinePricedByAnInvoice,
+    },
     /// The Keychain of macOS refused a read or a write of the key.
     Keychain { message: String },
     /// A preference of the station could not be written to the folder of the data: it holds until

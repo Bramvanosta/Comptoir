@@ -18,8 +18,8 @@ use comptoir_profitability::{
     VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
-    ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
-    VARIANT_OBJECT_KIND,
+    ARTICLE_OBJECT_KIND, INVOICE_OBJECT_KIND, LABEL_CONFIRMED_OBJECT_KIND, OFFER_OBJECT_KIND,
+    PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND, VARIANT_OBJECT_KIND,
 };
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
@@ -140,7 +140,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 20] = [
+static KINDS: [Kind; 21] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -345,6 +345,14 @@ static KINDS: [Kind; 20] = [
         fields: &[],
         named_by: None,
     },
+    // An invoice is said by its number and by the source of its write, `Depuis une facture.`: what
+    // its recording wrote is counted among the other objects (CPT-29.17).
+    Kind {
+        kind: INVOICE_OBJECT_KIND,
+        said: JournalSaid::Invoice,
+        fields: &[],
+        named_by: Some("number"),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -384,6 +392,7 @@ pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::Sale => ("vente", "ventes"),
         JournalSaid::SalePackaging => ("emballage", "emballages"),
         JournalSaid::Request => ("demande", "demandes"),
+        JournalSaid::Invoice => ("facture", "factures"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }
@@ -397,7 +406,13 @@ pub fn others_shown(others: &[(String, u64)]) -> Option<String> {
     let counted: Vec<String> = others
         .iter()
         .map(|(kind, count)| {
-            let (singular, plural) = counted_as(said_of(kind));
+            // A label an invoice confirmed for its supplier is no object the journal tells: it is
+            // counted by the glossary's word.
+            let (singular, plural) = if kind == LABEL_CONFIRMED_OBJECT_KIND {
+                ("libell\u{E9}", "libell\u{E9}s")
+            } else {
+                counted_as(said_of(kind))
+            };
             shown_count(*count, singular, plural)
         })
         .collect();
@@ -471,7 +486,7 @@ fn safe_integer(value: &Value) -> Option<i64> {
         .filter(|number| (-MOST_SAFE_INTEGER..=MOST_SAFE_INTEGER).contains(number))
 }
 
-fn ratio_of(value: &Value) -> Option<comptoir_kernel::Ratio> {
+pub(super) fn ratio_of(value: &Value) -> Option<comptoir_kernel::Ratio> {
     RatioWireForm {
         numerator: value.get("numerator")?.as_str()?.to_string(),
         denominator: value.get("denominator")?.as_str()?.to_string(),
@@ -931,6 +946,7 @@ pub fn named_in_a_sentence(kind: &str, names: &JournalNamesShown) -> String {
             format!("La saisie des heures de production du {}", names.name)
         }
         JournalSaid::KwhPrice => format!("Le prix du kWh du {}", names.name),
+        JournalSaid::Invoice => format!("La facture {}", names.name),
         JournalSaid::Sale => format!("La vente de {} sur {}", names.product, names.channel),
         JournalSaid::SalePackaging => {
             format!("L'emballage de {} sur {}", names.product, names.channel)
