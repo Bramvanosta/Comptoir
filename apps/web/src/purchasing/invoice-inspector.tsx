@@ -86,11 +86,17 @@ export function badgeOfLine(line: ShownInvoiceLine): {
 }
 
 /** The picture of the first page of a file, as an address of the page, revoked once not shown. */
-function usePicture(invoiceId: string): {
+type Picture = {
   readonly preview: InvoicePreview | undefined;
   readonly address: string | undefined;
   readonly hasFailed: boolean;
-} {
+};
+
+/**
+ * The picture of the first page, asked once per invoice and kept while its screen is open, so
+ * that the file shown again after a line is not drawn again.
+ */
+function usePicture(invoiceId: string): Picture {
   const [shown, setShown] = useState<{
     readonly preview?: InvoicePreview;
     readonly address?: string;
@@ -158,12 +164,13 @@ function Part({
 function FileInspector({
   invoiceId,
   file,
+  picture,
 }: {
   readonly invoiceId: string;
   readonly file: ShownInvoiceFile;
+  readonly picture: Picture;
 }): ReactElement {
   const { t } = useTranslation();
-  const picture = usePicture(invoiceId);
   return (
     <div className="article-inspector invoice-inspector">
       <Part title={t("purchasing.invoice.file")} meta={file.name}>
@@ -670,10 +677,11 @@ export function InvoiceInspector({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const picture = usePicture(invoice.id);
   return (
     <Inspector label={t("purchasing.invoice.inspector")} isFocusable>
       {selected === undefined ? (
-        <FileInspector invoiceId={invoice.id} file={invoice.file} />
+        <FileInspector invoiceId={invoice.id} file={invoice.file} picture={picture} />
       ) : (
         <LineInspector key={selected.id} invoice={invoice} line={selected} onChanged={onChanged} />
       )}

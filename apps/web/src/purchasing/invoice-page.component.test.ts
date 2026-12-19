@@ -21,6 +21,7 @@ import {
   EX_2041_RECORDING,
   LINE,
   NO_ARTICLE,
+  PREVIEW_OF_EX_2041,
 } from "../testing/invoice-of-the-example.ts";
 import {
   answerTheList,
@@ -516,4 +517,22 @@ test("CPT-29.7: a correction under way keeps the button from recording until the
   await expect(rowOf(page, "Beurre doux 82 %").locator(".ui-change-after")).toHaveText("9,50 €");
   await expect(record).toBeEnabled();
   expect(recorded).toHaveLength(0);
+});
+
+test("CPT-29.7: the first page is drawn once, the file shown again after a line without asking for it again", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "picture-once");
+  const picture = inspectorOf(page).getByRole("img", { name: "Première page de EX-2041.pdf" });
+  await expect(picture).toBeVisible();
+  const askedAgain = answerCommand(page, {
+    command: "readInvoicePreview",
+    arguments: [EX_2041],
+    answer: PREVIEW_OF_EX_2041,
+  });
+  await selectLine(page, "Lait entier", LINE.milk);
+  await expect(picture).toHaveCount(0);
+  await rowOf(page, "Lait entier").getByRole("button").first().click();
+  await expect(picture).toBeVisible();
+  expect(askedAgain).toHaveLength(0);
 });
