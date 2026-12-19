@@ -929,6 +929,57 @@ export const catalog = {
           "Elles partent chez Anthropic pour être lues, avec les noms de tes articles et de tes fournisseurs.",
       },
     },
+    // The screen of one invoice (CPT-29.7): every figure and sentence of the invoice, its lines and
+    // its file is the core's, a refusal the core's sentence; these are the titles of its parts, its
+    // fields and its actions.
+    invoice: {
+      loadFailed: "La facture n'a pas pu être chargée.",
+      actions: "Plus",
+      openInPreview: "Ouvrir dans Aperçu",
+      discard: "Supprimer la facture…",
+      discardAsked: "Supprimer cette facture ?",
+      discardSaid: "Son fichier et ce qui a été relu sont supprimés. Aucun prix ne change.",
+      discardConfirm: "Supprimer",
+      cancel: "Annuler",
+      // Said when the core did not answer a change, a link or the recording.
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      fields: "La facture",
+      supplier: "Fournisseur",
+      supplierNamed: "Fournisseur, {{supplier}}",
+      // The pop-up of an invoice whose supplier is still to choose: the core's own words for it.
+      chooseSupplier: "Fournisseur à choisir",
+      newSupplier: "Nouveau fournisseur…",
+      number: "Numéro",
+      date: "Prix valables à partir du",
+      lines: "Lignes",
+      // The control of a row to link, which selects it: what links it is in the inspector.
+      toLink: "Relier…",
+      inspector: "Inspecteur de la facture",
+      file: "Le fichier",
+      pictureOf: "Première page de {{name}}",
+      pictureFailed: "L'aperçu du fichier n'a pas pu être fait.",
+      read: "Lue",
+      pages: "Pages",
+      sent: "Ce qui est parti",
+      line: "Ligne {{number}}",
+      quantity: "Quantité",
+      unitPrice: "Prix unitaire HT",
+      vatRate: "TVA",
+      linkTo: "Relier à un article",
+      searchArticle: "Chercher un article",
+      noArticle: "Aucun article de ce nom.",
+      linkToNamed: "Relier à {{name}}",
+      orCreate: "Ou le créer",
+      firstOffer: "Première offre",
+      createAndLink: "Créer et relier",
+      leave: "Laisser la ligne",
+      newPrice: "Le nouveau prix",
+      before: "Prix précédent",
+      changes: "Ce que ça change",
+      cheaper: "Moins cher ailleurs",
+      see: "Voir",
+      seeNamed: "Voir l'offre de {{supplier}}",
+    },
     // The supplier report (CPT-15.3): every figure, day and sentence is the core's, but for the
     // titles of the screen, its sections and its columns.
     report: {
