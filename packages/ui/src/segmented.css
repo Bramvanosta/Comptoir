@@ -63,7 +63,7 @@
   font-size: var(--caption-size);
 }
 
-.ui-segmented[data-size="small"] > .ui-segment {
+.ui-segmented[data-size="small"] .ui-segment {
   padding: 0 var(--space-10);
   border-radius: var(--radius-4);
 }
