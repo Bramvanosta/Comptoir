@@ -35,7 +35,9 @@ use comptoir_example_data::{
     ExampleRecipe, ExampleSale, invoice_files,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
-use comptoir_kernel::{Amount, IdGenerator, Refusal, shown_amount_value, shown_quantity_value};
+use comptoir_kernel::{
+    Amount, Clock, IdGenerator, Refusal, shown_amount_value, shown_quantity_value,
+};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChangeVenueOutcome,
     ChangeVenuePorts, ChangeVenueRequest, ChannelChange, ChannelPorts, ChannelWithIdsPorts,
@@ -355,6 +357,8 @@ struct Loader {
     recipes: Recipes,
     venue: VenueSettings,
     ids: TheSetsIdentifier,
+    /// The clock of the set's today, at which each invoice's file comes.
+    clock: Arc<dyn Clock>,
 }
 
 type Written<T, O> = Result<Result<T, Refusal<O>>, WriteFailure<SqliteFailure>>;
@@ -390,12 +394,19 @@ impl Loader {
             station_time,
             actor.clone(),
         );
-        let recipes = Recipes::on(database, station, clock, Arc::new(UuidV7Generator), actor);
+        let recipes = Recipes::on(
+            database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            actor,
+        );
         Ok(Self {
             purchasing,
             recipes,
             venue,
             ids: TheSetsIdentifier::default(),
+            clock,
         })
     }
 
@@ -867,6 +878,7 @@ impl Loader {
         let add = AddInvoicePorts {
             writes: ports.unit,
             ids: &self.ids,
+            clock: self.clock.as_ref(),
         };
         self.with_id(invoice.id, "the invoice", add_invoice_to_read(add, request))
             .await?;

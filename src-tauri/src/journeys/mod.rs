@@ -27,7 +27,7 @@ use comptoir_sqlite::{Database, SqliteReadingLedger};
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::adapters::{SystemClock, UuidV7Generator};
-use crate::commands::{PhotoReader, ReadingsOfTheStation};
+use crate::commands::{ChosenInvoiceFiles, PhotoReader, ReadingsOfTheStation};
 use crate::invoice_reading::{InvoiceReadings, NETWORK_WAIT_INTERVAL};
 use crate::journal::Journal;
 use crate::purchasing::Purchasing;
@@ -62,6 +62,8 @@ pub struct Shell {
     pub photos: PhotoReader<JourneysPreparation, JourneysSheetReading>,
     /// The readings of the invoices, without the provider: every file read as EX-2041.
     pub invoices: InvoiceReadings<JourneysInvoiceReading>,
+    /// The files chosen in the open panel, which a journey never opens: none.
+    pub chosen_invoice_files: ChosenInvoiceFiles,
     /// The updates of the application, which a journey never checks: no feed is read.
     pub updates: UpdatesInBackground,
     /// The readings by AI kept in its database, which its reading of a photo, without the
@@ -136,6 +138,7 @@ impl Shell {
             key_check: JourneysKeyCheck,
             photos: PhotoReader::new(JourneysPreparation, JourneysSheetReading),
             invoices,
+            chosen_invoice_files: ChosenInvoiceFiles::default(),
             updates: UpdatesInBackground::new(
                 semver::Version::parse(env!("CARGO_PKG_VERSION"))
                     .unwrap_or_else(|_| semver::Version::new(0, 0, 0)),

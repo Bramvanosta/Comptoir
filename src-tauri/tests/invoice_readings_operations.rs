@@ -20,8 +20,8 @@ use comptoir_example_data::{example_data, invoice_files, supplier_id};
 use comptoir_journal::StationId;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner, read_invoice_files_inner,
-    retry_invoice_reading_inner,
+    ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
+    read_invoice_files_inner, retry_invoice_reading_inner,
 };
 use comptoir_lib::contract::{
     ErrorDto, InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState,
@@ -141,6 +141,7 @@ struct Loaded {
     station: StationId,
     purchasing: Purchasing,
     readings: InvoiceReadings<TestReading>,
+    chosen: ChosenInvoiceFiles,
 }
 
 impl Loaded {
@@ -174,6 +175,7 @@ impl Loaded {
             station,
             purchasing,
             readings,
+            chosen: ChosenInvoiceFiles::default(),
         }
     }
 
@@ -261,8 +263,15 @@ impl Loaded {
             .len()
     }
 
+    /// The files chosen in the open panel.
+    async fn choose(&self, paths: Vec<std::path::PathBuf>) {
+        choose_invoice_files_inner(&Panel(Some(paths)), &self.chosen)
+            .await
+            .expect("the files chosen");
+    }
+
     async fn give(&self, files: Vec<InvoiceFileGiven>) -> Result<Vec<Uuid>, ErrorDto> {
-        read_invoice_files_inner(&self.readings, files).await
+        read_invoice_files_inner(&self.readings, &self.chosen, files).await
     }
 }
 
@@ -361,7 +370,13 @@ async fn ac1_the_pdf_and_a_photo_say_not_read_yet_then_ex_2041_to_review_with_it
         .map(|row| (row.id, row.title.clone()))
         .collect();
     assert_eq!(titles[&given[0]], "EX-2041.pdf");
-    assert_eq!(titles[&given[1]], "IMG_0412.HEIC");
+    // As the mockup draws a photo not read yet, by the day it came (G-29.13-1, closed).
+    assert_eq!(titles[&given[1]], "Photo du 30 nov.");
+    let dates: Vec<_> = at_once.invoices[..2]
+        .iter()
+        .map(|row| row.date_shown.as_deref())
+        .collect();
+    assert_eq!(dates, [Some("30 nov. 2026"), Some("30 nov. 2026")]);
 
     loaded.readings.reading().release(2);
     once_read(&loaded.readings).await;
@@ -516,9 +531,10 @@ async fn ac2_a_file_that_shows_no_invoice_says_so_and_nothing_is_matched() {
     assert!(!row.can_retry);
     assert_eq!(
         said(&row)[1..5],
-        [None, None, None, None],
-        "nothing read, nothing matched"
+        [None, Some("30 nov. 2026"), None, None],
+        "nothing read, nothing matched: the day it came"
     );
+    assert_eq!(row.title, "Photo du 30 nov.");
     let invoice = loaded.invoice(given[0]).await;
     assert!(invoice.lines().is_empty());
     assert_eq!(invoice.supplier_id(), None);
@@ -677,12 +693,16 @@ async fn ac4_bytes_that_are_no_pdf_and_no_image_are_refused_and_nothing_is_added
 
 #[tokio::test]
 async fn ac4_the_open_panel_cancelled_answers_none_and_files_chosen_their_paths() {
-    let cancelled = choose_invoice_files_inner(&Panel(None)).await;
-    let nothing = choose_invoice_files_inner(&Panel(Some(Vec::new()))).await;
-    let chosen = choose_invoice_files_inner(&Panel(Some(vec![
-        "/Exemple/EX-2041.pdf".into(),
-        "/Exemple/IMG_0412.HEIC".into(),
-    ])))
+    let files = ChosenInvoiceFiles::default();
+    let cancelled = choose_invoice_files_inner(&Panel(None), &files).await;
+    let nothing = choose_invoice_files_inner(&Panel(Some(Vec::new())), &files).await;
+    let chosen = choose_invoice_files_inner(
+        &Panel(Some(vec![
+            "/Exemple/EX-2041.pdf".into(),
+            "/Exemple/IMG_0412.HEIC".into(),
+        ])),
+        &files,
+    )
     .await;
 
     assert_eq!(cancelled, Ok(None));
@@ -708,6 +728,7 @@ async fn ac4_a_file_given_by_its_path_is_read_and_one_that_cannot_be_opened_is_r
         .expect("the file of EX-2041");
     std::fs::write(&path, file.bytes).expect("the file written");
     let missing = folder.path().join("absente-exemple.pdf");
+    loaded.choose(vec![path.clone(), missing.clone()]).await;
 
     let refused = loaded
         .give(vec![InvoiceFileGiven::Path {
@@ -733,4 +754,153 @@ async fn ac4_a_file_given_by_its_path_is_read_and_one_that_cannot_be_opened_is_r
     );
     let row = loaded.row(given[0]).await;
     assert_eq!(row.state, ShownInvoiceState::ToReview);
+}
+
+#[tokio::test]
+async fn ac2b_an_invoice_whose_reading_out_shows_no_invoice_is_sent_once_whatever_asks_it_again() {
+    let loaded = Loaded::new().await;
+    loaded.hold();
+    let given = loaded
+        .give(vec![a_photo("photo-exemple.jpg", NOT_AN_INVOICE)])
+        .await
+        .expect("a photo given");
+    until_asked(&loaded.readings, 1).await;
+
+    loaded
+        .readings
+        .read_again_those_waiting()
+        .await
+        .expect("the minute of the network");
+    let retried = retry_invoice_reading_inner(&loaded.readings, given[0]).await;
+    loaded.readings.reading().release(2);
+    once_read(&loaded.readings).await;
+    let after = retry_invoice_reading_inner(&loaded.readings, given[0]).await;
+    loaded
+        .readings
+        .read_again_those_waiting()
+        .await
+        .expect("the minute of the network");
+    loaded
+        .readings
+        .read_again_at_start()
+        .await
+        .expect("a start");
+    once_read(&loaded.readings).await;
+
+    assert_eq!(retried, Ok(()), "asked while its reading is out");
+    assert_eq!(
+        loaded.readings.reading().asked(),
+        1,
+        "one message, billed once"
+    );
+    assert_eq!(loaded.invoice(given[0]).await.readings().len(), 1);
+    assert_eq!(loaded.readings_in_the_ledger().await, 1);
+    assert_eq!(
+        after,
+        Err(ErrorDto::InvoiceReadAlready {
+            message: "The invoice is read already: its file shows no invoice to read, choose \
+                      another file."
+                .to_string()
+        })
+    );
+}
+
+#[tokio::test]
+async fn ac4_bytes_or_a_file_of_more_than_30_mb_are_refused_before_they_are_read() {
+    let loaded = Loaded::new().await;
+    let folder = tempfile::TempDir::new().expect("a folder");
+    // A file of 30 MiB and a byte, which the test may not read: only its size can refuse it.
+    let large = folder.path().join("scan-exemple.pdf");
+    let file = std::fs::File::create(&large).expect("the file");
+    file.set_len(30 * 1024 * 1024 + 1).expect("its size");
+    drop(file);
+    std::fs::set_permissions(&large, std::os::unix::fs::PermissionsExt::from_mode(0o000))
+        .expect("the file unreadable");
+    loaded.choose(vec![large.clone()]).await;
+    // Characters that are no base 64, one more than 30 MiB of base 64 holds: refused by their
+    // length before they are decoded.
+    let too_long = InvoiceFileGiven::Bytes {
+        base64: "!".repeat((30 * 1024 * 1024usize).div_ceil(3) * 4 + 1),
+        name: "photo-exemple.jpg".to_string(),
+    };
+
+    let by_its_path = loaded
+        .give(vec![InvoiceFileGiven::Path {
+            path: large.to_string_lossy().into_owned(),
+        }])
+        .await;
+    let by_its_bytes = loaded.give(vec![too_long]).await;
+
+    let too_large = |name: &str| {
+        Err(ErrorDto::FileUnreadable {
+            message: "The file cannot be read as an invoice: it is larger than 30 MB.".to_string(),
+            data: RefusedFile {
+                name: name.to_string(),
+            },
+        })
+    };
+    assert_eq!(by_its_path, too_large("scan-exemple.pdf"));
+    assert_eq!(by_its_bytes, too_large("photo-exemple.jpg"));
+    assert_eq!(loaded.every_invoice().await.invoices.len(), 10);
+}
+
+#[tokio::test]
+async fn ac4_a_path_the_open_panel_did_not_give_is_refused_and_one_it_gave_is_read_once() {
+    let loaded = Loaded::new().await;
+    let folder = tempfile::TempDir::new().expect("a folder");
+    let path = folder.path().join("EX-2041.pdf");
+    let name = example_data().invoice_to_read.file_name;
+    let file = invoice_files()
+        .into_iter()
+        .find(|file| file.name == name)
+        .expect("the file of EX-2041");
+    std::fs::write(&path, file.bytes).expect("the file written");
+    let by_its_path = || {
+        vec![InvoiceFileGiven::Path {
+            path: path.to_string_lossy().into_owned(),
+        }]
+    };
+    let not_chosen = || {
+        Err(ErrorDto::invalid_input(
+            "files",
+            "a path is read only once chosen in the open panel",
+        ))
+    };
+
+    let before = loaded.give(by_its_path()).await;
+    loaded.choose(vec![path.clone()]).await;
+    let chosen = loaded.give(by_its_path()).await;
+    let again = loaded.give(by_its_path()).await;
+    once_read(&loaded.readings).await;
+
+    assert_eq!(before, not_chosen());
+    assert_eq!(chosen.map(|ids| ids.len()), Ok(1));
+    assert_eq!(again, not_chosen(), "a path chosen is given once");
+    assert_eq!(loaded.every_invoice().await.invoices.len(), 11);
+}
+
+#[tokio::test]
+async fn ac4_files_given_together_are_added_all_or_none_when_the_second_of_three_fails() {
+    let loaded = Loaded::new().await;
+    // The table refuses the second file: the unit adds none of the three.
+    sqlx::query(
+        "CREATE TRIGGER the_second_file_refused BEFORE INSERT ON invoice \
+         WHEN NEW.file_name = 'photo-2.jpg' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .execute(loaded.database.pool())
+    .await
+    .expect("the trigger");
+
+    let given = loaded
+        .give(vec![
+            a_photo("photo-1.jpg", b""),
+            a_photo("photo-2.jpg", b""),
+            a_photo("photo-3.jpg", b""),
+        ])
+        .await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    assert!(matches!(given, Err(ErrorDto::Database { .. })), "{given:?}");
+    assert_eq!(loaded.every_invoice().await.invoices.len(), 10);
+    assert_eq!(loaded.readings.reading().asked(), 0);
 }

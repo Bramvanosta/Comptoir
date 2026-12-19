@@ -24,9 +24,9 @@ use crate::assistant::{
     ClaudeInvoiceReading, ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept,
     SipsPreparation, keychain_service,
 };
-use crate::commands::ReadingsOfTheStation;
 use crate::commands::invoices_commands::DesktopInvoiceReadings;
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
+use crate::commands::{ChosenInvoiceFiles, ReadingsOfTheStation};
 use crate::contract::Appearance;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
@@ -204,6 +204,7 @@ pub fn run() {
                 started.wait_for_the_network(NETWORK_WAIT_INTERVAL).await;
             });
             app.manage(invoice_readings);
+            app.manage(ChosenInvoiceFiles::default());
             app.manage(ReadingsOfTheStation {
                 ledger: SqliteReadingLedger::on(&database),
                 clock: Arc::new(SystemClock),

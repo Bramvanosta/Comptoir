@@ -1,12 +1,13 @@
 //! The readings of the invoices held by the core (CPT-29.13). A reading takes about half a minute,
 //! so the core reads the invoices to read off the thread of the window, one at a time, in the
 //! order they were asked, while the screen reads the list again. An invoice already waiting is
-//! not asked twice; one asked while its reading is under way waits for it to end, then is read
-//! again only if it is still to read, so that one invoice is never sent twice at once
-//! (`read_invoice_through` refuses `invoice_read_already` before anything is sent). An invoice
-//! whose reading never reached the provider waits for the network: it is read again every minute
-//! (`wait_for_the_network`), when the person asks it ("Réessayer"), and at the next start, as is
-//! every invoice still to read, one cut by quitting among them (decisions.md, "The choices of the
+//! not queued twice, nor one under way: one asked while its reading is out is read again once it
+//! ends, only if it is still to be read (`is_read_again_at_start`), so that one invoice is never
+//! sent twice at once nor sent again for an answer already billed. Every reading asks the same
+//! before anything is sent, whoever asked it: the start, the minute, "Réessayer", a second ask. An
+//! invoice whose reading never reached the provider waits for the network: it is read again every
+//! minute (`wait_for_the_network`), when the person asks it, and at the next start, as is every
+//! invoice still to read, one cut by quitting among them (decisions.md, "The choices of the
 //! tickets of M5", 17). What a reading keeps is written outside the change journal; the watch of
 //! the database tells every window, `comptoir:data-changed`.
 
@@ -17,9 +18,9 @@ use std::time::Duration;
 use comptoir_journal::{Actor, ChangeRecorder, StationId, WriteFailure};
 use comptoir_kernel::{Clock, IdGenerator, Refusal, StationTime};
 use comptoir_purchasing::{
-    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, InvoiceFile, InvoiceFileReading,
-    InvoiceId, InvoiceListing, InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome,
-    ReadInvoiceFilePorts, ReadInvoiceFileRequest, add_invoice_to_read, read_invoice_through,
+    AddInvoicePorts, AddInvoicesRequest, FileRefused, InvoiceFileReading, InvoiceId,
+    InvoiceListing, InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome,
+    ReadInvoiceFilePorts, ReadInvoiceFileRequest, add_invoices_to_read, read_invoice_through,
     unknown_invoice_message,
 };
 use comptoir_sqlite::{Database, SqliteWriteUnit};
@@ -29,18 +30,13 @@ use crate::purchasing::SqliteFailure;
 /// How often the invoices waiting for the network are read again: a minute.
 pub const NETWORK_WAIT_INTERVAL: Duration = Duration::from_secs(60);
 
-/// A file refused as the file of an invoice, by its name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileRefused {
-    pub name: String,
-    pub refusal: Refusal<AddInvoiceOutcome>,
-}
-
 /// The invoices to read, in the order they were asked, and the one whose reading is under way.
 #[derive(Debug, Default)]
 struct Queue {
     waiting: VecDeque<InvoiceId>,
     under_way: Option<InvoiceId>,
+    /// Whether the invoice under way was asked again while its reading was out.
+    asked_again: bool,
     /// Whether the task that reads them runs.
     running: bool,
 }
@@ -48,6 +44,7 @@ struct Queue {
 struct Held<R> {
     unit: SqliteWriteUnit,
     reading: R,
+    clock: Arc<dyn Clock>,
     ids: Arc<dyn IdGenerator>,
     station_time: Arc<dyn StationTime>,
     queue: Mutex<Queue>,
@@ -90,11 +87,12 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         station_time: Arc<dyn StationTime>,
         reading: R,
     ) -> Self {
-        let recorder = ChangeRecorder::new(clock, Arc::clone(&ids), station);
+        let recorder = ChangeRecorder::new(Arc::clone(&clock), Arc::clone(&ids), station);
         Self {
             held: Arc::new(Held {
                 unit: SqliteWriteUnit::new(database.pool().clone(), recorder),
                 reading,
+                clock,
                 ids,
                 station_time,
                 queue: Mutex::new(Queue::default()),
@@ -121,51 +119,41 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         queue.under_way.is_some() || !queue.waiting.is_empty()
     }
 
-    /// Adds each file as an invoice to read, by the person at the station, then reads them in
-    /// their order: their identifiers. A file the core refuses (`file_unreadable`) is refused
-    /// before any is added, naming it, so that nothing is added.
+    /// Adds each file as an invoice to read, by the person at the station, all in one unit, then
+    /// reads them in their order: their identifiers. A file the core refuses (`file_unreadable`) is
+    /// refused before any is added, naming it, and a unit that fails adds none.
     pub async fn add_and_read(
         &self,
         files: Vec<(String, Vec<u8>)>,
     ) -> Result<Result<Vec<InvoiceId>, FileRefused>, WriteFailure<SqliteFailure>> {
-        for (name, bytes) in &files {
-            if let Err(refusal) = InvoiceFile::of(name, bytes.clone()) {
-                return Ok(Err(FileRefused {
-                    name: name.clone(),
-                    refusal: Refusal {
-                        outcome: refusal.outcome.into(),
-                        message: refusal.message,
-                    },
-                }));
-            }
-        }
-        let mut added = Vec::with_capacity(files.len());
-        for (file_name, bytes) in files {
-            let ports = AddInvoicePorts {
-                writes: &self.held.unit,
-                ids: self.held.ids.as_ref(),
-            };
-            let request = AddInvoiceRequest {
-                file_name,
-                bytes,
-                actor: Actor::Person,
-            };
-            let name = request.file_name.clone();
-            match add_invoice_to_read(ports, request).await? {
-                Ok(invoice) => added.push(invoice.id()),
-                Err(refusal) => return Ok(Err(FileRefused { name, refusal })),
-            }
-        }
+        let ports = AddInvoicePorts {
+            writes: &self.held.unit,
+            ids: self.held.ids.as_ref(),
+            clock: self.held.clock.as_ref(),
+        };
+        let request = AddInvoicesRequest {
+            files,
+            actor: Actor::Person,
+        };
+        let added = match add_invoices_to_read(ports, request).await? {
+            Ok(invoices) => invoices
+                .iter()
+                .map(|invoice| invoice.id())
+                .collect::<Vec<_>>(),
+            Err(refused) => return Ok(Err(refused)),
+        };
         self.ask(added.iter().copied());
         Ok(Ok(added))
     }
 
     /// Asks the invoices to be read, after those already asked: one waiting already is not asked
-    /// again, one under way waits for its reading to end.
+    /// again, one under way is read again once its reading ends, if it is still to be read.
     pub fn ask(&self, invoices: impl IntoIterator<Item = InvoiceId>) {
         let mut queue = self.queue();
         for id in invoices {
-            if !queue.waiting.contains(&id) {
+            if queue.under_way == Some(id) {
+                queue.asked_again = true;
+            } else if !queue.waiting.contains(&id) {
                 queue.waiting.push_back(id);
             }
         }
@@ -176,11 +164,18 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         }
     }
 
-    /// Reads the invoices asked one at a time, until none is left.
+    /// Reads the invoices asked one at a time, until none is left; one asked again while it was
+    /// read is asked once more after it.
     async fn read_each(&self) {
         loop {
             let id = {
                 let mut queue = self.queue();
+                if let Some(read) = queue.under_way.take()
+                    && std::mem::take(&mut queue.asked_again)
+                    && !queue.waiting.contains(&read)
+                {
+                    queue.waiting.push_back(read);
+                }
                 queue.under_way = queue.waiting.pop_front();
                 match queue.under_way {
                     Some(id) => id,
@@ -194,9 +189,27 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         }
     }
 
-    /// Reads one invoice through the port, and keeps what it gave; an invoice no longer to read is
-    /// refused before anything is sent. A failure is written to the log.
+    /// Whether an invoice is to be read now: to read, and never failed for an answer already
+    /// billed (`is_read_again_at_start`).
+    async fn is_to_be_read(&self, invoice_id: InvoiceId) -> Result<bool, SqliteFailure> {
+        let found = self.held.unit.find_invoice(invoice_id).await?;
+        Ok(found.is_some_and(|invoice| match invoice.state() {
+            InvoiceState::ToRead { failure } => is_read_again_at_start(*failure),
+            InvoiceState::ToReview | InvoiceState::Recorded { .. } => false,
+        }))
+    }
+
+    /// Reads one invoice through the port, and keeps what it gave; an invoice no longer to be read
+    /// is passed before anything is sent. A failure is written to the log.
     async fn read_one(&self, invoice_id: InvoiceId) {
+        match self.is_to_be_read(invoice_id).await {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(failure) => {
+                eprintln!("comptoir: an invoice was not read: {failure}");
+                return;
+            }
+        }
         let held = &self.held;
         let ports = ReadInvoiceFilePorts {
             stored: &held.unit,
@@ -255,7 +268,9 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
     }
 
     /// Reads an invoice to read again, as "Réessayer" asks it: refused `unknown_invoice` when no
-    /// invoice has the identifier, `invoice_read_already` when it is no longer to read.
+    /// invoice has the identifier, `invoice_read_already` when it is no longer to read or when its
+    /// reading was answered and billed, its file showing no invoice or nothing to make out
+    /// (`is_read_again_at_start`).
     pub async fn retry(
         &self,
         invoice_id: InvoiceId,
@@ -266,10 +281,20 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
                 message: unknown_invoice_message(invoice_id),
             }));
         };
-        if !matches!(invoice.state(), InvoiceState::ToRead { .. }) {
+        let message = match invoice.state() {
+            InvoiceState::ToRead { failure } if is_read_again_at_start(*failure) => None,
+            InvoiceState::ToRead { .. } => Some(
+                "the invoice is read already: its file shows no invoice to read, choose another \
+                 file",
+            ),
+            InvoiceState::ToReview | InvoiceState::Recorded { .. } => {
+                Some("the invoice is read already")
+            }
+        };
+        if let Some(message) = message {
             return Ok(Err(Refusal {
                 outcome: KeepInvoiceReadingOutcome::InvoiceReadAlready,
-                message: "the invoice is read already".to_string(),
+                message: message.to_string(),
             }));
         }
         self.ask([invoice_id]);

@@ -18,10 +18,10 @@ use comptoir_journal::testing::at_once;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    ShownOn, add_offer_inner, add_purchase_price_inner, ask_request_inner, change_venue_inner,
-    choose_channel_inner, create_appliance_inner, create_category_inner, create_channel_inner,
-    create_recipe_inner, list_recipe_tiles_inner, read_invoice_files_inner, read_sidebar_inner,
-    read_station_preferences_inner, recipes_counted_inner,
+    ChosenInvoiceFiles, ShownOn, add_offer_inner, add_purchase_price_inner, ask_request_inner,
+    change_venue_inner, choose_channel_inner, create_appliance_inner, create_category_inner,
+    create_channel_inner, create_recipe_inner, list_recipe_tiles_inner, read_invoice_files_inner,
+    read_sidebar_inner, read_station_preferences_inner, recipes_counted_inner,
 };
 use comptoir_lib::contract::{
     CountedParts, InvoiceFileGiven, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
@@ -275,6 +275,7 @@ async fn cpt_29_13_ac1_the_sidebar_counts_the_invoices_to_read_or_to_review_besi
 
     read_invoice_files_inner(
         &readings,
+        &ChosenInvoiceFiles::default(),
         vec![
             given("EX-2041.pdf", &ex_2041.bytes),
             given("IMG_0412.HEIC", &photo),

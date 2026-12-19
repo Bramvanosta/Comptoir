@@ -762,8 +762,12 @@ routes! { shell;
         answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
     };
     // The open panel is a person's: a journey gives its files by their bytes.
-    "choose_invoice_files" () => answer(choose_invoice_files_inner(&NoOpenPanel).await);
-    "read_invoice_files" (files) => answer(read_invoice_files_inner(&shell.invoices, files).await);
+    "choose_invoice_files" () => {
+        answer(choose_invoice_files_inner(&NoOpenPanel, &shell.chosen_invoice_files).await)
+    };
+    "read_invoice_files" (files) => {
+        answer(read_invoice_files_inner(&shell.invoices, &shell.chosen_invoice_files, files).await)
+    };
     "retry_invoice_reading" (invoice_id) => {
         answer(retry_invoice_reading_inner(&shell.invoices, invoice_id).await)
     };

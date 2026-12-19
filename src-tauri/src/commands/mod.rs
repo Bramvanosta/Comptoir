@@ -112,8 +112,8 @@ pub use icons::search_icons_inner;
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
 pub use invoices::{
-    InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner, read_invoice_files_inner,
-    retry_invoice_reading_inner,
+    ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
+    read_invoice_files_inner, retry_invoice_reading_inner,
 };
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use kwh_price::{

@@ -226,6 +226,7 @@ impl Given {
         let ports = AddInvoicePorts {
             writes: &self.unit,
             ids: &self.ids,
+            clock: &FixedClock::at(instant(NOW)),
         };
         let request = AddInvoiceRequest {
             file_name: name.to_string(),

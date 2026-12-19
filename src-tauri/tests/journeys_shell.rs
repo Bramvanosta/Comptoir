@@ -3178,6 +3178,7 @@ async fn cpt_29_13_ac5_each_command_of_the_invoices_asked_over_the_loopback_answ
     let refused_by_the_operation = as_json(
         read_invoice_files_inner(
             &shell.invoices,
+            &shell.chosen_invoice_files,
             serde_json::from_value(text["files"].clone()).expect("the files"),
         )
         .await,

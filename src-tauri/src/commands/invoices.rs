@@ -3,20 +3,22 @@
 //! ("Réessayer"); and the list of the invoices with its words. The readings themselves are held by
 //! the core (`InvoiceReadings`), off the thread of the window, one at a time.
 
+use std::collections::HashSet;
 use std::fmt::Display;
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use comptoir_kernel::{
-    CalendarDay, StationTime, folded_for_a_search, shown_amount, shown_count, shown_day,
-    shown_number,
+    CalendarDay, StationTime, folded_for_a_search, said_day_beside, shown_amount, shown_count,
+    shown_day, shown_number,
 };
 use comptoir_purchasing::{
-    AddInvoiceOutcome, ArticleReading, InvoiceFileKind, InvoiceFileReading, InvoiceListing,
-    InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome, LineMatched, ListedInvoice,
-    OfferReading, ReadInvoicePorts, VenueVat, list_invoices, read_invoice,
+    AddInvoiceOutcome, FileRefused, InvoiceFileKind, InvoiceFileReading, InvoiceListing,
+    InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome, ListedInvoice,
+    MAXIMUM_INVOICE_FILE_BYTES, VenueVat, invoice_file_too_large, list_invoices,
 };
 use uuid::Uuid;
 
@@ -25,7 +27,7 @@ use crate::contract::{
     ErrorDto, InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState,
     ShownInvoices, sentence_of,
 };
-use crate::invoice_reading::{FileRefused, InvoiceReadings};
+use crate::invoice_reading::InvoiceReadings;
 
 /// The open panel of the system, on PDF and images, several at once: the files chosen, none when
 /// it is cancelled.
@@ -33,18 +35,50 @@ pub trait InvoiceFilesPanel {
     fn chosen_files(&self) -> impl Future<Output = Option<Vec<PathBuf>>> + Send;
 }
 
-/// Opens the open panel on PDF and images: the paths of the files chosen, none when the panel is
-/// cancelled or nothing is chosen.
+/// The files the person chose in the open panel and has not given yet: the only paths
+/// `read_invoice_files` reads, a file dropped coming as its bytes. A path is no longer held once
+/// its file is added.
+#[derive(Debug, Default)]
+pub struct ChosenInvoiceFiles(Mutex<HashSet<PathBuf>>);
+
+impl ChosenInvoiceFiles {
+    fn held(&self) -> std::sync::MutexGuard<'_, HashSet<PathBuf>> {
+        // A poisoned lock holds a set written whole: reading it is safe.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn keep(&self, paths: &[PathBuf]) {
+        self.held().extend(paths.iter().cloned());
+    }
+
+    fn was_chosen(&self, path: &PathBuf) -> bool {
+        self.held().contains(path)
+    }
+
+    fn given(&self, paths: &[PathBuf]) {
+        let mut held = self.held();
+        for path in paths {
+            held.remove(path);
+        }
+    }
+}
+
+/// Opens the open panel on PDF and images: the paths of the files chosen, kept as chosen, none
+/// when the panel is cancelled or nothing is chosen.
 pub async fn choose_invoice_files_inner(
     panel: &impl InvoiceFilesPanel,
+    chosen: &ChosenInvoiceFiles,
 ) -> Result<Option<Vec<String>>, ErrorDto> {
-    let chosen = panel.chosen_files().await.filter(|paths| !paths.is_empty());
-    Ok(chosen.map(|paths| {
+    let Some(paths) = panel.chosen_files().await.filter(|paths| !paths.is_empty()) else {
+        return Ok(None);
+    };
+    chosen.keep(&paths);
+    Ok(Some(
         paths
             .into_iter()
             .map(|path| path.to_string_lossy().into_owned())
-            .collect()
-    }))
+            .collect(),
+    ))
 }
 
 /// The refusal of a file the core does not read as an invoice, by its name, with the sentence of
@@ -56,58 +90,105 @@ fn file_unreadable(name: String, message: &str) -> ErrorDto {
     }
 }
 
-/// A file given, as its name and its bytes: a path read off the thread of the window.
-async fn named_bytes(file: InvoiceFileGiven) -> Result<(String, Vec<u8>), ErrorDto> {
+/// The most characters the base 64 of a file of 30 MB at most has: four for each three bytes.
+const MAXIMUM_INVOICE_FILE_BASE64: usize = MAXIMUM_INVOICE_FILE_BYTES.div_ceil(3) * 4;
+
+/// What reading a file by its path gives: its bytes, or why none.
+enum PathRead {
+    Bytes(Vec<u8>),
+    TooLarge,
+    Unopened,
+}
+
+/// The bytes of the file at `path`, its size read before its bytes so that a file of more than
+/// 30 MB is never read.
+fn read_at_most_the_maximum(path: &PathBuf) -> PathRead {
+    match std::fs::metadata(path) {
+        Ok(metadata) if metadata.len() > MAXIMUM_INVOICE_FILE_BYTES as u64 => PathRead::TooLarge,
+        Ok(_) => std::fs::read(path).map_or(PathRead::Unopened, PathRead::Bytes),
+        Err(_) => PathRead::Unopened,
+    }
+}
+
+/// A file given, as its name and its bytes: a path chosen in the open panel read off the thread of
+/// the window, its size first; bytes in base 64 decoded once their length shows they hold 30 MB at
+/// most. A path the open panel did not give is refused on `files`.
+async fn named_bytes(
+    file: InvoiceFileGiven,
+    chosen: &ChosenInvoiceFiles,
+) -> Result<(String, Vec<u8>), ErrorDto> {
     match file {
         InvoiceFileGiven::Path { path } => {
             let path = PathBuf::from(path);
+            if !chosen.was_chosen(&path) {
+                return Err(ErrorDto::invalid_input(
+                    "files",
+                    "a path is read only once chosen in the open panel",
+                ));
+            }
             let name = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let read = tokio::task::spawn_blocking(move || std::fs::read(path))
+            let read = tokio::task::spawn_blocking(move || read_at_most_the_maximum(&path))
                 .await
-                .ok()
-                .and_then(Result::ok);
+                .unwrap_or(PathRead::Unopened);
             match read {
-                Some(bytes) => Ok((name, bytes)),
-                None => Err(file_unreadable(
+                PathRead::Bytes(bytes) => Ok((name, bytes)),
+                PathRead::TooLarge => Err(file_unreadable(name, &invoice_file_too_large().message)),
+                PathRead::Unopened => Err(file_unreadable(
                     name,
                     "the file cannot be read as an invoice: it cannot be opened",
                 )),
             }
         }
         InvoiceFileGiven::Bytes { base64, name } => {
+            let base64 = base64.trim();
+            if base64.len() > MAXIMUM_INVOICE_FILE_BASE64 {
+                return Err(file_unreadable(name, &invoice_file_too_large().message));
+            }
             let bytes = BASE64
-                .decode(base64.trim())
+                .decode(base64)
                 .map_err(|_| ErrorDto::invalid_input("files", "a file is not in base 64"))?;
             Ok((name, bytes))
         }
     }
 }
 
-/// Adds each file given as an invoice to read, by its path or by its bytes, then reads them one at
-/// a time off the thread of the window: their identifiers, at once. A file that is no PDF and no
-/// image, empty, of more than 30 MB or that cannot be opened is refused `file_unreadable`, naming
-/// it, and no file given is added; bytes not in base 64 are refused on `files`.
+/// Adds each file given as an invoice to read, by its path or by its bytes, all in one unit, then
+/// reads them one at a time off the thread of the window: their identifiers, at once. A file that
+/// is no PDF and no image, empty, of more than 30 MB or that cannot be opened is refused
+/// `file_unreadable`, naming it, and no file given is added; bytes not in base 64 and a path the
+/// open panel did not give are refused on `files`.
 pub async fn read_invoice_files_inner<R>(
     readings: &InvoiceReadings<R>,
+    chosen: &ChosenInvoiceFiles,
     files: Vec<InvoiceFileGiven>,
 ) -> Result<Vec<Uuid>, ErrorDto>
 where
     R: InvoiceFileReading + 'static,
 {
+    let paths: Vec<PathBuf> = files
+        .iter()
+        .filter_map(|file| match file {
+            InvoiceFileGiven::Path { path } => Some(PathBuf::from(path)),
+            InvoiceFileGiven::Bytes { .. } => None,
+        })
+        .collect();
     let mut given = Vec::with_capacity(files.len());
     for file in files {
-        given.push(named_bytes(file).await?);
+        given.push(named_bytes(file, chosen).await?);
     }
     match readings
         .add_and_read(given)
         .await
         .map_err(ErrorDto::database)?
     {
-        Ok(added) => Ok(added.into_iter().map(Uuid::from).collect()),
-        Err(FileRefused { name, refusal }) => match refusal.outcome {
+        Ok(added) => {
+            chosen.given(&paths);
+            Ok(added.into_iter().map(Uuid::from).collect())
+        }
+        Err(FileRefused { name, refusal, .. }) => match refusal.outcome {
             AddInvoiceOutcome::FileUnreadable => Err(file_unreadable(name, &refusal.message)),
         },
     }
@@ -201,13 +282,30 @@ fn holds(invoice: &ListedInvoice, folded: &str) -> bool {
         || invoice.labels.iter().any(|label| held(label))
 }
 
-/// The row of an invoice, its lines to link counted for one to review, its amount the one the
-/// venue counts.
+/// The day at the venue an invoice's file came.
+fn day_it_came(invoice: &ListedInvoice, station_time: &dyn StationTime) -> CalendarDay {
+    station_time.at_the_station(invoice.added_at).day
+}
+
+/// The title of an invoice: its number once read; before, a photo by the day it came, `Photo du
+/// 2 déc.`, as the mockup draws it, and a PDF by the name of its file.
+fn title_of(invoice: &ListedInvoice, came: &CalendarDay, today: &CalendarDay) -> String {
+    match (&invoice.number, invoice.file_kind) {
+        (Some(number), _) => number.clone(),
+        (None, InvoiceFileKind::Pdf) => invoice.file_name.clone(),
+        (None, _) => format!("Photo du {}", said_day_beside(came, today)),
+    }
+}
+
+/// The row of an invoice, its amount the one the venue counts; before its reading, its date the
+/// day it came.
 fn shown_invoice(
     invoice: &ListedInvoice,
-    lines_to_link: u64,
     subject_to_vat: bool,
+    station_time: &dyn StationTime,
+    today: &CalendarDay,
 ) -> ShownInvoice {
+    let lines_to_link = u64::try_from(invoice.lines_to_link).expect("far fewer lines than 2^64");
     let (state, state_shown, hint_shown, can_retry) = match invoice.state {
         InvoiceState::ToRead { failure: None } => (
             ShownInvoiceState::ToRead,
@@ -246,16 +344,15 @@ fn shown_invoice(
         invoice.amount_including_vat.as_ref()
     };
     let line_count = u64::try_from(invoice.line_count).expect("far fewer lines than 2^64");
+    let came = day_it_came(invoice, station_time);
+    let date = if is_read { invoice.date } else { Some(came) };
     ShownInvoice {
         id: invoice.id.into(),
         state,
         is_a_photo: invoice.file_kind != InvoiceFileKind::Pdf,
-        title: invoice
-            .number
-            .clone()
-            .unwrap_or_else(|| invoice.file_name.clone()),
+        title: title_of(invoice, &came, today),
         supplier_shown: invoice.supplier_name().map(str::to_string),
-        date_shown: invoice.date.as_ref().map(shown_day),
+        date_shown: date.as_ref().map(shown_day),
         lines_shown: is_read.then(|| shown_number(line_count)),
         amount_shown: amount.map(shown_amount),
         state_shown,
@@ -272,17 +369,23 @@ fn with_a_capital(text: &str) -> String {
     })
 }
 
-/// The subtitle of the toolbar: the month of today at the venue, its invoices by their date, and
-/// the invoices to review, `Novembre, 8 factures, 2 à relire`; without the last part when none is
-/// to review, and `aucune facture` for a month without one.
-fn subtitle_of(invoices: &[ListedInvoice], today: &CalendarDay) -> String {
+/// The subtitle of the toolbar: the month of today at the venue, its invoices by their date, one
+/// not read yet by the day it came, and the invoices to review, `Novembre, 8 factures, 2 à
+/// relire`; without the last part when none is to review, and `aucune facture` for a month
+/// without one.
+fn subtitle_of(
+    invoices: &[ListedInvoice],
+    station_time: &dyn StationTime,
+    today: &CalendarDay,
+) -> String {
     let of_the_month = invoices
         .iter()
         .filter(|invoice| {
-            invoice
-                .date
-                .as_ref()
-                .is_some_and(|day| day.year() == today.year() && day.month() == today.month())
+            let day = match invoice.state {
+                InvoiceState::ToRead { .. } => Some(day_it_came(invoice, station_time)),
+                InvoiceState::ToReview | InvoiceState::Recorded { .. } => invoice.date,
+            };
+            day.is_some_and(|day| day.year() == today.year() && day.month() == today.month())
         })
         .count();
     let to_review = invoices
@@ -305,9 +408,8 @@ fn subtitle_of(invoices: &[ListedInvoice], today: &CalendarDay) -> String {
 }
 
 /// The invoices of the filter in the order of the list, each with its words, the subtitle of the
-/// toolbar and the heading of the amounts. One read of the list, which reads no file, and one read
-/// of each invoice to review, whose lines to link are read again as its screen reads them
-/// (`read_invoice`).
+/// toolbar and the heading of the amounts. Two reads whatever the number of invoices: the list,
+/// which counts the lines to link of each and reads no file, and the venue.
 pub async fn list_invoices_inner<L, V, E>(
     invoices: &L,
     venue: &V,
@@ -315,7 +417,7 @@ pub async fn list_invoices_inner<L, V, E>(
     filter: InvoiceFilter,
 ) -> Result<ShownInvoices, ErrorDto>
 where
-    L: InvoiceListing<Error = E> + ArticleReading<Error = E> + OfferReading<Error = E>,
+    L: InvoiceListing<Error = E>,
     V: VenueVat<Error = E>,
     E: Display,
 {
@@ -324,39 +426,22 @@ where
         .venue_is_subject_to_vat()
         .await
         .map_err(ErrorDto::database)?;
-    let subtitle = subtitle_of(&listed, &station_time.today());
+    let today = station_time.today();
+    let subtitle = subtitle_of(&listed, station_time, &today);
     let folded = folded_for_a_search(&filter.search);
-    let mut shown = Vec::new();
-    for invoice in listed.iter().filter(|invoice| {
-        let of_the_supplier = filter.supplier_id.is_none_or(|supplier_id| {
-            invoice
-                .supplier
-                .as_ref()
-                .is_some_and(|(id, _)| Uuid::from(*id) == supplier_id)
-        });
-        of_the_supplier && (folded.is_empty() || holds(invoice, &folded))
-    }) {
-        let mut lines_to_link = 0;
-        if invoice.state == InvoiceState::ToReview {
-            let ports = ReadInvoicePorts {
-                invoices,
-                venue,
-                station_time,
-            };
-            if let Ok(read) = read_invoice(ports, invoice.id)
-                .await
-                .map_err(ErrorDto::database)?
-            {
-                let to_link = read
-                    .lines
-                    .iter()
-                    .filter(|line| matches!(line.matched, LineMatched::ToLink(_)))
-                    .count();
-                lines_to_link = u64::try_from(to_link).expect("far fewer lines than 2^64");
-            }
-        }
-        shown.push(shown_invoice(invoice, lines_to_link, subject_to_vat));
-    }
+    let shown = listed
+        .iter()
+        .filter(|invoice| {
+            let of_the_supplier = filter.supplier_id.is_none_or(|supplier_id| {
+                invoice
+                    .supplier
+                    .as_ref()
+                    .is_some_and(|(id, _)| Uuid::from(*id) == supplier_id)
+            });
+            of_the_supplier && (folded.is_empty() || holds(invoice, &folded))
+        })
+        .map(|invoice| shown_invoice(invoice, subject_to_vat, station_time, &today))
+        .collect();
     Ok(ShownInvoices {
         subtitle,
         amount_heading: if subject_to_vat {
@@ -380,7 +465,7 @@ pub mod tauri_commands {
     use tauri_plugin_dialog::DialogExt;
     use uuid::Uuid;
 
-    use super::InvoiceFilesPanel;
+    use super::{ChosenInvoiceFiles, InvoiceFilesPanel};
     use crate::assistant::{ClaudeInvoiceReading, Keychain, SipsPreparation};
     use crate::contract::{ErrorDto, InvoiceFileGiven, InvoiceFilter, ShownInvoices};
     use crate::invoice_reading::InvoiceReadings;
@@ -428,8 +513,11 @@ pub mod tauri_commands {
     /// Opens the open panel on PDF and images: `choose_invoice_files_inner`.
     #[tauri::command]
     #[specta::specta]
-    pub async fn choose_invoice_files(app: AppHandle) -> Result<Option<Vec<String>>, ErrorDto> {
-        super::choose_invoice_files_inner(&DialogPanel(app)).await
+    pub async fn choose_invoice_files(
+        app: AppHandle,
+        chosen: State<'_, ChosenInvoiceFiles>,
+    ) -> Result<Option<Vec<String>>, ErrorDto> {
+        super::choose_invoice_files_inner(&DialogPanel(app), chosen.inner()).await
     }
 
     /// Adds the files given and reads them: `read_invoice_files_inner`.
@@ -437,9 +525,10 @@ pub mod tauri_commands {
     #[specta::specta]
     pub async fn read_invoice_files(
         readings: State<'_, DesktopInvoiceReadings>,
+        chosen: State<'_, ChosenInvoiceFiles>,
         files: Vec<InvoiceFileGiven>,
     ) -> Result<Vec<Uuid>, ErrorDto> {
-        super::read_invoice_files_inner(readings.inner(), files).await
+        super::read_invoice_files_inner(readings.inner(), chosen.inner(), files).await
     }
 
     /// Reads an invoice to read again: `retry_invoice_reading_inner`.
