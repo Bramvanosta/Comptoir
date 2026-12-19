@@ -173,6 +173,15 @@ const COMMANDS: &[&str] = &[
     "read_invoice_files",
     "retry_invoice_reading",
     "list_invoices",
+    "read_invoice",
+    "read_invoice_preview",
+    "open_invoice_file",
+    "change_invoice",
+    "correct_invoice_line",
+    "link_invoice_line",
+    "create_article_for_invoice_line",
+    "leave_invoice_line",
+    "discard_invoice",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

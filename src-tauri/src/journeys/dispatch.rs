@@ -70,6 +70,11 @@ use crate::commands::{
     read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
 };
 use crate::commands::{
+    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
+    discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
+    open_invoice_file_inner, read_invoice_inner, read_invoice_preview_inner,
+};
+use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
 };
 use crate::commands::{
@@ -775,6 +780,46 @@ routes! { shell;
         let ports = shell.purchasing.ports().await;
         let venue = VatOfTheVenue(ports.unit);
         answer(list_invoices_inner(ports.unit, &venue, ports.station_time, filter).await)
+    };
+    "read_invoice" (invoice_id) => {
+        let ports = shell.purchasing.ports().await;
+        let venue = VatOfTheVenue(ports.unit);
+        let ledger = &shell.readings.ledger;
+        answer(read_invoice_inner(ports.unit, &venue, ledger, ports.station_time, invoice_id).await)
+    };
+    // No `sips` and no Aperçu in the journeys: a white page, and a file as if opened.
+    "read_invoice_preview" (invoice_id) => {
+        let ports = shell.purchasing.ports().await;
+        let (page, photos) = (&super::JourneysFirstPage, &super::JourneysPreparation);
+        answer(read_invoice_preview_inner(ports.unit, page, photos, invoice_id).await)
+    };
+    "open_invoice_file" (invoice_id) => {
+        let ports = shell.purchasing.ports().await;
+        answer(open_invoice_file_inner(ports.unit, &super::JourneysOpening, invoice_id).await)
+    };
+    "change_invoice" (invoice_id, change) => {
+        let ports = shell.purchasing.ports().await;
+        let venue = VatOfTheVenue(ports.unit);
+        answer(change_invoice_inner(&ports, &venue, invoice_id, change).await)
+    };
+    "correct_invoice_line" (invoice_id, line_id, correction) => {
+        let ports = shell.purchasing.ports().await;
+        answer(correct_invoice_line_inner(&ports, invoice_id, line_id, correction).await)
+    };
+    "link_invoice_line" (invoice_id, line_id, link) => {
+        let ports = shell.purchasing.ports().await;
+        answer(link_invoice_line_inner(&ports, invoice_id, line_id, link).await)
+    };
+    "create_article_for_invoice_line" (invoice_id, line_id, article) => {
+        let ports = shell.purchasing.ports().await;
+        answer(create_article_for_invoice_line_inner(&ports, invoice_id, line_id, article).await)
+    };
+    "leave_invoice_line" (invoice_id, line_id) => {
+        let ports = shell.purchasing.ports().await;
+        answer(leave_invoice_line_inner(&ports, invoice_id, line_id).await)
+    };
+    "discard_invoice" (invoice_id) => {
+        answer(discard_invoice_inner(&shell.purchasing.ports().await, invoice_id).await)
     };
 }
 

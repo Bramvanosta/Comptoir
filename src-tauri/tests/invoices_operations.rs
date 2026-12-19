@@ -275,6 +275,7 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
 
     let delivery = line(&read, DELIVERY);
     assert_eq!(delivery.state, ShownInvoiceLineState::Left);
+    assert_eq!(delivery.title, "Participation livraison");
     assert_eq!(delivery.subtitle, "Pas un article");
     assert_eq!(delivery.price, rate("laiss\u{E9}e", Tone::Plain));
 

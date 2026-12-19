@@ -440,6 +440,30 @@ export const commands = {
 	retryInvoiceReading: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("retry_invoice_reading", { invoiceId }, options)),
 	/**  The list of the invoices: `list_invoices_inner`. */
 	listInvoices: (filter: InvoiceFilter, options?: InvokeOptions) => typedError<ShownInvoices, ErrorDto>(__TAURI_INVOKE("list_invoices", { filter }, options)),
+	/**
+	 *  An invoice as its screen shows it: `read_invoice_inner`, its readings in the ledger of the
+	 *  database.
+	 */
+	readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE("read_invoice", { invoiceId }, options)),
+	/**
+	 *  The picture of the first page of the file of an invoice, by `sips`:
+	 *  `read_invoice_preview_inner`.
+	 */
+	readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId }, options)),
+	/**  The file of an invoice opened in Aperçu: `open_invoice_file_inner`. */
+	openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_invoice_file", { invoiceId }, options)),
+	/**  The supplier, number, date and amount of an invoice changed: `change_invoice_inner`. */
+	changeInvoice: (invoiceId: string, change: InvoiceChangeGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("change_invoice", { invoiceId, change }, options)),
+	/**  A line of an invoice corrected: `correct_invoice_line_inner`. */
+	correctInvoiceLine: (invoiceId: string, lineId: string, correction: InvoiceLineCorrectionGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("correct_invoice_line", { invoiceId, lineId, correction }, options)),
+	/**  A line of an invoice linked to an offer or an article: `link_invoice_line_inner`. */
+	linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("link_invoice_line", { invoiceId, lineId, link }, options)),
+	/**  A line of an invoice marked to create its article: `create_article_for_invoice_line_inner`. */
+	createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("create_article_for_invoice_line", { invoiceId, lineId, article }, options)),
+	/**  A line of an invoice left: `leave_invoice_line_inner`. */
+	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
+	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
+	discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("discard_invoice", { invoiceId }, options)),
 };
 
 /* Types */
@@ -628,6 +652,18 @@ export type ArticleFilter = {
  */
 export type ArticleNameAlreadyUsed = {
 	article?: Named,
+};
+
+/**
+ *  The article a line creates at the recording, as "Ou le créer" gives it: its name as typed, its
+ *  type, the unit it is dosed in, and the size of the pack of its first offer, the line's pack
+ *  (`500 g` for a pot).
+ */
+export type ArticleOfAnInvoiceLine = {
+	name: string,
+	type: ArticleType,
+	unit: Unit,
+	packSize: TypedQuantity,
 };
 
 /**
@@ -1422,6 +1458,28 @@ export type ErrorDto =
 { kind: "unknown_invoice"; message: string } | 
 /**  The invoice is read already: to review or recorded, it is not read again. */
 { kind: "invoice_read_already"; message: string } | 
+/**  The invoice has no line that has the identifier. */
+{ kind: "unknown_invoice_line"; message: string } | 
+/**
+ *  The invoice is recorded: it is neither changed nor discarded, its recording being undone
+ *  from the journal instead.
+ */
+{ kind: "invoice_recorded"; message: string } | 
+/**
+ *  The invoice has no supplier, which is chosen before its lines are linked: the field it is
+ *  on, `supplierId`.
+ */
+{ kind: "supplier_missing"; message: string; data: RefusedField } | 
+/**
+ *  The offer a line is linked to is of another supplier than the invoice's: the field it is
+ *  on, `offerId`.
+ */
+{ kind: "offer_of_another_supplier"; message: string; data: RefusedField } | 
+/**
+ *  The article a line is linked to has no offer of the invoice's supplier and the line says no
+ *  size for the one it gains: the field it is on, `packSize`.
+ */
+{ kind: "pack_size_missing"; message: string; data: RefusedField } | 
 /**  The Keychain of macOS refused a read or a write of the key. */
 { kind: "keychain"; message: string } | 
 /**
@@ -1738,6 +1796,19 @@ export type InvalidInput = {
 };
 
 /**
+ *  What a person changes of an invoice, each as typed, only the fields given changing: the
+ *  supplier chosen, the number, the day prices count from (`28/11/2026`, `28 nov. 2026`) and the
+ *  amount the field shows, excluding VAT at a venue subject to VAT, including it at one that is
+ *  not (`126,10`, `126,10 €`). A text empty once trimmed empties its field.
+ */
+export type InvoiceChangeGiven = {
+	supplierId?: string,
+	number?: string,
+	date?: string,
+	amount?: string,
+};
+
+/**
  *  A file given to read as an invoice: by the path of a file the open panel answered, or by its
  *  bytes in base 64 with the name of its file, for a file dropped on the window.
  */
@@ -1751,6 +1822,33 @@ export type InvoiceFileGiven = { kind: "path"; path: string } | { kind: "bytes";
 export type InvoiceFilter = {
 	supplierId: string | null,
 	search: string,
+};
+
+/**
+ *  What a person corrects of a line, each as typed, only the fields given changing: its quantity
+ *  (`10`), its unit price (`9,60`, `9,60 €`) and its rate of VAT in percent (`5,5`).
+ */
+export type InvoiceLineCorrectionGiven = {
+	quantity?: string,
+	unitPrice?: string,
+	vatRate?: string,
+};
+
+/**
+ *  What a person links a line to: an offer of the invoice's supplier, or an article of the
+ *  station, with the size of the pack of the offer it gains when it has none of that supplier and
+ *  the line says no size (`null` otherwise).
+ */
+export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null };
+
+/**
+ *  The picture of the first page of the file of an invoice: a PNG for a PDF, the photo as it was
+ *  made ready, a JPEG, for an image; its type, its bytes in base 64, and its pages (`1`).
+ */
+export type InvoicePreview = {
+	mediaType: string,
+	base64: string,
+	pagesShown: string,
 };
 
 /**  What happened to the object. */
@@ -2178,12 +2276,14 @@ export type PackDoesNotConvert = "pack_does_not_convert";
 
 /**
  *  The pack of an offer that does not convert to the unit of an article: the field of the form
- *  it is about (`articleId` for a move, `keptArticleId` for a merge), the offer, and the
- *  conversion the article lacks, from the dimension of the pack to the dimension it is dosed in.
+ *  it is about (`articleId` for a move, `keptArticleId` for a merge, `offerId`, `articleId` or
+ *  `packSize` for a line of an invoice), the offer, `null` for a line linked to an article or
+ *  created, and the conversion the article lacks, from the dimension of the pack to the dimension
+ *  it is dosed in.
  */
 export type PackNotConverting = {
 	field: string,
-	offerId: string,
+	offerId: string | null,
 	from: string,
 	to: string,
 };
@@ -3433,10 +3533,115 @@ export type ShownInvoice = {
 };
 
 /**
+ *  The fields of "La facture" as a person corrects them: the supplier chosen, by its identifier
+ *  and its name, `null` while none is, and as the invoice writes it (`LAITERIE EXEMPLE`); the
+ *  number; the day prices count from (`28 nov. 2026`); the heading of the amount, `Montant HT`, or
+ *  `Montant` at a venue not subject to VAT, and that amount (`126,10 €`); each text empty when the
+ *  invoice gives none; and whether they can be changed, not once the invoice is recorded.
+ */
+export type ShownInvoiceFields = {
+	supplierId: string | null,
+	supplierShown: string | null,
+	supplierWritten: string | null,
+	number: string,
+	dateShown: string,
+	amountHeading: string,
+	amountShown: string,
+	canChange: boolean,
+};
+
+/**
+ *  The file of an invoice as its inspector shows it: its name, whether it is a photo, when it was
+ *  last read (`aujourd'hui à 14:38`) and by whom (`par Anthropic, à ta demande`), what left the
+ *  Mac (`la facture, les noms de tes articles et de tes fournisseurs`) and what its readings cost
+ *  (`environ 0,02 $`), the time and the cost `null` while it was never read.
+ */
+export type ShownInvoiceFile = {
+	name: string,
+	isAPhoto: boolean,
+	readShown: string | null,
+	readByShown: string,
+	sentShown: string,
+	costShown: string | null,
+};
+
+/**
+ *  A line of an invoice as its row shows it: its article (its identifier and the key of its icon,
+ *  `null` for none), its title and subtitle (`Beurre doux 82 %`, `« BEURRE DX 82% PLQ 1KG »,
+ *  plaque de 1 kg`), whether it is flagged, to link or refused, its quantity (`10 plaques`, `4 ×
+ *  3,40 €`) and its price, what is said of it when the recording would refuse it or correct a
+ *  price, `null` for nothing; and, for its inspector, its label as printed and its quantity, its
+ *  unit price and its rate of VAT as they are corrected (`10`, `9,60`, `5,5`), each empty when
+ *  none was read.
+ */
+export type ShownInvoiceLine = {
+	id: string,
+	state: ShownInvoiceLineState,
+	articleId: string | null,
+	icon: string | null,
+	title: string,
+	subtitle: string,
+	flagged: boolean,
+	quantityShown: string,
+	price: ShownInvoiceLinePrice,
+	said: string | null,
+	label: string,
+	quantity: string,
+	unitPrice: string,
+	vatRate: string,
+};
+
+/**
+ *  What the right of a line shows: the price before and the price the line gives (`9,40 €`,
+ *  `9,60 €`, a rise in the bad tone), a rate (`inchangé, 1,00 €`, `laissée`, `prix manquant`), a
+ *  tag and a figure (`créé`, `6,80 € / kg`), or the line to link.
+ */
+export type ShownInvoiceLinePrice = { kind: "change"; before: string; after: string; tone: Tone } | { kind: "rate"; shown: string; tone: Tone } | { kind: "tagged"; tag: string; shown: string } | { kind: "to_link" };
+
+/**
+ *  Where a line stands: linked to an offer of the supplier, linked to an article that gains an
+ *  offer, an article to create, still to link, or left.
+ */
+export type ShownInvoiceLineState = "linked" | "to_gain_an_offer" | "to_create" | "to_link" | "left";
+
+/**
+ *  An invoice as its screen shows it (CPT-29.14), every word written by the core: its title
+ *  (`Facture EX-2041`) and subtitle (`Laiterie exemple, 28 nov. 2026, 1 ligne à relier`), its
+ *  fields, the meta of its lines (`4, dont 1 hausse`), each line, the total of the lines with what
+ *  the check says, the primary button with its count (`Enregistrer 1 prix`), whether it records
+ *  and why not (`1 ligne à relier avant d'enregistrer.`), and its file.
+ */
+export type ShownInvoiceRead = {
+	id: string,
+	state: ShownInvoiceState,
+	title: string,
+	subtitle: string,
+	fields: ShownInvoiceFields,
+	linesMeta: string,
+	lines: ShownInvoiceLine[],
+	total: ShownInvoiceTotal,
+	recordShown: string,
+	canRecord: boolean,
+	recordHelp: string | null,
+	file: ShownInvoiceFile,
+};
+
+/**
  *  Where an invoice stands, as its row shows it: not read yet (or under way), waiting for the
  *  network, failed for another reason, to review, recorded.
  */
 export type ShownInvoiceState = "to_read" | "waiting_for_the_network" | "failed" | "to_review" | "recorded";
+
+/**
+ *  The total of the lines under its heading, `Total des lignes` (`126,10 €`, `null` while a line
+ *  has no amount), and what its check against the amount of the invoice says (`égal au montant de
+ *  la facture` in the good tone, `3,90 € de moins que le montant de la facture` in the bad one).
+ */
+export type ShownInvoiceTotal = {
+	heading: string,
+	shown: string | null,
+	checked: Toned,
+};
 
 /**
  *  The invoices kept by the filter, in the order of the list: those to read and to review first,

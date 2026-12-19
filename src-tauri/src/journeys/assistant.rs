@@ -1,6 +1,7 @@
 //! The assistant of the journeys' shell: its key kept in memory and checked without the provider,
 //! a photo read as a fictional sheet and a file read as a fictional invoice without the provider,
-//! so that no journey touches the Keychain of the machine or Anthropic's API.
+//! a first page drawn as a white page and a file opened as if in Aperçu, so that no journey touches
+//! the Keychain of the machine, Anthropic's API or the applications of the machine.
 
 use std::convert::Infallible;
 use std::sync::Mutex;
@@ -16,6 +17,8 @@ use comptoir_recipes::{
     ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
     RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
 };
+
+use crate::commands::{InvoiceFileOpening, InvoiceFirstPage};
 
 /// What a fictional key holds for the check of the journeys to refuse it.
 pub const REFUSED_KEY_MARK: &str = "refusee";
@@ -69,6 +72,33 @@ pub struct JourneysPreparation;
 impl PhotoPreparation for JourneysPreparation {
     async fn prepare(&self, bytes: &[u8]) -> Result<PreparedPhoto, PhotoUnreadable> {
         Ok(PreparedPhoto::of_jpeg(bytes.to_vec()))
+    }
+}
+
+/// A white page of one pixel, a PNG: the first page of every PDF in the journeys.
+const WHITE_PAGE: [u8; 67] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x3a, 0x7e, 0x9b,
+    0x55, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0x0f, 0x00, 0x01,
+    0x01, 0x01, 0x00, 0xb1, 0x38, 0xf6, 0x14, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+    0x42, 0x60, 0x82,
+];
+
+/// The first page of a PDF drawn without `sips`: a white page, whatever the PDF.
+pub struct JourneysFirstPage;
+
+impl InvoiceFirstPage for JourneysFirstPage {
+    async fn first_page_of(&self, _pdf: &[u8]) -> Option<Vec<u8>> {
+        Some(WHITE_PAGE.to_vec())
+    }
+}
+
+/// Aperçu in the journeys, which open nothing on the machine: the file is as if opened.
+pub struct JourneysOpening;
+
+impl InvoiceFileOpening for JourneysOpening {
+    async fn open_in_preview(&self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
+        Ok(())
     }
 }
 

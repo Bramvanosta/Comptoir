@@ -186,8 +186,8 @@ pub struct ShownInvoiceLine {
 }
 
 /// The total of the lines under its heading, `Total des lignes` (`126,10 €`, `null` while a line
-/// has no amount), and what its check against the amount of the invoice says (`égal au montant de la facture` in the good tone,
-/// `3,90 € de moins que le montant de la facture` in the bad one).
+/// has no amount), and what its check against the amount of the invoice says (`égal au montant de
+/// la facture` in the good tone, `3,90 € de moins que le montant de la facture` in the bad one).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownInvoiceTotal {

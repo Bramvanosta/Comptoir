@@ -155,6 +155,15 @@
     "allow-read-invoice-files",
     "allow-retry-invoice-reading",
     "allow-list-invoices",
+    "allow-read-invoice",
+    "allow-read-invoice-preview",
+    "allow-open-invoice-file",
+    "allow-change-invoice",
+    "allow-correct-invoice-line",
+    "allow-link-invoice-line",
+    "allow-create-article-for-invoice-line",
+    "allow-leave-invoice-line",
+    "allow-discard-invoice",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

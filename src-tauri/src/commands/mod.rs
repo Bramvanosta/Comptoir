@@ -402,6 +402,15 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoices::tauri_commands::read_invoice_files,
             invoices::tauri_commands::retry_invoice_reading,
             invoices::tauri_commands::list_invoices,
+            invoice_reviewed::tauri_commands::read_invoice,
+            invoice_reviewed::tauri_commands::read_invoice_preview,
+            invoice_reviewed::tauri_commands::open_invoice_file,
+            invoice_reviewed::tauri_commands::change_invoice,
+            invoice_reviewed::tauri_commands::correct_invoice_line,
+            invoice_reviewed::tauri_commands::link_invoice_line,
+            invoice_reviewed::tauri_commands::create_article_for_invoice_line,
+            invoice_reviewed::tauri_commands::leave_invoice_line,
+            invoice_reviewed::tauri_commands::discard_invoice,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

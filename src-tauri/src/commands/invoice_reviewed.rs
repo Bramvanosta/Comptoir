@@ -64,6 +64,16 @@ fn quoted(text: &str) -> String {
     format!("\u{AB}\u{202F}{text}\u{202F}\u{BB}")
 }
 
+/// A label as a title writes a line left, in sentence case as the mockup writes the delivery:
+/// `Participation livraison`.
+fn in_sentence_case(label: &str) -> String {
+    let lower = label.trim().to_lowercase();
+    let mut letters = lower.chars();
+    letters.next().map_or_else(String::new, |first| {
+        format!("{}{}", first.to_uppercase(), letters.as_str())
+    })
+}
+
 /// The plural of the name of a pack, as French writes most of them: `plaques`, `pots`; a name
 /// ending in s, x or z stays as it is.
 fn plural_of(name: &str) -> String {
@@ -379,7 +389,7 @@ fn shown_line(
             ShownInvoiceLineState::Left,
             None,
             None,
-            label,
+            in_sentence_case(line.label()),
             match by {
                 LeftBy::Discount => "Remise",
                 LeftBy::Label | LeftBy::Person => "Pas un article",
@@ -1168,4 +1178,138 @@ where
                 DiscardInvoiceOutcome::InvoiceRecorded => ErrorDto::InvoiceRecorded { message },
             }
         })
+}
+
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use comptoir_sqlite::SqliteReadingLedger;
+    use tauri::State;
+    use uuid::Uuid;
+
+    use crate::assistant::{PreviewOpening, SipsFirstPage, SipsPreparation};
+    use crate::commands::ReadingsOfTheStation;
+    use crate::contract::{
+        ArticleOfAnInvoiceLine, ErrorDto, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
+        InvoiceLineLinkGiven, InvoicePreview, ShownInvoiceRead,
+    };
+    use crate::purchasing::Purchasing;
+    use crate::venue::VatOfTheVenue;
+
+    /// An invoice as its screen shows it: `read_invoice_inner`, its readings in the ledger of the
+    /// database.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_invoice(
+        purchasing: State<'_, Purchasing>,
+        readings: State<'_, ReadingsOfTheStation<SqliteReadingLedger>>,
+        invoice_id: Uuid,
+    ) -> Result<ShownInvoiceRead, ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::read_invoice_inner(
+            ports.unit,
+            &VatOfTheVenue(ports.unit),
+            &readings.ledger,
+            ports.station_time,
+            invoice_id,
+        )
+        .await
+    }
+
+    /// The picture of the first page of the file of an invoice, by `sips`:
+    /// `read_invoice_preview_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_invoice_preview(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+    ) -> Result<InvoicePreview, ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::read_invoice_preview_inner(ports.unit, &SipsFirstPage, &SipsPreparation, invoice_id)
+            .await
+    }
+
+    /// The file of an invoice opened in Aperçu: `open_invoice_file_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn open_invoice_file(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::open_invoice_file_inner(ports.unit, &PreviewOpening, invoice_id).await
+    }
+
+    /// The supplier, number, date and amount of an invoice changed: `change_invoice_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn change_invoice(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        change: InvoiceChangeGiven,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), invoice_id, change).await
+    }
+
+    /// A line of an invoice corrected: `correct_invoice_line_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn correct_invoice_line(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+        correction: InvoiceLineCorrectionGiven,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::correct_invoice_line_inner(&ports, invoice_id, line_id, correction).await
+    }
+
+    /// A line of an invoice linked to an offer or an article: `link_invoice_line_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn link_invoice_line(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+        link: InvoiceLineLinkGiven,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::link_invoice_line_inner(&ports, invoice_id, line_id, link).await
+    }
+
+    /// A line of an invoice marked to create its article: `create_article_for_invoice_line_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn create_article_for_invoice_line(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+        article: ArticleOfAnInvoiceLine,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::create_article_for_invoice_line_inner(&ports, invoice_id, line_id, article).await
+    }
+
+    /// A line of an invoice left: `leave_invoice_line_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn leave_invoice_line(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::leave_invoice_line_inner(&ports, invoice_id, line_id).await
+    }
+
+    /// An invoice not recorded discarded with its file: `discard_invoice_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn discard_invoice(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::discard_invoice_inner(&ports, invoice_id).await
+    }
 }

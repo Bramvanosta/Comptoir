@@ -563,3 +563,46 @@ fn cpt_29_13_ac5_the_bindings_carry_the_reading_of_the_invoices_and_their_refusa
         );
     }
 }
+
+#[test]
+fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE(\"read_invoice\", { invoiceId }, options))",
+        "readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE(\"read_invoice_preview\", { invoiceId }, options))",
+        "openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"open_invoice_file\", { invoiceId }, options))",
+        "changeInvoice: (invoiceId: string, change: InvoiceChangeGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"change_invoice\", { invoiceId, change }, options))",
+        "correctInvoiceLine: (invoiceId: string, lineId: string, correction: InvoiceLineCorrectionGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"correct_invoice_line\", { invoiceId, lineId, correction }, options))",
+        "linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"link_invoice_line\", { invoiceId, lineId, link }, options))",
+        "createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"create_article_for_invoice_line\", { invoiceId, lineId, article }, options))",
+        "leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"leave_invoice_line\", { invoiceId, lineId }, options))",
+        "discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"discard_invoice\", { invoiceId }, options))",
+        "{ kind: \"unknown_invoice_line\"; message: string }",
+        "{ kind: \"invoice_recorded\"; message: string }",
+        "{ kind: \"supplier_missing\"; message: string; data: RefusedField }",
+        "{ kind: \"offer_of_another_supplier\"; message: string; data: RefusedField }",
+        "{ kind: \"pack_size_missing\"; message: string; data: RefusedField }",
+        "{ kind: \"pack_does_not_convert\"; message: string; data: PackNotConverting }",
+        "{ kind: \"article_name_already_used\"; message: string; data: ArticleNameAlreadyUsed }",
+        "export type PackNotConverting = {\n\tfield: string,\n\tofferId: string | null,\n\tfrom: string,\n\tto: string,\n};",
+        "export type InvoiceChangeGiven = {\n\tsupplierId?: string,\n\tnumber?: string,\n\tdate?: string,\n\tamount?: string,\n};",
+        "export type InvoiceLineCorrectionGiven = {\n\tquantity?: string,\n\tunitPrice?: string,\n\tvatRate?: string,\n};",
+        "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null };",
+        "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n};",
+        "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpagesShown: string,\n};",
+        "export type ShownInvoiceLineState = \"linked\" | \"to_gain_an_offer\" | \"to_create\" | \"to_link\" | \"left\";",
+        "export type ShownInvoiceLinePrice = { kind: \"change\"; before: string; after: string; tone: Tone } | { kind: \"rate\"; shown: string; tone: Tone } | { kind: \"tagged\"; tag: string; shown: string } | { kind: \"to_link\" };",
+        "export type ShownInvoiceTotal = {\n\theading: string,\n\tshown: string | null,\n\tchecked: Toned,\n};",
+        "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n\treadByShown: string,\n\tsentShown: string,\n\tcostShown: string | null,\n};",
+        "\tlines: ShownInvoiceLine[],\n\ttotal: ShownInvoiceTotal,\n\trecordShown: string,\n\tcanRecord: boolean,\n\trecordHelp: string | null,\n\tfile: ShownInvoiceFile,\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
