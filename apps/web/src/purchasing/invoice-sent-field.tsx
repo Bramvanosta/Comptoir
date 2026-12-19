@@ -9,13 +9,14 @@ import { invoiceRefusalOf } from "./invoice-refusals.ts";
 /** What became of a change of an invoice sent to the core: nothing to say, or why it was refused. */
 export type Said = string | undefined;
 
+/** A change of an invoice the core did not take: refused, or not answered. */
+export type NotTaken = Exclude<Sent<null, ErrorDto>, { data: null }>;
+
 /**
  * What a change of an invoice the core did not take says, in the interface's words: why the core
  * refused it (`invoiceRefusalOf`), or that the core did not answer.
  */
-export function useRefusalSaid(): (
-  failed: Exclude<Sent<null, ErrorDto>, { data: null }>,
-) => string {
+export function useRefusalSaid(): (failed: NotTaken) => string {
   const { t } = useTranslation();
   return (failed) =>
     "isUnreachable" in failed
@@ -23,15 +24,20 @@ export function useRefusalSaid(): (
       : invoiceRefusalOf(t, failed.failure).said;
 }
 
+/** What `given` holds once a change was taken, until the invoice is read again: never a value. */
+const SENT = Symbol("sent");
+
 /**
  * A field of an invoice or of one of its lines, sent as typed once it is left or Return is
  * pressed, when it differs from what the core holds. A value the core refuses is said on the
- * field, the field keeping what was typed; what the core holds is shown
- * again once it changes.
+ * field, the field keeping what was typed. A value taken waits for the invoice read again and then
+ * shows what the core holds, as it writes it, whether it changed or not; nothing is sent while it
+ * waits.
  */
 export function InvoiceSentField({
   label,
   held,
+  read,
   isFigure = false,
   after,
   send,
@@ -40,6 +46,8 @@ export function InvoiceSentField({
   readonly label: string;
   /** What the core holds, as it writes it. */
   readonly held: string;
+  /** The invoice as the core read it last: a new one shows what the core holds. */
+  readonly read: object;
   readonly isFigure?: boolean;
   /** What the value is counted in, after it: "€", "%". */
   readonly after?: string;
@@ -48,22 +56,31 @@ export function InvoiceSentField({
   readonly onSent: () => void;
 }): ReactElement {
   const said = useRefusalSaid();
-  const [typed, setTyped] = useState({ given: held, text: held });
+  const [typed, setTyped] = useState<{
+    read: object;
+    given: string | typeof SENT;
+    text: string;
+  }>({ read, given: held, text: held });
   const [error, setError] = useState<Said>(undefined);
-  // What the core holds read again takes the field only when it differs from what it was given.
-  if (typed.given !== held) {
-    setTyped({ given: held, text: held });
+  // The invoice read again takes the field once a change was taken, or when what the core holds
+  // differs from what the field was given; otherwise what is typed stays.
+  if (typed.read !== read) {
+    setTyped(
+      typed.given === SENT || typed.given !== held
+        ? { read, given: held, text: held }
+        : { ...typed, read },
+    );
   }
   // The text under way: Return then leaving the field sends it once.
   const underWay = useRef<string | undefined>(undefined);
 
   async function change(): Promise<void> {
     const text = typed.text;
-    if (text === held) {
-      setError(undefined);
+    if (typed.given === SENT || underWay.current === text) {
       return;
     }
-    if (underWay.current === text) {
+    if (text === held) {
+      setError(undefined);
       return;
     }
     underWay.current = text;
@@ -71,6 +88,7 @@ export function InvoiceSentField({
     underWay.current = undefined;
     if ("data" in answer) {
       setError(undefined);
+      setTyped((now) => ({ ...now, given: SENT }));
       onSent();
       return;
     }
@@ -90,7 +108,7 @@ export function InvoiceSentField({
         type={isFigure ? FieldType.Decimal : FieldType.Text}
         isFigure={isFigure}
         value={typed.text}
-        onValueChange={(text) => setTyped({ given: typed.given, text })}
+        onValueChange={(text) => setTyped((now) => ({ ...now, text }))}
         onBlur={() => void change()}
         {...(after === undefined ? {} : { after })}
         {...(error === undefined ? {} : { error })}

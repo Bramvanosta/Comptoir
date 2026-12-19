@@ -323,9 +323,10 @@ type LineActions = {
 function LineCorrections({
   invoiceId,
   line,
+  read,
   canChange,
   onChanged,
-}: LineActions & { readonly canChange: boolean }): ReactElement {
+}: LineActions & { readonly read: object; readonly canChange: boolean }): ReactElement {
   const { t } = useTranslation();
   if (!canChange) {
     return (
@@ -343,6 +344,7 @@ function LineCorrections({
       <InvoiceSentField
         label={t("purchasing.invoice.quantity")}
         held={line.quantity}
+        read={read}
         isFigure
         send={(quantity) => correct({ quantity })}
         onSent={onChanged}
@@ -350,6 +352,7 @@ function LineCorrections({
       <InvoiceSentField
         label={t("purchasing.invoice.unitPrice")}
         held={line.unitPrice}
+        read={read}
         isFigure
         after="€"
         send={(unitPrice) => correct({ unitPrice })}
@@ -358,6 +361,7 @@ function LineCorrections({
       <InvoiceSentField
         label={t("purchasing.invoice.vatRate")}
         held={line.vatRate}
+        read={read}
         isFigure
         after="%"
         send={(vatRate) => correct({ vatRate })}
@@ -634,6 +638,7 @@ function LineInspector({
         <LineCorrections
           invoiceId={invoice.id}
           line={line}
+          read={invoice}
           canChange={canChange}
           onChanged={onChanged}
         />

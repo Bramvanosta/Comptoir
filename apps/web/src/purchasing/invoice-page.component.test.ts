@@ -2,7 +2,11 @@ import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import { Path } from "../routes/paths.ts";
 import { answerTheArticlesOfTheExample } from "../testing/articles-of-the-example.ts";
-import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failCommand,
+} from "../testing/command-answers.ts";
 import {
   answerTheInvoice,
   answerTheInvoiceScreen,
@@ -448,4 +452,36 @@ test("CPT-29.7: a value the core refuses is said on its field in the screen's wo
   await expect(date).toHaveAccessibleDescription(
     "Écris un jour passé ou aujourd'hui, comme 28/11/2026.",
   );
+});
+
+test("CPT-29.7: a value taken shows the core's writing once the invoice is read again, and Return then leaving the field sends it once", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "amount-written");
+  const changed = answerCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { amount: "126,1" }],
+    answer: null,
+  });
+  // The invoice read again after the change is held, so that the field is left before it comes.
+  const readAgain = answerCommandOnceReleased(page, {
+    command: "readInvoice",
+    arguments: [EX_2041],
+    answer: EX_2041_READ,
+  });
+  const amount = mainOf(page).getByRole("textbox", { name: "Montant HT" });
+  await amount.fill("126,1");
+  await amount.press("Enter");
+  await expect.poll(() => changed.length).toBe(1);
+  await expect.poll(() => readAgain.received.length).toBe(1);
+  await amount.press("Tab");
+  expect(changed).toHaveLength(1);
+
+  // The core holds the same amount: the field takes the core's writing of it all the same.
+  readAgain.release();
+  await readAgain.handedBack();
+  await expect(amount).toHaveValue("126,10 €");
+  await amount.focus();
+  await amount.press("Tab");
+  expect(changed).toHaveLength(1);
 });
