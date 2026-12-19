@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as Bindings from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
+import { useDataChanged } from "../data/data-changed.ts";
 import { PageStatus, ReadAgain } from "./article-page.ts";
 
 /**
@@ -38,13 +39,18 @@ export type PricesReadAgain =
  * as the core decides and writes them: one call, asked again by `retry` after a
  * failure and by `readAgain` after a change. One read is under way at a time: the first before
  * anything can change, `retry` only while no price is shown, and the reads after the changes one
- * after the other, as the changes are; the panel is drawn again for another offer.
+ * after the other, as the changes are; the panel is drawn again for another offer. Shown, they are
+ * read again once the database changed, an invoice recorded undone from its banner (CPT-29.8) or an
+ * assistant's write, a read asked later superseding it.
  */
 export function useOfferPrices(offerId: string): OfferPricesState {
   const [read, setRead] = useState<PricesRead>({ status: PageStatus.Loading });
   const [tries, setTries] = useState(0);
+  // The reads asked, so that a read the database changing asked shows only when no read followed.
+  const reads = useRef(0);
 
   async function readNow(): Promise<PricesReadAgain> {
+    reads.current += 1;
     const prices = await desktopApi.listPurchasePricesOfOffer(offerId).catch(() => undefined);
     if (prices === undefined) {
       setRead((current) =>
@@ -60,6 +66,22 @@ export function useOfferPrices(offerId: string): OfferPricesState {
   useEffect(() => {
     readNow();
   }, [offerId, tries]);
+
+  useDataChanged(() => {
+    if (read.status !== PageStatus.Shown) {
+      return;
+    }
+    reads.current += 1;
+    const asked = reads.current;
+    void desktopApi.listPurchasePricesOfOffer(offerId).then(
+      (prices) => {
+        if (asked === reads.current) {
+          setRead({ status: PageStatus.Shown, ...prices });
+        }
+      },
+      () => undefined,
+    );
+  });
 
   return {
     read,

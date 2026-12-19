@@ -631,6 +631,32 @@ fn recording_refused(refusal: Refusal<RecordInvoiceOutcome>, read: &InvoiceRead)
     }
 }
 
+/// The article of the offer a line of the invoice recorded is linked to, read once recorded: the
+/// article a line created, or the one that gained an offer.
+async fn article_of_the_recorded_line<U, E>(
+    unit: &U,
+    recorded: &purchasing::Invoice,
+    line_id: InvoiceLineId,
+) -> Result<Option<String>, ErrorDto>
+where
+    U: OfferReading<Error = E>,
+    E: Display,
+{
+    let offer_id = recorded
+        .lines()
+        .iter()
+        .find(|one| one.id() == line_id)
+        .and_then(|one| one.link().offer_id());
+    let Some(offer_id) = offer_id else {
+        return Ok(None);
+    };
+    let offer = unit
+        .find_offer(offer_id)
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(offer.map(|offer| offer.article_id().to_string()))
+}
+
 /// The first article, in the order of the lines, whose price the recording wrote: of the offer a
 /// line is linked to or the article that gains one, as read before the recording, or of the offer
 /// the article created got, read once recorded.
@@ -650,28 +676,37 @@ where
         LineMatched::Offer { article, .. } | LineMatched::ArticleToGainAnOffer { article, .. } => {
             Ok(Some(article.id().to_string()))
         }
-        _ => {
-            let offer_id = recorded
-                .lines()
-                .iter()
-                .find(|one| one.id() == line.line_id)
-                .and_then(|one| one.link().offer_id());
-            let Some(offer_id) = offer_id else {
-                return Ok(None);
-            };
-            let offer = unit
-                .find_offer(offer_id)
-                .await
-                .map_err(ErrorDto::database)?;
-            Ok(offer.map(|offer| offer.article_id().to_string()))
+        _ => article_of_the_recorded_line(unit, recorded, line.line_id).await,
+    }
+}
+
+/// The articles the recording created, in the order of the lines, read once recorded: Articles
+/// says each "nouveau" (CPT-29.8).
+async fn articles_created<U, E>(
+    unit: &U,
+    read: &InvoiceRead,
+    recorded: &purchasing::Invoice,
+) -> Result<Vec<String>, ErrorDto>
+where
+    U: OfferReading<Error = E>,
+    E: Display,
+{
+    let mut created = Vec::new();
+    for line in &read.lines {
+        if matches!(line.matched, LineMatched::ToCreate { .. })
+            && let Some(article) =
+                article_of_the_recorded_line(unit, recorded, line.line_id).await?
+        {
+            created.push(article);
         }
     }
+    Ok(created)
 }
 
 /// Records an invoice reviewed, in one write whose entries carry the source `invoice`, the
 /// invoice its lead (CPT-29.4): its write, which `undo_write` undoes, the banner's sentence, by
 /// the prices it wrote as the review counted them (`2 prix enregistrés depuis la facture
-/// EX-2041`), and the first article whose price it wrote. Refused, nothing written, as the core
+/// EX-2041`), the first article whose price it wrote and the articles it created. Refused, nothing written, as the core
 /// refuses, in the typed error: `unknown_invoice`, `invoice_to_read`, `invoice_recorded`,
 /// `supplier_missing` and `invalid_date` on their field, `invoice_already_recorded` with that
 /// invoice and its day, `lines_to_link`, `line_price_missing`, `vat_rate_missing`,
@@ -731,6 +766,7 @@ where
         write: write.to_string(),
         said: recording_said(prices, recorded.number()),
         article_id: first_article_priced(ports.unit, &read, &recorded).await?,
+        created_article_ids: articles_created(ports.unit, &read, &recorded).await?,
     })
 }
 

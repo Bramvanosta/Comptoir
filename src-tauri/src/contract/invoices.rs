@@ -335,13 +335,15 @@ pub struct ShownCheaperOffer {
 /// An invoice recorded (`M5-prix-enregistres`): the write of its recording, which `undo_write`
 /// undoes and the banner's "Annuler" asks; the banner's sentence (`2 prix enregistrés depuis la
 /// facture EX-2041`); and the first article, in the order of the lines, whose price it wrote,
-/// which Articles opens on, `null` when it wrote none.
+/// which Articles opens on, `null` when it wrote none; and the articles it created, in the order
+/// of the lines, which Articles says "nouveau" (CPT-29.8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownInvoiceRecording {
     pub write: String,
     pub said: String,
     pub article_id: Option<String>,
+    pub created_article_ids: Vec<String>,
 }
 
 /// The lines a refusal of the recording is about, in the order of the invoice: each is said on

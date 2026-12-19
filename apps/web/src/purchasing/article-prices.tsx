@@ -8,6 +8,7 @@ import { type Offer, PageStatus } from "./article-page.ts";
 import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type OfferPrices, type PurchasePrice, useOfferPrices } from "./offer-prices.ts";
 import { PriceAdditionForm } from "./price-addition-form.tsx";
+import { PriceSource } from "./price-source.tsx";
 import { usePriceChanges } from "./price-changes.ts";
 import {
   FIRST_PERIOD,
@@ -428,7 +429,8 @@ export type ArticlePricesProps = {
  * rc.5 entry 32): its unit price and the pack it comes from, how it moved since the price before,
  * from three prices the chart of their history in the unit of the figure, from four the last of
  * them, each price opening to be corrected or removed, and the form that saves a dated price;
- * read from their route, one call, again after a change.
+ * then, for a current price an invoice recorded wrote, where it came from (CPT-29.8); read from
+ * their route, one call, again after a change and once the database changed.
  */
 export function ArticlePrices({
   offer,
@@ -452,35 +454,40 @@ export function ArticlePrices({
       ? current.value
       : undefined;
   return (
-    <section className="article-inspector-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
-        {t("purchasing.article.prices.title")}
-      </h2>
-      {read.status === PageStatus.Failed ? (
-        <ListingFailure message={t("purchasing.article.prices.loadFailed")} onRetry={retry} />
-      ) : null}
-      {read.status === PageStatus.Shown ? (
-        <>
-          <PricesShown
-            offer={offer}
-            ofAVariant={ofAVariant}
-            read={read}
-            changes={changes}
-            oldAfter={oldAfter}
-          />
-          <PriceAdditionForm
-            offerId={offer.id}
-            today={read.todayShown}
-            send={add}
-            {...(unchanged === undefined ? {} : { unchanged })}
-          />
-        </>
-      ) : null}
-      {notice === undefined ? null : (
-        <p className="article-page-refusal" role="alert">
-          {notice}
-        </p>
+    <>
+      <section className="article-inspector-section" aria-labelledby={headingId}>
+        <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
+          {t("purchasing.article.prices.title")}
+        </h2>
+        {read.status === PageStatus.Failed ? (
+          <ListingFailure message={t("purchasing.article.prices.loadFailed")} onRetry={retry} />
+        ) : null}
+        {read.status === PageStatus.Shown ? (
+          <>
+            <PricesShown
+              offer={offer}
+              ofAVariant={ofAVariant}
+              read={read}
+              changes={changes}
+              oldAfter={oldAfter}
+            />
+            <PriceAdditionForm
+              offerId={offer.id}
+              today={read.todayShown}
+              send={add}
+              {...(unchanged === undefined ? {} : { unchanged })}
+            />
+          </>
+        ) : null}
+        {notice === undefined ? null : (
+          <p className="article-page-refusal" role="alert">
+            {notice}
+          </p>
+        )}
+      </section>
+      {current === undefined || current.source === null ? null : (
+        <PriceSource source={current.source} />
       )}
-    </section>
+    </>
   );
 }

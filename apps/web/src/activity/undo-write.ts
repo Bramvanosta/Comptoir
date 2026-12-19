@@ -2,10 +2,14 @@ import type { TFunction } from "i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 
-/** What an undo is, which says how its refusal begins: an undo, or the undo of an undo. */
+/**
+ * What an undo is, which says how its refusal begins: an undo, the undo of an undo, or the undo of
+ * an invoice recorded from its banner on Articles (CPT-29.8).
+ */
 export const UndoSaid = {
   NotUndone: "activity.change.notUndone",
   NotRestored: "activity.change.notRestored",
+  RecordingNotUndone: "purchasing.recorded.notUndone",
 } as const;
 export type UndoSaid = (typeof UndoSaid)[keyof typeof UndoSaid];
 

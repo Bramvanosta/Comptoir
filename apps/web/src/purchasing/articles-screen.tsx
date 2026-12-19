@@ -16,7 +16,7 @@ import {
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { generatePath, useNavigate, useParams } from "react-router";
+import { generatePath, useLocation, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -28,6 +28,7 @@ import { ALL_TYPES, type ArticleFilter, isFiltering, NO_FILTER } from "./article
 import { ArticleInspector } from "./article-inspector.tsx";
 import { ARTICLE_TYPES } from "./article-types.ts";
 import { ArticlesTable } from "./articles-table.tsx";
+import { createdIn } from "./invoice-recorded.ts";
 import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type ListedArticles, useListedArticles } from "./listed-articles.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
@@ -213,6 +214,10 @@ function ListedArticlesShown({
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // An invoice just recorded, which Articles was opened with: the articles it created, which keep
+  // the state of the history from one article selected to the next.
+  const { state } = useLocation();
+  const created = createdIn(state);
   const [isCreating, setIsCreating] = useState(false);
   useCreationAsked(Created.Article, () => setIsCreating(true));
   const { isHidden } = usePendingRemovals();
@@ -256,9 +261,13 @@ function ListedArticlesShown({
             <ArticlesTable
               articles={articles}
               selected={selected}
+              created={created}
               oldAfter={oldAfter}
               onSelect={(id) =>
-                void navigate(generatePath(Path.Article, { id }), { replace: true })
+                void navigate(generatePath(Path.Article, { id }), {
+                  replace: true,
+                  ...(created.size === 0 ? {} : { state }),
+                })
               }
             />
           )}
@@ -321,8 +330,9 @@ function ArticlesList({ onRetry }: { readonly onRetry: () => void }): ReactEleme
  * Articles (CPT-06.5, CPT-25.20), one screen of the table and the inspector: the articles, those
  * without a price first with the reason, each with its icon, its preferred offer and its unit
  * price, which the pop-up of the type and the search keep; the inspector of the article the
- * address names, or of the first; and the creation of an article, which selects its row. The same
- * screen at the address of Articles and at that of an article.
+ * address names, or of the first; and the creation of an article, which selects its row. Once an
+ * invoice is recorded (CPT-29.8), the articles it created say "nouveau", over the banner the invoice
+ * left. The same screen at the address of Articles and at that of an article.
  */
 export function ArticlesScreen(): ReactElement {
   // Each try mounts the list again, which asks the core again.

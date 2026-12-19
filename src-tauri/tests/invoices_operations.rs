@@ -1165,6 +1165,18 @@ async fn cpt_29_17_a_line_that_changes_no_price_says_none_and_an_unknown_line_is
     );
 }
 
+/// The identifier of the article of that name in the list of Articles as JSON.
+fn articles_named(articles: &serde_json::Value, name: &str) -> String {
+    articles["articles"]
+        .as_array()
+        .expect("the articles")
+        .iter()
+        .find(|article| article["name"] == name)
+        .and_then(|article| article["id"].as_str())
+        .unwrap_or_else(|| panic!("the article {name}: {articles}"))
+        .to_string()
+}
+
 /// The price of a day among the prices of an offer as JSON, by its day written.
 fn price_of_the_day<'a>(prices: &'a serde_json::Value, day: &str) -> &'a serde_json::Value {
     prices["prices"]
@@ -1198,6 +1210,8 @@ async fn cpt_29_17_ac2_the_recording_says_its_prices_and_each_price_its_invoice(
                 .as_str()
         )
     );
+    let mascarpone = articles_named(&loaded.articles().await, "Mascarpone 40 %");
+    assert_eq!(recorded.created_article_ids, vec![mascarpone]);
     let journal = loaded.journal();
     let journal = journal.ports().await.expect("the journal");
     let query = JournalQuery {

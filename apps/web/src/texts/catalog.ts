@@ -898,6 +898,10 @@ export const catalog = {
       invoices: "Factures",
       report: "Rapport",
     },
+    // An invoice just recorded, its banner on Articles (CPT-29.8): its undo refused.
+    recorded: {
+      notUndone: "L'enregistrement de la facture n'a pas été annulé. {{why}}",
+    },
     // Factures (CPT-29.6): every word of an invoice and of its state is the core's, but for the
     // titles of the screen and its columns, what reads files and the veil of files dragged over it.
     invoices: {
@@ -1150,11 +1154,12 @@ export const catalog = {
         preferredOffer: "Offre retenue",
         price: "Prix",
       },
-      // The day a unit price holds since, under it in the table: `depuis le 12 nov.`.
-      since: "depuis le {{day}}",
       // A unit price grown old, under it in the table: `ancien, du 28 juil.`.
       sinceOld: "ancien, du {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
+      // An article the invoice just recorded created, after its type (CPT-29.8):
+      // `Ingrédient, nouveau`.
+      kindAndNew: "{{kind}}, nouveau",
       offer: "{{supplier}}, {{pack}}",
       // The pack of the preferred offer of an article with variants, after the name of its
       // variant: `64 %, sachet de 1 kg`.
@@ -1455,6 +1460,14 @@ export const catalog = {
         // The recipes that ask for the variant, as the core writes them.
         inUse:
           "Cette variante ne peut pas être supprimée tant qu'une recette la demande\u202f: {{uses}}.",
+      },
+      // Where the current price of the preferred offer came from (CPT-29.8): the invoice whose
+      // recording wrote it, and who recorded it and when, `Ce poste, aujourd'hui à 14:12`, as
+      // the core writes them.
+      source: {
+        title: "D'où vient ce prix",
+        recordedBy: "Enregistré par",
+        byAndWhen: "{{by}}, {{when}}",
       },
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {

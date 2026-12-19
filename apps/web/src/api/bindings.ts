@@ -3736,12 +3736,14 @@ export type ShownInvoiceRead = {
  *  An invoice recorded (`M5-prix-enregistres`): the write of its recording, which `undo_write`
  *  undoes and the banner's "Annuler" asks; the banner's sentence (`2 prix enregistrés depuis la
  *  facture EX-2041`); and the first article, in the order of the lines, whose price it wrote,
- *  which Articles opens on, `null` when it wrote none.
+ *  which Articles opens on, `null` when it wrote none; and the articles it created, in the order
+ *  of the lines, which Articles says "nouveau" (CPT-29.8).
  */
 export type ShownInvoiceRecording = {
 	write: string,
 	said: string,
 	articleId: string | null,
+	createdArticleIds: string[],
 };
 
 /**
