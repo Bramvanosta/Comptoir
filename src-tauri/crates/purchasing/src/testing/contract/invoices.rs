@@ -315,15 +315,15 @@ pub async fn keeps_an_invoice_outside_the_change_journal<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
     let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let reading = ReadingByAi {
+        id: example_id(0x501),
+        cost: 0,
+    };
+    harness.keep_reading_by_ai(&reading).await;
 
     add(&harness, &invoice, &file).await;
     outside_the_journal(&harness, async |stores: &mut H::Stores| {
-        stores
-            .replace_invoice(&invoice.with_reading(ReadingByAi {
-                id: example_id(0x501),
-                cost: 0,
-            }))
-            .await
+        stores.replace_invoice(&invoice.with_reading(reading)).await
     })
     .await;
 
@@ -701,6 +701,67 @@ pub async fn reads_the_invoices_recorded_between_two_days_with_their_lines<H: In
     assert_eq!(found[1].lines().len(), 3, "each with its lines");
 }
 
+/// After the review of PR #182: a line read without a label keeps an empty one, which the store
+/// keeps and gives back as it was, a line the person links or leaves.
+pub async fn keeps_a_line_without_a_label<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    add(&harness, &invoice, &file).await;
+    let read = an_invoice()
+        .with_id(invoice.id())
+        .with_line(
+            an_invoice_line()
+                .with_id(example_id(0xb01).into())
+                .labelled("")
+                .build(),
+        )
+        .build();
+
+    let replaced = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.replace_invoice(&read).await
+    })
+    .await;
+
+    assert!(replaced, "it says it replaced the invoice");
+    let found = find(&harness, invoice.id()).await.expect("the invoice");
+    assert_eq!(found.lines()[0].label(), "");
+    assert_eq!(found, read);
+}
+
+/// After the review of PR #182: a rate of VAT just under a hundred percent, which the domain
+/// accepts, is kept and given back exactly, however close to a hundred.
+pub async fn keeps_a_rate_of_vat_just_under_a_hundred_exactly<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    add(&harness, &invoice, &file).await;
+    // 99,999999999999999999 %: a float of 64 bits reads it as 100.
+    let just_under = Ratio::of(
+        99_999_999_999_999_999_999_u128,
+        1_000_000_000_000_000_000_u128,
+    );
+    let read = an_invoice()
+        .with_id(invoice.id())
+        .with_line(
+            an_invoice_line()
+                .with_id(example_id(0xb01).into())
+                .at_the_rate(Some(just_under.clone()))
+                .build(),
+        )
+        .build();
+
+    let replaced = outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.replace_invoice(&read).await
+    })
+    .await;
+
+    assert!(replaced, "it says it replaced the invoice");
+    let found = find(&harness, invoice.id()).await.expect("the invoice");
+    assert_eq!(found.lines()[0].vat_rate(), Some(&just_under));
+    assert_eq!(found, read);
+}
+
 /// The tests of the contract of the invoices for a harness, in one of the two forms of
 /// `__purchasing_contract_tests`.
 #[macro_export]
@@ -720,6 +781,8 @@ macro_rules! invoices_contract {
             finds_the_recorded_invoice_of_a_supplier_by_its_number,
             keeps_a_label_confirmed_in_the_place_of_its_identifier_and_removes_it,
             reads_the_invoices_recorded_between_two_days_with_their_lines,
+            keeps_a_line_without_a_label,
+            keeps_a_rate_of_vat_just_under_a_hundred_exactly,
         );
     };
 }

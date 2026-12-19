@@ -2782,9 +2782,17 @@ async fn cpt_16_19_ac1_the_journal_searched_over_the_loopback_answers_as_its_ope
         .iter()
         .map(|change| change.object.kind.as_str())
         .collect();
+    // The invoices of the example data name the butter on their lines (CPT-29.12).
     assert_eq!(
         kinds,
-        ["article", "offer", "purchase-price", "recipe-component"].into()
+        [
+            "article",
+            "invoice",
+            "offer",
+            "purchase-price",
+            "recipe-component"
+        ]
+        .into()
     );
 }
 

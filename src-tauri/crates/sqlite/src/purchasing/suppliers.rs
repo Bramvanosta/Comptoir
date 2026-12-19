@@ -34,6 +34,19 @@ async fn find_by_id<'c>(
     row.map(supplier_of).transpose()
 }
 
+/// The supplier whose name is this one, whatever the case of its letters.
+pub(super) async fn find_by_name<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+    name: &Name,
+) -> Result<Option<Supplier>, sqlx::Error> {
+    let row: Option<SupplierRow> =
+        sqlx::query_as("SELECT id, name, note FROM supplier WHERE folded_name = ?")
+            .bind(name.folded())
+            .fetch_optional(executor)
+            .await?;
+    row.map(supplier_of).transpose()
+}
+
 impl SupplierReading for SqliteWriteUnit {
     type Error = sqlx::Error;
 
@@ -42,12 +55,7 @@ impl SupplierReading for SqliteWriteUnit {
     }
 
     async fn find_supplier_by_name(&self, name: &Name) -> Result<Option<Supplier>, sqlx::Error> {
-        let row: Option<SupplierRow> =
-            sqlx::query_as("SELECT id, name, note FROM supplier WHERE folded_name = ?")
-                .bind(name.folded())
-                .fetch_optional(self.pool())
-                .await?;
-        row.map(supplier_of).transpose()
+        find_by_name(self.pool(), name).await
     }
 
     async fn list_suppliers(&self) -> Result<Vec<Supplier>, sqlx::Error> {

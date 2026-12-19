@@ -12,7 +12,7 @@ use comptoir_purchasing::{
 };
 use sqlx::{Executor, Sqlite};
 
-use super::purchase_prices::price_of;
+use super::purchase_prices::{PriceRow, price_of};
 use super::variants;
 use super::{corrupted, id_of};
 use crate::{SqliteStores, SqliteWriteUnit};
@@ -48,7 +48,8 @@ macro_rules! select_offers_with_their_current_price {
             "o.pack_size_denominator, o.pack_size_unit, o.pack_name, o.is_preferred, ",
             "json_array(o.brand, o.product_range, o.label, o.link, o.note, o.variant_id, ",
             "o.is_preferred_in_variant), s.name, ",
-            "p.id, p.offer_id, p.date, p.amount_numerator, p.amount_denominator",
+            "CASE WHEN p.id IS NULL THEN NULL ELSE json_array(p.id, p.offer_id, p.date, ",
+            "p.amount_numerator, p.amount_denominator, p.invoice_id) END",
             $more,
             " FROM offer AS o LEFT JOIN supplier AS s ON s.id = o.supplier_id ",
             "LEFT JOIN purchase_price AS p ON p.id = (SELECT latest.id FROM purchase_price AS latest ",
@@ -73,8 +74,8 @@ type OfferRow = (
     String,
 );
 
-/// An offer, the name of its supplier, and the columns of its current price, null together when
-/// it has none.
+/// An offer, the name of its supplier, and its current price as a JSON array of the columns of a
+/// price, null when it has none.
 type OfferOfArticleRow = (
     String,
     String,
@@ -85,10 +86,6 @@ type OfferOfArticleRow = (
     Option<String>,
     i64,
     String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
     Option<String>,
     Option<String>,
 );
@@ -104,10 +101,6 @@ type PreferredOfferRow = (
     Option<String>,
     i64,
     String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
     Option<String>,
     Option<String>,
     i64,
@@ -239,26 +232,23 @@ fn name_with(
         .map_err(|refusal| corrupted("offer", &id, &refusal.message))
 }
 
-/// The current price its five columns hold, none when they are null together.
+/// The current price its JSON array holds, the columns of a price in their order, none when it
+/// is null.
 fn current_price_of(
     offer: &Offer,
-    columns: [Option<String>; 5],
+    array: Option<String>,
 ) -> Result<Option<PurchasePrice>, sqlx::Error> {
-    match columns {
-        [None, None, None, None, None] => Ok(None),
-        [
-            Some(id),
-            Some(offer_id),
-            Some(date),
-            Some(numerator),
-            Some(denominator),
-        ] => price_of((id, offer_id, date, numerator, denominator)).map(Some),
-        _ => Err(corrupted(
+    let Some(array) = array else {
+        return Ok(None);
+    };
+    let columns: PriceRow = serde_json::from_str(&array).map_err(|_| {
+        corrupted(
             "offer",
             &offer.id().to_string(),
             "its current price is half read",
-        )),
-    }
+        )
+    })?;
+    price_of(columns).map(Some)
 }
 
 fn offer_of_article(row: OfferOfArticleRow) -> Result<OfferOfArticle, sqlx::Error> {
@@ -266,7 +256,7 @@ fn offer_of_article(row: OfferOfArticleRow) -> Result<OfferOfArticle, sqlx::Erro
         row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8,
     ))?;
     let supplier_name = name_with(&offer, row.9, "supplier", named::OF_A_SUPPLIER)?;
-    let current_price = current_price_of(&offer, [row.10, row.11, row.12, row.13, row.14])?;
+    let current_price = current_price_of(&offer, row.10)?;
     Ok(OfferOfArticle {
         offer,
         supplier_name,
@@ -275,10 +265,9 @@ fn offer_of_article(row: OfferOfArticleRow) -> Result<OfferOfArticle, sqlx::Erro
 }
 
 fn preferred_offer_of(row: PreferredOfferRow) -> Result<PreferredOfferOfArticle, sqlx::Error> {
-    let count = row.15;
+    let count = row.11;
     let preferred = offer_of_article((
-        row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11,
-        row.12, row.13, row.14,
+        row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10,
     ))?;
     let offer_count = usize::try_from(count).map_err(|_| {
         let id = preferred.offer.id().to_string();
