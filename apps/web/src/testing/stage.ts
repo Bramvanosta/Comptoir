@@ -10,8 +10,8 @@ import {
   waitForFonts,
 } from "@comptoir/browser-testing";
 import { expect, type Page } from "@playwright/test";
-import { Path } from "../routes/paths.ts";
 import type { Sidebar } from "../api/bindings.ts";
+import { Path } from "../routes/paths.ts";
 import {
   answerCommand,
   answerEveryCall,
@@ -62,6 +62,8 @@ export const Screen = {
   SupplierReport: { name: "supplier-report", path: Path.SupplierReport },
   // Factures, the invoices and their reading (CPT-29.6).
   Invoices: { name: "invoices", path: Path.Invoices },
+  // The screen of one invoice (CPT-29.7): a test opens it at the path of its invoice.
+  Invoice: { name: "invoice", path: Path.Invoice },
   // The page of an article: a test opens it at the path of its article.
   ArticleOffers: { name: "article-offers", path: Path.Article },
   // The prices of the preferred offer, on the page of its article (CPT-06.8).
