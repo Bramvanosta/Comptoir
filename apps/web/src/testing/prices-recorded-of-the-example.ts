@@ -16,9 +16,11 @@ import { PLAQUE, PRICES_OF_THE_PLAQUE } from "./offer-comparison-of-the-example.
 // Examples: Articles on the fictional example data set once EX-2041 is recorded with its mascarpone
 // created (CPT-29.8), as the core answers it on the set's today, 30 November 2026: the list, the
 // butter's offers, the prices of its plaque and what their last change did; then a price typed by
-// hand on the plaque, and Factures once the recording is undone. Dumped once from the core on
-// SQLite by a test not committed, the identifiers the core makes replaced by fictional ones; a
-// space that never breaks before "€" and "%".
+// hand on the plaque, and Factures once the recording is undone. Dumped from the core on SQLite by
+// `cpt_29_8_articles_before_and_once_ex_2041_is_recorded` (src-tauri/tests/invoices_operations.rs)
+// into the file `COMPTOIR_DUMP_THE_PRICES_RECORDED` names, which checks what these answers stand
+// on, the identifiers the core makes replaced by fictional ones; a space that never breaks before
+// "€" and "%".
 
 /** The articles once EX-2041 is recorded: the butter at 9,60 € from its invoice, the mascarpone. */
 export const ARTICLES_ONCE_RECORDED: ShownArticles = {
