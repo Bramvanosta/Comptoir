@@ -207,6 +207,20 @@ async fn indexes_and_triggers_of_the_journal(
     .expect("the indexes and triggers of the journal")
 }
 
+/// The columns of the journal as SQLite describes them: their place, name, type, whether they
+/// may be null, their default, their place in the primary key and whether they are hidden.
+async fn columns_of_the_journal(
+    pool: &sqlx::SqlitePool,
+) -> Vec<(i64, String, String, i64, Option<String>, i64, i64)> {
+    sqlx::query_as(
+        "SELECT cid, name, type, \"notnull\", dflt_value, pk, hidden \
+         FROM pragma_table_xinfo('change_entry') ORDER BY cid",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("the columns of the journal")
+}
+
 /// The number the next entry of the journal follows.
 async fn sequence_of_the_journal(pool: &sqlx::SqlitePool) -> i64 {
     sqlx::query_scalar("SELECT seq FROM sqlite_sequence WHERE name = 'change_entry'")
@@ -295,7 +309,8 @@ async fn entry_with_source(
 
 /// AC4 of CPT-29.12: migration 0035 makes the journal again to take the source `invoice`. On a
 /// database at migration 0033 holding entries of every shape, every entry is as it was, numbered
-/// as it was, the next one numbered after the last given; the indexes and the triggers are those
+/// as it was, the next one numbered after the last number given, above the last entry; its
+/// columns are as they were, still numbered by AUTOINCREMENT in a STRICT table; the indexes and the triggers are those
 /// of migrations 0001, 0009, 0030, 0031 and 0033, the checks those of 0001, 0012 and 0030 with
 /// `invoice` among the sources; the journal still refuses a change, a removal and a replacement,
 /// and a source outside `photo` and `invoice`.
@@ -316,7 +331,13 @@ async fn ac4_the_journal_made_again_for_the_source_invoice_keeps_every_entry_and
         .execute(before.pool())
         .await
         .expect("the entries");
+    // Entries numbered up to 12 were set aside by rollbacks: the next one is numbered 13.
+    sqlx::query("UPDATE sqlite_sequence SET seq = 12 WHERE name = 'change_entry'")
+        .execute(before.pool())
+        .await
+        .expect("the sequence above the last entry");
     let entries = entry_rows(before.pool()).await;
+    let columns = columns_of_the_journal(before.pool()).await;
     let objects = indexes_and_triggers_of_the_journal(before.pool()).await;
     let sequence = sequence_of_the_journal(before.pool()).await;
     let mut checks = checks_of_the_journal(before.pool()).await;
@@ -329,7 +350,19 @@ async fn ac4_the_journal_made_again_for_the_source_invoice_keeps_every_entry_and
 
     assert_eq!(entry_rows(pool).await, entries);
     assert_eq!(indexes_and_triggers_of_the_journal(pool).await, objects);
-    assert_eq!((sequence, sequence_of_the_journal(pool).await), (9, 9));
+    assert_eq!((sequence, sequence_of_the_journal(pool).await), (12, 12));
+    assert_eq!(columns_of_the_journal(pool).await, columns);
+    let sql: String = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'change_entry'",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("the statement of the journal");
+    assert!(
+        sql.contains("recording_number INTEGER PRIMARY KEY AUTOINCREMENT"),
+        "{sql}"
+    );
+    assert!(sql.trim_end().ends_with(") STRICT"), "{sql}");
     checks.insert(
         "change_entry_source_known".to_string(),
         "(source IS NULL OR source IN ('photo', 'invoice'))".to_string(),
@@ -366,6 +399,6 @@ async fn ac4_the_journal_made_again_for_the_source_invoice_keeps_every_entry_and
         .expect("the source invoice");
     let rows = entry_rows(pool).await;
     assert_eq!(rows[..4], entries[..]);
-    assert_eq!(rows.get(4).map(|row| row.0), Some(10));
+    assert_eq!(rows.get(4).map(|row| row.0), Some(13));
     after.close().await;
 }
