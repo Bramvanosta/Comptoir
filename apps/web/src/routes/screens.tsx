@@ -4,6 +4,7 @@ import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
+import { InvoiceScreen } from "../purchasing/invoice-screen.tsx";
 import { InvoicesScreen } from "../purchasing/invoices-screen.tsx";
 import { OfferComparisonScreen } from "../purchasing/offer-comparison-screen.tsx";
 import { SupplierReportOfASupplierScreen } from "../purchasing/supplier-report-of-a-supplier-screen.tsx";
@@ -58,6 +59,8 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Supplier, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
   // Factures, its content alone; the screen of one invoice is CPT-29.7's.
   { path: Path.Invoices, area: Area.Purchasing, element: <InvoicesScreen /> },
+  // One invoice, its content and the inspector of its file or of the line selected (CPT-29.7).
+  { path: Path.Invoice, area: Area.Purchasing, isSplit: true, element: <InvoiceScreen /> },
   // The supplier report and the page of one of its suppliers, each its content alone.
   { path: Path.SupplierReport, area: Area.Purchasing, element: <SupplierReportScreen /> },
   {
