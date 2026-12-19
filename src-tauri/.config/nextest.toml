@@ -1,0 +1,8 @@
+# The configuration of cargo-nextest, which scripts/rust-tests.sh runs the tests of the workspace
+# under when it is installed. Only what fails is printed: no line for a test that passes or is
+# skipped, and the output of a failing test once, at the end of the run.
+[profile.default]
+status-level = "fail"
+final-status-level = "fail"
+failure-output = "final"
+success-output = "never"

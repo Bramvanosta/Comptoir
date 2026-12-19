@@ -43,6 +43,9 @@ kept=$(sed "s/${escape}\[[0-9;]*m//g" "$log" | awk -v root="$PWD/" '
   listing && /^    [^ ]/ { next }
   /^note: run with `RUST_BACKTRACE=1`/ { next }
   /^error: test failed, to rerun pass / { next }
+  /^ *(Starting [0-9]+ tests? across |Summary \[|Cancelling due to )/ { next }
+  /^error: test run failed$/ { next }
+  /^ *(-|─)+$/ { next }
   /panicked at [^\/]/ && !/panicked at src-tauri\// { sub(/panicked at /, "panicked at src-tauri/") }
   /^ *--> / { rust = 1; if ($0 !~ /--> src-tauri\//) sub(/--> /, "--> src-tauri/"); print; next }
   /^(help|note):/ { rust = 1; print; next }
