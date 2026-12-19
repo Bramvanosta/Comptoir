@@ -984,7 +984,14 @@ the developer's machine without the comparison, for a fast loop. A change of the
 or of the version of Playwright is followed by `pnpm component:update`. The job
 `component` of CI runs `pnpm check:component` on every pull request and every push to
 `main`, keeps the images of each difference and Playwright's report 14 days as the artifact
-`component` when it fails, and removes its container in a step that always runs.
+`component-<part>` when it fails, and removes its container in a step that always runs. Since
+2026-12-19 it runs as four parallel jobs, `component-part` (decisions.md, "The component tests
+in parallel jobs"): the tests of the components whole, and those of the screens in three shards
+of Playwright's `--shard`, chosen by `COMPTOIR_COMPONENT_PART` and `COMPTOIR_COMPONENT_SHARD`;
+the job `component`, the required check, passes when every part passed and gathers the
+screenshots of the shards into `component-screenshots`. Each part prints how long each phase
+took and its slowest tests (`node_modules/.comptoir/component-timings.txt`, written by
+`@comptoir/browser-testing/durations-reporter`), which a check that passes prints nowhere else.
 
 The paths of the application are French words declared once (`apps/web/src/routes/paths.ts`),
 routed by `react-router` (`useRoutes` in `apps/web/src/app.tsx`); a path the application does not

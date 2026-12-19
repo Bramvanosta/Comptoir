@@ -128,9 +128,10 @@ jobs:
   component-part:
     name: component (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    # Measured as one job, before the split (2026-12-19): 14 to 20 minutes, of which the pull of
-    # the image 14 to 34 s, the install 6 s, the builds 1 s, the tests of the components 3 min and
-    # those of the screens 10 min.
+    # Measured on these runners (2026-12-19): 4 to 5 minutes a part, the pull of the image 14 to
+    # 34 s, the install 5 to 7 s, a build 1 s, the tests of the components 3 min, a shard of the
+    # screens 3 to 4 min; the job `component` 10 s more. As one job, before the split: 14 to 20
+    # minutes, the tests of the screens 10 min of it.
     timeout-minutes: 20
     strategy:
       # Every part runs to the end: one run says everything that fails.
