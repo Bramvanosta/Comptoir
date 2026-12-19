@@ -641,3 +641,29 @@ fn cpt_29_17_ac5_the_bindings_carry_an_invoice_recorded_and_its_refusals() {
         );
     }
 }
+
+#[test]
+fn cpt_29_15_ac5_the_bindings_carry_the_spending_its_words_and_its_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readSpending: (month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpending | null, ErrorDto>(__TAURI_INVOKE(\"read_spending\", { month, period }, options))",
+        "readSpendingOfSupplier: (supplierId: string, month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpendingOfSupplier | null, ErrorDto>(__TAURI_INVOKE(\"read_spending_of_supplier\", { supplierId, month, period }, options))",
+        "{ kind: \"unknown_supplier\"; message: string }",
+        "export type SpendingPeriodGiven = \"month\" | \"three_months\" | \"twelve_months\";",
+        "export type SpendingPeriodChoice = {\n\tperiod: SpendingPeriodGiven,\n\tshown: string,\n\tisChosen: boolean,\n};",
+        "export type SpendingMonthChoice = {\n\tmonth: string,\n\tshown: string,\n\tisChosen: boolean,\n};",
+        "export type ShownSupplierSpending = {\n\tsupplierId: string,\n\tname: string,\n\tinvoicesShown: string,\n\thasNoInvoice: boolean,\n\tshareDrawn: string | null,\n\tshareShown: string | null,\n\tamountShown: string | null,\n};",
+        "export type ShownSpending = {\n\tmonth: string,\n\tperiod: SpendingPeriodGiven,\n\tperiods: SpendingPeriodChoice[],\n\tmonths: SpendingMonthChoice[],\n\tsubtitle: string,\n\ttitle: string,\n\tmeta: string,\n\tsuppliers: ShownSupplierSpending[],\n\ttotalHeading: string,\n\ttotalShown: string,\n};",
+        "export type ShownSpendingLine = {\n\tlabel: string,\n\tdetail: string | null,\n\tamountShown: string,\n};",
+        "\tfigureTitle: string,\n\tamountShown: string,\n\tunitShown: string | null,\n\tsentence: string,\n\tmonthsTitle: string,\n\tmonths: ShownSpendingLine[],\n\tmonthsTotal: ShownSpendingLine,\n\tboughtMostTitle: string,\n\tboughtMostMeta: string,\n\tboughtMost: ShownSpendingLine[],\n\tnothingBoughtShown: string | null,\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

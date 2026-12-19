@@ -474,6 +474,10 @@ export const commands = {
 	readInvoiceLineChange: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<ShownInvoiceLineChange | null, ErrorDto>(__TAURI_INVOKE("read_invoice_line_change", { invoiceId, lineId }, options)),
 	/**  An invoice reviewed recorded by the person at the station: `record_invoice_inner`. */
 	recordInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRecording, ErrorDto>(__TAURI_INVOKE("record_invoice", { invoiceId }, options)),
+	/**  The spending of a period: `read_spending_inner`. */
+	readSpending: (month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpending | null, ErrorDto>(__TAURI_INVOKE("read_spending", { month, period }, options)),
+	/**  The spending of one supplier: `read_spending_of_supplier_inner`. */
+	readSpendingOfSupplier: (supplierId: string, month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpendingOfSupplier | null, ErrorDto>(__TAURI_INVOKE("read_spending_of_supplier", { supplierId, month, period }, options)),
 };
 
 /* Types */
@@ -4319,6 +4323,64 @@ export type ShownSale = {
 };
 
 /**
+ *  The spending of a period as Fournisseurs shows it: the month it ends with and its length, the
+ *  periods and the months to choose from, the subtitle of the toolbar (`6 fournisseurs, 561,30 €
+ *  d'achats en novembre`), the title of the section (`Achats de novembre`) and its meta (`hors
+ *  taxes, d'après 6 factures lues`, without `hors taxes` at a venue not subject to VAT), every
+ *  supplier, those bought from first, and the total under its heading (`Total`, `561,30 €`).
+ */
+export type ShownSpending = {
+	month: string,
+	period: SpendingPeriodGiven,
+	periods: SpendingPeriodChoice[],
+	months: SpendingMonthChoice[],
+	subtitle: string,
+	title: string,
+	meta: string,
+	suppliers: ShownSupplierSpending[],
+	totalHeading: string,
+	totalShown: string,
+};
+
+/**
+ *  A line of the inspector of a supplier: its label (`Novembre`, `Beurre doux 82 %`, `Le reste`),
+ *  what it says beside it (`30 plaques`, `2 articles et PARTICIPATION LIVRAISON`), `null` for
+ *  nothing, and its amount (`282,00 €`).
+ */
+export type ShownSpendingLine = {
+	label: string,
+	detail: string | null,
+	amountShown: string,
+};
+
+/**
+ *  The spending of one supplier as its inspector shows it: its header, its name and its note
+ *  (`Minimum de commande : 60 €`, `null` without one); the title of its figure (`Achats de
+ *  novembre`), its amount (`310,50 €`) with its unit (`hors taxes`, `null` at a venue not subject
+ *  to VAT) and its sentence (`2 factures, 55,3 % des achats du mois.`); "Par mois", each month of
+ *  the period, the month and the two before it for a month, the latest first, and their total
+ *  (`Sur 3 mois`, `671,50 €`); "Ce qui s'y achète le plus" with its meta (`novembre`), the three
+ *  articles bought there most with their packs and their amounts, then the rest and the lines of
+ *  an article gone since, each a line, and what it says when nothing is bought there in the period.
+ */
+export type ShownSpendingOfSupplier = {
+	supplierId: string,
+	name: string,
+	note: string | null,
+	figureTitle: string,
+	amountShown: string,
+	unitShown: string | null,
+	sentence: string,
+	monthsTitle: string,
+	months: ShownSpendingLine[],
+	monthsTotal: ShownSpendingLine,
+	boughtMostTitle: string,
+	boughtMostMeta: string,
+	boughtMost: ShownSpendingLine[],
+	nothingBoughtShown: string | null,
+};
+
+/**
  *  A step that holds a name without an appliance, as Appareils says it: its recipe and its step
  *  by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
  */
@@ -4360,6 +4422,22 @@ export type ShownSupplierReport = {
 	cheaperElsewhere: CheaperElsewhereShown[],
 	changedPricesShown: string,
 	changedPrices: ChangedPriceShown[],
+};
+
+/**
+ *  A supplier as the list of the spending shows it: its name, its count of invoices in the period
+ *  (`2 factures`, `aucune facture`), whether it has none, which mutes it, and, with at least one,
+ *  its share of the period's total drawn on a bar of 100 as a number of SVG (`55.32`) and written
+ *  (`55,3 %`), `null` while the total is zero, and its amount (`310,50 €`).
+ */
+export type ShownSupplierSpending = {
+	supplierId: string,
+	name: string,
+	invoicesShown: string,
+	hasNoInvoice: boolean,
+	shareDrawn: string | null,
+	shareShown: string | null,
+	amountShown: string | null,
 };
 
 /**
@@ -4555,6 +4633,33 @@ export type SoldProduct = {
 	kind: ProductKind,
 	id: string,
 };
+
+/**
+ *  A month that has an invoice recorded, to choose from: as it travels (`2026-11`), as the first
+ *  item of "Période" names it (`Novembre`, with its year outside the year of today, `Décembre
+ *  2025`), and whether it is the month the period ends with.
+ */
+export type SpendingMonthChoice = {
+	month: string,
+	shown: string,
+	isChosen: boolean,
+};
+
+/**
+ *  A period as the segmented control "Période" offers it: the month chosen by its name
+ *  (`Novembre`), `3 mois`, `12 mois`, and whether it is the one read.
+ */
+export type SpendingPeriodChoice = {
+	period: SpendingPeriodGiven,
+	shown: string,
+	isChosen: boolean,
+};
+
+/**
+ *  How long the period of the spending is, ending with the month chosen: that month, the three
+ *  months that end with it, or the twelve.
+ */
+export type SpendingPeriodGiven = "month" | "three_months" | "twelve_months";
 
 /**
  *  The preferences of the station as the screens read them: the parts of a cost the figures count

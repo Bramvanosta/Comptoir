@@ -6,20 +6,24 @@
 //! read on the wire with its words, a line created, a price corrected and a rate refused from the
 //! JSON a shell sends, kept on SQLite, and the invoice discarded with its file and its lines. An
 //! invoice recorded on the commands (CPT-29.17): its answer and a refusal on its line on the wire,
-//! its price kept with its invoice. Every label, number and figure is an example of a fictional
-//! pastry shop.
+//! its price kept with its invoice. And the spending per supplier on the wire (CPT-29.15), read
+//! from the invoices recorded on SQLite, EX-2041 recorded among them. Every label, number and
+//! figure is an example of a fictional pastry shop.
 
 use std::sync::Arc;
 
-use comptoir_example_data::{ExampleInvoiceAsRead, example_data, invoice_files, offer_id};
+use comptoir_example_data::{
+    ExampleInvoiceAsRead, example_data, invoice_files, offer_id, supplier_id,
+};
 use comptoir_journal::{Actor, Source, StationId};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
-    discard_invoice_inner, read_invoice_inner, record_invoice_inner,
+    discard_invoice_inner, read_invoice_inner, read_spending_inner,
+    read_spending_of_supplier_inner, record_invoice_inner,
 };
 use comptoir_lib::contract::{
-    ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
+    ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceLineCorrectionGiven, SpendingPeriodGiven,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::Purchasing;
@@ -544,4 +548,153 @@ async fn cpt_29_17_ac4_a_day_priced_by_ex_2012_is_refused_on_the_wire_on_its_lin
         "{refused}"
     );
     assert_eq!(loaded.invoice(id).await.state(), &InvoiceState::ToReview);
+}
+
+/// The spending of November and Laiterie exemple's, as their commands answer them on the wire.
+async fn spending_on_the_wire(loaded: &Loaded) -> (serde_json::Value, serde_json::Value) {
+    let ports = loaded.purchasing.ports().await;
+    let venue = VatOfTheVenue(ports.unit);
+    let period: SpendingPeriodGiven = serde_json::from_value(json!("month")).expect("a period");
+    let spending = read_spending_inner(ports.unit, &venue, ports.station_time, None, period)
+        .await
+        .expect("the spending");
+    let laiterie = read_spending_of_supplier_inner(
+        ports.unit,
+        &venue,
+        ports.station_time,
+        supplier_id::LAITERIE,
+        Some("2026-11".to_string()),
+        period,
+    )
+    .await
+    .expect("the spending of Laiterie exemple");
+    (
+        serde_json::to_value(spending).expect("JSON"),
+        serde_json::to_value(laiterie).expect("JSON"),
+    )
+}
+
+#[tokio::test]
+async fn cpt_29_15_ac1_ac2_the_spending_read_from_the_invoices_on_sqlite_goes_on_the_wire_with_its_words()
+ {
+    let loaded = Loaded::new().await;
+
+    let (spending, laiterie) = spending_on_the_wire(&loaded).await;
+
+    assert_eq!(spending["month"], json!("2026-11"));
+    assert_eq!(spending["period"], json!("month"));
+    assert_eq!(
+        spending["subtitle"],
+        json!("6 fournisseurs, 561,30\u{A0}\u{20AC} d'achats en novembre")
+    );
+    assert_eq!(spending["title"], json!("Achats de novembre"));
+    assert_eq!(
+        spending["meta"],
+        json!("hors taxes, d'apr\u{E8}s 6 factures lues")
+    );
+    assert_eq!(
+        spending["suppliers"][0],
+        json!({
+            "supplierId": supplier_id::LAITERIE,
+            "name": "Laiterie exemple",
+            "invoicesShown": "2 factures",
+            "hasNoInvoice": false,
+            "shareDrawn": "55.32",
+            "shareShown": "55,3\u{A0}%",
+            "amountShown": "310,50\u{A0}\u{20AC}",
+        })
+    );
+    assert_eq!(
+        spending["suppliers"][5]["invoicesShown"],
+        json!("aucune facture")
+    );
+    assert_eq!(spending["suppliers"][5]["amountShown"], json!(null));
+    assert_eq!(spending["totalShown"], json!("561,30\u{A0}\u{20AC}"));
+    assert_eq!(
+        laiterie["sentence"],
+        json!("2 factures, 55,3\u{A0}% des achats du mois.")
+    );
+    assert_eq!(
+        laiterie["monthsTotal"],
+        json!({ "label": "Sur 3 mois", "detail": null, "amountShown": "671,50\u{A0}\u{20AC}" })
+    );
+    assert_eq!(
+        laiterie["boughtMost"][2],
+        json!({
+            "label": "Le reste",
+            "detail": "PARTICIPATION LIVRAISON",
+            "amountShown": "4,50\u{A0}\u{20AC}",
+        })
+    );
+}
+
+#[tokio::test]
+async fn cpt_29_15_ac3_ex_2041_recorded_on_sqlite_makes_laiterie_exemple_s_november_436_60_over_3_invoices()
+ {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let (before, _) = spending_on_the_wire(&loaded).await;
+    recording!(loaded, loaded.purchasing.ports().await.unit, id)
+        .expect("the unit")
+        .expect("EX-2041 recorded");
+
+    let (spending, laiterie) = spending_on_the_wire(&loaded).await;
+
+    assert_eq!(before["suppliers"][0]["invoicesShown"], json!("2 factures"));
+    assert_eq!(
+        spending["suppliers"][0]["invoicesShown"],
+        json!("3 factures")
+    );
+    assert_eq!(
+        spending["suppliers"][0]["amountShown"],
+        json!("436,60\u{A0}\u{20AC}")
+    );
+    assert_eq!(spending["totalShown"], json!("687,40\u{A0}\u{20AC}"));
+    assert_eq!(
+        spending["meta"],
+        json!("hors taxes, d'apr\u{E8}s 7 factures lues")
+    );
+    assert_eq!(laiterie["amountShown"], json!("436,60\u{A0}\u{20AC}"));
+}
+
+#[tokio::test]
+async fn cpt_29_15_ac4_a_month_and_a_period_from_the_wire_are_read_and_an_unknown_supplier_is_refused()
+ {
+    let loaded = Loaded::new().await;
+    let ports = loaded.purchasing.ports().await;
+    let venue = VatOfTheVenue(ports.unit);
+    let three: SpendingPeriodGiven =
+        serde_json::from_value(json!("three_months")).expect("a period");
+
+    let spending = read_spending_inner(
+        ports.unit,
+        &venue,
+        ports.station_time,
+        Some("2026-11".to_string()),
+        three,
+    )
+    .await
+    .expect("the spending");
+    let unknown = read_spending_of_supplier_inner(
+        ports.unit,
+        &venue,
+        ports.station_time,
+        uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00e8),
+        None,
+        three,
+    )
+    .await
+    .expect_err("an unknown supplier");
+
+    let spending = serde_json::to_value(spending).expect("JSON");
+    assert_eq!(
+        spending["subtitle"],
+        json!("6 fournisseurs, 1\u{202F}131,30\u{A0}\u{20AC} d'achats sur 3 mois")
+    );
+    assert_eq!(spending["suppliers"][0]["shareShown"], json!("59,4\u{A0}%"));
+    assert!(serde_json::from_value::<SpendingPeriodGiven>(json!("week")).is_err());
+    assert_eq!(
+        serde_json::to_value(unknown).expect("JSON")["kind"],
+        json!("unknown_supplier")
+    );
 }

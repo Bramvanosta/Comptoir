@@ -86,7 +86,7 @@ fn plural_of(name: &str) -> String {
 }
 
 /// A count of packs: `10 plaques`, `1 pot`, or `4 × 500 g` for a pack without a name.
-fn packs_shown(packs: &Ratio, pack: &Pack) -> String {
+pub(super) fn packs_shown(packs: &Ratio, pack: &Pack) -> String {
     match pack.name() {
         Some(name) => shown_with_its_noun(packs, &plural_of(name)),
         None => format!(
