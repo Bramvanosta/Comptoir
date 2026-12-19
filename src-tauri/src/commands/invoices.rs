@@ -12,8 +12,8 @@ use std::sync::{Mutex, PoisonError};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use comptoir_kernel::{
-    CalendarDay, StationTime, folded_for_a_search, said_day_beside, shown_amount, shown_count,
-    shown_day, shown_number,
+    Amount, CalendarDay, StationTime, folded_for_a_search, said_day_beside, shown_amount,
+    shown_count, shown_day, shown_number,
 };
 use comptoir_purchasing::{
     AddInvoiceOutcome, FileRefused, InvoiceFileKind, InvoiceFileReading, InvoiceListing,
@@ -24,9 +24,10 @@ use comptoir_purchasing::{
 use uuid::Uuid;
 
 use super::assistant::month_of;
+use super::supplier_report::euros_of;
 use crate::contract::{
-    ErrorDto, InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState,
-    ShownInvoices, sentence_of,
+    ErrorDto, ExactInvoices, ExactListedInvoice, InvoiceFileGiven, InvoiceFilter, RefusedFile,
+    ShownInvoice, ShownInvoiceState, ShownInvoices, WithExact, sentence_of,
 };
 use crate::invoice_reading::InvoiceReadings;
 
@@ -300,6 +301,16 @@ fn title_of(invoice: &ListedInvoice, came: &CalendarDay, today: &CalendarDay) ->
     }
 }
 
+/// The amount of an invoice the venue counts: excluding VAT at a venue subject to VAT, including
+/// it at one that is not.
+fn amount_counted(invoice: &ListedInvoice, subject_to_vat: bool) -> Option<&Amount> {
+    if subject_to_vat {
+        invoice.amount_excluding_vat.as_ref()
+    } else {
+        invoice.amount_including_vat.as_ref()
+    }
+}
+
 /// The row of an invoice, its amount the one the venue counts; before its reading, its date the
 /// day it came.
 fn shown_invoice(
@@ -341,11 +352,7 @@ fn shown_invoice(
         ),
     };
     let is_read = !matches!(invoice.state, InvoiceState::ToRead { .. });
-    let amount = if subject_to_vat {
-        invoice.amount_excluding_vat.as_ref()
-    } else {
-        invoice.amount_including_vat.as_ref()
-    };
+    let amount = amount_counted(invoice, subject_to_vat);
     let line_count = u64::try_from(invoice.line_count).expect("far fewer lines than 2^64");
     let came = day_it_came(invoice, station_time);
     let date = if is_read { invoice.date } else { Some(came) };
@@ -424,6 +431,26 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
+    Ok(
+        list_invoices_with_exact_inner(invoices, venue, station_time, filter)
+            .await?
+            .shown,
+    )
+}
+
+/// The invoices as `list_invoices_inner` lists them, with the amount of each beside, exact, in
+/// the same order (CPT-29.10).
+pub async fn list_invoices_with_exact_inner<L, V, E>(
+    invoices: &L,
+    venue: &V,
+    station_time: &dyn StationTime,
+    filter: InvoiceFilter,
+) -> Result<WithExact<ShownInvoices, ExactInvoices>, ErrorDto>
+where
+    L: InvoiceListing<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
     let listed = list_invoices(invoices).await.map_err(ErrorDto::database)?;
     let subject_to_vat = venue
         .venue_is_subject_to_vat()
@@ -432,7 +459,7 @@ where
     let today = station_time.today();
     let subtitle = subtitle_of(&listed, station_time, &today);
     let folded = folded_for_a_search(&filter.search);
-    let shown = listed
+    let kept: Vec<&ListedInvoice> = listed
         .iter()
         .filter(|invoice| {
             let of_the_supplier = filter.supplier_id.is_none_or(|supplier_id| {
@@ -443,17 +470,32 @@ where
             });
             of_the_supplier && (folded.is_empty() || holds(invoice, &folded))
         })
+        .collect();
+    let shown = kept
+        .iter()
         .map(|invoice| shown_invoice(invoice, subject_to_vat, station_time, &today))
         .collect();
-    Ok(ShownInvoices {
-        subtitle,
-        amount_heading: if subject_to_vat {
-            "Montant HT"
-        } else {
-            "Montant"
-        }
-        .to_string(),
-        invoices: shown,
+    let exact = ExactInvoices {
+        invoices: kept
+            .iter()
+            .map(|invoice| ExactListedInvoice {
+                invoice_id: invoice.id.to_string(),
+                amount: amount_counted(invoice, subject_to_vat).map(euros_of),
+            })
+            .collect(),
+    };
+    Ok(WithExact {
+        shown: ShownInvoices {
+            subtitle,
+            amount_heading: if subject_to_vat {
+                "Montant HT"
+            } else {
+                "Montant"
+            }
+            .to_string(),
+            invoices: shown,
+        },
+        exact,
     })
 }
 

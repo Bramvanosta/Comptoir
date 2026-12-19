@@ -8,7 +8,7 @@
 //! invoice whose reading never reached the provider waits for the network: it is read again every
 //! minute (`wait_for_the_network`), when the person asks it, and at the next start, as is every
 //! invoice still to read, one cut by quitting among them (decisions.md, "The choices of the
-//! tickets of M5", 17). What a reading keeps is written outside the change journal; the watch of
+//! tickets of M5", 17), and at once after an import replaced the data (CPT-29.10). What a reading keeps is written outside the change journal; the watch of
 //! the database tells every window, `comptoir:data-changed`.
 
 use std::collections::VecDeque;
@@ -233,22 +233,20 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         }
     }
 
-    /// The invoices to read whose state passes `asked`.
+    /// The invoices to read whose failure passes `asked`, in the order the station made their
+    /// identifiers, the first given first: one read of the invoices to read alone, never of those
+    /// read or recorded (`SqliteWriteUnit::invoices_to_read`), so that the minute reads as little
+    /// whatever the invoices the station keeps.
     async fn to_read(
         &self,
         asked: impl Fn(Option<InvoiceReadingFailure>) -> bool,
     ) -> Result<Vec<InvoiceId>, SqliteFailure> {
-        let listed = self.held.unit.list_invoices().await?;
-        let mut to_read: Vec<_> = listed
+        let to_read = self.held.unit.invoices_to_read().await?;
+        Ok(to_read
             .into_iter()
-            .filter(|invoice| match invoice.state {
-                InvoiceState::ToRead { failure } => asked(failure),
-                InvoiceState::ToReview | InvoiceState::Recorded { .. } => false,
-            })
-            .collect();
-        // In the order the station made their identifiers, the first given first.
-        to_read.sort_by_key(|invoice| invoice.id.to_string());
-        Ok(to_read.into_iter().map(|invoice| invoice.id).collect())
+            .filter(|(_, failure)| asked(*failure))
+            .map(|(id, _)| id)
+            .collect())
     }
 
     /// At a start: reads again every invoice still to read (`is_read_again_at_start`).
@@ -256,6 +254,19 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         let to_read = self.to_read(is_read_again_at_start).await?;
         self.ask(to_read);
         Ok(())
+    }
+
+    /// After an import replaced the data of the station: the invoices asked of the data replaced
+    /// are no longer asked, and every invoice still to read of the data imported is read at once,
+    /// as at a start (CPT-29.10). One under way ends; its invoice, gone with the data replaced, is
+    /// not read again.
+    pub async fn read_again_after_an_import(&self) -> Result<(), SqliteFailure> {
+        {
+            let mut queue = self.queue();
+            queue.waiting.clear();
+            queue.asked_again = false;
+        }
+        self.read_again_at_start().await
     }
 
     /// Reads again every invoice waiting for the network.

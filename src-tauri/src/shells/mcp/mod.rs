@@ -12,6 +12,7 @@ pub mod calls;
 mod deletions;
 pub mod guide;
 mod in_one_call;
+mod invoices;
 mod moves;
 pub mod opening;
 mod profitability;

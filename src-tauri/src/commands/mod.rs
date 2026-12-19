@@ -117,13 +117,13 @@ pub use invoice_reviewed::{
     FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
     leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
-    read_invoice_preview_inner,
+    read_invoice_preview_inner, read_invoice_with_exact_inner,
 };
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
 pub use invoices::{
     ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
-    read_invoice_files_inner, retry_invoice_reading_inner,
+    list_invoices_with_exact_inner, read_invoice_files_inner, retry_invoice_reading_inner,
 };
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use kwh_price::{
@@ -190,7 +190,10 @@ pub use settings_window::{
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};
-pub use spending::{read_spending_inner, read_spending_of_supplier_inner};
+pub use spending::{
+    read_spending_inner, read_spending_of_supplier_inner,
+    read_spending_of_supplier_with_exact_inner, read_spending_with_exact_inner,
+};
 pub use station_preferences::{
     PreferencesRead, choose_channel_inner, choose_channel_read, choose_counted_parts_inner,
     choose_counted_parts_read, read_station_preferences_inner, station_preferences_read,

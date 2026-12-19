@@ -311,3 +311,121 @@ pub struct ExactPriceChange {
     pub amount: Ratio,
     pub recipes: Vec<ExactRecipeCostChanged>,
 }
+
+/// The list of the invoices (CPT-29.10): the amount of each invoice, by its identifier, in the
+/// order of the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactInvoices {
+    pub invoices: Vec<ExactListedInvoice>,
+}
+
+/// An invoice of the list: the amount the venue counts, excluding VAT at a venue subject to VAT,
+/// including it at one that is not, in euros, `null` before its reading.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactListedInvoice {
+    pub invoice_id: String,
+    pub amount: Option<Ratio>,
+}
+
+/// One invoice (CPT-29.10): the amount the venue counts and the total of its lines, in euros,
+/// each `null` when there is none, and each line in their order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactInvoice {
+    pub amount: Option<Ratio>,
+    pub lines_total: Option<Ratio>,
+    pub lines: Vec<ExactInvoiceLine>,
+}
+
+/// A line of an invoice, by its identifier: its quantity, its unit price and its amount as
+/// printed or corrected, the amount computed when none is printed, each `null` when there is
+/// none; and the price it gives the offer it is linked to, `null` for a line that gives none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactInvoiceLine {
+    pub line_id: String,
+    pub quantity: Option<Ratio>,
+    pub unit_price: Option<Ratio>,
+    pub amount: Option<Ratio>,
+    pub price: Option<ExactLinePrice>,
+}
+
+/// The price a line gives its offer, as the venue counts it: one pack of the offer and the unit
+/// price it gives (`null` when the pack does not convert), in euros; the price of the offer before
+/// the invoice's day, `null` for a first price; the price the recording of this invoice wrote,
+/// once it is recorded, or the price of the offer the line matched, for which nothing is written,
+/// each `null` otherwise; and whether recording the invoice writes it, for an invoice to review.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactLinePrice {
+    pub amount: Ratio,
+    pub unit_price: Option<Ratio>,
+    pub before: Option<Ratio>,
+    pub wrote: Option<ExactPurchasePriceOfALine>,
+    pub matched: Option<ExactPurchasePriceOfALine>,
+    pub to_write: bool,
+}
+
+/// A purchase price of the offer of a line: its identifier, its day (`2026-11-17`) and the amount
+/// of its pack, in euros.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactPurchasePriceOfALine {
+    pub purchase_price_id: String,
+    pub day: String,
+    pub amount: Ratio,
+}
+
+/// The spending of a period (CPT-29.10): its total and each supplier in the order of the list, in
+/// euros, with its share of the total in percent, `null` without an invoice or while the total is
+/// zero.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactSpending {
+    pub total: Ratio,
+    pub suppliers: Vec<ExactSupplierSpending>,
+}
+
+/// A supplier of the spending, by its identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactSupplierSpending {
+    pub supplier_id: String,
+    pub amount: Ratio,
+    pub share_percent: Option<Ratio>,
+}
+
+/// The spending of one supplier (CPT-29.10): its amount over the period and its share of the
+/// period's total in percent, `null` without an invoice or while the total is zero; each month of
+/// the period by its month (`2026-11`) and their total; each article bought there most by its
+/// identifier, in their order; and the rest, without the lines gone since, and those lines, as
+/// the inspector shows them, each `null` when it shows none; in euros.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactSpendingOfSupplier {
+    pub amount: Ratio,
+    pub share_percent: Option<Ratio>,
+    pub months: Vec<ExactMonthSpent>,
+    pub months_total: Ratio,
+    pub bought_most: Vec<ExactArticleBought>,
+    pub rest: Option<Ratio>,
+    pub lines_gone: Option<Ratio>,
+}
+
+/// A month of a supplier's spending.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactMonthSpent {
+    pub month: String,
+    pub amount: Ratio,
+}
+
+/// An article bought from a supplier, by its identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExactArticleBought {
+    pub article_id: String,
+    pub amount: Ratio,
+}

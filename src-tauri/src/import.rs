@@ -105,14 +105,16 @@ impl Drop for ImportRunning<'_> {
 /// after the day at the venue. Cancelled, at either dialog, it changes and says nothing. Imported
 /// from a file that holds no venue, the station gets the venue the core makes with `venue`, its
 /// entry naming the import; a venue that could not be made then is made at the next opening.
+/// Whether the data was imported: the shell then reads the invoices still to read of the data
+/// imported (`InvoiceReadings::read_again_after_an_import`).
 pub async fn import_from_the_menu(
     database: &Database,
     dialogs: &impl ImportDialogs,
     station_time: &dyn StationTime,
     venue: VenueMakingPorts<'_>,
-) {
+) -> bool {
     let Some(file) = dialogs.ask_file().await else {
-        return;
+        return false;
     };
     match imported(database, dialogs, station_time, &file).await {
         Ok(Imported::Done(station)) => {
@@ -121,12 +123,14 @@ pub async fn import_from_the_menu(
                 eprintln!("the venue was not made after the import: {e}");
             }
             dialogs.reload();
+            true
         }
-        Ok(Imported::Cancelled) => {}
+        Ok(Imported::Cancelled) => false,
         Err(e) => {
             // What SQLite or the system said goes to the standard error alone.
             eprintln!("the import of {} was refused: {e}", file.display());
             dialogs.say_refused(&reason_of(&e, &file));
+            false
         }
     }
 }

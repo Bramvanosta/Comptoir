@@ -513,6 +513,35 @@ impl InvoiceListing for SqliteWriteUnit {
     }
 }
 
+/// The invoices to read and why their last reading failed: one statement on the table of the
+/// invoices alone, which reads no line, no file and no invoice read, so that what it reads grows
+/// with the invoices not read yet, never with those recorded.
+const TO_READ: &str = "SELECT id, failure FROM invoice WHERE state = 'to_read' ORDER BY id";
+
+impl SqliteWriteUnit {
+    /// Every invoice to read, with why its last reading failed, none for one never read or cut by
+    /// quitting, in the order of their identifiers, which the station makes in the order the files
+    /// came (CPT-29.10): what the readings ask again at a start, after an import and every minute.
+    pub async fn invoices_to_read(
+        &self,
+    ) -> Result<Vec<(InvoiceId, Option<InvoiceReadingFailure>)>, sqlx::Error> {
+        let rows: Vec<(String, Option<String>)> =
+            sqlx::query_as(TO_READ).fetch_all(self.pool()).await?;
+        rows.into_iter()
+            .map(|(id, failure)| {
+                let invoice = InvoiceId::from(id_of(INVOICE, &id)?);
+                let failure = match failure {
+                    Some(word) => Some(InvoiceReadingFailure::of_word(&word).ok_or_else(|| {
+                        corrupted(INVOICE, &id, "its failure is none of the product")
+                    })?),
+                    None => None,
+                };
+                Ok((invoice, failure))
+            })
+            .collect()
+    }
+}
+
 /// The values of the columns of an invoice, in the order of `UPDATE` and `INSERT` below.
 fn invoice_values(invoice: &Invoice) -> Vec<Option<String>> {
     let (failure, recorded_in, recorded_at) = match invoice.state() {

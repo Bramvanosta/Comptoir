@@ -73,7 +73,7 @@ listed is named in a topic. A tool added is so added to its topic in the same ch
 
 ## Tools
 
-**89 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**92 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, the move of an offer and
 the merge of two articles in `src-tauri/src/shells/mcp/moves.rs`, the deletions and the removals
@@ -84,7 +84,8 @@ settings, its channels, the full cost and the margins) in
 `src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
 `src-tauri/src/shells/mcp/profitability_writes.rs`, the reading tools of the supplier report in
 `src-tauri/src/shells/mcp/supplier_report.rs`, those of the journal and the requests in
-`src-tauri/src/shells/mcp/activity.rs`, what they take and answer in
+`src-tauri/src/shells/mcp/activity.rs`, those of the invoices and the spending in
+`src-tauri/src/shells/mcp/invoices.rs`, what they take and answer in
 `src-tauri/src/shells/mcp/answers.rs`.
 
 - **Numbers.** An amount, a quantity, the loss of an ingredient, a rate in percent, a power in
@@ -124,6 +125,21 @@ settings, its channels, the full cost and the margins) in
   `list_requests_inner` says it, with `decided`, who decided it and when, read from the latest entry
   of the request in the journal (`ChangeJournalReading::latest_entries_of_the_objects`, one read for
   the page).
+- **The invoices and the spending.** `list_invoices`, `read_invoice` and `read_spending`
+  (CPT-29.10) call the operations of Factures and of Fournisseurs (CPT-29.13, CPT-29.14,
+  CPT-29.15) in their `*_with_exact_inner` form, with `exact` beside as the figures of M2: the
+  amount of each invoice, of each line and of the price it gives its offer, in euros; for a line
+  linked to an offer, `wrote`, the purchase price the recording of the invoice wrote, its source
+  the invoice, or `matched`, the price of the offer the line equals, for which nothing was
+  written, each by its identifier and its day, and `toWrite` for an invoice to review; the total
+  of the spending and each supplier's amount and share in percent, a supplier's months and what is
+  bought there most. `list_invoices` lists by page as the other lists, `exact` holding the
+  invoices of the page alone. `read_invoice` answers the invoice without what its readings cost
+  (`file.costShown`), which the application shows the person alone, and never its file; an
+  invoice sends its file and the names of the articles and the suppliers to Anthropic only when a
+  person asks its reading in the application, and no tool sends a file, reads one or records an
+  invoice. `read_spending` answers `{"spending", "supplier"}`, the second `null` unless
+  `supplierId` is given, both `null` while the station has no invoice recorded.
 - **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
   today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
   `currentPrice` beside its `date`, on each purchase price of `list_purchase_prices_of_offer` and
@@ -202,6 +218,9 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `read_purchases_of_supplier` | Purchases of a supplier | `read_purchases_of_supplier_inner` of `supplierId` since a day (`since`): its offers with their prices and changes, and the curve of each offer whose price moved, or what is said when none did. |
 | `compare_offers_of_article` | Offers of an article compared | `compare_offers_of_article_inner` of `articleId`, the offer selected `offerId` (the cheapest other one when left out), on `channelId` with `countedParts`: the offers of its variant compared with the preferred one, and what retaining the one selected would change (`ifChosen`). |
 | `read_last_price_change_of_article` | Last price change of an article | `read_last_price_change_of_article_inner` of `articleId`, with `countedParts`: `{"priceChange"}`, what the last change of the price of its preferred offer did to its recipes and their margins, `null` when there is none to tell. |
+| `list_invoices` | Invoices | `list_invoices_with_exact_inner` of `supplierId` and `search`, by page (`after`): `{"subtitle", "amountHeading", "invoices", "next", "exact"}`, those to read and to review first, then the latest first, each with its state, its title, its supplier, its date, its lines and its amount, and in `exact` the amount of each invoice of the page by `invoiceId`. |
+| `read_invoice` | An invoice and its lines | `read_invoice_with_exact_inner` of one invoice (`id`), without `file.costShown`: its state, its fields, each line with what it is linked to and its price, the total of the lines checked, the name of its file and when it was read, and in `exact` its amount, the total of its lines and each line by `lineId` with the price it gives and the purchase price it `wrote` or `matched`. |
+| `read_spending` | Spending per supplier | `read_spending_with_exact_inner` of `month` (the last month with an invoice recorded when left out) and `period` (`month`, `three_months`, `twelve_months`), and `read_spending_of_supplier_with_exact_inner` of `supplierId` when it is given: `{"spending", "supplier"}`, each supplier with its invoices, its share and its amount, the total, and the supplier's months and what is bought there most, `exact` beside each. |
 | `list_changes` | Change journal | `list_changes_inner`, by page (`after`), of one actor when `actor` gives its key: `{"today", "yesterday", "changes", "next"}`, one change per write, the latest first, each with its actor, its time, its object, its fields before and after, every entry of its write, `undoes` and `undoneBy`. |
 | `list_requests` | Requests to validate | `list_requests_of_a_page_inner` of `states` (`waiting`, `accepted`, `refused`; every state when left out), by page (`after`): `{"requests", "countShown", "next"}`, each request as Activité lists it with `decided` (the person at a station as `actor`, `day`, `time`, `decidedAt`), `null` while it waits. |
 

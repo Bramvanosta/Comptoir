@@ -709,13 +709,20 @@ pub(crate) async fn import(app: AppHandle) {
         ids: Arc::new(UuidV7Generator),
         time_zone: &system_time_zone(),
     };
-    import_from_the_menu(
+    let imported = import_from_the_menu(
         database.inner(),
         &NativeImportDialogs(app.clone()),
         station_time.inner().as_ref(),
         venue,
     )
     .await;
+    // The invoices still to read of the data imported are read at once, not at the next start.
+    if imported
+        && let Some(readings) = app.try_state::<DesktopInvoiceReadings>()
+        && let Err(error) = readings.read_again_after_an_import().await
+    {
+        eprintln!("comptoir: the invoices to read were not read after the import: {error}");
+    }
 }
 
 /// The import of the application, one at a time.

@@ -13,8 +13,8 @@ use std::path::Path;
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{
-    DELETION_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, PROFITABILITY_READING_TOOLS,
-    PROFITABILITY_WRITING_TOOLS,
+    DELETION_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
+    PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
 };
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
@@ -507,4 +507,50 @@ fn cpt_16_5_ac1_the_reading_tools_of_m3_are_read_only_idempotent_and_named_in_th
             "{name} in its topic"
         );
     }
+}
+
+/// CPT-29.10 AC1: `list_invoices`, `read_invoice` and `read_spending` each have a title,
+/// `readOnlyHint` true, `destructiveHint` false, `idempotentHint` true and `openWorldHint` false,
+/// in the tools listed and in the committed snapshot.
+#[test]
+fn cpt_29_10_ac1_the_tools_of_the_invoices_and_the_spending_are_read_only_in_the_snapshot() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for name in M5_READING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], true, "{name}");
+            assert_eq!(annotations["destructiveHint"], false, "{name}");
+            assert_eq!(annotations["idempotentHint"], true, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+}
+
+/// CPT-29.10 AC3: the three tools of the invoices and the spending are named in the topic
+/// `purchasing`, which says that a person reads and records an invoice in the application, and
+/// `start` says it among what the tools do not do yet. That every tool named is listed and every
+/// tool listed named is `cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other`.
+#[test]
+fn cpt_29_10_ac3_the_tools_of_the_invoices_are_named_in_purchasing_and_start_says_a_person_records_an_invoice()
+ {
+    let purchasing = Topic::Purchasing.text();
+    let named = quoted_in(&purchasing);
+    for tool in M5_READING_TOOLS {
+        assert!(named.contains(tool), "{tool} in purchasing");
+    }
+    let said = "An invoice is read and recorded by a person in the application";
+    assert!(purchasing.contains(said), "{purchasing}");
+    let start = Topic::Start.text();
+    let not_yet = start
+        .split("## What the tools do not do yet")
+        .nth(1)
+        .expect("what the tools do not do yet");
+    assert!(not_yet.contains(said), "{not_yet}");
 }
