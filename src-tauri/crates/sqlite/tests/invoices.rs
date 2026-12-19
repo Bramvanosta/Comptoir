@@ -2,7 +2,8 @@
 //! (`comptoir_purchasing::testing::contract::invoices`), each case on a database of its own, the
 //! same suite running in memory in `comptoir-purchasing`; then what holds on SQLite alone: the file
 //! of EX-2041 of the example data read back byte for byte with its two readings by AI and their
-//! cost, read from the ledger; the rows the tables refuse. Every label, number and figure is an
+//! cost, read from the ledger; the rows the tables refuse. That a rate is below 100 % the domain
+//! checks exactly, the table that it is a ratio of zero or more. Every label, number and figure is an
 //! example of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
@@ -167,7 +168,7 @@ async fn a_second_invoice_of_a_supplier_recorded_under_one_number_is_refused_by_
 }
 
 #[tokio::test]
-async fn the_tables_refuse_a_rate_of_a_hundred_a_line_half_linked_and_a_reading_the_ledger_lacks() {
+async fn the_tables_refuse_a_rate_below_zero_a_line_half_linked_and_a_reading_the_ledger_lacks() {
     let harness = harness().await;
     let invoice = Invoice::to_read(example_id(0xa01).into(), &an_invoice_file());
     outside_the_journal(&harness, async |stores: &mut SqliteStores| {
@@ -179,7 +180,7 @@ async fn the_tables_refuse_a_rate_of_a_hundred_a_line_half_linked_and_a_reading_
     let line = "INSERT INTO invoice_line (id, invoice_id, position, label, vat_rate_numerator, \
                 vat_rate_denominator, link) \
                 VALUES ('00000000-0000-4000-8000-000000000b01', ?, 0, 'BEURRE DX 82% PLQ 1KG', \
-                '100', '1', 'to_link')";
+                '-5', '1', 'to_link')";
 
     let rate = refused(&harness, line, &[&invoice_id]).await;
     let half = refused(
@@ -199,7 +200,7 @@ async fn the_tables_refuse_a_rate_of_a_hundred_a_line_half_linked_and_a_reading_
 
     assert_eq!(
         rate,
-        "CHECK constraint failed: invoice_line_vat_rate_below_a_hundred"
+        "CHECK constraint failed: invoice_line_vat_rate_a_ratio"
     );
     assert_eq!(half, "CHECK constraint failed: invoice_line_link_whole");
     assert_eq!(reading, "FOREIGN KEY constraint failed");

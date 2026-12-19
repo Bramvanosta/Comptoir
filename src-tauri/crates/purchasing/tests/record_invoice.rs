@@ -689,3 +689,33 @@ fn a_line_linked_to_an_article_that_gained_an_offer_of_the_supplier_since_prices
         ]
     );
 }
+
+// After the review of PR #182.
+
+/// A line read without a label keeps an empty one: the person leaves it, and its recording
+/// confirms no label for it, so that no later line without a label is matched by it.
+#[test]
+fn a_line_without_a_label_is_left_by_the_person_and_its_recording_confirms_no_label() {
+    let given = Given::the_example_data();
+    let mut answer = the_answer_for_ex_2041();
+    answer.lines[3].label = "   ".to_string();
+    let read = given.desk().to_record_as(answer);
+    let blank = &read.lines()[3];
+    assert_eq!(blank.label(), "");
+    assert_eq!(blank.link(), &InvoiceLineLink::ToLink);
+    let left = given.desk().leave(&read, blank.id());
+    let before = given.entries().len();
+
+    given.recorded(left.id());
+
+    let labels: Vec<ChangeAction> = given.entries()[before..]
+        .iter()
+        .filter(|entry| entry.object_kind() == "invoice-label")
+        .map(ChangeEntry::action)
+        .collect();
+    assert_eq!(
+        labels,
+        [ChangeAction::Created],
+        "the mascarpone's label alone"
+    );
+}

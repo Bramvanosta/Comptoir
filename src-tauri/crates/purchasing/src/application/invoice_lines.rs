@@ -124,8 +124,10 @@ where
             links.push(kept);
             continue;
         }
+        // A line without a label is matched by none.
         let label = labels
             .iter()
+            .filter(|_| !line.label().is_empty())
             .find(|confirmed| confirmed.label == line.label())
             .map(|confirmed| confirmed.link);
         let label = match label {

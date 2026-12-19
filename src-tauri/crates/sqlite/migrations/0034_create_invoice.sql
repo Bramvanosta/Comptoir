@@ -8,10 +8,12 @@
 --
 -- The identifiers are UUIDs written in lower case with hyphens, checked by their shape as in the
 -- table `article`. A text is one line of 200 characters at most, never empty (an empty one is
--- none), the name of a file one of 255. An amount, a quantity and a rate are each kept as the table
+-- none), but the label of a line, which is empty when the invoice prints none (a line the person
+-- links or leaves); the name of a file is one of 255. An amount, a quantity and a rate are each kept as the table
 -- `article` keeps a ratio, a numerator and a denominator of base-ten digits; an amount or a
 -- quantity read keeps its sign, a discount being a line below zero, so their numerator may start
--- with a minus. A rate is 0 % or more and below 100 %. A day is a day of the calendar written
+-- with a minus. A rate is 0 % or more; that it is below 100 % the domain checks exactly, which a
+-- comparison of SQLite, in floats, would not. A day is a day of the calendar written
 -- `YYYY-MM-DD`, as the table `purchase_price` writes it; an invoice may be dated before 2000. A
 -- time is the time of the clock of the station, in UTC, written in RFC 3339 with nine digits of a
 -- second, as the journal writes its times.
@@ -293,7 +295,7 @@ CREATE TABLE invoice_line (
     AND quantity_denominator GLOB '*[1-9]*'
   ),
   CONSTRAINT invoice_line_texts_one_line CHECK (
-    length(label) BETWEEN 1 AND 200
+    length(label) <= 200
     AND instr(label, char(10)) = 0
     AND instr(label, char(13)) = 0
     AND length(pack_name) BETWEEN 1 AND 200
@@ -318,14 +320,13 @@ CREATE TABLE invoice_line (
     AND unit_price_denominator NOT GLOB '*[^0-9]*'
     AND unit_price_denominator GLOB '*[1-9]*'
   ),
-  CONSTRAINT invoice_line_vat_rate_below_a_hundred CHECK (
+  CONSTRAINT invoice_line_vat_rate_a_ratio CHECK (
     (vat_rate_numerator IS NULL) = (vat_rate_denominator IS NULL)
     AND length(vat_rate_numerator) BETWEEN 1 AND 40
     AND vat_rate_numerator NOT GLOB '*[^0-9]*'
     AND length(vat_rate_denominator) BETWEEN 1 AND 40
     AND vat_rate_denominator NOT GLOB '*[^0-9]*'
     AND vat_rate_denominator GLOB '*[1-9]*'
-    AND CAST(vat_rate_numerator AS REAL) < 100 * CAST(vat_rate_denominator AS REAL)
   )
 ) STRICT;
 

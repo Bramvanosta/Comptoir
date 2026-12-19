@@ -860,7 +860,8 @@ where
 
 /// Confirms for the supplier the label of each line of the invoice recorded linked to an offer or
 /// left, in the place of the label confirmed before, under its identifier: what it links changed,
-/// or a label first confirmed; a label that links what it linked already writes nothing.
+/// or a label first confirmed; a label that links what it linked already writes nothing. A line
+/// without a label confirms none: no later line is matched by the absence of a label.
 async fn confirm_the_labels<S, E>(
     stores: &mut S,
     entries: &mut Entries,
@@ -872,7 +873,11 @@ where
     S: InvoiceLineMatching<Error = E>,
 {
     let mut labels = stores.labels_confirmed_for(supplier_id).await?;
-    for line in recorded.lines() {
+    for line in recorded
+        .lines()
+        .iter()
+        .filter(|line| !line.label().is_empty())
+    {
         let link = match line.link() {
             InvoiceLineLink::Offer { offer_id, .. } => LabelLink::Offer(*offer_id),
             InvoiceLineLink::Left { .. } => LabelLink::Left,
