@@ -1458,3 +1458,40 @@ async fn cpt_29_17_a_line_whose_recording_writes_no_price_says_no_change() {
     let refused = other.line_change(id, butter).await.expect("the change");
     assert_eq!(refused, None, "a line the recording refuses");
 }
+
+/// CPT-29.17 AC3: Rétablir compares the invoice as it is now with the after-value of the undo, not
+/// the writes since: EX-2041 renumbered EX-2042 then EX-2041 again after the undo is as the undo
+/// left it, and Rétablir records it again.
+#[tokio::test]
+async fn cpt_29_17_ac3_retablir_compares_the_invoice_as_it_is_now_with_the_after_value_of_the_undo()
+{
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+    let undone = loaded
+        .undo(recorded.write.parse().expect("a UUID"))
+        .await
+        .expect("the recording undone");
+    let ports = loaded.purchasing.ports().await;
+    for number in ["EX-2042", "EX-2041"] {
+        let given = InvoiceChangeGiven {
+            supplier_id: None,
+            number: Some(number.to_string()),
+            date: None,
+            amount: None,
+        };
+        change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, given)
+            .await
+            .expect("EX-2041 renumbered");
+    }
+
+    loaded
+        .undo(undone.write.parse().expect("a UUID"))
+        .await
+        .expect("Rétablir records EX-2041 again");
+
+    assert_eq!(
+        loaded.read(id).await.expect("read").state,
+        ShownInvoiceState::Recorded
+    );
+}
