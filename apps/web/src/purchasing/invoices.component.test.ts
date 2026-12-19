@@ -407,8 +407,15 @@ test("CPT-29.6 AC3: a failure of the core that is no refusal of a file says Les 
 test("CPT-29.6 AC3: while an invoice is read, the list is read again a second after its last answer, by the timer alone, and no longer once none is", async ({
   page,
 }) => {
+  // The page loads with its time flowing, which the checks of the stage need, on a list where no
+  // invoice is read: no timer waits. The clock then stands still, and the files given are listed
+  // once the database changed: the timer starts from that answer, and runs only when the test runs
+  // it, however long the stage took.
   await page.clock.install();
-  await openTheInvoices(page, "read-by-the-timer", TWO_GIVEN);
+  await openTheInvoices(page, "read-by-the-timer");
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  answerTheList(page, TWO_GIVEN);
+  await dataChanged(page);
   const rows = rowsOf(page);
   await expect(rows.nth(0)).toContainText("Pas encore lue");
 
