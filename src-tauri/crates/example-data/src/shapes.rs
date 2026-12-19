@@ -493,3 +493,40 @@ pub struct ExampleData {
     /// The invoice to read, which no loader records: a person or a journey drops its file.
     pub invoice_to_read: ExampleInvoiceToRead,
 }
+
+/// A label a recording of the set confirms for its supplier: the first line of that supplier
+/// printing it, in the order the invoices are recorded, confirms it and names it
+/// (`label_confirmed_id`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleLabelConfirmed {
+    pub id: Uuid,
+    pub supplier_id: Uuid,
+    pub label: &'static str,
+    /// The line that confirms it.
+    pub line_id: Uuid,
+}
+
+impl ExampleData {
+    /// The labels the recordings of the invoices confirm, in the order they are confirmed: each
+    /// invoice in its order, each line in its order. A line linked to an offer and a line left
+    /// both confirm their label.
+    pub fn labels_confirmed(&self) -> Vec<ExampleLabelConfirmed> {
+        let mut confirmed: Vec<ExampleLabelConfirmed> = Vec::new();
+        for invoice in &self.invoices {
+            for line in &invoice.lines {
+                let known = confirmed.iter().any(|label| {
+                    label.supplier_id == invoice.supplier_id && label.label == line.label
+                });
+                if !known {
+                    confirmed.push(ExampleLabelConfirmed {
+                        id: crate::identifiers::label_confirmed_id(line.id),
+                        supplier_id: invoice.supplier_id,
+                        label: line.label,
+                        line_id: line.id,
+                    });
+                }
+            }
+        }
+        confirmed
+    }
+}

@@ -9,9 +9,10 @@ use std::process::Command;
 use std::sync::Arc;
 
 use comptoir_example_data::{
-    ExampleComponent, ExampleData, ExampleProduct, example_data, purchase_price_id,
+    ExampleComponent, ExampleData, ExampleInvoiceLineLink, ExampleProduct, example_data,
+    invoice_files, purchase_price_id,
 };
-use comptoir_journal::{Actor, FieldChange, StationId};
+use comptoir_journal::{Actor, FieldChange, Source, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
@@ -35,9 +36,9 @@ use comptoir_profitability::{
 };
 use comptoir_purchasing::{
     CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts, DeleteSupplierRequest,
-    ListOffersOfArticlePorts, ListPurchasePricesOfOfferPorts, SupplierId, create_supplier,
-    delete_supplier, list_articles, list_offers_of_article, list_purchase_prices_of_offer,
-    list_suppliers,
+    InvoiceLineLink, InvoiceListing, InvoiceState, ListOffersOfArticlePorts,
+    ListPurchasePricesOfOfferPorts, SupplierId, create_supplier, delete_supplier, list_articles,
+    list_offers_of_article, list_purchase_prices_of_offer, list_suppliers,
 };
 use comptoir_recipes::{ComponentRead, StepContent, list_categories, read_recipe};
 use comptoir_sqlite::test_database::TestDatabase;
@@ -766,7 +767,27 @@ async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifi
         identifiers_of(&set),
         "the identifiers held are not the set's"
     );
-    assert_eq!(ids.len(), held.rows.len(), "an identifier in two tables");
+    // The file of an invoice is kept under the identifier of its invoice.
+    let files: Vec<_> = held
+        .rows
+        .iter()
+        .filter(|row| row.table == "invoice_file")
+        .collect();
+    assert_eq!(files.len(), set.invoices.len(), "the files of the invoices");
+    for file in &files {
+        assert!(
+            held.rows
+                .iter()
+                .any(|row| row.table == "invoice" && row.id == file.id),
+            "the file {} is of no invoice",
+            file.id
+        );
+    }
+    assert_eq!(
+        ids.len(),
+        held.rows.len() - files.len(),
+        "an identifier in two tables"
+    );
     assert_eq!(rows_by_table("recipe_step"), 39, "the steps of the set");
     assert_eq!(
         rows_by_table("recipe_component"),
@@ -817,9 +838,18 @@ async fn ac4_every_entry_names_the_system_example_data_at_the_sets_today() {
         .held_data()
         .await
         .expect("what it holds");
+    // The file of an invoice and its lines are journaled with the invoice its recording journals.
+    let journaled_with_its_invoice = |row: &comptoir_sqlite::HeldRow| match row.table.as_str() {
+        "invoice_file" => journaled.contains(row.id.as_str()),
+        "invoice_line" => entries.iter().any(|recorded| {
+            recorded.entry.object_kind() == "invoice"
+                && format!("{:?}", recorded.entry.fields()).contains(&row.id)
+        }),
+        _ => false,
+    };
     for row in &held.rows {
         assert!(
-            journaled.contains(row.id.as_str()),
+            journaled.contains(row.id.as_str()) || journaled_with_its_invoice(row),
             "the {} {} has no entry: it was not written through a use case",
             row.table,
             row.id
@@ -1449,4 +1479,187 @@ fn the_loader_refuses_the_applications_own_folder_with_the_status_1_saying_why()
     );
     assert!(String::from_utf8_lossy(&ran.stdout).is_empty());
     assert!(!own.exists(), "the folder was made");
+}
+
+/// CPT-29.12, AC2: on an empty database, the load writes by hand the prices no invoice gives and
+/// records the ten invoices in their order, so that the 23 prices of the set are kept under its
+/// identifiers, the 15 the invoices give with their invoice as their source, the butter's of 12
+/// November 2026 naming EX-2026; each invoice kept with its file byte for byte, the labels its
+/// recording confirmed kept, and EX-2033's butter linked to its offer, whose price on its day is
+/// that of EX-2026; every entry names the system `example-data`, and a second load adds nothing.
+#[tokio::test]
+async fn cpt_29_12_ac2_an_empty_database_takes_the_prices_by_hand_then_the_ten_invoices_recorded_and_a_second_load_adds_nothing()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+
+    let loaded = load_example_data(database.database(), station, &set).await;
+    let again = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    let (purchasing, _) = the_contexts(database.database(), station).await;
+    let ports = purchasing.ports().await;
+    let mut prices = Vec::new();
+    let offers: BTreeSet<Uuid> = set.purchase_prices.iter().map(|p| p.offer_id).collect();
+    for offer_id in offers {
+        let read = ListPurchasePricesOfOfferPorts {
+            offers: ports.unit,
+            prices: ports.unit,
+            station_time: ports.station_time,
+        };
+        let held = list_purchase_prices_of_offer(read, offer_id.into())
+            .await
+            .expect("the prices")
+            .expect("an offer kept");
+        prices.extend(held.prices);
+    }
+    let source_of = |id: Uuid| {
+        prices
+            .iter()
+            .find(|price| Uuid::from(price.id()) == id)
+            .unwrap_or_else(|| panic!("the price {id} is not kept"))
+            .invoice_id()
+            .map(Uuid::from)
+    };
+    let given: Vec<(Uuid, Uuid)> = set
+        .invoices
+        .iter()
+        .flat_map(|invoice| {
+            invoice
+                .prices_given()
+                .into_iter()
+                .map(move |price| (price, invoice.id))
+        })
+        .collect();
+    let invoice_numbered = |number: &str| {
+        set.invoices
+            .iter()
+            .find(|invoice| invoice.number == number)
+            .unwrap_or_else(|| panic!("the set has no invoice {number}"))
+    };
+    let ex_2026 = invoice_numbered("EX-2026");
+    let ex_2033 = invoice_numbered("EX-2033");
+    let butter_of_ex_2033 = ex_2033
+        .lines
+        .iter()
+        .find_map(|line| match line.link {
+            ExampleInvoiceLineLink::Matches {
+                offer_id,
+                purchase_price_id,
+            } => Some((line.id, offer_id, purchase_price_id)),
+            _ => None,
+        })
+        .expect("EX-2033 matches the butter's price");
+    let butter_of_12_november = set
+        .purchase_prices
+        .iter()
+        .find(|price| {
+            price.offer_id == butter_of_ex_2033.1 && price.date.to_string() == "2026-11-12"
+        })
+        .expect("the butter's price of 12 November 2026");
+
+    assert_eq!(prices.len(), 23, "the prices of the set");
+    let ids: BTreeSet<Uuid> = prices.iter().map(|price| price.id().into()).collect();
+    let of_the_set: BTreeSet<Uuid> = set.purchase_prices.iter().map(|price| price.id).collect();
+    assert_eq!(ids, of_the_set);
+    assert_eq!(given.len(), 15, "the prices the invoices give");
+    for (price, invoice) in &given {
+        assert_eq!(source_of(*price), Some(*invoice), "the source of {price}");
+    }
+    assert_eq!(
+        prices
+            .iter()
+            .filter(|price| price.invoice_id().is_some())
+            .count(),
+        15
+    );
+    assert_eq!(source_of(butter_of_12_november.id), Some(ex_2026.id));
+    assert_eq!(butter_of_ex_2033.2, butter_of_12_november.id);
+
+    let files = invoice_files();
+    for invoice in &set.invoices {
+        let kept = ports
+            .unit
+            .find_invoice(invoice.id.into())
+            .await
+            .expect("the invoice")
+            .unwrap_or_else(|| panic!("{} is not kept", invoice.number));
+        assert!(
+            matches!(kept.state(), InvoiceState::Recorded { .. }),
+            "{} is not recorded",
+            invoice.number
+        );
+        let file = ports
+            .unit
+            .find_invoice_file(invoice.id.into())
+            .await
+            .expect("the file")
+            .unwrap_or_else(|| panic!("{} has no file", invoice.number));
+        let printed = files
+            .iter()
+            .find(|printed| printed.name == invoice.file_name)
+            .expect("a file of the set");
+        assert_eq!(file.bytes(), printed.bytes.as_slice(), "{}", invoice.number);
+        let lines: Vec<Uuid> = kept.lines().iter().map(|line| line.id().into()).collect();
+        let of_the_set: Vec<Uuid> = invoice.lines.iter().map(|line| line.id).collect();
+        assert_eq!(lines, of_the_set, "the lines of {}", invoice.number);
+    }
+    let ex_2033_kept = ports
+        .unit
+        .find_invoice(ex_2033.id.into())
+        .await
+        .expect("EX-2033")
+        .expect("EX-2033 kept");
+    let butter_line = ex_2033_kept
+        .lines()
+        .iter()
+        .find(|line| Uuid::from(line.id()) == butter_of_ex_2033.0)
+        .expect("the butter's line of EX-2033");
+    assert!(
+        matches!(butter_line.link(), InvoiceLineLink::Offer { offer_id, .. }
+            if Uuid::from(*offer_id) == butter_of_ex_2033.1),
+        "{:?}",
+        butter_line.link()
+    );
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+    let labels: BTreeSet<String> = held
+        .rows
+        .iter()
+        .filter(|row| row.table == "invoice_label")
+        .map(|row| row.id.clone())
+        .collect();
+    let labels_of_the_set: BTreeSet<String> = set
+        .labels_confirmed()
+        .iter()
+        .map(|label| label.id.to_string())
+        .collect();
+    assert!(!labels.is_empty(), "no label confirmed");
+    assert_eq!(labels, labels_of_the_set);
+
+    let system = Actor::System {
+        name: "example-data".to_string(),
+    };
+    let entries = database.recorded().await;
+    assert!(
+        entries
+            .iter()
+            .all(|recorded| recorded.entry.actor() == &system)
+    );
+    for invoice in &set.invoices {
+        assert!(
+            entries.iter().any(
+                |recorded| recorded.entry.object_id() == invoice.id.to_string()
+                    && recorded.entry.source() == Some(Source::Invoice)
+            ),
+            "{} has no entry of its recording",
+            invoice.number
+        );
+    }
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(database.recorded().await.len(), entries.len());
+    assert_eq!(database.database().held_data().await.expect("after"), held);
 }

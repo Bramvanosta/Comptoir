@@ -28,8 +28,8 @@ pub use full_cost_cases::{
 };
 pub use identifiers::{
     appliance_id, article_id, category_id, channel_id, component_id, fixed_charge_amount_id,
-    fixed_charge_id, invoice_id, invoice_line_id, kwh_price_id, offer_id, packaging_id,
-    production_hours_id, purchase_price_id, recipe_id, sale_id, step_id, supplier_id,
+    fixed_charge_id, invoice_id, invoice_line_id, kwh_price_id, label_confirmed_id, offer_id,
+    packaging_id, production_hours_id, purchase_price_id, recipe_id, sale_id, step_id, supplier_id,
     target_hourly_rate_id,
 };
 pub use invoice_files::{ExampleInvoiceFile, INVOICES_FOLDER, invoice_files};
@@ -44,10 +44,10 @@ pub use shapes::{
     ExampleCategoryIcon, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
     ExampleFixedCharge, ExampleFixedChargeAmount, ExampleIngredient, ExampleInvoice,
     ExampleInvoiceAsRead, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleInvoiceToRead,
-    ExampleKwhPrice, ExampleLineAsRead, ExampleNestedRecipe, ExampleOffer, ExamplePackaging,
-    ExampleProduct, ExampleProductionHours, ExamplePurchasePrice, ExampleRecipe, ExampleSale,
-    ExampleStep, ExampleSupplier, ExampleTargetHourlyRate, ExampleVatAtRate, ExampleVenue,
-    ExampleYield,
+    ExampleKwhPrice, ExampleLabelConfirmed, ExampleLineAsRead, ExampleNestedRecipe, ExampleOffer,
+    ExamplePackaging, ExampleProduct, ExampleProductionHours, ExamplePurchasePrice, ExampleRecipe,
+    ExampleSale, ExampleStep, ExampleSupplier, ExampleTargetHourlyRate, ExampleVatAtRate,
+    ExampleVenue, ExampleYield,
 };
 
 /// A day the set writes, which is one: a day of the calendar written by hand.

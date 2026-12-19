@@ -4,7 +4,8 @@
 //! component, 8 a step, 9 an object of Profitability, whose second digit says which: 1 a fixed
 //! charge, 2 an amount of a fixed charge, 3 a target hourly rate, 4 production hours, 5 an
 //! appliance, 6 a price of the kWh, 7 a channel, 8 a sale, 9 a packaging, then, past the decimal
-//! digits, a an invoice and b a line of an invoice) and the last twelve count, written in decimal
+//! digits, a an invoice, b a line of an invoice and c a label confirmed, which the line that
+//! confirmed it first names: the same count) and the last twelve count, written in decimal
 //! digits: `70000000-0000-4000-8000-000000000105` is the fifth component of the first recipe,
 //! `97000000-0000-4000-8000-000000000002` the second channel, `b0000000-0000-4000-8000-000000000903`
 //! the third line of the ninth invoice.
@@ -22,6 +23,7 @@ const STEP: u128 = 8;
 const PROFITABILITY: u128 = 9;
 const INVOICE: u128 = 0xa;
 const INVOICE_LINE: u128 = 0xb;
+const LABEL_CONFIRMED: u128 = 0xc;
 const FIXED_CHARGE: u128 = 1;
 const FIXED_CHARGE_AMOUNT: u128 = 2;
 const TARGET_HOURLY_RATE: u128 = 3;
@@ -176,6 +178,13 @@ pub const fn invoice_id(count: u128) -> Uuid {
 /// it, from 1.
 pub const fn invoice_line_id(invoice: u128, position: u128) -> Uuid {
     identifier(INVOICE_LINE, invoice * PLACES + position)
+}
+
+/// The identifier of the label a line of an invoice recorded confirmed first for its supplier, by
+/// the identifier of that line: its count, under the kind of a label confirmed.
+pub const fn label_confirmed_id(line: Uuid) -> Uuid {
+    let kind_mask = 0xf << KIND_AT;
+    Uuid::from_u128((line.as_u128() & !kind_mask) | (LABEL_CONFIRMED << KIND_AT))
 }
 
 /// The identifier of a component, by the count of its recipe and its place in it, from 1.

@@ -2,8 +2,10 @@
 //! `comptoir-example-data` written into the database of a data folder through the use cases of
 //! Purchasing, Recipes and Profitability, as a person would enter it: the name of the venue the
 //! core made, the settings of the venue and its appliances first, so that the steps naming an
-//! appliance are linked to it as they are added, then the articles and the recipes, then the
-//! channels and what they sell. Each object is under the set's identifier, every entry of the
+//! appliance are linked to it as they are added, then the articles, the prices no invoice gives,
+//! the invoices recorded in their order (CPT-29.12), each dropped, read as its file prints it, its
+//! lines linked by a person and recorded, so that a price an invoice gives has it as its source,
+//! then the recipes, then the channels and what they sell. Each object is under the set's identifier, every entry of the
 //! change journal naming the system `example-data`. The set's today is the day of the load: the
 //! clock starts at noon of that day at the station and today at the station answers it, so the
 //! price that waits, dated the day after, is accepted whatever the day the load runs.
@@ -29,10 +31,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use comptoir_example_data::{
     ExampleArticle, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
-    ExampleFixedCharge, ExampleOffer, ExampleProduct, ExampleRecipe, ExampleSale,
+    ExampleFixedCharge, ExampleInvoice, ExampleInvoiceLineLink, ExampleOffer, ExampleProduct,
+    ExampleRecipe, ExampleSale, invoice_files,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
-use comptoir_kernel::{IdGenerator, Refusal};
+use comptoir_kernel::{Amount, IdGenerator, Refusal, shown_amount_value, shown_quantity_value};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChangeVenueOutcome,
     ChangeVenuePorts, ChangeVenueRequest, ChannelChange, ChannelPorts, ChannelWithIdsPorts,
@@ -45,10 +48,14 @@ use comptoir_profitability::{
     set_target_hourly_rate,
 };
 use comptoir_purchasing::{
-    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleType,
-    ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticlePorts,
-    CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest, OfferDetails, add_offer,
+    AddInvoicePorts, AddInvoiceRequest, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
+    AddPurchasePriceRequest, ArticleType, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
+    CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest,
+    InvoiceAsRead, InvoiceLineAsRead, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
+    LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLinePorts, LinkInvoiceLineRequest,
+    OfferDetails, RecordInvoicePorts, RecordInvoiceRequest, add_invoice_to_read, add_offer,
     add_purchase_price, choose_preferred_offer, create_article, create_supplier,
+    keep_invoice_reading, leave_invoice_line, link_invoice_line, record_invoice,
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
@@ -64,7 +71,7 @@ use crate::adapters::{ShellTime, SystemClock, UuidV7Generator, system_time_zone}
 use crate::purchasing::{Purchasing, SqliteFailure};
 use crate::recipes::Recipes;
 use crate::startup::{OpenedData, opened_with_its_station};
-use crate::venue::VenueSettings;
+use crate::venue::{VatOfTheVenue, VenueSettings};
 
 /// The name of the system that writes the example data, which every entry of its load names.
 pub use crate::journal::EXAMPLE_DATA_LOADER as LOADER;
@@ -216,6 +223,10 @@ pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
     let sales = set.sales.iter().flat_map(|sale| {
         std::iter::once(sale.id).chain(sale.packaging.iter().map(|packaging| packaging.id))
     });
+    let invoices = set.invoices.iter().flat_map(|invoice| {
+        std::iter::once(invoice.id).chain(invoice.lines.iter().map(|line| line.id))
+    });
+    let labels = set.labels_confirmed().into_iter().map(|label| label.id);
     suppliers
         .chain(articles)
         .chain(offers)
@@ -229,6 +240,8 @@ pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
         .chain(kwh_prices)
         .chain(channels)
         .chain(sales)
+        .chain(invoices)
+        .chain(labels)
         .map(|id| id.to_string())
         .collect()
 }
@@ -290,6 +303,10 @@ fn said(row: &HeldRow) -> String {
         "channel" => "the channel",
         "sale" => "the sale",
         "sale_packaging" => "the packaging",
+        "invoice" => "the invoice",
+        "invoice_file" => "the file of the invoice",
+        "invoice_line" => "the line of an invoice",
+        "invoice_label" => "the label confirmed",
         other => return format!("a row of the table {other}, {}", row.id),
     };
     format!("{word} {}", row.id)
@@ -417,7 +434,16 @@ impl Loader {
             let chosen = choose_preferred_offer(ports, request).await;
             written(offer.id, "the preferred offer", chosen)?;
         }
-        for price in &set.purchase_prices {
+        let given: BTreeSet<Uuid> = set
+            .invoices
+            .iter()
+            .flat_map(ExampleInvoice::prices_given)
+            .collect();
+        for price in set
+            .purchase_prices
+            .iter()
+            .filter(|price| !given.contains(&price.id))
+        {
             let request = AddPurchasePriceRequest {
                 offer_id: price.offer_id.into(),
                 date: price.date,
@@ -436,6 +462,9 @@ impl Loader {
                 add_purchase_price(ports, request),
             )
             .await?;
+        }
+        for invoice in &set.invoices {
+            self.record_invoice(set, invoice).await?;
         }
         for category in &set.categories {
             let request = CreateCategoryRequest {
@@ -813,6 +842,106 @@ impl Loader {
         )
     }
 
+    /// The invoice dropped with its file, read as its file prints it, the identifiers of its
+    /// lines the set's, each of its lines linked by a person to its offer or left, then recorded:
+    /// the prices it gives drawn under the set's identifiers, in the order of its lines, then the
+    /// labels it confirms first, under the identifiers of the lines that confirm them.
+    async fn record_invoice(
+        &self,
+        set: &ExampleData,
+        invoice: &ExampleInvoice,
+    ) -> Result<(), LoadFailure> {
+        let ports = self.purchasing.ports().await;
+        let file = invoice_files()
+            .into_iter()
+            .find(|file| file.name == invoice.file_name)
+            .ok_or_else(|| LoadFailure::Refused {
+                object: format!("the invoice {}", invoice.id),
+                message: format!("the set has no file {}", invoice.file_name),
+            })?;
+        let request = AddInvoiceRequest {
+            file_name: file.name.to_string(),
+            bytes: file.bytes,
+            actor: self.actor(),
+        };
+        let add = AddInvoicePorts {
+            writes: ports.unit,
+            ids: &self.ids,
+        };
+        self.with_id(invoice.id, "the invoice", add_invoice_to_read(add, request))
+            .await?;
+        let request = KeepInvoiceReadingRequest {
+            invoice_id: invoice.id.into(),
+            answer: Ok(as_printed(set, invoice)?),
+            reading: None,
+            actor: self.actor(),
+        };
+        let keep = KeepInvoiceReadingPorts {
+            writes: ports.unit,
+            ids: &self.ids,
+            station_time: ports.station_time,
+        };
+        let lines: Vec<Uuid> = invoice.lines.iter().map(|line| line.id).collect();
+        let read = keep_invoice_reading(keep, request);
+        drawing_for(
+            &self.ids,
+            invoice.id,
+            &lines,
+            "the reading of the invoice",
+            read,
+        )
+        .await?;
+        for line in &invoice.lines {
+            let link = LinkInvoiceLinePorts { writes: ports.unit };
+            let linked = match line.link {
+                ExampleInvoiceLineLink::Gives { offer_id, .. }
+                | ExampleInvoiceLineLink::Matches { offer_id, .. } => {
+                    let request = LinkInvoiceLineRequest {
+                        invoice_id: invoice.id.into(),
+                        line_id: line.id.into(),
+                        to: LineLinkedTo::Offer(offer_id.into()),
+                        actor: self.actor(),
+                    };
+                    link_invoice_line(link, request).await
+                }
+                ExampleInvoiceLineLink::Left => {
+                    let request = LeaveInvoiceLineRequest {
+                        invoice_id: invoice.id.into(),
+                        line_id: line.id.into(),
+                        actor: self.actor(),
+                    };
+                    leave_invoice_line(link, request).await
+                }
+            };
+            written(line.id, "the line of the invoice", linked)?;
+        }
+        let labels = set
+            .labels_confirmed()
+            .into_iter()
+            .filter(|label| lines.contains(&label.line_id))
+            .map(|label| label.id);
+        let ids: Vec<Uuid> = invoice.prices_given().into_iter().chain(labels).collect();
+        let request = RecordInvoiceRequest {
+            invoice_id: invoice.id.into(),
+            actor: self.actor(),
+        };
+        let record = RecordInvoicePorts {
+            writes: ports.unit,
+            venue: &VatOfTheVenue(ports.unit),
+            ids: &self.ids,
+            station_time: ports.station_time,
+        };
+        let recorded = record_invoice(record, request);
+        drawing_for(
+            &self.ids,
+            invoice.id,
+            &ids,
+            "the recording of the invoice",
+            recorded,
+        )
+        .await
+    }
+
     /// Writes the object `id` of the set through `write`, a use case that draws `id` as the
     /// identifier of what it creates.
     async fn with_id<T, O>(
@@ -825,6 +954,53 @@ impl Loader {
     }
 }
 
+/// The invoice as a reading answers what its file prints: the supplier as written and proposed by
+/// its name in the set, the number, the day and each total and figure of its lines as printed,
+/// without their unit; no article proposed, each line being linked by a person.
+fn as_printed(set: &ExampleData, invoice: &ExampleInvoice) -> Result<InvoiceAsRead, LoadFailure> {
+    let supplier = set
+        .suppliers
+        .iter()
+        .find(|supplier| supplier.id == invoice.supplier_id)
+        .ok_or_else(|| LoadFailure::Refused {
+            object: format!("the invoice {}", invoice.id),
+            message: "its supplier is none of the set".to_string(),
+        })?;
+    let vat = invoice
+        .vat
+        .iter()
+        .fold(Amount::zero(), |sum, at_rate| sum.plus(&at_rate.amount));
+    let date = &invoice.date;
+    Ok(InvoiceAsRead {
+        is_an_invoice: true,
+        supplier_written: Some(supplier.name.to_uppercase()),
+        supplier_proposed: Some(supplier.name.to_string()),
+        number: Some(invoice.number.to_string()),
+        date: Some(format!(
+            "{:02}/{:02}/{}",
+            date.day(),
+            date.month(),
+            date.year()
+        )),
+        amount_excluding_vat: Some(shown_amount_value(&invoice.amount_excluding_vat)),
+        vat: Some(shown_amount_value(&vat)),
+        amount_including_vat: Some(shown_amount_value(&invoice.amount_including_vat)),
+        lines: invoice
+            .lines
+            .iter()
+            .map(|line| InvoiceLineAsRead {
+                label: line.label.to_string(),
+                quantity: Some(line.quantity.to_string()),
+                pack_name: line.pack_name.map(str::to_string),
+                unit_price: Some(shown_amount_value(&line.unit_price)),
+                amount: Some(shown_amount_value(&line.amount)),
+                vat_rate: Some(shown_quantity_value(&line.vat_rate)),
+                article_proposed: None,
+            })
+            .collect(),
+    })
+}
+
 /// Writes the objects `ids` of the set through `write`, given `ids` to draw in their order, the
 /// first the identifier of the object named: a write that does not draw them all fails the load,
 /// since its objects would be kept under other identifiers or not at all.
@@ -834,7 +1010,18 @@ async fn drawing<T, O>(
     object: &str,
     write: impl Future<Output = Written<T, O>>,
 ) -> Result<(), LoadFailure> {
-    let id = ids[0];
+    drawing_for(given, ids[0], ids, object, write).await
+}
+
+/// Writes the object `id` of the set through `write`, given `ids` to draw in their order, those of
+/// what it writes: none, or others than `id`, for a write of an object that exists.
+async fn drawing_for<T, O>(
+    given: &TheSetsIdentifier,
+    id: Uuid,
+    ids: &[Uuid],
+    object: &str,
+    write: impl Future<Output = Written<T, O>>,
+) -> Result<(), LoadFailure> {
     given.give(ids);
     let done = write.await;
     if !given.drawn() {

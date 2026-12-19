@@ -201,3 +201,19 @@ pub async fn venue_made_when_none(
     };
     make_the_venue(MakeVenuePorts { writes: &unit }, request).await
 }
+
+/// Whether the venue is subject to VAT, as Purchasing asks it of Profitability to read and record
+/// an invoice and to read the spending (`VenueVat`, CPT-29.12): read from the venue Profitability
+/// keeps, through the reads outside any unit; a station without a venue yet is subject to VAT, as
+/// the venue the core makes for it (`Venue::made`).
+#[derive(Debug, Clone, Copy)]
+pub struct VatOfTheVenue<'a, R>(pub &'a R);
+
+impl<R: VenueReading> comptoir_purchasing::VenueVat for VatOfTheVenue<'_, R> {
+    type Error = R::Error;
+
+    async fn venue_is_subject_to_vat(&self) -> Result<bool, R::Error> {
+        let venue = self.0.find_venue().await?;
+        Ok(venue.is_none_or(|venue| venue.is_subject_to_vat()))
+    }
+}
