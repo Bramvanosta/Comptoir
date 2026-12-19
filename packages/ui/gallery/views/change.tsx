@@ -2,6 +2,7 @@ import {
   BadgeColour,
   BadgeSize,
   Change,
+  ChangeTone,
   LeafIcon,
   List,
   ListRow,
@@ -19,7 +20,8 @@ const CHANGE = {
 
 // Examples, on the fictional pastry shop: the change of a write as the inspector of Activité shows
 // it (CPT-16.13), a price before and after, a quantity before and after, a value created and one
-// removed.
+// removed; and the price of a line of an invoice (CPT-29.7) that rises, in the bad tone, and one
+// that falls, in the good tone.
 export const CHANGE_VIEWS: readonly View[] = [
   {
     ...CHANGE,
@@ -33,6 +35,20 @@ export const CHANGE_VIEWS: readonly View[] = [
             subtitle="Laiterie exemple"
           >
             <Change before="9,40 €" after="9,70 €" />
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon, size: BadgeSize.Line }}
+            title="Hausse"
+            subtitle="Laiterie exemple"
+          >
+            <Change before="9,40 €" after="9,60 €" tone={ChangeTone.Bad} />
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon, size: BadgeSize.Line }}
+            title="Baisse"
+            subtitle="Grossiste exemple"
+          >
+            <Change before="9,10 €" after="8,90 €" tone={ChangeTone.Good} />
           </ListRow>
           <ListRow
             badge={{ colour: BadgeColour.Lavender, icon: LeafIcon, size: BadgeSize.Line }}

@@ -180,7 +180,6 @@ function SupplierPopUp({
   const [isCreating, setIsCreating] = useState(false);
   const trigger = useRef<HTMLElement>(null);
   const label = t("purchasing.invoice.supplier");
-  const labelId = useId();
   const shown = fields.supplierShown ?? t("purchasing.invoice.chooseSupplier");
 
   async function choose(supplierId: string): Promise<void> {
@@ -196,7 +195,7 @@ function SupplierPopUp({
 
   return (
     <div className="ui-field">
-      <span id={labelId} className="ui-label" aria-hidden="true">
+      <span className="ui-label" aria-hidden="true">
         {label}
       </span>
       <Menu
