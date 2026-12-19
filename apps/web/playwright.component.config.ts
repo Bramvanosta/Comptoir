@@ -14,7 +14,11 @@ export default defineConfig({
   testMatch: "**/*.component.test.ts",
   outputDir: `${LEFT_FOLDER}/results`,
   globalSetup: "./src/testing/empty-screenshots.ts",
-  reporter: "@comptoir/browser-testing/quiet-reporter",
+  reporter: [
+    ["@comptoir/browser-testing/quiet-reporter"],
+    // How long the run took and its slowest tests, which CI prints (see the file).
+    ["@comptoir/browser-testing/durations-reporter"],
+  ],
   // Each test opens its own page and shares nothing.
   fullyParallel: true,
   // A test marked `only` would hide the others: it fails the run instead.
