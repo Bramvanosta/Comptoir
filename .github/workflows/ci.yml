@@ -202,7 +202,21 @@ jobs:
           mkdir -p "$crate/.config"
           cp src-tauri/.config/nextest.toml "$crate/.config/"
           printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn an_example_that_passes() {}' '    #[test]' '    fn an_example_that_fails() {' '        assert_eq!(1 + 1, 3, "an example value");' '    }' '}' > "$crate/src/lib.rs"
-          cd "$crate" && { cargo nextest run > out.txt 2>&1; echo "exit $?"; cat -A out.txt; }
+          cd "$crate"
+          cargo nextest run > out.txt 2>&1 || echo "exit $?"
+          cat -A out.txt
+      - name: Measure clippy
+        working-directory: src-tauri
+        run: cargo clippy --workspace --all-targets --locked --no-default-features -- -D warnings
+      - name: Measure nextest build
+        working-directory: src-tauri
+        run: cargo nextest run --workspace --locked --no-default-features --no-run
+      - name: Measure nextest run
+        working-directory: src-tauri
+        run: cargo nextest run --workspace --locked --no-default-features
+      - name: Measure doctests
+        working-directory: src-tauri
+        run: cargo test --doc --workspace --locked --no-default-features
       # Without the option, pnpm installs the dependencies before it runs a script: the check
       # needs none.
       - name: Run the checks of the Rust workspace
@@ -478,6 +492,14 @@ jobs:
               useradd --uid "$BUILDER" --create-home builder
               chown -R builder /work
             '
+      - name: Measure clippy
+        run: docker exec --user builder --env HOME=/home/builder --workdir /work/src-tauri "$COMPTOIR_CONTAINER" cargo clippy --workspace --all-targets --locked --features journeys -- -D warnings
+      - name: Measure nextest build
+        run: docker exec --user builder --env HOME=/home/builder --workdir /work/src-tauri "$COMPTOIR_CONTAINER" cargo nextest run --workspace --locked --features journeys --no-run
+      - name: Measure nextest run
+        run: docker exec --user builder --env HOME=/home/builder --workdir /work/src-tauri "$COMPTOIR_CONTAINER" cargo nextest run --workspace --locked --features journeys
+      - name: Measure doctests
+        run: docker exec --user builder --env HOME=/home/builder --workdir /work/src-tauri "$COMPTOIR_CONTAINER" cargo test --doc --workspace --locked --features journeys
       # Without the option, pnpm installs the dependencies before it runs a script: the check
       # needs none.
       - name: Run the checks of the feature desktop
