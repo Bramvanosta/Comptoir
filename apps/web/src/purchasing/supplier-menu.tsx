@@ -45,6 +45,8 @@ type Edited = {
   readonly value: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
+  /** A note, whose line breaks are kept. */
+  readonly isMultiline?: boolean;
   readonly changeOf: (typed: string) => SupplierChange;
   readonly refusedInput: RefusedInput;
   readonly keep: (answer: Supplier) => SupplierChanged;
@@ -102,6 +104,7 @@ function FieldForm({
             onValueChange={setTyped}
             {...(edited.placeholder === undefined ? {} : { placeholder: edited.placeholder })}
             {...(edited.maxLength === undefined ? {} : { maxLength: edited.maxLength })}
+            isMultiline={edited.isMultiline === true}
             {...(error === undefined ? {} : { error })}
           />
         </FieldGrid>
@@ -178,6 +181,7 @@ export function SupplierMenu({
       label: t("purchasing.suppliers.note"),
       value: supplier.note ?? "",
       placeholder: t("purchasing.suppliers.noNote"),
+      isMultiline: true,
       // Sent as typed: the core removes a note left blank.
       changeOf: (typed) => ({ note: typed }),
       refusedInput: () => t("purchasing.suppliers.noteRefused"),

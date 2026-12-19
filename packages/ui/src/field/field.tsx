@@ -44,6 +44,11 @@ export type FieldProps = Requirement & {
   readonly readOnly?: boolean;
   /** The most characters the input takes. */
   readonly maxLength?: number;
+  /**
+   * A text of several lines, a note: three lines high, its line breaks kept. Not for a figure, a
+   * date or a password.
+   */
+  readonly isMultiline?: boolean;
   readonly onBlur?: FocusEventHandler<HTMLElement>;
   /** The input, for a screen that brings the focus to its first refused field. */
   readonly ref?: Ref<HTMLElement>;
@@ -51,7 +56,8 @@ export type FieldProps = Requirement & {
 
 /**
  * A text input under its label, with a hint and an error under it, both tied to the input for
- * assistive technology; the error is announced when it appears.
+ * assistive technology; the error is announced when it appears. A text of several lines is a text
+ * area.
  */
 export function Field({
   label,
@@ -63,6 +69,7 @@ export function Field({
   optional,
   after,
   isFigure = false,
+  isMultiline = false,
   onValueChange,
   ref,
   ...input
@@ -72,7 +79,22 @@ export function Field({
   const { describedBy, messages } = useMessages({ hint, error });
   const isDecimal = type === FieldType.Decimal;
   const isInvalid = error !== undefined;
-  const control = (
+  const control = isMultiline ? (
+    <textarea
+      {...input}
+      ref={element}
+      id={id}
+      className="ui-input"
+      rows={3}
+      disabled={disabled}
+      onChange={(event) => onValueChange?.(event.target.value)}
+      aria-label={isLabelHidden ? nameOf({ label, optional }) : undefined}
+      aria-describedby={describedBy}
+      aria-invalid={isInvalid ? true : undefined}
+      data-invalid={isInvalid ? "" : undefined}
+      data-disabled={disabled ? "" : undefined}
+    />
+  ) : (
     <input
       {...input}
       ref={element}

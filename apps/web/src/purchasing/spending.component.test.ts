@@ -244,9 +244,10 @@ test("CPT-29.9 AC3: Modifier la note opens the sheet of the note, and Supprimer,
   await actions.click();
   await page.getByRole("menuitem", { name: "Modifier la note…" }).click();
   const sheet = page.getByRole("dialog", { name: "Note de Laiterie exemple" });
-  await expect(sheet.getByRole("textbox", { name: "Note" })).toHaveValue(
-    "Minimum de commande : 60 €",
-  );
+  const note = sheet.getByRole("textbox", { name: "Note" });
+  await expect(note).toHaveValue("Minimum de commande : 60 €");
+  // A note of several lines keeps them: the field is a text area.
+  expect(await note.evaluate((field) => field.tagName)).toBe("TEXTAREA");
   await checkScreen(page);
   await sheet.getByRole("button", { name: "Annuler" }).click();
   await expect(sheet).toHaveCount(0);
