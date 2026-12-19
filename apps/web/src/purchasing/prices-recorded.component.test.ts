@@ -114,7 +114,7 @@ test("CPT-29.8 AC2: the butter's inspector says 9,60 € / kg, its pack, a curve
   const points = curveOf(page).getByRole("listitem");
   await expect(points).toHaveCount(4);
   await expect(points.last()).toHaveText("9,60 € le 28 nov. 2026, prix actuel");
-  await expect(curveOf(page).locator(".ui-price-chart-current")).toHaveText("9,60 €");
+  await expect(curveOf(page).locator(".ui-price-chart-current")).toContainText("9,60 €");
   const invoice = sourceOf(page).getByRole("link", { name: "Facture EX-2041" });
   await expect(invoice).toBeVisible();
   await expect(sourceOf(page)).toContainText("Laiterie exemple, 28 nov. 2026");

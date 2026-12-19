@@ -50,10 +50,11 @@ test("CPT-15.2 AC1: the butter's inspector shows under Prix de l'offre retenue w
   await openTheArticle(page, "price-rise", BUTTER);
 
   await expect(changeOf(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
-  // Right under the prices of the preferred offer.
+  // Under the prices of the preferred offer and where its price came from (CPT-29.8).
   const headings = inspectorOf(page).locator(".article-inspector-section > h2");
   await expect(headings.nth(0)).toHaveText("Prix de l'offre retenue");
-  await expect(headings.nth(1)).toHaveText("Ce que la hausse a changé 6 recettes");
+  await expect(headings.nth(1)).toHaveText("D'où vient ce prix");
+  await expect(headings.nth(2)).toHaveText("Ce que la hausse a changé 6 recettes");
   await expect(changeOf(page).locator(".ui-line")).toHaveCount(6);
   // The recipes sold by the piece first, the bases last, in the core's order.
   await expect(changeOf(page).locator(".ui-line-label").first()).toContainText(
