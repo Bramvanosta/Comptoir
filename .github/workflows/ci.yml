@@ -182,6 +182,56 @@ jobs:
         if: failure() || cancelled()
         run: cat node_modules/.comptoir/*.txt 2>/dev/null || true
 
+  # The format check, the lint and the tests of the Rust workspace, without the feature `desktop`.
+  check-rust-experiment:
+    name: check (rust, without debug information)
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+      - name: Keep the build of the Rust workspace
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - name: Measure fmt
+        working-directory: src-tauri
+        run: cargo fmt --check
+      - name: Measure clippy workspace
+        working-directory: src-tauri
+        run: cargo clippy --workspace --all-targets --locked --no-default-features -- -D warnings
+      - name: Measure clippy journeys
+        working-directory: src-tauri
+        run: cargo clippy --locked --no-default-features --features journeys --bin comptoir-journeys -- -D warnings
+      - name: Measure clippy mcp
+        working-directory: src-tauri
+        run: cargo clippy --locked --no-default-features --bin comptoir-mcp -- -D warnings
+      - name: Measure test build
+        working-directory: src-tauri
+        run: cargo test --workspace --locked --no-default-features --no-run
+      - name: Measure test run
+        working-directory: src-tauri
+        run: cargo test --workspace --locked --no-default-features
+      # Without the option, pnpm installs the dependencies before it runs a script: the check
+      # needs none.
+      - name: Run the checks of the Rust workspace
+        run: pnpm --config.verify-deps-before-run=false check:rust
+      - name: Show the full output of the failing checks
+        if: failure() || cancelled()
+        run: cat node_modules/.comptoir/*.txt 2>/dev/null || true
+
   # The journeys, on the Rust core, without PostgreSQL: their setup builds `comptoir-journeys`,
   # `comptoir-mcp` and `load-example-data` and runs the shell on a SQLite of its own, which the
   # journeys of the assistant drive `comptoir-mcp` on.
@@ -444,8 +494,8 @@ jobs:
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/target
-          key: desktop-${{ env.COMPTOIR_RUST_IMAGE }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: desktop-${{ env.COMPTOIR_RUST_IMAGE }}-
+          key: desktop-2-${{ env.COMPTOIR_RUST_IMAGE }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: desktop-2-${{ env.COMPTOIR_RUST_IMAGE }}-
       - name: Start the container of this run
         run: |
           echo "Runner $(uname -m), Docker engine $(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')."
@@ -512,7 +562,12 @@ jobs:
       # the extracted sources of the registry, which cargo extracts again from its archives.
       - name: Keep the build of the Rust workspace
         if: steps.restore.outputs.cache-hit != 'true'
-        run: du -sh "$RUNNER_TEMP/cargo/registry/index" "$RUNNER_TEMP/cargo/registry/cache" "$RUNNER_TEMP/cargo/target"
+        run: |
+          debug="$RUNNER_TEMP/cargo/target/debug"
+          du -sh "$debug"/* "$debug"/build/* | sort -h | tail -n 30
+          rm -rf "$debug"/build/comptoir "$debug"/build/comptoir-* "$debug"/build/claude-api
+          find "$debug" -maxdepth 1 -type f -delete
+          du -sh "$RUNNER_TEMP/cargo/registry/index" "$RUNNER_TEMP/cargo/registry/cache" "$RUNNER_TEMP/cargo/target"
       - name: Save the build of the Rust workspace
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
