@@ -14,25 +14,32 @@ use comptoir_assistant::{
     PhotoPreparation, PhotoUnreadable, PreparedPhoto, ReadingTaken, keep_reading,
 };
 use comptoir_example_data::{example_data, invoice_files};
+use comptoir_journal::testing::FixedClock;
+use comptoir_journal::testing::contract::time;
 use comptoir_journal::{Actor, StationId};
+use comptoir_kernel::StationTime;
+use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    InvoiceFileOpening, InvoiceFirstPage, change_invoice_inner, correct_invoice_line_inner,
-    create_article_for_invoice_line_inner, create_supplier_inner, discard_invoice_inner,
-    leave_invoice_line_inner, link_invoice_line_inner, list_invoices_inner,
-    open_invoice_file_inner, read_invoice_inner, read_invoice_preview_inner,
+    FirstPage, InvoiceFileOpening, InvoiceFirstPage, add_purchase_price_inner,
+    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
+    create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
+    link_invoice_line_inner, list_changes_inner, list_invoices_inner, open_invoice_file_inner,
+    read_invoice_inner, read_invoice_preview_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
     ArticleOfAnInvoiceLine, ArticleType, ErrorDto, InvalidInput, InvoiceChangeGiven, InvoiceFilter,
-    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, ShownInvoiceLine, ShownInvoiceLinePrice,
-    ShownInvoiceLineState, ShownInvoiceRead, SupplierCreation, Tone, TypedQuantity, Unit,
+    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, JournalQuery, PurchasePriceAddition,
+    RefusedField, ShownInvoiceLine, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
+    SupplierCreation, Tone, TypedQuantity, Unit,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::venue::VatOfTheVenue;
 use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, InvoiceAsRead, InvoiceId, KeepInvoiceReadingPorts,
-    KeepInvoiceReadingRequest, ReadingByAi, add_invoice_to_read, keep_invoice_reading,
+    KeepInvoiceReadingRequest, ReadingByAi, VenueVat, add_invoice_to_read, keep_invoice_reading,
 };
 use comptoir_sqlite::SqliteReadingLedger;
 use comptoir_sqlite::test_database::TestDatabase;
@@ -41,15 +48,36 @@ use uuid::Uuid;
 /// What the reading of EX-2041 cost, in millionths of a dollar: an example.
 const COST_OF_A_READING: u64 = 21_400;
 
+/// When EX-2041 was read, a quarter past nine in UTC on the set's today: 10:15 at the venue.
+const READ_AT: &str = "2026-11-30T09:15:00Z";
+
+/// The time the screens are read at, at noon on the set's today, the venue one hour ahead of UTC.
+const NOON: &str = "2026-11-30T11:00:00Z";
+
+/// A venue not subject to VAT, whose amount is the amount including VAT.
+struct NotSubjectToVat;
+
+impl VenueVat for NotSubjectToVat {
+    type Error = sqlx::Error;
+
+    async fn venue_is_subject_to_vat(&self) -> Result<bool, sqlx::Error> {
+        Ok(false)
+    }
+}
+
 /// A fictional picture the double draws every first page as.
 const DRAWN: &[u8] = b"\x89PNG\r\n\x1a\npage-exemple";
 
-/// The first page drawn by the test, the same picture for every PDF.
+/// The first page drawn by the test, the same picture for every PDF, of two pages as the double
+/// counts them.
 struct TestDrawing;
 
 impl InvoiceFirstPage for TestDrawing {
-    async fn first_page_of(&self, _pdf: &[u8]) -> Option<Vec<u8>> {
-        Some(DRAWN.to_vec())
+    async fn first_page_of(&self, _pdf: &[u8]) -> Option<FirstPage> {
+        Some(FirstPage {
+            png: DRAWN.to_vec(),
+            pages: Some(2),
+        })
     }
 }
 
@@ -62,26 +90,47 @@ impl PhotoPreparation for NoPhotoPreparation {
     }
 }
 
-/// The opening of the test: it keeps the name and the size of each file it is given.
+/// The opening of the test: it keeps the invoice, the name and the size of each file it is given,
+/// and each invoice whose copy it is asked to remove.
 #[derive(Default)]
-struct TestOpening(Mutex<Vec<(String, usize)>>);
+struct TestOpening {
+    opened: Mutex<Vec<(Uuid, String, usize)>>,
+    forgotten: Mutex<Vec<Uuid>>,
+}
 
 impl InvoiceFileOpening for TestOpening {
-    async fn open_in_preview(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        self.0
-            .lock()
-            .expect("the files opened")
-            .push((name.to_string(), bytes.len()));
+    async fn open_in_preview(
+        &self,
+        invoice_id: Uuid,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(), String> {
+        self.opened.lock().expect("the files opened").push((
+            invoice_id,
+            name.to_string(),
+            bytes.len(),
+        ));
         Ok(())
+    }
+
+    async fn forget(&self, invoice_id: Uuid) {
+        self.forgotten
+            .lock()
+            .expect("the copies removed")
+            .push(invoice_id);
     }
 }
 
 /// The example data loaded on a database of its own, Purchasing of the person at the station on
 /// it at the set's today, and the ledger of its readings.
 struct Loaded {
-    _database: TestDatabase,
+    database: TestDatabase,
+    station: StationId,
+    station_time: Arc<dyn StationTime>,
     purchasing: Purchasing,
     ledger: SqliteReadingLedger,
+    /// The time the screens are read at.
+    at_noon: FixedStationTime,
 }
 
 impl Loaded {
@@ -107,13 +156,16 @@ impl Loaded {
             station,
             clock,
             Arc::new(UuidV7Generator),
-            station_time,
+            Arc::clone(&station_time),
         );
         let ledger = SqliteReadingLedger::on(database.database());
         Self {
-            _database: database,
+            database,
+            station,
+            station_time,
             purchasing,
             ledger,
+            at_noon: FixedStationTime::at(time(NOON), 1),
         }
     }
 
@@ -145,7 +197,8 @@ impl Loaded {
             output_tokens: 200,
             cost: COST_OF_A_READING,
         };
-        let reading = keep_reading(&self.ledger, &SystemClock, &UuidV7Generator, taken)
+        let read_at = FixedClock::at(time(READ_AT));
+        let reading = keep_reading(&self.ledger, &read_at, &UuidV7Generator, taken)
             .await
             .expect("the reading kept in the ledger");
         let keep = KeepInvoiceReadingPorts {
@@ -181,10 +234,59 @@ impl Loaded {
             ports.unit,
             &VatOfTheVenue(ports.unit),
             &self.ledger,
-            ports.station_time,
+            &self.at_noon,
             id,
         )
         .await
+    }
+
+    /// The invoice read for its screen at a venue not subject to VAT.
+    async fn read_without_vat(&self, id: Uuid) -> ShownInvoiceRead {
+        let ports = self.purchasing.ports().await;
+        read_invoice_inner(
+            ports.unit,
+            &NotSubjectToVat,
+            &self.ledger,
+            &self.at_noon,
+            id,
+        )
+        .await
+        .expect("the invoice read")
+    }
+
+    /// The price typed by hand for an offer on a day, as `9,40`.
+    async fn price_typed(&self, offer_id: Uuid, date: &str, amount: &str) {
+        let ports = self.purchasing.ports().await;
+        let addition = PurchasePriceAddition {
+            date: date.to_string(),
+            amount: amount.to_string(),
+        };
+        add_purchase_price_inner(&ports, offer_id, addition)
+            .await
+            .expect("the price typed");
+    }
+
+    /// Undoes the last write of the journal, as the person asks it.
+    async fn undo_the_last_write(&self) -> Result<(), ErrorDto> {
+        let journal = Journal::on(
+            self.database.database(),
+            self.station,
+            Arc::clone(&self.station_time),
+        );
+        let journal = journal.ports().await.expect("the journal");
+        let query = JournalQuery {
+            actor: None,
+            after: None,
+            search: None,
+        };
+        let page = list_changes_inner(&journal, query)
+            .await
+            .expect("the changes");
+        let write = page.changes[0].write.parse().expect("a UUID");
+        let ports = self.purchasing.ports().await;
+        undo_write_inner(&journal, ports.unit, ports.actor, write)
+            .await
+            .map(|_| ())
     }
 }
 
@@ -301,16 +403,14 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
         "la facture, les noms de tes articles et de tes fournisseurs"
     );
     assert_eq!(read.file.cost_shown.as_deref(), Some("environ 0,02\u{A0}$"));
-    assert!(
-        read.file
-            .read_shown
-            .as_deref()
-            .is_some_and(|shown| !shown.is_empty())
+    assert_eq!(
+        read.file.read_shown.as_deref(),
+        Some("aujourd'hui \u{E0} 10:15")
     );
 }
 
 #[tokio::test]
-async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_its_pages() {
+async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_its_pages_counted() {
     let loaded = Loaded::new().await;
     let id = loaded.ex_2041().await;
     let ports = loaded.purchasing.ports().await;
@@ -321,7 +421,8 @@ async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_it
 
     assert_eq!(preview.media_type, "image/png");
     assert_eq!(BASE64.decode(&preview.base64).expect("base 64"), DRAWN);
-    assert_eq!(preview.pages_shown, "1");
+    // The pages the drawing counted.
+    assert_eq!(preview.pages_shown, "2");
 
     let unknown = read_invoice_preview_inner(
         ports.unit,
@@ -350,8 +451,8 @@ async fn cpt_29_14_ac1_the_file_of_ex_2041_is_opened_in_apercu_as_it_was_given()
         .find(|file| file.name == set.invoice_to_read.file_name)
         .expect("the file of EX-2041");
     assert_eq!(
-        *opening.0.lock().expect("the files opened"),
-        vec![(file.name.to_string(), file.bytes.len())]
+        *opening.opened.lock().expect("the files opened"),
+        vec![(id, file.name.to_string(), file.bytes.len())]
     );
 }
 
@@ -375,10 +476,16 @@ async fn cpt_29_14_ac2_the_mascarpone_created_is_said_with_its_first_price_and_a
     let used =
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article("Beurre doux 82 %"))
             .await;
-    let Err(ErrorDto::ArticleNameAlreadyUsed { message, .. }) = used else {
+    let Err(ErrorDto::ArticleNameAlreadyUsed { message, data }) = used else {
         panic!("a name used is refused: {used:?}");
     };
-    assert!(message.ends_with('.') && message.starts_with(char::is_uppercase));
+    // The sentence the core wrote, which "Nom" shows, and the article that has the name.
+    assert_eq!(
+        message,
+        "The name is already used by the article \"Beurre doux 82 %\"."
+    );
+    // Without the article: the name may be the one another line of the invoice creates.
+    assert_eq!(data.article, None);
 
     create_article_for_invoice_line_inner(&ports, id, mascarpone, article("Mascarpone 40 %"))
         .await
@@ -443,12 +550,16 @@ async fn cpt_29_14_ac3_the_butter_without_its_price_says_it_and_its_price_correc
         correct_invoice_line_inner(&ports, id, butter.id, correction(None, Some("250"))).await;
     let Err(ErrorDto::InvalidInput {
         data: InvalidInput { field, .. },
-        ..
+        message,
     }) = refused
     else {
         panic!("a rate of 250 is refused on the rate: {refused:?}");
     };
     assert_eq!(field, "vatRate");
+    assert_eq!(
+        message,
+        "A VAT rate is 0 % or more and below 100 %, such as 5,5."
+    );
 }
 
 #[tokio::test]
@@ -492,14 +603,17 @@ async fn cpt_29_14_ac4_a_supplier_created_from_the_invoice_leaves_every_line_to_
 }
 
 #[tokio::test]
-async fn cpt_29_14_ac4_ex_2041_discarded_is_gone_from_the_list_with_its_file() {
+async fn cpt_29_14_ac4_ex_2041_discarded_is_gone_from_the_list_with_its_file_and_its_copy() {
     let loaded = Loaded::new().await;
     let id = loaded.ex_2041().await;
     let ports = loaded.purchasing.ports().await;
+    let opening = TestOpening::default();
 
-    discard_invoice_inner(&ports, id)
+    discard_invoice_inner(&ports, &opening, id)
         .await
         .expect("the invoice discarded");
+
+    assert_eq!(*opening.forgotten.lock().expect("the copies removed"), [id]);
 
     let filter = InvoiceFilter {
         supplier_id: None,
@@ -538,6 +652,35 @@ async fn cpt_29_14_each_change_of_a_line_is_answered_on_its_field() {
         panic!("an offer of another supplier is refused: {other:?}");
     };
     assert_eq!(data.field, "offerId");
+
+    // An article dosed in grams created with a pot of half a litre, which it has no weight for.
+    let in_litres = ArticleOfAnInvoiceLine {
+        name: "Mascarpone 40 %".to_string(),
+        article_type: ArticleType::Ingredient,
+        unit: Unit::Gram,
+        pack_size: TypedQuantity {
+            value: "0,5".to_string(),
+            unit: Unit::Litre,
+        },
+    };
+    let not_converting =
+        create_article_for_invoice_line_inner(&ports, id, mascarpone, in_litres).await;
+    let Err(ErrorDto::PackDoesNotConvert { data, message }) = not_converting else {
+        panic!("a pack that does not convert is refused: {not_converting:?}");
+    };
+    assert_eq!(
+        serde_json::to_value(&data).expect("JSON"),
+        serde_json::json!({
+            "field": "packSize",
+            "offerId": null,
+            "from": "volume",
+            "to": "mass",
+        })
+    );
+    assert_eq!(
+        message,
+        "The pack of the line does not convert to the unit of the article: from volume to mass."
+    );
 
     let unknown = leave_invoice_line_inner(&ports, id, Uuid::now_v7()).await;
     assert!(matches!(unknown, Err(ErrorDto::UnknownInvoiceLine { .. })));
@@ -610,8 +753,10 @@ async fn cpt_29_14_a_recorded_invoice_is_neither_changed_nor_discarded() {
         .expect("the unit")
         .expect("the invoice recorded");
 
-    let discarded = discard_invoice_inner(&ports, id).await;
+    let opening = TestOpening::default();
+    let discarded = discard_invoice_inner(&ports, &opening, id).await;
     assert!(matches!(discarded, Err(ErrorDto::InvoiceRecorded { .. })));
+    assert!(opening.forgotten.lock().expect("the copies").is_empty());
     let left = leave_invoice_line_inner(&ports, id, mascarpone).await;
     assert!(matches!(left, Err(ErrorDto::InvoiceRecorded { .. })));
     let read = loaded.read(id).await.expect("read");
@@ -621,5 +766,196 @@ async fn cpt_29_14_a_recorded_invoice_is_neither_changed_nor_discarded() {
         read.subtitle.contains("enregistr\u{E9}e "),
         "{}",
         read.subtitle
+    );
+}
+
+#[tokio::test]
+async fn cpt_29_14_a_line_of_an_invoice_without_a_supplier_is_refused_supplier_missing() {
+    let loaded = Loaded::new().await;
+    let answer = InvoiceAsRead {
+        supplier_written: Some("FROMAGERIE EXEMPLE".to_string()),
+        supplier_proposed: None,
+        ..the_invoice_to_read_as_read(&example_data())
+    };
+    let id = loaded.read_as(answer).await;
+    let read = loaded.read(id).await.expect("read");
+    let mascarpone = line(&read, MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+
+    let link = InvoiceLineLinkGiven::Article {
+        article_id: comptoir_example_data::article_id::BEURRE,
+        pack_size: None,
+    };
+    let refused = link_invoice_line_inner(&ports, id, mascarpone, link).await;
+
+    let Err(ErrorDto::SupplierMissing { data, message }) = refused else {
+        panic!("a line is linked once the supplier is chosen: {refused:?}");
+    };
+    assert_eq!(
+        data,
+        RefusedField {
+            field: "supplierId".to_string()
+        }
+    );
+    assert_eq!(
+        message,
+        "The invoice has no supplier: choose it before its lines are linked."
+    );
+}
+
+#[tokio::test]
+async fn cpt_29_14_at_a_venue_not_subject_to_vat_the_lines_with_their_vat_are_the_amount() {
+    let loaded = Loaded::new().await;
+    let answer = InvoiceAsRead {
+        amount_excluding_vat: None,
+        ..the_invoice_to_read_as_read(&example_data())
+    };
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read_without_vat(id).await;
+
+    assert_eq!(read.fields.amount_heading, "Montant");
+    assert_eq!(read.fields.amount_shown, "133,04\u{A0}\u{20AC}");
+    assert_eq!(read.total.shown.as_deref(), Some("133,04\u{A0}\u{20AC}"));
+    assert_eq!(
+        read.total.checked.shown,
+        "\u{E9}gal au montant de la facture"
+    );
+    assert_eq!(read.total.checked.tone, Tone::Good);
+
+    let ports = loaded.purchasing.ports().await;
+    let amount = InvoiceChangeGiven {
+        supplier_id: None,
+        number: None,
+        date: None,
+        amount: Some("135,00".to_string()),
+    };
+    change_invoice_inner(&ports, &NotSubjectToVat, id, amount)
+        .await
+        .expect("the amount changed");
+    let read = loaded.read_without_vat(id).await;
+    assert_eq!(read.fields.amount_shown, "135,00\u{A0}\u{20AC}");
+    assert_eq!(read.total.checked.tone, Tone::Bad);
+    assert_eq!(
+        read.total.checked.shown,
+        "1,96\u{A0}\u{20AC} de moins que le montant de la facture"
+    );
+}
+
+#[tokio::test]
+async fn cpt_29_14_lines_whose_prices_the_day_has_already_record_the_invoice_alone() {
+    let loaded = Loaded::new().await;
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let butter = answer
+        .lines
+        .iter_mut()
+        .find(|line| line.label == BUTTER)
+        .expect("the butter");
+    // 9,40 €, the price of the plaque since 12 November 2026.
+    butter.unit_price = Some("9,40".to_string());
+    butter.amount = Some("94,00".to_string());
+    let id = loaded.read_as(answer).await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+    leave_invoice_line_inner(&ports, id, mascarpone)
+        .await
+        .expect("the mascarpone left");
+
+    let read = loaded.read(id).await.expect("read");
+
+    assert_eq!(read.record_shown, "Enregistrer la facture");
+    assert_eq!(line(&read, BUTTER).said, None);
+    assert!(read.can_record);
+}
+
+#[tokio::test]
+async fn cpt_29_14_a_price_of_the_day_typed_by_hand_is_corrected_and_counted() {
+    let loaded = Loaded::new().await;
+    loaded
+        .price_typed(
+            comptoir_example_data::offer_id::LAIT_ENTIER,
+            "2026-11-28",
+            "1,10",
+        )
+        .await;
+    let id = loaded.ex_2041().await;
+
+    let read = loaded.read(id).await.expect("read");
+
+    let milk = line(&read, MILK);
+    assert_eq!(
+        milk.said.as_deref(),
+        Some("Corrige le prix du 28 nov. 2026 saisi \u{E0} la main, 1,10\u{A0}\u{20AC}.")
+    );
+    assert!(!milk.flagged);
+    // The butter added, the milk corrected.
+    assert_eq!(read.record_shown, "Enregistrer 2 prix");
+}
+
+#[tokio::test]
+async fn cpt_29_14_a_price_of_the_day_another_invoice_gave_refuses_the_line_and_is_not_counted() {
+    let loaded = Loaded::new().await;
+    // Dated 12 November 2026, the day EX-2026 gave the plaque its price of 9,40 €.
+    let answer = InvoiceAsRead {
+        date: Some("12/11/2026".to_string()),
+        ..the_invoice_to_read_as_read(&example_data())
+    };
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read(id).await.expect("read");
+
+    let butter = line(&read, BUTTER);
+    assert_eq!(
+        butter.said.as_deref(),
+        Some("Le prix du 12 nov. 2026 vient d\u{E9}j\u{E0} de la facture EX-2026.")
+    );
+    assert!(butter.flagged);
+    // The milk alone: its price of 1,00 € is from 17 November 2026, after the invoice's day.
+    assert_eq!(read.record_shown, "Enregistrer 1 prix");
+}
+
+#[tokio::test]
+async fn cpt_29_14_the_creation_of_the_supplier_undone_leaves_the_invoice_its_supplier_to_choose() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let ports = loaded.purchasing.ports().await;
+    let creation = SupplierCreation {
+        name: "Cr\u{E8}merie exemple".to_string(),
+        note: None,
+    };
+    let supplier = create_supplier_inner(&ports, creation)
+        .await
+        .expect("the supplier created");
+    let given = InvoiceChangeGiven {
+        supplier_id: Some(supplier.id.parse().expect("an identifier")),
+        number: None,
+        date: None,
+        amount: None,
+    };
+    change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, given)
+        .await
+        .expect("the supplier chosen");
+
+    // The choice of the invoice is outside the journal: its last write is the creation.
+    loaded
+        .undo_the_last_write()
+        .await
+        .expect("the creation undone");
+    let read = loaded.read(id).await.expect("read");
+
+    assert_eq!(read.fields.supplier_id, None);
+    assert_eq!(read.fields.supplier_shown, None);
+    assert!(
+        read.subtitle.starts_with("Fournisseur \u{E0} choisir"),
+        "{}",
+        read.subtitle
+    );
+    assert!(
+        read.lines
+            .iter()
+            .filter(|line| line.state == ShownInvoiceLineState::ToLink)
+            .all(|line| line.subtitle == "Fournisseur \u{E0} choisir"),
+        "{:?}",
+        read.lines
     );
 }

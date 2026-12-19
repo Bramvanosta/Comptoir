@@ -3408,7 +3408,8 @@ async fn cpt_29_14_ac5_each_command_of_an_invoice_reviewed_asked_over_the_loopba
     let discarded = invoke(address, "discard_invoice", &of_the_invoice).await;
     assert_eq!((discarded.status, discarded.json()), (200, Value::Null));
     let again = invoke(address, "discard_invoice", &of_the_invoice).await;
-    let again_by_the_operation = as_json(discard_invoice_inner(&ports, invoice_id).await);
+    let opening = journeys::JourneysOpening;
+    let again_by_the_operation = as_json(discard_invoice_inner(&ports, &opening, invoice_id).await);
     assert_eq!((again.status, again.json()), (422, again_by_the_operation));
     let gone = invoke(address, "read_invoice", &of_the_invoice).await;
     assert_eq!(gone.status, 422);

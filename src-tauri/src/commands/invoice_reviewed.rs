@@ -15,20 +15,21 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use comptoir_assistant::{PhotoPreparation, ReadingLedger, prepare_photo};
 use comptoir_journal::WriteUnit;
 use comptoir_kernel::{
-    Amount, BEFORE_A_COLON, Ratio, Sign, StationTime, joined_in_french, said_day_beside,
-    shown_amount, shown_amount_per_reference_unit, shown_amount_value, shown_count, shown_day,
-    shown_number, shown_quantity, shown_quantity_value, shown_with_its_noun,
+    Amount, BEFORE_A_COLON, CalendarDay, Ratio, Sign, StationTime, joined_in_french,
+    said_day_beside, shown_amount, shown_amount_per_reference_unit, shown_amount_value,
+    shown_count, shown_day, shown_number, shown_quantity, shown_quantity_value,
+    shown_with_its_noun,
 };
 use comptoir_purchasing::{
     self as purchasing, ArticleReading, ArticleRepository, ChangeInvoiceRequest,
     CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, CorrectedField,
     DiscardInvoiceOutcome, DiscardInvoicePorts, DiscardInvoiceRequest, Invoice, InvoiceChange,
-    InvoiceField, InvoiceFileKind, InvoiceId, InvoiceLine, InvoiceLineCorrection, InvoiceLineField,
+    InvoiceField, InvoiceFileKind, InvoiceLine, InvoiceLineCorrection, InvoiceLineField,
     InvoiceLineId, InvoiceLineMatching, InvoiceListing, InvoiceReadingFailure, InvoiceRepository,
     InvoiceState, LeaveInvoiceLineRequest, LeftBy, LineLinkedTo, LineMatched, LineNotPriced,
     LinePriceOutcome, LinePriced, LineRead, LineToLink, LinkInvoiceLineOutcome,
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest, OfferReading,
-    OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared,
+    OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared, PriceOnTheDay,
     ReadInvoicePorts, SameDayPriceBy, SupplierReading, SupplierRepository, VenueVat,
     change_invoice, correct_invoice_line, discard_invoice, leave_invoice_line, link_invoice_line,
     mark_invoice_line_to_create, read_invoice, read_invoice_file,
@@ -191,61 +192,34 @@ fn to_link_said(why: &LineToLink) -> String {
     }
 }
 
-/// What the invoice's day and the other invoices give a line to say.
-struct OfTheDay<'a> {
-    day: Option<&'a comptoir_kernel::CalendarDay>,
-    numbers: &'a HashMap<InvoiceId, Option<String>>,
-}
-
-/// What is said of a line linked to an offer whose price of the invoice's day is set already:
-/// another invoice gave it at another price, which the recording refuses; the person typed it at
-/// another price, which the recording corrects. Whether it refuses.
-fn same_day_said(priced: &LinePriced, of_the_day: &OfTheDay<'_>) -> Option<(String, bool)> {
-    let same_day = priced.same_day.as_ref()?;
-    if same_day.price.amount() == &priced.price {
-        return None;
-    }
-    let day = of_the_day.day.map_or_else(String::new, shown_day);
-    match same_day.set_by {
-        SameDayPriceBy::AnotherInvoice(other) => {
-            let number = of_the_day
-                .numbers
-                .get(&other)
-                .cloned()
-                .flatten()
-                .unwrap_or_else(|| "sans num\u{E9}ro".to_string());
+/// What is said of a line linked to an offer whose price of the invoice's day is set already, as
+/// the recording writes it (`PriceOnTheDay`): another invoice gave it at another price, which the
+/// recording refuses; the person typed it at another price, which the recording corrects. Whether
+/// it refuses.
+fn same_day_said(priced: &LinePriced, day: Option<&CalendarDay>) -> Option<(String, bool)> {
+    let day = day.map_or_else(String::new, shown_day);
+    match &priced.on_the_day {
+        PriceOnTheDay::Refused { .. } => {
+            let number = match priced.same_day.as_ref().map(|same_day| &same_day.set_by) {
+                Some(SameDayPriceBy::AnotherInvoice {
+                    number: Some(number),
+                    ..
+                }) => number.clone(),
+                _ => "sans num\u{E9}ro".to_string(),
+            };
             Some((
                 format!("Le prix du {day} vient d\u{E9}j\u{E0} de la facture {number}."),
                 true,
             ))
         }
-        SameDayPriceBy::Hand => Some((
+        PriceOnTheDay::Correct(typed) if typed.invoice_id().is_none() => Some((
             format!(
                 "Corrige le prix du {day} saisi \u{E0} la main, {}.",
-                shown_amount(same_day.price.amount())
+                shown_amount(typed.amount())
             ),
             false,
         )),
-        SameDayPriceBy::ThisInvoice => None,
-    }
-}
-
-/// How many prices the recording of a line writes: none for a price its offer has on the day, one
-/// otherwise, none for a line that gives no price or that the recording refuses.
-fn prices_written(read: &LineRead) -> u64 {
-    match &read.matched {
-        LineMatched::Offer {
-            priced: Ok(priced), ..
-        } => match &priced.same_day {
-            Some(same_day) => u64::from(
-                same_day.price.amount() != &priced.price
-                    && !matches!(same_day.set_by, SameDayPriceBy::AnotherInvoice(_)),
-            ),
-            None => u64::from(!matches!(priced.compared, PriceCompared::Unchanged { .. })),
-        },
-        LineMatched::ArticleToGainAnOffer { priced: Ok(_), .. }
-        | LineMatched::ToCreate { priced: Ok(_), .. } => 1,
-        _ => 0,
+        _ => None,
     }
 }
 
@@ -254,7 +228,7 @@ fn shown_line(
     line: &InvoiceLine,
     read: &LineRead,
     places: &HashMap<InvoiceLineId, usize>,
-    of_the_day: &OfTheDay<'_>,
+    day: Option<&CalendarDay>,
 ) -> ShownInvoiceLine {
     let label = quoted(line.label());
     let mut said = Vec::new();
@@ -318,7 +292,7 @@ fn shown_line(
                 Err(_) => unreachable!("a line not priced is shown so above"),
             });
             if let Ok(priced) = priced
-                && let Some((day_said, refuses)) = same_day_said(priced, of_the_day)
+                && let Some((day_said, refuses)) = same_day_said(priced, day)
             {
                 said.push(day_said);
                 refused |= refuses;
@@ -568,9 +542,9 @@ fn subtitle_of(
 
 /// The invoice as its screen shows it, every word written here: its title, its subtitle, its
 /// fields, its lines, its total checked, the button that records it with the prices it writes, and
-/// its file with when it was last read and what its readings cost. A fixed number of reads, but
-/// one per line for what it is linked to, and the number of another invoice that priced an offer
-/// on the day: the invoice, the venue, its supplier, its last reading by AI.
+/// its file with when it was last read and what its readings cost. The reads of `read_invoice`
+/// (the invoice, the venue, its supplier, what each line is linked to and the number of each
+/// other invoice that priced an offer on its day), then its last reading by AI.
 pub async fn read_invoice_inner<U, V, L, E>(
     invoices: &U,
     venue: &V,
@@ -599,17 +573,8 @@ where
             message: sentence_of(&refusal.message),
         })?;
     let invoice = &read.invoice;
-    let subject_to_vat = venue
-        .venue_is_subject_to_vat()
-        .await
-        .map_err(ErrorDto::database)?;
-    let supplier = match invoice.supplier_id() {
-        Some(supplier_id) => invoices
-            .find_supplier(supplier_id)
-            .await
-            .map_err(ErrorDto::database)?,
-        None => None,
-    };
+    let subject_to_vat = read.subject_to_vat;
+    let supplier = read.supplier.as_ref();
     let last_read = match invoice.readings().last() {
         Some(reading) => ledger
             .find_reading(reading.id)
@@ -618,47 +583,30 @@ where
             .map(|reading| reading.at),
         None => None,
     };
-    let mut numbers = HashMap::new();
-    for line in &read.lines {
-        if let LineMatched::Offer {
-            priced: Ok(priced), ..
-        } = &line.matched
-            && let Some(same_day) = &priced.same_day
-            && let SameDayPriceBy::AnotherInvoice(other) = same_day.set_by
-            && !numbers.contains_key(&other)
-        {
-            let number = invoices
-                .find_invoice(other)
-                .await
-                .map_err(ErrorDto::database)?
-                .and_then(|found| found.number().map(str::to_string));
-            numbers.insert(other, number);
-        }
-    }
     let places: HashMap<InvoiceLineId, usize> = invoice
         .lines()
         .iter()
         .enumerate()
         .map(|(place, line)| (line.id(), place + 1))
         .collect();
-    let of_the_day = OfTheDay {
-        day: invoice.date(),
-        numbers: &numbers,
-    };
     let lines: Vec<ShownInvoiceLine> = invoice
         .lines()
         .iter()
         .zip(&read.lines)
-        .map(|(line, line_read)| shown_line(line, line_read, &places, &of_the_day))
+        .map(|(line, line_read)| shown_line(line, line_read, &places, invoice.date()))
         .collect();
     let to_link = read
         .lines
         .iter()
         .filter(|line| matches!(line.matched, LineMatched::ToLink(_)))
         .count() as u64;
-    let prices: u64 = read.lines.iter().map(prices_written).sum();
+    let prices = read
+        .lines
+        .iter()
+        .filter(|line| line.writes_a_price())
+        .count() as u64;
     let to_review = invoice.state() == &InvoiceState::ToReview;
-    let supplier_name = supplier.as_ref().map(|found| found.name().value());
+    let supplier_name = supplier.map(|found| found.name().value());
     let amount = if subject_to_vat {
         invoice.amount_excluding_vat()
     } else {
@@ -671,7 +619,7 @@ where
         title: title_of(invoice, station_time),
         subtitle: subtitle_of(invoice, supplier_name, to_link, station_time),
         fields: ShownInvoiceFields {
-            supplier_id: invoice.supplier_id().map(Uuid::from),
+            supplier_id: supplier.map(|found| Uuid::from(found.id())),
             supplier_shown: supplier_name.map(str::to_string),
             supplier_written: invoice.supplier_written().map(str::to_string),
             number: invoice.number().unwrap_or_default().to_string(),
@@ -713,21 +661,34 @@ where
 
 // The file of an invoice.
 
-/// The first page of a PDF drawn as a picture: by `sips` on macOS, WebKit on High Sierra showing no
-/// PDF in a page.
-pub trait InvoiceFirstPage {
-    /// The first page of the PDF as a PNG, none when it cannot be drawn.
-    fn first_page_of(&self, pdf: &[u8]) -> impl Future<Output = Option<Vec<u8>>> + Send;
+/// The first page of a PDF drawn as a PNG, and the pages of the PDF, none when they cannot be
+/// counted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirstPage {
+    pub png: Vec<u8>,
+    pub pages: Option<usize>,
 }
 
-/// Opens the file of an invoice in Aperçu.
+/// The first page of a PDF drawn as a picture, with its pages counted: by `sips` on macOS, WebKit
+/// on High Sierra showing no PDF in a page.
+pub trait InvoiceFirstPage {
+    /// The first page of the PDF and its pages, none when it cannot be drawn.
+    fn first_page_of(&self, pdf: &[u8]) -> impl Future<Output = Option<FirstPage>> + Send;
+}
+
+/// Opens the file of an invoice in Aperçu, from a copy of its own.
 pub trait InvoiceFileOpening {
-    /// Opens the file of this name and these bytes in Aperçu: why not, when it cannot.
+    /// Opens the file of this name and these bytes of the invoice in Aperçu, its copy written
+    /// again: why not, when it cannot.
     fn open_in_preview(
         &self,
+        invoice_id: Uuid,
         name: &str,
         bytes: &[u8],
     ) -> impl Future<Output = Result<(), String>> + Send;
+
+    /// Removes the copy of the file of the invoice, if one was opened.
+    fn forget(&self, invoice_id: Uuid) -> impl Future<Output = ()> + Send;
 }
 
 /// The file of an invoice, refused `unknown_invoice`.
@@ -754,19 +715,6 @@ fn not_drawn(name: &str) -> ErrorDto {
     }
 }
 
-/// The pages of a PDF, read off the thread of the window; none when it cannot be read.
-async fn pages_of(pdf: &[u8]) -> Option<usize> {
-    let pdf = pdf.to_vec();
-    tokio::task::spawn_blocking(move || {
-        claude_api::pdf_as_sent(&pdf, claude_api::MOST_PDF_PAGES)
-            .ok()
-            .map(|sent| sent.pages)
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
 /// The picture of the first page of the file of an invoice: for a PDF, a PNG its first page is
 /// drawn as, with its pages; for a photo, the photo as it was made ready to be read, a JPEG, one
 /// page. Refused `unknown_invoice`, and `file_unreadable` when no picture is made of it.
@@ -785,11 +733,11 @@ where
     let file = file_of(invoices, invoice_id).await?;
     let (media_type, bytes, pages) = match file.kind() {
         InvoiceFileKind::Pdf => {
-            let png = drawing
+            let page = drawing
                 .first_page_of(file.bytes())
                 .await
                 .ok_or_else(|| not_drawn(file.name()))?;
-            ("image/png", png, pages_of(file.bytes()).await)
+            ("image/png", page.png, page.pages)
         }
         _ => {
             let prepared = prepare_photo(photos, file.bytes())
@@ -819,7 +767,7 @@ where
 {
     let file = file_of(invoices, invoice_id).await?;
     opening
-        .open_in_preview(file.name(), file.bytes())
+        .open_in_preview(invoice_id, file.name(), file.bytes())
         .await
         .map_err(ErrorDto::system_refused)
 }
@@ -1156,12 +1104,14 @@ where
 
 /// Discards an invoice not recorded with its file. Refused `unknown_invoice` and
 /// `invoice_recorded`, a recorded invoice being undone from the journal instead.
-pub async fn discard_invoice_inner<U, A, R, C, E>(
+pub async fn discard_invoice_inner<U, A, R, C, O, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
+    opening: &O,
     invoice_id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: WriteUnit<Error = E, Stores: InvoiceStores<E>>,
+    O: InvoiceFileOpening,
     E: Display,
 {
     let request = DiscardInvoiceRequest {
@@ -1177,7 +1127,9 @@ where
                 DiscardInvoiceOutcome::UnknownInvoice => ErrorDto::UnknownInvoice { message },
                 DiscardInvoiceOutcome::InvoiceRecorded => ErrorDto::InvoiceRecorded { message },
             }
-        })
+        })?;
+    opening.forget(invoice_id).await;
+    Ok(())
 }
 
 #[cfg(feature = "desktop")]
@@ -1224,8 +1176,8 @@ pub mod tauri_commands {
         invoice_id: Uuid,
     ) -> Result<InvoicePreview, ErrorDto> {
         let ports = purchasing.ports().await;
-        super::read_invoice_preview_inner(ports.unit, &SipsFirstPage, &SipsPreparation, invoice_id)
-            .await
+        let drawing = SipsFirstPage::default();
+        super::read_invoice_preview_inner(ports.unit, &drawing, &SipsPreparation, invoice_id).await
     }
 
     /// The file of an invoice opened in Aperçu: `open_invoice_file_inner`.
@@ -1236,7 +1188,7 @@ pub mod tauri_commands {
         invoice_id: Uuid,
     ) -> Result<(), ErrorDto> {
         let ports = purchasing.ports().await;
-        super::open_invoice_file_inner(ports.unit, &PreviewOpening, invoice_id).await
+        super::open_invoice_file_inner(ports.unit, &PreviewOpening::default(), invoice_id).await
     }
 
     /// The supplier, number, date and amount of an invoice changed: `change_invoice_inner`.
@@ -1310,6 +1262,6 @@ pub mod tauri_commands {
         invoice_id: Uuid,
     ) -> Result<(), ErrorDto> {
         let ports = purchasing.ports().await;
-        super::discard_invoice_inner(&ports, invoice_id).await
+        super::discard_invoice_inner(&ports, &PreviewOpening::default(), invoice_id).await
     }
 }

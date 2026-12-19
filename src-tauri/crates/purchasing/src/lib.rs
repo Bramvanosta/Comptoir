@@ -162,8 +162,8 @@ pub use application::read_articles::{
 };
 pub use application::read_invoices::{
     InvoiceRead, LineMatched, LineNotPriced, LinePriced, LineRead, LineToLink, PriceCompared,
-    ReadInvoiceOutcome, ReadInvoicePorts, SameDayPrice, SameDayPriceBy, TotalsChecked,
-    list_invoices, read_invoice, read_invoice_file,
+    PriceOnTheDay, ReadInvoiceOutcome, ReadInvoicePorts, SameDayPrice, SameDayPriceBy,
+    TotalsChecked, list_invoices, price_on_the_day, read_invoice, read_invoice_file,
 };
 pub use application::read_offers::{
     ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, ListedVariant, OffersAndVariants,

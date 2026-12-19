@@ -18,7 +18,7 @@ use comptoir_recipes::{
     RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
 };
 
-use crate::commands::{InvoiceFileOpening, InvoiceFirstPage};
+use crate::commands::{FirstPage, InvoiceFileOpening, InvoiceFirstPage};
 
 /// What a fictional key holds for the check of the journeys to refuse it.
 pub const REFUSED_KEY_MARK: &str = "refusee";
@@ -84,12 +84,15 @@ const WHITE_PAGE: [u8; 67] = [
     0x42, 0x60, 0x82,
 ];
 
-/// The first page of a PDF drawn without `sips`: a white page, whatever the PDF.
+/// The first page of a PDF drawn without `sips`: a white page of one, whatever the PDF.
 pub struct JourneysFirstPage;
 
 impl InvoiceFirstPage for JourneysFirstPage {
-    async fn first_page_of(&self, _pdf: &[u8]) -> Option<Vec<u8>> {
-        Some(WHITE_PAGE.to_vec())
+    async fn first_page_of(&self, _pdf: &[u8]) -> Option<FirstPage> {
+        Some(FirstPage {
+            png: WHITE_PAGE.to_vec(),
+            pages: Some(1),
+        })
     }
 }
 
@@ -97,9 +100,16 @@ impl InvoiceFirstPage for JourneysFirstPage {
 pub struct JourneysOpening;
 
 impl InvoiceFileOpening for JourneysOpening {
-    async fn open_in_preview(&self, _name: &str, _bytes: &[u8]) -> Result<(), String> {
+    async fn open_in_preview(
+        &self,
+        _invoice_id: uuid::Uuid,
+        _name: &str,
+        _bytes: &[u8],
+    ) -> Result<(), String> {
         Ok(())
     }
+
+    async fn forget(&self, _invoice_id: uuid::Uuid) {}
 }
 
 /// What a fictional photo holds for the reading of the journeys to read no recipe in it.

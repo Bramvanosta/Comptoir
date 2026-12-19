@@ -423,6 +423,22 @@ async fn cpt_29_14_ac3_the_butter_corrected_from_the_wire_is_kept_on_sqlite_and_
     assert!(unknown_field.is_err());
 }
 
+/// Aperçu in these tests, which opens nothing and keeps no copy.
+struct NothingOpened;
+
+impl comptoir_lib::commands::InvoiceFileOpening for NothingOpened {
+    async fn open_in_preview(
+        &self,
+        _id: uuid::Uuid,
+        _name: &str,
+        _bytes: &[u8],
+    ) -> Result<(), String> {
+        Ok(())
+    }
+
+    async fn forget(&self, _id: uuid::Uuid) {}
+}
+
 #[tokio::test]
 async fn cpt_29_14_ac4_ex_2041_discarded_on_sqlite_keeps_neither_its_rows_nor_its_file() {
     let loaded = Loaded::new().await;
@@ -434,14 +450,14 @@ async fn cpt_29_14_ac4_ex_2041_discarded_on_sqlite_keeps_neither_its_rows_nor_it
     );
     let ports = loaded.purchasing.ports().await;
 
-    discard_invoice_inner(&ports, id.into())
+    discard_invoice_inner(&ports, &NothingOpened, id.into())
         .await
         .expect("the invoice discarded");
 
     assert_eq!(loaded.rows_of("invoice").await, invoices - 1);
     assert_eq!(loaded.rows_of("invoice_file").await, files - 1);
     assert_eq!(loaded.rows_of("invoice_line").await, lines - 4);
-    let again = discard_invoice_inner(&ports, id.into())
+    let again = discard_invoice_inner(&ports, &NothingOpened, id.into())
         .await
         .expect_err("discarded once");
     assert_eq!(

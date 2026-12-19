@@ -819,7 +819,8 @@ routes! { shell;
         answer(leave_invoice_line_inner(&ports, invoice_id, line_id).await)
     };
     "discard_invoice" (invoice_id) => {
-        answer(discard_invoice_inner(&shell.purchasing.ports().await, invoice_id).await)
+        let ports = shell.purchasing.ports().await;
+        answer(discard_invoice_inner(&ports, &super::JourneysOpening, invoice_id).await)
     };
 }
 

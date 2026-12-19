@@ -111,7 +111,7 @@ pub use full_costs::{
 };
 pub use icons::search_icons_inner;
 pub use invoice_reviewed::{
-    InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
+    FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
     leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
     read_invoice_preview_inner,
