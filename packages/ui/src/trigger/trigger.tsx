@@ -131,7 +131,7 @@ export type SegmentTrigger = {
   readonly label: string;
   /** The name assistive technology hears, which says what the menu chooses: "Mois : Novembre". */
   readonly name: string;
-  /** Whether its way is the one chosen in the control. */
+  /** Whether its way is the one chosen in the control, announced as the current one. */
   readonly isChecked: boolean;
 };
 
@@ -161,6 +161,7 @@ export type TriggerAttributes = {
   readonly "data-warned"?: "";
   readonly "data-checked"?: "";
   readonly "data-unchecked"?: "";
+  readonly "aria-current"?: "true";
 };
 
 /**
@@ -204,7 +205,9 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
     return {
       className: "ui-segment ui-trigger",
       "aria-label": trigger.name,
-      ...(trigger.isChecked ? { "data-checked": "" } : { "data-unchecked": "" }),
+      ...(trigger.isChecked
+        ? { "data-checked": "", "aria-current": "true" }
+        : { "data-unchecked": "" }),
     };
   }
   if (trigger.look === TriggerLook.Text) {

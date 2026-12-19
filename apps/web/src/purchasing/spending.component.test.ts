@@ -129,6 +129,8 @@ test("CPT-29.9 AC1: Fournisseurs says 6 fournisseurs, 561,30 € d'achats en nov
   await expect(monthOf(page)).toHaveAttribute("data-checked", "");
   await expect(period(page).getByRole("radio")).toHaveText(["3 mois", "12 mois"]);
   await expect(period(page).getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(monthOf(page)).toHaveAttribute("aria-current", "true");
+  await expect(period(page).getByRole("radiogroup")).not.toHaveAttribute("aria-label");
   await expect(toolbarOf(page).getByRole("button", { name: "Nouveau fournisseur" })).toBeVisible();
   await expect(sectionOf(page).locator(".ui-section-title")).toHaveText("Achats de novembre");
   await expect(sectionOf(page).locator(".ui-section-meta")).toHaveText(
@@ -304,6 +306,7 @@ test("CPT-29.9 AC4: 3 mois reads the three months, Octobre chosen from the first
   await expect(toolbarOf(page)).toContainText("6 fournisseurs, 1 131,30 € d'achats sur 3 mois");
   await expect(period(page).getByRole("radio", { name: "3 mois" })).toBeChecked();
   await expect(monthOf(page)).toHaveAttribute("data-unchecked", "");
+  await expect(monthOf(page)).not.toHaveAttribute("aria-current");
   expect(await rowTexts(rowOf(page, "Laiterie exemple"))).toBe(
     "Laiterie exemple 4 factures 59,4 % 671,50 €",
   );

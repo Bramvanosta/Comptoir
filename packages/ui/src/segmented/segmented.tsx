@@ -72,7 +72,8 @@ export function Segmented({
     );
   }
   // A way chosen from a menu is a menu button, which a group of radios may not hold: the control
-  // is a group named by its label, the menus first, then the radios of the other ways.
+  // is a group named by its label, the menus first, then the radios of the other ways, a group left
+  // unnamed so that the label is heard once. The segment of the way chosen is announced current.
   const chosen = choice.value ?? choice.defaultValue;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is no flex container in Safari 13.1.
@@ -93,7 +94,7 @@ export function Segmented({
           />
         ),
       )}
-      <span {...group} className="ui-segmented-radios">
+      <span role={group.role} className="ui-segmented-radios">
         {drawn}
       </span>
     </div>
