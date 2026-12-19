@@ -118,3 +118,99 @@ test("CPT-29.6 AC4: a PDF and a photo dragged over Factures show the veil, dropp
   );
   await expect(rowsOf(page)).toHaveCount(12);
 });
+
+// The screen of an invoice read (CPT-29.7), on EX-2041 as the shell of the journeys reads any PDF.
+
+const BUTTER_ID = "20000000-0000-4000-8000-000000000002";
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Inspecteur de la facture" });
+const linesOf = (page: Page) =>
+  mainOf(page).getByRole("list", { name: "Lignes" }).getByRole("listitem");
+const lineOf = (page: Page, title: string) => linesOf(page).filter({ hasText: title });
+const recordButton = (page: Page, name: string) =>
+  toolbarOf(page).getByRole("button", { name, exact: true });
+
+/** Drops a PDF on Factures, waits for its reading, EX-2041 to review, and opens it. */
+async function openEx2041(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(rowsOf(page)).toHaveCount(10);
+  const pdf: readonly Dragged[] = [
+    {
+      name: "facture-exemple.pdf",
+      type: "application/pdf",
+      base64: Buffer.from("%PDF-1.4\n% une facture exemple\n").toString("base64"),
+    },
+  ];
+  await dragFiles(page, pdf, ["dragenter", "dragover", "drop"]);
+  await expect(rowsOf(page).first()).toContainText("À relire, 1 ligne à relier");
+  await rowsOf(page).first().click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Facture EX-2041");
+  await expect(linesOf(page)).toHaveCount(4);
+}
+
+test("CPT-29.7 AC2: the mascarpone of EX-2041 searched says Aucun article de ce nom.; a name used is said on Nom; created as Mascarpone 40 %, an ingredient in grams in pots of 500 g, it says créé and 6,80 € / kg, the button Enregistrer 2 prix", async ({
+  page,
+  exampleStation,
+}) => {
+  await openEx2041(page, exampleStation.address("/achats/factures"));
+  await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
+
+  await inspector.getByRole("searchbox", { name: "Chercher un article" }).fill("mascarpone");
+  await expect(inspector).toContainText("Aucun article de ce nom.");
+  const name = inspector.getByRole("textbox", { name: "Nom" });
+  await name.fill("Beurre doux 82 %");
+  await inspector.getByRole("radio", { name: "Ingrédient" }).click();
+  await inspector.getByRole("radio", { name: "Grammes" }).click();
+  await inspector.getByRole("textbox", { name: "Format" }).fill("500");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(name).toHaveAccessibleDescription(
+    'The name is already used by the article "Beurre doux 82 %".',
+  );
+  await checkAndKeepScreen(page, { screen: "invoice", state: "journey-line-unknown" });
+
+  await name.fill("Mascarpone 40 %");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  const created = lineOf(page, "Mascarpone 40 %");
+  await expect(created).toContainText("créé");
+  await expect(created).toContainText("6,80 € / kg");
+  await expect(created).toContainText("4 pots");
+  await expect(recordButton(page, "Enregistrer 2 prix")).toBeEnabled();
+  await checkAndKeepScreen(page, { screen: "invoice", state: "journey-created" });
+});
+
+test("CPT-29.7 AC4: EX-2041 at 130,00 € says the lines 3,90 € under it; its line to link keeps the button unavailable; its butter corrected to 9,50 says 9,50 €; its mascarpone left, the button records it and Articles opens on the butter", async ({
+  page,
+  exampleStation,
+}) => {
+  await openEx2041(page, exampleStation.address("/achats/factures"));
+
+  const amount = mainOf(page).getByRole("textbox", { name: "Montant HT" });
+  await amount.fill("130,00");
+  await amount.press("Enter");
+  const checked = mainOf(page).locator(".invoice-total small");
+  await expect(checked).toHaveText("3,90 € de moins que le montant de la facture");
+  await expect(checked).toHaveAttribute("data-tone", "bad");
+
+  const unavailable = recordButton(page, "Enregistrer 1 prix");
+  await expect(unavailable).toBeDisabled();
+  await expect(unavailable).toHaveAttribute("title", "1 ligne à relier avant d'enregistrer.");
+
+  await lineOf(page, "Beurre doux 82 %").getByRole("button").first().click();
+  const unitPrice = inspectorOf(page).getByRole("textbox", { name: "Prix unitaire HT" });
+  await expect(unitPrice).toHaveValue("9,60");
+  await unitPrice.fill("9,50");
+  await unitPrice.press("Enter");
+  await expect(lineOf(page, "Beurre doux 82 %").locator(".ui-change-after")).toHaveText("9,50 €");
+  await checkAndKeepScreen(page, { screen: "invoice", state: "journey-corrected" });
+
+  await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
+  await inspectorOf(page).getByRole("button", { name: "Laisser la ligne" }).click();
+  await expect(linesOf(page).filter({ hasText: "laissée" })).toHaveCount(2);
+  const record = recordButton(page, "Enregistrer 1 prix");
+  await expect(record).toBeEnabled();
+  await record.click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Articles");
+});
