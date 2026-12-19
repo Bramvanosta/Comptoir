@@ -1509,3 +1509,73 @@ async fn cpt_29_17_ac3_retablir_compares_the_invoice_as_it_is_now_with_the_after
         ShownInvoiceState::Recorded
     );
 }
+
+/// The article a line of EX-2041 creates, an ingredient in grams in pots of 500 g.
+async fn create_for_the_line(loaded: &Loaded, id: Uuid, label: &str, name: &str) {
+    let line_id = line(&loaded.read(id).await.expect("read"), label).id;
+    let ports = loaded.purchasing.ports().await;
+    let article = ArticleOfAnInvoiceLine {
+        name: name.to_string(),
+        article_type: ArticleType::Ingredient,
+        unit: Unit::Gram,
+        pack_size: TypedQuantity {
+            value: "500".to_string(),
+            unit: Unit::Gram,
+        },
+    };
+    create_article_for_invoice_line_inner(&ports, id, line_id, article)
+        .await
+        .expect("the line marked to create its article");
+}
+
+/// CPT-29.8: EX-2041 recorded with its mascarpone left creates no article, which the recording
+/// says by none.
+#[tokio::test]
+async fn cpt_29_8_a_recording_that_creates_no_article_answers_none() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+    leave_invoice_line_inner(&ports, id, mascarpone)
+        .await
+        .expect("the mascarpone left");
+
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+
+    assert!(
+        recorded.created_article_ids.is_empty(),
+        "{:?}",
+        recorded.created_article_ids
+    );
+}
+
+/// CPT-29.8: EX-2041 read with a second unknown line after the mascarpone, both created, answers
+/// the two articles in the order of the lines.
+#[tokio::test]
+async fn cpt_29_8_a_recording_that_creates_two_articles_answers_them_in_the_order_of_the_lines() {
+    let loaded = Loaded::new().await;
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let place = answer
+        .lines
+        .iter()
+        .position(|line| line.label == MASCARPONE)
+        .expect("the mascarpone");
+    let mut ricotta = answer.lines[place].clone();
+    ricotta.label = "RICOTTA 500G".to_string();
+    answer.lines.insert(place + 1, ricotta);
+    let id = loaded.read_as(answer).await;
+    // Created in the other order, so that the answer follows the lines, not the creations.
+    create_for_the_line(&loaded, id, "RICOTTA 500G", "Ricotta exemple").await;
+    create_for_the_line(&loaded, id, MASCARPONE, "Mascarpone 40 %").await;
+
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+
+    let articles = loaded.articles().await;
+    assert_eq!(
+        recorded.created_article_ids,
+        vec![
+            articles_named(&articles, "Mascarpone 40 %"),
+            articles_named(&articles, "Ricotta exemple"),
+        ]
+    );
+}
