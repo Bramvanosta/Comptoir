@@ -2,14 +2,16 @@
 //! one supplier, read from the invoices recorded, every figure, share, count and sentence written
 //! by the core in the words of the mockup `M5-depenses`. A month travels as `2026-11`.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
 /// How long the period of the spending is, ending with the month chosen: that month, the three
 /// months that end with it, or the twelve.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum SpendingPeriodGiven {
     Month,
     ThreeMonths,

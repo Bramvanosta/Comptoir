@@ -13,7 +13,8 @@ Call `guide` with `topic` set to one of them:
 - `conventions`: the rules every tool follows (numbers, dates and ages, pages, identifiers,
   refusals, the change journal), and how to read the journal and the requests. Read it before your
   first write.
-- `purchasing`: articles, suppliers, offers, variants and purchase prices, and the supplier report.
+- `purchasing`: articles, suppliers, offers, variants and purchase prices, the supplier report,
+  and the invoices and the spending per supplier.
 - `recipes`: recipes, categories, components, steps, and the material cost.
 - `profitability`: the venue and its settings, fixed charges, appliances, channels, selling prices,
   the full cost and the margins.
@@ -44,6 +45,10 @@ or channel of the same name.
 No tool deletes a category: when the person needs it, say they make it in the application. A
 dated value typed wrong is corrected on its own day (`correct_target_hourly_rate`, for example); a
 value that changes from a new day is set from that day.
+
+An invoice is read and recorded by a person in the application: the tools read the invoices
+recorded and the spending (`read_invoice`, `read_spending`), but none sends a file to be read nor
+records an invoice. When the person has an invoice, say they drop it on Factures.
 
 A deletion, a removal or a merge of two articles (`merge_articles`) is not applied by a tool: it
 waits in Activité for a person to validate it (see `conventions`), as a recipe written whole

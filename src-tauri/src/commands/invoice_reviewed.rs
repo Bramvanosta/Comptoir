@@ -41,13 +41,15 @@ use super::input::{name_refused, typed_quantity};
 use super::invoices::failure_said;
 use super::moves::{conversion_lacking, dimension_key};
 use super::offers::shown_pack;
+use super::supplier_report::euros_of;
 use super::updates::checked_shown;
 use crate::contract::{
-    ArticleNameAlreadyUsed, ArticleOfAnInvoiceLine, ErrorDto, InvoiceChangeGiven,
-    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, PackNotConverting,
-    RefusedField, RefusedFile, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine,
-    ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceState,
-    ShownInvoiceTotal, Tone, Toned, sentence_of,
+    ArticleNameAlreadyUsed, ArticleOfAnInvoiceLine, ErrorDto, ExactInvoice, ExactInvoiceLine,
+    ExactLinePrice, ExactPurchasePriceOfALine, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
+    InvoiceLineLinkGiven, InvoicePreview, PackNotConverting, Ratio as ExactRatio, RefusedField,
+    RefusedFile, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLinePrice,
+    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, Tone, Toned,
+    WithExact, sentence_of,
 };
 use crate::purchasing::PurchasingPorts;
 
@@ -561,6 +563,99 @@ where
     L: ReadingLedger,
     E: Display,
 {
+    Ok(
+        read_invoice_with_exact_inner(invoices, venue, ledger, station_time, invoice_id)
+            .await?
+            .shown,
+    )
+}
+
+/// A purchase price of the offer of a line, exact.
+fn exact_purchase_price(price: &purchasing::PurchasePrice) -> ExactPurchasePriceOfALine {
+    ExactPurchasePriceOfALine {
+        purchase_price_id: price.id().to_string(),
+        day: price.date().to_string(),
+        amount: euros_of(price.amount()),
+    }
+}
+
+/// The price a line gives its offer, exact: the price the recording of this invoice wrote, its
+/// source this invoice; or the price of that day or before it that the line matched, for which
+/// nothing is written; or whether recording the invoice writes it.
+fn exact_line_price(read: &LineRead, recorded: bool) -> Option<ExactLinePrice> {
+    let priced = match &read.matched {
+        LineMatched::Offer {
+            priced: Ok(priced), ..
+        }
+        | LineMatched::ArticleToGainAnOffer {
+            priced: Ok(priced), ..
+        }
+        | LineMatched::ToCreate {
+            priced: Ok(priced), ..
+        } => priced,
+        _ => return None,
+    };
+    let before = match &priced.compared {
+        PriceCompared::First => None,
+        PriceCompared::Unchanged { before }
+        | PriceCompared::Rise { before, .. }
+        | PriceCompared::Fall { before, .. } => Some(before),
+    };
+    let set_by_this_invoice = priced
+        .same_day
+        .as_ref()
+        .filter(|same_day| same_day.set_by == SameDayPriceBy::ThisInvoice);
+    let wrote = set_by_this_invoice
+        .filter(|_| recorded)
+        .map(|same_day| exact_purchase_price(&same_day.price));
+    let matched = match (&priced.on_the_day, &wrote) {
+        (PriceOnTheDay::Nothing, None) => priced
+            .same_day
+            .as_ref()
+            .map(|same_day| &same_day.price)
+            .or(before)
+            .map(exact_purchase_price),
+        _ => None,
+    };
+    Some(ExactLinePrice {
+        amount: euros_of(&priced.price),
+        unit_price: priced.unit_price.as_ref().map(euros_of),
+        before: before.map(|price| euros_of(price.amount())),
+        wrote,
+        matched,
+        to_write: !recorded && read.writes_a_price(),
+    })
+}
+
+/// A line of an invoice, exact.
+fn exact_line(line: &InvoiceLine, read: &LineRead, recorded: bool) -> ExactInvoiceLine {
+    ExactInvoiceLine {
+        line_id: line.id().to_string(),
+        quantity: line.quantity().map(ExactRatio::of),
+        unit_price: line.unit_price().map(euros_of),
+        amount: amount_of(line).as_ref().map(euros_of),
+        price: exact_line_price(read, recorded),
+    }
+}
+
+/// The invoice as `read_invoice_inner` reads it, with its amount, the total of its lines and each
+/// line exact beside it, the price each line wrote or matched among them (CPT-29.10).
+pub async fn read_invoice_with_exact_inner<U, V, L, E>(
+    invoices: &U,
+    venue: &V,
+    ledger: &L,
+    station_time: &dyn StationTime,
+    invoice_id: Uuid,
+) -> Result<WithExact<ShownInvoiceRead, ExactInvoice>, ErrorDto>
+where
+    U: InvoiceListing<Error = E>
+        + ArticleReading<Error = E>
+        + OfferReading<Error = E>
+        + SupplierReading<Error = E>,
+    V: VenueVat<Error = E>,
+    L: ReadingLedger,
+    E: Display,
+{
     let ports = ReadInvoicePorts {
         invoices,
         venue,
@@ -613,7 +708,18 @@ where
         invoice.amount_including_vat()
     };
     let today = station_time.today();
-    Ok(ShownInvoiceRead {
+    let recorded = matches!(invoice.state(), InvoiceState::Recorded { .. });
+    let exact = ExactInvoice {
+        amount: amount.map(euros_of),
+        lines_total: read.totals.lines.as_ref().map(euros_of),
+        lines: invoice
+            .lines()
+            .iter()
+            .zip(&read.lines)
+            .map(|(line, line_read)| exact_line(line, line_read, recorded))
+            .collect(),
+    };
+    let shown = ShownInvoiceRead {
         id: invoice.id().into(),
         state: state_of(invoice.state()),
         title: title_of(invoice, station_time),
@@ -656,7 +762,8 @@ where
             sent_shown: SENT.to_string(),
             cost_shown: (!invoice.readings().is_empty()).then(|| cost_shown(invoice.cost())),
         },
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 // The file of an invoice.

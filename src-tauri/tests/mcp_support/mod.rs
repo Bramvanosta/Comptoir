@@ -122,6 +122,10 @@ pub const M3_READING_TOOLS: [(&str, &str); 6] = [
     ("read_last_price_change_of_article", "purchasing"),
 ];
 
+/// The reading tools of the invoices and the spending, each named in the topic `purchasing`
+/// (CPT-29.10).
+pub const M5_READING_TOOLS: [&str; 3] = ["list_invoices", "read_invoice", "read_spending"];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

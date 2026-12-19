@@ -2922,6 +2922,41 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Invoices"
+      },
+      "description": "The supplier invoices as the application lists them, fifty a page, those of one supplier (`supplierId`) whose number, supplier or a label of a line holds `search`: those to read and to review first, then by date, the latest first. Each with its state (`to_read`, `waiting_for_the_network`, `failed`, `to_review`, `recorded`), its title, its supplier, its date, its count of lines and its amount, and what its state says; `subtitle` says the month of today with its invoices, `amountHeading` whether the amounts exclude VAT. Every figure and sentence is written as the application shows it (`310,50 €`), and `exact` gives the amount of each invoice of the page by `invoiceId`, in the same order, in euros, as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth, `null` before its reading. `read_invoice` reads one. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The mark of the next page, as the previous page gave it in `next`. Left out, or null, for the first page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "search": {
+            "description": "A text the number of an invoice, the name of its supplier or the label of one of its lines holds, whatever its accents and the case of its letters; left out, every invoice.",
+            "type": "string"
+          },
+          "supplierId": {
+            "description": "The identifier of a supplier, as a tool gave it, which keeps its invoices alone; left out, the invoices of every supplier.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_invoices",
+      "title": "Invoices"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Purchase prices of an offer"
       },
       "description": "The dated purchase prices of one offer, the latest first, fifty a page, a price dated after today included, each with `daysOld`, how many days before today its date is (0 for today or a day after); `currentPriceId` names the current price, the latest dated today or before, and `today` is the day it is read for. An amount is in euros, excluding tax, given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the cent. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
@@ -3406,6 +3441,33 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "An invoice and its lines"
+      },
+      "description": "One supplier invoice (`id`) as the application shows it: its state (`recorded` once a person recorded it), its title and its subtitle, its fields (its supplier, its number, its date and its amount), each line with its article and what it is linked to (`state`: `linked` to an offer, `to_gain_an_offer`, `to_create`, `to_link`, `left`), its quantity, its price compared with the price before (`price`) and what is said of it, the total of the lines checked against the amount, and the name of its file and when it was read. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the invoice and the total of its lines, and each line by `lineId` in the same order (its quantity, its unit price and its amount, and `price`, the price of one pack of its offer it gives, its unit price and the price before, in euros, with `wrote`, the purchase price the recording of this invoice wrote, its source the invoice, or `matched`, the purchase price of the offer it matched, for which nothing was written, each with its `purchasePriceId` and its `day`, and `toWrite`, whether recording an invoice to review would write it; `price` is `null` for a line that gives no price) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Never the file itself nor what its readings cost. An unknown invoice is refused (`unknown_invoice`). An invoice is read and recorded by a person in the application. Read only.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "read_invoice",
+      "title": "An invoice and its lines"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Last price change of an article"
       },
       "description": "What the last change of the price of the preferred offer of one article (`articleId`) did, today at the venue, on the parts counted (`countedParts`), as the application tells it (`priceChange`): its title and its tone, the recipes whose cost per unit changed, each before and today, and one sentence for each margin under its target that the change lowered and each margin a fall raised to its target, on every channel. `priceChange` is `null` for an article without an offer, or whose preferred offer has no earlier price of another amount. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the pack before and now and each recipe by `recipeId` in the same order (its cost per unit before and after, in euros; `rate` is `null`) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. An unknown article is refused (`unknown_article`). Read only.",
@@ -3561,6 +3623,49 @@
       },
       "name": "read_recipe",
       "title": "A recipe and its material cost"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Spending per supplier"
+      },
+      "description": "What was spent at each supplier over a period, read from the invoices recorded, as the application shows it on Fournisseurs: the month the period ends with (`month`, `2026-11`, the last month that has an invoice recorded when left out) and its length (`period`: `month`, `three_months`, `twelve_months`), the months that have invoices to choose from, its title and its subtitle, each supplier with its count of invoices, its share and its amount, those bought from first, and the total (`spending`); with `supplierId`, that supplier's spending over the period besides (`supplier`): its amount and its sentence, its months and their total, and what is bought there most. Every figure and sentence is written as the application shows it (`561,30 €`, `55,3 %`), and `exact` gives, in the same order, the total and each supplier by `supplierId` (its amount, and its share in percent), and for the supplier its amount and share, each month by `month`, their total, each article bought most by `articleId`, the rest and the lines of an offer gone since, in euros, as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. `spending` and `supplier` are `null` while the station has no invoice recorded. A month not written as `2026-11` is refused on `month`, then an unknown supplier (`unknown_supplier`). Read only.",
+      "inputSchema": {
+        "$defs": {
+          "SpendingPeriodGiven": {
+            "description": "How long the period of the spending is, ending with the month chosen: that month, the three months that end with it, or the twelve.",
+            "enum": [
+              "month",
+              "three_months",
+              "twelve_months"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "description": "The month the period ends with, written `2026-11` (an example); left out, the last month that has an invoice recorded.",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/$defs/SpendingPeriodGiven",
+            "description": "How long the period is, ending with the month: `month`, `three_months` or `twelve_months`; left out, the month alone."
+          },
+          "supplierId": {
+            "description": "The identifier of a supplier, as a tool gave it, whose spending over the period is read besides: its months and what is bought there most; left out, none.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "read_spending",
+      "title": "Spending per supplier"
     },
     {
       "annotations": {

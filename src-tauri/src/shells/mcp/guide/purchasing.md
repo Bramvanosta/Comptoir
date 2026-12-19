@@ -40,6 +40,23 @@ day (`since`, the first day of the month two months before today's when left out
 Each answers `exact` beside, the amounts in euros and the changes in percent as exact numbers, each
 offer and each recipe by its identifier. A `channelId` none has is refused.
 
+## Invoices and spending
+
+The supplier invoices a person dropped in the application, read by AI at their asking, reviewed
+and recorded by them, each recording writing the prices of its lines:
+
+- `list_invoices`: the invoices, those to read and to review first, then the latest first, of one
+  supplier (`supplierId`) or holding a text (`search`).
+- `read_invoice`: one invoice, its lines with what each is linked to, and in `exact` the price
+  each line wrote when the invoice was recorded (`wrote`) or the price of its offer it matched
+  (`matched`), each by its purchase price. Never the file itself.
+- `read_spending`: what was spent at each supplier over a month, three or twelve, read from the
+  invoices recorded, and with `supplierId` that supplier's months and what is bought there most.
+  To answer what was spent where, start there.
+
+An invoice is read and recorded by a person in the application: no tool sends a file to be read,
+reads one, or records an invoice. Tell the person to drop it on Factures.
+
 ## Writing
 
 - `create_article`, `change_article`.

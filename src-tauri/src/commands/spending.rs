@@ -22,9 +22,12 @@ use uuid::Uuid;
 use super::assistant::month_of;
 use super::invoice_reviewed::packs_shown;
 use super::invoices::with_a_capital;
+use super::supplier_report::euros_of;
 use crate::contract::{
-    ErrorDto, ShownSpending, ShownSpendingLine, ShownSpendingOfSupplier, ShownSupplierSpending,
-    SpendingMonthChoice, SpendingPeriodChoice, SpendingPeriodGiven, sentence_of,
+    ErrorDto, ExactArticleBought, ExactMonthSpent, ExactSpending, ExactSpendingOfSupplier,
+    ExactSupplierSpending, Ratio as ExactRatio, ShownSpending, ShownSpendingLine,
+    ShownSpendingOfSupplier, ShownSupplierSpending, SpendingMonthChoice, SpendingPeriodChoice,
+    SpendingPeriodGiven, WithExact, sentence_of,
 };
 
 /// What the amounts are said with at a venue subject to VAT.
@@ -260,6 +263,54 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
+    let read = read_spending_with_exact_inner(unit, venue, station_time, month, period).await?;
+    Ok(read.map(|read| read.shown))
+}
+
+/// A share of a total, exact, in percent.
+fn percent_of(share: &Ratio) -> ExactRatio {
+    ExactRatio::of(&share.times(&Ratio::from(PERCENT)))
+}
+
+/// The spending of a period, exact: its total and each supplier, its share only with an invoice,
+/// as the list shows it.
+fn exact_spending(spending: &Spending) -> ExactSpending {
+    ExactSpending {
+        total: euros_of(&spending.total),
+        suppliers: spending
+            .suppliers
+            .iter()
+            .map(|one| ExactSupplierSpending {
+                supplier_id: one.supplier.id().to_string(),
+                amount: euros_of(&one.amount),
+                share_percent: exact_share(one),
+            })
+            .collect(),
+    }
+}
+
+/// The share of a supplier, exact, in percent: none without an invoice or while the total is zero.
+fn exact_share(one: &SupplierSpending) -> Option<ExactRatio> {
+    (one.invoice_count > 0)
+        .then_some(one.share.as_ref())
+        .flatten()
+        .map(percent_of)
+}
+
+/// The spending as `read_spending_inner` reads it, with its total and each supplier exact beside
+/// it, in the same order (CPT-29.10).
+pub async fn read_spending_with_exact_inner<U, V, E>(
+    unit: &U,
+    venue: &V,
+    station_time: &dyn StationTime,
+    month: Option<String>,
+    period: SpendingPeriodGiven,
+) -> Result<Option<WithExact<ShownSpending, ExactSpending>>, ErrorDto>
+where
+    U: SupplierReading<Error = E> + InvoiceListing<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
     let request = ReadSpendingRequest {
         month: month_asked(month.as_deref())?,
         period: period_of(period),
@@ -273,7 +324,10 @@ where
         .await
         .map_err(ErrorDto::database)?;
     let today = station_time.today();
-    Ok(spending.map(|spending| spending_shown(&spending, &today)))
+    Ok(spending.map(|spending| WithExact {
+        shown: spending_shown(&spending, &today),
+        exact: exact_spending(&spending),
+    }))
 }
 
 /// The sentence under the figure of a supplier: its invoices and its share of the period, `2
@@ -418,6 +472,70 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
+    let read = read_spending_of_supplier_with_exact_inner(
+        unit,
+        venue,
+        station_time,
+        supplier_id,
+        month,
+        period,
+    )
+    .await?;
+    Ok(read.map(|read| read.shown))
+}
+
+/// The spending of one supplier, exact: its amount and its share, its months and their total,
+/// what is bought there most, the rest without the lines gone since and those lines, as its
+/// inspector shows them.
+fn exact_spending_of_supplier(of: &SpendingOfSupplier) -> ExactSpendingOfSupplier {
+    let rest = of.rest.as_ref();
+    ExactSpendingOfSupplier {
+        amount: euros_of(&of.spending.amount),
+        share_percent: exact_share(&of.spending),
+        months: of
+            .months
+            .iter()
+            .map(|one| ExactMonthSpent {
+                month: one.month.to_string(),
+                amount: euros_of(&one.amount),
+            })
+            .collect(),
+        months_total: euros_of(&of.months_total),
+        bought_most: of
+            .bought_most
+            .iter()
+            .map(|bought| ExactArticleBought {
+                article_id: bought.article.id().to_string(),
+                amount: euros_of(&bought.amount),
+            })
+            .collect(),
+        rest: rest
+            .filter(|rest| rest.article_count > 0 || !rest.lines_left.is_empty())
+            .map(|rest| euros_of(&rest.amount.minus(&rest.lines_gone_amount))),
+        lines_gone: rest
+            .filter(|rest| rest.lines_gone_count > 0)
+            .map(|rest| euros_of(&rest.lines_gone_amount)),
+    }
+}
+
+/// The spending of one supplier as `read_spending_of_supplier_inner` reads it, with its figures
+/// exact beside it, in the same order (CPT-29.10).
+pub async fn read_spending_of_supplier_with_exact_inner<U, V, E>(
+    unit: &U,
+    venue: &V,
+    station_time: &dyn StationTime,
+    supplier_id: Uuid,
+    month: Option<String>,
+    period: SpendingPeriodGiven,
+) -> Result<Option<WithExact<ShownSpendingOfSupplier, ExactSpendingOfSupplier>>, ErrorDto>
+where
+    U: SupplierReading<Error = E>
+        + InvoiceListing<Error = E>
+        + ArticleReading<Error = E>
+        + OfferReading<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
     let request = ReadSpendingOfSupplierRequest {
         supplier_id: supplier_id.into(),
         month: month_asked(month.as_deref())?,
@@ -440,7 +558,10 @@ where
         },
     })?;
     let today = station_time.today();
-    Ok(spending.map(|of| spending_of_supplier_shown(&of, &today)))
+    Ok(spending.map(|of| WithExact {
+        shown: spending_of_supplier_shown(&of, &today),
+        exact: exact_spending_of_supplier(&of),
+    }))
 }
 
 /// The Tauri commands of the spending, on Purchasing and the venue of the application.

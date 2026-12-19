@@ -88,13 +88,15 @@ pub use costs::{
 pub use deletions::{DeletedKind, DeletionNotUndone, DeletionToUndo, UndoReason, WriteNotUndone};
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exact::{
-    ExactAppliance, ExactAppliances, ExactChangedPrice, ExactChannel, ExactChannelOfAProduct,
-    ExactCheaperElsewhere, ExactComparedOffer, ExactCurvePrice, ExactDatedAmount, ExactFixedCharge,
-    ExactFixedChargeAmount, ExactFixedCharges, ExactFullCost, ExactFullCostPart, ExactIfChosen,
-    ExactKwhPrice, ExactMargin, ExactOfferBought, ExactOfferComparison, ExactPriceChange,
-    ExactPriceCurve, ExactProductionHours, ExactPurchasesOfSupplier, ExactRecipeCostChanged,
-    ExactSupplierReport, ExactWorkSettings, ExactWorkshopHourlyCost,
-    ProductsSoldOnChannelWithExact, WithExact,
+    ExactAppliance, ExactAppliances, ExactArticleBought, ExactChangedPrice, ExactChannel,
+    ExactChannelOfAProduct, ExactCheaperElsewhere, ExactComparedOffer, ExactCurvePrice,
+    ExactDatedAmount, ExactFixedCharge, ExactFixedChargeAmount, ExactFixedCharges, ExactFullCost,
+    ExactFullCostPart, ExactIfChosen, ExactInvoice, ExactInvoiceLine, ExactInvoices, ExactKwhPrice,
+    ExactLinePrice, ExactListedInvoice, ExactMargin, ExactMonthSpent, ExactOfferBought,
+    ExactOfferComparison, ExactPriceChange, ExactPriceCurve, ExactProductionHours,
+    ExactPurchasePriceOfALine, ExactPurchasesOfSupplier, ExactRecipeCostChanged, ExactSpending,
+    ExactSpendingOfSupplier, ExactSupplierReport, ExactSupplierSpending, ExactWorkSettings,
+    ExactWorkshopHourlyCost, ProductsSoldOnChannelWithExact, WithExact,
 };
 pub use exports::LastExportShown;
 pub use full_costs::{
