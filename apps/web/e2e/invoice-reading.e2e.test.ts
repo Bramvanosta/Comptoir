@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
+import { widthOfPng } from "@comptoir/browser-testing";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
-import { checkAndKeepScreen } from "./testing/screen.ts";
+import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 
 // The journeys of Factures (CPT-29.6) on the example data and the shell of the journeys, on the
 // set's today, 30 November 2026: its reading of an invoice is a fake that reads every PDF or photo
@@ -298,4 +299,141 @@ test("CPT-29.8 AC1 and AC3: EX-2041 recorded with its mascarpone created opens A
   await expect(ex2041).toContainText("À relire");
   await ex2041.click();
   await expect(lineOf(page, "Mascarpone 40 %")).toContainText("créé");
+});
+
+// The journey of an invoice read and recorded (CPT-29.16), one of the journeys of Q-503: the PDF
+// of EX-2041 dropped on Factures, read by the double of the shell, opened, its mascarpone created,
+// the butter's rise from 9,40 € to 9,60 € read in the inspector, the invoice recorded, the butter's
+// price and its source on Articles, the recording undone from the banner and recorded again, the
+// tart's cost on its page moved from 3,74 € to 3,75 € a piece, and November's spending on
+// Fournisseurs grown by EX-2041's 126,10 €, from 561,30 € to 687,40 €. Every figure and sentence
+// the journey reads is the core's.
+
+const TART = "Tartelette citron meringuée";
+const entry = (page: Page, name: string) =>
+  page.getByRole("navigation").getByRole("link", { name, exact: true });
+/** The tile of a recipe in the list, by its name, in its category, the last section it shows in. */
+const tileOf = (page: Page, name: string) =>
+  page.getByRole("link", { name: new RegExp(`^${name} `, "u") }).last();
+/** A figure or a sentence of the core, its spaces before a unit written as it writes them. */
+const written = (text: string): RegExp => new RegExp(`^${text.replaceAll(" ", "\\s")}$`, "u");
+
+test("CPT-29.16 AC1 to AC4: the PDF of EX-2041 dropped on Factures is read to review, opened, its mascarpone created and its butter's rise read, then recorded: Articles shows 2 prix enregistrés and the butter at 9,60 € from the invoice, Annuler brings 9,40 € and EX-2041 to review, recorded again 9,60 €, the tart's page 3,75 € par pièce, and Fournisseurs 687,40 € in November, Laiterie exemple 3 factures for 436,60 €, every screen accessible and kept", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats/factures"));
+  await expect(rowsOf(page)).toHaveCount(10);
+  await expect(toolbarOf(page)).toContainText("Novembre, 6 factures");
+
+  // The PDF of EX-2041, fictional bytes the double of the shell reads as the invoice of the set.
+  const pdf: readonly Dragged[] = [
+    {
+      name: "EX-2041.pdf",
+      type: "application/pdf",
+      base64: Buffer.from("%PDF-1.4\n% la facture exemple EX-2041\n").toString("base64"),
+    },
+  ];
+  await dragFiles(page, pdf, ["dragenter", "dragover"]);
+  await expect(veilOf(page)).toContainText("Dépose pour lire la facture");
+  await expect(veilOf(page)).toContainText("PDF ou photo");
+  await checkAndKeepScreen(page, { screen: "invoices-drop", state: "journey" });
+  await dragFiles(page, pdf, ["drop"]);
+  await expect(veilOf(page)).toHaveCount(0);
+  await expect(rowsOf(page)).toHaveCount(11);
+  const ex2041 = rowsOf(page).first();
+  await expect(ex2041).toContainText("EX-2041");
+  await expect(ex2041).toContainText("Laiterie exemple");
+  await expect(ex2041).toContainText("À relire, 1 ligne à relier");
+  await expect(subEntry(page, "Factures")).toHaveText("Factures1");
+
+  await ex2041.click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Facture EX-2041");
+  await expect(linesOf(page)).toHaveCount(4);
+  await expect(lineOf(page, "Beurre doux 82 %").locator(".ui-change-after")).toHaveText("9,60 €");
+  await expect(recordButton(page, "Enregistrer 1 prix")).toBeDisabled();
+  await checkAndKeepScreen(page, { screen: "invoice-read", state: "journey" });
+
+  await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
+  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("radio", { name: "Ingrédient" }).click();
+  await inspector.getByRole("radio", { name: "Grammes" }).click();
+  await inspector.getByRole("textbox", { name: "Format" }).fill("500");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(lineOf(page, "Mascarpone 40 %")).toContainText("créé");
+  await expect(lineOf(page, "Mascarpone 40 %")).toContainText("6,80 € / kg");
+
+  await lineOf(page, "Beurre doux 82 %").getByRole("button").first().click();
+  await expect(
+    inspector.getByRole("heading", { name: "Le nouveau prix à partir du 28 nov. 2026" }),
+  ).toBeVisible();
+  await expect(inspector.locator(".ui-figure")).toHaveText("9,60 € / kg");
+  const said = inspector.locator(".ui-line");
+  await expect(said.filter({ hasText: "Prix précédent" })).toHaveText(
+    "Prix précédentdepuis le 12 nov. 20269,40 €",
+  );
+  await expect(said.filter({ hasText: "Hausse" })).toHaveText("Hausse2,1 %");
+  await expect(said.filter({ hasText: TART })).toHaveText(`${TART}par pièce3,74 €3,75 €`);
+  await checkAndKeepScreen(page, { screen: "invoice", state: "price-rise-journey" });
+
+  await recordButton(page, "Enregistrer 2 prix").click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Articles");
+  await expect(bannerOf(page)).toContainText("2 prix enregistrés depuis la facture EX-2041");
+  const butter = articleRow(page, "Beurre doux 82 %");
+  await expect(butter).toHaveAttribute("aria-current", "true");
+  await expect(butter).toContainText("9,60 €");
+  await expect(butter).toContainText("depuis le 28 nov., facture EX-2041");
+  await expect(articleRow(page, "Mascarpone 40 %")).toContainText("Ingrédient, nouveau");
+  await checkAndKeepScreen(page, { screen: "articles-prices-recorded", state: "journey" });
+
+  // Undone from the banner, then recorded again from the invoice back to review.
+  await bannerOf(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(butter).toContainText("9,40 €");
+  await expect(butter).toContainText("depuis le 12 nov.");
+  await expect(articleRow(page, "Mascarpone 40 %")).toHaveCount(0);
+  await subEntry(page, "Factures").click();
+  const toReview = rowsOf(page).filter({ hasText: "EX-2041" });
+  await expect(toReview).toContainText("À relire");
+  await toReview.click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Facture EX-2041");
+  await recordButton(page, "Enregistrer 2 prix").click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
+  await expect(bannerOf(page)).toContainText("2 prix enregistrés depuis la facture EX-2041");
+  await expect(butter).toContainText("9,60 €");
+  await expect(butter).toContainText("depuis le 28 nov., facture EX-2041");
+
+  await entry(page, "Recettes").click();
+  await tileOf(page, TART).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART);
+  await expect(
+    page.getByRole("region", { name: /^Coût de revient( complet)?$/u }).locator(".ui-figure"),
+  ).toHaveText(written("3,75 € par pièce"));
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "invoice-recorded-journey" });
+
+  await entry(page, "Achats").click();
+  await subEntry(page, "Fournisseurs").click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Fournisseurs");
+  await expect(toolbarOf(page)).toContainText("6 fournisseurs, 687,40 € d'achats en novembre");
+  const laiterie = page
+    .getByRole("list", { name: "Fournisseurs" })
+    .getByRole("button")
+    .filter({ hasText: "Laiterie exemple" });
+  await expect(laiterie).toContainText("3 factures");
+  await expect(laiterie).toContainText("436,60 €");
+  await checkAndKeepScreen(page, { screen: "suppliers", state: "invoice-recorded-journey" });
+
+  for (const file of [
+    "invoices-drop-journey",
+    "invoice-read-journey",
+    "invoice-price-rise-journey",
+    "articles-prices-recorded-journey",
+    "recipe-editing-invoice-recorded-journey",
+    "suppliers-invoice-recorded-journey",
+  ]) {
+    const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-1280.png`);
+    expect(widthOfPng(screenshot), `${file}-light-1280.png`).toBe(1280);
+  }
 });
