@@ -190,6 +190,20 @@ fn meta_of(spending: &Spending) -> String {
     }
 }
 
+/// The months "Période" offers: every month that has an invoice, the earliest first, and the month
+/// the period ends with in its place when it has none, so that the month "Période" names is always
+/// among them, chosen: a month asked without an invoice (one whose invoices were undone since it
+/// was chosen) reads as nothing bought.
+fn months_offered(with_invoices: &[Month], chosen: Month) -> Vec<Month> {
+    let mut offered = with_invoices.to_vec();
+    if !offered.contains(&chosen) {
+        let later = |one: &Month| (one.year(), one.month()) > (chosen.year(), chosen.month());
+        let at = offered.iter().position(later).unwrap_or(offered.len());
+        offered.insert(at, chosen);
+    }
+    offered
+}
+
 /// The spending as Fournisseurs shows it, with its words.
 fn spending_shown(spending: &Spending, today: &CalendarDay) -> ShownSpending {
     let (period, month) = (spending.period, spending.month);
@@ -208,8 +222,7 @@ fn spending_shown(spending: &Spending, today: &CalendarDay) -> ShownSpending {
         is_chosen: offered == period,
     })
     .collect();
-    let months = spending
-        .months_with_invoices
+    let months = months_offered(&spending.months_with_invoices, month)
         .iter()
         .map(|one| SpendingMonthChoice {
             month: one.to_string(),
