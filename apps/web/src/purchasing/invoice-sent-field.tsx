@@ -1,5 +1,13 @@
 import { Field, FieldType } from "@comptoir/ui";
-import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  type SubmitEvent,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError } from "../api/desktop-client.ts";
@@ -22,6 +30,38 @@ export function useRefusalSaid(): (failed: NotTaken) => string {
     "isUnreachable" in failed
       ? t("purchasing.invoice.unreachable")
       : invoiceRefusalOf(t, failed.failure).said;
+}
+
+/** Counts the changes of the invoice sent and not answered yet: what records waits for them. */
+type Sending = <T>(send: () => Promise<T>) => Promise<T>;
+
+const SendingContext = createContext<Sending>((send) => send());
+
+/**
+ * The changes of the screen of an invoice sent and not answered yet, counted: `count` above zero
+ * while one is under way, so that the invoice is not recorded beside a correction the core has not
+ * taken yet.
+ */
+export function InvoiceSends({
+  children,
+}: {
+  readonly children: (count: number) => ReactNode;
+}): ReactElement {
+  const [count, setCount] = useState(0);
+  const sending: Sending = async (send) => {
+    setCount((under) => under + 1);
+    try {
+      return await send();
+    } finally {
+      setCount((under) => under - 1);
+    }
+  };
+  return <SendingContext value={sending}>{children(count)}</SendingContext>;
+}
+
+/** Sends a change of the invoice, counted among those under way. */
+export function useSending(): Sending {
+  return useContext(SendingContext);
 }
 
 /** What `given` holds once a change was taken, until the invoice is read again: never a value. */
@@ -56,6 +96,7 @@ export function InvoiceSentField({
   readonly onSent: () => void;
 }): ReactElement {
   const said = useRefusalSaid();
+  const sending = useSending();
   const [typed, setTyped] = useState<{
     read: object;
     given: string | typeof SENT;
@@ -84,7 +125,7 @@ export function InvoiceSentField({
       return;
     }
     underWay.current = text;
-    const answer = await sent(() => answerOrError(send(text)));
+    const answer = await sending(() => sent(() => answerOrError(send(text))));
     underWay.current = undefined;
     if ("data" in answer) {
       setError(undefined);

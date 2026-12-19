@@ -485,3 +485,35 @@ test("CPT-29.7: a value taken shows the core's writing once the invoice is read 
   await amount.press("Tab");
   expect(changed).toHaveLength(1);
 });
+
+test("CPT-29.7: a correction under way keeps the button from recording until the core has answered it", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "record-waits", EX_2041_MASCARPONE_CREATED);
+  await selectLine(page, "Beurre doux 82 %", LINE.butter);
+  const corrected = answerCommandOnceReleased(page, {
+    command: "correctInvoiceLine",
+    arguments: [EX_2041, LINE.butter, { unitPrice: "9,50" }],
+    answer: null,
+  });
+  const recorded = answerCommand(page, {
+    command: "recordInvoice",
+    arguments: [EX_2041],
+    answer: EX_2041_RECORDING,
+  });
+  const unitPrice = inspectorOf(page).getByRole("textbox", { name: "Prix unitaire HT" });
+  await unitPrice.fill("9,50");
+  const record = recordButton(page, "Enregistrer 2 prix");
+  // Pressing the button leaves the field, which sends the correction first.
+  await record.click({ force: true });
+  await expect(record).toBeDisabled();
+  expect(corrected.received).toHaveLength(1);
+  expect(recorded).toHaveLength(0);
+
+  answerTheInvoice(page, EX_2041_BUTTER_CORRECTED);
+  corrected.release();
+  await corrected.handedBack();
+  await expect(rowOf(page, "Beurre doux 82 %").locator(".ui-change-after")).toHaveText("9,50 €");
+  await expect(record).toBeEnabled();
+  expect(recorded).toHaveLength(0);
+});
