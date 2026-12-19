@@ -49,7 +49,7 @@ import { ComparisonParameter, Path } from "../routes/paths.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { ARTICLE_TYPES, badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
 import { invoiceRefusalOf } from "./invoice-refusals.ts";
-import { InvoiceSentField, useRefusalSaid } from "./invoice-sent-field.tsx";
+import { InvoiceSentField, useRefusalSaid, useSending } from "./invoice-sent-field.tsx";
 import { PackFormat } from "./pack-fields.tsx";
 import "./article-page.css";
 import "./invoice.css";
@@ -446,6 +446,7 @@ function LineToLink({
 }: LineActions & { readonly supplierShown: string | null }): ReactElement {
   const { t } = useTranslation();
   const said = useRefusalSaid();
+  const sending = useSending();
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
   const [type, setType] = useState<ArticleType>("ingredient");
@@ -467,7 +468,7 @@ function LineToLink({
     }
     setIsSending(true);
     setRefusal({});
-    const answer = await sent(() => answerOrError(call()));
+    const answer = await sending(() => sent(() => answerOrError(call())));
     setIsSending(false);
     if ("data" in answer) {
       onChanged();

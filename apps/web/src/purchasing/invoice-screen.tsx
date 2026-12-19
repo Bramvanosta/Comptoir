@@ -48,7 +48,12 @@ import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { badgeOfLine, InvoiceInspector, rowToneOf } from "./invoice-inspector.tsx";
 import { stateOfARecording } from "./invoice-recorded.ts";
-import { InvoiceSentField, useRefusalSaid } from "./invoice-sent-field.tsx";
+import {
+  InvoiceSends,
+  InvoiceSentField,
+  useRefusalSaid,
+  useSending,
+} from "./invoice-sent-field.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import { SupplierCreationSheet } from "./supplier-creation-sheet.tsx";
 import "./invoice.css";
@@ -170,6 +175,7 @@ function SupplierPopUp({
 }): ReactElement {
   const { t } = useTranslation();
   const said = useRefusalSaid();
+  const sending = useSending();
   const suppliers = useAskedListing(() => desktopApi.listSuppliers());
   const [isCreating, setIsCreating] = useState(false);
   const trigger = useRef<HTMLElement>(null);
@@ -178,8 +184,8 @@ function SupplierPopUp({
   const shown = fields.supplierShown ?? t("purchasing.invoice.chooseSupplier");
 
   async function choose(supplierId: string): Promise<void> {
-    const answer = await sent(() =>
-      answerOrError(desktopApi.changeInvoice(invoiceId, { supplierId })),
+    const answer = await sending(() =>
+      sent(() => answerOrError(desktopApi.changeInvoice(invoiceId, { supplierId }))),
     );
     if ("data" in answer) {
       onChanged();
@@ -404,9 +410,12 @@ function InvoiceMenu({
  */
 function RecordButton({
   invoice,
+  isSending,
   onRefused,
 }: {
   readonly invoice: ShownInvoiceRead;
+  /** A change of the invoice is sent and not answered yet: the button waits for it. */
+  readonly isSending: boolean;
   readonly onRefused: (said: string) => void;
 }): ReactElement {
   const navigate = useNavigate();
@@ -415,6 +424,9 @@ function RecordButton({
   const [isRecording, setIsRecording] = useState(false);
 
   async function record(): Promise<void> {
+    if (isSending) {
+      return;
+    }
     setIsRecording(true);
     const answer = await sent(() => answerOrError(desktopApi.recordInvoice(invoice.id)));
     setIsRecording(false);
@@ -435,7 +447,7 @@ function RecordButton({
     <>
       <Button
         variant={ButtonVariant.Primary}
-        disabled={!invoice.canRecord || isRecording}
+        disabled={!invoice.canRecord || isRecording || isSending}
         {...(help === null ? {} : { title: help, "aria-describedby": helpId })}
         onClick={() => void record()}
       >
@@ -492,32 +504,36 @@ export function InvoiceScreen(): ReactElement {
   };
   const line: ShownInvoiceLine | undefined = invoice.lines.find(({ id: one }) => one === selected);
   return (
-    <>
-      <ScreenToolbar
-        title={invoice.title}
-        subtitle={invoice.subtitle}
-        isReachedFromAList
-        badge={{ colour: BadgeColour.Slate, icon: ReceiptIcon }}
-      >
-        <InvoiceMenu invoice={invoice} onRefused={setRefusal} />
-        {invoice.state === "recorded" ? null : (
-          <RecordButton invoice={invoice} onRefused={setRefusal} />
-        )}
-      </ScreenToolbar>
-      <Split>
-        <Content>
-          {refusal === undefined ? null : (
-            <div className="invoice-refused">
-              <Callout>
-                <p>{refusal}</p>
-              </Callout>
-            </div>
-          )}
-          <InvoiceFields invoice={invoice} onChanged={changed} onRefused={setRefusal} />
-          <InvoiceLines invoice={invoice} selected={line?.id} onSelect={setSelected} />
-        </Content>
-        <InvoiceInspector invoice={invoice} selected={line} onChanged={changed} />
-      </Split>
-    </>
+    <InvoiceSends>
+      {(sending) => (
+        <>
+          <ScreenToolbar
+            title={invoice.title}
+            subtitle={invoice.subtitle}
+            isReachedFromAList
+            badge={{ colour: BadgeColour.Slate, icon: ReceiptIcon }}
+          >
+            <InvoiceMenu invoice={invoice} onRefused={setRefusal} />
+            {invoice.state === "recorded" ? null : (
+              <RecordButton invoice={invoice} isSending={sending > 0} onRefused={setRefusal} />
+            )}
+          </ScreenToolbar>
+          <Split>
+            <Content>
+              {refusal === undefined ? null : (
+                <div className="invoice-refused">
+                  <Callout>
+                    <p>{refusal}</p>
+                  </Callout>
+                </div>
+              )}
+              <InvoiceFields invoice={invoice} onChanged={changed} onRefused={setRefusal} />
+              <InvoiceLines invoice={invoice} selected={line?.id} onSelect={setSelected} />
+            </Content>
+            <InvoiceInspector invoice={invoice} selected={line} onChanged={changed} />
+          </Split>
+        </>
+      )}
+    </InvoiceSends>
   );
 }
