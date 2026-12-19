@@ -164,6 +164,7 @@
     "allow-create-article-for-invoice-line",
     "allow-leave-invoice-line",
     "allow-discard-invoice",
+    "allow-read-invoice-line-change",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

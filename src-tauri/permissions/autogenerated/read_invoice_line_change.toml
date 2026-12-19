@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-invoice-line-change"
+description = "Enables the read_invoice_line_change command without any pre-configured scope."
+commands.allow = ["read_invoice_line_change"]
+
+[[permission]]
+identifier = "deny-read-invoice-line-change"
+description = "Denies the read_invoice_line_change command without any pre-configured scope."
+commands.deny = ["read_invoice_line_change"]

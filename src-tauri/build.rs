@@ -182,6 +182,7 @@ const COMMANDS: &[&str] = &[
     "create_article_for_invoice_line",
     "leave_invoice_line",
     "discard_invoice",
+    "read_invoice_line_change",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

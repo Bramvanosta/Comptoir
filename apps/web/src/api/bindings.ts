@@ -464,6 +464,8 @@ export const commands = {
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
 	discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("discard_invoice", { invoiceId }, options)),
+	/**   */
+	readInvoiceLineChange: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<ShownInvoiceLineChange | null, ErrorDto>(__TAURI_INVOKE("read_invoice_line_change", { invoiceId, lineId }, options)),
 };
 
 /* Types */
@@ -3343,6 +3345,17 @@ export type ShownChannelsOfARecipe = {
 };
 
 /**
+ *  An offer of the article that costs less per unit than the price a line gives, as "Moins cher
+ *  ailleurs" shows it: its supplier (`Grossiste exemple`), and its unit price with its pack
+ *  (`8,90 € / kg, carton de 10 kg`).
+ */
+export type ShownCheaperOffer = {
+	offerId: string,
+	supplierName: string,
+	said: string,
+};
+
+/**
  *  An offer compared with the preferred one, as its line shows it: its supplier with what is said
  *  under its name (`Offre retenue` for the preferred offer, the note of the supplier for another,
  *  `Sans note` without one), its pack at the start of a sentence (`Carton de 10 kg`) and the price
@@ -3589,6 +3602,33 @@ export type ShownInvoiceLine = {
 	quantity: string,
 	unitPrice: string,
 	vatRate: string,
+};
+
+/**
+ *  What the price a line gives changes, as the inspector of the line shows it (`M5-hausse`): the
+ *  new price in the unit of the figure (`9,60 €`, `/ kg`, `null` when the pack does not convert
+ *  and the price is the pack's) from the invoice's day (`à partir du 28 nov. 2026`), the price
+ *  before it in the same unit since its day (`9,40 €`, `depuis le 12 nov. 2026`), the change
+ *  under its heading (`Hausse` or `Baisse`, `2,1 %` in the bad tone for a rise, the good one for a
+ *  fall); the recipes whose cost per unit it changes, counted (`6 recettes`), those sold by the
+ *  piece first, each before and after; a sentence for each margin it lowers under its target, or
+ *  a fall raises to it; and the offers of the article that cost less per unit than the new price,
+ *  the cheapest first.
+ */
+export type ShownInvoiceLineChange = {
+	lineId: string,
+	articleId: string,
+	priceShown: string,
+	per: string | null,
+	fromShown: string,
+	beforeShown: string,
+	beforeSince: string,
+	changeHeading: string,
+	change: Toned,
+	recipesShown: string,
+	recipes: RecipeChanged[],
+	marginsSaid: string[],
+	cheaper: ShownCheaperOffer[],
 };
 
 /**

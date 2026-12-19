@@ -72,7 +72,8 @@ use crate::commands::{
 use crate::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
-    open_invoice_file_inner, read_invoice_inner, read_invoice_preview_inner,
+    open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
+    read_invoice_preview_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -821,6 +822,14 @@ routes! { shell;
     "discard_invoice" (invoice_id) => {
         let ports = shell.purchasing.ports().await;
         answer(discard_invoice_inner(&ports, &super::JourneysOpening, invoice_id).await)
+    };
+    "read_invoice_line_change" (invoice_id, line_id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let vat = VatOfTheVenue(purchasing.unit);
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+        answer(read_invoice_line_change_inner(&ports, &vat, invoice_id, line_id, counted_parts).await)
     };
 }
 

@@ -430,7 +430,7 @@ fn figure_of(one: &purchasing::OfferCompared) -> Option<FigureShown> {
 }
 
 /// The channels of the venue, in the order they were created.
-async fn channels_of<P, R, I, A, V, E>(
+pub(super) async fn channels_of<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
 ) -> Result<Vec<Channel>, ErrorDto>
 where
@@ -671,7 +671,7 @@ fn margin_said(
 
 /// The sentences of the margins the change lowered under their target or raised to it, in the
 /// order of their recipes then of the channels.
-fn margins_said(
+pub(super) fn margins_said(
     costs: &CostsAtAnotherPrice,
     channels: &[Channel],
     counted_parts: CountedParts,

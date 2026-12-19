@@ -4,7 +4,9 @@
 //! drawn by a double and its file opened by a double, its fields and lines changed, a line
 //! created, its supplier created from the invoice, and the invoice discarded. No request reaches a
 //! provider, no key is read and nothing is opened. Every label, number and figure is an example of
-//! a fictional pastry shop.
+//! a fictional pastry shop. An invoice recorded (CPT-29.17): what a line's price changes, against
+//! the third case of the third part of `reference-cases.md`, the recording and its refusals, the
+//! source of a price and what the list of the articles says of it.
 
 use std::sync::{Arc, Mutex};
 
@@ -17,26 +19,32 @@ use comptoir_example_data::{example_data, invoice_files};
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
 use comptoir_journal::{Actor, StationId};
-use comptoir_kernel::StationTime;
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{StationTime, TimeZone};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     FirstPage, InvoiceFileOpening, InvoiceFirstPage, add_purchase_price_inner,
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
     link_invoice_line_inner, list_changes_inner, list_invoices_inner, open_invoice_file_inner,
-    read_invoice_inner, read_invoice_preview_inner, undo_write_inner,
+    read_invoice_inner, read_invoice_line_change_inner, read_invoice_preview_inner,
+    undo_write_inner,
 };
 use comptoir_lib::contract::{
-    ArticleOfAnInvoiceLine, ArticleType, ErrorDto, InvalidInput, InvoiceChangeGiven, InvoiceFilter,
-    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, JournalQuery, PurchasePriceAddition,
-    RefusedField, ShownInvoiceLine, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
-    SupplierCreation, Tone, TypedQuantity, Unit,
+    ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvalidInput, InvoiceChangeGiven,
+    InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, JournalQuery,
+    PurchasePriceAddition, RecipeChanged, RefusedField, ShownCheaperOffer, ShownInvoiceLine,
+    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
+    SupplierCreation, Tone, Toned, TypedQuantity, Unit,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
-use comptoir_lib::venue::VatOfTheVenue;
+use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VatOfTheVenue, VenueMakingPorts, VenueSettings, venue_made_when_none,
+};
 use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, InvoiceAsRead, InvoiceId, KeepInvoiceReadingPorts,
     KeepInvoiceReadingRequest, ReadingByAi, VenueVat, add_invoice_to_read, keep_invoice_reading,
@@ -121,13 +129,16 @@ impl InvoiceFileOpening for TestOpening {
     }
 }
 
-/// The example data loaded on a database of its own, Purchasing of the person at the station on
-/// it at the set's today, and the ledger of its readings.
+/// The example data loaded on a database of its own, the venue made by the core in Paris, Purchasing,
+/// Recipes and the venue of the person at the station on it at the set's today, and the ledger of
+/// its readings.
 struct Loaded {
     database: TestDatabase,
     station: StationId,
     station_time: Arc<dyn StationTime>,
     purchasing: Purchasing,
+    recipes: Recipes,
+    venue: VenueSettings,
     ledger: SqliteReadingLedger,
     /// The time the screens are read at.
     at_noon: FixedStationTime,
@@ -145,6 +156,19 @@ impl Loaded {
         load_example_data(database.database(), station, &set)
             .await
             .expect("the example data");
+        let paris = TimeZone::parse("Europe/Paris").expect("an example zone");
+        venue_made_when_none(
+            database.database(),
+            station,
+            MADE_AT_THE_OPENING,
+            VenueMakingPorts {
+                clock: Arc::new(SystemClock),
+                ids: Arc::new(UuidV7Generator),
+                time_zone: &paris,
+            },
+        )
+        .await
+        .expect("the venue made");
         let ShellTime {
             clock,
             station_time,
@@ -152,6 +176,19 @@ impl Loaded {
             .await
             .expect("a noon");
         let purchasing = Purchasing::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+        );
+        let recipes = Recipes::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+        );
+        let venue = VenueSettings::of_the_person_at_the_station(
             database.database(),
             station,
             clock,
@@ -164,6 +201,8 @@ impl Loaded {
             station,
             station_time,
             purchasing,
+            recipes,
+            venue,
             ledger,
             at_noon: FixedStationTime::at(time(NOON), 1),
         }
@@ -238,6 +277,19 @@ impl Loaded {
             id,
         )
         .await
+    }
+
+    /// What the price of a line changes, with every part counted.
+    async fn line_change(
+        &self,
+        id: Uuid,
+        line_id: Uuid,
+    ) -> Result<Option<ShownInvoiceLineChange>, ErrorDto> {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let vat = VatOfTheVenue(purchasing.unit);
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        read_invoice_line_change_inner(&ports, &vat, id, line_id, CountedParts::ALL).await
     }
 
     /// The invoice read for its screen at a venue not subject to VAT.
@@ -957,5 +1009,88 @@ async fn cpt_29_14_the_creation_of_the_supplier_undone_leaves_the_invoice_its_su
             .all(|line| line.subtitle == "Fournisseur \u{E0} choisir"),
         "{:?}",
         read.lines
+    );
+}
+
+/// CPT-29.17 AC1: the butter's line of EX-2041 changes its price as the third case of the third
+/// part of `reference-cases.md` holds it: 9,40 € from 12 November 2026 to 9,60 € from 28 November
+/// 2026, six recipes dearer, the tart from 3,74 € to 3,75 € per piece, the four margins under their
+/// target lower, and Grossiste exemple's carton cheaper.
+#[tokio::test]
+async fn cpt_29_17_ac1_the_butters_line_says_what_its_price_changes_as_the_reference_case() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let butter = line(&loaded.read(id).await.expect("read"), BUTTER).id;
+
+    let change = loaded
+        .line_change(id, butter)
+        .await
+        .expect("the change read")
+        .expect("the butter changes its price");
+
+    assert_eq!(change.price_shown, "9,60\u{A0}\u{20AC}");
+    assert_eq!(change.per.as_deref(), Some("/ kg"));
+    assert_eq!(change.from_shown, "\u{E0} partir du 28 nov. 2026");
+    assert_eq!(change.before_shown, "9,40\u{A0}\u{20AC}");
+    assert_eq!(change.before_since, "depuis le 12 nov. 2026");
+    assert_eq!(change.change_heading, "Hausse");
+    assert_eq!(
+        change.change,
+        Toned {
+            shown: "2,1\u{A0}%".to_string(),
+            tone: Tone::Bad,
+        }
+    );
+    assert_eq!(change.recipes_shown, "6 recettes");
+    let tart = change
+        .recipes
+        .iter()
+        .find(|recipe| recipe.name == "Tartelette citron meringu\u{E9}e")
+        .expect("the tart");
+    assert_eq!(
+        tart,
+        &RecipeChanged {
+            recipe_id: comptoir_example_data::recipe_id::TARTELETTE.to_string(),
+            name: "Tartelette citron meringu\u{E9}e".to_string(),
+            detail: "par pi\u{E8}ce".to_string(),
+            before: "3,74\u{A0}\u{20AC}".to_string(),
+            after: "3,75\u{A0}\u{20AC}".to_string(),
+        }
+    );
+    assert_eq!(
+        change.margins_said,
+        [
+            "Tartelette citron meringu\u{E9}e passe de 22,8\u{A0}% \u{E0} 22,7\u{A0}% sur Commande, sous l'objectif de 35\u{A0}%.",
+            "Tartelette citron meringu\u{E9}e passe de 11,9\u{A0}% \u{E0} 11,8\u{A0}% sur March\u{E9}, sous l'objectif de 35\u{A0}%.",
+            "Paris-brest individuel passe de 31,2\u{A0}% \u{E0} 31,0\u{A0}% sur Salon de th\u{E9}, sous l'objectif de 40\u{A0}%.",
+            "Paris-brest individuel passe de 30,6\u{A0}% \u{E0} 30,4\u{A0}% sur Commande, sous l'objectif de 35\u{A0}%.",
+        ]
+    );
+    assert_eq!(
+        change.cheaper,
+        [ShownCheaperOffer {
+            offer_id: comptoir_example_data::offer_id::BEURRE_GROSSISTE,
+            supplier_name: "Grossiste exemple".to_string(),
+            said: "8,90\u{A0}\u{20AC} / kg, carton de 10 kg".to_string(),
+        }]
+    );
+}
+
+/// CPT-29.17: the milk at the price it has already, the mascarpone to link and the delivery left
+/// change no price; a line of no invoice is refused.
+#[tokio::test]
+async fn cpt_29_17_a_line_that_changes_no_price_says_none_and_an_unknown_line_is_refused() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let read = loaded.read(id).await.expect("read");
+
+    for label in [MILK, MASCARPONE, DELIVERY] {
+        let change = loaded.line_change(id, line(&read, label).id).await;
+        assert_eq!(change, Ok(None), "{label}");
+    }
+    let unknown = loaded.line_change(id, Uuid::from_u128(7)).await;
+    assert!(
+        matches!(unknown, Err(ErrorDto::UnknownInvoiceLine { .. })),
+        "{unknown:?}"
     );
 }
