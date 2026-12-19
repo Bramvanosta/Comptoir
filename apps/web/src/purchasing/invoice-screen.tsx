@@ -274,18 +274,21 @@ function InvoiceFields({
               <InvoiceSentField
                 label={t("purchasing.invoice.number")}
                 held={fields.number}
+                read={invoice}
                 send={(number) => change({ number })}
                 onSent={onChanged}
               />
               <InvoiceSentField
                 label={t("purchasing.invoice.date")}
                 held={fields.dateShown}
+                read={invoice}
                 send={(date) => change({ date })}
                 onSent={onChanged}
               />
               <InvoiceSentField
                 label={fields.amountHeading}
                 held={fields.amountShown}
+                read={invoice}
                 isFigure
                 send={(amount) => change({ amount })}
                 onSent={onChanged}
