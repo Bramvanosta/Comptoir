@@ -18,7 +18,8 @@ use comptoir_kernel::{
 use comptoir_purchasing::{
     AddInvoiceOutcome, FileRefused, InvoiceFileKind, InvoiceFileReading, InvoiceListing,
     InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome, ListedInvoice,
-    MAXIMUM_INVOICE_FILE_BYTES, VenueVat, invoice_file_too_large, list_invoices,
+    MAXIMUM_INVOICE_FILE_BYTES, VenueVat, invoice_file_too_large, invoice_file_unreadable,
+    list_invoices,
 };
 use uuid::Uuid;
 
@@ -138,7 +139,7 @@ async fn named_bytes(
                 PathRead::TooLarge => Err(file_unreadable(name, &invoice_file_too_large().message)),
                 PathRead::Unopened => Err(file_unreadable(
                     name,
-                    "the file cannot be read as an invoice: it cannot be opened",
+                    &invoice_file_unreadable("il ne s'ouvre pas").message,
                 )),
             }
         }

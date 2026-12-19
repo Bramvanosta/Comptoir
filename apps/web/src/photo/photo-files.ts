@@ -30,6 +30,17 @@ export function fileIn(transfer: DataTransfer | null): File | undefined {
   return undefined;
 }
 
+/** Every file a drop carries, in the order it carries them, none for a drop of anything else. */
+export function filesIn(transfer: DataTransfer | null): File[] {
+  if (transfer === null) {
+    return [];
+  }
+  return Array.from(transfer.items).flatMap((item) => {
+    const file = item.kind === "file" ? item.getAsFile() : null;
+    return file === null ? [] : [file];
+  });
+}
+
 /** Whether a drag carries a file, so that the screen takes its drop. */
 export function carriesAFile(transfer: DataTransfer | null): boolean {
   return transfer !== null && Array.from(transfer.types).includes("Files");

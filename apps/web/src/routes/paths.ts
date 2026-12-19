@@ -15,7 +15,14 @@ export const Path = {
   Purchasing: "/achats",
   /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */
   Suppliers: "/achats/fournisseurs",
-  /** Rapport (CPT-15.3), the supplier report, the third sub-entry of Achats. */
+  /**
+   * Factures (CPT-29.6), the invoices and their reading, the sub-entry of Achats after
+   * Fournisseurs.
+   */
+  Invoices: "/achats/factures",
+  /** The screen of one invoice (CPT-29.7), which its row in Factures opens. */
+  Invoice: "/achats/factures/:id",
+  /** Rapport (CPT-15.3), the supplier report, the last sub-entry of Achats. */
   SupplierReport: "/achats/rapport",
   /**
    * The page of one supplier in the report (CPT-15.12), which its row opens, "Rapport" staying

@@ -129,6 +129,7 @@ export {
   PencilIcon,
   PlusIcon,
   PrinterIcon,
+  ReceiptIcon,
   RefreshIcon,
   ScaleIcon,
   SearchIcon,

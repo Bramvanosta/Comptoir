@@ -367,6 +367,47 @@ function OpenedTable(): ReactElement {
   );
 }
 
+/**
+ * The table whose rows open their page, the flour's row holding a button in its last cell, for the
+ * test of the keys pressed on a control of a row (CPT-29.6).
+ */
+function TableWithAControl(): ReactElement {
+  const [said, setSaid] = useState<readonly string[]>([]);
+  const rows = offerRows.map((row) =>
+    row.id === "flour"
+      ? {
+          ...row,
+          cells: [
+            ...row.cells.slice(0, -1),
+            <Button
+              key="retry"
+              size={ButtonSize.Small}
+              onClick={(event) => {
+                event.stopPropagation();
+                setSaid((before) => [...before, "pressed"]);
+              }}
+            >
+              Réessayer
+            </Button>,
+          ],
+        }
+      : row,
+  );
+  return (
+    <div className="content">
+      <Table
+        label="Offres"
+        columns={OFFERS_COLUMNS}
+        rows={rows}
+        onOpen={(id) => setSaid((before) => [...before, id])}
+      />
+      <p className="asked" role="status">
+        {said.join(" ")}
+      </p>
+    </div>
+  );
+}
+
 /** The steps whose grip asks to move, for the test of its keyboard. */
 function MovedSteps(): ReactElement {
   const [asked, setAsked] = useState<readonly string[]>([]);
@@ -845,6 +886,13 @@ export const CONTENT_VIEWS: readonly View[] = [
     component: "table",
     state: "opened",
     render: () => <OpenedTable />,
+  },
+  {
+    isFixture: true,
+    interaction: Interaction.None,
+    component: "table",
+    state: "with-a-control",
+    render: () => <TableWithAControl />,
   },
   {
     ...MARKS,

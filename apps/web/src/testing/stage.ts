@@ -57,6 +57,8 @@ export const Screen = {
   SuppliersList: { name: "suppliers-list", path: Path.Suppliers },
   // The supplier report (CPT-15.3).
   SupplierReport: { name: "supplier-report", path: Path.SupplierReport },
+  // Factures, the invoices and their reading (CPT-29.6).
+  Invoices: { name: "invoices", path: Path.Invoices },
   // The page of an article: a test opens it at the path of its article.
   ArticleOffers: { name: "article-offers", path: Path.Article },
   // The prices of the preferred offer, on the page of its article (CPT-06.8).

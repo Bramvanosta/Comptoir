@@ -39,6 +39,8 @@ import {
   type HoursCorrection,
   type HoursSetting,
   type InvalidInput,
+  type InvoiceFileGiven,
+  type InvoiceFilter,
   type JournalActors,
   type JournalQuery,
   type KwhPriceSetting,
@@ -94,6 +96,7 @@ import {
   type ShownChannelsOfARecipe,
   type ShownFixedCharges,
   type ShownFullCost,
+  type ShownInvoices,
   type ShownJournalPage,
   type ShownKwhPrice,
   type ShownMargin,
@@ -468,6 +471,20 @@ export const desktopApi = {
    */
   readSupplierReport: (since: string | null, search: string): Promise<ShownSupplierReport> =>
     answered(() => commands.readSupplierReport(since, search)),
+  /**
+   * The invoices of the filter, each with the words of the core, the subtitle of the toolbar and
+   * the heading of the amounts (CPT-29.13).
+   */
+  listInvoices: (filter: InvoiceFilter): Promise<ShownInvoices> =>
+    answered(() => commands.listInvoices(filter)),
+  /** Opens the open panel of the system on PDF and images: the paths chosen, none when cancelled. */
+  chooseInvoiceFiles: (): Promise<string[] | null> => answered(() => commands.chooseInvoiceFiles()),
+  /** Adds the files given, by their paths or their bytes, and reads them: their invoices. */
+  readInvoiceFiles: (files: InvoiceFileGiven[]): Promise<string[]> =>
+    answered(() => commands.readInvoiceFiles(files)),
+  /** Reads again an invoice to read, as "Réessayer" asks it. */
+  retryInvoiceReading: (invoiceId: string): Promise<null> =>
+    answered(() => commands.retryInvoiceReading(invoiceId)),
   /**
    * The purchases of one supplier since a day (`null` for the day the core reads it since when
    * none is asked): every figure, day, curve and sentence written by the core.

@@ -128,6 +128,8 @@ export const PackageIcon = iconOf("package");
 export const PlusIcon = iconOf("plus");
 /** What prints a page: the technical sheet of a recipe. */
 export const PrinterIcon = iconOf("printer");
+/** An invoice of a supplier: Factures, and what reads one. */
+export const ReceiptIcon = iconOf("receipt");
 /** An update of the application: the pane Mises à jour and the card of an update ready. */
 export const RefreshIcon = iconOf("refresh-cw");
 /** The batch of a recipe, what it yields. */

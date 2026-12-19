@@ -66,6 +66,29 @@ const linesOf = (element: HTMLElement): number => {
   return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 };
 
+test("CPT-29.6: Enter and the arrows pressed on a button inside a row are the button's: they neither open the row nor move the focus", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "with-a-control" });
+  const table = shown.getByRole("table", { name: "Offres" });
+  const button = table.getByRole("button", { name: "Réessayer" });
+  const said = shown.getByRole("status");
+
+  await button.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(said).toHaveText("pressed");
+  await expect(button).toBeFocused();
+
+  // The row itself still opens on Enter.
+  await table.locator("tbody tr").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(said).toHaveText("pressed butter");
+});
+
 test("CPT-15.15: in a table narrower than what it holds, the day under a price stays on one line, as Prune A's `pa-num` keeps it, and the name gives up its width, its subtitle cut with an ellipsis, so that no cell overflows the table", async ({
   page,
 }) => {

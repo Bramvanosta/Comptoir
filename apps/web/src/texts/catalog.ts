@@ -895,7 +895,39 @@ export const catalog = {
     tabs: {
       articles: "Articles",
       suppliers: "Fournisseurs",
+      invoices: "Factures",
       report: "Rapport",
+    },
+    // Factures (CPT-29.6): every word of an invoice and of its state is the core's, but for the
+    // titles of the screen and its columns, what reads files and the veil of files dragged over it.
+    invoices: {
+      title: "Factures",
+      allSuppliers: "Tous les fournisseurs",
+      allSuppliersNamed: "Factures de tous les fournisseurs",
+      supplierNamed: "Factures de {{supplier}}",
+      search: "Chercher une facture",
+      read: "Lire une facture…",
+      loadFailed: "Les factures n'ont pas pu être chargées.",
+      notRead: "Les fichiers n'ont pas pu être lus.",
+      invoice: "Facture",
+      date: "Date",
+      lines: "Lignes",
+      state: "État",
+      // Under the title of an invoice whose file is not read yet, in the place of its supplier.
+      notReadYet: "Pas encore lue",
+      retry: "Réessayer",
+      retryNamed: "Réessayer la lecture de {{title}}",
+      // The veil of files dragged over the screen (`M5-deposer`), without the cost the mockup
+      // estimates (decided by Bram on 2026-12-18, "The choices of the tickets of M5", 16).
+      drop: {
+        title_one: "Dépose pour lire la facture",
+        title_other: "Dépose pour lire {{count}} factures",
+        kinds: "PDF ou photo",
+        leaves_one:
+          "Elle part chez Anthropic pour être lue, avec les noms de tes articles et de tes fournisseurs.",
+        leaves_other:
+          "Elles partent chez Anthropic pour être lues, avec les noms de tes articles et de tes fournisseurs.",
+      },
     },
     // The supplier report (CPT-15.3): every figure, day and sentence is the core's, but for the
     // titles of the screen, its sections and its columns.

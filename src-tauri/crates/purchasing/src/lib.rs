@@ -236,7 +236,7 @@ pub use domain::invoice::{
 pub use domain::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadingFailure};
 pub use domain::invoice_file::{
     InvoiceFile, InvoiceFileKind, InvoiceFileOutcome, MAXIMUM_FILE_NAME_LENGTH,
-    MAXIMUM_INVOICE_FILE_BYTES, invoice_file_too_large,
+    MAXIMUM_INVOICE_FILE_BYTES, invoice_file_too_large, invoice_file_unreadable,
 };
 pub use domain::invoice_line_link::{
     ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy,

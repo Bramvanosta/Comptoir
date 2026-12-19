@@ -679,9 +679,10 @@ async fn ac4_bytes_that_are_no_pdf_and_no_image_are_refused_and_nothing_is_added
     assert_eq!(
         refused,
         Err(ErrorDto::FileUnreadable {
-            message: "The file cannot be read as an invoice: it is neither a PDF nor a photo in \
-                      JPEG, PNG, HEIC or WebP."
-                .to_string(),
+            message:
+                "Ce fichier ne peut pas être lu comme une facture\u{202f}: ce n'est ni un PDF \
+                      ni une photo en JPEG, PNG, HEIC ou WebP."
+                    .to_string(),
             data: RefusedFile {
                 name: "notes-exemple.txt".to_string(),
             },
@@ -746,7 +747,8 @@ async fn ac4_a_file_given_by_its_path_is_read_and_one_that_cannot_be_opened_is_r
     assert_eq!(
         refused,
         Err(ErrorDto::FileUnreadable {
-            message: "The file cannot be read as an invoice: it cannot be opened.".to_string(),
+            message: "Ce fichier ne peut pas être lu comme une facture\u{202f}: il ne s'ouvre pas."
+                .to_string(),
             data: RefusedFile {
                 name: "absente-exemple.pdf".to_string(),
             },
@@ -833,7 +835,9 @@ async fn ac4_bytes_or_a_file_of_more_than_30_mb_are_refused_before_they_are_read
 
     let too_large = |name: &str| {
         Err(ErrorDto::FileUnreadable {
-            message: "The file cannot be read as an invoice: it is larger than 30 MB.".to_string(),
+            message:
+                "Ce fichier ne peut pas être lu comme une facture\u{202f}: il dépasse 30\u{a0}Mo."
+                    .to_string(),
             data: RefusedFile {
                 name: name.to_string(),
             },
