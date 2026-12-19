@@ -545,3 +545,20 @@ async fn cpt_29_17_ac3_the_undo_of_a_recording_says_its_prices_and_the_article_t
         "{said}"
     );
 }
+
+/// CPT-29.17: the recording of an invoice without a number read to undo names it `sans numéro`,
+/// as the banner does, in its title and its sentence.
+#[tokio::test]
+async fn cpt_29_17_the_undo_of_an_invoice_without_a_number_says_it_sans_numero() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let write = set.ex_2041_recorded_without_its_number().await;
+
+    let shown = set.read_to_undo(write).await.expect("the write read");
+
+    assert_eq!(shown.title, "Facture sans num\u{E9}ro");
+    let said = shown.said.expect("what comes back");
+    assert!(
+        said.starts_with("La facture sans num\u{E9}ro revient \u{E0} relire."),
+        "{said}"
+    );
+}

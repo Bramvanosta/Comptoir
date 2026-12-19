@@ -11,14 +11,14 @@ use comptoir_journal::Actor;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    UndoReadPorts, add_purchase_price_inner, change_component_inner, correct_purchase_price_inner,
-    create_article_for_invoice_line_inner, list_shown_changes_inner, read_full_cost_inner,
-    read_invoice_inner, read_write_to_undo_inner, record_invoice_inner,
+    UndoReadPorts, add_purchase_price_inner, change_component_inner, change_invoice_inner,
+    correct_purchase_price_inner, create_article_for_invoice_line_inner, list_shown_changes_inner,
+    read_full_cost_inner, read_invoice_inner, read_write_to_undo_inner, record_invoice_inner,
     remove_purchase_price_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
-    ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, ShownJournalChange,
-    ShownWriteToUndo, TypedQuantity, Unit, WriteUndone,
+    ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvoiceChangeGiven,
+    ShownJournalChange, ShownWriteToUndo, TypedQuantity, Unit, WriteUndone,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
@@ -218,9 +218,8 @@ impl UndoOnSqlite {
     }
 
     /// EX-2041 dropped, read as its reading answers it, its mascarpone marked to create Mascarpone
-    /// 40 % in pots of 500 g, and recorded by the person at the station: the write of its
-    /// recording, as `record_invoice` answers it (CPT-29.17).
-    pub async fn ex_2041_recorded(&self) -> Uuid {
+    /// 40 % in pots of 500 g: the invoice, to record (CPT-29.17).
+    pub async fn ex_2041_to_record(&self) -> Uuid {
         let set = example_data();
         let ports = self.purchasing.ports().await;
         let file = invoice_files()
@@ -287,9 +286,39 @@ impl UndoOnSqlite {
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
             .await
             .expect("the mascarpone to create");
+        id
+    }
+
+    /// EX-2041 to record, as `ex_2041_to_record` leaves it, recorded by the person at the station:
+    /// the write of its recording, as `record_invoice` answers it (CPT-29.17).
+    pub async fn ex_2041_recorded(&self) -> Uuid {
+        let id = self.ex_2041_to_record().await;
+        self.recorded(id).await
+    }
+
+    /// EX-2041 to record, its number emptied, recorded by the person at the station: the write of
+    /// its recording.
+    pub async fn ex_2041_recorded_without_its_number(&self) -> Uuid {
+        let id = self.ex_2041_to_record().await;
+        let ports = self.purchasing.ports().await;
+        let emptied = InvoiceChangeGiven {
+            supplier_id: None,
+            number: Some(String::new()),
+            date: None,
+            amount: None,
+        };
+        change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id, emptied)
+            .await
+            .expect("its number emptied");
+        self.recorded(id).await
+    }
+
+    /// The invoice recorded by the person at the station: the write of its recording.
+    async fn recorded(&self, id: Uuid) -> Uuid {
+        let ports = self.purchasing.ports().await;
         let recorded = record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id)
             .await
-            .expect("EX-2041 recorded");
+            .expect("the invoice recorded");
         recorded.write.parse().expect("a UUID")
     }
 

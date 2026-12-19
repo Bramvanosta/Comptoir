@@ -261,7 +261,8 @@ pub enum JournalSaid {
 /// dated value of a setting by its day, `1er nov. 2026`), the article and the supplier it refers
 /// to, the recipe a component or a step belongs to, what a component is (its article or the recipe
 /// it nests), the fixed charge an amount belongs to, and the channel and the product a sale or a
-/// packaging is of, the article a packaging is then; `sans nom` for one no entry named.
+/// packaging is of, the article a packaging is then; `sans nom` for one no entry named, `sans
+/// numéro` for an invoice without a number.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct JournalNamesShown {
     pub name: String,

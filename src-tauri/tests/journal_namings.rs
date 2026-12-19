@@ -1115,3 +1115,18 @@ async fn cpt_29_17_ac3_the_journal_says_a_recording_by_its_invoice() {
         "Depuis une facture. 2 prix, 1 article, 1 offre, 1 libell\u{E9}."
     );
 }
+
+/// CPT-29.17: an invoice recorded without a number is named `sans numéro` in the journal, as the
+/// banner and the source of a price name it, not `sans nom`.
+#[tokio::test]
+async fn cpt_29_17_an_invoice_without_a_number_is_said_sans_numero() {
+    let set = undo_support::UndoOnSqlite::new().await;
+    let write = set.ex_2041_recorded_without_its_number().await;
+
+    let changes = set.changes_as_json().await;
+
+    let recording = &changes[0];
+    assert_eq!(recording["write"], write.to_string());
+    assert_eq!(recording["said"], "invoice");
+    assert_eq!(recording["namesShown"]["name"], "sans num\u{E9}ro");
+}

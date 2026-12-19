@@ -32,6 +32,9 @@ use crate::contract::{JournalNamesShown, JournalSaid};
 /// A name no entry until then held.
 const UNNAMED: &str = "sans nom";
 
+/// An invoice no entry numbered, as its screen, the banner and the source of a price say it.
+const UNNUMBERED: &str = "sans num\u{E9}ro";
+
 // What joins the parts of a detail. French puts a narrow space that never breaks before a colon
 // and inside quotation marks.
 const BETWEEN_FIELDS: &str = ", ";
@@ -426,7 +429,7 @@ fn said_name(named: Option<&ObjectName>) -> String {
 }
 
 /// The names the sentence and the detail of a change say, read by the kind of what they name,
-/// `sans nom` for one no entry named; a dated value of a setting by its day. A component is named by its recipe, then by its article or
+/// `sans nom` for one no entry named, `sans numéro` for an invoice; a dated value of a setting by its day. A component is named by its recipe, then by its article or
 /// the recipe it nests, which may be of the same kind: there alone the order of the names tells
 /// them apart. A sale is named by its channel, then by its product, a recipe or an article; a
 /// packaging by the same two, then by its article, last, which may be of the kind of the product.
@@ -455,7 +458,12 @@ pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
         KWH_PRICE_OBJECT_KIND,
     ]
     .contains(&kind);
-    let name = of_kind(kind);
+    let name = match names.iter().find(|named| named.kind == kind) {
+        Some(ObjectName { name: None, .. }) | None if kind == INVOICE_OBJECT_KIND => {
+            UNNUMBERED.to_string()
+        }
+        named => said_name(named),
+    };
     JournalNamesShown {
         name: match CalendarDay::parse(&name) {
             Ok(day) if dated => said_day(&day),
