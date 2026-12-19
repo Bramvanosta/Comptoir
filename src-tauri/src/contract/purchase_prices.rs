@@ -47,7 +47,8 @@ pub enum PriceStanding {
 /// its change from the price before it in that unit, `null` for the first; and what its point
 /// is drawn with, never shown: its day as a whole number of days since 1 January 1970 and its
 /// amount in the unit of the figure as a whole number of hundredths of a cent, rounded half away
-/// from zero.
+/// from zero. Its source, for a price an invoice recorded wrote or corrected (CPT-29.17), `null`
+/// for a price typed by hand and on the curves of the supplier report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownPurchasePrice {
@@ -62,6 +63,22 @@ pub struct ShownPurchasePrice {
     pub change: Option<PriceChange>,
     pub drawn_day: i32,
     pub drawn_shown: i32,
+    pub source: Option<ShownPriceSource>,
+}
+
+/// Where a price came from, as "D'où vient ce prix" shows it (`M5-prix-enregistres`): the invoice
+/// whose recording wrote or corrected it, which the line opens, its title (`Facture EX-2041`), its
+/// supplier and its day (`Laiterie exemple, 28 nov. 2026`); and, as "Enregistré par" shows it, who
+/// recorded it (`Ce poste`) and when (`aujourd'hui à 14:12`), `null` when the journal holds no
+/// write of the recording, an invoice of the example data loaded without one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownPriceSource {
+    pub invoice_id: String,
+    pub title: String,
+    pub detail: String,
+    pub recorded_by: Option<String>,
+    pub recorded_when: Option<String>,
 }
 
 /// How a price changed from the one before it, in the unit of the figure: its way, up, down or

@@ -703,6 +703,7 @@ fn curve_of(
         .iter()
         .enumerate()
         .map(|(place, one)| PriceToShow {
+            source: None,
             price: &one.price,
             standing: if place + 1 == bought.prices_since.len() {
                 PriceStanding::Current

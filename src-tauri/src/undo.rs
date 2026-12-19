@@ -7,6 +7,8 @@
 //! `undo_profitability_entries`), in one write unit of the one database whose stores are those of
 //! the three contexts, journaled as the undo of the write, so that its undo brings it back. No
 //! context reads the store of another: they meet here, through the ports the app crate gives them.
+//! A write that holds an invoice, its recording or the undo of one, is Purchasing's whole: undone
+//! through the rules of a recording (CPT-29.17).
 
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
@@ -19,8 +21,9 @@ use comptoir_profitability::{
     undo_profitability_entries,
 };
 use comptoir_purchasing::{
-    DeletedPurchasingObject, PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome,
-    undo_purchasing_deletion_entries, undo_purchasing_entries,
+    DeletedPurchasingObject, INVOICE_KINDS, PURCHASING_KINDS, PURCHASING_OWNED,
+    UndoPurchasingWriteOutcome, undo_purchasing_deletion_entries, undo_purchasing_entries,
+    undo_recording_entries,
 };
 use comptoir_recipes::{
     COMPONENT_OBJECT_KIND, RECIPES_KINDS, RECIPES_OWNED, UndoRecipesWriteOutcome,
@@ -253,6 +256,23 @@ async fn undone_across(
         .iter()
         .map(|recorded| recorded.entry.clone())
         .collect();
+    // A recording, or the undo of one, puts its invoice back to review or records it again, as
+    // Purchasing undoes it, its labels and its prices with it (CPT-29.4).
+    if written
+        .iter()
+        .any(|entry| INVOICE_KINDS.contains(&entry.object_kind()))
+    {
+        entries.undoing(write);
+        let ports = (&WhatUsesAnArticle, &SalesOfProfitability);
+        return Ok(part(
+            undo_recording_entries(stores, entries, ports, write, &written).await?,
+            |outcome| match outcome {
+                UndoPurchasingWriteOutcome::Undo(undo) => Some(undo.clone()),
+                _ => None,
+            },
+            UndoWriteOutcome::Purchasing,
+        ));
+    }
     // What a deletion of the write removed with what it deletes is read back from the whole write,
     // as the undo of a deletion reads it.
     let unit = UnitOfADeletion::of(undone);

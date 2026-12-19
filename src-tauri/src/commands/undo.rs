@@ -15,16 +15,17 @@ use comptoir_journal::{
     read_listed_write, read_undone_writes,
 };
 use comptoir_kernel::{
-    Refusal, StationTime, TimeAtTheStation, UnitPrice, said_day_beside, shown_amount, shown_count,
+    Amount, CalendarDay, Refusal, StationTime, TimeAtTheStation, UnitPrice, said_day_beside,
+    shown_amount, shown_count,
 };
 use comptoir_profitability::{
     ApplianceReading, CostsAtAnotherPrice, OfferAtAnotherPrice, PricesToChange,
     SideOfThePricesGiven,
 };
 use comptoir_purchasing::{
-    ARTICLE_OBJECT_KIND, ArticleReading, LastPriceChangePorts, OFFER_OBJECT_KIND,
-    OfferPricesNowAndAfter, OfferReading, PURCHASE_PRICE_OBJECT_KIND, PurchasePriceReading,
-    read_prices_undone,
+    ARTICLE_OBJECT_KIND, ArticleReading, INVOICE_OBJECT_KIND, LastPriceChangePorts,
+    OFFER_OBJECT_KIND, OfferPricesNowAndAfter, OfferReading, PURCHASE_PRICE_OBJECT_KIND,
+    PurchasePriceReading, read_prices_undone,
 };
 use comptoir_recipes::{
     COMPONENT_OBJECT_KIND, IngredientReading, RECIPE_OBJECT_KIND, Recipe, RecipeReading,
@@ -35,7 +36,7 @@ use uuid::Uuid;
 
 use super::full_costs::costs_at_another_price;
 use super::journal::{action_of, actor_of};
-use super::journal_said::{named_in_a_sentence, names_shown, said_of, values_shown};
+use super::journal_said::{named_in_a_sentence, names_shown, ratio_of, said_of, values_shown};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use super::recipe_draft::with_its_first_letter;
 use crate::contract::{
@@ -306,6 +307,7 @@ fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
         JournalSaid::Component | JournalSaid::Step => names.recipe.clone(),
         JournalSaid::FixedChargeAmount => names.charge.clone(),
         JournalSaid::Sale | JournalSaid::SalePackaging => names.channel.clone(),
+        JournalSaid::Invoice => format!("Facture {}", names.name),
         JournalSaid::Other => String::new(),
         _ => names.name.clone(),
     }
@@ -328,6 +330,7 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
             | JournalSaid::FixedCharge
             | JournalSaid::FixedChargeAmount
             | JournalSaid::Request
+            | JournalSaid::Invoice
     );
     let its_own = matches!(
         said,
@@ -361,6 +364,9 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
         ChangeAction::Created if its_own => ["Cr\u{E9}\u{E9}", "Cr\u{E9}\u{E9}e"],
         ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e"],
         ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e"],
+        ChangeAction::Changed if said == JournalSaid::Invoice => {
+            ["Enregistr\u{E9}", "Enregistr\u{E9}e"]
+        }
         ChangeAction::Changed if corrected => ["Corrig\u{E9}", "Corrig\u{E9}e"],
         ChangeAction::Changed => ["Modifi\u{E9}", "Modifi\u{E9}e"],
         ChangeAction::Deleted if said == JournalSaid::Sale => {
@@ -387,7 +393,7 @@ fn actor_in_a_sentence(actor: &JournalActor) -> String {
 
 /// When a write was done at the station, as the subtitle of the inspector says it: `aujourd'hui à
 /// 14:12`, `hier à 09:05`, `le 28 nov. à 16:40`.
-fn when_said(station_time: &dyn StationTime, at: &TimeAtTheStation) -> String {
+pub(super) fn when_said(station_time: &dyn StationTime, at: &TimeAtTheStation) -> String {
     let today = station_time.today();
     let time = at.time.format("%H:%M");
     if at.day == today {
@@ -715,6 +721,149 @@ fn price_said(
     (said, value)
 }
 
+/// A sentence closed by its period, unless it ends with the period of an abbreviation: `28 nov.`.
+fn closed(sentence: String) -> String {
+    if sentence.ends_with('.') {
+        sentence
+    } else {
+        format!("{sentence}.")
+    }
+}
+
+/// Things listed as a sentence lists them: `A`, `A et B`, `A, B et C`.
+fn listed_in_a_sentence(things: &[String]) -> String {
+    match things {
+        [] => String::new(),
+        [one] => one.clone(),
+        [first @ .., last] => format!("{} et {last}", first.join(", ")),
+    }
+}
+
+/// A price of a recording as the undo says it, from the value its entry gives on the side given:
+/// its article, the amount of its pack and its day, `Beurre doux 82 % à 9,60 € du 28 nov.`.
+fn price_of_a_recording_said(listed: &ListedEntry, before: bool, today: &CalendarDay) -> String {
+    let side = |name: &str| {
+        listed
+            .entry
+            .fields()
+            .iter()
+            .find(|field| field.name() == name)
+            .and_then(|field| {
+                if before {
+                    field.before()
+                } else {
+                    field.after()
+                }
+            })
+    };
+    let article = names_shown(PURCHASE_PRICE_OBJECT_KIND, &listed.object_names).article;
+    let amount = side("amount")
+        .and_then(ratio_of)
+        .map(|euros| shown_amount(&Amount::of_euros(euros)));
+    let day = side("date")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|day| CalendarDay::parse(day).ok())
+        .map(|day| said_day_beside(&day, today));
+    match (amount, day) {
+        (Some(amount), Some(day)) => format!("{article} \u{E0} {amount} du {day}"),
+        (Some(amount), None) => format!("{article} \u{E0} {amount}"),
+        _ => article,
+    }
+}
+
+/// What the undo of a write that holds an invoice brings back, said whole (CPT-29.17): for a
+/// recording, the invoice back to review, the prices it wrote taken away, those it corrected back
+/// to their amount, and the articles it created deleted, `La facture EX-2041 revient à relire. 2
+/// prix sont retirés : Beurre doux 82 % à 9,60 € du 28 nov. et Mascarpone 40 % à 3,40 € du 28 nov.
+/// L'article Mascarpone 40 % est supprimé.`; for the undo of a recording, Rétablir, the invoice
+/// recorded again with them. None for any other write.
+fn recording_undo_said(entries: &[ListedEntry], today: &CalendarDay) -> Option<String> {
+    let invoice = entries
+        .iter()
+        .find(|listed| listed.entry.object_kind() == INVOICE_OBJECT_KIND)?;
+    let recorded = invoice
+        .entry
+        .fields()
+        .iter()
+        .find(|field| field.name() == "state")
+        .and_then(FieldChange::after)
+        .and_then(serde_json::Value::as_str)
+        == Some("recorded");
+    let number = names_shown(INVOICE_OBJECT_KIND, &invoice.object_names).name;
+    let of_kind = |kind: &str, action: ChangeAction| -> Vec<&ListedEntry> {
+        entries
+            .iter()
+            .filter(|listed| listed.entry.object_kind() == kind && listed.entry.action() == action)
+            .collect()
+    };
+    // The undo of a recording deletes what it created; the undo of that undo brings back what that
+    // undo deleted.
+    let gone = if recorded {
+        ChangeAction::Created
+    } else {
+        ChangeAction::Deleted
+    };
+    let mut said = vec![if recorded {
+        format!("La facture {number} revient \u{E0} relire.")
+    } else {
+        format!("La facture {number} est enregistr\u{E9}e \u{E0} nouveau.")
+    }];
+    // Said in the order the recording wrote them: an undo takes them away the latest first.
+    let in_the_order_written = |mut said: Vec<String>| {
+        if !recorded {
+            said.reverse();
+        }
+        said
+    };
+    let prices = in_the_order_written(
+        of_kind(PURCHASE_PRICE_OBJECT_KIND, gone)
+            .into_iter()
+            .map(|listed| price_of_a_recording_said(listed, !recorded, today))
+            .collect(),
+    );
+    if !prices.is_empty() {
+        let (one, many) = if recorded {
+            ("est retir\u{E9}", "sont retir\u{E9}s")
+        } else {
+            ("revient", "reviennent")
+        };
+        let verb = if prices.len() == 1 { one } else { many };
+        said.push(closed(format!(
+            "{} {verb} : {}",
+            shown_count(
+                u64::try_from(prices.len()).unwrap_or(u64::MAX),
+                "prix",
+                "prix"
+            ),
+            listed_in_a_sentence(&prices)
+        )));
+    }
+    for corrected in of_kind(PURCHASE_PRICE_OBJECT_KIND, ChangeAction::Changed) {
+        let back_to = price_of_a_recording_said(corrected, true, today);
+        said.push(closed(format!("Le prix redevient {back_to}")));
+    }
+    let articles = in_the_order_written(
+        of_kind(ARTICLE_OBJECT_KIND, gone)
+            .into_iter()
+            .map(|listed| names_shown(ARTICLE_OBJECT_KIND, &listed.object_names).name)
+            .collect(),
+    );
+    match (articles.as_slice(), recorded) {
+        ([], _) => {}
+        ([one], true) => said.push(format!("L'article {one} est supprim\u{E9}.")),
+        ([one], false) => said.push(format!("L'article {one} revient.")),
+        (_, true) => said.push(format!(
+            "Les articles {} sont supprim\u{E9}s.",
+            listed_in_a_sentence(&articles)
+        )),
+        (_, false) => said.push(format!(
+            "Les articles {} reviennent.",
+            listed_in_a_sentence(&articles)
+        )),
+    }
+    Some(said.join(" "))
+}
+
 /// What the undo of a write that is not one of prices brings back, said.
 fn write_said(lead: &ListedEntry, others: usize) -> String {
     let kind = lead.entry.object_kind();
@@ -892,7 +1041,9 @@ where
         .collect::<BTreeSet<_>>()
         .len()
         .saturating_sub(1);
-    let said = said.unwrap_or_else(|| write_said(lead, others));
+    let said = said
+        .or_else(|| recording_undo_said(&listed.entries, &today))
+        .unwrap_or_else(|| write_said(lead, others));
     let count_said = if is_costed {
         Some(costs_said(recipes.len()))
     } else {
@@ -1140,6 +1291,7 @@ mod tests {
             | JournalSaid::ProductionHours
             | JournalSaid::KwhPrice => ["fix\u{E9}", "corrig\u{E9}", "retir\u{E9}"],
             JournalSaid::Sale => ["mis en vente", "modifi\u{E9}", "arr\u{EA}t\u{E9}"],
+            JournalSaid::Invoice => ["ajout\u{E9}", "enregistr\u{E9}", "supprim\u{E9}"],
             JournalSaid::Request => return None,
         };
         Some(match action {
@@ -1172,6 +1324,7 @@ mod tests {
             JournalSaid::Sale,
             JournalSaid::SalePackaging,
             JournalSaid::Request,
+            JournalSaid::Invoice,
             JournalSaid::Other,
         ];
         for said in every {

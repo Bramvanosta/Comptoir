@@ -19,8 +19,8 @@ use comptoir_kernel::{Clock, Conversion, IdGenerator, StationTime, Unit};
 use comptoir_profitability::quantity_converts_to;
 use comptoir_purchasing::{
     ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading, ArticleRepository,
-    ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, OfferCounts, OfferId,
-    OfferMoveReading, OfferReading, OfferRepository, OfferToMove, PurchasePriceReading,
+    ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, InvoiceListing, OfferCounts,
+    OfferId, OfferMoveReading, OfferReading, OfferRepository, OfferToMove, PurchasePriceReading,
     PurchasePriceRepository, QuantityNotConverting, SupplierReading, SupplierRepository,
     SupplierUses, VariantId, read_articles_to_merge, read_offer_to_move,
 };
@@ -57,6 +57,7 @@ pub trait PurchasingUnit<E>:
     + OfferReading<Error = E>
     + OfferCounts<Error = E>
     + PurchasePriceReading<Error = E>
+    + InvoiceListing<Error = E>
 {
 }
 
@@ -67,6 +68,7 @@ impl<E, U> PurchasingUnit<E> for U where
         + OfferReading<Error = E>
         + OfferCounts<Error = E>
         + PurchasePriceReading<Error = E>
+        + InvoiceListing<Error = E>
 {
 }
 

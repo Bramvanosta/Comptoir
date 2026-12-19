@@ -4,8 +4,10 @@
 //! the source `invoice`; or kept not at all when the unit fails after its prices; and recorded once
 //! when two units record it from two connections. And EX-2041 reviewed on the commands (CPT-29.14):
 //! read on the wire with its words, a line created, a price corrected and a rate refused from the
-//! JSON a shell sends, kept on SQLite, and the invoice discarded with its file and its lines. Every
-//! label, number and figure is an example of a fictional pastry shop.
+//! JSON a shell sends, kept on SQLite, and the invoice discarded with its file and its lines. An
+//! invoice recorded on the commands (CPT-29.17): its answer and a refusal on its line on the wire,
+//! its price kept with its invoice. Every label, number and figure is an example of a fictional
+//! pastry shop.
 
 use std::sync::Arc;
 
@@ -13,10 +15,12 @@ use comptoir_example_data::{ExampleInvoiceAsRead, example_data, invoice_files, o
 use comptoir_journal::{Actor, Source, StationId};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
-    read_invoice_inner,
+    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
+    discard_invoice_inner, read_invoice_inner, record_invoice_inner,
 };
-use comptoir_lib::contract::{ArticleOfAnInvoiceLine, InvoiceLineCorrectionGiven};
+use comptoir_lib::contract::{
+    ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
+};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::venue::VatOfTheVenue;
@@ -464,4 +468,80 @@ async fn cpt_29_14_ac4_ex_2041_discarded_on_sqlite_keeps_neither_its_rows_nor_it
         serde_json::to_value(again).expect("JSON")["kind"],
         json!("unknown_invoice")
     );
+}
+
+/// CPT-29.17 AC2: EX-2041 recorded through the command on SQLite answers on the wire the write of
+/// its recording, which the invoice keeps, the banner's sentence and the butter to open; its price
+/// of 28 November 2026 is kept with EX-2041 as its source.
+#[tokio::test]
+async fn cpt_29_17_ac2_ex_2041_recorded_on_sqlite_answers_its_write_and_keeps_its_price_with_its_invoice()
+ {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let ports = loaded.purchasing.ports().await;
+
+    let recorded = record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id.into())
+        .await
+        .expect("EX-2041 recorded");
+
+    let wire = serde_json::to_value(&recorded).expect("JSON");
+    assert_eq!(
+        wire["said"],
+        json!("1 prix enregistr\u{E9} depuis la facture EX-2041")
+    );
+    assert_eq!(
+        wire["articleId"],
+        json!(comptoir_example_data::article_id::BEURRE.to_string())
+    );
+    let InvoiceState::Recorded { write, .. } = *loaded.invoice(id).await.state() else {
+        panic!("EX-2041 is recorded");
+    };
+    assert_eq!(wire["write"], json!(write.to_string()));
+    let prices = loaded.prices_of_the_butter().await;
+    let of_the_28th = prices
+        .iter()
+        .find(|price| price.date().to_string() == "2026-11-28")
+        .expect("the price of 28 November 2026");
+    assert_eq!(of_the_28th.invoice_id(), Some(id));
+}
+
+/// CPT-29.17 AC4: EX-2041 dated 2 October 2026 with its butter at 9,20 € is refused on the wire
+/// `date_priced_by_an_invoice`, on the butter's line, with EX-2012, and nothing is kept.
+#[tokio::test]
+async fn cpt_29_17_ac4_a_day_priced_by_ex_2012_is_refused_on_the_wire_on_its_line() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041_to_record().await;
+    let butter = loaded.invoice(id).await.lines()[0].id();
+    let ports = loaded.purchasing.ports().await;
+    let dated: InvoiceChangeGiven =
+        serde_json::from_value(json!({ "date": "2026-10-02" })).expect("from the wire");
+    change_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id.into(), dated)
+        .await
+        .expect("dated 2 October 2026");
+    let priced: InvoiceLineCorrectionGiven =
+        serde_json::from_value(json!({ "unitPrice": "9,20" })).expect("from the wire");
+    correct_invoice_line_inner(&ports, id.into(), butter.into(), priced)
+        .await
+        .expect("the butter at 9,20 \u{20AC}");
+
+    let refused = record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), id.into())
+        .await
+        .expect_err("refused");
+
+    let refused = serde_json::to_value(refused).expect("JSON");
+    assert_eq!(refused["kind"], json!("date_priced_by_an_invoice"));
+    assert_eq!(
+        refused["data"],
+        json!({
+            "lineId": uuid::Uuid::from(butter).to_string(),
+            "invoiceId": comptoir_example_data::invoice_id(2).to_string(),
+        })
+    );
+    assert!(
+        refused["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("EX-2012")),
+        "{refused}"
+    );
+    assert_eq!(loaded.invoice(id).await.state(), &InvoiceState::ToReview);
 }

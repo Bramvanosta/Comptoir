@@ -3,6 +3,7 @@
 //! server it replaced (removed in CPT-06.20) and its refusals as the typed error, with the code of
 //! the route as its kind.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
@@ -16,10 +17,11 @@ use comptoir_purchasing::{
     AddOfferWithItsPriceOutcome, AddOfferWithItsPricePorts, ArticleUses as UsesPort,
     ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome,
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
-    DeleteOfferRequest, FirstPrice, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
-    MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH,
-    MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer, add_offer_with_its_price,
-    change_offer, choose_preferred_offer, delete_offer, list_offers_and_variants_of_article,
+    DeleteOfferRequest, FirstPrice, InvoiceId, ListOffersOfArticlePorts, ListOffersOutcome,
+    ListedInvoice, ListedOffer, MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH,
+    MAXIMUM_OFFER_NOTE_LENGTH, MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer,
+    add_offer_with_its_price, change_offer, choose_preferred_offer, delete_offer,
+    list_offers_and_variants_of_article,
 };
 use uuid::Uuid;
 
@@ -28,6 +30,7 @@ use super::input::{
     LONGEST_PACK_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, line_refused, typed_amount,
     typed_bounded, typed_date, typed_quantity,
 };
+use super::invoice_recorded::invoices_of_the_prices;
 use super::purchase_prices::price_refused;
 use super::unit_prices::unit_price_of;
 use super::variants::{shown_variant, variant_of};
@@ -98,6 +101,15 @@ where
         .iter()
         .find(|listed| listed.offer.is_preferred())
         .and_then(|listed| listed.unit_price.as_ref().ok());
+    // The invoices the current prices came from, read once when one did.
+    let invoices = invoices_of_the_prices(
+        ports.unit,
+        offers
+            .iter()
+            .filter_map(|listed| listed.unit_price.as_ref().ok())
+            .map(|priced| &priced.price),
+    )
+    .await?;
     Ok(ShownOffers {
         offers: offers
             .iter()
@@ -106,6 +118,7 @@ where
                     listed,
                     preferred.map(|priced| priced.amount.euros()),
                     &today,
+                    &invoices,
                 )
             })
             .collect(),
@@ -623,7 +636,12 @@ fn difference_to(unit_price: &Exact, preferred: &Exact, unit: Unit) -> Option<Of
 
 /// An offer as the page of its article shows it, compared with the unit price of the preferred
 /// offer, if it has one.
-fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &CalendarDay) -> ShownOffer {
+fn shown_offer(
+    listed: &ListedOffer,
+    preferred: Option<&Exact>,
+    today: &CalendarDay,
+    invoices: &HashMap<InvoiceId, ListedInvoice>,
+) -> ShownOffer {
     let pack = shown_pack(listed.offer.pack());
     let difference = match (&listed.unit_price, preferred) {
         (Ok(priced), Some(preferred)) if !listed.offer.is_preferred() => {
@@ -649,7 +667,7 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
             .current_price
             .as_ref()
             .map(|price| shown_amount(price.amount())),
-        unit_price: shown_unit_price_of(&listed.unit_price, today),
+        unit_price: shown_unit_price_of(&listed.unit_price, today, invoices),
         difference,
         details: details_of(&listed.offer),
         variant_id: listed.offer.variant_id().map(|id| id.to_string()),

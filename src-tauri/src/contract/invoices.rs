@@ -1,12 +1,15 @@
 //! The invoices as the screens ask for them (CPT-29.13): files given to read, by their path or by
 //! their bytes, and the list of the invoices with its words. An invoice reviewed (CPT-29.14): read
 //! with its lines, its file and the picture of its first page, and what a person changes of it.
+//! An invoice recorded (CPT-29.17): what a line's price changes, the recording and its banner, and
+//! the source of a price.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
 use super::articles::ArticleType;
+use super::offer_comparison::RecipeChanged;
 use super::quantity::{TypedQuantity, Unit};
 use super::reading::present;
 use super::supplier_report::{Tone, Toned};
@@ -289,4 +292,80 @@ pub struct ArticleOfAnInvoiceLine {
     pub article_type: ArticleType,
     pub unit: Unit,
     pub pack_size: TypedQuantity,
+}
+
+/// What the price a line gives changes, as the inspector of the line shows it (`M5-hausse`): the
+/// new price in the unit of the figure (`9,60 €`, `/ kg`, `null` when the pack does not convert
+/// and the price is the pack's) from the invoice's day (`à partir du 28 nov. 2026`), the price
+/// before it in the same unit since its day (`9,40 €`, `depuis le 12 nov. 2026`), the change
+/// under its heading (`Hausse` or `Baisse`, `2,1 %` in the bad tone for a rise, the good one for a
+/// fall); the recipes whose cost per unit it changes, counted (`6 recettes`), those sold by the
+/// piece first, each before and after; a sentence for each margin it lowers under its target, or
+/// a fall raises to it; and the offers of the article that cost less per unit than the new price,
+/// the cheapest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownInvoiceLineChange {
+    pub line_id: Uuid,
+    pub article_id: Uuid,
+    pub price_shown: String,
+    pub per: Option<String>,
+    pub from_shown: String,
+    pub before_shown: String,
+    pub before_since: String,
+    pub change_heading: String,
+    pub change: Toned,
+    pub recipes_shown: String,
+    pub recipes: Vec<RecipeChanged>,
+    pub margins_said: Vec<String>,
+    pub cheaper: Vec<ShownCheaperOffer>,
+}
+
+/// An offer of the article that costs less per unit than the price a line gives, as "Moins cher
+/// ailleurs" shows it: its supplier (`Grossiste exemple`), and its unit price with its pack
+/// (`8,90 € / kg, carton de 10 kg`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownCheaperOffer {
+    pub offer_id: Uuid,
+    pub supplier_name: String,
+    pub said: String,
+}
+
+/// An invoice recorded (`M5-prix-enregistres`): the write of its recording, which `undo_write`
+/// undoes and the banner's "Annuler" asks; the banner's sentence (`2 prix enregistrés depuis la
+/// facture EX-2041`); and the first article, in the order of the lines, whose price it wrote,
+/// which Articles opens on, `null` when it wrote none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownInvoiceRecording {
+    pub write: String,
+    pub said: String,
+    pub article_id: Option<String>,
+}
+
+/// The lines a refusal of the recording is about, in the order of the invoice: each is said on
+/// its line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LinesRefused {
+    pub line_ids: Vec<Uuid>,
+}
+
+/// The line whose offer has a price of the invoice's day another invoice recorded gave, at
+/// another price, and that invoice, which the message names by its number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LinePricedByAnInvoice {
+    pub line_id: Uuid,
+    pub invoice_id: Uuid,
+}
+
+/// The invoice of the supplier and of the number already recorded, and the day it was, as the
+/// wire writes it (`2026-11-28`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InvoiceRecordedAlready {
+    pub invoice_id: Uuid,
+    pub day: String,
 }

@@ -10,20 +10,28 @@ import type {
   InvoiceLineCorrectionGiven,
   InvoiceLineLinkGiven,
   InvoicePreview,
+  InvoiceRecordedAlready,
+  LinePricedByAnInvoice,
+  LinesRefused,
   PackNotConverting,
   PurchasingInTheSidebar,
   RefusedField,
   RefusedFile,
+  ShownArticle,
   ShownInvoice,
   ShownInvoiceFields,
   ShownInvoiceFile,
   ShownInvoiceLine,
+  ShownInvoiceLineChange,
   ShownInvoiceLinePrice,
   ShownInvoiceLineState,
   ShownInvoiceRead,
+  ShownInvoiceRecording,
   ShownInvoiceState,
   ShownInvoiceTotal,
   ShownInvoices,
+  ShownPriceSource,
+  ShownPurchasePrice,
   Tone,
   Toned,
   TypedQuantity,
@@ -237,5 +245,70 @@ describe("the commands of an invoice reviewed", () => {
       kind: "invoice_recorded";
       message: string;
     }>();
+  });
+
+  it("CPT-29.17 AC5: both commands typed, each refusal of CPT-29.4 in the typed error", () => {
+    type ReadChange = typeof commands.readInvoiceLineChange;
+    type RecordInvoice = typeof commands.recordInvoice;
+    type ChangeOptions = Parameters<ReadChange>[2];
+    type RecordOptions = Parameters<RecordInvoice>[1];
+    type ChangeArguments = [invoiceId: string, lineId: string, options?: ChangeOptions];
+    expectTypeOf<Parameters<ReadChange>>().toEqualTypeOf<ChangeArguments>();
+    expectTypeOf<Answer<ReadChange>>().toEqualTypeOf<ShownInvoiceLineChange | null>();
+    type RecordArguments = [invoiceId: string, options?: RecordOptions];
+    expectTypeOf<Parameters<RecordInvoice>>().toEqualTypeOf<RecordArguments>();
+    expectTypeOf<Answer<RecordInvoice>>().toEqualTypeOf<ShownInvoiceRecording>();
+    expectTypeOf<ShownInvoiceRecording>().toEqualTypeOf<{
+      write: string;
+      said: string;
+      articleId: string | null;
+    }>();
+    expectTypeOf<Failure<RecordInvoice>>().toEqualTypeOf<ErrorDto>();
+    expectTypeOf<
+      | "unknown_invoice"
+      | "invoice_to_read"
+      | "invoice_recorded"
+      | "invalid_date"
+      | "supplier_missing"
+      | "invoice_already_recorded"
+      | "lines_to_link"
+      | "line_price_missing"
+      | "vat_rate_missing"
+      | "offer_given_twice"
+      | "date_priced_by_an_invoice"
+      | "pack_does_not_convert"
+      | "article_name_already_used"
+      | "invalid_input"
+    >().toExtend<ErrorDto["kind"]>();
+    expectTypeOf<DataOf<"invalid_date">>().toEqualTypeOf<RefusedField>();
+    expectTypeOf<DataOf<"invoice_already_recorded">>().toEqualTypeOf<InvoiceRecordedAlready>();
+    expectTypeOf<InvoiceRecordedAlready>().toEqualTypeOf<{ invoiceId: string; day: string }>();
+    expectTypeOf<DataOf<"lines_to_link">>().toEqualTypeOf<LinesRefused>();
+    expectTypeOf<DataOf<"line_price_missing">>().toEqualTypeOf<LinesRefused>();
+    expectTypeOf<DataOf<"vat_rate_missing">>().toEqualTypeOf<LinesRefused>();
+    expectTypeOf<DataOf<"offer_given_twice">>().toEqualTypeOf<LinesRefused>();
+    expectTypeOf<LinesRefused>().toEqualTypeOf<{ lineIds: string[] }>();
+    expectTypeOf<DataOf<"date_priced_by_an_invoice">>().toEqualTypeOf<LinePricedByAnInvoice>();
+    expectTypeOf<LinePricedByAnInvoice>().toEqualTypeOf<{ lineId: string; invoiceId: string }>();
+    type NameUsed = DataOf<"article_name_already_used">;
+    expectTypeOf<PackNotConverting["lineId"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<NameUsed["lineId"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Extract<ErrorDto, { kind: "invoice_to_read" }>>().toEqualTypeOf<{
+      kind: "invoice_to_read";
+      message: string;
+    }>();
+  });
+
+  it("CPT-29.17 AC2: a price says its invoice, and the line of an article since when", () => {
+    type Priced = Extract<ShownArticle["unitPrice"], { outcome: "priced" }>;
+    expectTypeOf<ShownPurchasePrice["source"]>().toEqualTypeOf<ShownPriceSource | null>();
+    expectTypeOf<ShownPriceSource>().toEqualTypeOf<{
+      invoiceId: string;
+      title: string;
+      detail: string;
+      recordedBy: string | null;
+      recordedWhen: string | null;
+    }>();
+    expectTypeOf<Priced["sinceShown"]>().toEqualTypeOf<string>();
   });
 });

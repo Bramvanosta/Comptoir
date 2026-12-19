@@ -19,6 +19,7 @@ use comptoir_journal::{
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::assistant_names::AssistantNames;
 use comptoir_lib::commands::{
     add_fixed_charge_amount_inner, add_step_inner, create_appliance_inner, create_article_inner,
     create_fixed_charge_inner, create_recipe_inner, read_recipe_inner, set_production_hours_inner,
@@ -26,6 +27,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::ShownFixedCharges;
 use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::journal::JournalPorts;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
@@ -146,6 +148,16 @@ impl InMemory {
             ids: ExampleIds::default(),
             station_time: FixedStationTime::at(time(NOW), 1),
             actor: Actor::Person,
+        }
+    }
+
+    /// The journal of the unit, as the screens read it at this station, its assistants unnamed.
+    pub fn journal(&self) -> JournalPorts<'_, InMemoryWriteUnit<InMemoryPurchasing>> {
+        JournalPorts {
+            journal: &self.unit,
+            station_time: &self.station_time,
+            station: example_station(),
+            assistant_names: AssistantNames::default(),
         }
     }
 

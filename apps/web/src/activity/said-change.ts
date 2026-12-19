@@ -40,6 +40,7 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   sale: "channel",
   salePackaging: "channel",
   request: "name",
+  invoice: "name",
   other: undefined,
 };
 

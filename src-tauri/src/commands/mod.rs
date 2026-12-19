@@ -19,6 +19,7 @@ mod fixed_charges;
 mod full_costs;
 mod icons;
 mod input;
+mod invoice_recorded;
 mod invoice_reviewed;
 mod invoices;
 mod journal;
@@ -110,6 +111,7 @@ pub use full_costs::{
     read_margins_of_product_with_exact_inner, read_margins_on_channel_inner,
 };
 pub use icons::search_icons_inner;
+pub use invoice_recorded::{read_invoice_line_change_inner, record_invoice_inner};
 pub use invoice_reviewed::{
     FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
@@ -411,6 +413,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_reviewed::tauri_commands::create_article_for_invoice_line,
             invoice_reviewed::tauri_commands::leave_invoice_line,
             invoice_reviewed::tauri_commands::discard_invoice,
+            invoice_recorded::tauri_commands::read_invoice_line_change,
+            invoice_recorded::tauri_commands::record_invoice,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

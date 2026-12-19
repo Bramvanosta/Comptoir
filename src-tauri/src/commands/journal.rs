@@ -395,7 +395,7 @@ fn change_of(
         action: action_of(entry.action()),
         object: object_of(entry.object_kind(), entry.object_id(), object_names),
         fields: entry.fields().iter().map(field_of).collect(),
-        source: entry.source().and_then(JournalSource::of),
+        source: entry.source().map(JournalSource::of),
         entries: entries.into_iter().map(entry_of).collect(),
         undoes: entry.undoes().map(|undone| undone.to_string()),
         undone_by: undone.undone_by(write).map(|undo| undo.to_string()),

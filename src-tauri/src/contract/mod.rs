@@ -104,9 +104,11 @@ pub use full_costs::{
 pub use icons::{FoundIcon, FoundIcons};
 pub use invoices::{
     ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceFileGiven, InvoiceFilter,
-    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, RefusedFile, ShownInvoice,
-    ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLinePrice,
-    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
+    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, InvoiceRecordedAlready,
+    LinePricedByAnInvoice, LinesRefused, RefusedFile, ShownCheaperOffer, ShownInvoice,
+    ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLineChange,
+    ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording,
+    ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
 };
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
@@ -136,8 +138,8 @@ pub use products_to_sell::{
 };
 pub use purchase_prices::{
     DateAlreadyPriced, MarkOfTheAxis, OfferPurchasePrices, PriceChange, PriceStanding,
-    PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPurchasePrice,
-    ShownPurchasePrices,
+    PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPriceSource,
+    ShownPurchasePrice, ShownPurchasePrices,
 };
 pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};

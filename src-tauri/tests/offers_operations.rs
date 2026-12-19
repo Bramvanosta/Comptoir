@@ -894,6 +894,7 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
                 "referenceUnitShown": "kg",
                 "sinceBeside": "12 févr.",
                 "daysOld": 18,
+                "sinceShown": "depuis le 12 févr.",
             },
             "difference": null,
         })
@@ -928,6 +929,7 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
                 "referenceUnitShown": "kg",
                 "sinceBeside": "12 févr.",
                 "daysOld": 18,
+                "sinceShown": "depuis le 12 févr.",
             },
             "difference": { "way": "more", "percent": "5,1", "amount": "0,48\u{a0}€", "per": "par kg" },
         })

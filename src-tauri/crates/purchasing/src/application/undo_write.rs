@@ -787,6 +787,33 @@ where
     }
 }
 
+/// Undoes the entries of a write that holds an invoice, a recording or the undo of one, in the
+/// unit that undoes it, whose entries are recorded as the undo of it already
+/// (`Entries::undoing`), as `undo_purchasing_write` undoes it: the app crate, which undoes every
+/// write of the journal across the contexts (CPT-16.18), gives it the recordings (CPT-29.17).
+/// Whether the write undoes is not read here: the caller read it.
+pub async fn undo_recording_entries<S, A, C, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    ports: (&A, &C),
+    write: WriteId,
+    written: &[ChangeEntry],
+) -> Result<Outcome<Undoing>, E>
+where
+    S: ArticleRepository<Error = E>
+        + OfferRepository<Error = E>
+        + PurchasePriceRepository<Error = E>
+        + SupplierRepository<Error = E>
+        + SupplierUses<Error = E>
+        + DeletionReading<Error = E>
+        + InvoiceRepository<Error = E>
+        + InvoiceLineMatching<Error = E>,
+    A: ArticleUses<S, Error = E>,
+    C: ArticleSales<S, Error = E>,
+{
+    undo_a_recording(stores, entries, ports, write, written).await
+}
+
 /// The undo of a write that holds an invoice (CPT-29.4): a recording, or the undo of one.
 ///
 /// A recording, its invoice gone to recorded, is taken back: the invoice back to review as it was

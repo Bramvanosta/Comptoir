@@ -521,7 +521,7 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
         "export type ActivityInTheSidebar = {\n\trequestsShown: string,\n};",
         "\tactivity: ActivityInTheSidebar,\n",
         "\tverbShown: string | null,\n",
-        "\"request\" | \"other\";",
+        "\"request\" | \n",
     ] {
         assert!(
             bindings.contains(carried),
@@ -588,7 +588,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "{ kind: \"pack_size_missing\"; message: string; data: RefusedField }",
         "{ kind: \"pack_does_not_convert\"; message: string; data: PackNotConverting }",
         "{ kind: \"article_name_already_used\"; message: string; data: ArticleNameAlreadyUsed }",
-        "export type PackNotConverting = {\n\tfield: string,\n\tofferId: string | null,\n\tfrom: string,\n\tto: string,\n};",
+        "export type PackNotConverting = {\n\tfield: string,\n\tofferId: string | null,\n\tlineId?: string,\n\tfrom: string,\n\tto: string,\n};",
         "export type InvoiceChangeGiven = {\n\tsupplierId?: string,\n\tnumber?: string,\n\tdate?: string,\n\tamount?: string,\n};",
         "export type InvoiceLineCorrectionGiven = {\n\tquantity?: string,\n\tunitPrice?: string,\n\tvatRate?: string,\n};",
         "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null };",
@@ -599,6 +599,41 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "export type ShownInvoiceTotal = {\n\theading: string,\n\tshown: string | null,\n\tchecked: Toned,\n};",
         "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n\treadByShown: string,\n\tsentShown: string,\n\tcostShown: string | null,\n};",
         "\tlines: ShownInvoiceLine[],\n\ttotal: ShownInvoiceTotal,\n\trecordShown: string,\n\tcanRecord: boolean,\n\trecordHelp: string | null,\n\tfile: ShownInvoiceFile,\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
+#[test]
+fn cpt_29_17_ac5_the_bindings_carry_an_invoice_recorded_and_its_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readInvoiceLineChange: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<ShownInvoiceLineChange | null, ErrorDto>(__TAURI_INVOKE(\"read_invoice_line_change\", { invoiceId, lineId }, options))",
+        "recordInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRecording, ErrorDto>(__TAURI_INVOKE(\"record_invoice\", { invoiceId }, options))",
+        "{ kind: \"invoice_to_read\"; message: string }",
+        "{ kind: \"invalid_date\"; message: string; data: RefusedField }",
+        "{ kind: \"invoice_already_recorded\"; message: string; data: InvoiceRecordedAlready }",
+        "{ kind: \"lines_to_link\"; message: string; data: LinesRefused }",
+        "{ kind: \"line_price_missing\"; message: string; data: LinesRefused }",
+        "{ kind: \"vat_rate_missing\"; message: string; data: LinesRefused }",
+        "{ kind: \"offer_given_twice\"; message: string; data: LinesRefused }",
+        "{ kind: \"date_priced_by_an_invoice\"; message: string; data: LinePricedByAnInvoice }",
+        "export type ShownInvoiceRecording = {\n\twrite: string,\n\tsaid: string,\n\tarticleId: string | null,\n};",
+        "export type LinesRefused = {\n\tlineIds: string[],\n};",
+        "export type LinePricedByAnInvoice = {\n\tlineId: string,\n\tinvoiceId: string,\n};",
+        "export type InvoiceRecordedAlready = {\n\tinvoiceId: string,\n\tday: string,\n};",
+        "export type ArticleNameAlreadyUsed = {\n\tarticle?: Named,\n\tlineId?: string,\n};",
+        "export type ShownPriceSource = {\n\tinvoiceId: string,\n\ttitle: string,\n\tdetail: string,\n\trecordedBy: string | null,\n\trecordedWhen: string | null,\n};",
+        "\tdrawnShown: number,\n\tsource: ShownPriceSource | null,\n};",
+        "daysOld: number; sinceShown: string })",
+        "\"invoice\" | \"other\";",
     ] {
         assert!(
             bindings.contains(carried),

@@ -9,8 +9,8 @@ use comptoir_profitability::{
     VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
-    ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
-    VARIANT_OBJECT_KIND,
+    ARTICLE_OBJECT_KIND, INVOICE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND,
+    SUPPLIER_OBJECT_KIND, VARIANT_OBJECT_KIND,
 };
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
@@ -67,6 +67,11 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     KindNaming {
         kind: ARTICLE_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),
+    },
+    // Every entry of an invoice tells its number (CPT-29.12).
+    KindNaming {
+        kind: INVOICE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("number"),
     },
     KindNaming {
         kind: SUPPLIER_OBJECT_KIND,

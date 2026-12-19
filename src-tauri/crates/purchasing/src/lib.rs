@@ -217,6 +217,7 @@ pub use application::undo_deletion::{
 pub use application::undo_write::{
     PURCHASING_KINDS, PURCHASING_OWNED, UndoPurchasingWriteOutcome, UndoPurchasingWritePorts,
     UndoPurchasingWriteRequest, undo_purchasing_entries, undo_purchasing_write,
+    undo_recording_entries,
 };
 pub use application::variant_writes::VARIANT_OBJECT_KIND;
 pub use domain::article::{

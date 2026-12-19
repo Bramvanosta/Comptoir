@@ -294,6 +294,7 @@ export const PRICES_OF_THE_CARTON: ShownPurchasePrices = {
       change: null,
       drawnDay: 20746,
       drawnShown: 89000,
+      source: null,
     },
     {
       id: "40000000-0000-4000-8000-000000000005",
@@ -311,6 +312,7 @@ export const PRICES_OF_THE_CARTON: ShownPurchasePrices = {
       },
       drawnDay: 20788,
       drawnShown: 91000,
+      source: null,
     },
   ],
   countShown: "2",
@@ -353,6 +355,7 @@ export const PRICES_OF_THE_PLAQUE: ShownPurchasePrices = {
       change: null,
       drawnDay: 20700,
       drawnShown: 89500,
+      source: null,
     },
     {
       id: "40000000-0000-4000-8000-000000000002",
@@ -370,6 +373,7 @@ export const PRICES_OF_THE_PLAQUE: ShownPurchasePrices = {
       },
       drawnDay: 20728,
       drawnShown: 91000,
+      source: null,
     },
     {
       id: "40000000-0000-4000-8000-000000000003",
@@ -387,6 +391,7 @@ export const PRICES_OF_THE_PLAQUE: ShownPurchasePrices = {
       },
       drawnDay: 20769,
       drawnShown: 94000,
+      source: null,
     },
   ],
   countShown: "3",
