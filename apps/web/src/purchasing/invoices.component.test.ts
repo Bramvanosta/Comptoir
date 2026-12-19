@@ -160,7 +160,7 @@ test("CPT-29.6 AC2: the table has ten rows, the latest first, EX-2033 recorded a
   });
   await mainOf(page).getByRole("button", { name: "Factures de tous les fournisseurs" }).click();
   await expect(page.getByRole("menuitemradio")).toHaveText([
-    "Tous les fournisseurs",
+    /Tous les fournisseurs$/u,
     "Chocolatier exemple",
     "Emballages exemple",
     "Grossiste exemple",

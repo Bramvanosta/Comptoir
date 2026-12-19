@@ -36,7 +36,8 @@
 
 /* The veil of files dragged over the screen: over the content under the toolbar, 16 points in
    from its edges, dashed in the accent on the selected ground, the badge, the title and the hints
-   12 points apart in its middle; a grid, whose gap Safari 13.1 has. The drag passes through it. */
+   12 points apart in its middle; a grid, whose gap Safari 13.1 has. The drag passes through it.
+   Opaque, where the mockup lets the list show at 4 %: the hints keep their contrast. */
 .invoices-veil {
   position: fixed;
   z-index: calc(var(--layer-overlay) - 1);
@@ -53,7 +54,6 @@
   border: 2px dashed var(--accent);
   border-radius: var(--radius-12);
   background: var(--selected);
-  opacity: 0.96;
   text-align: center;
   pointer-events: none;
 }
