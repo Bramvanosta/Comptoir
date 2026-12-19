@@ -114,7 +114,7 @@ test("CPT-29.6 AC4: a PDF and a photo dragged over Factures show the veil, dropp
   const refusal = mainOf(page).locator(".ui-callout");
   await expect(refusal).toContainText("notes-exemple.txt");
   await expect(refusal).toContainText(
-    "The file cannot be read as an invoice: it is neither a PDF nor a photo in JPEG, PNG, HEIC or WebP.",
+    "Ce fichier ne peut pas être lu comme une facture\u202f: ce n'est ni un PDF ni une photo en JPEG, PNG, HEIC ou WebP.",
   );
   await expect(rowsOf(page)).toHaveCount(12);
 });

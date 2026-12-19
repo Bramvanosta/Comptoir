@@ -98,17 +98,19 @@ impl InvoiceFileOutcome {
     }
 }
 
-/// The refusal of a file that cannot be read as an invoice, for `reason`.
-fn unreadable(reason: &str) -> Refusal<InvoiceFileOutcome> {
+/// The refusal of a file that cannot be read as an invoice, for `reason`, in French: the screen of
+/// the invoices shows it to the person as the core writes it (CPT-29.6), a colon after its narrow
+/// space that never breaks.
+pub fn invoice_file_unreadable(reason: &str) -> Refusal<InvoiceFileOutcome> {
     Refusal {
         outcome: InvoiceFileOutcome::FileUnreadable,
-        message: format!("the file cannot be read as an invoice: {reason}"),
+        message: format!("ce fichier ne peut pas être lu comme une facture\u{202f}: {reason}"),
     }
 }
 
 /// The refusal of a file of more than 30 MB, which a shell may say before it reads the file.
 pub fn invoice_file_too_large() -> Refusal<InvoiceFileOutcome> {
-    unreadable("it is larger than 30 MB")
+    invoice_file_unreadable("il dépasse 30\u{a0}Mo")
 }
 
 /// The file of an invoice: its name, its kind and its bytes, as they were given.
@@ -147,18 +149,18 @@ impl InvoiceFile {
         bytes: &[u8],
     ) -> Result<(String, InvoiceFileKind), Refusal<InvoiceFileOutcome>> {
         if bytes.is_empty() {
-            return Err(unreadable("it is empty"));
+            return Err(invoice_file_unreadable("il est vide"));
         }
         if bytes.len() > MAXIMUM_INVOICE_FILE_BYTES {
             return Err(invoice_file_too_large());
         }
         let Some(kind) = InvoiceFileKind::of(bytes) else {
-            return Err(unreadable(
-                "it is neither a PDF nor a photo in JPEG, PNG, HEIC or WebP",
+            return Err(invoice_file_unreadable(
+                "ce n'est ni un PDF ni une photo en JPEG, PNG, HEIC ou WebP",
             ));
         };
         let Some(name) = fitted_line_of(name, MAXIMUM_FILE_NAME_LENGTH) else {
-            return Err(unreadable("it has no name"));
+            return Err(invoice_file_unreadable("il n'a pas de nom"));
         };
         Ok((name, kind))
     }
