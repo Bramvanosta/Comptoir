@@ -332,6 +332,27 @@ test("CPT-29.9 AC4: 3 mois reads the three months, Octobre chosen from the first
   expect(await linesOf(sectionOf(page).locator(".spending-total"))).toEqual(["Total | 391,00 €"]);
   await expect(partOf(page, "Achats d'octobre")).toBeVisible();
   await checkScreen(page);
+
+  // From the keyboard: the menu opens on the month checked, and Enter chooses another.
+  answerCommand(page, {
+    command: "readSpending",
+    arguments: ["2026-11", "month"],
+    answer: NOVEMBER,
+  });
+  answerCommand(page, {
+    command: "readSpendingOfSupplier",
+    arguments: [LAITERIE, "2026-11", "month"],
+    answer: LAITERIE_NOVEMBER,
+  });
+  await monthOf(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio", { name: "Octobre" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+
+  await expect(sectionOf(page).locator(".ui-section-title")).toHaveText("Achats de novembre");
+  await expect(monthOf(page)).toHaveText("Novembre");
+  await expect(monthOf(page)).toBeFocused();
 });
 
 test("CPT-29.9 AC4: a station without any invoice recorded shows the suppliers as before, without Période", async ({

@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import {
   iconOf,
   Segmented,
@@ -67,47 +67,4 @@ export const SEGMENTED_VIEWS: readonly View[] = [
       </div>
     ),
   },
-  {
-    component: "segmented",
-    isFixture: false,
-    interaction: Interaction.None,
-    state: "with-a-menu",
-    render: () => <Period />,
-  },
 ];
-
-// Examples, on a fictional case: the periods of a spending, the first chosen from the months.
-const MONTHS = ["Septembre", "Octobre", "Novembre"];
-
-/** "Période", the month chosen from the menu of its first way, the others chosen at once. */
-function Period(): ReactElement {
-  const [period, setPeriod] = useState("month");
-  const [month, setMonth] = useState("Novembre");
-  return (
-    <Segmented
-      label="Période"
-      value={period}
-      onValueChange={setPeriod}
-      options={[
-        {
-          value: "month",
-          label: month,
-          menu: {
-            name: `Mois : ${month}`,
-            items: MONTHS.map((one) => ({
-              value: one,
-              label: one,
-              isChecked: period === "month" && one === month,
-            })),
-            onChoose: (chosen) => {
-              setMonth(chosen);
-              setPeriod("month");
-            },
-          },
-        },
-        { value: "three", label: "3 mois" },
-        { value: "twelve", label: "12 mois" },
-      ]}
-    />
-  );
-}
