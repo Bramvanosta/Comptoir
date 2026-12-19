@@ -268,7 +268,7 @@ export {
   Tabs,
   type TabsProps,
 } from "./tabs/tabs.tsx";
-export { Change, type ChangeProps } from "./change/change.tsx";
+export { Change, type ChangeProps, ChangeTone } from "./change/change.tsx";
 export { Tag, type TagProps, TagTone } from "./tag/tag.tsx";
 export {
   type BadgeTrigger,

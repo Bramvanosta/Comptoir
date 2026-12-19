@@ -152,27 +152,38 @@ export type SupplierCreationSheetProps = {
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
   readonly onCreated: (supplier: Supplier) => void;
+  /**
+   * The control of the page the sheet is opened from, without a button of its own: the pop-up of
+   * the supplier of an invoice, whose "Nouveau fournisseur…" opens it (CPT-29.7).
+   */
+  readonly opener?: RefObject<HTMLElement | null>;
 };
 
 /**
  * "Nouveau fournisseur", the button of the toolbar, and the sheet it opens under the toolbar, its
  * name focused: the supplier by its name and, if the person wants, a note. Created, the sheet
- * closes on the supplier; cancelled, or with Escape, the focus goes back to the button.
+ * closes on the supplier; cancelled, or with Escape, the focus goes back to the button, or to the
+ * control it was opened from.
  */
 export function SupplierCreationSheet({
   isOpen,
   onOpenChange,
   onCreated,
+  opener,
 }: SupplierCreationSheetProps): ReactElement {
   const { t } = useTranslation();
   const nameInput = useRef<HTMLElement>(null);
   return (
     <Sheet
-      trigger={{
-        label: t("purchasing.suppliers.newSupplier"),
-        icon: PlusIcon,
-        variant: ButtonVariant.Primary,
-      }}
+      {...(opener === undefined
+        ? {
+            trigger: {
+              label: t("purchasing.suppliers.newSupplier"),
+              icon: PlusIcon,
+              variant: ButtonVariant.Primary,
+            },
+          }
+        : { opener })}
       title={t("purchasing.suppliers.newSupplier")}
       width={SheetWidth.Confirmation}
       open={isOpen}
