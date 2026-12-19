@@ -22,6 +22,13 @@ async fn recette_rc5_k_the_ledger_on_sqlite_reads_the_readings_since_an_instant_
 }
 
 #[tokio::test]
+async fn cpt_29_14_the_ledger_on_sqlite_finds_a_reading_by_its_identifier() {
+    let database = TestDatabase::new().await;
+    contract::a_reading_is_found_by_its_identifier(SqliteReadingLedger::on(database.database()))
+        .await;
+}
+
+#[tokio::test]
 async fn recette_rc5_k_the_table_refuses_a_reading_without_a_model_or_with_a_number_below_zero() {
     let database = TestDatabase::new().await;
     let id = "01930000-0000-7000-8000-000000000a01";

@@ -103,7 +103,10 @@ pub use full_costs::{
 };
 pub use icons::{FoundIcon, FoundIcons};
 pub use invoices::{
-    InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState, ShownInvoices,
+    ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceFileGiven, InvoiceFilter,
+    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, RefusedFile, ShownInvoice,
+    ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLinePrice,
+    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
 };
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,

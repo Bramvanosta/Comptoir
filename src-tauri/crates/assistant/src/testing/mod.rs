@@ -174,6 +174,10 @@ impl ReadingLedger for InMemoryReadingLedger {
         readings.sort_by_key(|reading| reading.at);
         Ok(readings)
     }
+
+    async fn find_reading(&self, id: uuid::Uuid) -> Result<Option<AiReading>, Never> {
+        Ok(self.kept().into_iter().find(|reading| reading.id == id))
+    }
 }
 
 /// The value of a future in memory, which waits on nothing: the doubles above never wait.

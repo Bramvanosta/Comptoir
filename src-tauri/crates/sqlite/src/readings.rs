@@ -91,4 +91,16 @@ impl ReadingLedger for SqliteReadingLedger {
         .map(reading_of)
         .collect()
     }
+
+    async fn find_reading(&self, id: uuid::Uuid) -> Result<Option<AiReading>, sqlx::Error> {
+        sqlx::query_as::<_, ReadingRow>(
+            "SELECT id, read_at, model, input_tokens, output_tokens, \
+             cost_in_millionths_of_a_dollar FROM ai_reading WHERE id = ?",
+        )
+        .bind(id.hyphenated())
+        .fetch_optional(&self.pool)
+        .await?
+        .map(reading_of)
+        .transpose()
+    }
 }

@@ -15,7 +15,7 @@ const JPEG_QUALITY: &str = "85";
 pub struct SipsPreparation;
 
 /// A folder removed when it goes out of scope.
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Drop for Scratch {
     fn drop(&mut self) {
@@ -24,7 +24,7 @@ impl Drop for Scratch {
 }
 
 /// The width and height `sips` reads of an image, or none when it reads no image.
-fn size_of(image: &Path) -> Option<(u32, u32)> {
+pub(super) fn size_of(image: &Path) -> Option<(u32, u32)> {
     let output = Command::new("sips")
         .args(["-g", "pixelWidth", "-g", "pixelHeight"])
         .arg(image)

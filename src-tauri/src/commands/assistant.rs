@@ -123,7 +123,7 @@ fn readings_said(month: &MonthOfReadings) -> String {
 
 /// A cost in millionths of a dollar rounded half up to the cent, as the row says it: `environ 0,94
 /// $`, or `moins de 0,01 $` for a cost that rounds to no cent.
-fn cost_shown(cost: u64) -> String {
+pub(super) fn cost_shown(cost: u64) -> String {
     let cents = cost / MILLIONTHS_IN_A_CENT
         + u64::from(cost % MILLIONTHS_IN_A_CENT >= MILLIONTHS_IN_A_CENT / 2);
     if cents == 0 {

@@ -78,3 +78,23 @@ pub async fn the_readings_since_an_instant_are_those_at_it_and_after_in_their_or
     );
     assert_eq!(since(&ledger, "2026-12-06T00:00:00Z").await, []);
 }
+
+/// CPT-29.14: a reading is found by its identifier, whole, and none is found for an identifier no
+/// reading has, among others kept.
+pub async fn a_reading_is_found_by_its_identifier<L: ReadingLedger>(ledger: L) {
+    let first = a_reading(1, "2026-11-30T09:00:00Z");
+    let second = a_reading(2, "2026-11-30T14:38:00Z");
+    let third = a_reading(3, "2026-12-01T08:00:00Z");
+    for reading in [&first, &second, &third] {
+        kept(&ledger, reading).await;
+    }
+
+    let found = async |id| {
+        ledger
+            .find_reading(id)
+            .await
+            .unwrap_or_else(|e| panic!("the reading {id} found: {e}"))
+    };
+    assert_eq!(found(second.id).await, Some(second.clone()));
+    assert_eq!(found(a_reading(4, "2026-11-30T09:00:00Z").id).await, None);
+}
