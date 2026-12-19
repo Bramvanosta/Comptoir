@@ -24,6 +24,7 @@ export {
   RecipeCard,
   type RecipeCardProps,
 } from "./cards/cards.tsx";
+export { Change, type ChangeProps } from "./change/change.tsx";
 export {
   ChannelCard,
   type ChannelCardProps,
@@ -231,6 +232,7 @@ export {
   Segmented,
   type SegmentedProps,
   SegmentedSize,
+  type SegmentMenu,
   type SwitchOption,
   TwoWaySwitch,
   type TwoWaySwitchProps,
@@ -268,7 +270,6 @@ export {
   Tabs,
   type TabsProps,
 } from "./tabs/tabs.tsx";
-export { Change, type ChangeProps } from "./change/change.tsx";
 export { Tag, type TagProps, TagTone } from "./tag/tag.tsx";
 export {
   type BadgeTrigger,
@@ -277,6 +278,7 @@ export {
   PointTone,
   type PointTrigger,
   type PopUpTrigger,
+  type SegmentTrigger,
   type TagTrigger,
   type TextTrigger,
   type Trigger,

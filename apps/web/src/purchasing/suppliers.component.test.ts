@@ -61,8 +61,12 @@ function listing(page: Page, suppliers: readonly ShownSupplier[]): void {
   answerTheSidebar(page, String(suppliers.length));
 }
 
-/** Answers the counts of the sidebar from now on: none under Recettes, these under Achats. */
+/**
+ * Answers the counts of the sidebar from now on: none under Recettes, these under Achats; and no
+ * spending, the station having no invoice recorded, so that Fournisseurs shows as it did before.
+ */
 function answerTheSidebar(page: Page, suppliersShown: string): void {
+  answerCommand(page, { command: "readSpending", arguments: [null, "month"], answer: null });
   answerCommand(page, {
     command: "readSidebar",
     arguments: [],
@@ -849,6 +853,7 @@ test("when the core does not give the suppliers, the screen says so and asks aga
   page,
 }) => {
   failToReachCommand(page, { command: "listSuppliers", arguments: [] });
+  answerCommand(page, { command: "readSpending", arguments: [null, "month"], answer: null });
   await openScreen(page, { screen: Screen.SuppliersList, state: "failed" });
 
   await expect(page.getByRole("alert")).toHaveText("Les fournisseurs n'ont pas pu être chargés.");

@@ -90,4 +90,14 @@ export const FIELD_VIEWS: readonly View[] = [
       placeholder: "Chercher un article",
     }),
   },
+  // A text of a few lines, the note of a supplier (CPT-29.9).
+  {
+    ...FIELD,
+    state: "multiline",
+    render: supplierName({
+      label: "Note",
+      isMultiline: true,
+      defaultValue: "Minimum de commande : 60 €\nLivraison le mardi",
+    }),
+  },
 ];

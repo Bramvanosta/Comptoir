@@ -2,8 +2,8 @@ import {
   Badge,
   BadgeColour,
   BadgeSize,
-  ButtonSize,
   Button,
+  ButtonSize,
   InlineField,
   Inspector,
   Trash2Icon,
@@ -28,16 +28,16 @@ import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { Path } from "../routes/paths.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 
-type ChangeNotDone = Exclude<Sent<Supplier, ErrorDto>, { data: Supplier }>;
+export type ChangeNotDone = Exclude<Sent<Supplier, ErrorDto>, { data: Supplier }>;
 
 /** What changed of a supplier, as the core answered it: the name, or the note. */
 export type SupplierChanged = Partial<Pick<ShownSupplier, "name" | "note">>;
 
 /** What is said beside a field whose text the core refused, by why it refused it. */
-type RefusedInput = (reason: TypedRefusal | undefined) => string;
+export type RefusedInput = (reason: TypedRefusal | undefined) => string;
 
 /** What is said beside a field when the core refused its change, or did not answer. */
-function refusalOf(t: TFunction, failed: ChangeNotDone, refusedInput: RefusedInput): string {
+export function refusalOf(t: TFunction, failed: ChangeNotDone, refusedInput: RefusedInput): string {
   if ("isUnreachable" in failed) {
     return t("purchasing.suppliers.unreachable");
   }
@@ -164,7 +164,7 @@ function SupplierNote({
 }
 
 /** Why the supplier was kept: a sentence, or the sentence and its offers, each a link to its article. */
-type Refusal =
+export type Refusal =
   | { readonly sentence: string }
   | { readonly sentence: string; readonly offers: readonly OfferOfSupplier[] };
 
@@ -206,6 +206,31 @@ function SupplierDeletion({
   readonly supplier: ShownSupplier;
   readonly onRemoved: (supplier: ShownSupplier) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  const { refusal, remove } = useSupplierDeletion(supplier, onRemoved);
+
+  return (
+    <>
+      {refusal === undefined ? null : <DeletionRefusal refusal={refusal} />}
+      <div className="supplier-deletion">
+        <Button size={ButtonSize.Small} onClick={() => void remove()}>
+          <Trash2Icon aria-hidden />
+          {t("purchasing.suppliers.deleteSupplier")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The deletion of a supplier, as its button in the inspector and "Supprimer…" of its menu send it:
+ * behind the banner that brings it back, or refused at once for a supplier with offers, why said
+ * in `refusal` until it is asked again or `clear`ed.
+ */
+export function useSupplierDeletion(
+  supplier: ShownSupplier,
+  onRemoved: (supplier: ShownSupplier) => void,
+) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { removeLater } = usePendingRemovals();
@@ -253,17 +278,7 @@ function SupplierDeletion({
     onRemoved(supplier);
   }
 
-  return (
-    <>
-      {refusal === undefined ? null : <DeletionRefusal refusal={refusal} />}
-      <div className="supplier-deletion">
-        <Button size={ButtonSize.Small} onClick={() => void remove()}>
-          <Trash2Icon aria-hidden />
-          {t("purchasing.suppliers.deleteSupplier")}
-        </Button>
-      </div>
-    </>
-  );
+  return { refusal, remove, clear: () => setRefusal(undefined) };
 }
 
 /**

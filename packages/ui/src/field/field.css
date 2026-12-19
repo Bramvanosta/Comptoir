@@ -37,6 +37,12 @@ input.ui-input {
   padding-bottom: 0;
 }
 
+/* A field of several lines keeps its width; the person may make it higher. */
+textarea.ui-input {
+  display: block;
+  resize: vertical;
+}
+
 .ui-input::placeholder {
   color: var(--muted);
   opacity: 1;

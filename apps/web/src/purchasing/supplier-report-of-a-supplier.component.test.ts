@@ -221,6 +221,8 @@ test("CPT-15.12 AC5: Modifier opens Fournisseurs with Laiterie exemple selected 
     arguments: [],
     answer: SUPPLIERS_OF_THE_EXAMPLE,
   });
+  // A station without an invoice recorded: Fournisseurs shows as it did before CPT-29.9.
+  answerCommand(page, { command: "readSpending", arguments: [null, "month"], answer: null });
   await openTheSupplier(page, "change", "Laiterie exemple");
 
   await toolbarOf(page).getByRole("button", { name: "Modifier" }).click();

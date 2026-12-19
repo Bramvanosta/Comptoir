@@ -234,6 +234,13 @@ function criterionOf(view: View): string {
   if (view.component === "change") {
     return "CPT-16.13 AC1";
   }
+  // "Période", a way chosen from a menu (CPT-29.9 AC4), and the note of a supplier (AC3).
+  if (view.component === "segmented" && view.state.startsWith("with-menu")) {
+    return "CPT-29.9 AC4";
+  }
+  if (view.component === "field" && view.state === "multiline") {
+    return "CPT-29.9 AC3";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

@@ -7,11 +7,11 @@
 
 use std::sync::Arc;
 
-use comptoir_example_data::{example_data, supplier_id};
+use comptoir_example_data::{example_data, offer_id, supplier_id};
 use comptoir_journal::StationId;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    create_supplier_inner, read_spending_inner, read_spending_of_supplier_inner,
+    create_supplier_inner, delete_offer_inner, read_spending_inner, read_spending_of_supplier_inner,
 };
 use comptoir_lib::contract::{
     ErrorDto, ShownSpending, ShownSpendingLine, ShownSpendingOfSupplier, ShownSupplierSpending,
@@ -268,6 +268,49 @@ async fn ac1_october_chosen_is_391_00_and_a_month_not_written_as_one_is_refused_
 }
 
 #[tokio::test]
+async fn ac1_a_month_without_an_invoice_is_read_as_nothing_bought_and_chosen_among_the_months() {
+    let loaded = Loaded::with_the_example_data().await;
+
+    let december = loaded
+        .spending(Some("2026-12"), SpendingPeriodGiven::Month)
+        .await;
+    let august = loaded
+        .spending(Some("2026-08"), SpendingPeriodGiven::ThreeMonths)
+        .await;
+
+    assert_eq!(december.month, "2026-12");
+    assert_eq!(december.periods[0].shown, "D\u{E9}cembre");
+    assert!(december.periods[0].is_chosen);
+    let months: Vec<(&str, &str, bool)> = december
+        .months
+        .iter()
+        .map(|one| (one.month.as_str(), one.shown.as_str(), one.is_chosen))
+        .collect();
+    assert_eq!(
+        months,
+        [
+            ("2026-09", "Septembre", false),
+            ("2026-10", "Octobre", false),
+            ("2026-11", "Novembre", false),
+            ("2026-12", "D\u{E9}cembre", true),
+        ]
+    );
+    assert_eq!(december.title, "Achats de d\u{E9}cembre");
+    assert_eq!(december.meta, "hors taxes, aucune facture lue");
+    assert_eq!(december.total_shown, euros("0,00"));
+    assert!(december.suppliers.iter().all(|one| one.has_no_invoice));
+    let chosen: Vec<&str> = august
+        .months
+        .iter()
+        .filter(|one| one.is_chosen)
+        .map(|one| one.month.as_str())
+        .collect();
+    assert_eq!(chosen, ["2026-08"]);
+    assert_eq!(august.months[0].month, "2026-08");
+    assert_eq!(august.months.len(), 4);
+}
+
+#[tokio::test]
 async fn ac2_laiterie_exemple_s_month_with_its_months_and_what_is_bought_there_most() {
     let loaded = Loaded::with_the_example_data().await;
 
@@ -463,4 +506,57 @@ async fn ac4_an_unknown_supplier_is_refused_at_a_station_with_invoices() {
 
     let refused = serde_json::to_value(unknown.expect_err("refused")).expect("JSON");
     assert_eq!(refused["kind"], "unknown_supplier");
+}
+
+#[tokio::test]
+async fn ac2_chocolatier_exemple_without_an_invoice_in_november_says_so_under_its_figure_and_for_what_is_bought()
+ {
+    let loaded = Loaded::with_the_example_data().await;
+
+    let chocolatier = loaded
+        .spending_of(supplier_id::CHOCOLATIER, SpendingPeriodGiven::Month)
+        .await;
+
+    assert_eq!(chocolatier.name, "Chocolatier exemple");
+    assert_eq!(chocolatier.amount_shown, euros("0,00"));
+    assert_eq!(chocolatier.sentence, "Aucune facture en novembre.");
+    assert!(chocolatier.bought_most.is_empty());
+    assert_eq!(
+        chocolatier.nothing_bought_shown.as_deref(),
+        Some("Aucun achat en novembre.")
+    );
+    let october = euros("74,00");
+    assert_eq!(
+        chocolatier.months.iter().map(line).collect::<Vec<_>>()[1],
+        ("Octobre", None, october.as_str())
+    );
+}
+
+#[tokio::test]
+async fn ac2_a_line_whose_offer_is_gone_since_comes_apart_from_the_rest_and_the_two_sum_to_it() {
+    let loaded = Loaded::with_the_example_data().await;
+    delete_offer_inner(&loaded.purchasing.ports().await, offer_id::LAIT_ENTIER)
+        .await
+        .expect("the offer of the milk deleted");
+
+    let laiterie = loaded
+        .spending_of(supplier_id::LAITERIE, SpendingPeriodGiven::Month)
+        .await;
+
+    let bought: Vec<_> = laiterie.bought_most.iter().map(line).collect();
+    let (butter, rest, gone) = (euros("282,00"), euros("4,50"), euros("24,00"));
+    assert_eq!(
+        bought,
+        [
+            ("Beurre doux 82 %", Some("30 plaques"), butter.as_str()),
+            ("Le reste", Some("PARTICIPATION LIVRAISON"), rest.as_str()),
+            (
+                "Offres supprim\u{E9}es depuis",
+                Some("1 ligne"),
+                gone.as_str()
+            ),
+        ]
+    );
+    // 282,00 € of butter, then 4,50 € and 24,00 €: the 28,50 € of the rest, 310,50 € in all.
+    assert_eq!(laiterie.amount_shown, euros("310,50"));
 }

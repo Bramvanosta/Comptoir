@@ -1,0 +1,96 @@
+/* Fournisseurs once the spending shows (CPT-29.9, `M5-depenses`): the list of Prune A, each row
+   ending with the bar of its share, its share and its amount at the widths of the mockup, and the
+   inspector of the supplier selected. Safari 13.1 has no gap in a flex container: margins. */
+
+/* The bar of a share, 140 points wide. */
+.spending-bar {
+  display: block;
+  width: 140px;
+}
+
+/* The share, muted, and the amount, figures aligned on their right edge. */
+.spending-share {
+  width: 52px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.spending-amount {
+  width: 112px;
+  font-family: var(--figure-m-family);
+  font-size: var(--figure-m-size);
+  font-weight: var(--figure-m-weight);
+  line-height: var(--figure-m-leading);
+  letter-spacing: var(--figure-m-tracking);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* A supplier without an invoice in the period, muted. */
+.spending-muted {
+  color: var(--muted);
+}
+
+/* The total, 12 points under the list. */
+.spending-total {
+  margin-top: var(--space-12);
+}
+
+/* The menu "…" at the end of the header of the inspector, on the line of the name, the name and
+   the note taking the room before it. */
+.supplier-inspector-head > div.spending-inspector-menu {
+  flex: none;
+  align-self: flex-start;
+  min-width: auto;
+  margin-left: auto;
+  padding-left: var(--space-8);
+}
+
+/* Prune A's `InspectorSection`: a hairline above it, its title, then what it holds. */
+.spending-inspector-part {
+  min-width: 0;
+  margin-top: var(--space-24);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* Prune A's `SectionHeader` in a section: its title, then its meta 8 points after it, on one
+   baseline. */
+.spending-inspector-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-height: 22px;
+  margin: 0 0 var(--space-12);
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+/* The meta after the title, muted, as Prune A's `SectionHeader` writes it. */
+.spending-inspector-heading small {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: var(--caption-size);
+  letter-spacing: 0;
+}
+
+/* Prune A's `.pa-isec-text`: the sentence under the figure, muted. */
+.spending-inspector-text {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+/* Said alone in its part, under its title. */
+.spending-inspector-heading + .spending-inspector-text {
+  margin-top: 0;
+}

@@ -55,6 +55,9 @@ export const Screen = {
   DesktopRecipes: { name: "desktop-recipes", path: Path.Home },
   ArticlesList: { name: "articles-list", path: Path.Purchasing },
   SuppliersList: { name: "suppliers-list", path: Path.Suppliers },
+  // Fournisseurs once the station has an invoice recorded (CPT-29.9): `suppliers-<state>`, as the
+  // evidence names them.
+  Suppliers: { name: "suppliers", path: Path.Suppliers },
   // The supplier report (CPT-15.3).
   SupplierReport: { name: "supplier-report", path: Path.SupplierReport },
   // Factures, the invoices and their reading (CPT-29.6).
