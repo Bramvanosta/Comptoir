@@ -1136,8 +1136,9 @@ level that proves it (docs/rules/testing.md).
   client "Assistant exemple", spoken to in JSON-RPC a line at a time on its standard input and
   output without a client library (`apps/web/e2e/testing/connector.ts`), its session closed
   before the station stops. `apps/web/e2e/testing/global-setup.test.ts` proves the setup on the
-  real binary in `pnpm check`, which therefore builds it. CI's job `check` runs the journeys after the Rust is
-  set up. A journey opens pages with
+  real binary in `pnpm check`, which therefore builds it. In CI the unit tests and the journeys
+  run in one part of the job `check`, `check-tests`, which sets up the Rust and builds that binary
+  once for both (decisions.md, "The checks in parallel jobs"). A journey opens pages with
   `applicationAddress()` and keeps each screen through `checkAndKeepScreen()` of `apps/web/e2e/testing/screen.ts`, the only way to
   take a screenshot: at the width 1280 it runs axe (WCAG 2.0, 2.1 and 2.2 at A
   and AA, plus best practices, no rule disabled), then writes
@@ -1241,8 +1242,9 @@ versions are pinned exactly in `[workspace.dependencies]`. `pnpm check` ends wit
 `pnpm check:rust` (`scripts/check-rust.sh`: `cargo fmt --check`, then `cargo clippy --workspace
 --all-targets --locked --no-default-features -- -D warnings`, then a binary built without
 Tauri on its own, with the features it builds with, `comptoir-journeys` with
-`journeys` and `comptoir-mcp` with none, then `cargo test --workspace --locked
---no-default-features`, stopping at the first that fails), whose output
+`journeys` and `comptoir-mcp` with none, then the tests of the workspace without the default
+features, `scripts/rust-tests.sh --no-default-features` (below), stopping at the first that
+fails), whose output
 `scripts/quiet.sh` reduces to the file, the line and the message (the difference of rustfmt, the
 message and the place of a compiler diagnostic without its excerpt, the test, the place and the
 message of a panic), each path from the root, dropping cargo's progress and summaries.
@@ -1257,9 +1259,19 @@ is held to the rule. Since CPT-05.8 a test crate (`TEST_CRATES`: the example dat
 rule of the contexts for what it lists, and may itself be listed only in a table of
 `dev-dependencies`, or by the app crate as an optional dependency that no feature of the release
 (`default`, followed through every feature it turns on) turns on; the scan reads the app crate's
-own manifest for that rule. CI's job `check` installs rustup in the home of
-the job and the toolchain `rust-toolchain.toml` names, and keeps the cargo registry and
-`src-tauri/target/` in the cache of GitHub Actions (`Swatinem/rust-cache`), as Ranch does.
+own manifest for that rule. CI's job `check` runs as three parallel parts (decisions.md, "The
+checks in parallel jobs"): `check-web`, `check-tests` (the unit tests and the journeys) and
+`check-rust`, gathered by the job `check`, the required status check. The two that build Rust
+set up the toolchain `rust-toolchain.toml` names, build without debug information or
+incremental build (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_INCREMENTAL=0`), and keep the cargo
+registry and `src-tauri/target/` in the cache of GitHub Actions under a key of each job's own
+(`Swatinem/rust-cache`), as Ranch does; a run whose lockfile already has its cache saves
+none. The tests of the workspace run through `scripts/rust-tests.sh`: under cargo-nextest when
+it is installed, each test a process of its own and the test binaries in parallel, then
+`cargo test --doc` for the doctests, which nextest does not run; under `cargo test` otherwise,
+so that a developer's machine needs nothing more. CI installs nextest's official binary, its
+version and SHA-256 pinned in `scripts/install-nextest.sh`; `src-tauri/.config/nextest.toml`
+makes it print only what fails, which `scripts/quiet.sh` reduces as it does cargo's output.
 
 Since CPT-19.2 the kernel computes with `Ratio` (`ratio.rs`), a newtype over `BigRational`
 of `num-rational` 0.4 kept private, in lowest terms with a positive denominator, compared
@@ -1988,9 +2000,12 @@ statements, which lift the rows moved above every place, then set each at its ne
 Since CPT-18.4 the CI has a job `desktop` that runs `pnpm check:desktop` in a container of the
 Rust image `rust-toolchain.toml` names, pinned by digest, as a user that is not root, the
 repository going in through stdin and the container removed by name at the end of the job, even
-a cancelled one. It keeps no cache: a Docker volume does not outlive its job, on the self-hosted
-runners of the old repository as on GitHub's hosted runners since 2026-12-03, and the workspace
-built from nothing in under two minutes on the former.
+a cancelled one. Since 2026-12-19 (decisions.md, "The checks in parallel jobs") the container
+mounts the cargo registry and its target folder from folders of the runner, which the job keeps
+in the cache of GitHub Actions (`actions/cache`) under the image and the lockfile, without the
+crates of the workspace, which every checkout builds again: 563 MB. Its tests run under
+cargo-nextest, installed in the container, and the job takes 6 to 9 minutes, 9 without the cache
+and under `cargo test`.
 
 Since CPT-18.9 nothing builds or publishes a Docker image, with the jobs `check`, `component`
 and `desktop` left in CI. The Node server stayed, run from its sources, for the journeys and the

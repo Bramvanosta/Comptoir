@@ -3,10 +3,10 @@
 # The command writes its whole output to a file under node_modules/.comptoir, named after the pnpm
 # script (`check:test` gives `check-test.txt`). When the command passes, the file is removed and
 # nothing is printed. When it fails, the file stays, its output is printed on the error output
-# without colour codes and without the lines pnpm, Biome, Vitest, Vite and cargo add around what
-# fails (banners, summaries, timings, progress, source excerpts of Vitest and of the Rust compiler,
-# calls inside node_modules), each path starting at the root of the repository, and the script
-# exits with the command's code.
+# without colour codes and without the lines pnpm, Biome, Vitest, Vite, cargo and cargo-nextest add
+# around what fails (banners, summaries, timings, progress, source excerpts of Vitest and of the
+# Rust compiler, calls inside node_modules), each path starting at the root of the repository, and
+# the script exits with the command's code.
 folder=node_modules/.comptoir
 log="$folder/$(printf '%s' "${npm_lifecycle_event:-quiet}" | tr -c 'a-zA-Z0-9\n' '-').txt"
 mkdir -p "$folder"
@@ -35,14 +35,18 @@ kept=$(sed "s/${escape}\[[0-9;]*m//g" "$log" | awk -v root="$PWD/" '
   /^ *= note: `-D [^`]+` implied by `-D warnings`$/ { next }
   /^ *= help: to override `-D warnings` add / { next }
   /^ *= help: for further information visit https:\/\/rust-lang\.github\.io\/rust-clippy\// { next }
-  /^running [0-9]+ tests?$/ { next }
-  /^test .* \.\.\. (ok|FAILED|ignored)/ { next }
-  /^test result: / { next }
-  /^failures:$/ { listing = 1; next }
+  /^ *running [0-9]+ tests?$/ { next }
+  /^ *test .* \.\.\. (ok|FAILED|ignored)/ { next }
+  /^ *test result: / { listing = 0; next }
+  /^ *failures:$/ { listing = 1; next }
   /^---- / { listing = 0 }
-  listing && /^    [^ ]/ { next }
-  /^note: run with `RUST_BACKTRACE=1`/ { next }
+  listing && /^    +[^ ]/ { next }
+  /^ *note: run with `RUST_BACKTRACE=1`/ { next }
   /^error: test failed, to rerun pass / { next }
+  /^ *(Nextest run ID |Starting [0-9]+ tests? across |Summary \[|Cancelling due to )/ { next }
+  /^ *(stdout|stderr) (─)+$/ { next }
+  /^(─)+$/ { next }
+  /^error: test run failed$/ { next }
   /panicked at [^\/]/ && !/panicked at src-tauri\// { sub(/panicked at /, "panicked at src-tauri/") }
   /^ *--> / { rust = 1; if ($0 !~ /--> src-tauri\//) sub(/--> /, "--> src-tauri/"); print; next }
   /^(help|note):/ { rust = 1; print; next }

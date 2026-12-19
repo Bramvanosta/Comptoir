@@ -1,0 +1,31 @@
+   Compiling comptoir-kernel v0.0.0 ({root}/src-tauri/crates/kernel)
+    Finished `test` profile [unoptimized] target(s) in 6.49s
+────────────
+ Nextest run ID d15c53d8-daef-4f4e-98d4-2f7ae595334d with nextest profile: default
+    Starting 2 tests across 1 binary
+        FAIL [   0.003s] (2/2) comptoir-kernel clock::tests::an_example_that_fails
+  Cancelling due to test failure
+────────────
+     Summary [   0.004s] 2 tests run: 1 passed, 1 failed, 0 skipped
+        FAIL [   0.003s] (2/2) comptoir-kernel clock::tests::an_example_that_fails
+  stdout ───
+
+    running 1 test
+    test clock::tests::an_example_that_fails ... FAILED
+
+    failures:
+
+    failures:
+        clock::tests::an_example_that_fails
+
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+  stderr ───
+
+    thread 'clock::tests::an_example_that_fails' (2514) panicked at crates/kernel/src/clock.rs:13:9:
+    assertion `left == right` failed: an example value
+      left: 2
+     right: 3
+    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+error: test run failed
