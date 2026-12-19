@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import {
   iconOf,
   Segmented,
@@ -67,4 +67,60 @@ export const SEGMENTED_VIEWS: readonly View[] = [
       </div>
     ),
   },
+  // A way chosen from the menu its segment opens (CPT-29.9): "Période", its month chosen.
+  {
+    component: "segmented",
+    isFixture: false,
+    interaction: Interaction.None,
+    state: "with-menu",
+    render: () => <Period />,
+  },
+  // Its menu opened with the keyboard, on the month checked.
+  {
+    component: "segmented",
+    isFixture: false,
+    interaction: Interaction.Unfold,
+    state: "with-menu-open",
+    render: () => (
+      <div className="room-for-a-popup">
+        <Period />
+      </div>
+    ),
+  },
 ];
+
+// Examples, on a fictional case: the periods of a spending, the first chosen from the months.
+const MONTHS = ["Septembre", "Octobre", "Novembre"];
+
+/** "Période", the month chosen from the menu of its first way, the others chosen at once. */
+function Period(): ReactElement {
+  const [period, setPeriod] = useState("month");
+  const [month, setMonth] = useState("Novembre");
+  return (
+    <Segmented
+      label="Période"
+      value={period}
+      onValueChange={setPeriod}
+      options={[
+        {
+          value: "month",
+          label: month,
+          menu: {
+            name: `Mois : ${month}`,
+            items: MONTHS.map((one) => ({
+              value: one,
+              label: one,
+              isChecked: period === "month" && one === month,
+            })),
+            onChoose: (chosen) => {
+              setMonth(chosen);
+              setPeriod("month");
+            },
+          },
+        },
+        { value: "three", label: "3 mois" },
+        { value: "twelve", label: "12 mois" },
+      ]}
+    />
+  );
+}
