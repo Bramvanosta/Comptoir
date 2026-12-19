@@ -7,7 +7,8 @@
 //! target hourly rate and no production hours (CPT-12.7 AC4), and with no appliance and no price of
 //! the kWh (CPT-11.8 AC5). Brought to the migrations before the appliance of a step, with steps that
 //! name their appliances, opened or imported, every step keeps its name without an appliance
-//! (CPT-11.5 AC5).
+//! (CPT-11.5 AC5). Brought to the last migration before the invoices, imported, it holds no
+//! invoice, and an invoice dropped then is read (CPT-29.10 AC5).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -15,6 +16,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use comptoir_example_data::{example_data, invoice_files};
 use comptoir_journal::StationId;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
@@ -22,17 +24,21 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     create_supplier_inner, list_actors_inner, list_articles_inner, list_changes_inner,
-    list_offers_of_article_inner, list_purchase_prices_of_offer_inner, list_recipe_costs_inner,
-    list_suppliers_inner, read_recipe_cost_inner, read_recipe_inner,
+    list_invoices_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
+    list_recipe_costs_inner, list_suppliers_inner, read_recipe_cost_inner, read_recipe_inner,
 };
+use comptoir_lib::contract::{InvoiceFilter, ShownInvoiceState};
+use comptoir_lib::example_data::the_invoice_to_read_as_read;
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
+use comptoir_lib::invoice_reading::InvoiceReadings;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::startup::{self, Exit, OpenedData, Refusal, RefusalDialog};
-use comptoir_lib::venue::MADE_AFTER_AN_IMPORT;
+use comptoir_lib::venue::{MADE_AFTER_AN_IMPORT, VatOfTheVenue};
 use comptoir_profitability::VenueReading;
+use comptoir_purchasing::{InvoiceFile, InvoiceFileRead, InvoiceFileReading, InvoiceNamesKnown};
 use comptoir_sqlite::{Database, ImportError, MIGRATIONS, Schema, SqliteReadUnit};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
@@ -1019,4 +1025,144 @@ async fn rows_of_the_older_export(file: &Path) -> Vec<(&'static str, Vec<(String
     }
     connection.close().await.expect("the file closes");
     held
+}
+
+/// The last migration before the invoices (CPT-29.12, `0034_create_invoice.sql`).
+const BEFORE_THE_INVOICES: i64 = 33;
+
+/// The export of the fixture brought to the last migration before the invoices, as a version
+/// before CPT-29.12 would have written it.
+async fn an_export_before_the_invoices(folder: &Path) -> PathBuf {
+    let file = the_older_export(folder).await;
+    let before = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= BEFORE_THE_INVOICES)
+            .cloned()
+            .collect(),
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    before
+        .run(&mut connection)
+        .await
+        .expect("the export before the invoices");
+    let invoices: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'invoice'",
+    )
+    .fetch_one(&mut connection)
+    .await
+    .expect("its tables");
+    assert_eq!(invoices, 0, "the export holds no table of the invoices");
+    connection.close().await.expect("the export closes");
+    file
+}
+
+/// The reading of a file as a test plays it, without the provider and without a key: EX-2041 of
+/// the example set, as its reading answers it, no reading by AI kept.
+struct ReadAsEx2041;
+
+impl InvoiceFileReading for ReadAsEx2041 {
+    async fn read_invoice_file(&self, _: &InvoiceFile, _: &InvoiceNamesKnown) -> InvoiceFileRead {
+        InvoiceFileRead {
+            answer: Ok(the_invoice_to_read_as_read(&example_data())),
+            reading: None,
+        }
+    }
+}
+
+/// CPT-29.10 AC5: an export made before the migration of the invoices, imported into an empty
+/// station, gives the station its data and no invoice; an invoice dropped then is read and listed.
+#[tokio::test]
+async fn cpt_29_10_ac5_an_export_before_the_invoices_imports_its_data_without_an_invoice_and_invoices_are_read_after()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_invoices(folder.path()).await;
+    let held = rows_of_the_older_export(&file).await;
+    let station = an_empty_station().await;
+
+    station
+        .database
+        .import_into_empty(&file)
+        .await
+        .unwrap_or_else(|e| panic!("the import: {e}"));
+
+    let ports = station.purchasing.ports().await;
+    let articles = json_of(list_articles_inner(&ports).await.expect("the articles"));
+    let (_, articles_held) = held
+        .iter()
+        .find(|(table, _)| *table == "article")
+        .expect("the articles of the export");
+    let mut names: Vec<String> = articles_held.iter().map(|(_, name)| name.clone()).collect();
+    let mut read = names_of(&articles, "articles");
+    names.sort();
+    read.sort();
+    assert_eq!(read, names);
+    let every = || InvoiceFilter {
+        supplier_id: None,
+        search: String::new(),
+    };
+    let none = list_invoices_inner(
+        ports.unit,
+        &VatOfTheVenue(ports.unit),
+        ports.station_time,
+        every(),
+    )
+    .await
+    .expect("the invoices");
+    assert!(none.invoices.is_empty(), "{none:?}");
+    let imported_station = station
+        .database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let readings = InvoiceReadings::on(
+        &station.database,
+        imported_station,
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(UuidV7Generator),
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+        ReadAsEx2041,
+    );
+    let pdf = invoice_files()
+        .into_iter()
+        .find(|file| file.name == example_data().invoice_to_read.file_name)
+        .expect("the file of EX-2041");
+    let given = readings
+        .add_and_read(vec![(pdf.name.to_string(), pdf.bytes)])
+        .await
+        .expect("the unit")
+        .expect("the file added");
+    for _ in 0..400 {
+        if !readings.is_reading() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let listed = list_invoices_inner(
+        ports.unit,
+        &VatOfTheVenue(ports.unit),
+        ports.station_time,
+        every(),
+    )
+    .await
+    .expect("the invoices");
+    let states: Vec<(Uuid, ShownInvoiceState, String)> = listed
+        .invoices
+        .iter()
+        .map(|invoice| (invoice.id, invoice.state, invoice.title.clone()))
+        .collect();
+    assert_eq!(
+        states,
+        [(
+            Uuid::from(given[0]),
+            ShownInvoiceState::ToReview,
+            "EX-2041".to_string()
+        )]
+    );
 }

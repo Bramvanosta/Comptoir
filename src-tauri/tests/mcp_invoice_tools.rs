@@ -115,7 +115,6 @@ async fn ac2_the_assistant_lists_the_invoices_reads_ex_2033_and_the_spending_of_
     .await
     .expect("the spending of Laiterie exemple")
     .expect("invoices recorded");
-    drop(ports);
     station.closed().await;
 
     // The list, ten invoices, the latest first, each amount exact beside.

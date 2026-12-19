@@ -8,6 +8,7 @@
 //! number, name and figure is an example of a fictional pastry shop.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -18,6 +19,7 @@ use chrono::DateTime;
 use comptoir_assistant::{ReadingLedger, ReadingTaken, keep_reading};
 use comptoir_example_data::{example_data, invoice_files, supplier_id};
 use comptoir_journal::StationId;
+use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
@@ -28,9 +30,10 @@ use comptoir_lib::contract::{
     ShownInvoices,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
 use comptoir_lib::invoice_reading::{InvoiceReadings, NETWORK_WAIT_INTERVAL};
 use comptoir_lib::purchasing::Purchasing;
-use comptoir_lib::venue::VatOfTheVenue;
+use comptoir_lib::venue::{VatOfTheVenue, VenueMakingPorts};
 use comptoir_purchasing::{
     Invoice, InvoiceFile, InvoiceFileRead, InvoiceFileReading, InvoiceListing, InvoiceNamesKnown,
     InvoiceReadingFailure, ReadingByAi,
@@ -907,4 +910,106 @@ async fn ac4_files_given_together_are_added_all_or_none_when_the_second_of_three
     assert!(matches!(given, Err(ErrorDto::Database { .. })), "{given:?}");
     assert_eq!(loaded.every_invoice().await.invoices.len(), 10);
     assert_eq!(loaded.readings.reading().asked(), 0);
+}
+
+/// The dialogs of an import as a person answers them: the file given, the replacing confirmed.
+struct Confirming(PathBuf);
+
+impl ImportDialogs for Confirming {
+    async fn ask_file(&self) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+
+    async fn confirm_replacing(&self, _: &str) -> bool {
+        true
+    }
+
+    fn say_refused(&self, reason: &str) {
+        panic!("the file was refused: {reason}");
+    }
+
+    fn reload(&self) {}
+}
+
+/// CPT-29.10: the invoices to read are read in one statement on the invoices to read alone, in the
+/// order their files came, whatever the invoices read and recorded: the ten of the set are never
+/// read again, a photo waiting for the network and one that shows no invoice are, each with why
+/// its reading failed.
+#[tokio::test]
+async fn the_invoices_to_read_are_those_not_read_yet_alone_in_the_order_they_came() {
+    let loaded = Loaded::new().await;
+    loaded
+        .give(vec![a_photo("photo-exemple.jpg", NOT_AN_INVOICE)])
+        .await
+        .expect("a photo given");
+    once_read(&loaded.readings).await;
+    loaded.readings.reading().network(false);
+    loaded
+        .give(vec![the_pdf_of_ex_2041()])
+        .await
+        .expect("the file given");
+    once_read(&loaded.readings).await;
+    let ports = loaded.purchasing.ports().await;
+
+    let to_read = ports.unit.invoices_to_read().await.expect("the invoices");
+
+    let failures: Vec<Option<InvoiceReadingFailure>> =
+        to_read.iter().map(|(_, failure)| *failure).collect();
+    assert_eq!(
+        failures,
+        [
+            Some(InvoiceReadingFailure::NotAnInvoice),
+            Some(InvoiceReadingFailure::ProviderUnreachable),
+        ]
+    );
+    assert!(to_read[0].0.to_string() < to_read[1].0.to_string());
+}
+
+/// CPT-29.10: an export holding a photo waiting for the network, imported onto a station whose
+/// readings run, is read at once, not at the next start: the readings asked of the data replaced
+/// are forgotten, and the photo is read once.
+#[tokio::test]
+async fn an_invoice_to_read_of_the_data_imported_is_read_at_once_after_the_import() {
+    let exported = Loaded::new().await;
+    exported.readings.reading().network(false);
+    let waiting = exported
+        .give(vec![a_photo("photo-exemple.jpg", b"")])
+        .await
+        .expect("a photo given");
+    once_read(&exported.readings).await;
+    let elsewhere = tempfile::TempDir::new().expect("a folder");
+    let file = elsewhere.path().join("Comptoir 2026-11-30.comptoir");
+    exported
+        .database
+        .database()
+        .export(&file, &SystemClock, "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let station = Loaded::new().await;
+    let zone = TimeZone::parse("Europe/Paris").expect("an example zone");
+    let venue = VenueMakingPorts {
+        clock: Arc::new(SystemClock),
+        ids: Arc::new(UuidV7Generator),
+        time_zone: &zone,
+    };
+    let ports = station.purchasing.ports().await;
+
+    let imported = import_from_the_menu(
+        station.database.database(),
+        &Confirming(file),
+        ports.station_time,
+        venue,
+    )
+    .await;
+    station
+        .readings
+        .read_again_after_an_import()
+        .await
+        .expect("read again after the import");
+    once_read(&station.readings).await;
+
+    assert!(imported);
+    assert_eq!(station.readings.reading().asked(), 1);
+    let read = station.row(waiting[0]).await;
+    assert_eq!(read.state, ShownInvoiceState::ToReview, "{read:?}");
 }
