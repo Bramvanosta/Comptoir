@@ -100,6 +100,7 @@ use crate::commands::{
 };
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
+use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::recipes::IngredientsOfPurchasing;
@@ -835,6 +836,17 @@ routes! { shell;
     "record_invoice" (invoice_id) => {
         let ports = shell.purchasing.ports().await;
         answer(record_invoice_inner(&ports, &VatOfTheVenue(ports.unit), invoice_id).await)
+    };
+    "read_spending" (month, period) => {
+        let ports = shell.purchasing.ports().await;
+        let venue = VatOfTheVenue(ports.unit);
+        answer(read_spending_inner(ports.unit, &venue, ports.station_time, month, period).await)
+    };
+    "read_spending_of_supplier" (supplier_id, month, period) => {
+        let ports = shell.purchasing.ports().await;
+        let venue = VatOfTheVenue(ports.unit);
+        let time = ports.station_time;
+        answer(read_spending_of_supplier_inner(ports.unit, &venue, time, supplier_id, month, period).await)
     };
 }
 

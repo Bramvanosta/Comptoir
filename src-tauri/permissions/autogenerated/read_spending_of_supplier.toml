@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-spending-of-supplier"
+description = "Enables the read_spending_of_supplier command without any pre-configured scope."
+commands.allow = ["read_spending_of_supplier"]
+
+[[permission]]
+identifier = "deny-read-spending-of-supplier"
+description = "Denies the read_spending_of_supplier command without any pre-configured scope."
+commands.deny = ["read_spending_of_supplier"]

@@ -38,6 +38,7 @@ mod requests;
 mod search;
 mod sheet;
 mod sidebar;
+mod spending;
 mod station_preferences;
 mod steps;
 mod supplier_report;
@@ -176,6 +177,10 @@ pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownR
 pub use sidebar::{
     ActivityInTheSidebar, ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar,
     Sidebar,
+};
+pub use spending::{
+    ShownSpending, ShownSpendingLine, ShownSpendingOfSupplier, ShownSupplierSpending,
+    SpendingMonthChoice, SpendingPeriodChoice, SpendingPeriodGiven,
 };
 pub use station_preferences::StationPreferences;
 pub use steps::{

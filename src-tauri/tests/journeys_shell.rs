@@ -42,6 +42,7 @@ use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
 use comptoir_lib::commands::{
     list_invoices_inner, read_invoice_files_inner, retry_invoice_reading_inner,
 };
+use comptoir_lib::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use comptoir_lib::contract::{CountedParts, JournalChange};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -3514,4 +3515,92 @@ async fn cpt_29_17_ac5_what_a_line_changes_and_the_recording_asked_over_the_loop
     let again_by_the_operation = as_json(record_invoice_inner(&purchasing, &vat, invoice_id).await);
     assert_eq!((again.status, again.json()), (422, again_by_the_operation));
     assert_eq!(again.json()["kind"], json!("invoice_recorded"));
+}
+
+/// CPT-29.15 AC5: the spending of a period and of one supplier asked over the loopback answer as
+/// their operations do, on the example data; an unknown supplier and a month not written as one
+/// with their kinds.
+#[tokio::test]
+async fn cpt_29_15_ac5_the_commands_of_the_spending_asked_over_the_loopback_answer_as_their_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on(folder.path()).await;
+    let laiterie = comptoir_example_data::supplier_id::LAITERIE;
+    let unknown = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00e8);
+    let ports = shell.purchasing.ports().await;
+    let venue = comptoir_lib::venue::VatOfTheVenue(ports.unit);
+    let time = ports.station_time;
+    let period = |word: &str| serde_json::from_value(json!(word)).expect("a period");
+
+    let spending = invoke(
+        address,
+        "read_spending",
+        &json!({ "month": null, "period": "month" }),
+    )
+    .await;
+    let spending_by_the_operation =
+        as_json(read_spending_inner(ports.unit, &venue, time, None, period("month")).await);
+    let three = invoke(
+        address,
+        "read_spending",
+        &json!({ "month": "2026-11", "period": "three_months" }),
+    )
+    .await;
+    let three_by_the_operation = as_json(
+        read_spending_inner(
+            ports.unit,
+            &venue,
+            time,
+            Some("2026-11".to_string()),
+            period("three_months"),
+        )
+        .await,
+    );
+    let of_laiterie = invoke(
+        address,
+        "read_spending_of_supplier",
+        &json!({ "supplierId": laiterie, "month": null, "period": "month" }),
+    )
+    .await;
+    let of_laiterie_by_the_operation = as_json(
+        read_spending_of_supplier_inner(ports.unit, &venue, time, laiterie, None, period("month"))
+            .await,
+    );
+    let of_unknown = invoke(
+        address,
+        "read_spending_of_supplier",
+        &json!({ "supplierId": unknown, "month": null, "period": "month" }),
+    )
+    .await;
+    let of_unknown_by_the_operation = as_json(
+        read_spending_of_supplier_inner(ports.unit, &venue, time, unknown, None, period("month"))
+            .await,
+    );
+    let not_a_month = invoke(
+        address,
+        "read_spending",
+        &json!({ "month": "novembre", "period": "month" }),
+    )
+    .await;
+
+    assert_eq!(
+        (spending.status, spending.json()),
+        (200, spending_by_the_operation)
+    );
+    assert_eq!(spending.json()["totalShown"], json!("561,30\u{A0}\u{20AC}"));
+    assert_eq!((three.status, three.json()), (200, three_by_the_operation));
+    assert_eq!(three.json()["period"], json!("three_months"));
+    assert_eq!(
+        (of_laiterie.status, of_laiterie.json()),
+        (200, of_laiterie_by_the_operation)
+    );
+    assert_eq!(of_laiterie.json()["name"], json!("Laiterie exemple"));
+    assert_eq!(
+        (of_unknown.status, of_unknown.json()),
+        (422, of_unknown_by_the_operation)
+    );
+    assert_eq!(of_unknown.json()["kind"], json!("unknown_supplier"));
+    assert_eq!(not_a_month.status, 422);
+    assert_eq!(not_a_month.json()["kind"], json!("invalid_input"));
+    assert_eq!(not_a_month.json()["data"]["field"], json!("month"));
 }

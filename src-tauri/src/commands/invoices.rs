@@ -364,7 +364,7 @@ fn shown_invoice(
 }
 
 /// The first letter of a text in capital.
-fn with_a_capital(text: &str) -> String {
+pub(super) fn with_a_capital(text: &str) -> String {
     let mut letters = text.chars();
     letters.next().map_or_else(String::new, |first| {
         format!("{}{}", first.to_uppercase(), letters.as_str())

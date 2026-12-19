@@ -166,6 +166,8 @@
     "allow-discard-invoice",
     "allow-read-invoice-line-change",
     "allow-record-invoice",
+    "allow-read-spending",
+    "allow-read-spending-of-supplier",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

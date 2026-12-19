@@ -45,6 +45,7 @@ mod search;
 mod settings_window;
 mod sheet;
 mod sidebar;
+mod spending;
 mod station_preferences;
 mod step_appliances;
 mod step_costs;
@@ -189,6 +190,7 @@ pub use settings_window::{
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};
+pub use spending::{read_spending_inner, read_spending_of_supplier_inner};
 pub use station_preferences::{
     PreferencesRead, choose_channel_inner, choose_channel_read, choose_counted_parts_inner,
     choose_counted_parts_read, read_station_preferences_inner, station_preferences_read,
@@ -415,6 +417,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_reviewed::tauri_commands::discard_invoice,
             invoice_recorded::tauri_commands::read_invoice_line_change,
             invoice_recorded::tauri_commands::record_invoice,
+            spending::tauri_commands::read_spending,
+            spending::tauri_commands::read_spending_of_supplier,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.
