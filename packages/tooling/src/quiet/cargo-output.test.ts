@@ -81,4 +81,19 @@ describe("the output of cargo, reduced", () => {
       status: CARGO_FAILURE,
     });
   });
+
+  it("keeps the test, the place and the message of a test failing under cargo-nextest", () => {
+    expect(reduce("cargo-nextest.txt")).toEqual({
+      printed: [
+        "        FAIL [   0.003s] (2/2) comptoir-kernel clock::tests::an_example_that_fails",
+        "        FAIL [   0.003s] (2/2) comptoir-kernel clock::tests::an_example_that_fails",
+        "    thread 'clock::tests::an_example_that_fails' (2514) panicked at src-tauri/crates/kernel/src/clock.rs:13:9:",
+        "    assertion `left == right` failed: an example value",
+        "      left: 2",
+        "     right: 3",
+        "",
+      ].join("\n"),
+      status: CARGO_FAILURE,
+    });
+  });
 });
