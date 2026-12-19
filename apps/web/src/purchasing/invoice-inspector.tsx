@@ -26,6 +26,7 @@ import {
   TriangleAlertIcon,
   TruckIcon,
 } from "@comptoir/ui";
+import type { TFunction } from "i18next";
 import { type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
@@ -47,6 +48,7 @@ import { useAskedListing } from "../listing/asked-listing.ts";
 import { ComparisonParameter, Path } from "../routes/paths.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { ARTICLE_TYPES, badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
+import { invoiceRefusalOf } from "./invoice-refusals.ts";
 import { InvoiceSentField, useRefusalSaid } from "./invoice-sent-field.tsx";
 import { PackFormat } from "./pack-fields.tsx";
 import "./article-page.css";
@@ -412,24 +414,16 @@ type LinkRefusal = {
   readonly form?: string;
 };
 
-/** Where the core's refusal of a link or a creation is said: on the field it names. */
-function refusalOf(failure: ErrorDto, where: "search" | "form"): LinkRefusal {
-  if (failure.kind === "article_name_already_used") {
-    return { name: failure.message };
-  }
-  const field =
-    failure.kind === "invalid_input" ||
-    failure.kind === "pack_size_missing" ||
-    failure.kind === "pack_does_not_convert"
-      ? failure.data.field
-      : undefined;
+/** Where a refusal of a link or a creation is said: on the field it names, in the interface's words. */
+function refusalOf(t: TFunction, failure: ErrorDto, where: "search" | "form"): LinkRefusal {
+  const { field, said } = invoiceRefusalOf(t, failure);
   if (field === "name") {
-    return { name: failure.message };
+    return { name: said };
   }
   if (field === "packSize" || field === "packName") {
-    return { pack: failure.message };
+    return { pack: said };
   }
-  return { [where]: failure.message };
+  return { [where]: said };
 }
 
 /**
@@ -438,7 +432,7 @@ function refusalOf(failure: ErrorDto, where: "search" | "form"): LinkRefusal {
  * name, a type and what it is dosed in, with its first offer at the invoice's supplier in the
  * line's pack, whose size the person gives in "Format" since the invoice prints none the core
  * reads; "Laisser la ligne" leaves a line that is no article. The size typed also goes with a link
- * to an article without an offer of that supplier. A refusal is the core's sentence, on its field.
+ * to an article without an offer of that supplier. A refusal is said on its field.
  */
 function LineToLink({
   invoiceId,
@@ -476,7 +470,7 @@ function LineToLink({
       return;
     }
     setRefusal(
-      "isUnreachable" in answer ? { [where]: said(answer) } : refusalOf(answer.failure, where),
+      "isUnreachable" in answer ? { [where]: said(answer) } : refusalOf(t, answer.failure, where),
     );
   }
 

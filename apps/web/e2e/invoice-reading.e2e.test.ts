@@ -164,9 +164,7 @@ test("CPT-29.7 AC2: the mascarpone of EX-2041 searched says Aucun article de ce 
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
-  await expect(name).toHaveAccessibleDescription(
-    'The name is already used by the article "Beurre doux 82 %".',
-  );
+  await expect(name).toHaveAccessibleDescription("Ce nom est déjà celui d'un autre article.");
   await checkAndKeepScreen(page, { screen: "invoice", state: "journey-line-unknown" });
 
   await name.fill("Mascarpone 40 %");

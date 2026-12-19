@@ -4,26 +4,29 @@ import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { invoiceRefusalOf } from "./invoice-refusals.ts";
 
 /** What became of a change of an invoice sent to the core: nothing to say, or why it was refused. */
 export type Said = string | undefined;
 
 /**
- * What a change of an invoice the core did not take says: the core's sentence for a refusal, as
- * the screen of an invoice says every refusal, or that the core did not answer.
+ * What a change of an invoice the core did not take says, in the interface's words: why the core
+ * refused it (`invoiceRefusalOf`), or that the core did not answer.
  */
 export function useRefusalSaid(): (
   failed: Exclude<Sent<null, ErrorDto>, { data: null }>,
 ) => string {
   const { t } = useTranslation();
   return (failed) =>
-    "isUnreachable" in failed ? t("purchasing.invoice.unreachable") : failed.failure.message;
+    "isUnreachable" in failed
+      ? t("purchasing.invoice.unreachable")
+      : invoiceRefusalOf(t, failed.failure).said;
 }
 
 /**
  * A field of an invoice or of one of its lines, sent as typed once it is left or Return is
  * pressed, when it differs from what the core holds. A value the core refuses is said on the
- * field with the core's sentence, the field keeping what was typed; what the core holds is shown
+ * field, the field keeping what was typed; what the core holds is shown
  * again once it changes.
  */
 export function InvoiceSentField({
