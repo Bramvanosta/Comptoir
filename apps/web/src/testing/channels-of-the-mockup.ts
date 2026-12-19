@@ -595,7 +595,7 @@ export function sidebarCountingChannels(channelsShown: string): Sidebar {
   return {
     venueName: VENUE_NAME,
     recipes: { toLookAtShown: "0", categories: [] },
-    purchasing: { articlesShown: "0", suppliersShown: "0" },
+    purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
     profitability: { channelsShown, appliancesShown: "4" },
     activity: { requestsShown: "0" },
   };

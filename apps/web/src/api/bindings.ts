@@ -432,6 +432,14 @@ export const commands = {
 	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 	/**  Merges an article into the one kept, on the parts the station counts. */
 	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
+	/**  Opens the open panel on PDF and images: `choose_invoice_files_inner`. */
+	chooseInvoiceFiles: (options?: InvokeOptions) => typedError<string[] | null, ErrorDto>(__TAURI_INVOKE("choose_invoice_files", undefined, options)),
+	/**  Adds the files given and reads them: `read_invoice_files_inner`. */
+	readInvoiceFiles: (files: InvoiceFileGiven[], options?: InvokeOptions) => typedError<string[], ErrorDto>(__TAURI_INVOKE("read_invoice_files", { files }, options)),
+	/**  Reads an invoice to read again: `retry_invoice_reading_inner`. */
+	retryInvoiceReading: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("retry_invoice_reading", { invoiceId }, options)),
+	/**  The list of the invoices: `list_invoices_inner`. */
+	listInvoices: (filter: InvoiceFilter, options?: InvokeOptions) => typedError<ShownInvoices, ErrorDto>(__TAURI_INVOKE("list_invoices", { filter }, options)),
 };
 
 /* Types */
@@ -1405,6 +1413,15 @@ export type ErrorDto =
 { kind: "key_refused"; message: string } | 
 /**  The provider of the assistant could not be reached: nothing is kept. */
 { kind: "provider_unreachable"; message: string } | 
+/**
+ *  A file given to read as an invoice is no PDF and no image, is empty or more than 30 MB, or
+ *  cannot be opened: no file given is added.
+ */
+{ kind: "file_unreadable"; message: string; data: RefusedFile } | 
+/**  No invoice has the identifier. */
+{ kind: "unknown_invoice"; message: string } | 
+/**  The invoice is read already: to review or recorded, it is not read again. */
+{ kind: "invoice_read_already"; message: string } | 
 /**  The Keychain of macOS refused a read or a write of the key. */
 { kind: "keychain"; message: string } | 
 /**
@@ -1718,6 +1735,22 @@ export type IngredientProposal = {
 export type InvalidInput = {
 	field: string,
 	reason?: TypedRefusal,
+};
+
+/**
+ *  A file given to read as an invoice: by the path of a file the open panel answered, or by its
+ *  bytes in base 64 with the name of its file, for a file dropped on the window.
+ */
+export type InvoiceFileGiven = { kind: "path"; path: string } | { kind: "bytes"; base64: string; name: string };
+
+/**
+ *  What the list of the invoices keeps: those of the supplier `supplierId`, `null` for every
+ *  supplier, whose number, supplier or a label of a line holds `search`, whatever its accents,
+ *  its ligatures and the case of its letters, empty for every invoice.
+ */
+export type InvoiceFilter = {
+	supplierId: string | null,
+	search: string,
 };
 
 /**  What happened to the object. */
@@ -2387,10 +2420,15 @@ export type PurchasePriceCorrection = {
 	amount: string,
 };
 
-/**  Under Achats: the number of the articles and of the suppliers, each written (`15`). */
+/**
+ *  Under Achats: the number of the articles and of the suppliers, each written (`15`), and beside
+ *  "Factures" the number of the invoices to read or to review, written (`2`, `0` for none), where
+ *  the mockup counts every invoice (G-29.6-1).
+ */
 export type PurchasingInTheSidebar = {
 	articlesShown: string,
 	suppliersShown: string,
+	invoicesShown: string,
 };
 
 /**
@@ -2836,6 +2874,11 @@ export type RecipesUsingTheAppliance = {
 /**  The field a refusal of a rule is on, which the screen shows it beside. */
 export type RefusedField = {
 	field: string,
+};
+
+/**  The file the core refuses to read as an invoice, by its name. */
+export type RefusedFile = {
+	name: string,
 };
 
 /**
@@ -3366,6 +3409,46 @@ export type ShownHours = {
 	label: string,
 	held: string,
 	standing: HeldStanding,
+};
+
+/**
+ *  An invoice as its row shows it, every word written by the core: its title, its number once
+ *  read, else the name of its file; its supplier, its date (`28 nov. 2026`), its count of lines
+ *  and its amount (`126,10 €`), each `null` before its reading; what its state says (`À relire, 1
+ *  ligne à relier`) and what the person can do about it (`Choisis un autre fichier.`), `null` for
+ *  nothing; whether it is a photo, and whether its reading can be asked again ("Réessayer").
+ */
+export type ShownInvoice = {
+	id: string,
+	state: ShownInvoiceState,
+	isAPhoto: boolean,
+	title: string,
+	supplierShown: string | null,
+	dateShown: string | null,
+	linesShown: string | null,
+	amountShown: string | null,
+	stateShown: string,
+	hintShown: string | null,
+	canRetry: boolean,
+};
+
+/**
+ *  Where an invoice stands, as its row shows it: not read yet (or under way), waiting for the
+ *  network, failed for another reason, to review, recorded.
+ */
+export type ShownInvoiceState = "to_read" | "waiting_for_the_network" | "failed" | "to_review" | "recorded";
+
+/**
+ *  The invoices kept by the filter, in the order of the list: those to read and to review first,
+ *  then by date, the latest first; the subtitle of the toolbar, the month of today at the venue
+ *  with its invoices and those to review (`Novembre, 8 factures, 2 à relire`), and the heading of
+ *  the column of the amounts, `Montant HT`, or `Montant` at a venue not subject to VAT, whose
+ *  amounts include it.
+ */
+export type ShownInvoices = {
+	subtitle: string,
+	amountHeading: string,
+	invoices: ShownInvoice[],
 };
 
 /**

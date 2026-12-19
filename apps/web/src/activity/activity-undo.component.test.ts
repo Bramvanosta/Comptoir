@@ -226,7 +226,7 @@ const ACTORS: JournalActors = {
 const SIDEBAR: Sidebar = {
   venueName: "Pâtisserie exemple",
   recipes: { toLookAtShown: "0", categories: [] },
-  purchasing: { articlesShown: "17", suppliersShown: "4" },
+  purchasing: { articlesShown: "17", suppliersShown: "4", invoicesShown: "0" },
   profitability: { channelsShown: "2", appliancesShown: "2" },
   activity: { requestsShown: "1" },
 };

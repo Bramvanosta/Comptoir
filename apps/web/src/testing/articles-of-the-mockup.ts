@@ -245,7 +245,7 @@ export function listing(
   answerTheInspectorsOf(page, articles);
   // The suppliers of the mockup, none at a station without an article.
   const suppliersShown = counts.count === 0 ? "0" : "6";
-  answerTheSidebarOfPurchasing(page, { articlesShown: `${counts.count}`, suppliersShown });
+  answerTheSidebarOfPurchasing(page, { articlesShown: `${counts.count}`, suppliersShown, invoicesShown: "0" });
 }
 
 /** Opens Articles in the desktop window, at its address or at an article's. */

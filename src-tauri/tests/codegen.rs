@@ -533,3 +533,33 @@ fn cpt_16_11_ac5_the_bindings_carry_the_requests_their_decisions_and_their_refus
         "no window asks a request: the tools of the connector do"
     );
 }
+
+#[test]
+fn cpt_29_13_ac5_the_bindings_carry_the_reading_of_the_invoices_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "chooseInvoiceFiles: (options?: InvokeOptions) => typedError<string[] | null, ErrorDto>(__TAURI_INVOKE(\"choose_invoice_files\", undefined, options))",
+        "readInvoiceFiles: (files: InvoiceFileGiven[], options?: InvokeOptions) => typedError<string[], ErrorDto>(__TAURI_INVOKE(\"read_invoice_files\", { files }, options))",
+        "retryInvoiceReading: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"retry_invoice_reading\", { invoiceId }, options))",
+        "listInvoices: (filter: InvoiceFilter, options?: InvokeOptions) => typedError<ShownInvoices, ErrorDto>(__TAURI_INVOKE(\"list_invoices\", { filter }, options))",
+        "{ kind: \"file_unreadable\"; message: string; data: RefusedFile }",
+        "{ kind: \"unknown_invoice\"; message: string }",
+        "{ kind: \"invoice_read_already\"; message: string }",
+        "export type RefusedFile = {\n\tname: string,\n};",
+        "export type InvoiceFileGiven = { kind: \"path\"; path: string } | { kind: \"bytes\"; base64: string; name: string };",
+        "export type InvoiceFilter = {\n\tsupplierId: string | null,\n\tsearch: string,\n};",
+        "export type ShownInvoiceState = \"to_read\" | \"waiting_for_the_network\" | \"failed\" | \"to_review\" | \"recorded\";",
+        "export type ShownInvoice = {\n\tid: string,\n\tstate: ShownInvoiceState,\n\tisAPhoto: boolean,\n\ttitle: string,\n\tsupplierShown: string | null,\n\tdateShown: string | null,\n\tlinesShown: string | null,\n\tamountShown: string | null,\n\tstateShown: string,\n\thintShown: string | null,\n\tcanRetry: boolean,\n};",
+        "export type ShownInvoices = {\n\tsubtitle: string,\n\tamountHeading: string,\n\tinvoices: ShownInvoice[],\n};",
+        "\tsuppliersShown: string,\n\tinvoicesShown: string,\n",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

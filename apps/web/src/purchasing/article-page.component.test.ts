@@ -452,7 +452,7 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
       daysOldOfEveryPrice: [],
     },
   });
-  answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0" });
+  answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0", invoicesShown: "0" });
   await openThePageOf(page, "unknown", BUTTER);
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Article introuvable");

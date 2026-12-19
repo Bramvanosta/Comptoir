@@ -753,6 +753,14 @@ routes! { shell;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
         answer(preview_article_merge_inner(&purchasing, &costs, asked, counted_parts).await)
     };
+    "merge_articles" (kept_article_id, merged_article_id, preferred_offer_id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+        let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
+        answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
+    };
     // The open panel is a person's: a journey gives its files by their bytes.
     "choose_invoice_files" () => answer(choose_invoice_files_inner(&NoOpenPanel).await);
     "read_invoice_files" (files) => answer(read_invoice_files_inner(&shell.invoices, files).await);
@@ -763,14 +771,6 @@ routes! { shell;
         let ports = shell.purchasing.ports().await;
         let venue = VatOfTheVenue(ports.unit);
         answer(list_invoices_inner(ports.unit, &venue, ports.station_time, filter).await)
-    };
-    "merge_articles" (kept_article_id, merged_article_id, preferred_offer_id) => {
-        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
-        let venue = shell.venue.ports().await;
-        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
-        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
-        let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
-        answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
     };
 }
 
