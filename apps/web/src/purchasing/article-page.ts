@@ -174,8 +174,10 @@ export function useArticlePage(id: string): ArticlePageState {
     return { outcome: ReadAgain.Read, offers: listed.offers };
   }
 
-  // What the database holds changed, an assistant's write: the article and its offers are read
-  // again, a read asked later superseding it.
+  // What the database holds changed, an assistant's write or an undo: the article and its offers
+  // are read again, a read asked later superseding it. An article gone since, one an invoice
+  // recorded created and whose recording is undone (CPT-29.8), is said unknown in place of the
+  // article, which can no longer be changed.
   useDataChanged(() => {
     if (page.status !== PageStatus.Shown) {
       return;
@@ -184,7 +186,10 @@ export function useArticlePage(id: string): ArticlePageState {
     const read = reads.current;
     void askForArticle(id).then(
       (asked) => {
-        if (read === reads.current && asked.status === PageStatus.Shown) {
+        if (
+          read === reads.current &&
+          (asked.status === PageStatus.Shown || asked.status === PageStatus.Unknown)
+        ) {
           setPage(asked);
         }
       },

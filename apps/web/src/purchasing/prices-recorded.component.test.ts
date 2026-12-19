@@ -9,6 +9,7 @@ import {
   EX_2041,
   EX_2041_MASCARPONE_CREATED,
   EX_2041_RECORDING,
+  MASCARPONE_ID,
 } from "../testing/invoice-of-the-example.ts";
 import { answerTheInvoices } from "../testing/invoices-of-the-example.ts";
 import { PLAQUE } from "../testing/offer-comparison-of-the-example.ts";
@@ -237,4 +238,64 @@ test("CPT-29.8 AC4: before any recording, the butter's price says it came from F
   expect(added).toHaveLength(1);
   await checkScreen(page);
   await expect(inspectorOf(page)).not.toContainText("D'où vient ce prix");
+});
+
+test("CPT-29.8: Annuler while the mascarpone the recording created is selected says it is gone, its inspector no longer editable", async ({
+  page,
+}) => {
+  await recordEx2041(page);
+  nameTheScreen(page, { screen: Screen.Articles, state: "created-undone" });
+  answerCommand(page, {
+    command: "readArticle",
+    arguments: [MASCARPONE_ID],
+    answer: {
+      id: MASCARPONE_ID,
+      name: "Mascarpone 40 %",
+      type: "ingredient",
+      icon: "creme",
+      unit: "gram",
+      referenceUnit: "kilogram",
+      pieceWeight: null,
+      litreWeight: null,
+      conversions: ["pieceWeight", "litreWeight"],
+      variants: [],
+    },
+  });
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [MASCARPONE_ID],
+    answer: { offers: [], variants: [], canBeCompared: false, todayShown: "30 nov. 2026" },
+  });
+  answerCommand(page, {
+    command: "readArticleUses",
+    arguments: [MASCARPONE_ID],
+    answer: { uses: [], recipesShown: "0 recette" },
+  });
+  await rowOf(page, "Mascarpone 40 %").click();
+  await expect(inspectorOf(page).getByRole("textbox")).not.toHaveCount(0);
+
+  // Undone, the core knows the mascarpone no more.
+  const unknown = { kind: "unknown_article", message: "unknown article" } as const;
+  failCommand(page, { command: "readArticle", arguments: [MASCARPONE_ID], refusal: unknown });
+  failCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [MASCARPONE_ID],
+    refusal: unknown,
+  });
+  failCommand(page, { command: "readArticleUses", arguments: [MASCARPONE_ID], refusal: unknown });
+  answerCommand(page, {
+    command: "undoWrite",
+    arguments: [EX_2041_RECORDING.write],
+    answer: { write: "0193a000-0000-7000-8000-0000000000f2" },
+  });
+  answerTheArticlesOfTheExample(page);
+  await bannerOf(page).getByRole("button", { name: "Annuler" }).click();
+
+  await expect(rowOf(page, "Mascarpone 40 %")).toHaveCount(0);
+  await expect(
+    inspectorOf(page).getByRole("heading", { name: "Article introuvable" }),
+  ).toBeVisible();
+  await expect(inspectorOf(page).getByRole("textbox")).toHaveCount(0);
+  await expect(inspectorOf(page).getByRole("button")).toHaveCount(0);
+  await checkScreen(page);
 });
