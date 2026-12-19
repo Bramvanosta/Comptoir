@@ -376,14 +376,21 @@ impl InvoiceLineBuilder {
     }
 }
 
-/// An example invoice, valid as it is: `facture-exemple.pdf` to review, numbered `EX-0001` and
-/// dated 28 November 2026, without a supplier, a total or a line.
+/// When the file of an example invoice came: 28 November 2026 at 8:47 UTC, 9:47 at the example
+/// venue.
+pub fn an_arrival() -> chrono::DateTime<chrono::Utc> {
+    chrono::DateTime::from_timestamp(1_795_855_620, 0).unwrap_or_else(|| panic!("an example time"))
+}
+
+/// An example invoice, valid as it is: `facture-exemple.pdf` to review, come on 28 November 2026
+/// (`an_arrival`), numbered `EX-0001` and dated that day, without a supplier, a total or a line.
 /// `an_invoice().with_line(an_invoice_line().build()).recorded_by(write).build()`.
 pub fn an_invoice() -> InvoiceBuilder {
     InvoiceBuilder(InvoiceDescription {
         id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0a01).into(),
         file_name: "facture-exemple.pdf".to_string(),
         file_kind: InvoiceFileKind::Pdf,
+        added_at: an_arrival(),
         state: InvoiceState::ToReview,
         readings: Vec::new(),
         supplier_id: None,
@@ -403,6 +410,12 @@ pub struct InvoiceBuilder(InvoiceDescription);
 impl InvoiceBuilder {
     pub fn with_id(mut self, id: InvoiceId) -> Self {
         self.0.id = id;
+        self
+    }
+
+    /// Come at this time.
+    pub fn added_at(mut self, at: chrono::DateTime<chrono::Utc>) -> Self {
+        self.0.added_at = at;
         self
     }
 

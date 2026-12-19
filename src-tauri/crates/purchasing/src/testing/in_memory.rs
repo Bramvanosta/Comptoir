@@ -14,15 +14,15 @@ use crate::{
     Article, ArticleAddition, ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading,
     ArticleReplacement, ArticleRepository, ArticleSales, ArticleUse, ArticleUses,
     ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion, ArticlesToMerge,
-    EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceLineMatching, InvoiceListing,
-    InvoiceRepository, LabelConfirmed, LabelConfirmedId, ListedInvoice, NamedChannel, Offer,
-    OfferCounts, OfferFault, OfferId, OfferMoveReading, OfferOfArticle, OfferOfSupplier,
-    OfferReading, OfferRepository, OfferToMove, PreferredOfferOfArticle, PurchasePrice,
-    PurchasePriceAddition, PurchasePriceDescription, PurchasePriceFault, PurchasePriceId,
-    PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting, RecipeId, Supplier,
-    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
-    SupplierUses, Variant, VariantId, VenueVat, current_price_among, in_the_order_named,
-    in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
+    EveryPurchasePrice, Invoice, InvoiceFile, InvoiceId, InvoiceLineLink, InvoiceLineMatching,
+    InvoiceListing, InvoiceRepository, LabelConfirmed, LabelConfirmedId, ListedInvoice,
+    NamedChannel, Offer, OfferCounts, OfferFault, OfferId, OfferMoveReading, OfferOfArticle,
+    OfferOfSupplier, OfferReading, OfferRepository, OfferToMove, PreferredOfferOfArticle,
+    PurchasePrice, PurchasePriceAddition, PurchasePriceDescription, PurchasePriceFault,
+    PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, QuantityNotConverting,
+    RecipeId, Supplier, SupplierAddition, SupplierId, SupplierReading, SupplierReplacement,
+    SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
+    in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -777,6 +777,17 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
             let supplier = stores.suppliers.iter().find(|s| s.id() == id);
             supplier.map(|s| (id, s.name().clone()))
         };
+        let article_kept = |id: ArticleId| stores.articles.iter().any(|a| a.id() == id);
+        // Linked to nothing yet, or to an offer or an article deleted since.
+        let is_to_link = |link: &InvoiceLineLink| match link {
+            InvoiceLineLink::ToLink => true,
+            InvoiceLineLink::Offer { offer_id, .. } => !stores
+                .offers
+                .iter()
+                .any(|offer| offer.id() == *offer_id && article_kept(offer.article_id())),
+            InvoiceLineLink::Article { article_id, .. } => !article_kept(*article_id),
+            InvoiceLineLink::ToCreate(_) | InvoiceLineLink::Left { .. } => false,
+        };
         Ok(stores
             .invoices
             .iter()
@@ -784,6 +795,7 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
                 id: invoice.id(),
                 file_name: invoice.file_name().to_string(),
                 file_kind: invoice.file_kind(),
+                added_at: invoice.added_at(),
                 state: *invoice.state(),
                 supplier: invoice.supplier_id().and_then(supplier_of),
                 supplier_proposed: invoice.supplier_proposed().map(str::to_string),
@@ -791,6 +803,11 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
                 number: invoice.number().map(str::to_string),
                 date: invoice.date().copied(),
                 line_count: invoice.lines().len(),
+                lines_to_link: invoice
+                    .lines()
+                    .iter()
+                    .filter(|line| is_to_link(line.link()))
+                    .count(),
                 amount_excluding_vat: invoice.amount_excluding_vat().cloned(),
                 amount_including_vat: invoice.amount_including_vat().cloned(),
                 labels: invoice

@@ -8,7 +8,7 @@ mod invoices_support;
 use std::cell::Cell;
 
 use comptoir_kernel::{Amount, CalendarDay, Ratio};
-use comptoir_purchasing::testing::{an_invoice_file, an_invoice_line, day};
+use comptoir_purchasing::testing::{an_arrival, an_invoice_file, an_invoice_line, day};
 use comptoir_purchasing::{
     Invoice, InvoiceAsRead, InvoiceCorrectionOutcome, InvoiceFile, InvoiceFileKind,
     InvoiceFileOutcome, InvoiceLine, InvoiceLineCorrection, InvoiceLineId, InvoiceReadingFailure,
@@ -40,7 +40,7 @@ fn ex_2041_to_read() -> Invoice {
     let (name, bytes) = the_file_of_ex_2041();
     let file =
         InvoiceFile::of(&name, bytes).unwrap_or_else(|refusal| panic!("{}", refusal.message));
-    Invoice::to_read(Uuid::from_u128(0xa41).into(), &file)
+    Invoice::to_read(Uuid::from_u128(0xa41).into(), &file, an_arrival())
 }
 
 fn read(answer: &InvoiceAsRead) -> Invoice {

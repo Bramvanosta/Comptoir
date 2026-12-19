@@ -3,11 +3,11 @@
 //! unit as any other write is composed: the use case gives its writes the source `invoice` itself.
 //! Every label, number and figure is an example of a fictional pastry shop.
 
-use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit, at_once};
+use comptoir_journal::testing::{FixedClock, InMemoryFailure, InMemoryWriteUnit, at_once};
 use comptoir_journal::{Actor, WriteFailure};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{IdGenerator, Quantity, Refusal, Unit};
-use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat};
+use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, an_arrival};
 use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, ArticleType, ChangeInvoiceRequest,
     CorrectInvoiceLineRequest, CorrectInvoicePorts, DiscardInvoicePorts, DiscardInvoiceRequest,
@@ -45,6 +45,7 @@ impl Desk<'_> {
         let ports = AddInvoicePorts {
             writes: self.unit,
             ids: self.ids,
+            clock: &FixedClock::at(an_arrival()),
         };
         let request = AddInvoiceRequest {
             file_name,
