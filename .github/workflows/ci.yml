@@ -495,7 +495,9 @@ jobs:
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/target
           key: desktop-2-${{ env.COMPTOIR_RUST_IMAGE }}-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: desktop-2-${{ env.COMPTOIR_RUST_IMAGE }}-
+          restore-keys: |
+            desktop-2-${{ env.COMPTOIR_RUST_IMAGE }}-
+            desktop-${{ env.COMPTOIR_RUST_IMAGE }}-
       - name: Start the container of this run
         run: |
           echo "Runner $(uname -m), Docker engine $(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')."
