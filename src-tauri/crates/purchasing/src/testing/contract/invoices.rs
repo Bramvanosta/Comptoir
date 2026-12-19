@@ -15,10 +15,10 @@ use crate::testing::{
     a_supplier, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer, day,
 };
 use crate::{
-    ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceId,
-    InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository, InvoiceState,
-    LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository, Pack,
-    PackDescription, ReadingByAi, SupplierRepository,
+    ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceFileKind,
+    InvoiceId, InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository,
+    InvoiceState, LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository,
+    Pack, PackDescription, ReadingByAi, SupplierRepository,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -162,10 +162,12 @@ pub async fn keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it<H: 
     assert_eq!(listed[0].id, invoice.id());
     assert_eq!(listed[0].state, InvoiceState::ToRead { failure: None });
     assert_eq!(listed[0].line_count, 0);
+    assert!(listed[0].labels.is_empty());
 }
 
 /// CPT-29.1 AC3: an invoice is listed with the name of its supplier, its number, its date, its
-/// count of lines and its amount excluding VAT.
+/// count of lines and its amount excluding VAT; and, for the list of CPT-29.13, the name and the
+/// kind of its file, its amount including VAT and the labels of its lines in their order.
 pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_amount<
     H: InvoicesHarness,
 >() {
@@ -181,7 +183,9 @@ pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_am
         },
     );
     unit.await.unwrap_or_else(|e| panic!("the supplier: {e}"));
-    let second_line = an_invoice_line().with_id(example_id(0xb02).into());
+    let second_line = an_invoice_line()
+        .with_id(example_id(0xb02).into())
+        .labelled("PARTICIPATION LIVRAISON");
     let invoice = an_invoice()
         .with_id(invoice_id(0xa01))
         .from_supplier(supplier.id())
@@ -211,7 +215,14 @@ pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_am
     assert_eq!(listed.date, invoice.date().copied());
     assert_eq!(listed.line_count, 2);
     assert_eq!(listed.amount_excluding_vat, Some(Amount::of_cents(12_610)));
+    assert_eq!(listed.amount_including_vat, Some(Amount::of_cents(13_304)));
     assert_eq!(listed.state, InvoiceState::ToReview);
+    assert_eq!(listed.file_name, "facture-exemple.pdf");
+    assert_eq!(listed.file_kind, InvoiceFileKind::Pdf);
+    assert_eq!(
+        listed.labels,
+        ["BEURRE EXEMPLE PLQ 1KG", "PARTICIPATION LIVRAISON"]
+    );
 }
 
 /// CPT-29.1 AC2: an invoice replaced keeps what was read of it, its lines and its readings by AI

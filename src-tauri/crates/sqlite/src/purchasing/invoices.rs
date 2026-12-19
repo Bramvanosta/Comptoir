@@ -85,11 +85,16 @@ const RECORDED_BETWEEN: [&str; 3] =
     invoices_where!("i.state = 'recorded' AND i.date >= ? AND i.date <= ?");
 
 /// The list of the invoices: one statement, each invoice with the name of its supplier and the
-/// count of its lines, never its file.
+/// count of its lines, and the labels of its lines in their order, one per line of the text (a
+/// label is one line, `invoice_line_texts_one_line`), never its file.
 const LISTED: &str = "SELECT i.id, i.state, i.failure, i.recorded_in, i.recorded_at, \
      i.supplier_id, s.name, i.supplier_proposed, i.supplier_written, i.number, i.date, \
      i.amount_excluding_vat_numerator, i.amount_excluding_vat_denominator, \
-     (SELECT count(*) FROM invoice_line AS l WHERE l.invoice_id = i.id) \
+     (SELECT count(*) FROM invoice_line AS l WHERE l.invoice_id = i.id) AS line_count, \
+     i.file_name, i.file_kind, \
+     i.amount_including_vat_numerator, i.amount_including_vat_denominator, \
+     (SELECT group_concat(l.label, char(10) ORDER BY l.position) FROM invoice_line AS l \
+      WHERE l.invoice_id = i.id) AS labels \
      FROM invoice AS i LEFT JOIN supplier AS s ON s.id = i.supplier_id";
 
 /// A time as the tables keep it: RFC 3339 in UTC with nine digits, so that the texts sort as the
@@ -423,18 +428,30 @@ fn listed_of(row: &SqliteRow) -> Result<ListedInvoice, sqlx::Error> {
         )),
         _ => None,
     };
-    let line_count: i64 = row.try_get(13)?;
+    let line_count: i64 = row.try_get("line_count")?;
+    let line_count = usize::try_from(line_count)
+        .map_err(|_| columns.said("its count of lines is below zero"))?;
+    // As many labels as lines: none contains a line feed, an empty one included.
+    let labels = match columns.text("labels")? {
+        Some(labels) if line_count > 0 => labels.split('\n').map(str::to_string).collect(),
+        _ => Vec::new(),
+    };
+    let file_kind = InvoiceFileKind::of_word(&columns.required("file_kind")?)
+        .ok_or_else(|| columns.said("its file's kind is none of the product"))?;
     Ok(ListedInvoice {
         id,
+        file_name: columns.required("file_name")?,
+        file_kind,
         state: state_of(&columns)?,
         supplier,
         supplier_proposed: columns.text("supplier_proposed")?,
         supplier_written: columns.text("supplier_written")?,
         number: columns.text("number")?,
         date: day_of(&columns, "date")?,
-        line_count: usize::try_from(line_count)
-            .map_err(|_| columns.said("its count of lines is below zero"))?,
+        line_count,
         amount_excluding_vat: columns.amount("amount_excluding_vat")?,
+        amount_including_vat: columns.amount("amount_including_vat")?,
+        labels,
     })
 }
 

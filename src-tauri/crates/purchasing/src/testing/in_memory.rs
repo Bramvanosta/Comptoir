@@ -782,6 +782,8 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
             .iter()
             .map(|(invoice, _)| ListedInvoice {
                 id: invoice.id(),
+                file_name: invoice.file_name().to_string(),
+                file_kind: invoice.file_kind(),
                 state: *invoice.state(),
                 supplier: invoice.supplier_id().and_then(supplier_of),
                 supplier_proposed: invoice.supplier_proposed().map(str::to_string),
@@ -790,6 +792,12 @@ impl InvoiceListing for InMemoryWriteUnit<InMemoryPurchasing> {
                 date: invoice.date().copied(),
                 line_count: invoice.lines().len(),
                 amount_excluding_vat: invoice.amount_excluding_vat().cloned(),
+                amount_including_vat: invoice.amount_including_vat().cloned(),
+                labels: invoice
+                    .lines()
+                    .iter()
+                    .map(|line| line.label().to_string())
+                    .collect(),
             })
             .collect())
     }

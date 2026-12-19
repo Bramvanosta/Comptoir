@@ -4,7 +4,7 @@ use std::future::Future;
 use comptoir_kernel::{Amount, CalendarDay, Name, compare_texts};
 
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceState};
-use crate::domain::invoice_file::InvoiceFile;
+use crate::domain::invoice_file::{InvoiceFile, InvoiceFileKind};
 use crate::domain::supplier::SupplierId;
 
 /// The invoices as a use case writes them, a port of the stores of a write unit. An invoice not
@@ -54,11 +54,14 @@ pub trait InvoiceRepository {
     ) -> impl Future<Output = Result<Option<Invoice>, Self::Error>>;
 }
 
-/// An invoice as the list of the invoices shows it: its state, its supplier, its number, its date,
-/// its count of lines and its amount excluding VAT; never its file.
+/// An invoice as the list of the invoices shows it: the name and the kind of its file, its state,
+/// its supplier, its number, its date, its count of lines, its amounts and the labels of its lines,
+/// which a search reads (CPT-29.13); never its file's bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedInvoice {
     pub id: InvoiceId,
+    pub file_name: String,
+    pub file_kind: InvoiceFileKind,
     pub state: InvoiceState,
     /// The supplier of the station, once chosen, with its name.
     pub supplier: Option<(SupplierId, Name)>,
@@ -69,6 +72,9 @@ pub struct ListedInvoice {
     pub date: Option<CalendarDay>,
     pub line_count: usize,
     pub amount_excluding_vat: Option<Amount>,
+    pub amount_including_vat: Option<Amount>,
+    /// The labels of its lines as printed, in the order of its lines.
+    pub labels: Vec<String>,
 }
 
 impl ListedInvoice {
