@@ -10,7 +10,8 @@ import { ChevronDownIcon, ChevronsUpDownIcon, type Icon } from "../icons.tsx";
  * subtitle of a recipe, which opens its form), a tag of a header (the unit of an article, which
  * opens its conversions), or the badge of an object (the icon of a recipe or an article, which
  * opens the grid of the catalogue), or a pop-up button as a select draws it, for a menu whose
- * entries say more than a select's options (a price, a line under the label).
+ * entries say more than a select's options (a price, a line under the label), or a segment of a
+ * segmented control whose way is chosen from a menu (the month of a period).
  */
 export const TriggerLook = {
   Button: "button",
@@ -20,6 +21,7 @@ export const TriggerLook = {
   Tag: "tag",
   Badge: "badge",
   PopUp: "pop-up",
+  Segment: "segment",
 } as const;
 export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
 
@@ -119,9 +121,24 @@ export type PopUpTrigger = {
   readonly describedBy?: string;
 };
 
+/**
+ * A trigger drawn as a segment of a `Segmented`, raised when its way is the one chosen, a chevron
+ * after its label: the first way of "Période", which names the month chosen and opens the months.
+ */
+export type SegmentTrigger = {
+  readonly look: typeof TriggerLook.Segment;
+  /** The way, as the segment shows it: "Novembre". */
+  readonly label: string;
+  /** The name assistive technology hears, which says what the menu chooses: "Mois : Novembre". */
+  readonly name: string;
+  /** Whether its way is the one chosen in the control. */
+  readonly isChecked: boolean;
+};
+
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
 export type Trigger =
   | ButtonTrigger
+  | SegmentTrigger
   | PopUpTrigger
   | ChipTrigger
   | PointTrigger
@@ -142,6 +159,8 @@ export type TriggerAttributes = {
   readonly "data-badged"?: "";
   readonly "data-tone"?: PointTone;
   readonly "data-warned"?: "";
+  readonly "data-checked"?: "";
+  readonly "data-unchecked"?: "";
 };
 
 /**
@@ -179,6 +198,13 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
       "aria-label": trigger.name,
       ...(trigger.describedBy === undefined ? {} : { "aria-describedby": trigger.describedBy }),
       ...(trigger.isWarned === true ? { "data-warned": "" } : {}),
+    };
+  }
+  if (trigger.look === TriggerLook.Segment) {
+    return {
+      className: "ui-segment ui-trigger",
+      "aria-label": trigger.name,
+      ...(trigger.isChecked ? { "data-checked": "" } : { "data-unchecked": "" }),
     };
   }
   if (trigger.look === TriggerLook.Text) {
@@ -223,6 +249,14 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
   }
   if (trigger.look === TriggerLook.Tag) {
     return <>{trigger.label}</>;
+  }
+  if (trigger.look === TriggerLook.Segment) {
+    return (
+      <>
+        {trigger.label}
+        <ChevronDownIcon className="ui-segment-chevron" aria-hidden />
+      </>
+    );
   }
   if (trigger.look === TriggerLook.PopUp) {
     const { icon: PopUpIcon } = trigger;

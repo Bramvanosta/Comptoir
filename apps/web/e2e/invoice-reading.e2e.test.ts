@@ -118,3 +118,34 @@ test("CPT-29.6 AC4: a PDF and a photo dragged over Factures show the veil, dropp
   );
   await expect(rowsOf(page)).toHaveCount(12);
 });
+
+// The spending of Fournisseurs (CPT-29.9) on the same set: its ten invoices recorded from
+// September to November.
+
+test("CPT-29.9 AC1: Fournisseurs on the example data says 6 fournisseurs, 561,30 € d'achats en novembre with Novembre chosen, Achats de novembre hors taxes, d'après 6 factures lues, and Laiterie exemple first, as the core reads its invoices", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats/fournisseurs"));
+
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Fournisseurs");
+  await expect(toolbarOf(page)).toContainText("6 fournisseurs, 561,30 € d'achats en novembre");
+  const month = toolbarOf(page)
+    .getByRole("group", { name: "Période" })
+    .getByRole("button", { name: /^Mois/u });
+  await expect(month).toHaveText("Novembre");
+  await expect(month).toHaveAttribute("data-checked", "");
+  const section = mainOf(page).locator(".ui-section");
+  await expect(section.locator(".ui-section-title")).toHaveText("Achats de novembre");
+  await expect(section.locator(".ui-section-meta")).toHaveText(
+    "hors taxes, d'après 6 factures lues",
+  );
+  const rows = page.getByRole("list", { name: "Fournisseurs" }).getByRole("button");
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toContainText("Laiterie exemple");
+  await expect(rows.first()).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("region", { name: "Fournisseur choisi" })).toContainText(
+    "2 factures, 55,3 % des achats du mois.",
+  );
+  await checkAndKeepScreen(page, { screen: "suppliers", state: "spending-journey" });
+});

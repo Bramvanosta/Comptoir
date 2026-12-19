@@ -27,8 +27,21 @@
 }
 
 /* The gap between two options, a margin: Safari 13.1 has no gap in a flex container. */
-.ui-segment + .ui-segment {
+.ui-segment + .ui-segment,
+.ui-segment + .ui-segmented-radios {
   margin-left: 2px;
+}
+
+/* The radios after a way chosen from a menu, in a row of their own inside the track. */
+.ui-segmented-radios {
+  display: inline-flex;
+}
+
+/* The chevron after the label of a way chosen from a menu. */
+.ui-segment > .ui-segment-chevron {
+  width: 12px;
+  height: 12px;
+  margin: 0 0 0 var(--space-4);
 }
 
 .ui-segment > svg {

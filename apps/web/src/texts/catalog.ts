@@ -1044,6 +1044,25 @@ export const catalog = {
       inUse: "Ce fournisseur ne peut pas être supprimé tant qu'il a {{offers}}. {{removal}}\u202f:",
       // An offer of the supplier as the line of its article says it: `Beurre doux 82 %, plaque de 1 kg`.
       offer: "{{article}}, {{pack}}",
+      // The menu "…" of the inspector once the spending shows, and the sheets it opens.
+      actions: "Actions de {{name}}",
+      rename: "Renommer…",
+      changeNote: "Modifier la note…",
+      delete: "Supprimer…",
+      renaming: "Renommer {{name}}",
+      noting: "Note de {{name}}",
+      save: "Enregistrer",
+      saving: "Enregistrement en cours…",
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      // The spending of the suppliers: every other word of it is the core's.
+      spending: {
+        period: "Période",
+        // The first way of "Période", which opens the months: `Mois : Novembre`.
+        month: "Mois : {{month}}",
+        // The bar of a supplier's share, for assistive technology: `Part des achats : 55,3 %`.
+        share: "Part des achats : {{share}}",
+        loadFailed: "Les achats n'ont pas pu être chargés.",
+      },
     },
     articles: {
       summaryWithoutPrice: "{{summary}}, {{withoutPrice}} sans prix",

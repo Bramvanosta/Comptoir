@@ -28,6 +28,7 @@ import {
   type ComponentMenu,
   type ComponentOnItsPage,
   type ComponentProposals,
+  type CountedParts,
   commands,
   type DeletionToUndo,
   type DraftCreation,
@@ -44,7 +45,6 @@ import {
   type JournalActors,
   type JournalQuery,
   type KwhPriceSetting,
-  type CountedParts,
   type LastExportShown,
   type NameLinking,
   type Offer,
@@ -110,6 +110,8 @@ import {
   type ShownRequests,
   type ShownRequestToDecide,
   type ShownSale,
+  type ShownSpending,
+  type ShownSpendingOfSupplier,
   type ShownSupplierReport,
   type ShownSuppliers,
   type ShownTimeZone,
@@ -118,6 +120,7 @@ import {
   type ShownWriteToUndo,
   type Sidebar,
   type SoldProduct,
+  type SpendingPeriodGiven,
   type StationPreferences,
   type StepCostsOnItsPage,
   type StepMove,
@@ -494,6 +497,25 @@ export const desktopApi = {
     since: string | null,
   ): Promise<ShownPurchasesOfSupplier> =>
     answered(() => commands.readPurchasesOfSupplier(supplierId, since)),
+  /**
+   * The spending of a period that ends with a month (`null` for the last month that has invoices):
+   * every supplier with its share and its amount, every figure and word written by the core; `null`
+   * when the station has no invoice recorded.
+   */
+  readSpending: (
+    month: string | null,
+    period: SpendingPeriodGiven,
+  ): Promise<ShownSpending | null> => answered(() => commands.readSpending(month, period)),
+  /**
+   * The spending of one supplier over the same period, as its inspector shows it; `null` when the
+   * station has no invoice recorded.
+   */
+  readSpendingOfSupplier: (
+    supplierId: string,
+    month: string | null,
+    period: SpendingPeriodGiven,
+  ): Promise<ShownSpendingOfSupplier | null> =>
+    answered(() => commands.readSpendingOfSupplier(supplierId, month, period)),
   /**
    * The offers of an article compared with its preferred one, the offer given selected, or else
    * the cheapest that is not the preferred one (`null`): every figure, day and sentence written by

@@ -37,3 +37,31 @@ test("CPT-25.3 AC2: a segmented control of three ways walked with the arrows cho
     shown.getByRole("radiogroup").nth(1).getByRole("radio", { name: "Cartes" }),
   ).toBeFocused();
 });
+
+test("CPT-29.9 AC4: the first way of a segmented control opens its menu, raised while chosen; an entry chosen names it, and another way chosen leaves it unraised", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "segmented", state: "with-a-menu" });
+  const period = shown.getByRole("group", { name: "Période" });
+  const month = period.getByRole("button", { name: /^Mois/u });
+
+  await expect(month).toHaveText("Novembre");
+  await expect(month).toHaveAttribute("data-checked", "");
+  await month.click();
+  await page.getByRole("menuitemradio", { name: "Octobre" }).click();
+
+  await expect(month).toHaveText("Octobre");
+  await expect(month).toHaveAccessibleName("Mois : Octobre");
+  await period.getByRole("radio", { name: "3 mois" }).click();
+  await expect(period.getByRole("radio", { name: "3 mois" })).toBeChecked();
+  await expect(month).toHaveAttribute("data-unchecked", "");
+
+  // From the keyboard: the menu opens on its entry checked, none once another way is chosen.
+  await month.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemradio", { name: "Septembre" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(month).toHaveText("Septembre");
+  await expect(month).toHaveAttribute("data-checked", "");
+  await expect(period.getByRole("radio", { checked: true })).toHaveCount(0);
+});
