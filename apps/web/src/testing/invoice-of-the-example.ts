@@ -200,11 +200,18 @@ export const EX_2041_RECORDED: ShownInvoiceRead = {
   canRecord: false,
 };
 
-/** What recording EX-2041 answers: its write, the sentence of the banner, the butter to open. */
+/** The identifier the core gives the article "Mascarpone 40 %" its recording creates. */
+export const MASCARPONE_ID = "0193a000-0000-7000-8000-0000000004c1";
+
+/**
+ * What recording EX-2041 answers: its write, the sentence of the banner, the butter to open and the
+ * mascarpone it created.
+ */
 export const EX_2041_RECORDING: ShownInvoiceRecording = {
   write: "0193a000-0000-7000-8000-0000000000f1",
   said: "2 prix enregistrés depuis la facture EX-2041",
   articleId: BUTTER_ID,
+  createdArticleIds: [MASCARPONE_ID],
 };
 
 /** What the butter's price changes, as the reference case of the set says it. */

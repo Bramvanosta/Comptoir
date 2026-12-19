@@ -36,8 +36,9 @@ function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
 }
 
 /**
- * The unit price of an article: its amount, its unit and the day it holds since; or, for an
- * article with an offer and no price, why.
+ * The unit price of an article: its amount, its unit and since when it holds, as the core says it
+ * with the invoice it came from (`depuis le 28 nov., facture EX-2041`), or the day it grew old
+ * from; or, for an article with an offer and no price, why.
  */
 function priceCell(
   t: TFunction,
@@ -45,14 +46,15 @@ function priceCell(
   oldAfter: number,
 ): ReactNode {
   if (unitPrice.outcome === "priced") {
-    const since = isOld(unitPrice.daysOld, oldAfter)
-      ? "purchasing.articles.sinceOld"
-      : "purchasing.articles.since";
     return (
       <PriceCell
         price={unitPrice.amountShown}
         unit={unitPrice.referenceUnitShown}
-        since={t(since, { day: unitPrice.sinceBeside })}
+        since={
+          isOld(unitPrice.daysOld, oldAfter)
+            ? t("purchasing.articles.sinceOld", { day: unitPrice.sinceBeside })
+            : unitPrice.sinceShown
+        }
       />
     );
   }
@@ -63,40 +65,46 @@ function priceCell(
 
 /**
  * What an article is, under its name: its type, then how many variants it has, or how many offers
- * when it has more than one, `Ingrédient, 2 offres`.
+ * when it has more than one, `Ingrédient, 2 offres`; then "nouveau" for an article an invoice just
+ * recorded created, `Ingrédient, nouveau`.
  */
-export function kindOfArticle(t: TFunction, article: ShownArticle): string {
+export function kindOfArticle(t: TFunction, article: ShownArticle, isNew = false): string {
   const type = t(TYPE_SHOWN[article.type].label);
   // An article with variants says how many it has, rather than its offers.
   const counted =
     article.variantsShown ?? (article.offerCount > 1 ? article.offersShown : undefined);
-  return counted === undefined
-    ? type
-    : t("purchasing.articles.typeAndOffers", { type, offers: counted });
+  const kind =
+    counted === undefined
+      ? type
+      : t("purchasing.articles.typeAndOffers", { type, offers: counted });
+  return isNew ? t("purchasing.articles.kindAndNew", { kind }) : kind;
 }
 
 /**
  * The articles in Prune A's `Table`, those without a price first as the core orders them: each with
  * its icon, its name, its type and how many variants it has, or how many offers when it has more
- * than one, its preferred
- * offer and its unit price with the day it holds since. The row of the article in the inspector is
+ * than one, "nouveau" when an invoice just recorded created it, its preferred offer and its unit
+ * price with since when it holds, and its invoice. The row of the article in the inspector is
  * selected; a row chosen, by the pointer or the arrows, opens its article there.
  */
 export function ArticlesTable({
   articles,
   selected,
+  created,
   oldAfter,
   onSelect,
 }: {
   readonly articles: readonly ShownArticle[];
   readonly selected: string | undefined;
+  /** The articles an invoice just recorded created, said "nouveau". */
+  readonly created: ReadonlySet<string>;
   /** The number of days after which a price is old, said "ancien" under it. */
   readonly oldAfter: number;
   readonly onSelect: (id: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rows = articles.map((article) => {
-    const kind = kindOfArticle(t, article);
+    const kind = kindOfArticle(t, article, created.has(article.id));
     return {
       id: article.id,
       cells: [

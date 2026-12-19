@@ -48,6 +48,7 @@ import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { badgeOfLine, InvoiceInspector, rowToneOf } from "./invoice-inspector.tsx";
 import { stateOfARecording } from "./invoice-recorded.ts";
+import { useRecordingBanner } from "./recording-banner.ts";
 import {
   InvoiceSends,
   InvoiceSentField,
@@ -418,6 +419,7 @@ function RecordButton({
   readonly onRefused: (said: string) => void;
 }): ReactElement {
   const navigate = useNavigate();
+  const showTheBanner = useRecordingBanner();
   const said = useRefusalSaid();
   const helpId = useId();
   const [isRecording, setIsRecording] = useState(false);
@@ -435,6 +437,7 @@ function RecordButton({
         recording.articleId === null
           ? Path.Purchasing
           : generatePath(Path.Article, { id: recording.articleId });
+      showTheBanner(recording, opened);
       void navigate(opened, { state: stateOfARecording(recording) });
       return;
     }

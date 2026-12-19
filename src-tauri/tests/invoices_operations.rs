@@ -27,8 +27,9 @@ use comptoir_lib::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
     link_invoice_line_inner, list_changes_inner, list_invoices_inner, list_shown_articles_inner,
-    list_shown_purchase_prices_of_offer_inner, open_invoice_file_inner, read_invoice_inner,
-    read_invoice_line_change_inner, read_invoice_preview_inner, record_invoice_inner,
+    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
+    open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
+    read_invoice_preview_inner, read_last_price_change_of_article_inner, record_invoice_inner,
     undo_write_inner,
 };
 use comptoir_lib::contract::{
@@ -1165,6 +1166,18 @@ async fn cpt_29_17_a_line_that_changes_no_price_says_none_and_an_unknown_line_is
     );
 }
 
+/// The identifier of the article of that name in the list of Articles as JSON.
+fn articles_named(articles: &serde_json::Value, name: &str) -> String {
+    articles["articles"]
+        .as_array()
+        .expect("the articles")
+        .iter()
+        .find(|article| article["name"] == name)
+        .and_then(|article| article["id"].as_str())
+        .unwrap_or_else(|| panic!("the article {name}: {articles}"))
+        .to_string()
+}
+
 /// The price of a day among the prices of an offer as JSON, by its day written.
 fn price_of_the_day<'a>(prices: &'a serde_json::Value, day: &str) -> &'a serde_json::Value {
     prices["prices"]
@@ -1198,6 +1211,8 @@ async fn cpt_29_17_ac2_the_recording_says_its_prices_and_each_price_its_invoice(
                 .as_str()
         )
     );
+    let mascarpone = articles_named(&loaded.articles().await, "Mascarpone 40 %");
+    assert_eq!(recorded.created_article_ids, vec![mascarpone]);
     let journal = loaded.journal();
     let journal = journal.ports().await.expect("the journal");
     let query = JournalQuery {
@@ -1494,4 +1509,132 @@ async fn cpt_29_17_ac3_retablir_compares_the_invoice_as_it_is_now_with_the_after
         loaded.read(id).await.expect("read").state,
         ShownInvoiceState::Recorded
     );
+}
+
+/// The article a line of EX-2041 creates, an ingredient in grams in pots of 500 g.
+async fn create_for_the_line(loaded: &Loaded, id: Uuid, label: &str, name: &str) {
+    let line_id = line(&loaded.read(id).await.expect("read"), label).id;
+    let ports = loaded.purchasing.ports().await;
+    let article = ArticleOfAnInvoiceLine {
+        name: name.to_string(),
+        article_type: ArticleType::Ingredient,
+        unit: Unit::Gram,
+        pack_size: TypedQuantity {
+            value: "500".to_string(),
+            unit: Unit::Gram,
+        },
+    };
+    create_article_for_invoice_line_inner(&ports, id, line_id, article)
+        .await
+        .expect("the line marked to create its article");
+}
+
+/// CPT-29.8: EX-2041 recorded with its mascarpone left creates no article, which the recording
+/// says by none.
+#[tokio::test]
+async fn cpt_29_8_a_recording_that_creates_no_article_answers_none() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+    leave_invoice_line_inner(&ports, id, mascarpone)
+        .await
+        .expect("the mascarpone left");
+
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+
+    assert!(
+        recorded.created_article_ids.is_empty(),
+        "{:?}",
+        recorded.created_article_ids
+    );
+}
+
+/// CPT-29.8: EX-2041 read with a second unknown line after the mascarpone, both created, answers
+/// the two articles in the order of the lines.
+#[tokio::test]
+async fn cpt_29_8_a_recording_that_creates_two_articles_answers_them_in_the_order_of_the_lines() {
+    let loaded = Loaded::new().await;
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let place = answer
+        .lines
+        .iter()
+        .position(|line| line.label == MASCARPONE)
+        .expect("the mascarpone");
+    let mut ricotta = answer.lines[place].clone();
+    ricotta.label = "RICOTTA 500G".to_string();
+    answer.lines.insert(place + 1, ricotta);
+    let id = loaded.read_as(answer).await;
+    // Created in the other order, so that the answer follows the lines, not the creations.
+    create_for_the_line(&loaded, id, "RICOTTA 500G", "Ricotta exemple").await;
+    create_for_the_line(&loaded, id, MASCARPONE, "Mascarpone 40 %").await;
+
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+
+    let articles = loaded.articles().await;
+    assert_eq!(
+        recorded.created_article_ids,
+        vec![
+            articles_named(&articles, "Mascarpone 40 %"),
+            articles_named(&articles, "Ricotta exemple"),
+        ]
+    );
+}
+
+/// CPT-29.8: what Articles reads before and once EX-2041 is recorded with its mascarpone created,
+/// the butter's plaque priced 9,60 € by EX-2041 and 9,40 € by EX-2026, recorded by the example
+/// data. The answers the stage shows (`apps/web/src/testing/prices-recorded-of-the-example.ts`
+/// and the sources of `offer-comparison-of-the-example.ts`): the articles, the butter's offers,
+/// the prices of its plaque and their last change, written to the file
+/// `COMPTOIR_DUMP_THE_PRICES_RECORDED` names when it is set, to draw those files again.
+#[tokio::test]
+async fn cpt_29_8_articles_before_and_once_ex_2041_is_recorded() {
+    async fn read_by_articles(loaded: &Loaded) -> serde_json::Value {
+        let butter = comptoir_example_data::article_id::BEURRE;
+        let purchasing = loaded.purchasing.ports().await;
+        let offers = list_shown_offers_of_article_inner(&purchasing, butter)
+            .await
+            .expect("the offers");
+        let recipes = loaded.recipes.ports();
+        let venue = loaded.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let change = read_last_price_change_of_article_inner(&ports, butter, CountedParts::ALL)
+            .await
+            .expect("the last change");
+        serde_json::json!({
+            "articles": loaded.articles().await,
+            "offers": offers,
+            "prices": loaded.prices_of(comptoir_example_data::offer_id::BEURRE_LAITERIE).await,
+            "change": change,
+        })
+    }
+    let loaded = Loaded::new().await;
+    let before = read_by_articles(&loaded).await;
+    let id = loaded.ex_2041_with_its_mascarpone_created().await;
+    let recorded = loaded.record(id).await.expect("EX-2041 recorded");
+    let after = read_by_articles(&loaded).await;
+
+    let butter_since =
+        |read: &serde_json::Value| read["offers"]["offers"][0]["unitPrice"]["sinceShown"].clone();
+    assert_eq!(butter_since(&before), "depuis le 12 nov., facture EX-2026");
+    assert_eq!(butter_since(&after), "depuis le 28 nov., facture EX-2041");
+    let before_source = &price_of_the_day(&before["prices"], "12 nov. 2026")["source"];
+    assert_eq!(before_source["recordedBy"], "Donn\u{E9}es d'exemple");
+    let after_source = &price_of_the_day(&after["prices"], "28 nov. 2026")["source"];
+    assert_eq!(after_source["recordedBy"], "Ce poste");
+    assert_eq!(
+        recorded.created_article_ids,
+        vec![articles_named(&after["articles"], "Mascarpone 40 %")]
+    );
+
+    if let Ok(path) = std::env::var("COMPTOIR_DUMP_THE_PRICES_RECORDED") {
+        let dumped = serde_json::to_string_pretty(&serde_json::json!({
+            "before": before,
+            "recorded": recorded,
+            "after": after,
+            "invoice": id,
+        }))
+        .expect("JSON");
+        std::fs::write(path, dumped).expect("written");
+    }
 }

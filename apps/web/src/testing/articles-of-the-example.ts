@@ -68,7 +68,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "12 nov.",
         daysOld: 18,
-        sinceShown: "depuis le 12 nov.",
+        sinceShown: "depuis le 12 nov., facture EX-2026",
       },
     },
     {
@@ -120,7 +120,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture GR-55102",
       },
     },
     {
@@ -172,7 +172,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "2 oct.",
         daysOld: 59,
-        sinceShown: "depuis le 2 oct.",
+        sinceShown: "depuis le 2 oct., facture CH-331",
       },
     },
     {
@@ -198,7 +198,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "17 nov.",
         daysOld: 13,
-        sinceShown: "depuis le 17 nov.",
+        sinceShown: "depuis le 17 nov., facture PR-0898",
       },
     },
     {
@@ -224,7 +224,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "17 nov.",
         daysOld: 13,
-        sinceShown: "depuis le 17 nov.",
+        sinceShown: "depuis le 17 nov., facture PR-0898",
       },
     },
     {
@@ -250,7 +250,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture MX-7702",
       },
     },
     {
@@ -276,7 +276,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "pièce",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture EM-1201",
       },
     },
     {
@@ -302,7 +302,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "l",
         sinceBeside: "17 nov.",
         daysOld: 13,
-        sinceShown: "depuis le 17 nov.",
+        sinceShown: "depuis le 17 nov., facture EX-2033",
       },
     },
     {
@@ -328,7 +328,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "pièce",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture GR-55102",
       },
     },
     {
@@ -354,7 +354,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "20 oct.",
         daysOld: 41,
-        sinceShown: "depuis le 20 oct.",
+        sinceShown: "depuis le 20 oct., facture GR-54870",
       },
     },
     {
@@ -406,7 +406,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture GR-55102",
       },
     },
     {
@@ -432,7 +432,7 @@ export const ARTICLES_OF_THE_EXAMPLE: ShownArticles = {
         referenceUnitShown: "kg",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture GR-55102",
       },
     },
     {
@@ -509,7 +509,7 @@ export const OFFERS_OF_THE_BUTTER: ShownOffers = {
         referenceUnitShown: "kg",
         sinceBeside: "12 nov.",
         daysOld: 18,
-        sinceShown: "depuis le 12 nov.",
+        sinceShown: "depuis le 12 nov., facture EX-2026",
       },
       difference: null,
       details: {
@@ -545,7 +545,7 @@ export const OFFERS_OF_THE_BUTTER: ShownOffers = {
         referenceUnitShown: "kg",
         sinceBeside: "20 oct.",
         daysOld: 41,
-        sinceShown: "depuis le 20 oct.",
+        sinceShown: "depuis le 20 oct., facture GR-54870",
       },
       difference: {
         way: "less",
@@ -1656,7 +1656,7 @@ const OFFERS_OF_THE_CUP: ShownOffers = {
         referenceUnitShown: "pièce",
         sinceBeside: "3 nov.",
         daysOld: 27,
-        sinceShown: "depuis le 3 nov.",
+        sinceShown: "depuis le 3 nov., facture EM-1201",
       },
       difference: null,
       details: {

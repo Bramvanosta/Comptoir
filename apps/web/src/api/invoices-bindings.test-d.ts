@@ -262,6 +262,7 @@ describe("the commands of an invoice reviewed", () => {
       write: string;
       said: string;
       articleId: string | null;
+      createdArticleIds: string[];
     }>();
     expectTypeOf<Failure<RecordInvoice>>().toEqualTypeOf<ErrorDto>();
     expectTypeOf<

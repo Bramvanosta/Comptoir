@@ -61,7 +61,9 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   // entry 32).
   await expect(prices(page)).toContainText(/plaque de 1 kg à 9,40\s€ HT/u);
   await expect(prices(page)).toContainText(/depuis le 12 nov\., avant 9,10\s€ \/ kg/u);
-  await expect(priceCellOf(page, BUTTER)).toHaveText(/^9,40\s€\s\/ kg\s*depuis le 12 nov\.$/u);
+  await expect(priceCellOf(page, BUTTER)).toHaveText(
+    /^9,40\s€\s\/ kg\s*depuis le 12 nov\., facture EX-2026$/u,
+  );
   const day = prices(page).getByLabel("À partir du", { exact: true });
   await expect(day).toHaveValue("30 nov. 2026");
   // The day typed as a person writes it in French.

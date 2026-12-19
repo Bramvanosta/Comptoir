@@ -54,6 +54,9 @@ export const Screen = {
   // The list of recipes in the window of the desktop application (CPT-18.1).
   DesktopRecipes: { name: "desktop-recipes", path: Path.Home },
   ArticlesList: { name: "articles-list", path: Path.Purchasing },
+  // Articles once an invoice is recorded (CPT-29.8), reached from the screen of the invoice:
+  // `articles-<state>`, as the evidence names them.
+  Articles: { name: "articles", path: Path.Article },
   SuppliersList: { name: "suppliers-list", path: Path.Suppliers },
   // Fournisseurs once the station has an invoice recorded (CPT-29.9): `suppliers-<state>`, as the
   // evidence names them.
@@ -276,6 +279,15 @@ export async function openScreen(page: Page, shown: ShownScreen): Promise<void> 
   await page.getByRole("main").waitFor();
   await waitForFonts(page);
   await checkScreen(page);
+}
+
+/**
+ * Names the screen the test reached inside the application from the one it opened, a recording
+ * that opens Articles: its checks and its screenshots then take that name and that state.
+ */
+export function nameTheScreen(page: Page, shown: Pick<ShownScreen, "screen" | "state">): void {
+  shownOn(page);
+  shownScreens.set(page, { screen: shown.screen.name, state: shown.state });
 }
 
 /**

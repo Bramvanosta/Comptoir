@@ -18,15 +18,18 @@ import "./pending-removal.css";
 
 /**
  * The keys that act a banner, as the Mac writes them: ⇧⌘Z, which brings back what an undo of
- * Activité took (CPT-16.13). The banner of a deletion has none.
+ * Activité took (CPT-16.13); ⌘Z, which undoes an invoice just recorded (CPT-29.8). The banner of a
+ * deletion has none.
  */
-export const BannerKeys = { Redo: "⇧⌘Z" } as const;
+export const BannerKeys = { Redo: "⇧⌘Z", Undo: "⌘Z" } as const;
 export type BannerKeys = (typeof BannerKeys)[keyof typeof BannerKeys];
 
 /** Whether a key pressed is the keys of a banner. */
 const IS_PRESSED: Readonly<Record<BannerKeys, (event: KeyboardEvent) => boolean>> = {
   [BannerKeys.Redo]: (event) =>
     event.metaKey && event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyZ",
+  [BannerKeys.Undo]: (event) =>
+    event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey && event.code === "KeyZ",
 };
 
 /**
@@ -65,6 +68,11 @@ export type Removal = {
   readonly message: string;
   /** The path of the page its banner belongs to: leaving that page closes it. */
   readonly page: string;
+  /**
+   * The other paths that are its page, if any: Articles with another article selected keeps the
+   * banner of an invoice recorded (CPT-29.8).
+   */
+  readonly isOnItsPage?: (path: string) => boolean;
   /**
    * Sends the removal, which the core writes at once, and reads again what it changes; answers
    * what is said when it did not go through, so that the thing is shown again, and nothing once it
@@ -205,8 +213,13 @@ function focusOnceDrawn(focus: () => void, focusElse: () => void): void {
 /** The removal whose banner shows, keyed so that the next removal draws a banner of its own. */
 type Shown = { readonly removal: Removal; readonly key: number };
 
-/** What is said of a removal or an undo that failed, and the page of that removal. */
-type Failure = { readonly said: string; readonly page: string };
+/** What is said of a removal or an undo that failed, and the removal, whose page it is said on. */
+type Failure = { readonly said: string; readonly removal: Removal };
+
+/** Whether the path is the page of the removal. */
+function isOnThePageOf(removal: Removal, path: string): boolean {
+  return removal.page === path || removal.isOnItsPage?.(path) === true;
+}
 
 /** A set with one more identifier, or one fewer. */
 const withId = (ids: ReadonlySet<string>, id: string) => new Set([...ids, id]);
@@ -271,7 +284,7 @@ export function PendingRemovalsProvider({
       if (said === undefined) {
         setGone((ids) => withId(ids, removal.id));
       } else {
-        setFailure({ said, page: removal.page });
+        setFailure({ said, removal });
         // A removal refused has nothing to undo: its banner goes.
         if (latest.current?.removal === removal) {
           show(undefined);
@@ -307,7 +320,7 @@ export function PendingRemovalsProvider({
               : () => focusOnceDrawn(focusWhenBack, focusElse);
         }
       } else {
-        setFailure({ said, page: removal.page });
+        setFailure({ said, removal });
         if (focusElse !== undefined) {
           focusNext.current = removal.focusWhenSent ?? focusElse;
         }
@@ -341,9 +354,11 @@ export function PendingRemovalsProvider({
   // A failure said of a removal of the page opened stays: a removal the core refused before the
   // page it opens was drawn, the list after a recipe deleted, says why there.
   const leave = useEffectEvent((page: string) => {
-    setFailure((said) => (said?.page === page ? said : undefined));
+    setFailure((said) =>
+      said !== undefined && isOnThePageOf(said.removal, page) ? said : undefined,
+    );
     const before = latest.current;
-    if (before !== undefined && before.removal.page !== page) {
+    if (before !== undefined && !isOnThePageOf(before.removal, page)) {
       show(undefined);
     }
   });

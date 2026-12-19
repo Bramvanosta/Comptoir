@@ -625,7 +625,7 @@ fn cpt_29_17_ac5_the_bindings_carry_an_invoice_recorded_and_its_refusals() {
         "{ kind: \"vat_rate_missing\"; message: string; data: LinesRefused }",
         "{ kind: \"offer_given_twice\"; message: string; data: LinesRefused }",
         "{ kind: \"date_priced_by_an_invoice\"; message: string; data: LinePricedByAnInvoice }",
-        "export type ShownInvoiceRecording = {\n\twrite: string,\n\tsaid: string,\n\tarticleId: string | null,\n};",
+        "export type ShownInvoiceRecording = {\n\twrite: string,\n\tsaid: string,\n\tarticleId: string | null,\n\tcreatedArticleIds: string[],\n};",
         "export type LinesRefused = {\n\tlineIds: string[],\n};",
         "export type LinePricedByAnInvoice = {\n\tlineId: string,\n\tinvoiceId: string,\n};",
         "export type InvoiceRecordedAlready = {\n\tinvoiceId: string,\n\tday: string,\n};",

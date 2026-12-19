@@ -243,3 +243,59 @@ test("CPT-29.7 AC4: EX-2041 at 130,00 € says the lines 3,90 € under it; its 
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
   await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Articles");
 });
+
+// The prices recorded on the articles (CPT-29.8): Articles after EX-2041 recorded, its banner and
+// its undo, on the core of the journeys.
+
+const articlesOf = (page: Page) =>
+  mainOf(page).getByRole("table", { name: "Articles" }).locator("tbody tr");
+const articleRow = (page: Page, name: string) => articlesOf(page).filter({ hasText: name });
+const bannerOf = (page: Page) => page.locator(".pending-removal .ui-banner");
+
+test("CPT-29.8 AC1 and AC3: EX-2041 recorded with its mascarpone created opens Articles on the butter at 9,60 € from 28 November with its invoice, the mascarpone new, the banner saying 2 prix enregistrés; Annuler brings the butter back to 9,40 €, the mascarpone gone, EX-2041 to review with its mascarpone still to create", async ({
+  page,
+  exampleStation,
+}) => {
+  await openEx2041(page, exampleStation.address("/achats/factures"));
+  await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
+  const inspector = inspectorOf(page);
+  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("radio", { name: "Ingrédient" }).click();
+  await inspector.getByRole("radio", { name: "Grammes" }).click();
+  await inspector.getByRole("textbox", { name: "Format" }).fill("500");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(lineOf(page, "Mascarpone 40 %")).toContainText("créé");
+
+  await recordButton(page, "Enregistrer 2 prix").click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
+  await expect(bannerOf(page)).toContainText("2 prix enregistrés depuis la facture EX-2041");
+  const butter = articleRow(page, "Beurre doux 82 %");
+  await expect(butter).toHaveAttribute("aria-current", "true");
+  await expect(butter).toContainText("9,60 €");
+  await expect(butter).toContainText("/ kg");
+  await expect(butter).toContainText("depuis le 28 nov., facture EX-2041");
+  const mascarpone = articleRow(page, "Mascarpone 40 %");
+  await expect(mascarpone).toContainText("Ingrédient, nouveau");
+  await expect(mascarpone).toContainText("Laiterie exemple");
+  await expect(mascarpone).toContainText("pot de 500 g");
+  await expect(mascarpone).toContainText("6,80 €");
+  await checkAndKeepScreen(page, { screen: "articles", state: "journey-prices-recorded" });
+
+  await bannerOf(page).getByRole("button", { name: "Annuler" }).click();
+
+  await expect(butter).toContainText("9,40 €");
+  await expect(butter).toContainText("depuis le 12 nov.");
+  await expect(mascarpone).toHaveCount(0);
+  const prices = page.getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.locator(".ui-figure > b")).toContainText("9,40");
+  await expect(page.getByRole("region", { name: "D'où vient ce prix" })).toContainText(
+    "Facture EX-2026",
+  );
+  await checkAndKeepScreen(page, { screen: "articles", state: "journey-recording-undone" });
+  await subEntry(page, "Factures").click();
+  const ex2041 = rowsOf(page).filter({ hasText: "EX-2041" });
+  await expect(ex2041).toContainText("À relire");
+  await ex2041.click();
+  await expect(lineOf(page, "Mascarpone 40 %")).toContainText("créé");
+});
