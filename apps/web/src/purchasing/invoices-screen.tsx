@@ -219,8 +219,13 @@ function useInvoiceFilesRead(onRead: () => void) {
       const answer = await answerOrError(desktopApi.readInvoiceFiles(files));
       const { error } = answer;
       if (error !== undefined) {
-        const name = error.kind === "file_unreadable" ? error.data.name : undefined;
-        setRefused({ name, message: error.message });
+        // A file refused is said in the core's French sentence; any other failure, the database's
+        // among them, is no refusal a person can act on.
+        setRefused(
+          error.kind === "file_unreadable"
+            ? { name: error.data.name, message: error.message }
+            : { name: undefined, message: t("purchasing.invoices.notRead") },
+        );
         return;
       }
       onRead();
@@ -281,8 +286,10 @@ function filesCarried(event: Event): number {
  * The files dragged over the window, counted while they hover, and dropped: the window takes the
  * drag of a file, so that the drop is the screen's and not the opening of the file. A drag is
  * followed by the elements it enters and leaves, as WebKit tells no leaving of the window itself.
+ * Only while `isShown`, the list and its veil on the screen: a file dropped before, while the list
+ * loads or could not, is not taken, so that nothing leaves the Mac without the veil saying so.
  */
-function useFilesDragged(onDrop: (files: readonly File[]) => void): number {
+function useFilesDragged(isShown: boolean, onDrop: (files: readonly File[]) => void): number {
   const [hovering, setHovering] = useState(0);
   const entered = useRef(0);
   const dropped = useEffectEvent((event: Event) => {
@@ -292,6 +299,9 @@ function useFilesDragged(onDrop: (files: readonly File[]) => void): number {
     }
   });
   useEffect(() => {
+    if (!isShown) {
+      return;
+    }
     const enter = (event: Event) => {
       const carried = filesCarried(event);
       if (carried > 0) {
@@ -331,8 +341,10 @@ function useFilesDragged(onDrop: (files: readonly File[]) => void): number {
       document.removeEventListener("dragover", over);
       document.removeEventListener("dragleave", leave);
       document.removeEventListener("drop", drop);
+      entered.current = 0;
+      setHovering(0);
     };
-  }, []);
+  }, [isShown]);
   return hovering;
 }
 
@@ -367,8 +379,8 @@ const countedOf = (invoices: ShownInvoices | undefined): string =>
  * every word the core's (`list_invoices`); a row opens its invoice (its screen is CPT-29.7's).
  * "Lire une facture…" opens the open panel of the system at once and reads the files chosen, files
  * dropped on the window are read by their bytes, under the veil of `M5-deposer` while they hover.
- * The list is read again once the database changed, the window taken the focus again, and every
- * second while an invoice is read. The frame puts it in a `Content`.
+ * The list is read again once the database changed, the window taken the focus again, and a second
+ * after each answer while an invoice is read. The frame puts it in a `Content`.
  */
 export function InvoicesScreen(): ReactElement {
   const { t } = useTranslation();
@@ -385,17 +397,20 @@ export function InvoicesScreen(): ReactElement {
     counted: countedOf(invoices),
   });
   const files = useInvoiceFilesRead(asked.readAgain);
-  const hovering = useFilesDragged((dropped) => void files.drop(dropped));
+  const hovering = useFilesDragged(invoices !== undefined, (dropped) => void files.drop(dropped));
 
+  // A second after the last answer, while an invoice is read and nothing is asked: a read under
+  // way, or the rest of the typing, is never asked over, and an answer slower than a second is
+  // waited for.
   const isReading = invoices?.invoices.some(({ state }) => state === "to_read") ?? false;
   const readAgain = useEffectEvent(() => asked.readAgain());
   useEffect(() => {
-    if (!isReading) {
+    if (!isReading || asked.isAsking) {
       return;
     }
-    const timer = window.setInterval(readAgain, READ_AGAIN_WHILE_READING_MS);
-    return () => window.clearInterval(timer);
-  }, [isReading]);
+    const timer = window.setTimeout(readAgain, READ_AGAIN_WHILE_READING_MS);
+    return () => window.clearTimeout(timer);
+  }, [isReading, asked.isAsking]);
 
   const title = t("purchasing.invoices.title");
   const failure = asked.hasFailed ? (

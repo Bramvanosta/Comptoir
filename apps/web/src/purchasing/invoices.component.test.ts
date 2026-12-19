@@ -1,5 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
-import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  callsHandedBackTo,
+  failCommand,
+  failToReachCommand,
+} from "../testing/command-answers.ts";
 import {
   answerTheInvoices,
   answerTheList,
@@ -70,29 +76,35 @@ const DROPPED = [
 /** A text dropped, neither a PDF nor an image. */
 const TEXT = [{ name: "notes-exemple.txt", text: "un texte exemple", type: "text/plain" }] as const;
 
+/** The sentence of the core for a file that is neither a PDF nor an image. */
+const REFUSED_TEXT =
+  "Ce fichier ne peut pas être lu comme une facture\u202f: ce n'est ni un PDF ni une photo en JPEG, PNG, HEIC ou WebP.";
+
 /** The bytes of a file in base 64, as the window sends a file dropped. */
 const base64Of = (text: string) => Buffer.from(text).toString("base64");
 
 /**
  * Drags the files over the window, as a drag from the Finder enters and hovers it, then drops them
- * when asked: the events carry a transfer the page builds.
+ * when asked: the events carry a transfer the page builds. Answers whether the window took each
+ * event, its default prevented.
  */
 async function dragFiles(
   page: Page,
   files: readonly { readonly name: string; readonly text: string; readonly type: string }[],
   kinds: readonly ("dragenter" | "dragover" | "drop")[],
-): Promise<void> {
-  await page.evaluate(
+): Promise<boolean[]> {
+  return await page.evaluate(
     ({ files, kinds }) => {
       const transfer = new DataTransfer();
       for (const { name, text, type } of files) {
         transfer.items.add(new File([text], name, { type }));
       }
-      for (const kind of kinds) {
-        document.body.dispatchEvent(
-          new DragEvent(kind, { dataTransfer: transfer, bubbles: true, cancelable: true }),
-        );
-      }
+      return kinds.map(
+        (kind) =>
+          !document.body.dispatchEvent(
+            new DragEvent(kind, { dataTransfer: transfer, bubbles: true, cancelable: true }),
+          ),
+      );
     },
     { files, kinds },
   );
@@ -312,8 +324,7 @@ test("CPT-29.6 AC4: one file dragged says la facture, and a file neither a PDF n
     ],
     refusal: {
       kind: "file_unreadable",
-      message:
-        "The file cannot be read as an invoice: it is neither a PDF nor a photo in JPEG, PNG, HEIC or WebP.",
+      message: REFUSED_TEXT,
       data: { name: "notes-exemple.txt" },
     },
   });
@@ -321,12 +332,95 @@ test("CPT-29.6 AC4: one file dragged says la facture, and a file neither a PDF n
 
   const refusal = mainOf(page).locator(".ui-callout");
   await expect(refusal).toContainText("notes-exemple.txt");
-  await expect(refusal).toContainText(
-    "The file cannot be read as an invoice: it is neither a PDF nor a photo in JPEG, PNG, HEIC or WebP.",
-  );
+  await expect(refusal).toContainText(REFUSED_TEXT);
   await expect(rowsOf(page)).toHaveCount(10);
   expect(await callsHandedBackTo(page, "read_invoice_files")).toBe(1);
   await checkScreen(page);
+});
+
+test("CPT-29.6 AC4: a file dropped while the list loads, or once it could not, is not taken and nothing is read; once the list shows, a drop is taken", async ({
+  page,
+}) => {
+  answerTheInvoices(page);
+  const held = answerCommandOnceReleased(page, {
+    command: "listInvoices",
+    arguments: [{ supplierId: null, search: "" }],
+    answer: INVOICES_OF_THE_EXAMPLE,
+  });
+  await openScreen(page, { screen: Screen.Invoices, state: "loading", showsNothingYet: true });
+  await mainOf(page).getByRole("heading", { level: 1 }).waitFor();
+
+  expect(await dragFiles(page, DROPPED, ["dragenter", "dragover", "drop"])).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  await expect(veilOf(page)).toHaveCount(0);
+
+  held.release();
+  await expect(rowsOf(page)).toHaveCount(10);
+  expect(await dragFiles(page, DROPPED, ["dragenter", "dragover"])).toEqual([false, true]);
+  await expect(veilOf(page)).toBeVisible();
+  // Nothing was given to read: a call of `read_invoice_files` would fail the test unanswered.
+  expect(await callsHandedBackTo(page, "read_invoice_files")).toBe(0);
+  await checkScreen(page);
+});
+
+test("CPT-29.6 AC4: a file dropped on the failure of the list is not taken", async ({ page }) => {
+  answerTheInvoices(page);
+  failToReachCommand(page, {
+    command: "listInvoices",
+    arguments: [{ supplierId: null, search: "" }],
+  });
+  await openScreen(page, { screen: Screen.Invoices, state: "failed" });
+  await expect(mainOf(page).getByRole("alert")).toHaveText(
+    "Les factures n'ont pas pu être chargées.",
+  );
+
+  expect(await dragFiles(page, DROPPED, ["dragenter", "dragover", "drop"])).toEqual([
+    false,
+    false,
+    false,
+  ]);
+  await expect(veilOf(page)).toHaveCount(0);
+  expect(await callsHandedBackTo(page, "read_invoice_files")).toBe(0);
+});
+
+test("CPT-29.6 AC3: a failure of the core that is no refusal of a file says Les fichiers n'ont pas pu être lus.", async ({
+  page,
+}) => {
+  await openTheInvoices(page, "not-read");
+  failCommand(page, {
+    command: "readInvoiceFiles",
+    arguments: [
+      DROPPED.map(({ name, text }) => ({ kind: "bytes" as const, base64: base64Of(text), name })),
+    ],
+    refusal: { kind: "database", message: "database is locked" },
+  });
+  await dragFiles(page, DROPPED, ["dragenter", "dragover", "drop"]);
+
+  const refusal = mainOf(page).locator(".ui-callout");
+  await expect(refusal).toHaveText("Les fichiers n'ont pas pu être lus.");
+  await expect(rowsOf(page)).toHaveCount(10);
+});
+
+test("CPT-29.6 AC3: while an invoice is read, the list is read again a second after its last answer, by the timer alone, and no longer once none is", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openTheInvoices(page, "read-by-the-timer", TWO_GIVEN);
+  const rows = rowsOf(page);
+  await expect(rows.nth(0)).toContainText("Pas encore lue");
+
+  answerTheList(page, TWO_READ);
+  await page.clock.runFor(500);
+  await expect(rows.nth(0)).toContainText("Pas encore lue");
+  await page.clock.runFor(600);
+  await expect(rows.nth(0).locator(".ui-rate")).toHaveText("À relire, 1 ligne à relier");
+
+  const read = await callsHandedBackTo(page, "list_invoices");
+  await page.clock.runFor(5000);
+  expect(await callsHandedBackTo(page, "list_invoices")).toBe(read);
 });
 
 test("CPT-29.6 AC5: at a venue not subject to VAT the column reads Montant, its amounts including VAT, and the screen is accessible", async ({
