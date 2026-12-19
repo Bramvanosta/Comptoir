@@ -96,7 +96,7 @@ const MONTHS: [&str; 12] = [
     "décembre",
 ];
 
-fn month_of(day: &CalendarDay) -> &'static str {
+pub(crate) fn month_of(day: &CalendarDay) -> &'static str {
     MONTHS[usize::try_from(day.month() - 1).expect("a month fits a usize")]
 }
 

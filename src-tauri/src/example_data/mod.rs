@@ -954,6 +954,35 @@ impl Loader {
     }
 }
 
+/// The invoice to read of the set, EX-2041, as its reading answers it: each text as the set
+/// writes it, which no loader records; a person or a journey drops its file (CPT-29.13).
+pub fn the_invoice_to_read_as_read(set: &ExampleData) -> InvoiceAsRead {
+    let answer = &set.invoice_to_read.as_read;
+    InvoiceAsRead {
+        is_an_invoice: answer.is_an_invoice,
+        supplier_written: Some(answer.supplier_written.to_string()),
+        supplier_proposed: answer.supplier_proposed.map(str::to_string),
+        number: Some(answer.number.to_string()),
+        date: Some(answer.date.to_string()),
+        amount_excluding_vat: Some(answer.amount_excluding_vat.to_string()),
+        vat: Some(answer.vat.to_string()),
+        amount_including_vat: Some(answer.amount_including_vat.to_string()),
+        lines: answer
+            .lines
+            .iter()
+            .map(|line| InvoiceLineAsRead {
+                label: line.label.to_string(),
+                quantity: Some(line.quantity.to_string()),
+                pack_name: line.pack_name.map(str::to_string),
+                unit_price: Some(line.unit_price.to_string()),
+                amount: Some(line.amount.to_string()),
+                vat_rate: Some(line.vat_rate.to_string()),
+                article_proposed: line.article_proposed.map(str::to_string),
+            })
+            .collect(),
+    }
+}
+
 /// The invoice as a reading answers what its file prints: the supplier as written and proposed by
 /// its name in the set, the number, the day and each total and figure of its lines as printed,
 /// without their unit; no article proposed, each line being linked by a person.

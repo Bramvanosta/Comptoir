@@ -40,6 +40,10 @@ use crate::commands::{
     remove_step_on_its_page_inner, save_assistant_key_inner, set_old_price_after_inner,
     start_photo_reading_inner,
 };
+use crate::commands::{
+    InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner, read_invoice_files_inner,
+    retry_invoice_reading_inner,
+};
 use crate::commands::{UndoReadPorts, read_write_to_undo_inner, undo_write_inner};
 use crate::commands::{
     accept_request_inner, list_requests_inner, read_request_inner, refuse_request_inner,
@@ -94,7 +98,17 @@ use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::recipes::IngredientsOfPurchasing;
 use crate::updates::AutomaticCheckFile;
+use crate::venue::VatOfTheVenue;
 use comptoir_journal::Source;
+
+/// The open panel of the journeys, which no person answers: as if it were cancelled.
+struct NoOpenPanel;
+
+impl InvoiceFilesPanel for NoOpenPanel {
+    async fn chosen_files(&self) -> Option<Vec<std::path::PathBuf>> {
+        None
+    }
+}
 
 /// Why a call answered no value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -738,6 +752,17 @@ routes! { shell;
         let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
         answer(preview_article_merge_inner(&purchasing, &costs, asked, counted_parts).await)
+    };
+    // The open panel is a person's: a journey gives its files by their bytes.
+    "choose_invoice_files" () => answer(choose_invoice_files_inner(&NoOpenPanel).await);
+    "read_invoice_files" (files) => answer(read_invoice_files_inner(&shell.invoices, files).await);
+    "retry_invoice_reading" (invoice_id) => {
+        answer(retry_invoice_reading_inner(&shell.invoices, invoice_id).await)
+    };
+    "list_invoices" (filter) => {
+        let ports = shell.purchasing.ports().await;
+        let venue = VatOfTheVenue(ports.unit);
+        answer(list_invoices_inner(ports.unit, &venue, ports.station_time, filter).await)
     };
     "merge_articles" (kept_article_id, merged_article_id, preferred_offer_id) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
