@@ -237,15 +237,13 @@ async fn the_time_an_invoice_came_is_read_from_its_uuidv7_else_from_its_recordin
     .execute(before.pool())
     .await
     .expect("the invoices at 0035");
+    // The time before the migration, read from SQLite's clock, which the migration reads too.
+    let (seconds,): (i64,) = sqlx::query_as("SELECT CAST(strftime('%s', 'now') AS INTEGER) - 1")
+        .fetch_one(before.pool())
+        .await
+        .expect("the time at 0035");
+    let started = chrono::DateTime::from_timestamp(seconds, 0).expect("a time");
     before.close().await;
-    let since_1970 = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("a time after 1970");
-    let started = chrono::DateTime::from_timestamp(
-        i64::try_from(since_1970.as_secs()).expect("a time in range") - 1,
-        0,
-    )
-    .expect("a time");
 
     let after = Database::open(folder.path())
         .await
