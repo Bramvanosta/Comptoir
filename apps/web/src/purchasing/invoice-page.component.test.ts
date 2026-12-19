@@ -28,6 +28,11 @@ import {
   INVOICES_OF_THE_EXAMPLE,
   SUPPLIERS_OF_THE_EXAMPLE,
 } from "../testing/invoices-of-the-example.ts";
+import {
+  answerTheComparison,
+  CARTON,
+  CARTON_SELECTED,
+} from "../testing/offer-comparison-of-the-example.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: EX-2041 read on the set's today, 30 November 2026,
@@ -232,7 +237,10 @@ test("CPT-29.7 AC3: the butter selected shows its new price from 28 nov. 2026, i
   await expect(cheaper).toContainText("8,90 € / kg, carton de 10 kg");
   await keepScreen(page);
 
-  // Voir opens the comparison of the offers of the butter, Grossiste exemple's selected.
+  // Voir opens the comparison of the offers of the butter, Grossiste exemple's selected. The
+  // comparison asks the core as it opens: it is answered, and the test waits for it, so that the
+  // call never lands after the test gave no answer.
+  answerTheComparison(page, [{ offerId: CARTON, answer: CARTON_SELECTED }]);
   await cheaper.getByRole("button", { name: "Voir l'offre de Grossiste exemple" }).click();
   await expect(page).toHaveURL(
     new RegExp(
@@ -240,6 +248,7 @@ test("CPT-29.7 AC3: the butter selected shows its new price from 28 nov. 2026, i
       "u",
     ),
   );
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Beurre doux 82 %");
 });
 
 test("CPT-29.7 AC4: Montant HT at 130,00 € leaves the lines 3,90 € under it in the bad tone; a line to link keeps the button unavailable, its help saying why; the butter corrected to 9,50 says 9,50 €; every line decided, the button records and opens Articles", async ({
