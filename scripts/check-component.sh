@@ -25,6 +25,10 @@
 #                      letters, digits, `-` and `_`); without it, the time and the process of the
 #                      run. A CI job gives the id of its run, so that its last step removes the
 #                      container of a check the runner killed.
+#   COMPTOIR_COMPONENT_PART  what a run that compares runs: `components`, the tests of the
+#                      components alone; `screens`, those of the screens alone, all of them or,
+#                      with COMPTOIR_COMPONENT_SHARD (`1/2`, Playwright's `--shard`), one shard;
+#                      without it, both, whole. CI splits the check into parallel jobs this way.
 # The image is pulled by the first run on a machine, without its progress (`--quiet`).
 # The image, by its digest. To change it: take the tag of the version of `@playwright/test` in
 # packages/ui/package.json, since the image holds the browsers of that version alone, read its
@@ -52,6 +56,19 @@ SCREENSHOTS=apps/web/component-screenshots
 TIMINGS=node_modules/.comptoir/component-timings.txt
 
 mode=${1:-compare}
+part=${COMPTOIR_COMPONENT_PART:-}
+shard=${COMPTOIR_COMPONENT_SHARD:-}
+case $part in
+  '' | components | screens) ;;
+  *)
+    echo "COMPTOIR_COMPONENT_PART is components, screens or nothing, not $part." >&2
+    exit 1
+    ;;
+esac
+if [ -n "$shard" ] && [ "$part" != screens ]; then
+  echo 'COMPTOIR_COMPONENT_SHARD splits the tests of the screens alone: COMPTOIR_COMPONENT_PART=screens.' >&2
+  exit 1
+fi
 
 if ! docker info > /dev/null 2>&1; then
   echo 'Docker is not installed or not running: the component tests run in a container. `pnpm component:native` runs them on this machine without comparing the screenshots.' >&2
@@ -107,7 +124,8 @@ in_container() {
   remove
   sources | docker run --quiet --interactive --name "$container" --label "comptoir.component.run=$id" \
     --platform "$PLATFORM" --init --network "$network" --user "$user" --shm-size 1g \
-    --env HOME=/tmp --env CI --mount "type=volume,source=$volume,target=/cache" "$IMAGE" \
+    --env HOME=/tmp --env CI --env "COMPTOIR_COMPONENT_PART=$part" \
+    --env "COMPTOIR_COMPONENT_SHARD=$shard" --mount "type=volume,source=$volume,target=/cache" "$IMAGE" \
     sh -c 'mkdir -p "$0" && cd "$0" && tar -xf - --warning=no-unknown-keyword && exec sh scripts/component-in-container.sh "$@"' \
     "$WORK" "$@" &
   # Waited for, not run in the foreground: a signal then ends this script at once, which removes

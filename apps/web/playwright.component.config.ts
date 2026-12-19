@@ -1,4 +1,3 @@
-import process from "node:process";
 import { defineConfig } from "@playwright/test";
 
 // What a run leaves beside the full output of the other checks, which scripts/check-component.sh
@@ -22,10 +21,6 @@ export default defineConfig({
   ],
   // Each test opens its own page and shares nothing.
   fullyParallel: true,
-  // In CI, a worker per processor of the container: the tests are what the job waits on, and
-  // Playwright's default, half the processors, left two of a runner's four idle. A developer's
-  // machine keeps the default, its container running under emulation beside other work.
-  ...(process.env.CI ? { workers: "100%" } : {}),
   // A test marked `only` would hide the others: it fails the run instead.
   forbidOnly: true,
   projects: [

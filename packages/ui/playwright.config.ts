@@ -1,4 +1,3 @@
-import process from "node:process";
 import { defineConfig } from "@playwright/test";
 import { REFERENCES_FOLDER, ReferencesUse, referencesUse } from "./component-references.ts";
 
@@ -32,10 +31,6 @@ export default defineConfig({
   // Each test opens its own page and shares nothing: the tests of one file run at the same time
   // too, which is what keeps a run under emulation short.
   fullyParallel: true,
-  // In CI, a worker per processor of the container: the tests are what the job waits on, and
-  // Playwright's default, half the processors, left two of a runner's four idle. A developer's
-  // machine keeps the default, its container running under emulation beside other work.
-  ...(process.env.CI ? { workers: "100%" } : {}),
   // A test marked `only` would hide the others: it fails the run instead.
   forbidOnly: true,
   // One file per view, named by the test alone: one platform renders every reference, so the
