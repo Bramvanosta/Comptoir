@@ -72,7 +72,10 @@ export const commands = {
 	deleteVariant: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("delete_variant", { id }, options)),
 	/**  Opens the page of the product of an offer in the default browser of the Mac. */
 	openProductPage: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_product_page", { id }, options)),
-	/**  The purchase prices of an offer as the panel of the prices shows them, from the earliest. */
+	/**
+	 *  The purchase prices of an offer as the panel of the prices shows them, from the earliest,
+	 *  each with its source read from the journal.
+	 */
 	listPurchasePricesOfOffer: (offerId: string, options?: InvokeOptions) => typedError<ShownPurchasePrices, ErrorDto>(__TAURI_INVOKE("list_purchase_prices_of_offer", { offerId }, options)),
 	/**  Adds a dated purchase price to an offer. */
 	addPurchasePrice: (offerId: string, addition: PurchasePriceAddition, options?: InvokeOptions) => typedError<PurchasePrice, ErrorDto>(__TAURI_INVOKE("add_purchase_price", { offerId, addition }, options)),

@@ -20,23 +20,6 @@ fn ac2_the_committed_bindings_are_what_the_commands_generate() {
     comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
     let generated = std::fs::read_to_string(&generated).expect("the generated bindings");
     let committed = std::fs::read_to_string(committed()).unwrap_or_default();
-    for (n, (a, b)) in generated.lines().zip(committed.lines()).enumerate() {
-        if a != b {
-            let start = n.saturating_sub(3);
-            let around = |text: &str| {
-                text.lines()
-                    .skip(start)
-                    .take(12)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            };
-            panic!(
-                "DEBUG line {n}\nGENERATED:\n{}\nCOMMITTED:\n{}",
-                around(&generated),
-                around(&committed)
-            );
-        }
-    }
     assert!(
         generated == committed,
         "apps/web/src/api/bindings.ts is not what the commands generate: regenerate it with \

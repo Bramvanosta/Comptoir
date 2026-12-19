@@ -84,9 +84,10 @@ pub enum ErrorDto {
     /// which would be left without one: the field it is about, `isPreferred`.
     PreferredOfferWithOthers { message: String, data: RefusedField },
     /// The pack of an offer does not convert to the unit of the article it would be on: the
-    /// offer and the conversion that article lacks. Boxed, so that the typed error stays small.
+    /// offer and the conversion that article lacks.
     PackDoesNotConvert {
         message: String,
+        // Boxed, so that the typed error stays under the size Clippy allows a `Result`'s error.
         data: Box<PackNotConverting>,
     },
     /// Recipes are costed at the offer, one of their components pinned on it: it is not moved, and
