@@ -19,7 +19,11 @@ import { aShownArticle } from "./shown-article-builder.ts";
 export const NO_USE: ArticleUses = { uses: [], recipesShown: "0 recette" };
 
 /** The counts of Achats in the sidebar when a test gives none: nothing, which it does not show. */
-const NOTHING_PURCHASED: PurchasingInTheSidebar = { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" };
+const NOTHING_PURCHASED: PurchasingInTheSidebar = {
+  articlesShown: "0",
+  suppliersShown: "0",
+  invoicesShown: "0",
+};
 
 /**
  * Answers `readSidebar` from now on with these counts under Achats, and none under Recettes, as
@@ -204,6 +208,10 @@ export function answerTheArticle(
       daysOldOfEveryPrice: row.unitPrice.outcome === "priced" ? [row.unitPrice.daysOld] : [],
     },
   });
-  answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0", invoicesShown: "0" });
+  answerTheSidebarOfPurchasing(page, {
+    articlesShown: "1",
+    suppliersShown: "0",
+    invoicesShown: "0",
+  });
   return answerTheInspector(page, held);
 }
