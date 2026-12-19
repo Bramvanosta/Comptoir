@@ -2004,8 +2004,8 @@ a cancelled one. Since 2026-12-19 (decisions.md, "The checks in parallel jobs") 
 mounts the cargo registry and its target folder from folders of the runner, which the job keeps
 in the cache of GitHub Actions (`actions/cache`) under the image and the lockfile, without the
 crates of the workspace, which every checkout builds again: 563 MB. Its tests run under
-cargo-nextest, installed in the container, and the job takes about 6 minutes, 9 without the
-cache.
+cargo-nextest, installed in the container, and the job takes 6 to 9 minutes, 9 without the cache
+and under `cargo test`.
 
 Since CPT-18.9 nothing builds or publishes a Docker image, with the jobs `check`, `component`
 and `desktop` left in CI. The Node server stayed, run from its sources, for the journeys and the

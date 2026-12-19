@@ -31,8 +31,9 @@ jobs:
   # Measured on these runners (2026-12-19): as one job, `check` took 17 minutes, the tests of the
   # Rust workspace 4 min of it, `cargo test` running its 293 test binaries one after another. As
   # parts, with their caches: `check-web` 1 min, `check-tests` 4 min 30 s to 5 min and
-  # `check-rust` 5 min, the job `check` passing 5 min 30 s after the push. A part's limit is about
-  # twice its time without a cache.
+  # `check-rust` 5 to 7 min, the job `check` passing 5 min 30 s to 7 min after the push (the same
+  # commit, the same caches: the runners vary). A part's limit is about twice its time without a
+  # cache.
   check-web:
     name: check (web)
     runs-on: ubuntu-24.04
@@ -390,7 +391,8 @@ jobs:
   desktop:
     runs-on: ubuntu-24.04
     # Measured on these runners (2026-12-19): 9 minutes without a cache and under `cargo test`,
-    # 12 min 30 s with debug information. With its cache and under cargo-nextest, about 6 minutes:
+    # 12 min 30 s with debug information. With its cache and under cargo-nextest, 6 to 9 minutes
+    # (the same commit, the same cache: the runners vary), of which, in a run of 8 minutes:
     # the restore 10 s, the container, its packages, Node and pnpm 40 s, clippy 55 s, the build of
     # the tests 2 min 30 s, their run 1 min 50 s (3466 tests in their own processes on the four
     # processors, the slowest 3 s), the doctests 5 s. A shard of the tests would build them again:
