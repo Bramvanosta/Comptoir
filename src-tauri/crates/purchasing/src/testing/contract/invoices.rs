@@ -315,15 +315,15 @@ pub async fn keeps_an_invoice_outside_the_change_journal<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
     let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let reading = ReadingByAi {
+        id: example_id(0x501),
+        cost: 0,
+    };
+    harness.keep_reading_by_ai(&reading).await;
 
     add(&harness, &invoice, &file).await;
     outside_the_journal(&harness, async |stores: &mut H::Stores| {
-        stores
-            .replace_invoice(&invoice.with_reading(ReadingByAi {
-                id: example_id(0x501),
-                cost: 0,
-            }))
-            .await
+        stores.replace_invoice(&invoice.with_reading(reading)).await
     })
     .await;
 

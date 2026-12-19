@@ -57,6 +57,8 @@ comptoir-sqlite = { path = ".", features = ["test-support"] }
 comptoir-assistant = { workspace = true, features = ["test-support"] }
 # The contract suites of Purchasing, and their builders.
 comptoir-purchasing = { workspace = true, features = ["test-support"] }
+# The invoices of the example data, their files among them.
+comptoir-example-data = { path = "../example-data" }
 # The contract suites of Recipes, and their builders.
 comptoir-recipes = { workspace = true, features = ["test-support"] }
 # The contract suites of the venue, the fixed charges, the settings of the work, the appliances and

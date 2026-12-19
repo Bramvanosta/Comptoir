@@ -124,6 +124,18 @@ async fn find_by_id<'c>(
     row.map(article_of).transpose()
 }
 
+/// The article whose name is this one, whatever the case of its letters.
+pub(super) async fn find_by_name<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+    name: &Name,
+) -> Result<Option<Article>, sqlx::Error> {
+    let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE folded_name = ?"))
+        .bind(name.folded())
+        .fetch_optional(executor)
+        .await?;
+    row.map(article_of).transpose()
+}
+
 impl ArticleReading for SqliteWriteUnit {
     type Error = sqlx::Error;
 
@@ -132,11 +144,7 @@ impl ArticleReading for SqliteWriteUnit {
     }
 
     async fn find_article_by_name(&self, name: &Name) -> Result<Option<Article>, sqlx::Error> {
-        let row: Option<ArticleRow> = sqlx::query_as(select_articles!("WHERE folded_name = ?"))
-            .bind(name.folded())
-            .fetch_optional(self.pool())
-            .await?;
-        row.map(article_of).transpose()
+        find_by_name(self.pool(), name).await
     }
 
     async fn list_articles(&self) -> Result<Vec<Article>, sqlx::Error> {

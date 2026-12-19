@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use chrono::DateTime;
+use comptoir_assistant::{AiReading, ReadingLedger};
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
 use comptoir_profitability::testing::contract::{
@@ -11,12 +13,13 @@ use comptoir_profitability::testing::contract::{
     WorkSettingsHarness,
 };
 use comptoir_profitability::{ArticleTypeToSell, ProductToSell};
+use comptoir_purchasing::testing::contract::invoices::InvoicesHarness;
 use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
 use comptoir_purchasing::{
-    ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository, VariantId,
+    ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository, ReadingByAi, VariantId,
 };
 use comptoir_sqlite::test_database::TestDatabase;
-use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
+use comptoir_sqlite::{SqliteReadingLedger, SqliteStores, SqliteWriteUnit};
 
 pub struct Sqlite {
     pub unit: Arc<SqliteWriteUnit>,
@@ -25,7 +28,7 @@ pub struct Sqlite {
 
 /// A database of its own, its entries at the time of the contract, under identifiers in order.
 pub async fn sqlite() -> Sqlite {
-    Sqlite::new(recorder(IdsInOrder::default())).await
+    <Sqlite as PurchasingHarness>::new(recorder(IdsInOrder::default())).await
 }
 
 /// What uses an article in the tests of Purchasing on SQLite: its offers, which the stores answer
@@ -66,6 +69,45 @@ impl ArticleUses<SqliteStores> for OffersUseAnArticle {
         _: VariantId,
     ) -> Result<Vec<ArticleUse>, sqlx::Error> {
         Ok(Vec::new())
+    }
+}
+
+/// The harness of the contract of the invoices: the one of Purchasing, a reading by AI kept in the
+/// ledger of the database as the assistant keeps it, its cost read from its row.
+impl InvoicesHarness for Sqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        <Self as PurchasingHarness>::new(recorder).await
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        <Self as PurchasingHarness>::a_failure(self)
+    }
+
+    async fn keep_reading_by_ai(&self, reading: &ReadingByAi) {
+        let kept = AiReading {
+            id: reading.id,
+            at: DateTime::from_timestamp(1_795_000_000, 0).expect("an example time"),
+            model: "modele-exemple".to_string(),
+            input_tokens: 1_200,
+            output_tokens: 300,
+            cost: reading.cost,
+        };
+        SqliteReadingLedger::on(self.database.database())
+            .keep_reading(&kept)
+            .await
+            .unwrap_or_else(|e| panic!("the reading by AI {}: {e}", reading.id));
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
     }
 }
 
@@ -133,7 +175,7 @@ impl FixedChargesHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -155,7 +197,7 @@ impl WorkSettingsHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -177,7 +219,7 @@ impl AppliancesHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -199,7 +241,7 @@ impl KwhPricesHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -221,7 +263,7 @@ impl ChannelsHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
@@ -249,7 +291,7 @@ impl SalesHarness for ProfitabilityOnSqlite {
     }
 
     fn a_failure(&self) -> sqlx::Error {
-        self.0.a_failure()
+        <Sqlite as PurchasingHarness>::a_failure(&self.0)
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
