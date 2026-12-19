@@ -1,0 +1,414 @@
+import type { Page } from "@playwright/test";
+import { generatePath } from "react-router";
+import { Path } from "../routes/paths.ts";
+import { answerTheArticlesOfTheExample } from "../testing/articles-of-the-example.ts";
+import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import {
+  answerTheInvoice,
+  answerTheInvoiceScreen,
+  BUTTER_CHANGE,
+  BUTTER_ID,
+  EX_2041,
+  EX_2041_AMOUNT_CHANGED,
+  EX_2041_BUTTER_CORRECTED,
+  EX_2041_MASCARPONE_CREATED,
+  EX_2041_READ,
+  EX_2041_RECORDED,
+  EX_2041_RECORDING,
+  LINE,
+  NO_ARTICLE,
+} from "../testing/invoice-of-the-example.ts";
+import {
+  answerTheList,
+  INVOICES_OF_THE_EXAMPLE,
+  SUPPLIERS_OF_THE_EXAMPLE,
+} from "../testing/invoices-of-the-example.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples, on the fictional example data set: EX-2041 read on the set's today, 30 November 2026,
+// as the core answers it (CPT-29.14, CPT-29.17); the core is the test's, in the stage. Nothing is
+// sent to Anthropic, and no file leaves the test.
+
+const mainOf = (page: Page) => page.getByRole("main");
+const toolbarOf = (page: Page) => mainOf(page).locator(".ui-toolbar");
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Inspecteur de la facture" });
+const linesOf = (page: Page) =>
+  mainOf(page).getByRole("list", { name: "Lignes" }).getByRole("listitem");
+const rowOf = (page: Page, title: string) => linesOf(page).filter({ hasText: title });
+const totalOf = (page: Page) => mainOf(page).locator(".invoice-total");
+const recordButton = (page: Page, name: string) =>
+  toolbarOf(page).getByRole("button", { name, exact: true });
+
+/** The text of a node, its spaces that never break made plain. */
+const plain = (text: string | null) =>
+  (text ?? "").replaceAll(" ", " ").replaceAll(" ", " ").trim();
+
+/** Opens the screen of EX-2041 as the core answers it, read unless the test gives another state. */
+async function openTheInvoice(page: Page, state: string, invoice = EX_2041_READ): Promise<void> {
+  answerTheInvoiceScreen(page, invoice);
+  await openScreen(page, {
+    screen: Screen.Invoice,
+    state,
+    path: generatePath(Path.Invoice, { id: EX_2041 }),
+  });
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText(invoice.title);
+}
+
+/** Selects the row of a line, what its price changes answered first. */
+async function selectLine(page: Page, title: string, line: string): Promise<void> {
+  answerCommand(page, {
+    command: "readInvoiceLineChange",
+    arguments: [EX_2041, line],
+    answer: line === LINE.butter ? BUTTER_CHANGE : null,
+  });
+  await rowOf(page, title).getByRole("button").first().click();
+}
+
+/** The database changed, as the window is told by the core. */
+async function dataChanged(page: Page): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
+}
+
+test("CPT-29.7 AC1: EX-2041 read shows its title, its subtitle, the four fields, its four lines, the total checked, Enregistrer 1 prix, and its file in the inspector", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "read");
+
+  await expect(toolbarOf(page)).toContainText("Laiterie exemple, 28 nov. 2026, 1 ligne à relier");
+  await expect(
+    mainOf(page).getByRole("button", { name: "Fournisseur, Laiterie exemple" }),
+  ).toHaveText("Laiterie exemple");
+  await expect(mainOf(page).getByRole("textbox", { name: "Numéro" })).toHaveValue("EX-2041");
+  await expect(
+    mainOf(page).getByRole("textbox", { name: "Prix valables à partir du" }),
+  ).toHaveValue("28 nov. 2026");
+  await expect(mainOf(page).getByRole("textbox", { name: "Montant HT" })).toHaveValue("126,10 €");
+
+  await expect(mainOf(page).locator(".ui-section-header").nth(1)).toHaveText(
+    "Lignes4, dont 1 hausse",
+  );
+  await expect(linesOf(page)).toHaveCount(4);
+  const butter = rowOf(page, "Beurre doux 82 %");
+  expect(plain(await butter.textContent())).toBe(
+    "Beurre doux 82 %« BEURRE DX 82% PLQ 1KG », plaque de 1 kg10 plaques9,40 €9,60 €",
+  );
+  await expect(butter.locator(".ui-change")).toHaveAttribute("data-tone", "bad");
+  await expect(rowOf(page, "Lait entier")).toContainText("inchangé, 1,00 €");
+  const mascarpone = rowOf(page, "MASCARPONE 500G");
+  await expect(mascarpone).toHaveAttribute("data-flagged", "");
+  await expect(mascarpone).toContainText("Aucun article reconnu");
+  await expect(mascarpone).toContainText("4 × 3,40 €");
+  await expect(rowOf(page, "Participation livraison")).toContainText("Pas un article");
+  await expect(rowOf(page, "Participation livraison")).toContainText("laissée");
+  await expect(totalOf(page)).toContainText("Total des lignes");
+  await expect(totalOf(page)).toContainText("126,10 €");
+  await expect(totalOf(page).locator("small")).toHaveText("égal au montant de la facture");
+  await expect(totalOf(page).locator("small")).toHaveAttribute("data-tone", "good");
+  await expect(recordButton(page, "Enregistrer 1 prix")).toBeVisible();
+
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Le fichier EX-2041.pdf" })).toBeVisible();
+  const picture = inspector.getByRole("img", { name: "Première page de EX-2041.pdf" });
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(420);
+  await expect(inspector).toContainText("Luepar Anthropic, à ta demandeaujourd'hui à 10:15");
+  await expect(inspector.locator(".ui-line").filter({ hasText: "Pages" })).toHaveText("Pages1");
+  await expect(inspector).toContainText(
+    "Ce qui est partila facture, les noms de tes articles et de tes fournisseursenviron 0,02 $",
+  );
+  await expect(inspector.getByRole("button", { name: "Ouvrir dans Aperçu" })).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun article de ce nom.; created as Mascarpone 40 %, its row says créé and 6,80 € / kg and the button Enregistrer 2 prix; a name already used is said on Nom", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-unknown");
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
+  await expect(inspector.locator(".invoice-label")).toHaveText("MASCARPONE 500G");
+  await expect(inspector.getByRole("textbox", { name: "Quantité" })).toHaveValue("4");
+  await expect(inspector.getByRole("textbox", { name: "Prix unitaire HT" })).toHaveValue("3,40");
+  await expect(inspector.getByRole("textbox", { name: "TVA" })).toHaveValue("5,5");
+
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "mascarpone", type: null, without: null }],
+    answer: NO_ARTICLE,
+  });
+  await inspector.getByRole("searchbox", { name: "Chercher un article" }).fill("mascarpone");
+  await expect(inspector).toContainText("Aucun article de ce nom.");
+  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("radio", { name: "Ingrédient" }).click();
+  await inspector.getByRole("radio", { name: "Grammes" }).click();
+  await inspector.getByRole("textbox", { name: "Format" }).fill("500");
+  await expect(inspector).toContainText("Première offreLaiterie exemple");
+  await keepScreen(page);
+
+  const article = (name: string) => ({
+    name,
+    type: "ingredient" as const,
+    unit: "gram" as const,
+    packSize: { value: "500", unit: "gram" as const },
+  });
+  failCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [EX_2041, LINE.mascarpone, article("Beurre doux 82 %")],
+    refusal: {
+      kind: "article_name_already_used",
+      message: 'The name is already used by the article "Beurre doux 82 %".',
+      data: {},
+    },
+  });
+  const name = inspector.getByRole("textbox", { name: "Nom" });
+  await name.fill("Beurre doux 82 %");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(name).toHaveAccessibleDescription(
+    'The name is already used by the article "Beurre doux 82 %".',
+  );
+  await checkScreen(page);
+
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [EX_2041, LINE.mascarpone, article("Mascarpone 40 %")],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await name.fill("Mascarpone 40 %");
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+
+  const row = rowOf(page, "Mascarpone 40 %");
+  await expect(row).toContainText("« MASCARPONE 500G », pot de 500 g");
+  await expect(row).toContainText("4 pots");
+  await expect(row.locator(".ui-tag")).toHaveText("créé");
+  await expect(row).toContainText("6,80 € / kg");
+  await expect(row).not.toHaveAttribute("data-flagged");
+  await expect(recordButton(page, "Enregistrer 2 prix")).toBeEnabled();
+  expect(created).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("CPT-29.7 AC3: the butter selected shows its new price from 28 nov. 2026, its price before, the rise in the bad tone, the six recipes with the tart, and Grossiste exemple cheaper elsewhere", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "price-rise");
+  await selectLine(page, "Beurre doux 82 %", LINE.butter);
+
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Beurre doux 82 %" })).toBeVisible();
+  await expect(
+    inspector.getByRole("heading", { name: "Le nouveau prix à partir du 28 nov. 2026" }),
+  ).toBeVisible();
+  await expect(inspector.locator(".ui-figure")).toHaveText("9,60 € / kg");
+  const lines = inspector.locator(".ui-line");
+  await expect(lines.filter({ hasText: "Prix précédent" })).toHaveText(
+    "Prix précédentdepuis le 12 nov. 20269,40 €",
+  );
+  const rise = lines.filter({ hasText: "Hausse" });
+  await expect(rise).toHaveText("Hausse2,1 %");
+  await expect(rise.locator(".ui-line-value")).toHaveAttribute("data-tone", "bad");
+  await expect(
+    inspector.getByRole("heading", { name: "Ce que ça change 6 recettes" }),
+  ).toBeVisible();
+  await expect(lines.filter({ hasText: "Tartelette citron meringuée" })).toHaveText(
+    "Tartelette citron meringuéepar pièce3,74 €3,75 €",
+  );
+  await expect(inspector.locator(".ui-callout")).toContainText(
+    "Tartelette citron meringuée passe de 11,9 % à 11,8 % sur Marché",
+  );
+  const cheaper = inspector
+    .getByRole("list", { name: "Moins cher ailleurs" })
+    .getByRole("listitem");
+  await expect(cheaper).toHaveCount(1);
+  await expect(cheaper).toContainText("Grossiste exemple");
+  await expect(cheaper).toContainText("8,90 € / kg, carton de 10 kg");
+  await keepScreen(page);
+
+  // Voir opens the comparison of the offers of the butter, Grossiste exemple's selected.
+  await cheaper.getByRole("button", { name: "Voir l'offre de Grossiste exemple" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/achats/articles/${BUTTER_ID}/comparer\\?offre=30000000-0000-4000-8000-000000000002$`,
+      "u",
+    ),
+  );
+});
+
+test("CPT-29.7 AC4: Montant HT at 130,00 € leaves the lines 3,90 € under it in the bad tone; a line to link keeps the button unavailable, its help saying why; the butter corrected to 9,50 says 9,50 €; every line decided, the button records and opens Articles", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "amount");
+
+  const changed = answerCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { amount: "130,00 €" }],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_AMOUNT_CHANGED);
+  const amount = mainOf(page).getByRole("textbox", { name: "Montant HT" });
+  await amount.fill("130,00 €");
+  await amount.press("Enter");
+  await expect(totalOf(page).locator("small")).toHaveText(
+    "3,90 € de moins que le montant de la facture",
+  );
+  await expect(totalOf(page).locator("small")).toHaveAttribute("data-tone", "bad");
+  await expect(amount).toHaveValue("130,00 €");
+  expect(changed).toHaveLength(1);
+
+  const unavailable = recordButton(page, "Enregistrer 1 prix");
+  await expect(unavailable).toBeDisabled();
+  await expect(unavailable).toHaveAttribute("title", "1 ligne à relier avant d'enregistrer.");
+  await expect(unavailable).toHaveAccessibleDescription("1 ligne à relier avant d'enregistrer.");
+  await checkScreen(page);
+
+  // Every line decided: the mascarpone created, as the core now reads the invoice.
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await dataChanged(page);
+  await expect(recordButton(page, "Enregistrer 2 prix")).toBeEnabled();
+
+  await selectLine(page, "Beurre doux 82 %", LINE.butter);
+  const corrected = answerCommand(page, {
+    command: "correctInvoiceLine",
+    arguments: [EX_2041, LINE.butter, { unitPrice: "9,50" }],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_BUTTER_CORRECTED);
+  const unitPrice = inspectorOf(page).getByRole("textbox", { name: "Prix unitaire HT" });
+  await expect(unitPrice).toHaveValue("9,60");
+  await unitPrice.fill("9,50");
+  await unitPrice.press("Enter");
+  await expect(rowOf(page, "Beurre doux 82 %").locator(".ui-change-after")).toHaveText("9,50 €");
+  await expect(unitPrice).toHaveValue("9,50");
+  expect(corrected).toHaveLength(1);
+  await checkScreen(page);
+
+  answerTheArticlesOfTheExample(page);
+  const recorded = answerCommand(page, {
+    command: "recordInvoice",
+    arguments: [EX_2041],
+    answer: EX_2041_RECORDING,
+  });
+  await recordButton(page, "Enregistrer 2 prix").click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER_ID}$`, "u"));
+  expect(recorded).toHaveLength(1);
+  // Articles opens with the recording, whose banner is CPT-29.8's.
+  expect(await page.evaluate(() => window.history.state?.usr)).toEqual({
+    invoiceRecorded: EX_2041_RECORDING,
+  });
+});
+
+test("CPT-29.7 AC5: EX-2041 recorded shows no field to type and no button, its subtitle saying when it was recorded, its menu holding Ouvrir dans Aperçu alone", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "recorded", EX_2041_RECORDED);
+
+  await expect(toolbarOf(page)).toContainText("enregistrée aujourd'hui à 14:12");
+  await expect(mainOf(page).getByRole("textbox")).toHaveCount(0);
+  await expect(toolbarOf(page).getByRole("button", { name: /^Enregistrer/u })).toHaveCount(0);
+  await expect(mainOf(page).locator(".invoice-field-read")).toHaveText([
+    "FournisseurLaiterie exemple",
+    "NuméroEX-2041",
+    "Prix valables à partir du28 nov. 2026",
+    "Montant HT126,10 €",
+  ]);
+  await toolbarOf(page).getByRole("button", { name: "Plus" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Ouvrir dans Aperçu"]);
+  await checkScreen(page);
+  await page.keyboard.press("Escape");
+
+  // A line of an invoice recorded is read, not corrected.
+  await rowOf(page, "Lait entier").getByRole("button").first().click();
+  await expect(inspectorOf(page).getByRole("textbox")).toHaveCount(0);
+  await expect(
+    inspectorOf(page).locator(".ui-line").filter({ hasText: "Prix unitaire HT" }),
+  ).toHaveText("Prix unitaire HT1,00");
+  await keepScreen(page);
+});
+
+test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "new-supplier");
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Laiterie exemple" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Laiterie exemple" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitem", { name: "Nouveau fournisseur…" }).click();
+
+  const sheet = page.getByRole("dialog", { name: "Nouveau fournisseur" });
+  await expect(sheet).toBeVisible();
+  await checkScreen(page);
+
+  const created = {
+    id: "10000000-0000-4000-8000-000000000007",
+    name: "Crèmerie exemple",
+    note: null,
+  };
+  answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: "Crèmerie exemple", note: "" }],
+    answer: created,
+  });
+  const given = answerCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { supplierId: created.id }],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listSuppliers",
+    arguments: [],
+    answer: {
+      suppliers: [
+        { id: created.id, name: created.name, note: null, offersShown: "", hasOffers: false },
+        ...SUPPLIERS_OF_THE_EXAMPLE,
+      ],
+      countShown: "7 fournisseurs",
+    },
+  });
+  answerTheInvoice(page, {
+    ...EX_2041_READ,
+    subtitle: "Crèmerie exemple, 28 nov. 2026, 4 lignes à relier",
+    fields: { ...EX_2041_READ.fields, supplierId: created.id, supplierShown: created.name },
+  });
+  await sheet.getByRole("textbox", { name: "Nom" }).fill("Crèmerie exemple");
+  await sheet.getByRole("button", { name: "Créer le fournisseur" }).click();
+
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    mainOf(page).getByRole("button", { name: "Fournisseur, Crèmerie exemple" }),
+  ).toHaveText("Crèmerie exemple");
+  await expect(toolbarOf(page)).toContainText("Crèmerie exemple, 28 nov. 2026");
+  expect(given).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("CPT-29.7: Supprimer la facture… asks first, then discards the invoice and its file, Factures opening", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "discard");
+  await toolbarOf(page).getByRole("button", { name: "Plus" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Ouvrir dans Aperçu",
+    "Supprimer la facture…",
+  ]);
+  await page.getByRole("menuitem", { name: "Supprimer la facture…" }).click();
+
+  const asked = page.getByRole("alertdialog", { name: "Supprimer cette facture ?" });
+  await expect(asked).toContainText("Son fichier et ce qui a été relu sont supprimés.");
+  await checkScreen(page);
+
+  const discarded = answerCommand(page, {
+    command: "discardInvoice",
+    arguments: [EX_2041],
+    answer: null,
+  });
+  answerTheList(page, INVOICES_OF_THE_EXAMPLE);
+  await asked.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page).toHaveURL(/\/achats\/factures$/u);
+  expect(discarded).toHaveLength(1);
+});
