@@ -27,7 +27,8 @@ use comptoir_sqlite::{Database, SqliteReadingLedger};
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::adapters::{SystemClock, UuidV7Generator};
-use crate::commands::{PhotoReader, ReadingsOfTheStation};
+use crate::commands::{ChosenInvoiceFiles, PhotoReader, ReadingsOfTheStation};
+use crate::invoice_reading::{InvoiceReadings, NETWORK_WAIT_INTERVAL};
 use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
@@ -36,8 +37,9 @@ use crate::venue::VenueSettings;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
 pub use assistant::{
-    JourneysKeyCheck, JourneysKeyStore, JourneysPreparation, JourneysSheetReading,
-    NOT_A_RECIPE_MARK, REFUSED_KEY_MARK, the_cake_of_the_mockup,
+    JourneysInvoiceReading, JourneysKeyCheck, JourneysKeyStore, JourneysPreparation,
+    JourneysSheetReading, NO_NETWORK_MARK, NOT_A_RECIPE_MARK, NOT_AN_INVOICE_MARK,
+    REFUSED_KEY_MARK, the_cake_of_the_mockup, the_invoice_ex_2041,
 };
 pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
 
@@ -58,6 +60,10 @@ pub struct Shell {
     pub key_check: JourneysKeyCheck,
     /// The reading of a photo, without `sips` nor the provider.
     pub photos: PhotoReader<JourneysPreparation, JourneysSheetReading>,
+    /// The readings of the invoices, without the provider: every file read as EX-2041.
+    pub invoices: InvoiceReadings<JourneysInvoiceReading>,
+    /// The files chosen in the open panel, which a journey never opens: none.
+    pub chosen_invoice_files: ChosenInvoiceFiles,
     /// The updates of the application, which a journey never checks: no feed is read.
     pub updates: UpdatesInBackground,
     /// The readings by AI kept in its database, which its reading of a photo, without the
@@ -103,6 +109,23 @@ impl Shell {
             clock: Arc::clone(&clock),
             station_time: Arc::clone(&station_time),
         };
+        // As the application starts them: those still to read read again now, those waiting for
+        // the network every minute.
+        let invoices = InvoiceReadings::on(
+            &database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+            JourneysInvoiceReading,
+        );
+        let started = invoices.clone();
+        tokio::spawn(async move {
+            if let Err(error) = started.read_again_at_start().await {
+                eprintln!("comptoir: the invoices to read were not read again: {error}");
+            }
+            started.wait_for_the_network(NETWORK_WAIT_INTERVAL).await;
+        });
         Ok(Self {
             database,
             purchasing,
@@ -114,6 +137,8 @@ impl Shell {
             keys: JourneysKeyStore::default(),
             key_check: JourneysKeyCheck,
             photos: PhotoReader::new(JourneysPreparation, JourneysSheetReading),
+            invoices,
+            chosen_invoice_files: ChosenInvoiceFiles::default(),
             updates: UpdatesInBackground::new(
                 semver::Version::parse(env!("CARGO_PKG_VERSION"))
                     .unwrap_or_else(|_| semver::Version::new(0, 0, 0)),

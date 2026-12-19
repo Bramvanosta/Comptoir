@@ -75,6 +75,7 @@ impl Loaded {
         let add = AddInvoicePorts {
             writes: ports.unit,
             ids: ports.ids,
+            clock: &SystemClock,
         };
         let request = AddInvoiceRequest {
             file_name: file.name.to_string(),

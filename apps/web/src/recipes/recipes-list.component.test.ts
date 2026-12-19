@@ -93,7 +93,7 @@ function answerTheSidebar(page: Page, recipes: Sidebar["recipes"]): void {
     answer: {
       venueName: null,
       recipes,
-      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
     },
@@ -695,7 +695,7 @@ function answerTheCategory(page: Page, categoryId: string, tiles: RecipeTiles): 
     answer: {
       venueName: "Pâtisserie exemple",
       recipes: SIDEBAR_OF_THE_DRINKS,
-      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
     },

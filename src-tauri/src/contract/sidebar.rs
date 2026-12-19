@@ -29,12 +29,15 @@ pub struct RecipesInTheSidebar {
     pub categories: Vec<CategoryChip>,
 }
 
-/// Under Achats: the number of the articles and of the suppliers, each written (`15`).
+/// Under Achats: the number of the articles and of the suppliers, each written (`15`), and beside
+/// "Factures" the number of the invoices to read or to review, written (`2`, `0` for none), where
+/// the mockup counts every invoice (G-29.6-1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PurchasingInTheSidebar {
     pub articles_shown: String,
     pub suppliers_shown: String,
+    pub invoices_shown: String,
 }
 
 /// Under Rentabilité: the number of the channels and of the appliances of the venue, each written

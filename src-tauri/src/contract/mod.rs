@@ -18,6 +18,7 @@ mod exact;
 mod exports;
 mod full_costs;
 mod icons;
+mod invoices;
 mod journal;
 mod menus;
 mod moves;
@@ -101,6 +102,9 @@ pub use full_costs::{
     ShownRateOfATile, ShownRecipeTile, TileOnAChannel, VenueSettingShown,
 };
 pub use icons::{FoundIcon, FoundIcons};
+pub use invoices::{
+    InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState, ShownInvoices,
+};
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalEntry, JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage,

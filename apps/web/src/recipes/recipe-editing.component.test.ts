@@ -2419,7 +2419,7 @@ function answerTheCup(page: Page, held: CupHeld): void {
           countShown: COUNTS_OF_THE_CUP[index] ?? "0",
         })),
       },
-      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
     },

@@ -10,21 +10,24 @@ mod full_costs_support;
 
 use std::sync::Arc;
 
-use comptoir_example_data::example_data;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use comptoir_example_data::{example_data, invoice_files};
 use comptoir_journal::StationId;
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    ShownOn, add_offer_inner, add_purchase_price_inner, ask_request_inner, change_venue_inner,
-    choose_channel_inner, create_appliance_inner, create_category_inner, create_channel_inner,
-    create_recipe_inner, list_recipe_tiles_inner, read_sidebar_inner,
-    read_station_preferences_inner, recipes_counted_inner,
+    ChosenInvoiceFiles, ShownOn, add_offer_inner, add_purchase_price_inner, ask_request_inner,
+    change_venue_inner, choose_channel_inner, create_appliance_inner, create_category_inner,
+    create_channel_inner, create_recipe_inner, list_recipe_tiles_inner, read_invoice_files_inner,
+    read_sidebar_inner, read_station_preferences_inner, recipes_counted_inner,
 };
 use comptoir_lib::contract::{
-    CountedParts, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
+    CountedParts, InvoiceFileGiven, MarginStateShown, RecipeTiles, TileOfARecipe, TileOnAChannel,
 };
-use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::invoice_reading::InvoiceReadings;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
@@ -32,6 +35,8 @@ use comptoir_lib::venue::{
     MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
 };
 use comptoir_profitability::testing::{InMemoryChannels, InMemoryVenueSettings};
+use comptoir_purchasing::InvoiceFileRead;
+use comptoir_purchasing::testing::ScriptedInvoiceReading;
 use comptoir_sqlite::Database;
 use comptoir_sqlite::test_database::TestDatabase;
 use costs_support::the_example_set_with_its_steps;
@@ -227,8 +232,70 @@ async fn cpt_25_10_ac1_the_sidebar_of_the_example_data_counts_each_category_the_
         json!({
             "articlesShown": set.articles.len().to_string(),
             "suppliersShown": set.suppliers.len().to_string(),
+            "invoicesShown": "0",
         })
     );
+}
+
+/// CPT-29.13 AC1: beside Factures, the invoices to read or to review, none of the ten recorded of
+/// the set: none before the PDF of EX-2041 and a photo are given, 2 once they are given, still 2
+/// once they are read, to review.
+#[tokio::test]
+async fn cpt_29_13_ac1_the_sidebar_counts_the_invoices_to_read_or_to_review_beside_factures() {
+    let (database, station) = the_example_data_and_its_station().await;
+    let contexts = the_contexts(database.database(), station).await;
+    let set = example_data();
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(set.today), SystemClock, database.database())
+        .await
+        .expect("a noon");
+    let readings = InvoiceReadings::on(
+        database.database(),
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+        ScriptedInvoiceReading::answering(InvoiceFileRead {
+            answer: Ok(the_invoice_to_read_as_read(&set)),
+            reading: None,
+        }),
+    );
+    let ex_2041 = invoice_files()
+        .into_iter()
+        .find(|file| file.name == set.invoice_to_read.file_name)
+        .expect("the file of EX-2041");
+    let photo = [0xFF, 0xD8, 0xFF, 0xE0, b'e', b'x'];
+    let given = |name: &str, bytes: &[u8]| InvoiceFileGiven::Bytes {
+        base64: BASE64.encode(bytes),
+        name: name.to_string(),
+    };
+    let before = the_sidebar(&contexts).await;
+
+    read_invoice_files_inner(
+        &readings,
+        &ChosenInvoiceFiles::default(),
+        vec![
+            given("EX-2041.pdf", &ex_2041.bytes),
+            given("IMG_0412.HEIC", &photo),
+        ],
+    )
+    .await
+    .expect("the files given");
+    let to_read = the_sidebar(&contexts).await;
+    for _ in 0..400 {
+        if !readings.is_reading() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let to_review = the_sidebar(&contexts).await;
+
+    assert_eq!(before["purchasing"]["invoicesShown"], json!("0"));
+    assert_eq!(to_read["purchasing"]["invoicesShown"], json!("2"));
+    assert!(!readings.is_reading(), "the readings ended");
+    assert_eq!(to_review["purchasing"]["invoicesShown"], json!("2"));
 }
 
 #[tokio::test]

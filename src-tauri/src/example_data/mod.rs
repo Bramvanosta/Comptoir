@@ -35,7 +35,9 @@ use comptoir_example_data::{
     ExampleRecipe, ExampleSale, invoice_files,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
-use comptoir_kernel::{Amount, IdGenerator, Refusal, shown_amount_value, shown_quantity_value};
+use comptoir_kernel::{
+    Amount, Clock, IdGenerator, Refusal, shown_amount_value, shown_quantity_value,
+};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChangeVenueOutcome,
     ChangeVenuePorts, ChangeVenueRequest, ChannelChange, ChannelPorts, ChannelWithIdsPorts,
@@ -355,6 +357,8 @@ struct Loader {
     recipes: Recipes,
     venue: VenueSettings,
     ids: TheSetsIdentifier,
+    /// The clock of the set's today, at which each invoice's file comes.
+    clock: Arc<dyn Clock>,
 }
 
 type Written<T, O> = Result<Result<T, Refusal<O>>, WriteFailure<SqliteFailure>>;
@@ -390,12 +394,19 @@ impl Loader {
             station_time,
             actor.clone(),
         );
-        let recipes = Recipes::on(database, station, clock, Arc::new(UuidV7Generator), actor);
+        let recipes = Recipes::on(
+            database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            actor,
+        );
         Ok(Self {
             purchasing,
             recipes,
             venue,
             ids: TheSetsIdentifier::default(),
+            clock,
         })
     }
 
@@ -867,6 +878,7 @@ impl Loader {
         let add = AddInvoicePorts {
             writes: ports.unit,
             ids: &self.ids,
+            clock: self.clock.as_ref(),
         };
         self.with_id(invoice.id, "the invoice", add_invoice_to_read(add, request))
             .await?;
@@ -951,6 +963,35 @@ impl Loader {
         write: impl Future<Output = Written<T, O>>,
     ) -> Result<(), LoadFailure> {
         drawing(&self.ids, &[id], object, write).await
+    }
+}
+
+/// The invoice to read of the set, EX-2041, as its reading answers it: each text as the set
+/// writes it, which no loader records; a person or a journey drops its file (CPT-29.13).
+pub fn the_invoice_to_read_as_read(set: &ExampleData) -> InvoiceAsRead {
+    let answer = &set.invoice_to_read.as_read;
+    InvoiceAsRead {
+        is_an_invoice: answer.is_an_invoice,
+        supplier_written: Some(answer.supplier_written.to_string()),
+        supplier_proposed: answer.supplier_proposed.map(str::to_string),
+        number: Some(answer.number.to_string()),
+        date: Some(answer.date.to_string()),
+        amount_excluding_vat: Some(answer.amount_excluding_vat.to_string()),
+        vat: Some(answer.vat.to_string()),
+        amount_including_vat: Some(answer.amount_including_vat.to_string()),
+        lines: answer
+            .lines
+            .iter()
+            .map(|line| InvoiceLineAsRead {
+                label: line.label.to_string(),
+                quantity: Some(line.quantity.to_string()),
+                pack_name: line.pack_name.map(str::to_string),
+                unit_price: Some(line.unit_price.to_string()),
+                amount: Some(line.amount.to_string()),
+                vat_rate: Some(line.vat_rate.to_string()),
+                article_proposed: line.article_proposed.map(str::to_string),
+            })
+            .collect(),
     }
 }
 

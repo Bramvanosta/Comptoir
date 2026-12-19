@@ -21,10 +21,12 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::adapters::{SystemClock, UuidV7Generator, VenueTime, system_time_zone};
 use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
-    ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept, SipsPreparation, keychain_service,
+    ClaudeInvoiceReading, ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept,
+    SipsPreparation, keychain_service,
 };
-use crate::commands::ReadingsOfTheStation;
+use crate::commands::invoices_commands::DesktopInvoiceReadings;
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
+use crate::commands::{ChosenInvoiceFiles, ReadingsOfTheStation};
 use crate::contract::Appearance;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
@@ -34,6 +36,7 @@ use crate::import::{
     CANCEL_BUTTON, IMPORT_MENU_ITEM, ImportDialogs, OPEN_DIALOG_TITLE, OneImportAtATime,
     REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
 };
+use crate::invoice_reading::NETWORK_WAIT_INTERVAL;
 use crate::journal::Journal;
 use crate::menu::{
     Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, MENU_ITEM_EVENT, NativeItem, SETTINGS_MENU_ITEM,
@@ -173,6 +176,35 @@ pub fn run() {
                     },
                 ),
             ));
+            // The invoices read one at a time off the thread of the window: those still to read
+            // read again now, those waiting for the network every minute (CPT-29.13). Each reading
+            // answered is kept in the ledger of the database before the invoice names it.
+            let invoice_readings = DesktopInvoiceReadings::on(
+                &database,
+                station,
+                Arc::new(SystemClock),
+                Arc::new(UuidV7Generator),
+                station_time.clone(),
+                ClaudeInvoiceReading::on(
+                    claude_api::ANTHROPIC_API,
+                    Keychain::under(keychain_service()),
+                    SipsPreparation,
+                    ReadingsKept {
+                        ledger: SqliteReadingLedger::on(&database),
+                        clock: Arc::new(SystemClock),
+                        ids: Arc::new(UuidV7Generator),
+                    },
+                ),
+            );
+            let started = invoice_readings.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = started.read_again_at_start().await {
+                    eprintln!("comptoir: the invoices to read were not read again: {error}");
+                }
+                started.wait_for_the_network(NETWORK_WAIT_INTERVAL).await;
+            });
+            app.manage(invoice_readings);
+            app.manage(ChosenInvoiceFiles::default());
             app.manage(ReadingsOfTheStation {
                 ledger: SqliteReadingLedger::on(&database),
                 clock: Arc::new(SystemClock),

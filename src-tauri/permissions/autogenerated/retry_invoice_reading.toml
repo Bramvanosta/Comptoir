@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-retry-invoice-reading"
+description = "Enables the retry_invoice_reading command without any pre-configured scope."
+commands.allow = ["retry_invoice_reading"]
+
+[[permission]]
+identifier = "deny-retry-invoice-reading"
+description = "Denies the retry_invoice_reading command without any pre-configured scope."
+commands.deny = ["retry_invoice_reading"]

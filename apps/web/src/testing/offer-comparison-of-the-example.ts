@@ -605,6 +605,7 @@ export const SIDEBAR_OF_THE_EXAMPLE: Sidebar = {
   purchasing: {
     articlesShown: "17",
     suppliersShown: "6",
+    invoicesShown: "0",
   },
   profitability: {
     channelsShown: "4",

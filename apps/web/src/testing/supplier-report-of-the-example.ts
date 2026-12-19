@@ -19,7 +19,7 @@ import { VENUE_NAME } from "./venue-of-the-mockup.ts";
 export const SIDEBAR_OF_THE_REPORT: Sidebar = {
   venueName: VENUE_NAME,
   recipes: { toLookAtShown: "0", categories: [] },
-  purchasing: { articlesShown: "15", suppliersShown: "6" },
+  purchasing: { articlesShown: "15", suppliersShown: "6", invoicesShown: "0" },
   profitability: { channelsShown: "4", appliancesShown: "4" },
   activity: { requestsShown: "0" },
 };

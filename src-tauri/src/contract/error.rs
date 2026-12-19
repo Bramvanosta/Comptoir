@@ -6,6 +6,7 @@ use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticl
 use super::categories::CategoryNameAlreadyUsed;
 use super::channels::{ChannelsNamed, ProductsSold};
 use super::deletions::{DeletionNotUndone, WriteNotUndone};
+use super::invoices::RefusedFile;
 use super::moves::{ChannelsOfAField, PackNotConverting, QuantitiesNotConverting};
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
@@ -243,6 +244,13 @@ pub enum ErrorDto {
     KeyRefused { message: String },
     /// The provider of the assistant could not be reached: nothing is kept.
     ProviderUnreachable { message: String },
+    /// A file given to read as an invoice is no PDF and no image, is empty or more than 30 MB, or
+    /// cannot be opened: no file given is added.
+    FileUnreadable { message: String, data: RefusedFile },
+    /// No invoice has the identifier.
+    UnknownInvoice { message: String },
+    /// The invoice is read already: to review or recorded, it is not read again.
+    InvoiceReadAlready { message: String },
     /// The Keychain of macOS refused a read or a write of the key.
     Keychain { message: String },
     /// A preference of the station could not be written to the folder of the data: it holds until

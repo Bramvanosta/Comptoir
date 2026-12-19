@@ -1,12 +1,16 @@
 //! The assistant of the journeys' shell: its key kept in memory and checked without the provider,
-//! and a photo read as a fictional sheet without the provider, so that no journey touches the
-//! Keychain of the machine or Anthropic's API.
+//! a photo read as a fictional sheet and a file read as a fictional invoice without the provider,
+//! so that no journey touches the Keychain of the machine or Anthropic's API.
 
 use std::convert::Infallible;
 use std::sync::Mutex;
 
 use comptoir_assistant::{
     ApiKey, KeyCheck, KeyCheckFailure, KeyStore, PhotoPreparation, PhotoUnreadable, PreparedPhoto,
+};
+use comptoir_purchasing::{
+    InvoiceAsRead, InvoiceFile, InvoiceFileRead, InvoiceFileReading, InvoiceLineAsRead,
+    InvoiceNamesKnown, InvoiceReadingFailure,
 };
 use comptoir_recipes::{
     ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
@@ -187,6 +191,93 @@ pub fn the_cake_of_the_mockup() -> SheetAsRead {
                 ),
                 ..StepAsRead::default()
             },
+        ],
+    }
+}
+
+/// What a fictional file holds for the reading of the journeys to read no invoice in it.
+pub const NOT_AN_INVOICE_MARK: &[u8] = b"pas-une-facture";
+
+/// What a fictional file holds for the reading of the journeys to find no network.
+pub const NO_NETWORK_MARK: &[u8] = b"pas-de-reseau";
+
+/// Whether the bytes hold the mark.
+fn holds_the_mark(bytes: &[u8], mark: &[u8]) -> bool {
+    bytes.windows(mark.len()).any(|part| part == mark)
+}
+
+/// Reads every file as EX-2041 of the example set, without the provider and without a reading by
+/// AI kept, but a file that holds `NOT_AN_INVOICE_MARK`, read as no invoice, and one that holds
+/// `NO_NETWORK_MARK`, which never reaches the provider.
+pub struct JourneysInvoiceReading;
+
+impl InvoiceFileReading for JourneysInvoiceReading {
+    async fn read_invoice_file(
+        &self,
+        file: &InvoiceFile,
+        _names: &InvoiceNamesKnown,
+    ) -> InvoiceFileRead {
+        tokio::time::sleep(READING_TIME).await;
+        let answer = if holds_the_mark(file.bytes(), NO_NETWORK_MARK) {
+            Err(InvoiceReadingFailure::ProviderUnreachable)
+        } else if holds_the_mark(file.bytes(), NOT_AN_INVOICE_MARK) {
+            Err(InvoiceReadingFailure::NotAnInvoice)
+        } else {
+            Ok(the_invoice_ex_2041())
+        };
+        InvoiceFileRead {
+            answer,
+            reading: None,
+        }
+    }
+}
+
+/// EX-2041 of Laiterie exemple as a reading answers it, as the example set writes it: each figure
+/// as printed, the supplier, the butter and the milk proposed by their names (examples,
+/// fictional). The shell holds no example data: `tests/journeys_shell.rs` holds this
+/// answer to the set's.
+pub fn the_invoice_ex_2041() -> InvoiceAsRead {
+    let line = |label: &str,
+                quantity: &str,
+                pack: Option<&str>,
+                prices: (&str, &str),
+                article: Option<&str>| {
+        InvoiceLineAsRead {
+            label: label.to_string(),
+            quantity: Some(quantity.to_string()),
+            pack_name: pack.map(str::to_string),
+            unit_price: Some(prices.0.to_string()),
+            amount: Some(prices.1.to_string()),
+            vat_rate: Some("5,5".to_string()),
+            article_proposed: article.map(str::to_string),
+        }
+    };
+    InvoiceAsRead {
+        is_an_invoice: true,
+        supplier_written: Some("LAITERIE EXEMPLE".to_string()),
+        supplier_proposed: Some("Laiterie exemple".to_string()),
+        number: Some("EX-2041".to_string()),
+        date: Some("28/11/2026".to_string()),
+        amount_excluding_vat: Some("126,10".to_string()),
+        vat: Some("6,94".to_string()),
+        amount_including_vat: Some("133,04".to_string()),
+        lines: vec![
+            line(
+                "BEURRE DX 82% PLQ 1KG",
+                "10",
+                Some("plaque"),
+                ("9,60", "96,00"),
+                Some("Beurre doux 82 %"),
+            ),
+            line(
+                "LAIT ENTIER 1L",
+                "12",
+                Some("brique"),
+                ("1,00", "12,00"),
+                Some("Lait entier"),
+            ),
+            line("MASCARPONE 500G", "4", Some("pot"), ("3,40", "13,60"), None),
+            line("PARTICIPATION LIVRAISON", "1", None, ("4,50", "4,50"), None),
         ],
     }
 }

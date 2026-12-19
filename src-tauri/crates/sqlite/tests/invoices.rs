@@ -13,9 +13,10 @@ use comptoir_example_data::{example_data, invoice_files};
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteId, WriteUnit};
 use comptoir_purchasing::testing::contract::example_id;
 use comptoir_purchasing::testing::contract::invoices::InvoicesHarness;
-use comptoir_purchasing::testing::{an_invoice, an_invoice_file};
+use comptoir_purchasing::testing::{an_arrival, an_invoice, an_invoice_file};
 use comptoir_purchasing::{Invoice, InvoiceFile, InvoiceListing, InvoiceRepository, ReadingByAi};
-use comptoir_sqlite::SqliteStores;
+use comptoir_sqlite::{Database, MIGRATIONS, SqliteStores};
+use sqlx::migrate::Migrator;
 use support::{Sqlite, refused_with};
 
 mod contract {
@@ -64,7 +65,7 @@ async fn ac1_the_file_of_ex_2041_is_read_back_byte_for_byte_with_its_two_reading
  {
     let harness = harness().await;
     let file = the_file_of_ex_2041();
-    let invoice = Invoice::to_read(example_id(0xa41).into(), &file);
+    let invoice = Invoice::to_read(example_id(0xa41).into(), &file, an_arrival());
     let first = ReadingByAi {
         id: example_id(0x541),
         cost: 18_250,
@@ -170,7 +171,7 @@ async fn a_second_invoice_of_a_supplier_recorded_under_one_number_is_refused_by_
 #[tokio::test]
 async fn the_tables_refuse_a_rate_below_zero_a_line_half_linked_and_a_reading_the_ledger_lacks() {
     let harness = harness().await;
-    let invoice = Invoice::to_read(example_id(0xa01).into(), &an_invoice_file());
+    let invoice = Invoice::to_read(example_id(0xa01).into(), &an_invoice_file(), an_arrival());
     outside_the_journal(&harness, async |stores: &mut SqliteStores| {
         stores.add_invoice(&invoice, &an_invoice_file()).await
     })
@@ -204,4 +205,87 @@ async fn the_tables_refuse_a_rate_below_zero_a_line_half_linked_and_a_reading_th
     );
     assert_eq!(half, "CHECK constraint failed: invoice_line_link_whole");
     assert_eq!(reading, "FOREIGN KEY constraint failed");
+}
+
+/// CPT-29.13: migration 0036 gives each invoice the time its file came, and refuses a row with one
+/// that is no time written with nine digits. On a database at migration 0035, an invoice whose
+/// identifier is a UUIDv7 is given the time it holds (1 795 855 620 123 ms: 28 November 2026 at
+/// 8:47:00.123 UTC), one recorded under another identifier the time of its recording, and the other
+/// the time of the migration.
+#[tokio::test]
+async fn the_time_an_invoice_came_is_read_from_its_uuidv7_else_from_its_recording() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let at_0035 = Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 35)
+            .cloned()
+            .collect(),
+    );
+    let before = Database::open_with(folder.path(), &at_0035)
+        .await
+        .expect("the database at migration 0035");
+    sqlx::query(
+        "INSERT INTO invoice (id, file_name, file_kind, state, recorded_in, recorded_at) VALUES \
+         ('01a22156-181b-7000-8000-000000000a01', 'IMG_0412.HEIC', 'heic', 'to_read', NULL, \
+          NULL), \
+         ('00000000-0000-4000-8000-000000000a02', 'facture-exemple.pdf', 'pdf', 'recorded', \
+          '00000000-0000-4000-8000-000000000e01', '2026-11-30T09:00:00.000000000Z'), \
+         ('00000000-0000-4000-8000-000000000a03', 'facture-exemple.pdf', 'pdf', 'to_review', \
+          NULL, NULL)",
+    )
+    .execute(before.pool())
+    .await
+    .expect("the invoices at 0035");
+    // The time before the migration, read from SQLite's clock, which the migration reads too.
+    let (seconds,): (i64,) = sqlx::query_as("SELECT CAST(strftime('%s', 'now') AS INTEGER) - 1")
+        .fetch_one(before.pool())
+        .await
+        .expect("the time at 0035");
+    let started = chrono::DateTime::from_timestamp(seconds, 0).expect("a time");
+    before.close().await;
+
+    let after = Database::open(folder.path())
+        .await
+        .expect("the database migrated");
+    let added: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, added_at FROM invoice ORDER BY id")
+            .fetch_all(after.pool())
+            .await
+            .expect("the times");
+    let refused = async |value: &str| {
+        sqlx::query("UPDATE invoice SET added_at = ? WHERE id LIKE '%a03'")
+            .bind(value.to_string())
+            .execute(after.pool())
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    let without_nine_digits = refused("2026-11-28T08:47:00Z").await;
+    let no_time = refused("2026-13-45T08:47:00.000000000Z").await;
+
+    let ids: Vec<&str> = added.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "00000000-0000-4000-8000-000000000a02",
+            "00000000-0000-4000-8000-000000000a03",
+            "01a22156-181b-7000-8000-000000000a01",
+        ]
+    );
+    assert_eq!(added[0].1, "2026-11-30T09:00:00.000000000Z");
+    let migrated_at = chrono::DateTime::parse_from_rfc3339(&added[1].1)
+        .expect("a time in RFC 3339")
+        .to_utc();
+    assert!(migrated_at >= started, "{migrated_at} is the migration's");
+    assert_eq!(added[1].1.len(), "2026-11-30T09:00:00.000000000Z".len());
+    assert_eq!(added[2].1, "2026-11-28T08:47:00.123000000Z");
+    for refusal in [&without_nine_digits, &no_time] {
+        assert!(
+            refusal
+                .as_ref()
+                .is_err_and(|error| error.contains("invoice_added_at_a_time")),
+            "{refusal:?}"
+        );
+    }
 }

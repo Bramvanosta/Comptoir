@@ -38,7 +38,7 @@ macro_rules! invoice_columns {
             "i.supplier_id, i.supplier_written, i.supplier_proposed, i.number, i.date, ",
             "i.amount_excluding_vat_numerator, i.amount_excluding_vat_denominator, ",
             "i.vat_numerator, i.vat_denominator, ",
-            "i.amount_including_vat_numerator, i.amount_including_vat_denominator"
+            "i.amount_including_vat_numerator, i.amount_including_vat_denominator, i.added_at"
         )
     };
 }
@@ -84,12 +84,25 @@ const RECORDED_OF_A_SUPPLIER_AND_A_NUMBER: [&str; 3] =
 const RECORDED_BETWEEN: [&str; 3] =
     invoices_where!("i.state = 'recorded' AND i.date >= ? AND i.date <= ?");
 
-/// The list of the invoices: one statement, each invoice with the name of its supplier and the
-/// count of its lines, never its file.
+/// The list of the invoices: one statement, each invoice with the name of its supplier, the count
+/// of its lines and of those still to link (linked to nothing, or to an offer or an article no
+/// longer kept: an offer kept has its article, by its foreign key), and the labels of its lines in
+/// their order, one per line of the text (a label is one line, `invoice_line_texts_one_line`),
+/// never its file.
 const LISTED: &str = "SELECT i.id, i.state, i.failure, i.recorded_in, i.recorded_at, \
      i.supplier_id, s.name, i.supplier_proposed, i.supplier_written, i.number, i.date, \
      i.amount_excluding_vat_numerator, i.amount_excluding_vat_denominator, \
-     (SELECT count(*) FROM invoice_line AS l WHERE l.invoice_id = i.id) \
+     (SELECT count(*) FROM invoice_line AS l WHERE l.invoice_id = i.id) AS line_count, \
+     (SELECT count(*) FROM invoice_line AS l WHERE l.invoice_id = i.id AND ( \
+       l.link = 'to_link' \
+       OR (l.link = 'offer' AND NOT EXISTS (SELECT 1 FROM offer AS o WHERE o.id = l.offer_id)) \
+       OR (l.link = 'article' \
+         AND NOT EXISTS (SELECT 1 FROM article AS a WHERE a.id = l.article_id)))) \
+       AS lines_to_link, \
+     i.file_name, i.file_kind, i.added_at, \
+     i.amount_including_vat_numerator, i.amount_including_vat_denominator, \
+     (SELECT group_concat(l.label, char(10) ORDER BY l.position) FROM invoice_line AS l \
+      WHERE l.invoice_id = i.id) AS labels \
      FROM invoice AS i LEFT JOIN supplier AS s ON s.id = i.supplier_id";
 
 /// A time as the tables keep it: RFC 3339 in UTC with nine digits, so that the texts sort as the
@@ -194,6 +207,14 @@ fn state_of(columns: &Columns<'_>) -> Result<InvoiceState, sqlx::Error> {
     }
 }
 
+/// When the invoice's file came, as its row keeps it.
+fn added_at_of(columns: &Columns<'_>) -> Result<DateTime<Utc>, sqlx::Error> {
+    let at = columns.required("added_at")?;
+    Ok(DateTime::parse_from_rfc3339(&at)
+        .map_err(|_| columns.said("the time its file came is not in RFC 3339"))?
+        .to_utc())
+}
+
 fn day_of(columns: &Columns<'_>, column: &str) -> Result<Option<CalendarDay>, sqlx::Error> {
     columns
         .text(column)?
@@ -218,6 +239,7 @@ fn invoice_of(row: &SqliteRow) -> Result<InvoiceDescription, sqlx::Error> {
         id,
         file_name: columns.required("file_name")?,
         file_kind,
+        added_at: added_at_of(&columns)?,
         state: state_of(&columns)?,
         readings: Vec::new(),
         supplier_id: columns.uuid("supplier_id")?.map(SupplierId::from),
@@ -423,18 +445,35 @@ fn listed_of(row: &SqliteRow) -> Result<ListedInvoice, sqlx::Error> {
         )),
         _ => None,
     };
-    let line_count: i64 = row.try_get(13)?;
+    let line_count: i64 = row.try_get("line_count")?;
+    let line_count = usize::try_from(line_count)
+        .map_err(|_| columns.said("its count of lines is below zero"))?;
+    // As many labels as lines: none contains a line feed, an empty one included.
+    let labels = match columns.text("labels")? {
+        Some(labels) if line_count > 0 => labels.split('\n').map(str::to_string).collect(),
+        _ => Vec::new(),
+    };
+    let lines_to_link: i64 = row.try_get("lines_to_link")?;
+    let lines_to_link = usize::try_from(lines_to_link)
+        .map_err(|_| columns.said("its count of lines to link is below zero"))?;
+    let file_kind = InvoiceFileKind::of_word(&columns.required("file_kind")?)
+        .ok_or_else(|| columns.said("its file's kind is none of the product"))?;
     Ok(ListedInvoice {
         id,
+        file_name: columns.required("file_name")?,
+        file_kind,
+        added_at: added_at_of(&columns)?,
         state: state_of(&columns)?,
         supplier,
         supplier_proposed: columns.text("supplier_proposed")?,
         supplier_written: columns.text("supplier_written")?,
         number: columns.text("number")?,
         date: day_of(&columns, "date")?,
-        line_count: usize::try_from(line_count)
-            .map_err(|_| columns.said("its count of lines is below zero"))?,
+        line_count,
+        lines_to_link,
         amount_excluding_vat: columns.amount("amount_excluding_vat")?,
+        amount_including_vat: columns.amount("amount_including_vat")?,
+        labels,
     })
 }
 
@@ -504,6 +543,7 @@ fn invoice_values(invoice: &Invoice) -> Vec<Option<String>> {
         vat_denominator,
         including_numerator,
         including_denominator,
+        Some(written(invoice.added_at())),
     ]
 }
 
@@ -641,8 +681,8 @@ impl InvoiceRepository for SqliteStores {
                  recorded_at, supplier_id, supplier_written, supplier_proposed, number, date, \
                  amount_excluding_vat_numerator, amount_excluding_vat_denominator, \
                  vat_numerator, vat_denominator, amount_including_vat_numerator, \
-                 amount_including_vat_denominator, id) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 amount_including_vat_denominator, added_at, id) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             ),
             |query, value| query.bind(value),
         );
@@ -665,7 +705,7 @@ impl InvoiceRepository for SqliteStores {
                  supplier_proposed = ?, number = ?, date = ?, \
                  amount_excluding_vat_numerator = ?, amount_excluding_vat_denominator = ?, \
                  vat_numerator = ?, vat_denominator = ?, amount_including_vat_numerator = ?, \
-                 amount_including_vat_denominator = ? WHERE id = ?",
+                 amount_including_vat_denominator = ?, added_at = ? WHERE id = ?",
             ),
             |query, value| query.bind(value),
         );

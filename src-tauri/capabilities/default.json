@@ -151,6 +151,10 @@
     "allow-preview-offer-move",
     "allow-preview-article-merge",
     "allow-merge-articles",
+    "allow-choose-invoice-files",
+    "allow-read-invoice-files",
+    "allow-retry-invoice-reading",
+    "allow-list-invoices",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

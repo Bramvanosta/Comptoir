@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-invoice-files"
+description = "Enables the read_invoice_files command without any pre-configured scope."
+commands.allow = ["read_invoice_files"]
+
+[[permission]]
+identifier = "deny-read-invoice-files"
+description = "Denies the read_invoice_files command without any pre-configured scope."
+commands.deny = ["read_invoice_files"]

@@ -83,7 +83,7 @@ export function answerTheRecipePage(
           countShown: category.id === recipe.categoryId ? "1" : "0",
         })),
       },
-      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
       activity: { requestsShown: "0" },
     },

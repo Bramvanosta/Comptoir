@@ -327,6 +327,8 @@ pub struct InvoiceDescription {
     pub id: InvoiceId,
     pub file_name: String,
     pub file_kind: InvoiceFileKind,
+    /// When its file came to the station.
+    pub added_at: DateTime<Utc>,
     pub state: InvoiceState,
     /// In the order they were taken.
     pub readings: Vec<ReadingByAi>,
@@ -443,6 +445,7 @@ pub struct Invoice {
     id: InvoiceId,
     file_name: String,
     file_kind: InvoiceFileKind,
+    added_at: DateTime<Utc>,
     state: InvoiceState,
     readings: Vec<ReadingByAi>,
     supplier_id: Option<SupplierId>,
@@ -481,6 +484,7 @@ impl Invoice {
             id: description.id,
             file_name,
             file_kind: description.file_kind,
+            added_at: description.added_at,
             state: description.state,
             readings: description.readings,
             supplier_id: description.supplier_id,
@@ -501,12 +505,13 @@ impl Invoice {
         })
     }
 
-    /// An invoice whose file waits to be read: nothing read of it yet.
-    pub fn to_read(id: InvoiceId, file: &InvoiceFile) -> Self {
+    /// An invoice whose file waits to be read, come at `added_at`: nothing read of it yet.
+    pub fn to_read(id: InvoiceId, file: &InvoiceFile, added_at: DateTime<Utc>) -> Self {
         Self {
             id,
             file_name: file.name().to_string(),
             file_kind: file.kind(),
+            added_at,
             state: InvoiceState::ToRead { failure: None },
             readings: Vec::new(),
             supplier_id: None,
@@ -665,6 +670,11 @@ impl Invoice {
 
     pub fn file_kind(&self) -> InvoiceFileKind {
         self.file_kind
+    }
+
+    /// When its file came to the station.
+    pub fn added_at(&self) -> DateTime<Utc> {
+        self.added_at
     }
 
     pub fn state(&self) -> &InvoiceState {

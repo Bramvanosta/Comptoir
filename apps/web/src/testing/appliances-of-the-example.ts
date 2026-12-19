@@ -102,7 +102,7 @@ export function sidebarCounting(appliancesShown: string): Sidebar {
   return {
     venueName: VENUE_NAME,
     recipes: { toLookAtShown: "0", categories: [] },
-    purchasing: { articlesShown: "0", suppliersShown: "0" },
+    purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
     profitability: { channelsShown: "0", appliancesShown },
     activity: { requestsShown: "0" },
   };

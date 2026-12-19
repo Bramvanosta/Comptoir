@@ -98,6 +98,19 @@ impl InvoiceFileOutcome {
     }
 }
 
+/// The refusal of a file that cannot be read as an invoice, for `reason`.
+fn unreadable(reason: &str) -> Refusal<InvoiceFileOutcome> {
+    Refusal {
+        outcome: InvoiceFileOutcome::FileUnreadable,
+        message: format!("the file cannot be read as an invoice: {reason}"),
+    }
+}
+
+/// The refusal of a file of more than 30 MB, which a shell may say before it reads the file.
+pub fn invoice_file_too_large() -> Refusal<InvoiceFileOutcome> {
+    unreadable("it is larger than 30 MB")
+}
+
 /// The file of an invoice: its name, its kind and its bytes, as they were given.
 #[derive(Clone, PartialEq, Eq)]
 pub struct InvoiceFile {
@@ -123,17 +136,23 @@ impl InvoiceFile {
     /// 30 MB at most, its kind read from its first bytes. The name is kept as one line of 255
     /// characters at most. Refused `file_unreadable` otherwise.
     pub fn of(name: &str, bytes: Vec<u8>) -> Result<Self, Refusal<InvoiceFileOutcome>> {
-        let unreadable = |reason: &str| Refusal {
-            outcome: InvoiceFileOutcome::FileUnreadable,
-            message: format!("the file cannot be read as an invoice: {reason}"),
-        };
+        let (name, kind) = Self::checked(name, &bytes)?;
+        Ok(Self { name, kind, bytes })
+    }
+
+    /// Whether the bytes given under the name make the file of an invoice, as `of` reads them,
+    /// without taking them: the name it keeps and its kind, or why it is refused.
+    pub fn checked(
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(String, InvoiceFileKind), Refusal<InvoiceFileOutcome>> {
         if bytes.is_empty() {
             return Err(unreadable("it is empty"));
         }
         if bytes.len() > MAXIMUM_INVOICE_FILE_BYTES {
-            return Err(unreadable("it is larger than 30 MB"));
+            return Err(invoice_file_too_large());
         }
-        let Some(kind) = InvoiceFileKind::of(&bytes) else {
+        let Some(kind) = InvoiceFileKind::of(bytes) else {
             return Err(unreadable(
                 "it is neither a PDF nor a photo in JPEG, PNG, HEIC or WebP",
             ));
@@ -141,7 +160,7 @@ impl InvoiceFile {
         let Some(name) = fitted_line_of(name, MAXIMUM_FILE_NAME_LENGTH) else {
             return Err(unreadable("it has no name"));
         };
-        Ok(Self { name, kind, bytes })
+        Ok((name, kind))
     }
 
     /// The name the file was given under.

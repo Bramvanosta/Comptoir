@@ -127,10 +127,11 @@ pub use application::invoice_writes::{
     INVOICE_KINDS, INVOICE_OBJECT_KIND, LABEL_CONFIRMED_OBJECT_KIND,
 };
 pub use application::invoices::{
-    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ChangeInvoiceRequest,
-    CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, DiscardInvoiceOutcome,
-    DiscardInvoicePorts, DiscardInvoiceRequest, KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts,
-    KeepInvoiceReadingRequest, add_invoice_to_read, change_invoice, correct_invoice_line,
+    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, AddInvoicesRequest,
+    ChangeInvoiceRequest, CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts,
+    DiscardInvoiceOutcome, DiscardInvoicePorts, DiscardInvoiceRequest, FileRefused,
+    KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
+    add_invoice_to_read, add_invoices_to_read, change_invoice, correct_invoice_line,
     discard_invoice, keep_invoice_reading, unknown_invoice_message,
 };
 pub use application::merge_articles::{
@@ -234,7 +235,7 @@ pub use domain::invoice::{
 pub use domain::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadingFailure};
 pub use domain::invoice_file::{
     InvoiceFile, InvoiceFileKind, InvoiceFileOutcome, MAXIMUM_FILE_NAME_LENGTH,
-    MAXIMUM_INVOICE_FILE_BYTES,
+    MAXIMUM_INVOICE_FILE_BYTES, invoice_file_too_large,
 };
 pub use domain::invoice_line_link::{
     ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy,

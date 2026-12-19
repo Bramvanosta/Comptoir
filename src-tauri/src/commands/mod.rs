@@ -19,6 +19,7 @@ mod fixed_charges;
 mod full_costs;
 mod icons;
 mod input;
+mod invoices;
 mod journal;
 mod journal_said;
 mod kwh_price;
@@ -108,6 +109,12 @@ pub use full_costs::{
     read_margins_of_product_with_exact_inner, read_margins_on_channel_inner,
 };
 pub use icons::search_icons_inner;
+#[cfg(feature = "desktop")]
+pub use invoices::tauri_commands as invoices_commands;
+pub use invoices::{
+    ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
+    read_invoice_files_inner, retry_invoice_reading_inner,
+};
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use kwh_price::{
     correct_kwh_price_inner, read_kwh_price_inner, read_kwh_price_with_exact_inner,
@@ -384,6 +391,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             moves::tauri_commands::preview_offer_move,
             moves::tauri_commands::preview_article_merge,
             moves::tauri_commands::merge_articles,
+            invoices::tauri_commands::choose_invoice_files,
+            invoices::tauri_commands::read_invoice_files,
+            invoices::tauri_commands::retry_invoice_reading,
+            invoices::tauri_commands::list_invoices,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

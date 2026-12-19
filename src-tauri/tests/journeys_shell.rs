@@ -34,6 +34,9 @@ use comptoir_lib::commands::{
     delete_appliance_inner, delete_channel_inner, list_channels_inner, read_channel_inner,
 };
 use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
+use comptoir_lib::commands::{
+    list_invoices_inner, read_invoice_files_inner, retry_invoice_reading_inner,
+};
 use comptoir_lib::contract::{CountedParts, JournalChange};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -3093,4 +3096,127 @@ async fn cpt_16_17_the_inspector_of_a_request_asked_over_the_loopback_answers_as
     assert_eq!(read[2].json()["acceptShown"], "Cr\u{E9}er la recette");
     assert_eq!(unknown.status, 422);
     assert_eq!(unknown.json()["kind"], "unknown_request");
+}
+
+/// Waits, as the screen asks every few milliseconds, until the shell reads no invoice.
+async fn once_the_shell_has_read(shell: &Shell) {
+    for _ in 0..600 {
+        if !shell.invoices.is_reading() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the readings of the shell never ended")
+}
+
+/// A file given by its bytes, as the window gives a file dropped.
+fn given_by_its_bytes(name: &str, bytes: &[u8]) -> Value {
+    use base64::Engine as _;
+    json!({
+        "kind": "bytes",
+        "base64": base64::engine::general_purpose::STANDARD.encode(bytes),
+        "name": name,
+    })
+}
+
+/// The list of every invoice as its operation answers it, on the shell's ports.
+async fn every_invoice_listed(shell: &Shell) -> Value {
+    let ports = shell.purchasing.ports().await;
+    let venue = comptoir_lib::venue::VatOfTheVenue(ports.unit);
+    let filter =
+        serde_json::from_value(json!({ "supplierId": null, "search": "" })).expect("a filter");
+    as_json(list_invoices_inner(ports.unit, &venue, ports.station_time, filter).await)
+}
+
+#[test]
+fn cpt_29_13_ac5_the_shell_reads_every_file_as_the_set_writes_ex_2041() {
+    let set = comptoir_example_data::example_data();
+
+    assert_eq!(
+        journeys::the_invoice_ex_2041(),
+        comptoir_lib::example_data::the_invoice_to_read_as_read(&set)
+    );
+}
+
+#[tokio::test]
+async fn cpt_29_13_ac5_each_command_of_the_invoices_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on(folder.path()).await;
+    let every = json!({ "filter": { "supplierId": null, "search": "" } });
+    let set = comptoir_example_data::example_data();
+    let ex_2041 = comptoir_example_data::invoice_files()
+        .into_iter()
+        .find(|file| file.name == set.invoice_to_read.file_name)
+        .expect("the file of EX-2041");
+
+    let chosen = invoke(address, "choose_invoice_files", &json!({})).await;
+    let listed = invoke(address, "list_invoices", &every).await;
+    let listed_by_the_operation = every_invoice_listed(&shell).await;
+    let files = json!({ "files": [
+        given_by_its_bytes("EX-2041.pdf", &ex_2041.bytes),
+        given_by_its_bytes("photo-exemple.jpg", b"\xFF\xD8\xFF\xE0 pas-une-facture"),
+        given_by_its_bytes("IMG_0412.HEIC", b"\xFF\xD8\xFF\xE0 pas-de-reseau"),
+    ] });
+    let given = invoke(address, "read_invoice_files", &files).await;
+    once_the_shell_has_read(&shell).await;
+    let read = invoke(address, "list_invoices", &every).await;
+    let read_by_the_operation = every_invoice_listed(&shell).await;
+    let ids: Vec<String> =
+        serde_json::from_value(given.json()).expect("the identifiers of the files given");
+    let read_again = invoke(
+        address,
+        "retry_invoice_reading",
+        &json!({ "invoiceId": ids[0] }),
+    )
+    .await;
+    let read_again_by_the_operation = as_json(
+        retry_invoice_reading_inner(&shell.invoices, ids[0].parse().expect("an identifier")).await,
+    );
+    let text = json!({ "files": [given_by_its_bytes("notes-exemple.txt", b"un texte exemple")] });
+    let refused = invoke(address, "read_invoice_files", &text).await;
+    let refused_by_the_operation = as_json(
+        read_invoice_files_inner(
+            &shell.invoices,
+            &shell.chosen_invoice_files,
+            serde_json::from_value(text["files"].clone()).expect("the files"),
+        )
+        .await,
+    );
+
+    assert_eq!((chosen.status, chosen.json()), (200, Value::Null));
+    assert_eq!(
+        (listed.status, listed.json()),
+        (200, listed_by_the_operation)
+    );
+    assert_eq!(given.status, 200, "{}", given.body);
+    assert_eq!(ids.len(), 3);
+    assert_eq!((read.status, read.json()), (200, read_by_the_operation));
+    let state_of = |id: &str| {
+        read.json()["invoices"]
+            .as_array()
+            .expect("the invoices")
+            .iter()
+            .find(|row| row["id"] == json!(id))
+            .map(|row| (row["state"].clone(), row["stateShown"].clone()))
+            .expect("the row of the file")
+    };
+    assert_eq!(
+        state_of(&ids[0]),
+        (json!("to_review"), json!("À relire, 1 ligne à relier"))
+    );
+    assert_eq!(
+        state_of(&ids[1]),
+        (json!("failed"), json!("Aucune facture dans ce fichier."))
+    );
+    assert_eq!(
+        state_of(&ids[2]),
+        (json!("waiting_for_the_network"), json!("Attend le réseau"))
+    );
+    assert_eq!(read_again.status, 422);
+    assert_eq!(read_again.json(), read_again_by_the_operation);
+    assert_eq!(read_again.json()["kind"], json!("invoice_read_already"));
+    assert_eq!(refused.status, 422);
+    assert_eq!(refused.json(), refused_by_the_operation);
+    assert_eq!(refused.json()["kind"], json!("file_unreadable"));
 }

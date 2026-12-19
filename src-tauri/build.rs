@@ -169,6 +169,10 @@ const COMMANDS: &[&str] = &[
     "preview_offer_move",
     "preview_article_merge",
     "merge_articles",
+    "choose_invoice_files",
+    "read_invoice_files",
+    "retry_invoice_reading",
+    "list_invoices",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

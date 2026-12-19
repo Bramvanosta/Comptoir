@@ -12,13 +12,13 @@ use comptoir_kernel::{Amount, Name, Quantity, Ratio, Unit};
 
 use super::{InMemory, an_actor, an_example_write, example_id, read, recorder};
 use crate::testing::{
-    a_supplier, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer, day,
+    a_supplier, an_arrival, an_article, an_invoice, an_invoice_file, an_invoice_line, an_offer, day,
 };
 use crate::{
-    ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceId,
-    InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository, InvoiceState,
-    LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository, Pack,
-    PackDescription, ReadingByAi, SupplierRepository,
+    ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceFileKind,
+    InvoiceId, InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository,
+    InvoiceState, LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository,
+    Pack, PackDescription, ReadingByAi, SupplierRepository,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -149,11 +149,14 @@ fn a_file_of_every_byte() -> InvoiceFile {
 pub async fn keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = a_file_of_every_byte();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    // A time to the nanosecond, kept as it was.
+    let added_at = an_arrival() + chrono::TimeDelta::nanoseconds(123_456_789);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, added_at);
 
     add(&harness, &invoice, &file).await;
 
     assert_eq!(find(&harness, invoice.id()).await, Some(invoice.clone()));
+    assert_eq!(invoice.added_at(), added_at);
     let kept = file_of(&harness, invoice.id()).await;
     assert_eq!(kept.as_ref().map(InvoiceFile::bytes), Some(file.bytes()));
     assert_eq!(kept, Some(file));
@@ -162,10 +165,96 @@ pub async fn keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it<H: 
     assert_eq!(listed[0].id, invoice.id());
     assert_eq!(listed[0].state, InvoiceState::ToRead { failure: None });
     assert_eq!(listed[0].line_count, 0);
+    assert_eq!(listed[0].lines_to_link, 0);
+    assert_eq!(listed[0].added_at, added_at);
+    assert!(listed[0].labels.is_empty());
+}
+
+/// CPT-29.13: the list counts the lines of an invoice still to link as its page reads them: linked
+/// to nothing yet, or to an offer or an article deleted since; never a line linked to an offer or
+/// an article the station has, to an article to create, or left.
+pub async fn lists_the_lines_still_to_link_those_whose_offer_or_article_is_gone_among_them<
+    H: InvoicesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let supplier = a_supplier().with_id(example_id(0xf1).into()).build();
+    let article = an_article().with_id(example_id(0x213).into()).build();
+    let offer = an_offer()
+        .with_id(example_id(0x301).into())
+        .of_article(article.id())
+        .from_supplier(supplier.id())
+        .preferred()
+        .build();
+    let actor = an_actor();
+    let unit = harness.unit().run(
+        &actor,
+        async |stores: &mut H::Stores, entries: &mut Entries| {
+            stores.add_supplier(&supplier).await?;
+            stores.add_article(&article).await?;
+            stores.add_offer(&offer).await?;
+            entries.record(an_example_write());
+            Ok(Outcome::Commit(()))
+        },
+    );
+    unit.await
+        .unwrap_or_else(|e| panic!("the supplier, the article and the offer: {e}"));
+    let mascarpone = Name::parse("Mascarpone 40 %", "the name of an article")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let links = [
+        InvoiceLineLink::ToLink,
+        InvoiceLineLink::Offer {
+            offer_id: offer.id(),
+            by: LinkedBy::Label,
+        },
+        InvoiceLineLink::Offer {
+            offer_id: example_id(0x3ff).into(),
+            by: LinkedBy::Person,
+        },
+        InvoiceLineLink::Article {
+            article_id: article.id(),
+            pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+        },
+        InvoiceLineLink::Article {
+            article_id: example_id(0x2ff).into(),
+            pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+        },
+        InvoiceLineLink::ToCreate(ArticleToCreate {
+            name: mascarpone,
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+        }),
+        InvoiceLineLink::Left {
+            by: LeftBy::Discount,
+        },
+    ];
+    let invoice = (1..)
+        .zip(links)
+        .fold(
+            an_invoice()
+                .with_id(invoice_id(0xa01))
+                .from_supplier(supplier.id()),
+            |built, (at, link)| {
+                built.with_line(
+                    an_invoice_line()
+                        .with_id(example_id(0xb00 + at).into())
+                        .linked(link)
+                        .build(),
+                )
+            },
+        )
+        .build();
+
+    add(&harness, &invoice, &an_invoice_file()).await;
+
+    let listed = listed(&harness).await;
+    assert_eq!(listed[0].line_count, 7);
+    assert_eq!(listed[0].lines_to_link, 3);
 }
 
 /// CPT-29.1 AC3: an invoice is listed with the name of its supplier, its number, its date, its
-/// count of lines and its amount excluding VAT.
+/// count of lines and its amount excluding VAT; and, for the list of CPT-29.13, the name and the
+/// kind of its file, its amount including VAT and the labels of its lines in their order.
 pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_amount<
     H: InvoicesHarness,
 >() {
@@ -181,7 +270,9 @@ pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_am
         },
     );
     unit.await.unwrap_or_else(|e| panic!("the supplier: {e}"));
-    let second_line = an_invoice_line().with_id(example_id(0xb02).into());
+    let second_line = an_invoice_line()
+        .with_id(example_id(0xb02).into())
+        .labelled("PARTICIPATION LIVRAISON");
     let invoice = an_invoice()
         .with_id(invoice_id(0xa01))
         .from_supplier(supplier.id())
@@ -211,7 +302,14 @@ pub async fn lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_am
     assert_eq!(listed.date, invoice.date().copied());
     assert_eq!(listed.line_count, 2);
     assert_eq!(listed.amount_excluding_vat, Some(Amount::of_cents(12_610)));
+    assert_eq!(listed.amount_including_vat, Some(Amount::of_cents(13_304)));
     assert_eq!(listed.state, InvoiceState::ToReview);
+    assert_eq!(listed.file_name, "facture-exemple.pdf");
+    assert_eq!(listed.file_kind, InvoiceFileKind::Pdf);
+    assert_eq!(
+        listed.labels,
+        ["BEURRE EXEMPLE PLQ 1KG", "PARTICIPATION LIVRAISON"]
+    );
 }
 
 /// CPT-29.1 AC2: an invoice replaced keeps what was read of it, its lines and its readings by AI
@@ -221,7 +319,7 @@ pub async fn replaces_an_invoice_with_its_lines_and_its_readings_by_ai_its_file_
 >() {
     let harness = harness::<H>().await;
     let file = a_file_of_every_byte();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     add(&harness, &invoice, &file).await;
     let failed = ReadingByAi {
         id: example_id(0x501),
@@ -266,8 +364,8 @@ pub async fn removes_an_invoice_with_its_file_and_says_it_removed_none_the_secon
 >() {
     let harness = harness::<H>().await;
     let file = a_file_of_every_byte();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
-    let other = Invoice::to_read(invoice_id(0xa02), &an_invoice_file());
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
+    let other = Invoice::to_read(invoice_id(0xa02), &an_invoice_file(), an_arrival());
     add(&harness, &invoice, &file).await;
     add(&harness, &other, &an_invoice_file()).await;
     let id = invoice.id();
@@ -314,7 +412,7 @@ pub async fn finds_no_invoice_for_an_identifier_no_invoice_has_and_replaces_none
 pub async fn keeps_an_invoice_outside_the_change_journal<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     let reading = ReadingByAi {
         id: example_id(0x501),
         cost: 0,
@@ -342,7 +440,7 @@ pub async fn fails_the_unit_of_an_invoice_added_under_an_identifier_an_invoice_h
 >() {
     let harness = harness::<H>().await;
     let file = a_file_of_every_byte();
-    let first = Invoice::to_read(invoice_id(0xa01), &file);
+    let first = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     add(&harness, &first, &file).await;
     let second = an_invoice().with_id(first.id()).build();
 
@@ -365,7 +463,7 @@ pub async fn keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_th
 >() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     let failure = harness.a_failure();
 
     let unit = tried_outside_the_journal(&harness, async |stores: &mut H::Stores| {
@@ -419,7 +517,7 @@ pub async fn replaces_an_invoice_with_what_each_of_its_lines_is_linked_to<H: Inv
     unit.await
         .unwrap_or_else(|e| panic!("the supplier, the article and the offer: {e}"));
     let file = an_invoice_file();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     add(&harness, &invoice, &file).await;
     let mascarpone = Name::parse("Mascarpone 40 %", "the name of an article")
         .unwrap_or_else(|refusal| panic!("{}", refusal.message));
@@ -706,7 +804,7 @@ pub async fn reads_the_invoices_recorded_between_two_days_with_their_lines<H: In
 pub async fn keeps_a_line_without_a_label<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     add(&harness, &invoice, &file).await;
     let read = an_invoice()
         .with_id(invoice.id())
@@ -734,7 +832,7 @@ pub async fn keeps_a_line_without_a_label<H: InvoicesHarness>() {
 pub async fn keeps_a_rate_of_vat_just_under_a_hundred_exactly<H: InvoicesHarness>() {
     let harness = harness::<H>().await;
     let file = an_invoice_file();
-    let invoice = Invoice::to_read(invoice_id(0xa01), &file);
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
     add(&harness, &invoice, &file).await;
     // 99,999999999999999999 %: a float of 64 bits reads it as 100.
     let just_under = Ratio::of(
@@ -770,6 +868,7 @@ macro_rules! invoices_contract {
         $crate::__purchasing_contract_tests!(invoices; [$($form)*];
             keeps_an_invoice_added_with_its_file_byte_for_byte_and_lists_it,
             lists_an_invoice_with_the_name_of_its_supplier_its_lines_and_its_amount,
+            lists_the_lines_still_to_link_those_whose_offer_or_article_is_gone_among_them,
             replaces_an_invoice_with_its_lines_and_its_readings_by_ai_its_file_unchanged,
             removes_an_invoice_with_its_file_and_says_it_removed_none_the_second_time,
             finds_no_invoice_for_an_identifier_no_invoice_has_and_replaces_none,

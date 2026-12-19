@@ -6,7 +6,7 @@
 //! from the journal instead.
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{IdGenerator, Refusal, StationTime};
+use comptoir_kernel::{Clock, IdGenerator, Refusal, StationTime};
 
 use super::article_ports::ArticleRepository;
 use super::invoice_lines::{InvoiceLineMatching, matched};
@@ -52,10 +52,12 @@ impl From<InvoiceFileOutcome> for AddInvoiceOutcome {
     }
 }
 
-/// What adding an invoice goes through: the write unit and the generator of identifiers.
+/// What adding an invoice goes through: the write unit, the generator of identifiers and the
+/// clock, whose now is when the file came.
 pub struct AddInvoicePorts<'a, U> {
     pub writes: &'a U,
     pub ids: &'a dyn IdGenerator,
+    pub clock: &'a dyn Clock,
 }
 
 /// A file given to read as an invoice, and who gives it.
@@ -82,22 +84,73 @@ where
         bytes,
         actor,
     } = request;
-    let file = match InvoiceFile::of(&file_name, bytes) {
-        Ok(file) => file,
-        Err(refusal) => {
-            return Ok(Err(Refusal {
-                outcome: refusal.outcome.into(),
-                message: refusal.message,
-            }));
-        }
+    let request = AddInvoicesRequest {
+        files: vec![(file_name, bytes)],
+        actor,
     };
-    let invoice = Invoice::to_read(ports.ids.new_id().into(), &file);
+    Ok(add_invoices_to_read(ports, request)
+        .await?
+        .map(|mut invoices| invoices.remove(0))
+        .map_err(|refused| refused.refusal))
+}
+
+/// Files given together to read as invoices, each by its name and its bytes, and who gives them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddInvoicesRequest {
+    pub files: Vec<(String, Vec<u8>)>,
+    pub actor: Actor,
+}
+
+/// The file of those given together that is refused, by its place among them and its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileRefused {
+    pub place: usize,
+    pub name: String,
+    pub refusal: Refusal<AddInvoiceOutcome>,
+}
+
+/// Keeps an invoice to read for each file given, in their order, in one unit: all or none, each
+/// come now. A file that is no PDF and no image, or of more than 30 MB, is refused
+/// `file_unreadable`, naming it, before the unit starts, and nothing is kept; a unit that fails
+/// keeps none of them.
+pub async fn add_invoices_to_read<U>(
+    ports: AddInvoicePorts<'_, U>,
+    request: AddInvoicesRequest,
+) -> Result<Result<Vec<Invoice>, FileRefused>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: InvoiceRepository<Error = U::Error>,
+{
+    let AddInvoicesRequest { files, actor } = request;
+    let added_at = ports.clock.now();
+    let mut kept = Vec::with_capacity(files.len());
+    for (place, (name, bytes)) in files.into_iter().enumerate() {
+        match InvoiceFile::of(&name, bytes) {
+            Ok(file) => {
+                let invoice = Invoice::to_read(ports.ids.new_id().into(), &file, added_at);
+                kept.push((invoice, file));
+            }
+            Err(refusal) => {
+                let refusal = Refusal {
+                    outcome: refusal.outcome.into(),
+                    message: refusal.message,
+                };
+                return Ok(Err(FileRefused {
+                    place,
+                    name,
+                    refusal,
+                }));
+            }
+        }
+    }
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        stores.add_invoice(&invoice, &file).await?;
+        for (invoice, file) in &kept {
+            stores.add_invoice(invoice, file).await?;
+        }
         Ok(outside_the_journal(entries, ()))
     };
     ports.writes.run(&actor, work).await?;
-    Ok(Ok(invoice))
+    Ok(Ok(kept.into_iter().map(|(invoice, _)| invoice).collect()))
 }
 
 // Keeping a reading.

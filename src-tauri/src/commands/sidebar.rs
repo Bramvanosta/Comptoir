@@ -7,7 +7,7 @@ use std::path::Path;
 
 use comptoir_kernel::shown_number;
 use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
-use comptoir_purchasing::{ArticleReading, OfferReading};
+use comptoir_purchasing::{ArticleReading, InvoiceListing, OfferReading};
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
 use comptoir_requests::{RequestReading, list_waiting_requests};
 use uuid::Uuid;
@@ -28,14 +28,16 @@ use crate::station_preferences::StationPreferencesFiles;
 /// "À regarder" on the channel the station shows with the labour it keeps (CPT-14.4) and each
 /// category with its count; under Achats, the number of the articles and of the suppliers; under
 /// Rentabilité, the number of the channels and of the appliances; beside Activité, the number of
-/// the requests waiting for the person (CPT-16.11); each count written.
+/// the requests waiting for the person (CPT-16.11); beside Factures, the number of the invoices to
+/// read or to review (CPT-29.13, decisions.md, "The choices of the tickets of M5", 12); each count
+/// written.
 pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E>(
     purchasing: &PurchasingPorts<'_, U, A, Q, B>,
     full_costs: &FullCostsPorts<'_, P, R, I, L, V, E>,
     shown_on: ShownOn,
 ) -> Result<Sidebar, ErrorDto>
 where
-    U: PurchasingUnit<E> + RequestReading<Error = E>,
+    U: PurchasingUnit<E> + RequestReading<Error = E> + InvoiceListing<Error = E>,
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
@@ -68,12 +70,24 @@ where
         .map_err(ErrorDto::database)?;
     let waiting_count =
         u32::try_from(waiting.len()).expect("requests are asked one by one: far fewer than 2^32");
+    let invoices = purchasing
+        .unit
+        .list_invoices()
+        .await
+        .map_err(ErrorDto::database)?;
+    let invoices_count = invoices
+        .iter()
+        .filter(|invoice| !invoice.state.is_recorded())
+        .count();
+    let invoices_count =
+        u64::try_from(invoices_count).expect("invoices are added one by one: far fewer than 2^64");
     Ok(Sidebar {
         venue_name: venue_name_of(venue).await?,
         recipes: recipes_counted,
         purchasing: PurchasingInTheSidebar {
             articles_shown: shown_number(articles.count.into()),
             suppliers_shown: shown_number(suppliers_count.into()),
+            invoices_shown: shown_number(invoices_count),
         },
         profitability: ProfitabilityInTheSidebar {
             channels_shown: shown_number(channels_count.into()),
