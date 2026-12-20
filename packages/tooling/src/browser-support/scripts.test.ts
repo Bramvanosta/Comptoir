@@ -147,6 +147,7 @@ describe("the scripts of the interface read against Safari 13.1", () => {
 
 const MAIN = fileURLToPath(new URL("./scripts-main.ts", import.meta.url));
 const MANIFEST = fileURLToPath(new URL("../../../../package.json", import.meta.url));
+const CHECK_ALL = fileURLToPath(new URL("../../../../scripts/check-all.sh", import.meta.url));
 
 /** What `pnpm check:scripts` runs, in a repository: its exit code and what it prints. */
 function runCheck(root: string): { status: number | null; output: string } {
@@ -174,11 +175,12 @@ describe("the command of the check of the scripts", () => {
     const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
     expect(manifest).toMatchObject({
       scripts: {
-        check: expect.stringContaining("pnpm --silent check:scripts"),
+        check: "sh scripts/check-all.sh",
         "check:scripts":
           "sh scripts/quiet.sh node packages/tooling/src/browser-support/scripts-main.ts",
       },
     });
+    expect(readFileSync(CHECK_ALL, "utf8")).toContain("pnpm --silent check:scripts");
   });
 
   it("CPT-23.18 AC2: has no allowlist, so that a finding fails it", () => {

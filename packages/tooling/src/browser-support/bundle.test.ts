@@ -157,17 +157,19 @@ describe("the built interface read against Safari 13.1", () => {
 });
 
 const MANIFEST = fileURLToPath(new URL("../../../../package.json", import.meta.url));
+const CHECK_ALL = fileURLToPath(new URL("../../../../scripts/check-all.sh", import.meta.url));
 
 describe("the command of the check of the bundle", () => {
   it("AC1: runs in `pnpm check`, which CI runs on every push", () => {
     const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
     expect(manifest).toMatchObject({
       scripts: {
-        check: expect.stringContaining("pnpm --silent check:bundle"),
+        check: "sh scripts/check-all.sh",
         "check:bundle":
           "sh scripts/quiet.sh node packages/tooling/src/browser-support/bundle-main.ts",
       },
     });
+    expect(readFileSync(CHECK_ALL, "utf8")).toContain("pnpm --silent check:bundle");
   });
 });
 

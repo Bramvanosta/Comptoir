@@ -304,3 +304,9 @@ comptoir-requests = { workspace = true, features = ["test-support"] }
 # The example data set and its reference cases, read through the composed ports of the costs
 # (tests/costs_reference_cases.rs).
 comptoir-example-data = { path = "crates/example-data" }
+
+# The dependencies are built without debug information in the debug build: a backtrace still
+# names their functions, and the target folder is some gigabytes smaller and links faster. The
+# crates of the workspace keep theirs, for the debugger.
+[profile.dev.package."*"]
+debug = false
