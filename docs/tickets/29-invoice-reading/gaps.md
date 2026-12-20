@@ -35,3 +35,24 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1 (decisions.md, "A reading under way"): nothing told the person that the reading was going on.
 - Mockup: `M5-factures` (docs/design/prune-a/build/screens-m5.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png
+
+### G-rc3-2-1
+- Ticket: Recette 0.3.0-rc.1 CPT-2, the article another line creates
+- Gap: `Ligne-creee-par-une-autre` draws "Farine T65 exemple" (example) on top of "Relier à un article" with the icon of its type; the row shows the package icon in slate, since an article to create has no icon until the recording gives it one.
+- Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): the core keeps no icon for a line to create, and guessing one on the screen would show another icon than the recording gives.
+- Mockup: `Ligne-creee-par-une-autre` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-created-by-another-light-1280.png
+
+### G-rc3-2-2
+- Ticket: Recette 0.3.0-rc.1 CPT-2, what the article is dosed in, not proposed
+- Gap: The mockups draw "Se dose en" always chosen; when the reading proposes no unit and no pack, none is chosen, and "Créer et relier" asks it under the control, "Choisis comment il se dose avant « Créer et relier ».", as it asks the type.
+- Followed: Claude's call, 2026-12-20, on Bram's decision for the type (decisions.md, "The article a line proposes"): a unit not read is not guessed either.
+- Mockup: `Ligne-type-incertain` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-type-unsure-light-1280.png
+
+### G-rc3-2-3
+- Ticket: Recette 0.3.0-rc.1 CPT-2, a line read before the proposals
+- Gap: No mockup draws a line read before the proposals: its form starts empty but for the pack printed as a unit (`1 kg`, with "Se dose en" following it) and the container printed when it is no unit ("pot" in "Contenant"), neither marked, since the reading interpreted nothing.
+- Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): what the line prints is not an interpretation.
+- Mockup: none
+- Built: no screen; `cpt_2_a_line_read_before_proposes_nothing_interpreted` (src-tauri/tests/invoices_operations.rs)
