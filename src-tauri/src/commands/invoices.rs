@@ -264,6 +264,10 @@ pub(super) fn failure_said(
     }
 }
 
+/// What the state of an invoice whose reading is asked says, while it waits its turn or is under
+/// way: its row and its screen (Recette 0.3.0-rc.1, CPT-12).
+pub(super) const READING_UNDER_WAY: &str = "Lecture en cours";
+
 /// What the state of an invoice to review says: `À relire`, with its lines to link,
 /// `À relire, 1 ligne à relier`.
 fn to_review_said(lines_to_link: u64) -> String {
@@ -321,9 +325,12 @@ fn shown_invoice(
 ) -> ShownInvoice {
     let lines_to_link = u64::try_from(invoice.lines_to_link).expect("far fewer lines than 2^64");
     let (state, state_shown, hint_shown, can_retry) = match invoice.state {
+        // An invoice to read that never failed is asked: waiting its turn or under way, since
+        // the core asks every such invoice as its file is given, at a start and after an import
+        // (`InvoiceReadings`).
         InvoiceState::ToRead { failure: None } => (
             ShownInvoiceState::ToRead,
-            "Pas encore lue".to_string(),
+            READING_UNDER_WAY.to_string(),
             None,
             false,
         ),

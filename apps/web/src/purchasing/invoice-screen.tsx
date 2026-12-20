@@ -48,7 +48,6 @@ import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { badgeOfLine, InvoiceInspector, rowToneOf } from "./invoice-inspector.tsx";
 import { stateOfARecording } from "./invoice-recorded.ts";
-import { useRecordingBanner } from "./recording-banner.ts";
 import {
   InvoiceSends,
   InvoiceSentField,
@@ -56,6 +55,8 @@ import {
   useSending,
 } from "./invoice-sent-field.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
+import { ReadingUnderWay } from "./reading-under-way.tsx";
+import { useRecordingBanner } from "./recording-banner.ts";
 import { SupplierCreationSheet } from "./supplier-creation-sheet.tsx";
 import "./invoice.css";
 
@@ -511,7 +512,13 @@ export function InvoiceScreen(): ReactElement {
         <>
           <ScreenToolbar
             title={invoice.title}
-            subtitle={invoice.subtitle}
+            subtitle={
+              invoice.state === "to_read" ? (
+                <ReadingUnderWay said={invoice.subtitle} />
+              ) : (
+                invoice.subtitle
+              )
+            }
             isReachedFromAList
             badge={{ colour: BadgeColour.Slate, icon: ReceiptIcon }}
           >

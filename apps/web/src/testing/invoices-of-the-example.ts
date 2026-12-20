@@ -152,7 +152,7 @@ function notReadYet(id: string, title: string, isAPhoto: boolean): ShownInvoice 
     dateShown: "30 nov. 2026",
     linesShown: null,
     amountShown: null,
-    stateShown: "Pas encore lue",
+    stateShown: "Lecture en cours",
     hintShown: null,
     canRetry: false,
   };

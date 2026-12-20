@@ -2363,3 +2363,9 @@ Decided by Bram on 2026-12-20, at the acceptance of 0.3.0-rc.1 (CPT-10), on an a
 - **The invoices keep their lines.** An invoice line or a label linked to one of the offers keeps the link, as when an offer is deleted alone: the spending counts it apart, as a line whose offer is gone since, and the undo brings back the offer it names.
 - **The undo of a creation is unchanged.** Undoing the write that created an article still refuses it when an offer was added to it since (`article_in_use`, naming the offer), as decided for the undo of a write (a later entry naming an object the write created): the undo deletes only what the write created.
 - The tool `delete_article` of the assistant asks the same deletion, its offers going with the article once a person accepts it.
+
+### A reading under way
+
+Decided by Bram on 2026-12-20, at the acceptance of 0.3.0-rc.1 (CPT-12): a file being read said "Pas encore lue", with nothing that moved.
+
+- **"Lecture en cours", with the spinner.** An invoice to read whose reading never failed is always asked, since the core asks every such invoice as its file is given, at a start and after an import (`InvoiceReadings`): it waits its turn or is under way. The core says it "Lecture en cours" (`list_invoices` and the subtitle of `read_invoice`), where it said "Pas encore lue", and the screen draws the spinner of the kit before those words, in the column "État" of Factures and under the title of the invoice opened. It turns as the spinner of a busy button, slowly for a person who asks for less motion. "Pas encore lue" stays under the title of the row of every file not read yet, as `M5-factures` draws it (G-rc3-1). This replaces the state "Pas encore lue" of "The screens of the invoices and their reading".

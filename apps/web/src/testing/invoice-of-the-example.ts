@@ -200,6 +200,38 @@ export const EX_2041_RECORDED: ShownInvoiceRead = {
   canRecord: false,
 };
 
+/**
+ * The PDF of EX-2041 opened while its reading is under way (Recette 0.3.0-rc.1, CPT-12): titled by
+ * its file, "Lecture en cours" under it, nothing read yet.
+ */
+export const EX_2041_UNDER_READING: ShownInvoiceRead = {
+  id: EX_2041,
+  state: "to_read",
+  title: "EX-2041.pdf",
+  subtitle: "Lecture en cours",
+  fields: {
+    supplierId: null,
+    supplierShown: null,
+    supplierWritten: null,
+    number: "",
+    dateShown: "",
+    amountHeading: "Montant HT",
+    amountShown: "",
+    canChange: false,
+  },
+  linesMeta: "0",
+  lines: [],
+  total: {
+    heading: "Total des lignes",
+    shown: "0,00 €",
+    checked: { shown: "montant de la facture à saisir", tone: "muted" },
+  },
+  recordShown: "Enregistrer la facture",
+  canRecord: false,
+  recordHelp: null,
+  file: { ...EX_2041_READ.file, readShown: null, costShown: null },
+};
+
 /** The identifier the core gives the article "Mascarpone 40 %" its recording creates. */
 export const MASCARPONE_ID = "0193a000-0000-7000-8000-0000000004c1";
 

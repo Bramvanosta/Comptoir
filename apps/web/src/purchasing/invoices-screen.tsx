@@ -42,6 +42,7 @@ import { Path } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
+import { ReadingUnderWay } from "./reading-under-way.tsx";
 import "./invoices.css";
 
 /**
@@ -69,9 +70,10 @@ function badgeOf(invoice: ShownInvoice) {
 }
 
 /**
- * What the state of an invoice says, in the core's words: muted once recorded, in the warning
- * tone while it waits for the network or is to review, in the bad tone when its reading failed,
- * with what the person can do under it and "Réessayer" for a reading that can be asked again.
+ * What the state of an invoice says, in the core's words: after the spinner while it is read,
+ * muted once recorded, in the warning tone while it waits for the network or is to review, in the
+ * bad tone when its reading failed, with what the person can do under it and "Réessayer" for a
+ * reading that can be asked again.
  */
 function StateCell({
   invoice,
@@ -82,7 +84,7 @@ function StateCell({
 }): ReactElement {
   const { t } = useTranslation();
   const said: Readonly<Record<ShownInvoiceState, ReactNode>> = {
-    to_read: <TextCell text={invoice.stateShown} />,
+    to_read: <TextCell text={<ReadingUnderWay said={invoice.stateShown} />} />,
     waiting_for_the_network: <Rate tone={RateTone.Warn}>{invoice.stateShown}</Rate>,
     failed: <Rate tone={RateTone.Bad}>{invoice.stateShown}</Rate>,
     to_review: <Rate tone={RateTone.Warn}>{invoice.stateShown}</Rate>,

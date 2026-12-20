@@ -19,6 +19,7 @@ import {
   EX_2041_READ,
   EX_2041_RECORDED,
   EX_2041_RECORDING,
+  EX_2041_UNDER_READING,
   LINE,
   NO_ARTICLE,
   PREVIEW_OF_EX_2041,
@@ -342,6 +343,18 @@ test("CPT-29.7 AC5: EX-2041 recorded shows no field to type and no button, its s
   await expect(inspectorOf(page).locator(".ui-line").filter({ hasText: "TVA" })).toHaveText(
     "TVA5,5\u00a0%",
   );
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under way says Lecture en cours under its title, after the spinner", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading", EX_2041_UNDER_READING);
+
+  const subtitle = toolbarOf(page).locator(".invoices-reading");
+  await expect(subtitle).toHaveText("Lecture en cours");
+  await expect(subtitle.locator(".invoices-reading-spinner")).toBeVisible();
+  await expect(toolbarOf(page).getByRole("button", { name: /^Enregistrer/u })).toBeDisabled();
   await keepScreen(page);
 });
 

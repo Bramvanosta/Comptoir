@@ -38,7 +38,7 @@ use uuid::Uuid;
 
 use super::assistant::cost_shown;
 use super::input::{name_refused, typed_quantity};
-use super::invoices::failure_said;
+use super::invoices::{READING_UNDER_WAY, failure_said};
 use super::moves::{conversion_lacking, dimension_key};
 use super::offers::shown_pack;
 use super::supplier_report::euros_of;
@@ -514,7 +514,7 @@ fn subtitle_of(
     match invoice.state() {
         InvoiceState::ToRead { failure } => {
             return failure.map_or_else(
-                || "Pas encore lue".to_string(),
+                || READING_UNDER_WAY.to_string(),
                 |failure| failure_said(failure).0.to_string(),
             );
         }

@@ -25,6 +25,36 @@
   margin-left: var(--space-8);
 }
 
+/* A reading under way (CPT-12): the spinner of the kit, 14 points in the muted colour, 6 points
+   before what the core says, turning as the spinner of a busy button turns. */
+.invoices-reading {
+  display: inline-flex;
+  align-items: center;
+}
+
+.invoices-reading-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-6);
+  color: var(--muted);
+  animation: invoices-reading-turn 0.8s linear infinite;
+}
+
+/* For a person who asks for less motion, it turns slowly, as the spinner of a busy button: still
+   the sign that the reading is under way, never a whirl. */
+@media (prefers-reduced-motion: reduce) {
+  .invoices-reading-spinner {
+    animation-duration: 3s;
+  }
+}
+
+@keyframes invoices-reading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* The refusal of a file, above the table, 16 points over it. */
 .invoices-refused {
   margin-bottom: var(--space-16);
