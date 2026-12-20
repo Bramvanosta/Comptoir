@@ -216,7 +216,7 @@ test("CPT-15.13 AC3: the carton moved to Beurre doux is its preferred offer, the
   // Playwright would first scroll the content it is drawn over, which carries the card and the
   // menu away: a press where the menu shows, as a person's.
   const move = await page
-    .getByRole("menuitem", { name: "Déplacer vers un autre article…" })
+    .getByRole("menuitem", { name: "Déplacer vers un autre article" })
     .boundingBox();
   expect(move).not.toBeNull();
   await page.mouse.click((move?.x ?? 0) + 20, (move?.y ?? 0) + 10);
@@ -284,7 +284,7 @@ test("CPT-15.13 AC5: Beurre doux merged into Beurre doux 82 % leaves Articles be
   await articleRow(page, "Beurre doux").click();
   await expect(usesOf(page)).toContainText("Recette exemple");
   await inspectorOf(page).getByRole("button", { name: "Autres actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Fusionner avec un autre article…" }).click();
+  await page.getByRole("menuitem", { name: "Fusionner avec un autre article" }).click();
   await chooseInTheSheet(page, "Garder", "Beurre doux 82 %");
   await expect(page.getByRole("dialog")).toContainText("Beurre doux devient Beurre doux 82 %");
   await checkAndKeepScreen(page, { screen: "article", state: "merge-journey" });

@@ -60,7 +60,7 @@ function useFieldRefs() {
 /**
  * An appliance in its row (`Appareils`): its badge, its name and the recipes that use it, then its
  * power in a pill, the bar and the figure of its utilisation, and "…", whose "Modifier
- * l'appareil…" turns the row into its form and "Supprimer l'appareil…" (⌘⌫) deletes it
+ * l'appareil" turns the row into its form and "Supprimer l'appareil" (⌘⌫) deletes it
  * (`Appareil-menu-supprimer`, CPT-16.22). Every figure and sentence is the core's.
  */
 function ApplianceRow({
@@ -319,7 +319,7 @@ function ApplianceCreation({
  * then the form of a new one. A write done reads the screen again (`onChanged`); the focus goes
  * back to the "…" of the row once its form closes.
  *
- * "Supprimer l'appareil…" asks the core to delete it, one deletion at a time (CPT-16.22). Deleted,
+ * "Supprimer l'appareil" asks the core to delete it, one deletion at a time (CPT-16.22). Deleted,
  * it is written at once and leaves the list behind its banner, whose "Annuler" brings it back from
  * the change journal, the focus on its "…" again; meanwhile the focus goes to the "…" of the row
  * after it, or before it. Refused because steps use it, the sheet names their recipes as the core

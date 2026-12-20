@@ -9,13 +9,13 @@ use specta::Type;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ScreenAction {
-    /// Imprimer la fiche technique…, on the page of a recipe.
+    /// Imprimer la fiche technique, on the page of a recipe.
     PrintSheet,
     /// Ajouter un composant, on a recipe in editing.
     AddComponent,
     /// Ajouter une étape, on a recipe in editing.
     AddStep,
-    /// Saisir un nouveau prix…, on an article whose preferred offer takes a price.
+    /// Saisir un nouveau prix, on an article whose preferred offer takes a price.
     EnterNewPrice,
     /// Dupliquer, on a recipe in editing.
     Duplicate,

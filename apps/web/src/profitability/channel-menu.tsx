@@ -35,7 +35,7 @@ type Answered = {
 
 /**
  * The menu "…" of the channel shown, after "Nouveau canal" (`Canal-menu-supprimer`, CPT-16.22):
- * "Renommer le canal…" gives the focus to the field "Nom" of its settings; "Supprimer le canal…"
+ * "Renommer le canal" gives the focus to the field "Nom" of its settings; "Supprimer le canal"
  * (⌘⌫) asks the core to delete it, one deletion at a time. Deleted, it is written at once and
  * leaves the segmented control behind its banner, whose "Annuler" brings it back from the change
  * journal and shows it again; refused because it sells, the sheet names its products as the core

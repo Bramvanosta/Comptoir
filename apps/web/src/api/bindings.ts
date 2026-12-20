@@ -138,7 +138,7 @@ export const commands = {
 	openUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_update_notes", undefined, options)),
 	/**  "Plus tard" and "OK": closes the window of the notes. */
 	closeUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("close_update_notes", undefined, options)),
-	/**  The results of "Aller à…" for a text, grouped and written. */
+	/**  The results of "Aller à" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**
 	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
@@ -2385,7 +2385,7 @@ export type PackagingQuantityChange = {
 	quantityPerPiece: string,
 };
 
-/**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
+/**  An action "Aller à" runs, which the interface does as its button or its menu item does. */
 export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
 /**
@@ -3181,13 +3181,13 @@ export type SaleCreation = {
  *  shown says which apply (`enable_menu_items`).
  */
 export type ScreenAction = 
-/**  Imprimer la fiche technique…, on the page of a recipe. */
+/**  Imprimer la fiche technique, on the page of a recipe. */
 "print_sheet" | 
 /**  Ajouter un composant, on a recipe in editing. */
 "add_component" | 
 /**  Ajouter une étape, on a recipe in editing. */
 "add_step" | 
-/**  Saisir un nouveau prix…, on an article whose preferred offer takes a price. */
+/**  Saisir un nouveau prix, on an article whose preferred offer takes a price. */
 "enter_new_price" | 
 /**  Dupliquer, on a recipe in editing. */
 "duplicate" | 

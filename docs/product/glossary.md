@@ -113,13 +113,13 @@ The words of the Mac application around the domain, from milestone UI (the redes
 
 | Code | Interface | Definition | Is not |
 |---|---|---|---|
-| Settings | Réglages | The window of the station's settings, apart from the main window, opened by "Réglages…" (⌘,) or from "Aller à…", one at most: its panes Général, Données, Assistant and Mises à jour | A page of the main window, as the Assistant settings of IA1 were |
+| Settings | Réglages | The window of the station's settings, apart from the main window, opened by "Réglages" (⌘,) or from "Aller à", one at most: its panes Général, Données, Assistant and Mises à jour | A page of the main window, as the Assistant settings of IA1 were |
 | Appearance | apparence | Light or dark, chosen in Réglages as Automatique (following the system), Clair or Sombre; a preference of the station kept beside its data, never journaled nor exported. A Mac on High Sierra stays light, the setting not offered | A theme of the printed sheet, which stays light |
 | Data folder | dossier des données | The folder of the station that holds its database and its preferences (the appearance, the check of updates), shown in Réglages with "Afficher dans le Finder" | An export |
-| Go to | Aller à… | The palette opened by ⌘K over the content: a search of the core over the recipes, the categories, the articles and the commands, which opens or runs the result chosen | Rechercher (⌘F), the search field of a list |
+| Go to | Aller à | The palette opened by ⌘K over the content: a search of the core over the recipes, the categories, the articles and the commands, which opens or runs the result chosen | Rechercher (⌘F), the search field of a list |
 | Update | mise à jour | A newer version of Comptoir read from the feed, downloaded at start without a word, its signature verified, and installed when Comptoir quits or at once by "Redémarrer" | |
 | Update card | (shown "Comptoir 0.2.0 est prêt", an example) | The card at the foot of the sidebar once an update is downloaded, with "Redémarrer" and "Nouveautés" | A status card, which the sidebar does not have |
-| Update notes | Nouveautés | The window that says what a new version brings, opened by "Nouveautés" or by "Rechercher les mises à jour…" | |
+| Update notes | Nouveautés | The window that says what a new version brings, opened by "Nouveautés" or by "Rechercher les mises à jour" | |
 | Reading by AI | lecture | One message Anthropic answered for Comptoir, the reading of a photo of a sheet or of the file of an invoice, kept with its moment, its model, the tokens it took in and gave out and its cost at that model's price then, in dollars as Anthropic bills; a reading that failed after Anthropic answered is one, one that never reached Anthropic is not. Réglages, Assistant says those of the month ("Ce mois-ci") | The bill of Anthropic, which counts; a call of an assistant through the MCP server, which its own account pays |
 | Automatic update check | Rechercher automatiquement | The setting of Mises à jour, on until it is turned off: the feed is read at start, once a day; a preference of the station like the appearance | Rechercher maintenant, which reads the feed when asked |
 

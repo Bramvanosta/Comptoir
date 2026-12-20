@@ -85,7 +85,7 @@ export type PackNameFieldProps = {
 
 /**
  * "Contenant", the name of the pack of an offer, optional, examples of it in its field ("sachet,
- * plaque, carton…") rather than in a hint under it.
+ * plaque, carton") rather than in a hint under it.
  */
 export function PackNameField({
   value,

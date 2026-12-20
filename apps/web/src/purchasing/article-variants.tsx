@@ -59,8 +59,8 @@ export type VariantHeadProps = {
 /**
  * The head of a variant in the inspector of its article (mockup Variante-article): its name, how
  * many offers it has as the core writes it, "Pour l'article" on the variant whose preferred offer
- * is the article's, and its menu "…": "Renommer la variante…" and "Poids d'un litre ou d'une
- * pièce…", which open their form in a popover beside the head, "Retenir pour l'article", greyed on
+ * is the article's, and its menu "…": "Renommer la variante" and "Poids d'un litre ou d'une
+ * pièce", which open their form in a popover beside the head, "Retenir pour l'article", greyed on
  * the variant for the article and on one without offer, "Ajouter une offre" for a variant that has
  * offers already, and "Supprimer la variante", behind the banner that brings it back.
  */

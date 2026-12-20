@@ -238,7 +238,7 @@ function useInvoiceFilesRead(onRead: () => void) {
 
   return {
     refused,
-    /** "Lire une facture…": the open panel of the system at once, then the files chosen read. */
+    /** "Lire une facture": the open panel of the system at once, then the files chosen read. */
     choose: async (): Promise<void> => {
       if (isChoosing.current) {
         return;
@@ -379,7 +379,7 @@ const countedOf = (invoices: ShownInvoices | undefined): string =>
  * Factures, the sub-entry of Achats after Fournisseurs (`M5-factures`): the invoices of the
  * supplier the pop-up keeps whose number, supplier or line holds the search, each with its state,
  * every word the core's (`list_invoices`); a row opens its invoice (its screen is CPT-29.7's).
- * "Lire une facture…" opens the open panel of the system at once and reads the files chosen, files
+ * "Lire une facture" opens the open panel of the system at once and reads the files chosen, files
  * dropped on the window are read by their bytes, under the veil of `M5-deposer` while they hover.
  * The list is read again once the database changed, the window taken the focus again, and a second
  * after each answer while an invoice is read. The frame puts it in a `Content`.

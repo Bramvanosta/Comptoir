@@ -78,7 +78,7 @@ function rateToneOf(tone: Tone): RateTone {
 
 /**
  * What the right of a line shows, as the core says it: the price before and after, a rate, a tag
- * and a figure, or, for a line to link, "Relier…", drawn as the mockup draws it: the row it is in
+ * and a figure, or, for a line to link, "Relier", drawn as the mockup draws it: the row it is in
  * is the control that opens what links it, in the inspector.
  */
 function PriceOfALine({ price }: { readonly price: ShownInvoiceLinePrice }): ReactNode {
@@ -160,7 +160,7 @@ function InvoiceLines({
 
 /**
  * The supplier of the invoice in a pop-up of macOS: every supplier of the station in the order the
- * core lists them, the invoice's checked, then "Nouveau fournisseur…", which opens the sheet of a
+ * core lists them, the invoice's checked, then "Nouveau fournisseur", which opens the sheet of a
  * new supplier the invoice then takes (decided by Bram on 2026-12-18, "The choices of the tickets of
  * M5", 10). Each choice is sent to the core, which matches the lines again.
  */
@@ -320,7 +320,7 @@ function InvoiceFields({
 
 /**
  * The menu "…" of an invoice (decided by Bram on 2026-12-18, "The choices of the tickets of M5",
- * 15): "Ouvrir dans Aperçu", and for an invoice not recorded "Supprimer la facture…", which asks
+ * 15): "Ouvrir dans Aperçu", and for an invoice not recorded "Supprimer la facture", which asks
  * first and then discards the invoice with its file, Factures opening; a recorded invoice is undone
  * from the journal, never deleted.
  */

@@ -1397,7 +1397,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
   await expect(format.getByRole("textbox", { name: "Format", exact: true })).toHaveValue("250");
   await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText("g");
   const container = form.getByRole("textbox", { name: "Contenant", exact: true });
-  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton");
   await container.fill("plaquette");
   await expect(form.getByText("Comme plaque, sac ou carton.")).toHaveCount(0);
   await expect(form.getByRole("combobox")).toHaveText(["Primeur exemple", "g"]);
@@ -1873,9 +1873,9 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
   await page.getByRole("button", { name: ITS_MENU }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Changer le prix",
-    "Modifier l'offre…",
+    "Modifier l'offre",
     "Ouvrir la page du produit",
-    "Déplacer vers un autre article…",
+    "Déplacer vers un autre article",
     "Supprimer l'offre",
   ]);
   await keepScreen(page);
@@ -1885,8 +1885,8 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
     .click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Changer le prix",
-    "Modifier l'offre…",
-    "Déplacer vers un autre article…",
+    "Modifier l'offre",
+    "Déplacer vers un autre article",
     "Supprimer l'offre",
   ]);
 });
@@ -1917,7 +1917,7 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await openTheArticle(page, "offer-edit", THE_CHOCOLATE);
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
 
   const form = inThePopover(page);
   // The pack in two rows: "Format", its size and its unit, then "Contenant", its name.
@@ -1926,7 +1926,7 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText(/kg/u);
   const container = form.getByRole("textbox", { name: "Contenant", exact: true });
   await expect(container).toHaveValue("seau");
-  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton");
   const formatBox = await format.boundingBox();
   const containerBox = await container.boundingBox();
   expect(containerBox?.y ?? 0).toBeGreaterThan((formatBox?.y ?? 0) + (formatBox?.height ?? 0) - 1);
@@ -1959,7 +1959,7 @@ test("Recette rc.5 B: what differs is sent as typed, a detail emptied removed, a
   const readAgain = answerTheArticle(page, THE_CHOCOLATE);
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
   const form = inThePopover(page);
   await form.getByRole("textbox", { name: "Marque" }).fill("Autre marque exemple");
   await form.getByRole("textbox", { name: "Note" }).fill("");
@@ -1986,7 +1986,7 @@ test("Recette rc.5 B: a link the core refuses as no page is said beside its fiel
   });
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
   const link = inThePopover(page).getByRole("textbox", { name: "Page du produit" });
   await link.fill("epicerie-exemple.fr");
   await inThePopover(page).getByRole("button", { name: "Enregistrer" }).click();
@@ -2071,7 +2071,7 @@ test("Recette rc.5 J: Renommer la variante opens its name beside its head, sent 
     answer: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
   });
 
-  await chooseForTheVariant(page, "70 %", "Renommer la variante…");
+  await chooseForTheVariant(page, "70 %", "Renommer la variante");
   const form = page.getByRole("dialog", { name: "Renommer la variante 70 %" });
   const name = form.getByRole("textbox", { name: "Nom" });
   await expect(name).toHaveValue("70 %");
@@ -2106,7 +2106,7 @@ test("Recette rc.5 J: Poids d'un litre ou d'une pièce opens the weights of the 
     ]),
   });
 
-  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce…");
+  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce");
   const form = page.getByRole("dialog", { name: "Poids de la variante 70 %" });
   await expect(form.getByRole("textbox", { name: "Poids d'une pièce" })).toHaveAttribute(
     "placeholder",

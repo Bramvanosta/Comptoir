@@ -48,7 +48,7 @@ export type ShellProps = {
 /**
  * The items of the menu bar that apply on every screen: Nouvelle recette (the list of recipes on
  * the creation of one), Nouvel article (Articles on the creation of one), Nouvelle recette depuis
- * une photo…, and the areas of Présentation. Réglages… is the shell's: it opens its own window.
+ * une photo, and the areas of Présentation. Réglages is the shell's: it opens its own window.
  */
 function ItemsOfEveryScreen(): null {
   const navigate = useNavigate();
@@ -131,7 +131,7 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * the list of recipes), the one the screen shows current in its place; Activité carries the pill
  * of the requests waiting, which a screen may read again at once. A screen is shown in a
  * `Content`, but one that lays out its own, its content beside its inspector. The banner of a removal not
- * sent yet lies over the bottom of the screen, whichever screen it was asked on. "Aller à…" (⌘K)
+ * sent yet lies over the bottom of the screen, whichever screen it was asked on. "Aller à" (⌘K)
  * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
  * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
  * on a right click but in a field. Once an update is downloaded, its card sits at the foot of the

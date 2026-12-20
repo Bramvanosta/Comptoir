@@ -852,7 +852,7 @@ export const desktopApi = {
   /** Closes the window of the notes of the update. */
   closeUpdateNotes: (): Promise<null> => answered(() => commands.closeUpdateNotes()),
   /**
-   * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
+   * The results of "Aller à" for a text, grouped, ordered and written by the core: the recipes,
    * the categories, the articles and the commands whose names hold it.
    */
   searchEverything: (text: string): Promise<SearchResults> =>

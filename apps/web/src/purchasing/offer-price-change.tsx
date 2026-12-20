@@ -32,7 +32,7 @@ type OfferPriceChangeProps = {
   readonly offerId: string;
   /** What the form is named by: the offer it changes the price of. */
   readonly label: string;
-  /** How many times "Saisir un nouveau prix…" asked for the amount. */
+  /** How many times "Saisir un nouveau prix" asked for the amount. */
   readonly focusAsked: number;
   /** Reads the offers again, once the current price of the offer changed. */
   readonly onPricesChanged: () => Promise<unknown>;

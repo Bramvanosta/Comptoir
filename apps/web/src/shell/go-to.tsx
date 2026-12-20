@@ -193,7 +193,7 @@ function GoToPalette({ onClose }: { readonly onClose: () => void }): ReactElemen
 }
 
 /**
- * "Aller à…": its item in Fichier, or ⌘K, from any screen of the frame, opens the palette over
+ * "Aller à": its item in Fichier, or ⌘K, from any screen of the frame, opens the palette over
  * the content, searched by the core; Escape, a press beside it, or a result chosen closes it. It
  * opens on an empty text.
  */

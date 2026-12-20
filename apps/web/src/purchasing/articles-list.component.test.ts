@@ -453,7 +453,7 @@ test("CPT-06.5 AC3: a creation sent twice before the screen redraws, as a key re
       form.requestSubmit();
     }
   });
-  await expect(page.getByRole("button", { name: "Création en cours…" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Création en cours" })).toHaveAttribute(
     "aria-busy",
     "true",
   );
@@ -559,7 +559,7 @@ test("CPT-06.5 AC3: cancelling the creation closes the sheet and gives the focus
   await expect(page.getByRole("button", { name: "Nouvel article" })).toBeFocused();
 });
 
-test("CPT-25.20 AC4: with no article, the empty state shows the badges of the types, Nouvel article and Importer des données…, which starts the import", async ({
+test("CPT-25.20 AC4: with no article, the empty state shows the badges of the types, Nouvel article and Importer des données, which starts the import", async ({
   page,
 }) => {
   listing(page, [], countsOf(0, 0));
@@ -575,7 +575,7 @@ test("CPT-25.20 AC4: with no article, the empty state shows the badges of the ty
   await expect(page.getByRole("link", { name: /^Articles/u })).toHaveText("Articles");
   await keepScreen(page);
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
   await expect.poll(() => started.length).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
@@ -588,7 +588,7 @@ test("CPT-25.20 AC4: an import that does not start is said under its button", as
   failToReachCommand(page, { command: "startImport", arguments: [] });
   await openTheArticles(page, "import-failed");
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
 
   await expect(page.getByRole("alert")).toHaveText(
     "L'import n'a pas pu commencer. Réessaie dans un instant.",
@@ -774,9 +774,9 @@ test("Recette rc.5 J: an article with variants says how many in its line and its
   await variants.getByRole("button", { name: "Autres actions, la variante 64 %" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText([
-    "Renommer la variante…",
+    "Renommer la variante",
     "Retenir pour l'article",
-    "Poids d'un litre ou d'une pièce…",
+    "Poids d'un litre ou d'une pièce",
     "Ajouter une offre",
     "Supprimer la variante",
   ]);

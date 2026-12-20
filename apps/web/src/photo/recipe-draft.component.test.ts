@@ -895,7 +895,7 @@ test("CPT-11.11 AC3 and AC5: the name opens the venue's appliances with their po
     `${CHILLER.name}${CHILLER.power}`,
     `${THE_OVEN.name}${THE_OVEN.power}`,
     `${HOB.name}${HOB.power}`,
-    `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»…`,
+    `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»`,
     `Garder «${NNBSP}Four à sole${NNBSP}» sans appareil`,
   ]);
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
@@ -909,7 +909,7 @@ test("CPT-11.11 AC3 and AC5: the name opens the venue's appliances with their po
   await expect.poll(() => sent.length).toBe(1);
 });
 
-test("CPT-11.11 AC3: Créer l'appareil « Four à sole »… with 9 kW and 100 % creates it, and the step uses it; a power refused is said on its field", async ({
+test("CPT-11.11 AC3: Créer l'appareil « Four à sole » with 9 kW and 100 % creates it, and the step uses it; a power refused is said on its field", async ({
   page,
 }) => {
   await openTheBriocheOfTheVenue(page, "appliance-created");
@@ -950,7 +950,7 @@ test("CPT-11.11 AC3: Créer l'appareil « Four à sole »… with 9 kW and 100 %
 
   await theBaking(page).click();
   await page
-    .getByRole("menuitem", { name: `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»…` })
+    .getByRole("menuitem", { name: `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»` })
     .click();
   const popover = page.getByRole("dialog", {
     name: `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»`,

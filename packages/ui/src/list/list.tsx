@@ -358,7 +358,7 @@ export function EventRow({
 export type RequestAnswer = {
   readonly label: string;
   readonly onPress: () => void;
-  /** What the answer is doing while the core decides, as "Validation en cours…": it is then busy. */
+  /** What the answer is doing while the core decides, as "Validation en cours": it is then busy. */
   readonly busy?: string | undefined;
   readonly isDisabled?: boolean;
 };

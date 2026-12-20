@@ -78,7 +78,7 @@ async function openTheButter(page: Page, state: string): Promise<void> {
 /** Opens the sheet of the move of the carton from its menu. */
 async function openTheMove(page: Page): Promise<void> {
   await offerMenuOf(page, CARTON_NAMED).click();
-  await page.getByRole("menuitem", { name: "Déplacer vers un autre article…" }).click();
+  await page.getByRole("menuitem", { name: "Déplacer vers un autre article" }).click();
   await expect(sheetOf(page)).toBeVisible();
 }
 
@@ -107,11 +107,11 @@ async function openTheMerge(
   });
   await expect(usesOf(page)).toContainText("Recette exemple");
   await articleMenuOf(page).click();
-  await page.getByRole("menuitem", { name: "Fusionner avec un autre article…" }).click();
+  await page.getByRole("menuitem", { name: "Fusionner avec un autre article" }).click();
   await expect(sheetOf(page)).toBeVisible();
 }
 
-test("CPT-15.13 AC1: the menu of Grossiste exemple's carton holds Déplacer vers un autre article… beside Modifier l'offre… and Supprimer l'offre; the plaque, preferred, does not", async ({
+test("CPT-15.13 AC1: the menu of Grossiste exemple's carton holds Déplacer vers un autre article beside Modifier l'offre and Supprimer l'offre; the plaque, preferred, does not", async ({
   page,
 }) => {
   await openTheButter(page, "offer-menu");
@@ -119,18 +119,18 @@ test("CPT-15.13 AC1: the menu of Grossiste exemple's carton holds Déplacer vers
   await offerMenuOf(page, CARTON_NAMED).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Changer le prix",
-    "Modifier l'offre…",
-    "Déplacer vers un autre article…",
+    "Modifier l'offre",
+    "Déplacer vers un autre article",
     "Supprimer l'offre",
   ]);
-  await page.getByRole("menuitem", { name: "Déplacer vers un autre article…" }).hover();
+  await page.getByRole("menuitem", { name: "Déplacer vers un autre article" }).hover();
   await keepScreen(page);
   await page.keyboard.press("Escape");
 
   await offerMenuOf(page, PLAQUE_NAMED).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Changer le prix",
-    "Modifier l'offre…",
+    "Modifier l'offre",
     "Supprimer l'offre",
   ]);
 });
@@ -226,7 +226,7 @@ test("CPT-15.13 AC4: Beurre doux 82 % kept, the merge sheet says the recipe that
   await keepScreen(page);
 });
 
-test("CPT-15.13 AC4: the menu of Beurre doux holds Fusionner avec un autre article… before Supprimer l'article", async ({
+test("CPT-15.13 AC4: the menu of Beurre doux holds Fusionner avec un autre article before Supprimer l'article", async ({
   page,
 }) => {
   answerTheMergeOfBeurreDoux(page);
@@ -240,10 +240,10 @@ test("CPT-15.13 AC4: the menu of Beurre doux holds Fusionner avec un autre artic
   await articleMenuOf(page).click();
 
   await expect(page.getByRole("menuitem")).toHaveText([
-    "Fusionner avec un autre article…",
+    "Fusionner avec un autre article",
     "Supprimer l'article⌘⌫",
   ]);
-  await page.getByRole("menuitem", { name: "Fusionner avec un autre article…" }).hover();
+  await page.getByRole("menuitem", { name: "Fusionner avec un autre article" }).hover();
   await keepScreen(page);
 });
 

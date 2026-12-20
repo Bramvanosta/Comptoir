@@ -98,7 +98,7 @@ test("CPT-24.8: the screen of the photo says where to drop, paste or choose it, 
     page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choisir une photo…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choisir une photo" })).toBeVisible();
   await expect(page.getByText("partent chez Anthropic pour la lecture")).toBeVisible();
   await keepScreen(page);
 });
@@ -111,7 +111,7 @@ test("CPT-24.8 AC2: a photo dropped is sent to the core with its name, and shows
 
   await sendThePhoto(page, "drop");
 
-  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche");
   await expect(page.getByRole("img", { name: "La photo de la fiche" })).toBeVisible();
   await expect(page.getByText(FILE_NAME)).toBeVisible();
   expect(started).toEqual([[DROPPED]]);
@@ -126,7 +126,7 @@ test("Recette rc.5, entry 15: the photo stands on the top of what the reading sa
 
   await sendThePhoto(page, "drop");
 
-  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche");
   const [paper, name, state] = await Promise.all([
     boxOf(page.locator(".photo-sheet-paper")),
     boxOf(page.getByText(FILE_NAME)),
@@ -151,7 +151,7 @@ test("CPT-24.8 AC2: a photo pasted with ⌘V is sent to the core without a name,
 
   await sendThePhoto(page, "paste");
 
-  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche");
   await expect(page.getByText("Photo collée")).toBeVisible();
   expect(started).toEqual([[PASTED]]);
 });
@@ -163,9 +163,9 @@ test("CPT-24.8 AC2: a photo chosen in the open panel is sent to the core by its 
   answerCommand(page, { command: "chooseRecipePhoto", arguments: [], answer: PATH_CHOSEN });
   const started = readingOf(page, CHOSEN, READING);
 
-  await page.getByRole("button", { name: "Choisir une photo…" }).click();
+  await page.getByRole("button", { name: "Choisir une photo" }).click();
 
-  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche");
   expect(started).toEqual([[CHOSEN]]);
 });
 
@@ -175,7 +175,7 @@ test("CPT-24.8 AC2: a choice the open panel ends without a photo leaves the scre
   await openThePhoto(page, "chosen-none");
   answerCommand(page, { command: "chooseRecipePhoto", arguments: [], answer: null });
 
-  await page.getByRole("button", { name: "Choisir une photo…" }).click();
+  await page.getByRole("button", { name: "Choisir une photo" }).click();
 
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();
 });
@@ -194,7 +194,7 @@ for (const failed of [UNREACHABLE, NOT_A_RECIPE]) {
 
     await expect(page.getByText(failed.shown.title)).toBeVisible();
     await expect(page.getByText(failed.shown.hint)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Choisir une autre photo…" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choisir une autre photo" })).toBeVisible();
     if (failed === UNREACHABLE) {
       await keepScreen(page);
     }
@@ -204,16 +204,16 @@ for (const failed of [UNREACHABLE, NOT_A_RECIPE]) {
   });
 }
 
-test("CPT-24.8 AC3: Choisir une autre photo… opens the open panel and reads the photo chosen", async ({
+test("CPT-24.8 AC3: Choisir une autre photo opens the open panel and reads the photo chosen", async ({
   page,
 }) => {
   await openThePhoto(page, "another", UNREACHABLE);
   answerCommand(page, { command: "chooseRecipePhoto", arguments: [], answer: PATH_CHOSEN });
   const started = readingOf(page, CHOSEN, READING);
 
-  await page.getByRole("button", { name: "Choisir une autre photo…" }).click();
+  await page.getByRole("button", { name: "Choisir une autre photo" }).click();
 
-  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche");
   expect(started).toEqual([[CHOSEN]]);
 });
 

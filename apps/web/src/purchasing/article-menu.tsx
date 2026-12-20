@@ -57,7 +57,7 @@ function keptOf(t: TFunction, kept: ArticleKept): Kept {
 type OffersAsked = { readonly count: number; readonly offersShown: string };
 
 /**
- * The menu "…" of the inspector of an article (P-16): "Fusionner avec un autre article…" opens
+ * The menu "…" of the inspector of an article (P-16): "Fusionner avec un autre article" opens
  * the sheet of the merge (CPT-15.13). "Supprimer l'article" first asks the core
  * what uses the article. One that recipes use is kept, and a sheet says why and what to do. One
  * that has offers is deleted with them once a sheet asked it, saying they go too (CPT-10); any

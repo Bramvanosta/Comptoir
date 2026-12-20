@@ -143,8 +143,8 @@ function keptOf(t: TFunction, refusal: Refusal): Kept {
 
 /**
  * The menu "…" of the inspector of a supplier, once Fournisseurs shows the spending (decisions.md,
- * "The choices of the tickets of M5", 14): "Renommer…" and "Modifier la note…" open the sheet of
- * the name or of the note, "Supprimer…" deletes it behind the banner that brings it back, as the
+ * "The choices of the tickets of M5", 14): "Renommer" and "Modifier la note" open the sheet of
+ * the name or of the note, "Supprimer" deletes it behind the banner that brings it back, as the
  * button of the screen of the suppliers does; a supplier the core keeps, its offers, says why in
  * the sheet of a deletion refused, each offer a way to its article.
  */

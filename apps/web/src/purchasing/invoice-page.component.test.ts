@@ -358,7 +358,7 @@ test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under wa
   await keepScreen(page);
 });
 
-test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
+test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
   page,
 }) => {
   await openTheInvoice(page, "new-supplier");
@@ -367,7 +367,7 @@ test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, an
     "aria-checked",
     "true",
   );
-  await page.getByRole("menuitem", { name: "Nouveau fournisseur…" }).click();
+  await page.getByRole("menuitem", { name: "Nouveau fournisseur" }).click();
 
   const sheet = page.getByRole("dialog", { name: "Nouveau fournisseur" });
   await expect(sheet).toBeVisible();
@@ -416,16 +416,16 @@ test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, an
   await checkScreen(page);
 });
 
-test("CPT-29.7: Supprimer la facture… asks first, then discards the invoice and its file, Factures opening", async ({
+test("CPT-29.7: Supprimer la facture asks first, then discards the invoice and its file, Factures opening", async ({
   page,
 }) => {
   await openTheInvoice(page, "discard");
   await toolbarOf(page).getByRole("button", { name: "Plus" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Ouvrir dans Aperçu",
-    "Supprimer la facture…",
+    "Supprimer la facture",
   ]);
-  await page.getByRole("menuitem", { name: "Supprimer la facture…" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer la facture" }).click();
 
   const asked = page.getByRole("alertdialog", { name: "Supprimer cette facture ?" });
   await expect(asked).toContainText("Son fichier et ce qui a été relu sont supprimés.");

@@ -1,4 +1,4 @@
-//! "Importer des données…", the item of the application's menu that imports an export: it asks for
+//! "Importer des données", the item of the application's menu that imports an export: it asks for
 //! the file in the open dialog of the system, on the files of an export, and checks it
 //! (`comptoir_sqlite`, `CheckedExport::of`). Into a station without data the import adopts the
 //! file's station; onto a station that has data it first asks to confirm, saying how many articles,
@@ -26,7 +26,7 @@ use crate::venue::{MADE_AFTER_AN_IMPORT, VenueMakingPorts, venue_made_when_none}
 pub const IMPORT_MENU_ITEM: &str = "import-data";
 
 /// The item of the menu.
-pub const IMPORT_MENU_LABEL: &str = "Importer des données…";
+pub const IMPORT_MENU_LABEL: &str = "Importer des données";
 
 /// The title of the open dialog.
 pub const OPEN_DIALOG_TITLE: &str = "Importer des données";

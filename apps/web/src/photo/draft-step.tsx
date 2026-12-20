@@ -73,7 +73,7 @@ function timesOf(t: TFunction, { read }: KeptStep): readonly string[] {
  * The appliance of a step whose name the venue does not have (`Photo-appareils`): "aucun
  * appareil de ce nom" in orange while no appliance is chosen, then the name and its time, which
  * open the menu that links it (`Photo-appareil-relier`): the appliances of the venue with their
- * power, then "Créer l'appareil « nom »…", which opens its popover, and "Garder « nom » sans
+ * power, then "Créer l'appareil « nom »", which opens its popover, and "Garder « nom » sans
  * appareil", which keeps the mark.
  */
 function UnknownAppliance({

@@ -99,7 +99,7 @@ export function PriceAdditionForm({
    * n'a pas changé" saves it again from today.
    */
   readonly unchanged?: string;
-  /** How many times the amount was asked for, by "Saisir un nouveau prix…" (⌥⌘P). */
+  /** How many times the amount was asked for, by "Saisir un nouveau prix" (⌥⌘P). */
   readonly focusAsked: number;
   /** Sends a change once those before it are answered, and tells the panel what it added. */
   readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;

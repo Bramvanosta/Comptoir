@@ -121,11 +121,11 @@ export const BUTTON_VIEWS: readonly View[] = [
     state: "busy",
     render: () => (
       <div className="row">
-        <Button busy="Impression en cours…">Imprimer</Button>
-        <Button variant={ButtonVariant.Primary} busy="Enregistrement en cours…">
+        <Button busy="Impression en cours">Imprimer</Button>
+        <Button variant={ButtonVariant.Primary} busy="Enregistrement en cours">
           Enregistrer
         </Button>
-        <Button variant={ButtonVariant.Danger} busy="Retrait en cours…">
+        <Button variant={ButtonVariant.Danger} busy="Retrait en cours">
           Retirer
         </Button>
       </div>
@@ -136,7 +136,7 @@ export const BUTTON_VIEWS: readonly View[] = [
     state: "busy-wide",
     render: () => (
       <div className="as-wide-as-a-form">
-        <Button variant={ButtonVariant.Primary} busy="Connexion en cours…">
+        <Button variant={ButtonVariant.Primary} busy="Connexion en cours">
           Se connecter
         </Button>
       </div>

@@ -200,11 +200,11 @@ test("CPT-29.9 AC3: Laiterie exemple's inspector holds its note, its figure and 
 
   await inspector(page).getByRole("button", { name: "Actions de Laiterie exemple" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
-    "Renommer…",
-    "Modifier la note…",
-    "Supprimer…",
+    "Renommer",
+    "Modifier la note",
+    "Supprimer",
   ]);
-  await page.getByRole("menuitem", { name: "Renommer…" }).click();
+  await page.getByRole("menuitem", { name: "Renommer" }).click();
 
   const sheet = page.getByRole("dialog", { name: "Renommer Laiterie exemple" });
   await expect(sheet.getByRole("textbox", { name: "Nom" })).toHaveValue("Laiterie exemple");
@@ -244,7 +244,7 @@ test("CPT-29.9 AC3: Modifier la note opens the sheet of the note, and Supprimer,
   const actions = inspector(page).getByRole("button", { name: "Actions de Laiterie exemple" });
 
   await actions.click();
-  await page.getByRole("menuitem", { name: "Modifier la note…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier la note" }).click();
   const sheet = page.getByRole("dialog", { name: "Note de Laiterie exemple" });
   const note = sheet.getByRole("textbox", { name: "Note" });
   await expect(note).toHaveValue("Minimum de commande : 60 €");
@@ -279,7 +279,7 @@ test("CPT-29.9 AC3: Modifier la note opens the sheet of the note, and Supprimer,
     },
   });
   await actions.click();
-  await page.getByRole("menuitem", { name: "Supprimer…" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
 
   const refused = page.getByRole("alertdialog", {
     name: "Laiterie exemple ne peut pas être supprimé",

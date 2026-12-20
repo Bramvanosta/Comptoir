@@ -2464,7 +2464,7 @@ Since Recette rc.5 K each reading by AI is kept (decisions.md, the cost of the r
 
 ## The export file
 
-An export (`Database::export` of `comptoir-sqlite`, the item "Exporter les données…" of the
+An export (`Database::export` of `comptoir-sqlite`, the item "Exporter les données" of the
 application's menu) is a SQLite database, offered as `Comptoir <day at the station>.comptoir`.
 It is made by `VACUUM INTO` on the database in use: every table, the change journal, `station`,
 `_sqlx_migrations` (the migrations it was written at, with their checksums) and

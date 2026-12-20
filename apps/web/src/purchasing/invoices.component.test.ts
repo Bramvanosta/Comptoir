@@ -30,7 +30,7 @@ const mainOf = (page: Page) => page.getByRole("main");
 const toolbarOf = (page: Page) => mainOf(page).locator(".ui-toolbar");
 const tableOf = (page: Page) => mainOf(page).getByRole("table", { name: "Factures" });
 const rowsOf = (page: Page) => tableOf(page).locator("tbody tr");
-const readButton = (page: Page) => mainOf(page).getByRole("button", { name: "Lire une facture…" });
+const readButton = (page: Page) => mainOf(page).getByRole("button", { name: "Lire une facture" });
 const veilOf = (page: Page) => page.locator(".invoices-veil");
 const subEntry = (page: Page, name: string) =>
   page
@@ -198,7 +198,7 @@ test("CPT-29.6 AC2: the table has ten rows, the latest first, EX-2033 recorded a
   await expect(page).toHaveURL(/\/achats\/factures\/a0000000-0000-4000-8000-000000000010$/u);
 });
 
-test("CPT-29.6 AC3: Lire une facture… reads the two files chosen in the open panel, Lecture en cours first after the spinner, then À relire, 1 ligne à relier flagged in the warning tone, the sidebar counting 2; a file waiting for the network says Attend le réseau with Réessayer", async ({
+test("CPT-29.6 AC3: Lire une facture reads the two files chosen in the open panel, Lecture en cours first after the spinner, then À relire, 1 ligne à relier flagged in the warning tone, the sidebar counting 2; a file waiting for the network says Attend le réseau with Réessayer", async ({
   page,
 }) => {
   await openTheInvoices(page, "reading");

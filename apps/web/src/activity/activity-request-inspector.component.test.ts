@@ -607,7 +607,7 @@ test("CPT-16.21: Refuser in the inspector refuses the request, which leaves À v
 
   await answers(page).first().click();
   await expect.poll(() => refused.received.length).toBe(1);
-  await expect(inspector(page).getByRole("button", { name: "Refus en cours…" })).toBeVisible();
+  await expect(inspector(page).getByRole("button", { name: "Refus en cours" })).toBeVisible();
   // What the core answers once the request is refused.
   answerTheRequests(page, TWO);
   answerTheChanges(page, today([REFUSAL, ...OF_THE_DAY]));

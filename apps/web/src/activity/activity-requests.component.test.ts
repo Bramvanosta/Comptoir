@@ -255,7 +255,7 @@ test("CPT-16.4 AC2: Refuser on the deletion, once the core answers, takes it out
   await expect.poll(() => refused.received.length).toBe(1);
   // Under way, the answer says so and the others wait.
   await expect(
-    rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refus en cours…" }),
+    rowSaying(page, "Pâte sucrée (copie)").getByRole("button", { name: "Refus en cours" }),
   ).toBeVisible();
   await expect(
     rowSaying(page, "Grossiste exemple").getByRole("button", { name: "Valider" }),

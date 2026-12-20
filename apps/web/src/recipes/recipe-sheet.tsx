@@ -181,7 +181,7 @@ function print(): void {
 }
 
 /**
- * Where the window prints: "Imprimer la fiche technique…" (⌘P) in the menu Fichier prints the page,
+ * Where the window prints: "Imprimer la fiche technique" (⌘P) in the menu Fichier prints the page,
  * and a sheet opened to be printed, from the editing or the right click on a card, prints it once
  * it shows, the location then forgetting it so that going back does not print again.
  */

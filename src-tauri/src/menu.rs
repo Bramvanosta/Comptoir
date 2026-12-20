@@ -136,27 +136,27 @@ impl Submenu {
     }
 }
 
-/// The id of "Réglages…" in the menu of the application, which opens the window Réglages or brings
+/// The id of "Réglages" in the menu of the application, which opens the window Réglages or brings
 /// it to the front.
 pub const SETTINGS_MENU_ITEM: &str = "settings";
-/// The id of "Rechercher les mises à jour…" in the menu of the application, which reads the feed
+/// The id of "Rechercher les mises à jour" in the menu of the application, which reads the feed
 /// now and opens the window of the notes of an update on its outcome.
 pub const CHECK_FOR_UPDATES_MENU_ITEM: &str = "check-for-updates";
 /// The id of "Nouvelle recette" in Fichier.
 pub const NEW_RECIPE_MENU_ITEM: &str = "new-recipe";
 /// The id of "Nouvel article" in Fichier.
 pub const NEW_ARTICLE_MENU_ITEM: &str = "new-article";
-/// The id of "Nouvelle recette depuis une photo…" in Fichier (CPT-24.8).
+/// The id of "Nouvelle recette depuis une photo" in Fichier (CPT-24.8).
 pub const RECIPE_FROM_A_PHOTO_MENU_ITEM: &str = "recipe-from-a-photo";
-/// The id of "Aller à…" in Fichier.
+/// The id of "Aller à" in Fichier.
 pub const GO_TO_MENU_ITEM: &str = "go-to";
-/// The id of "Imprimer la fiche technique…" in Fichier.
+/// The id of "Imprimer la fiche technique" in Fichier.
 pub const PRINT_SHEET_MENU_ITEM: &str = "print-sheet";
 /// The id of "Ajouter un composant" in Recette.
 pub const ADD_COMPONENT_MENU_ITEM: &str = "add-component";
 /// The id of "Ajouter une étape" in Recette.
 pub const ADD_STEP_MENU_ITEM: &str = "add-step";
-/// The id of "Saisir un nouveau prix…" in Article.
+/// The id of "Saisir un nouveau prix" in Article.
 pub const ENTER_NEW_PRICE_MENU_ITEM: &str = "enter-new-price";
 /// The id of "Dupliquer" in Édition.
 pub const DUPLICATE_MENU_ITEM: &str = "duplicate";
@@ -192,7 +192,7 @@ pub const RECIPE_CARD_OPEN: &str = "recipe-card:open";
 pub const RECIPE_CARD_SHEET: &str = "recipe-card:sheet";
 /// The id of "Dupliquer" in the menu of a recipe card.
 pub const RECIPE_CARD_DUPLICATE: &str = "recipe-card:duplicate";
-/// The id of "Imprimer la fiche…" in the menu of a recipe card.
+/// The id of "Imprimer la fiche" in the menu of a recipe card.
 pub const RECIPE_CARD_PRINT: &str = "recipe-card:print";
 /// The id of "Supprimer" in the menu of a recipe card.
 pub const RECIPE_CARD_DELETE: &str = "recipe-card:delete";
@@ -298,12 +298,12 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
                 native(NativeItem::About, &format!("À propos de {PRODUCT_NAME}")),
                 own(
                     CHECK_FOR_UPDATES_MENU_ITEM,
-                    "Rechercher les mises à jour…",
+                    "Rechercher les mises à jour",
                     None,
                     None,
                 ),
                 Entry::Separator,
-                own(SETTINGS_MENU_ITEM, "Réglages…", Some("CmdOrCtrl+,"), None),
+                own(SETTINGS_MENU_ITEM, "Réglages", Some("CmdOrCtrl+,"), None),
                 Entry::Separator,
                 native(NativeItem::Hide, &format!("Masquer {PRODUCT_NAME}")),
                 native(NativeItem::HideOthers, "Masquer les autres"),
@@ -330,11 +330,11 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
                 ),
                 own(
                     RECIPE_FROM_A_PHOTO_MENU_ITEM,
-                    "Nouvelle recette depuis une photo…",
+                    "Nouvelle recette depuis une photo",
                     Some("Alt+CmdOrCtrl+N"),
                     None,
                 ),
-                own(GO_TO_MENU_ITEM, "Aller à…", Some("CmdOrCtrl+K"), None),
+                own(GO_TO_MENU_ITEM, "Aller à", Some("CmdOrCtrl+K"), None),
                 Entry::Separator,
                 native(NativeItem::CloseWindow, "Fermer la fenêtre"),
                 Entry::Separator,
@@ -343,7 +343,7 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
                 Entry::Separator,
                 own(
                     PRINT_SHEET_MENU_ITEM,
-                    "Imprimer la fiche technique…",
+                    "Imprimer la fiche technique",
                     Some("CmdOrCtrl+P"),
                     Some(ScreenAction::PrintSheet),
                 ),
@@ -372,7 +372,7 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
             "Article",
             vec![own(
                 ENTER_NEW_PRICE_MENU_ITEM,
-                "Saisir un nouveau prix…",
+                "Saisir un nouveau prix",
                 Some("Alt+CmdOrCtrl+P"),
                 Some(ScreenAction::EnterNewPrice),
             )],
@@ -425,8 +425,8 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
 }
 
 /// The menu of a right click on a recipe card: Ouvrir, Fiche technique, Dupliquer, Imprimer la
-/// fiche…, Changer de catégorie with the categories offered, the one the recipe is in checked, and
-/// Supprimer, without an ellipsis since no question follows (P-16).
+/// fiche, Changer de catégorie with the categories offered, the one the recipe is in checked, and
+/// Supprimer (P-16), no label ending in an ellipsis.
 pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
     let categories = menu
         .categories
@@ -463,7 +463,7 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
         ),
         own(
             RECIPE_CARD_PRINT,
-            "Imprimer la fiche…",
+            "Imprimer la fiche",
             Some("CmdOrCtrl+P"),
             None,
         ),
@@ -532,7 +532,7 @@ pub fn menu_items_enabled(applying: &[ScreenAction]) -> Vec<(String, bool)> {
         .collect()
 }
 
-/// The keys of an item of the bar, by its id, as the Mac writes them (`⇧⌘N`): what "Aller à…"
+/// The keys of an item of the bar, by its id, as the Mac writes them (`⇧⌘N`): what "Aller à"
 /// shows beside an action, so that it says what the menu says. `None` for an item with no
 /// shortcut or no such item.
 pub fn keys_of(id: &str) -> Option<String> {

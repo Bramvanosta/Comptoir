@@ -36,7 +36,7 @@ function marksOf(sidebar: RecipesInTheSidebar | undefined) {
 
 /**
  * The list with no recipe at all: the badges of the categories, where to begin, "Nouvelle recette"
- * and "Importer des données…", which starts the import of the menu Fichier, its dialogs the
+ * and "Importer des données", which starts the import of the menu Fichier, its dialogs the
  * shell's; then the one step of M1, the articles and their prices, whose "Commencer" opens
  * Articles. While the reading of a photo is on, "Nouvelle recette" offers its ways, as the one of the
  * toolbar does. An import that does not start is said under the buttons.

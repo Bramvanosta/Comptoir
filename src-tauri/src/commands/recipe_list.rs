@@ -590,7 +590,7 @@ fn missing_shown(cost: &MaterialCost) -> Option<String> {
 
 /// Every category, in its order, with the number of its recipes written (`4 recettes`), and every
 /// recipe as its tile shows it with the colour of its category, none for a recipe in no category,
-/// in the order of the list: what the search of "Aller à…" looks in.
+/// in the order of the list: what the search of "Aller à" looks in.
 pub struct EveryRecipe {
     pub categories: Vec<(Category, String)>,
     pub recipes: Vec<(ShownRecipe, Option<CategoryColour>)>,

@@ -111,7 +111,7 @@ test("CPT-25.27 AC3: a right click on a recipe card asks the shell for its nativ
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART_NAME);
 });
 
-test("CPT-25.27 AC3: Fiche technique opens the sheet, and Imprimer la fiche… opens it and prints it once", async ({
+test("CPT-25.27 AC3: Fiche technique opens the sheet, and Imprimer la fiche opens it and prints it once", async ({
   page,
 }) => {
   await page.addInitScript(() => {

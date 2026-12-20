@@ -1,4 +1,4 @@
-//! "Exporter les données…", the item of the application's menu that exports the data: it asks
+//! "Exporter les données", the item of the application's menu that exports the data: it asks
 //! where to write the file in the save dialog of the system, on a name made of the product and of
 //! the day at the station, runs the export of the database (`comptoir_sqlite`, `Database::export`)
 //! and says in a dialog that it is done or why it failed. The dialogs are a port, given by the
@@ -16,7 +16,7 @@ use comptoir_sqlite::{Database, ExportError};
 pub const EXPORT_MENU_ITEM: &str = "export-data";
 
 /// The item of the menu.
-pub const EXPORT_MENU_LABEL: &str = "Exporter les données…";
+pub const EXPORT_MENU_LABEL: &str = "Exporter les données";
 
 /// The extension of an export.
 pub const EXPORT_EXTENSION: &str = "comptoir";

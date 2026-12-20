@@ -29,7 +29,7 @@ export type CardClicked = RecipeActedOn & { readonly categoryId: string | null }
  * The right click on a recipe card (CPT-25.27): the native menu of the shell, with the categories
  * in their order, the one of the recipe checked. The item chosen comes back as the event of the
  * menus and does what its button does: Ouvrir opens the page of the recipe, Fiche technique its
- * sheet, Dupliquer opens its copy, Imprimer la fiche… opens its sheet, which prints, Changer de
+ * sheet, Dupliquer opens its copy, Imprimer la fiche opens its sheet, which prints, Changer de
  * catégorie moves it, the list read again with `onChanged`, and Supprimer hides it behind the
  * banner of its deletion. Why a write did not go through is said with `onSaid`.
  */
