@@ -166,6 +166,33 @@
   margin-top: var(--space-12);
 }
 
+/* What the article is dosed in, on top of its conversions (CPT-6, `Dosage-conversions`): its
+   label, the segmented control of the units, and the hint under it, then a rule of the menu. */
+.article-conversions-dose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-6);
+  width: 268px;
+  max-width: 100%;
+}
+
+.article-conversions-label {
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.article-conversions-dose > .ui-segmented {
+  justify-self: start;
+}
+
+.article-conversions-rule {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--menu-line);
+}
+
 /* The form of a new offer, the last row of the offers: one part under the other, 12 apart. */
 .offer-addition {
   display: grid;

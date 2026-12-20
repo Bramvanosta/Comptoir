@@ -16,8 +16,9 @@ import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.t
 /**
  * How wide a sheet is: a question asked, a short form, a setting changed from a date with its
  * history, a sale with the margin it makes, a choice whose consequences it lists (the merge of two
- * articles), a form of several parts, or what is read beside what it was read from, as a recipe
- * beside the photo of its sheet.
+ * articles), a form of several parts, a change that rewrites rows, each with its value (the dose of
+ * an article), or what is read beside what it was read from, as a recipe beside the photo of its
+ * sheet.
  */
 export const SheetWidth = {
   Confirmation: "460",
@@ -26,6 +27,7 @@ export const SheetWidth = {
   Setting: "580",
   Consequences: "600",
   Form: "640",
+  Rows: "660",
   Wide: "980",
 } as const;
 export type SheetWidth = (typeof SheetWidth)[keyof typeof SheetWidth];

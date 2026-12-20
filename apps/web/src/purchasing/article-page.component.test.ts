@@ -349,8 +349,9 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
   };
   const readAgain = answerTheArticle(page, priced);
 
-  await chip(page, "À la pièce").click();
-  await expect(pieceWeight(page)).toBeFocused();
+  await chip(page, "En pièces").click();
+  // "Se dose en" comes first (CPT-6): the focus goes to the unit the article is dosed in.
+  await expect(page.getByRole("radio", { name: "Pièces", exact: true })).toBeFocused();
   // An article dosed in pieces has no weight of a litre: no conversion links pieces and a volume.
   await expect(page.getByRole("textbox", { name: /Poids d'un litre/u })).toHaveCount(0);
   await pieceWeight(page).fill("60");
@@ -368,7 +369,7 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
   expect(readAgain).toHaveLength(1);
 
   await reopen(page, priced);
-  await chip(page, "À la pièce").click();
+  await chip(page, "En pièces").click();
   await expect(pieceWeight(page)).toHaveValue("60");
   await expect(page.getByRole("radio", { name: "g", exact: true }).first()).toBeChecked();
 });
@@ -1362,12 +1363,21 @@ test("CPT-25.21 AC1: the conversions open from the tag En grammes in a popover, 
   await chip(page, "En grammes").click();
   const conversions = page.getByRole("dialog", { name: "Conversions de l'article" });
   await expect(conversions.getByText("Conversions de l'article")).toBeVisible();
-  await expect(pieceWeight(page)).toBeFocused();
+  // "Se dose en" comes first (CPT-6): the focus goes to the unit the article is dosed in.
+  await expect(conversions.getByRole("radio", { name: "Grammes", exact: true })).toBeFocused();
   await expect(
     page.getByRole("textbox", { name: "Poids d'un litre", exact: true }),
   ).toHaveAttribute("placeholder", "facultatif");
   await pieceWeight(page).fill("250");
-  await expect(conversions.getByRole("radio")).toHaveText(["g", "kg", "g", "kg"]);
+  await expect(conversions.getByRole("radio")).toHaveText([
+    "Grammes",
+    "Pièces",
+    "Litres",
+    "g",
+    "kg",
+    "g",
+    "kg",
+  ]);
   await expect(conversions.getByRole("button")).toHaveText(["Annuler", "Enregistrer"]);
   await keepScreen(page);
 

@@ -8,7 +8,7 @@ import { DATA_CHANGED_EVENT } from "../data/data-changed.ts";
 import { Path } from "../routes/paths.ts";
 
 /** Whether the path is Articles, with an article selected or none. */
-function isArticles(path: string): boolean {
+export function isArticles(path: string): boolean {
   return path === Path.Purchasing || matchPath(Path.Article, path) !== null;
 }
 

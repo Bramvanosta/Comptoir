@@ -95,6 +95,9 @@ import {
   type ShownAppliance,
   type ShownApplianceEnergy,
   type ShownArticleMerge,
+  type ShownArticleDose,
+  type ShownArticleDosed,
+  type ArticleDoseTyped,
   type ShownArticles,
   type ShownChannel,
   type ShownChannels,
@@ -617,6 +620,18 @@ export const desktopApi = {
     preferredOfferId: string | null,
   ): Promise<ShownArticleMerge> =>
     answered(() => commands.mergeArticles(keptArticleId, mergedArticleId, preferredOfferId)),
+  /**
+   * What dosing an article in another unit would change (CPT-6), the weights and the values typed
+   * with it, every name, cost and sentence written by the core, nothing written.
+   */
+  previewArticleDose: (articleId: string, dose: ArticleDoseTyped): Promise<ShownArticleDose> =>
+    answered(() => commands.previewArticleDose(articleId, dose)),
+  /**
+   * Doses an article in another unit, its offers, the lines of its recipes and its packaging with
+   * it, which the change journal undoes as one write.
+   */
+  changeArticleDose: (articleId: string, dose: ArticleDoseTyped): Promise<ShownArticleDosed> =>
+    answered(() => commands.changeArticleDose(articleId, dose)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),
