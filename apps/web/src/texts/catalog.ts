@@ -1384,10 +1384,13 @@ export const catalog = {
       deleted: "Article supprimé\u202f: {{name}}.",
       notDeleted: "L'article «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
       // The sheet of a deletion refused: `Beurre doux 82 % ne peut pas être supprimé`, then the
-      // recipes that use it as the core counts them, `Ces 6 recettes l'utilisent.`.
+      // recipes that use it as the core counts them and what to do (CPT-9), `Ces 6 recettes
+      // l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.`.
       cannotBeDeleted: "{{name}} ne peut pas être supprimé",
-      recipesUseIt_one: "Cette recette l'utilise.",
-      recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
+      recipesUseIt_one:
+        "Cette recette l'utilise. Retire-le de cette recette, ou remplace-le, puis supprime-le.",
+      recipesUseIt_other:
+        "Ces {{recipes}} l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.",
       // The sheet that asks before an article goes with its offers (CPT-10), their count the
       // core's: `Ses 2 offres seront supprimées aussi.`.
       deletionAsked: "Supprimer {{name}}\u202f?",

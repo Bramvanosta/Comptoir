@@ -4,7 +4,8 @@ import { checkAndKeepScreen } from "./testing/screen.ts";
 
 // The journeys of the deletion of an article on the example data (acceptance of 0.3.0-rc.1): an
 // article the journey creates with its first offer, which no recipe uses, is deleted with it once
-// the sheet asked it, then brought back with its offer by the banner (CPT-10). Every count the
+// the sheet asked it, then brought back with its offer by the banner (CPT-10); the butter, which
+// recipes use, is kept, and the sheet names them as tags that open them (CPT-9). Every count the
 // journeys read is the core's.
 
 const mainOf = (page: Page) => page.getByRole("main");
@@ -65,4 +66,30 @@ test("CPT-10: an article with its offer and no recipe is deleted with it once th
   await expect(offer).toHaveCount(1);
   await expect(offer).toContainText("Laiterie exemple");
   await expect(offer.locator(".ui-rate")).toHaveText("Retenue");
+});
+
+test("CPT-9: Beurre doux 82 %, which six recipes use, is kept: the sheet says what to do and names them as tags, the one pressed opening its recipe, as the core writes the example data", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address("/achats"));
+  await articleRow(page, "Beurre doux 82 %").click();
+  await expect(nameOfTheArticle(page)).toHaveValue("Beurre doux 82 %");
+
+  await deleteTheArticle(page);
+
+  const sheet = page.getByRole("alertdialog", {
+    name: "Beurre doux 82 % ne peut pas être supprimé",
+  });
+  await expect(sheet).toHaveAccessibleDescription(
+    "Ces 6 recettes l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.",
+  );
+  await expect(sheet.getByRole("link")).toHaveCount(6);
+  await checkAndKeepScreen(page, { screen: "articles-list", state: "deletion-refused-journey" });
+
+  await sheet.getByRole("link", { name: "Tartelette citron meringuée" }).click();
+
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/recettes\/[0-9a-f-]+$/u);
+  await expect(page.getByText("Tartelette citron meringuée").first()).toBeVisible();
 });

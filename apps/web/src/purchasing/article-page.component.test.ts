@@ -1405,7 +1405,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
   await keepScreen(page);
 });
 
-test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as links; nothing is deleted", async ({
+test("CPT-25.21 AC3, CPT-9: an article recipes use is kept, and a sheet says what to do and names them as tags side by side, each a link; nothing is deleted", async ({
   page,
 }) => {
   await openTheButterOfTheMockup(page, "deletion-refused");
@@ -1416,12 +1416,20 @@ test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as l
   const sheet = page.getByRole("alertdialog", {
     name: "Beurre doux 82 % ne peut pas être supprimé",
   });
-  await expect(sheet).toHaveAccessibleDescription("Ces 6 recettes l'utilisent.");
+  await expect(sheet).toHaveAccessibleDescription(
+    "Ces 6 recettes l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.",
+  );
+  await expect(sheet.getByRole("listitem")).toHaveCount(RECIPES_OF_THE_BUTTER.length);
   await expect(sheet.getByRole("link")).toHaveText(RECIPES_OF_THE_BUTTER);
   await expect(sheet.getByRole("link").first()).toHaveAttribute(
     "href",
     "/recettes/00000000-0000-4000-8000-00000000b000",
   );
+  // Side by side: the second tag on the line of the first, not under it.
+  const first = await sheet.getByRole("link").nth(0).boundingBox();
+  const second = await sheet.getByRole("link").nth(1).boundingBox();
+  expect(second?.y).toBe(first?.y);
+  expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + (first?.width ?? 0));
   await expect(sheet.getByRole("button", { name: "OK" })).toBeFocused();
   await keepScreen(page);
 

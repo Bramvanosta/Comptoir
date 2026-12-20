@@ -2,14 +2,12 @@ import {
   BadgeColour,
   Button,
   ButtonVariant,
-  ChevronRightIcon,
-  Line,
-  Lines,
   Sheet,
   SheetActions,
   SheetPart,
   SheetRole,
   SheetWidth,
+  Tag,
   TriangleAlertIcon,
 } from "@comptoir/ui";
 import { type ReactElement, type RefObject, useRef } from "react";
@@ -25,9 +23,10 @@ export type Kept = { readonly said: string; readonly by: readonly KeptBy[] };
 
 /**
  * The sheet that says a thing cannot be deleted (Prune A, "Suppression refusée",
- * `Canal-suppression-refusee`): the signal badge, the thing named in its title, why it stays as
- * the core says it, what keeps it, each a link to its page, and "OK", which closes it, the focus
- * back on the opener, or on what had it when the sheet opened. Nothing was written.
+ * `Canal-suppression-refusee`): the signal badge, the thing named in its title, why it stays and
+ * what to do as the screen or the core says it, what keeps it, each a tag that links to its page,
+ * the tags side by side and wrapping (CPT-9), and "OK", which closes it, the focus back on the
+ * opener, or on what had it when the sheet opened. Nothing was written.
  */
 export function DeletionRefused({
   title,
@@ -63,18 +62,15 @@ export function DeletionRefused({
     >
       {kept === undefined || kept.by.length === 0 ? null : (
         <SheetPart>
-          <div className="deletion-refused-uses">
-            <Lines>
-              {kept.by.map(({ key, name, path }) => (
-                <Line
-                  key={key}
-                  isTight
-                  label={<Link to={path}>{name}</Link>}
-                  value={<ChevronRightIcon />}
-                />
-              ))}
-            </Lines>
-          </div>
+          <ul className="deletion-refused-uses">
+            {kept.by.map(({ key, name, path }) => (
+              <li key={key}>
+                <Link to={path}>
+                  <Tag>{name}</Tag>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </SheetPart>
       )}
       <SheetActions>

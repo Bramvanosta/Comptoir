@@ -1324,3 +1324,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1 ("il faut informer mais toujours autoriser de tout supprimer", decisions.md, "An article deleted with its offers"); the sheet takes the shape of `Geste-supprimer` (the red bin, the question as its title, what goes with it, "Annuler" then "Supprimer" in red).
 - Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
 - Built: the CI artifact `component-screenshots`, articles-list-deletion-asked-light-1280.png
+
+### G-rc3-9
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-9, the refusal of the deletion of an article recipes use
+- Gap: The sheet "Beurre doux 82 % ne peut pas être supprimé" says what to do after the count, "Ces 6 recettes l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.", and names the recipes as tags side by side that wrap, each a link to its recipe; `Article-suppression-refusee` draws "Ces 6 recettes l'utilisent." and one tight line per recipe with its chevron. The sheets of a channel, of an appliance and of a supplier, drawn by the same component, show their tags the same way.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1: nine lines with chevrons did not say what to do and took the height of the window.
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-deletion-refused-light-1280.png
