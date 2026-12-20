@@ -10,6 +10,7 @@ pub mod actor;
 pub mod answers;
 pub mod calls;
 mod deletions;
+mod doses;
 pub mod guide;
 mod in_one_call;
 mod invoices;

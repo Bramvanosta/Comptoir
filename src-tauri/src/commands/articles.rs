@@ -497,6 +497,9 @@ where
                 }
             }
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
+            ChangeArticleOutcome::UnitChangesThroughItsDose => {
+                ErrorDto::invalid_input("unit", &refusal.message)
+            }
         }
     })
 }

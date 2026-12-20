@@ -151,6 +151,8 @@
     "allow-preview-offer-move",
     "allow-preview-article-merge",
     "allow-merge-articles",
+    "allow-preview-article-dose",
+    "allow-change-article-dose",
     "allow-choose-invoice-files",
     "allow-read-invoice-files",
     "allow-retry-invoice-reading",

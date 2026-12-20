@@ -129,7 +129,8 @@ pub use application::margins::{
 pub use application::packaging::{
     AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest, ChannelCostsPorts,
     ChoosePackagingRequest, RemovePackagingRequest, add_packaging, change_packaging_quantity,
-    choose_packaging, read_channel_costs, remove_packaging,
+    choose_packaging, packaging_of_article_for_change, read_channel_costs, remove_packaging,
+    requantify_packaging,
 };
 pub use application::recipe_costs::{
     ArticlesToCost, CostReadFailure, ReadRecipeCostOutcome, RecipeCostPorts, RecipesToCost,
@@ -199,8 +200,9 @@ pub use domain::channel_full_cost::{
     FullCostToSell, PurchasePricePart, channel_full_costs_of, full_costs_to_sell_on,
 };
 pub use domain::costs_at_another_price::{
-    ArticlesAtAnotherPrice, CostsAtAnotherPrice, CostsAtAnotherPriceOutcome, CostsToCompare,
-    MarginAtAnotherPrice, MarginChange, OfferAtAnotherPrice, PricesToChange, RecipeAtAnotherPrice,
+    ArticlesAtAnotherPrice, ComponentAtAnotherQuantity, CostsAtAnotherPrice,
+    CostsAtAnotherPriceOutcome, CostsToCompare, MarginAtAnotherPrice, MarginChange,
+    OfferAtAnotherPrice, OfferAtAnotherUnitPrice, PricesToChange, RecipeAtAnotherPrice,
     SalesToCost, SideOfThePricesGiven, articles_at_another_price, costs_at_another_price,
     recipes_reaching, unknown_article_to_cost_message, unknown_offer_to_cost_message,
 };

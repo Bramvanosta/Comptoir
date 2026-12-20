@@ -125,6 +125,7 @@ impl ComptoirMcp {
         router.merge(Self::guide_tools());
         router.merge(Self::purchasing_tools());
         router.merge(Self::moves_tools());
+        router.merge(Self::doses_tools());
         router.merge(Self::deletion_tools());
         router.merge(Self::in_one_call_tools());
         router.merge(Self::recipes_tools());

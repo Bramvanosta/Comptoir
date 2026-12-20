@@ -665,9 +665,15 @@ where
                 icon: Some(was.icon().as_str().to_string()),
             };
             let ports = (uses, sales);
-            let changing =
-                change_article::change_with_its_entry(stores, entries, ports, id.into(), change)
-                    .await?;
+            let units = change_article::UnitChange::Undone;
+            let changing = change_article::change_with_its_entry(
+                stores,
+                entries,
+                ports,
+                (id.into(), units),
+                change,
+            )
+            .await?;
             let (Outcome::Commit(changing) | Outcome::Undo(changing)) = changing;
             Ok(match changing {
                 change_article::Changing::Changed(_) => Outcome::Commit(Ok(())),

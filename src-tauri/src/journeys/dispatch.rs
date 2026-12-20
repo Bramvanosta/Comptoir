@@ -11,9 +11,10 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
-    ArticleMergeAsked, DeletionOf, OfferMoveAsked, deletion_of, merge_articles_inner,
-    move_offer_inner, preview_article_merge_inner, preview_offer_move_inner,
-    undo_profitability_deletion_inner, undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
+    ArticleMergeAsked, DeletionOf, OfferMoveAsked, change_article_dose_inner, deletion_of,
+    merge_articles_inner, move_offer_inner, preview_article_dose_inner,
+    preview_article_merge_inner, preview_offer_move_inner, undo_profitability_deletion_inner,
+    undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use crate::commands::{
     DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
@@ -103,6 +104,7 @@ use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inn
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
+use crate::purchasing::WhatFollowsADoseInTheContexts;
 use crate::recipes::IngredientsOfPurchasing;
 use crate::updates::AutomaticCheckFile;
 use crate::venue::VatOfTheVenue;
@@ -768,6 +770,17 @@ routes! { shell;
         let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
         answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
+    };
+    "preview_article_dose" (article_id, dose) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+        answer(preview_article_dose_inner(&purchasing, &costs, article_id, dose, counted_parts).await)
+    };
+    "change_article_dose" (article_id, dose) => {
+        let purchasing = shell.purchasing.ports().await;
+        answer(change_article_dose_inner(&purchasing, &WhatFollowsADoseInTheContexts, article_id, dose).await)
     };
     // The open panel is a person's: a journey gives its files by their bytes.
     "choose_invoice_files" () => {

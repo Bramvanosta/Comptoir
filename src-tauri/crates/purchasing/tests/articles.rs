@@ -1053,42 +1053,54 @@ fn cpt_13_2_ac5_refuses_to_delete_an_article_sold_on_two_channels_naming_both_in
 }
 
 #[test]
-fn cpt_13_2_ac5_refuses_to_make_packaging_or_to_dose_in_grams_an_article_sold_on_two_channels_naming_both_and_keeps_and_journals_nothing()
+fn cpt_13_2_ac5_refuses_to_make_packaging_an_article_sold_on_two_channels_naming_both_and_keeps_and_journals_nothing()
  {
     let given = the_lemonade_sold_on_two_channels();
     let [market, order] = the_market_and_the_order();
-    let in_grams = ArticleChange {
-        unit: Some(Unit::Gram),
-        ..ArticleChange::default()
-    };
-    let in_litres = ArticleChange {
-        unit: Some(Unit::Litre),
-        ..ArticleChange::default()
-    };
 
-    let cases = [
-        (typed(ArticleType::Packaging), "become packaging"),
-        (in_grams, "be dosed in grams"),
-        (in_litres, "be dosed in litres"),
-    ];
-
-    for (change, becomes) in cases {
-        assert_eq!(
-            given.change(flour_id(), change),
-            Err(Refusal {
-                outcome: ChangeArticleOutcome::ArticleSold {
-                    channels: vec![order.clone(), market.clone()],
-                },
-                message: sold_on_both(becomes),
-            })
-        );
-    }
+    assert_eq!(
+        given.change(flour_id(), typed(ArticleType::Packaging)),
+        Err(Refusal {
+            outcome: ChangeArticleOutcome::ArticleSold {
+                channels: vec![order, market],
+            },
+            message: sold_on_both("become packaging"),
+        })
+    );
     let kept = given.read(flour_id()).ok();
     assert_eq!(
         kept.map(|article| (article.article_type(), article.unit())),
         Some((ArticleType::ResoldAsItIs, Unit::Piece))
     );
     assert_eq!(given.entries().len(), 1);
+}
+
+/// CPT-6: the unit of an article changes through a change of its dose alone, which says and
+/// writes what follows: a plain change of the article refuses it, sold or not, packaging or not,
+/// and keeps and journals nothing.
+#[test]
+fn cpt_6_a_change_of_the_article_refuses_another_unit_which_changes_through_its_dose() {
+    for given in [
+        the_lemonade_sold_on_two_channels(),
+        the_box_packing_on_two_channels(),
+    ] {
+        for unit in [Unit::Gram, Unit::Litre] {
+            let changed = given.change(
+                flour_id(),
+                ArticleChange {
+                    unit: Some(unit),
+                    ..ArticleChange::default()
+                },
+            );
+            assert_eq!(
+                changed.map_err(|refusal| refusal.outcome),
+                Err(ChangeArticleOutcome::UnitChangesThroughItsDose)
+            );
+        }
+        let kept = given.read(flour_id()).ok();
+        assert_eq!(kept.map(|article| article.unit()), Some(Unit::Piece));
+        assert_eq!(given.entries().len(), 1);
+    }
 }
 
 #[test]
@@ -1156,19 +1168,14 @@ fn cpt_13_4_ac5_refuses_to_delete_an_article_used_as_packaging_on_two_channels_n
 }
 
 #[test]
-fn cpt_13_4_ac5_refuses_to_change_the_type_or_the_unit_of_an_article_used_as_packaging_on_two_channels_naming_both_and_keeps_and_journals_nothing()
+fn cpt_13_4_ac5_refuses_to_change_the_type_of_an_article_used_as_packaging_on_two_channels_naming_both_and_keeps_and_journals_nothing()
  {
     let given = the_box_packing_on_two_channels();
     let [market, order] = the_market_and_the_order();
-    let in_grams = ArticleChange {
-        unit: Some(Unit::Gram),
-        ..ArticleChange::default()
-    };
 
     let cases = [
         (typed(ArticleType::Ingredient), "stop being packaging"),
         (typed(ArticleType::ResoldAsItIs), "stop being packaging"),
-        (in_grams, "be dosed in grams"),
     ];
 
     for (change, refused) in cases {

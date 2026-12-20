@@ -25,9 +25,12 @@
 //! The real spending read from the invoices recorded: per supplier over a month, three or twelve,
 //! and for one supplier its months and what is bought there most.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
-//! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
-//! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
-//! a port of its own.
+//! (Q-1102), and one that packs a product on a channel is neither deleted nor stops being
+//! packaging: where it is sold or packaging is asked of Profitability through a port of its own.
+//! The unit an article is dosed in changes through a change of its dose alone, which previews and
+//! writes what follows it in its offers, the lines of the recipes that hold it and the quantities
+//! per piece of its packaging (CPT-6), asked of Recipes and Profitability through a port of its own
+//! (`WhatFollowsADose`).
 
 mod application;
 mod domain;
@@ -56,6 +59,11 @@ pub use application::article_ports::{
 pub use application::article_writes::ARTICLE_OBJECT_KIND;
 pub use application::change_article::{
     ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, change_article,
+};
+pub use application::change_article_dose::{
+    ArticleDoseReading, ArticleToDose, ChangeArticleDoseOutcome, ChangeArticleDosePorts,
+    ChangeArticleDoseRequest, DoseChanged, PreviewArticleDoseRequest, WhatFollowsADose,
+    change_article_dose, preview_article_dose, read_article_to_dose,
 };
 pub use application::change_offer::{
     ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChangedOffer, change_offer,
@@ -226,7 +234,13 @@ pub use domain::article::{
 };
 /// How the names of what Purchasing names are called in a refusal, for an adapter that reads a
 /// name alone through `Name::parse`.
-pub use domain::channel::{ChannelId, NamedChannel, channels_in_the_order_of_their_names};
+pub use domain::article_dose::{
+    ArticleDose, ArticleDoseOutcome, ComponentDosed, ComponentToDose, DoseAsked, DoseRow, Fate,
+    HeldByTheArticle, OfferDosed, PackagingDosed, PackagingToDose, ValuesGiven, dosed_again,
+};
+pub use domain::channel::{
+    ChannelId, NamedChannel, PackagingId, channels_in_the_order_of_their_names,
+};
 pub use domain::invoice::{
     CorrectedField, Invoice, InvoiceChange, InvoiceCorrectionOutcome, InvoiceDefinitionOutcome,
     InvoiceDescription, InvoiceField, InvoiceId, InvoiceLine, InvoiceLineCorrection,
@@ -266,7 +280,7 @@ pub use domain::purchase_price::{
     PurchasePriceDefinitionOutcome, PurchasePriceDescription, PurchasePriceField, PurchasePriceId,
     current_price_among, from_the_latest,
 };
-pub use domain::recipe::RecipeId;
+pub use domain::recipe::{ComponentId, RecipeId};
 pub use domain::spending::{Month, SpendingPeriod};
 pub use domain::supplier::{
     MAXIMUM_NOTE_LENGTH, Supplier, SupplierChange, SupplierChanging, SupplierDefinitionOutcome,

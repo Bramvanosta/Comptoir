@@ -87,6 +87,14 @@ reads one, or records an invoice. Tell the person to drop it on Factures.
   nothing until a person accepts it there, and answers what the merge would change. Tell the
   person it waits for them.
 
+## Changing the unit of an article
+
+- `change_article` keeps the unit of an article. `preview_article_dose` reads what dosing it in
+  another unit would change; `change_article_dose` makes it in one change, which Activité undoes
+  whole: what still converts stays as typed, a row that would stop converting takes the value
+  given in `values`, and a packaging always takes its quantity per piece in the new unit. An
+  article sold on a channel stays in pieces.
+
 ## Deleting
 
 - `delete_article`, `delete_variant`, `delete_offer`, `delete_supplier` and

@@ -667,3 +667,20 @@ fn cpt_29_15_ac5_the_bindings_carry_the_spending_its_words_and_its_refusals() {
         );
     }
 }
+
+/// CPT-6: the bindings carry the change of the unit an article is dosed in and its preview, with
+/// their arguments and their answers typed.
+#[test]
+fn cpt_6_the_bindings_carry_the_change_of_the_dose_of_an_article_and_its_preview() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "previewArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDose, ErrorDto>(__TAURI_INVOKE(\"preview_article_dose\", { articleId, dose }, options))",
+        "changeArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDosed, ErrorDto>(__TAURI_INVOKE(\"change_article_dose\", { articleId, dose }, options))",
+    ] {
+        assert!(bindings.contains(carried), "the bindings lack {carried}");
+    }
+}

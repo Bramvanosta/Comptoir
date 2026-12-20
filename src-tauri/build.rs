@@ -169,6 +169,8 @@ const COMMANDS: &[&str] = &[
     "preview_offer_move",
     "preview_article_merge",
     "merge_articles",
+    "preview_article_dose",
+    "change_article_dose",
     "choose_invoice_files",
     "read_invoice_files",
     "retry_invoice_reading",

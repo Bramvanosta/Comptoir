@@ -633,14 +633,14 @@ async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_gi
 }
 
 #[tokio::test]
-async fn changes_the_type_and_the_unit_of_an_article() {
+async fn changes_the_type_of_an_article_and_keeps_its_unit_as_it_is() {
     let station = InMemory::new();
     created(&station, flour()).await.expect("the flour");
 
     let changed = changed(
         &station,
         FIRST_ARTICLE,
-        json!({ "type": "packaging", "unit": "kilogram" }),
+        json!({ "type": "packaging", "unit": "gram" }),
     )
     .await
     .expect("the change");
@@ -650,10 +650,31 @@ async fn changes_the_type_and_the_unit_of_an_article() {
         (
             &json!("Farine exemple T55"),
             &json!("packaging"),
-            &json!("kilogram")
+            &json!("gram")
         )
     );
     assert_eq!(read(&station, FIRST_ARTICLE).await, Ok(changed));
+}
+
+/// CPT-6: another unit changes through a change of the dose of the article, which says and writes
+/// what follows; a plain change refuses it on `unit`, and keeps nothing.
+#[tokio::test]
+async fn cpt_6_refuses_another_unit_on_unit_which_changes_through_the_dose() {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let before = read(&station, FIRST_ARTICLE).await;
+
+    let refused = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "type": "packaging", "unit": "kilogram" }),
+    )
+    .await
+    .expect_err("refused");
+
+    assert_eq!(refused["kind"], json!("invalid_input"));
+    assert_eq!(refused["data"]["field"], json!("unit"));
+    assert_eq!(read(&station, FIRST_ARTICLE).await, before);
 }
 
 #[tokio::test]

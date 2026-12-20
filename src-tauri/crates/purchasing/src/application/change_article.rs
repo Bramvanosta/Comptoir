@@ -34,10 +34,14 @@ pub enum ChangeArticleOutcome {
     /// while it has a price on these channels, where only what counts in pieces and is not
     /// packaging is sold (Q-1102); they are named each once, in the order of their names in French.
     ArticleSold { channels: Vec<NamedChannel> },
-    /// `article_used_as_packaging`: the article would stop being packaging, or be dosed in another
-    /// unit, which its quantity per piece is counted in, while it packs a product on these
-    /// channels; they are named each once, in the order of their names in French.
+    /// `article_used_as_packaging`: the article would stop being packaging while it packs a
+    /// product on these channels; they are named each once, in the order of their names in
+    /// French.
     ArticleUsedAsPackaging { channels: Vec<NamedChannel> },
+    /// `unit_changes_through_its_dose`: the change gives the article another unit, which only a
+    /// change of its dose gives, as it says and writes what follows in its offers, its recipes and
+    /// its packaging (CPT-6).
+    UnitChangesThroughItsDose,
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -54,6 +58,7 @@ impl ChangeArticleOutcome {
             | Self::ArticleSold { .. }
             | Self::ArticleUsedAsPackaging { .. }
             | Self::UnknownArticle => None,
+            Self::UnitChangesThroughItsDose => Some(ArticleField::Unit),
         }
     }
 }
@@ -88,6 +93,15 @@ pub struct ChangeArticleRequest {
     pub actor: Actor,
 }
 
+/// Whether a change may give an article another unit: never a change of an article, which a change
+/// of its dose does (CPT-6); the undo of a write, which gives it back the unit it had, its offers,
+/// its lines and its packaging given back by their own entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum UnitChange {
+    Refused,
+    Undone,
+}
+
 /// What the unit gives back: the article as it is now, a refusal, or the name another article has
 /// already, to name that article once the unit has ended.
 pub(super) enum Changing {
@@ -103,7 +117,8 @@ pub(super) enum Changing {
 /// become packaging while something uses it as an ingredient: the refusal names what uses it. Its
 /// offers do not prevent it. An article sold on a channel becomes neither packaging nor dosed in a
 /// mass or a volume: the refusal names the channels (Q-1102). An article that packs a product on a
-/// channel neither stops being packaging nor changes its unit: the refusal names the channels.
+/// channel does not stop being packaging: the refusal names the channels. Its unit changes through
+/// a change of its dose alone (`change_article_dose`): a unit given that differs is refused.
 pub async fn change_article<R, U, A, C>(
     ports: ChangeArticlePorts<'_, R, U, A, C>,
     request: ChangeArticleRequest,
@@ -118,7 +133,8 @@ where
     let ChangeArticleRequest { id, change, actor } = request;
     let (uses, sales) = (ports.uses, ports.sales);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        change_with_its_entry(stores, entries, (uses, sales), id, change).await
+        let units = UnitChange::Refused;
+        change_with_its_entry(stores, entries, (uses, sales), (id, units), change).await
     };
     let changing = ports.writes.run(&actor, work).await?;
     match changing {
@@ -137,7 +153,7 @@ pub(super) async fn change_with_its_entry<S, A, C>(
     stores: &mut S,
     entries: &mut Entries,
     (uses, sales): (&A, &C),
-    id: ArticleId,
+    (id, units): (ArticleId, UnitChange),
     change: ArticleChange,
 ) -> Result<Outcome<Changing>, S::Error>
 where
@@ -153,6 +169,15 @@ where
         Err(refusal) => return Ok(undone(refused(refusal))),
     };
     let after = &changing.article;
+    if units == UnitChange::Refused && after.unit() != before.unit() {
+        return Ok(undone(Refusal {
+            outcome: ChangeArticleOutcome::UnitChangesThroughItsDose,
+            message: format!(
+                "the unit of the article \"{}\" changes through a change of its dose, which says what follows in its offers, its recipes and its packaging",
+                before.name().value()
+            ),
+        }));
+    }
     if let Some(refusal) = refusal_to_become_packaging(uses, stores, &before, after).await? {
         return Ok(undone(refusal));
     }
@@ -276,10 +301,10 @@ async fn refusal_of_what_is_not_sold<S, C: ArticleSales<S>>(
     }))
 }
 
-/// The refusal of an article that packs a product on a channel and would stop being packaging, or
-/// be dosed in another unit, which would count its quantity per piece in that unit; or nothing.
-/// Asked under the lock the unit holds on the article, which a packaging of the article waits for,
-/// then meets the article as it is kept.
+/// The refusal of an article that packs a product on a channel and would stop being packaging; or
+/// nothing. Its unit changes with the quantities per piece of its packaging, through a change of
+/// its dose or its undo. Asked under the lock the unit holds on the article, which a packaging of
+/// the article waits for, then meets the article as it is kept.
 async fn refusal_of_what_packs<S, C: ArticleSales<S>>(
     sales: &C,
     stores: &mut S,
@@ -288,8 +313,7 @@ async fn refusal_of_what_packs<S, C: ArticleSales<S>>(
 ) -> Result<Option<Refusal<ChangeArticleOutcome>>, C::Error> {
     let stops_being_packaging = before.article_type() == ArticleType::Packaging
         && after.article_type() != ArticleType::Packaging;
-    let changes_unit = after.unit() != before.unit();
-    if !stops_being_packaging && !changes_unit {
+    if !stops_being_packaging {
         return Ok(None);
     }
     let channels = sales
@@ -299,12 +323,10 @@ async fn refusal_of_what_packs<S, C: ArticleSales<S>>(
         return Ok(None);
     }
     let channels = channels_in_the_order_of_their_names(channels);
-    let becomes = if stops_being_packaging {
-        "stop being packaging".to_string()
-    } else {
-        format!("be dosed in {}s", after.unit().name())
-    };
-    let refused = format!("the article \"{}\" cannot {becomes}", before.name().value());
+    let refused = format!(
+        "the article \"{}\" cannot stop being packaging",
+        before.name().value()
+    );
     let said = said_channels(&channels);
     let said: Vec<&str> = said.iter().map(String::as_str).collect();
     Ok(Some(Refusal {

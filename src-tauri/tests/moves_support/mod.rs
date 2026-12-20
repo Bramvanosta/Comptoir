@@ -11,17 +11,19 @@ use comptoir_journal::{Actor, WriteId};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    ArticleMergeAsked, OfferMoveAsked, add_component_inner, add_offer_inner, create_article_inner,
-    create_recipe_inner, list_offers_of_article_inner, list_shown_changes_inner,
-    merge_articles_inner, move_offer_inner, preview_article_merge_inner, preview_offer_move_inner,
+    ArticleMergeAsked, OfferMoveAsked, add_component_inner, add_offer_inner,
+    change_article_dose_inner, create_article_inner, create_recipe_inner,
+    list_offers_of_article_inner, list_shown_changes_inner, merge_articles_inner, move_offer_inner,
+    preview_article_dose_inner, preview_article_merge_inner, preview_offer_move_inner,
 };
 use comptoir_lib::contract::{
-    CountedParts, ErrorDto, OfferWithItsUnitPrice, ShownArticleMerge, ShownOfferMove,
+    CountedParts, ErrorDto, OfferWithItsUnitPrice, ShownArticleDose, ShownArticleDosed,
+    ShownArticleMerge, ShownOfferMove,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
-use comptoir_lib::purchasing::Purchasing;
+use comptoir_lib::purchasing::{Purchasing, WhatFollowsADoseInTheContexts};
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::undo::{UndoWriteOutcome, UndoWriteRequest, undo_write};
 use comptoir_lib::venue::{
@@ -234,6 +236,37 @@ impl MovesOnSqlite {
         merge_articles_inner(&purchasing, &costs, asked, CountedParts::ALL).await
     }
 
+    /// What dosing the article as typed would change (CPT-6), on every part.
+    pub async fn dose_previewed(
+        &self,
+        article: Uuid,
+        dose: Value,
+    ) -> Result<ShownArticleDose, ErrorDto> {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        preview_article_dose_inner(
+            &purchasing,
+            &costs,
+            article,
+            arguments(dose),
+            CountedParts::ALL,
+        )
+        .await
+    }
+
+    /// The article dosed as typed (CPT-6).
+    pub async fn dosed(&self, article: Uuid, dose: Value) -> Result<ShownArticleDosed, ErrorDto> {
+        let purchasing = self.purchasing.ports().await;
+        change_article_dose_inner(
+            &purchasing,
+            &WhatFollowsADoseInTheContexts,
+            article,
+            arguments(dose),
+        )
+        .await
+    }
+
     /// The offers of an article as their list answers them, as JSON.
     pub async fn offers_of(&self, article: Uuid) -> Value {
         let ports = self.purchasing.ports().await;
@@ -280,6 +313,18 @@ impl MovesOnSqlite {
             .await
             .expect("the unit")
             .map_err(|refusal| refusal.outcome)
+    }
+
+    /// The texts read by a statement of one column, in its order.
+    pub async fn texts(&self, statement: &'static str, bound: &[String]) -> Vec<String> {
+        let mut query = sqlx::query_scalar(statement);
+        for value in bound {
+            query = query.bind(value);
+        }
+        query
+            .fetch_all(self.database.pool())
+            .await
+            .expect("the texts")
     }
 
     /// A number read by a statement of one column, such as a count.

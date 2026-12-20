@@ -14,9 +14,9 @@ mod invoice_reading;
 pub use invoice_reading::ScriptedInvoiceReading;
 
 pub use in_memory::{
-    ComponentOfRecipe, InMemoryArticleMergeReading, InMemoryArticleSales, InMemoryArticleUses,
-    InMemoryArticleUsesReading, InMemoryOfferMoveReading, InMemoryPurchasing, InMemoryVenueVat,
-    a_component,
+    ComponentOfRecipe, InMemoryArticleDoseReading, InMemoryArticleMergeReading,
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryDoseFollowers,
+    InMemoryOfferMoveReading, InMemoryPurchasing, InMemoryVenueVat, a_component,
 };
 
 use comptoir_journal::WriteId;

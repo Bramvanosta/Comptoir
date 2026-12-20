@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
 use comptoir_journal::{
     ChangeAction, DeletionReading, Entries, FieldChange, ObjectChange, OwnedBy, UnitOfADeletion,
-    WriteId, WriteToUndo, WriteToUndoReading,
+    WriteId, WriteToUndo, WriteToUndoReading, journaled_quantity, journaled_ratio,
 };
 use comptoir_kernel::{CalendarDay, Conversion, Name, Quantity, Ratio, Sign, Unit};
 use serde_json::json;
@@ -24,6 +24,10 @@ use crate::{
     SupplierRepository, SupplierUses, Variant, VariantId, VenueVat, current_price_among,
     in_the_order_named, in_the_order_of_their_names, read_articles_to_merge, read_offer_to_move,
 };
+use crate::{
+    ArticleDoseReading, ArticleToDose, ComponentId, ComponentToDose, PackagingId, PackagingToDose,
+    WhatFollowsADose, read_article_to_dose,
+};
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
 /// suppliers, the offers and the purchase prices, each in the order they were kept, behind one
@@ -40,6 +44,11 @@ pub struct InMemoryPurchasing {
     /// The components of recipes that name an article, standing for those Recipes keeps in the
     /// same database, which the app crate composes with Purchasing.
     components: Vec<ComponentOfRecipe>,
+    /// The packaging of products on channels that an article is, standing for those Profitability
+    /// keeps in the same database.
+    packaging: Vec<PackagingToDose>,
+    /// The article each packaging is, as Profitability keeps it.
+    packaging_articles: Vec<ArticleId>,
     /// The offers these stores answer they neither replaced nor removed, as stores at fault would.
     offers_written_nothing_of: Vec<OfferId>,
     /// Whether these stores answer they neither replaced nor removed any purchase price, as stores
@@ -149,6 +158,18 @@ impl InMemoryPurchasing {
     pub fn holding_component(mut self, component: ComponentOfRecipe) -> Self {
         self.components.push(component);
         self
+    }
+
+    /// These stores with the packaging of a product on a channel kept, the article given packing it.
+    pub fn holding_packaging(mut self, article_id: ArticleId, packaging: PackagingToDose) -> Self {
+        self.packaging.push(packaging);
+        self.packaging_articles.push(article_id);
+        self
+    }
+
+    /// The packaging of products on channels these stores keep, in the order they were kept.
+    pub fn packaging(&self) -> &[PackagingToDose] {
+        &self.packaging
     }
 
     /// These stores, reading the journal of the unit composed on it (`InMemoryWriteUnit::on`),
@@ -1374,6 +1395,132 @@ impl ArticleMergeReading for InMemoryArticleMergeReading {
         let mut stores = self.unit.stores();
         let ports = (&self.uses, &self.sales);
         read_articles_to_merge(&mut stores, ports, merged_id, kept_id).await
+    }
+}
+
+/// The kind of object a packaging of a product on a channel is in the change journal, as
+/// Profitability names it.
+const PACKAGING_OBJECT_KIND: &str = "sale-packaging";
+
+/// What follows a change of the dose of an article in the stores in memory: the components of the
+/// recipes and the packaging of the products they keep, rewritten and journaled as Recipes and
+/// Profitability journal the change of a quantity, so that a unit that keeps nothing keeps none of
+/// their changes either.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct InMemoryDoseFollowers;
+
+impl WhatFollowsADose<InMemoryPurchasing> for InMemoryDoseFollowers {
+    type Error = InMemoryFailure;
+
+    async fn components_holding(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        article_id: ArticleId,
+    ) -> Result<Vec<ComponentToDose>, InMemoryFailure> {
+        let holding = stores
+            .components
+            .iter()
+            .filter(|c| c.article_id == article_id);
+        Ok(holding
+            .map(|c| ComponentToDose {
+                id: c.id.into(),
+                recipe_id: c.recipe_id,
+                recipe_name: c.recipe_name.clone(),
+                quantity: c.quantity.clone(),
+                variant_id: c.variant_id,
+                offer_id: c.offer_id,
+            })
+            .collect())
+    }
+
+    async fn packaging_of(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        article_id: ArticleId,
+    ) -> Result<Vec<PackagingToDose>, InMemoryFailure> {
+        let of_the_article = stores
+            .packaging
+            .iter()
+            .zip(&stores.packaging_articles)
+            .filter(|(_, packing)| **packing == article_id);
+        Ok(of_the_article
+            .map(|(packaging, _)| packaging.clone())
+            .collect())
+    }
+
+    async fn requantify_components(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        entries: &mut Entries,
+        quantities: &[(ComponentId, Quantity)],
+    ) -> Result<(), InMemoryFailure> {
+        for (id, quantity) in quantities {
+            let id = Uuid::from(*id);
+            let Some(component) = stores.components.iter_mut().find(|c| c.id == id) else {
+                continue;
+            };
+            let before = journaled_quantity(Some(&component.quantity));
+            component.quantity = quantity.clone();
+            entries.record(ObjectChange {
+                object_kind: COMPONENT_OBJECT_KIND.to_string(),
+                object_id: id.to_string(),
+                action: ChangeAction::Changed,
+                fields: vec![FieldChange::changed(
+                    "quantity",
+                    before,
+                    journaled_quantity(Some(quantity)),
+                )],
+            });
+        }
+        Ok(())
+    }
+
+    async fn requantify_packaging(
+        &self,
+        stores: &mut InMemoryPurchasing,
+        entries: &mut Entries,
+        quantities: &[(PackagingId, Ratio)],
+    ) -> Result<(), InMemoryFailure> {
+        for (id, quantity) in quantities {
+            let Some(packaging) = stores.packaging.iter_mut().find(|p| p.id == *id) else {
+                continue;
+            };
+            let before = journaled_ratio(Some(&packaging.quantity_per_piece));
+            packaging.quantity_per_piece = quantity.clone();
+            entries.record(ObjectChange {
+                object_kind: PACKAGING_OBJECT_KIND.to_string(),
+                object_id: id.to_string(),
+                action: ChangeAction::Changed,
+                fields: vec![FieldChange::changed(
+                    "quantityPerPiece",
+                    before,
+                    journaled_ratio(Some(quantity)),
+                )],
+            });
+        }
+        Ok(())
+    }
+}
+
+/// What a change of dose is judged by, read outside any unit as the app crate composes it: the
+/// stores read from one copy of those of the unit, with the sales a test tells, as a change of
+/// dose reads them in its unit (`read_article_to_dose`).
+#[derive(Clone)]
+pub struct InMemoryArticleDoseReading {
+    pub unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    pub sales: InMemoryArticleSales,
+}
+
+impl ArticleDoseReading for InMemoryArticleDoseReading {
+    type Error = InMemoryFailure;
+
+    async fn article_to_dose(
+        &self,
+        id: ArticleId,
+    ) -> Result<Option<ArticleToDose>, InMemoryFailure> {
+        let mut stores = self.unit.stores();
+        let ports = (&InMemoryDoseFollowers, &self.sales);
+        read_article_to_dose(&mut stores, ports, id).await
     }
 }
 

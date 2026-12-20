@@ -15,8 +15,10 @@
 use std::sync::Arc;
 
 use comptoir_journal::{Actor, ChangeRecorder, Entries, StationId, WriteUnit};
-use comptoir_kernel::{Clock, Conversion, IdGenerator, StationTime, Unit};
-use comptoir_profitability::quantity_converts_to;
+use comptoir_kernel::{Clock, Conversion, IdGenerator, Quantity, Ratio, StationTime, Unit};
+use comptoir_profitability::{
+    ProductsToSell, packaging_of_article_for_change, quantity_converts_to, requantify_packaging,
+};
 use comptoir_purchasing::{
     ArticleComponents, ArticleId, ArticleMergeReading, ArticleReading, ArticleRepository,
     ArticleUse, ArticleUses, ArticleUsesReading, ArticlesToMerge, InvoiceListing, OfferCounts,
@@ -24,10 +26,17 @@ use comptoir_purchasing::{
     PurchasePriceRepository, QuantityNotConverting, SupplierReading, SupplierRepository,
     SupplierUses, VariantId, read_articles_to_merge, read_offer_to_move,
 };
-use comptoir_recipes::{NamedRecipe, RecipeRepository, point_components_at_article};
-use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
+use comptoir_purchasing::{
+    ArticleDoseReading, ArticleToDose, ComponentId, ComponentToDose, PackagingId, PackagingToDose,
+    WhatFollowsADose, read_article_to_dose,
+};
+use comptoir_recipes::{
+    NamedRecipe, RecipeRepository, point_components_at_article, requantify_components,
+};
+use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use uuid::Uuid;
 
+use crate::recipes::RecipesAndPurchasing;
 use crate::sales::SalesOfProfitability;
 
 /// The stores of a unit, as the operations of Purchasing write through them.
@@ -271,6 +280,113 @@ impl ArticleMergeReading for WhereAnArticleIsUsed {
         let ports = (&WhatUsesAnArticle, &SalesOfProfitability);
         self.reads
             .read(async |stores| read_articles_to_merge(stores, ports, merged_id, kept_id).await)
+            .await
+    }
+}
+
+/// What follows a change of the dose of an article in Recipes and Profitability, through the stores
+/// of the one database (CPT-6): the lines of the recipes that hold the article, read for a change
+/// and requantified as Recipes journals them (`requantify_components`), and the packaging of the
+/// products on the channels it is, each with the name of its channel and of its product, read for a
+/// change and requantified as Profitability journals them (`requantify_packaging`), so that
+/// Purchasing never learns what a component or a packaging is.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WhatFollowsADoseInTheContexts;
+
+impl WhatFollowsADose<SqliteStores> for WhatFollowsADoseInTheContexts {
+    type Error = SqliteFailure;
+
+    async fn components_holding(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+    ) -> Result<Vec<ComponentToDose>, SqliteFailure> {
+        let article = Uuid::from(article_id).into();
+        let mut holding = Vec::new();
+        for NamedRecipe { id, name } in stores.recipes_using_article(article).await? {
+            let Some(recipe) = stores.find_recipe_for_change(id).await? else {
+                continue;
+            };
+            let of_the_article = recipe
+                .components()
+                .iter()
+                .filter(|component| component.article_id() == Some(article));
+            holding.extend(of_the_article.map(|component| ComponentToDose {
+                id: Uuid::from(component.id()).into(),
+                recipe_id: Uuid::from(id).into(),
+                recipe_name: name.clone(),
+                quantity: component.quantity().clone(),
+                variant_id: component.variant_id().map(|id| Uuid::from(id).into()),
+                offer_id: component.offer_id().map(|id| Uuid::from(id).into()),
+            }));
+        }
+        Ok(holding)
+    }
+
+    async fn packaging_of(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+    ) -> Result<Vec<PackagingToDose>, SqliteFailure> {
+        let article = Uuid::from(article_id).into();
+        let mut packaging = Vec::new();
+        for (channel, sale, packed) in packaging_of_article_for_change(stores, article).await? {
+            let product = RecipesAndPurchasing
+                .find_product_to_sell(stores, sale.product())
+                .await?
+                .map(|product| product.name().to_string())
+                .unwrap_or_default();
+            packaging.push(PackagingToDose {
+                id: Uuid::from(packed.id).into(),
+                channel: comptoir_purchasing::NamedChannel {
+                    id: Uuid::from(channel.id()).into(),
+                    name: channel.name().value().to_string(),
+                },
+                product,
+                quantity_per_piece: packed.quantity_per_piece,
+            });
+        }
+        Ok(packaging)
+    }
+
+    async fn requantify_components(
+        &self,
+        stores: &mut SqliteStores,
+        entries: &mut Entries,
+        quantities: &[(ComponentId, Quantity)],
+    ) -> Result<(), SqliteFailure> {
+        let quantities: Vec<_> = quantities
+            .iter()
+            .map(|(id, quantity)| (Uuid::from(*id).into(), quantity.clone()))
+            .collect();
+        requantify_components(stores, entries, &quantities).await
+    }
+
+    async fn requantify_packaging(
+        &self,
+        stores: &mut SqliteStores,
+        entries: &mut Entries,
+        quantities: &[(PackagingId, Ratio)],
+    ) -> Result<(), SqliteFailure> {
+        let quantities: Vec<_> = quantities
+            .iter()
+            .map(|(id, quantity)| (Uuid::from(*id).into(), quantity.clone()))
+            .collect();
+        requantify_packaging(stores, entries, &quantities).await
+    }
+}
+
+/// What a change of the dose of an article is judged by on SQLite, read outside any write unit for
+/// its preview: `read_article_to_dose` through the stores of one read transaction, with what follows
+/// a dose in the contexts (`WhatFollowsADoseInTheContexts`) and where the article is sold
+/// (`SalesOfProfitability`), as the unit of the change reads them.
+impl ArticleDoseReading for WhereAnArticleIsUsed {
+    type Error = SqliteFailure;
+
+    async fn article_to_dose(&self, id: ArticleId) -> Result<Option<ArticleToDose>, SqliteFailure> {
+        let ports = (&WhatFollowsADoseInTheContexts, &SalesOfProfitability);
+        self.reads
+            .read(async |stores| read_article_to_dose(stores, ports, id).await)
             .await
     }
 }

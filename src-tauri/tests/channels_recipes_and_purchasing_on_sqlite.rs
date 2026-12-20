@@ -21,13 +21,13 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Ratio};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    change_article_inner, change_channel_inner, change_packaging_quantity_inner,
-    change_recipe_inner, change_selling_price_inner, create_channel_inner, delete_article_inner,
-    delete_recipe_inner, duplicate_recipe_inner, read_article_inner, read_recipe_inner,
-    sell_product_inner, stop_selling_inner,
+    change_article_dose_inner, change_article_inner, change_channel_inner,
+    change_packaging_quantity_inner, change_recipe_inner, change_selling_price_inner,
+    create_channel_inner, delete_article_inner, delete_recipe_inner, duplicate_recipe_inner,
+    read_article_inner, read_recipe_inner, sell_product_inner, stop_selling_inner,
 };
 use comptoir_lib::contract::ErrorDto;
-use comptoir_lib::purchasing::{Purchasing, WhatUsesAnArticle};
+use comptoir_lib::purchasing::{Purchasing, WhatFollowsADoseInTheContexts, WhatUsesAnArticle};
 use comptoir_lib::recipes::{Recipes, RecipesAndPurchasing};
 use comptoir_lib::sales::SalesOfProfitability;
 use comptoir_profitability::{
@@ -498,15 +498,28 @@ async fn ac3_the_lemonade_made_packaging_or_dosed_in_grams_and_the_tart_given_a_
     let made_packaging = as_json(
         change_article_inner(&ports, lemonade, arguments(json!({ "type": "packaging" }))).await,
     );
-    let dosed_in_grams =
-        as_json(change_article_inner(&ports, lemonade, arguments(json!({ "unit": "gram" }))).await);
+    // The unit changes through the dose (CPT-6), which keeps an article sold in pieces.
+    let dosed_in_grams = as_json(
+        change_article_dose_inner(
+            &ports,
+            &WhatFollowsADoseInTheContexts,
+            lemonade,
+            arguments(json!({ "unit": "gram" })),
+        )
+        .await,
+    );
     let a_mass = arguments(json!({ "yield": { "value": "1", "unit": "kilogram" } }));
     let given_a_mass = as_json(change_recipe_inner(&station.recipes.ports(), tart, a_mass).await);
 
     let on_marche = [(marche, "March\u{E9}")];
+    let dosed_in_grams = dosed_in_grams.expect_err("a refusal");
+    assert_eq!(dosed_in_grams["kind"], json!("article_sold"));
+    assert_eq!(
+        dosed_in_grams["data"],
+        refused_on("", "", &on_marche)["data"]
+    );
     for (refusal, kind) in [
         (made_packaging, "article_sold"),
-        (dosed_in_grams, "article_sold"),
         (given_a_mass, "recipe_sold"),
     ] {
         let refusal = refusal.expect_err("a refusal");

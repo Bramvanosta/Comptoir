@@ -14,6 +14,7 @@ mod component_proposals;
 mod components;
 mod costs;
 mod deletions;
+mod doses;
 mod exports;
 mod fixed_charges;
 mod full_costs;
@@ -99,6 +100,7 @@ pub use deletions::{
     DeletionOf, deletion_of, undo_profitability_deletion_inner, undo_purchasing_deletion_inner,
     undo_recipes_deletion_inner,
 };
+pub use doses::{change_article_dose_inner, preview_article_dose_inner};
 pub use exports::read_last_export_inner;
 pub use fixed_charges::{
     add_fixed_charge_amount_inner, check_fixed_charge_amount_inner,
@@ -405,6 +407,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             moves::tauri_commands::preview_offer_move,
             moves::tauri_commands::preview_article_merge,
             moves::tauri_commands::merge_articles,
+            doses::tauri_commands::preview_article_dose,
+            doses::tauri_commands::change_article_dose,
             invoices::tauri_commands::choose_invoice_files,
             invoices::tauri_commands::read_invoice_files,
             invoices::tauri_commands::retry_invoice_reading,

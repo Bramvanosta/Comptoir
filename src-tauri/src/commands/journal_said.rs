@@ -762,6 +762,14 @@ fn heading_of(
             Some(format!("\u{C9}tape {}", place.as_i64()?))
         }
         JournalSaid::PurchasePrice => Some(names.supplier.clone()),
+        // A change of the unit an article is dosed in is told by its name (CPT-6): `Dosage de
+        // Œufs exemple : grammes → pièces`.
+        JournalSaid::Article
+            if action == ChangeAction::Changed
+                && told(fields, "unit").and_then(dose_changed_said).is_some() =>
+        {
+            Some(format!("Dosage de {}", names.name))
+        }
         // A component pointed at another article is said by its line `Article`, which names both:
         // no heading of the article it now names before it.
         JournalSaid::Component
@@ -773,6 +781,25 @@ fn heading_of(
         }
         _ => None,
     }
+}
+
+/// A change of the unit an article is dosed in, by the units' words: `grammes → pièces`.
+fn dose_changed_said(field: &FieldChange) -> Option<String> {
+    let units = |value: Option<&Value>| {
+        Some(match value?.as_str()? {
+            "gram" => "grammes",
+            "kilogram" => "kilogrammes",
+            "millilitre" => "millilitres",
+            "litre" => "litres",
+            "piece" => "pi\u{E8}ces",
+            _ => return None,
+        })
+    };
+    Some(format!(
+        "{} \u{2192} {}",
+        units(field.before())?,
+        units(field.after())?
+    ))
 }
 
 /// Whether a detail ends with a punctuation of its own, or a quotation closed, and so takes no
@@ -814,6 +841,12 @@ pub fn detail_shown(
                 appliance_of_a_step_said(field, fields, action, object_names)?
             } else if said.shape == Shape::ArticleOfAnEntry {
                 article_of_an_entry_said(field, action, object_names)?
+            } else if let Some(dose) = (said.shape == Shape::DosedIn
+                && action == ChangeAction::Changed)
+                .then(|| dose_changed_said(field))
+                .flatten()
+            {
+                dose
             } else {
                 values_said(said, field, action, fields)?
             };

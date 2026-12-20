@@ -1,4 +1,5 @@
 pub mod article;
+pub mod article_dose;
 pub mod channel;
 pub mod invoice;
 pub mod invoice_as_read;

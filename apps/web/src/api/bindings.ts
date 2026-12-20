@@ -435,6 +435,10 @@ export const commands = {
 	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 	/**  Merges an article into the one kept, on the parts the station counts. */
 	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
+	/**  What dosing an article in another unit would change, on the parts the station counts. */
+	previewArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDose, ErrorDto>(__TAURI_INVOKE("preview_article_dose", { articleId, dose }, options)),
+	/**  Doses an article in another unit, with what follows in its offers, recipes and packaging. */
+	changeArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDosed, ErrorDto>(__TAURI_INVOKE("change_article_dose", { articleId, dose }, options)),
 	/**  Opens the open panel on PDF and images: `choose_invoice_files_inner`. */
 	chooseInvoiceFiles: (options?: InvokeOptions) => typedError<string[] | null, ErrorDto>(__TAURI_INVOKE("choose_invoice_files", undefined, options)),
 	/**  Adds the files given and reads them: `read_invoice_files_inner`. */
@@ -646,6 +650,17 @@ export type ArticleCreation = {
 	 *  article created without one.
 	 */
 	firstOffer?: FirstOfferCreation,
+};
+
+/**
+ *  The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep
+ *  with it, each left out (or `null`) to keep the article's, and the values typed.
+ */
+export type ArticleDoseTyped = {
+	unit: Unit,
+	pieceWeight?: TypedQuantity | null,
+	litreWeight?: TypedQuantity | null,
+	values?: DoseValueTyped[],
 };
 
 /**
@@ -1132,6 +1147,28 @@ export type DifferenceWay = "less" | "more" | "same";
 
 /**  What a quantity measures: a mass, a volume or pieces. */
 export type Dimension = "mass" | "volume" | "piece";
+
+/**
+ *  What becomes of a row: in the new unit already, converting as typed, rewritten in the new unit,
+ *  or left without a value.
+ */
+export type DoseRowFate = "inTheUnit" | "converts" | "rewritten" | "leftWithout";
+
+/**
+ *  What a row of a change of dose is: an offer of the article, a line of a recipe that holds it,
+ *  a packaging of a product on a channel that it is.
+ */
+export type DoseRowKind = "offer" | "component" | "packaging";
+
+/**
+ *  A value typed in the new unit for a row that would stop converting: the pack size of an offer,
+ *  the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.
+ */
+export type DoseValueTyped = {
+	kind: DoseRowKind,
+	id: string,
+	value: string,
+};
 
 /**
  *  The appliance of a step of the draft and its time in whole minutes, and written (`45 min`): an
@@ -3276,6 +3313,41 @@ export type ShownArticle = {
 };
 
 /**
+ *  What dosing an article in another unit would change, as the sheet shows it, written nowhere:
+ *  its title (`Doser Œufs exemple en pièces`), its text, the words of its button (`Doser en
+ *  pièces`), the weights it needs, the offers, the lines of the recipes and the packaging touched,
+ *  "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
+ *  poids.`, `null` for nothing), the recipes whose cost would be incomplete (`null` for none), what
+ *  blocks the change (`null` for nothing), and whether it can be made as typed.
+ */
+export type ShownArticleDose = {
+	articleId: string,
+	unit: Unit,
+	title: string,
+	text: string,
+	action: string,
+	weights: ShownDoseWeight[],
+	offers: ShownDoseRow[],
+	recipes: ShownDoseRow[],
+	packaging: ShownDoseRow[],
+	changes: ShownDoseChange[],
+	changesSaid: string | null,
+	incomplete: ShownDoseNotice | null,
+	blocked: ShownDoseBlock | null,
+	canDose: boolean,
+};
+
+/**
+ *  An article dosed in another unit: the write, which `undo_write` undoes, and the banner's
+ *  sentence (`Œufs exemple se dose en pièces. 2 offres et 3 recettes ajustées.`).
+ */
+export type ShownArticleDosed = {
+	articleId: string,
+	write: string,
+	said: string,
+};
+
+/**
  *  What merging an article into the one kept changes, or changed once merged, as the sheet
  *  `Article-fusionner` shows it: its title (`Fusionner Beurre doux`) and its text, the lines of
  *  "Ce que la fusion change" (each recipe that follows, `Beurre doux devient Beurre doux 82 %`,
@@ -3477,6 +3549,67 @@ export type ShownCup = {
 	fullCostShown: string,
 	priceShown: string,
 	rate: ShownRateOfATile | null,
+};
+
+/**
+ *  Why the change cannot be made, said in the sheet (Q-1102): its title (`Vendu sur le canal
+ *  Marché`), its text, and the channels the article is sold on, each with the words of the button
+ *  that opens it (`Ouvrir Marché`).
+ */
+export type ShownDoseBlock = {
+	title: string,
+	text: string,
+	channels: Named[],
+	opensShown: string[],
+};
+
+/**
+ *  A line of "Ce que ça change": what it is about (`Prix de l'offre retenue`, a recipe), its value
+ *  before, `null` when it says none, and after (`0,28 € / pièce`).
+ */
+export type ShownDoseChange = {
+	label: string,
+	before: string | null,
+	value: string,
+};
+
+/**  A notice of the sheet: its title and its text. */
+export type ShownDoseNotice = {
+	title: string,
+	text: string,
+};
+
+/**
+ *  A row of the sheet: what it is, its identifier, its title (the supplier of an offer, the recipe
+ *  of a line, the product of a packaging), what is said under it (`Carton de 3 kg à 16,80 €, soit
+ *  60 pièces`, `50 g, rien de saisi : coût incomplet`), whether that says a cost incomplete, what
+ *  becomes of it, its tag (`se convertit`, `déjà en pièces`), `null` for a field, and for a field the
+ *  value it holds first, as French writes it (`60`, empty for none), and the unit after it
+ *  (`pièces`). A recipe's row names it by `recipeId`.
+ */
+export type ShownDoseRow = {
+	kind: DoseRowKind,
+	id: string,
+	title: string,
+	detail: string,
+	warns: boolean,
+	fate: DoseRowFate,
+	tag: string | null,
+	value: string | null,
+	unitShown: string | null,
+	recipeId: string | null,
+};
+
+/**
+ *  A weight the change needs, at the top of the sheet: which (`pieceWeight`, `litreWeight`), its
+ *  label (`Poids d'une pièce`), what the article holds, `null` for none, and what is said beside it
+ *  (`Ce que l'article tient déjà. Il convertit ce qui reste en grammes.`).
+ */
+export type ShownDoseWeight = {
+	weight: Conversion,
+	label: string,
+	value: ShownWeight | null,
+	hint: string,
 };
 
 /**

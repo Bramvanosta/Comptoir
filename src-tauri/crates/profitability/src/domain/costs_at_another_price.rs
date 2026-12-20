@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use comptoir_kernel::{CalendarDay, Quantity, Refusal, Sign, UnitPrice};
+use comptoir_kernel::{CalendarDay, Conversion, Quantity, Refusal, Sign, UnitPrice};
 
 use super::channel::Channel;
 use super::channel_full_cost::channel_full_costs_of;
@@ -15,11 +15,12 @@ use super::counted_parts::CountedParts;
 use super::full_cost::{FullCost, FullCostTotal, SettingsToCost, full_costs_of};
 use super::margin::{Margin, MarginState, margins_of};
 use super::material_cost::{
-    ArticleToCost, ComponentToCost, CostFault, NoUnitPriceReason, OfferToCost, RecipeToCost,
+    ArticlePrice, ArticleToCost, ComponentToCost, CostFault, NoUnitPriceReason, OfferToCost,
+    RecipeToCost,
 };
 use super::sale::{ArticleToSell, Product, Sale};
 use super::venue::Venue;
-use super::{ArticleId, OfferId, RecipeId};
+use super::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};
 
 /// An offer at another unit price, for the reference quantity of its article.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,6 +65,34 @@ pub enum PricesToChange {
         kept: ArticleId,
         preferred_offer: Option<OfferId>,
     },
+    /// An article dosed in another unit, after today's prices (CPT-6): each of its offers at the
+    /// unit price Purchasing gives it in the new unit, the article and each variant priced at their
+    /// preferred offer, converting with the conversions given, and the lines of the recipes given
+    /// their quantity in it, every other line as today. Purchasing decides what follows
+    /// (`preview_article_dose`), and the app crate, which composes the two contexts, says it here.
+    ArticleDosedAgain {
+        article: ArticleId,
+        offers: Vec<OfferAtAnotherUnitPrice>,
+        /// The conversions the preferred offer converts with once dosed again.
+        conversions: Vec<Conversion>,
+        /// The conversions each variant converts with once dosed again.
+        variants: Vec<(VariantId, Vec<Conversion>)>,
+        quantities: Vec<ComponentAtAnotherQuantity>,
+    },
+}
+
+/// An offer at the unit price of its article in another unit, or why it has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferAtAnotherUnitPrice {
+    pub offer_id: OfferId,
+    pub price: ArticlePrice,
+}
+
+/// A line of a recipe at another quantity, its loss as today.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentAtAnotherQuantity {
+    pub component_id: ComponentId,
+    pub quantity: Quantity,
 }
 
 /// Which side of the change the prices given are, today's prices being the other one.
@@ -106,6 +135,9 @@ pub struct ArticlesAtAnotherPrice {
     pub articles: Vec<ArticleToCost>,
     pub changed: Vec<ArticleId>,
     pub side: SideOfThePricesGiven,
+    /// The lines at another quantity on the side of the prices given, none but for an article
+    /// dosed again.
+    pub quantities: Vec<ComponentAtAnotherQuantity>,
 }
 
 /// The articles given with the prices changed, everything else as given, or the refusal of an
@@ -119,10 +151,12 @@ pub fn articles_at_another_price(
 ) -> Result<ArticlesAtAnotherPrice, Refusal<CostsAtAnotherPriceOutcome>> {
     let mut at_another_price = articles.to_vec();
     let mut changed = Vec::new();
+    let mut quantities = Vec::new();
     let side = match prices {
         PricesToChange::OfferMadePreferred { .. }
         | PricesToChange::OfferMoved { .. }
-        | PricesToChange::ArticlesMerged { .. } => SideOfThePricesGiven::After,
+        | PricesToChange::ArticlesMerged { .. }
+        | PricesToChange::ArticleDosedAgain { .. } => SideOfThePricesGiven::After,
         PricesToChange::OffersAtAnotherPrice { side, .. } => *side,
     };
     match prices {
@@ -177,11 +211,24 @@ pub fn articles_at_another_price(
             at_another_price[merged_at] = as_kept;
             changed.extend([*merged, *kept]);
         }
+        PricesToChange::ArticleDosedAgain {
+            article,
+            offers,
+            conversions,
+            variants,
+            quantities: at_another_quantity,
+        } => {
+            let at = place_of(&at_another_price, *article)?;
+            dosed_again(&mut at_another_price[at], offers, conversions, variants);
+            changed.push(*article);
+            quantities.clone_from(at_another_quantity);
+        }
     }
     Ok(ArticlesAtAnotherPrice {
         articles: at_another_price,
         changed,
         side,
+        quantities,
     })
 }
 
@@ -211,6 +258,37 @@ fn place_of(
             outcome: CostsAtAnotherPriceOutcome::UnknownArticle,
             message: unknown_article_to_cost_message(id),
         })
+}
+
+/// The article dosed again: each offer given at its unit price in the new unit, the article and
+/// each variant at the price of their preferred offer, the conversions given theirs.
+fn dosed_again(
+    article: &mut ArticleToCost,
+    offers: &[OfferAtAnotherUnitPrice],
+    conversions: &[Conversion],
+    variants: &[(VariantId, Vec<Conversion>)],
+) {
+    for offer in &mut article.offers {
+        if let Some(given) = offers.iter().find(|given| given.offer_id == offer.id) {
+            offer.price = given.price.clone();
+        }
+    }
+    if let Some(preferred) = article.offers.iter().find(|offer| offer.is_preferred) {
+        article.price = preferred.price.clone();
+    }
+    article.conversions = conversions.to_vec();
+    for variant in &mut article.variants {
+        if let Some(preferred) = article
+            .offers
+            .iter()
+            .find(|offer| offer.variant_id == Some(variant.id) && offer.is_preferred_in_variant)
+        {
+            variant.price = preferred.price.clone();
+        }
+        if let Some((_, of_the_variant)) = variants.iter().find(|(id, _)| *id == variant.id) {
+            variant.conversions.clone_from(of_the_variant);
+        }
+    }
 }
 
 /// The article with the offer given as its only preferred one, priced at it; without a price for
@@ -480,8 +558,14 @@ pub fn costs_at_another_price(
         SideOfThePricesGiven::After => (inputs.today, inputs.at_another_price.articles.as_slice()),
         SideOfThePricesGiven::Before => (inputs.at_another_price.articles.as_slice(), inputs.today),
     };
-    let costs_before = full_costs_of(inputs.recipes, before, inputs.settings, inputs.day)?;
-    let costs_after = full_costs_of(inputs.recipes, after, inputs.settings, inputs.day)?;
+    let at_another_quantity =
+        at_other_quantities(inputs.recipes, &inputs.at_another_price.quantities);
+    let (recipes_before, recipes_after) = match inputs.at_another_price.side {
+        SideOfThePricesGiven::After => (inputs.recipes, at_another_quantity.as_slice()),
+        SideOfThePricesGiven::Before => (at_another_quantity.as_slice(), inputs.recipes),
+    };
+    let costs_before = full_costs_of(recipes_before, before, inputs.settings, inputs.day)?;
+    let costs_after = full_costs_of(recipes_after, after, inputs.settings, inputs.day)?;
     // `full_costs_of` gives one cost per recipe given, in their order.
     let recipes = inputs
         .recipes
@@ -529,6 +613,41 @@ pub fn costs_at_another_price(
         recipes,
         margins,
     })
+}
+
+/// The recipes with the lines given at their other quantity, the quantity bought following it as
+/// the loss of the line has it today; the recipes as they are when no line is given.
+fn at_other_quantities(
+    recipes: &[RecipeToCost],
+    quantities: &[ComponentAtAnotherQuantity],
+) -> Vec<RecipeToCost> {
+    if quantities.is_empty() {
+        return recipes.to_vec();
+    }
+    let mut recipes = recipes.to_vec();
+    for component in recipes.iter_mut().flat_map(|recipe| &mut recipe.components) {
+        let ComponentToCost::Ingredient(ingredient) = component else {
+            continue;
+        };
+        let Some(given) = quantities
+            .iter()
+            .find(|given| given.component_id == ingredient.id)
+        else {
+            continue;
+        };
+        // What the loss adds: the quantity bought over the quantity, of one unit, above zero.
+        let bought_per_used = ingredient
+            .quantity_bought
+            .in_unit(ingredient.quantity.unit(), None)
+            .ok()
+            .and_then(|bought| bought.value().divided_by(ingredient.quantity.value()).ok());
+        ingredient.quantity = given.quantity.clone();
+        ingredient.quantity_bought = match bought_per_used {
+            Some(factor) => given.quantity.times(&factor),
+            None => given.quantity.clone(),
+        };
+    }
+    recipes
 }
 
 /// The sales of the recipes reaching, in the order of their recipe then of the channels.
