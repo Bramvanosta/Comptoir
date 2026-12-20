@@ -5,6 +5,7 @@ import {
   CUP,
 } from "../testing/articles-of-the-example.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
+import { listingTheSuppliersOfTheMockup } from "../testing/articles-of-the-mockup.ts";
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
 import {
   answerTheComparison,
@@ -299,7 +300,7 @@ test("CPT-15.1 AC5: the row of Laiterie exemple chosen shows the plaque and its 
   await keepScreen(page);
 });
 
-test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres beside Ajouter une offre, which opens the comparison with the carton selected; the paper cup, one offer, has none", async ({
+test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres beside the menu +, which opens the comparison with the carton selected; the paper cup, one offer, has none", async ({
   page,
 }) => {
   answerTheArticlesOfTheExample(page);
@@ -317,11 +318,10 @@ test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres b
     .locator(".article-inspector-section")
     .filter({ has: page.getByRole("heading", { name: /^Offres/u }) })
     .locator(".article-inspector-actions");
-  await expect(actions.getByRole("button")).toHaveText([
-    "Ajouter une offre",
-    "Comparer les offres",
-    "Ajouter une variante",
-  ]);
+  // One row, "Comparer les offres" then the menu + of the additions (CPT-7, acceptance of
+  // 0.3.0-rc.1).
+  await expect(actions.getByRole("button")).toHaveText(["Comparer les offres", ""]);
+  await expect(actions.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible();
   // The inspector scrolled to the offers, as the mockup shows them.
   await actions.scrollIntoViewIfNeeded();
   await keepScreen(page);
@@ -348,8 +348,60 @@ test("CPT-15.1 AC6: the butter's inspector in Articles has Comparer les offres b
 
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${CUP}$`, "u"));
   await expect(inspector.getByRole("heading", { name: /^Offres/u })).toBeVisible();
-  await expect(inspector.getByRole("button", { name: "Ajouter une offre" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible();
   await expect(inspector.getByRole("button", { name: "Comparer les offres" })).toHaveCount(0);
+});
+
+test("Acceptance CPT-7: under the butter's offers, Comparer les offres and the menu + on one row, the menu holding Ajouter une offre and Ajouter une variante, each opening its form", async ({
+  page,
+}) => {
+  answerTheArticlesOfTheExample(page);
+  await openScreen(page, {
+    screen: Screen.Article,
+    state: "additions-menu",
+    path: `/achats/articles/${BUTTER}`,
+  });
+  const inspector = page.getByRole("region", { name: "Inspecteur de l'article" });
+  const actions = inspector
+    .locator(".article-inspector-section")
+    .filter({ has: page.getByRole("heading", { name: /^Offres/u }) })
+    .locator(".article-inspector-actions");
+  const compare = actions.getByRole("button", { name: "Comparer les offres" });
+  const additions = actions.getByRole("button", { name: "Ajouter", exact: true });
+  // One row: both buttons centred on the same line, the menu + on the right of the comparison.
+  const [compareBox, additionsBox] = [await compare.boundingBox(), await additions.boundingBox()];
+  expect(compareBox).not.toBeNull();
+  expect(additionsBox).not.toBeNull();
+  if (compareBox !== null && additionsBox !== null) {
+    expect(additionsBox.y + additionsBox.height / 2).toBeCloseTo(
+      compareBox.y + compareBox.height / 2,
+      0,
+    );
+    expect(additionsBox.x).toBeGreaterThan(compareBox.x + compareBox.width);
+  }
+
+  await additions.click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Ajouter une offre",
+    "Ajouter une variante",
+  ]);
+  await actions.scrollIntoViewIfNeeded();
+  await keepScreen(page);
+  await menu.getByRole("menuitem", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Des variantes pour Beurre doux 82 %" });
+  await expect(form).toBeVisible();
+  await form.getByRole("button", { name: "Annuler" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(additions).toBeFocused();
+
+  listingTheSuppliersOfTheMockup(page);
+  await additions.click();
+  await menu.getByRole("menuitem", { name: "Ajouter une offre" }).click();
+  await expect(inspector.getByRole("combobox", { name: "Fournisseur" })).toBeVisible();
+  // The row of the actions leaves while the form of a new offer is open.
+  await expect(additions).toHaveCount(0);
+  await checkScreen(page);
 });
 
 test("CPT-15.1 AC6: an article with variants has Comparer les offres when the core says one variant has two offers, and none with one offer in each", async ({

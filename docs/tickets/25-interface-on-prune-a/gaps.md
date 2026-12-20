@@ -1299,3 +1299,14 @@ Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../dec
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the two labels did not say they were the names of two variants; the wider labels keep the name of a supplier on two lines at most.
 - Mockup: assets/rc5/Variante-premiere.png
 - Built: evidence/0.2.0/articles-list-first-variant-light-1280.png, evidence/0.2.0/articles-list-first-variants-of-two-offers-light-1280.png
+
+## Acceptance of 0.3.0-rc.1, the inspector of an article
+
+Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouche): each entry compares the inspector with the mockup it was built from.
+
+### G-rc3-7
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-7
+- Gap: Under the butter's offers, one row: "Comparer les offres", then a button + ("Ajouter") whose menu holds "Ajouter une offre" and "Ajouter une variante"; `Article-comparer-bouton` draws "Ajouter une offre" and "Comparer les offres" side by side, and the acceptance of 0.1.0-rc.5 had added "Ajouter une variante" after them, the three wrapping on two lines (G-15.1-4). An article without offers keeps the button "Ajouter une offre" alone, a menu of one entry hiding its only action; an article with variants keeps "Comparer les offres" and "Ajouter une variante", its offers added from the menu "…" of each variant.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1: the actions took several lines, and the two additions framed the comparison. The screenshot is taken natively, the menu open.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-compare-button-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-additions-menu-light-1280.png

@@ -798,7 +798,8 @@ test("Acceptance 0.2.0: the first variants of an article of several offers name 
   await openTheArticles(page, "first-variants-of-two-offers", row);
 
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
 
   await expect(form).toContainText(
@@ -836,7 +837,8 @@ test("Acceptance 0.2.0: an offer being deleted, still undoable, is not among the
   await expect.poll(() => deleted.length).toBe(1);
   // The deletion can still be undone: the offer is hidden, and the first variants leave it out.
   await expect(page.getByRole("button", { name: "Annuler", exact: true })).toBeVisible();
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
 
   await expect(form).toContainText(
@@ -862,7 +864,8 @@ test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the
   await openTheArticles(page, "first-variant", row);
 
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
   // What happens, in one sentence, and the first variant named by the supplier of the offer.
   await expect(form).toContainText(

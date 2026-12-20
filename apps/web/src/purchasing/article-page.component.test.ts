@@ -669,6 +669,15 @@ const listingTheSuppliers = (page: Page) =>
 const supplierSelect = (page: Page) => page.getByRole("combobox", { name: "Fournisseur" });
 const packSize = (page: Page) => page.getByRole("textbox", { name: "Format", exact: true });
 
+/** The menu + under the offers, which holds "Ajouter une offre" and "Ajouter une variante". */
+const additionsOf = (page: Page) => page.getByRole("button", { name: "Ajouter", exact: true });
+
+/** Opens the form of a new offer from the menu + under the offers. */
+async function openTheOfferAddition(page: Page): Promise<void> {
+  await additionsOf(page).click();
+  await page.getByRole("menuitem", { name: "Ajouter une offre" }).click();
+}
+
 test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as a line", async ({
   page,
 }) => {
@@ -689,7 +698,7 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   });
   const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await expect(supplierSelect(page)).toBeFocused();
   await supplierSelect(page).click();
   // The suppliers in the order the core answers them.
@@ -709,7 +718,8 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await expect(offerLines(page)).toHaveCount(2);
   await expect(offerLines(page).nth(1)).toContainText("0,50 € de moins par kg (5,3 %)");
   await expect(packSize(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ajouter une offre" })).toBeFocused();
+  // The focus back on the menu + that opened the form.
+  await expect(additionsOf(page)).toBeFocused();
   await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
   expect(sent).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
@@ -734,7 +744,7 @@ function addingTheCarton(page: Page) {
 
 /** Adds the carton of the wholesaler with the form. */
 async function addTheCarton(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
@@ -825,7 +835,7 @@ test("CPT-06.7 AC3: an offer without a supplier is said beside its choice, and n
   await openTheArticle(page, "addition-refused", OF_THE_MOCKUP);
   listingTheSuppliers(page);
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await packSize(page).fill("0");
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
@@ -861,7 +871,7 @@ test("CPT-23.6: a pack size left empty is sent as typed, and the core's refusal 
     },
   });
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
@@ -893,7 +903,7 @@ test("CPT-06.7 AC3 and CPT-23.6 AC4: a pack size the core refuses as no number a
     },
   });
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("0");
@@ -922,7 +932,7 @@ const theCartonAt = (amount: string, date: string): OfferAddition => ({
 
 /** Types the carton of the wholesaler and its price in "Nouvelle offre". */
 async function typeTheCartonAt(page: Page, amount: string): Promise<void> {
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
@@ -1372,7 +1382,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
 }) => {
   await openTheButterOfTheMockup(page, "offer");
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   const form = page.getByRole("form", { name: "Nouvelle offre" });
   await expect(offerLines(page).last()).toContainText("Nouvelle offre");
   await expect(supplierSelect(page)).toBeFocused();

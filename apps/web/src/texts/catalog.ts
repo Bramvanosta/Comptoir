@@ -1307,6 +1307,8 @@ export const catalog = {
       conversionsSaved: "Les conversions de l'article sont enregistrées.",
       cancel: "Annuler",
       addOffer: "Ajouter une offre",
+      // The menu + under the offers, which holds "Ajouter une offre" and "Ajouter une variante".
+      additions: "Ajouter",
       // Opens the comparison of the offers of an article with two offers or more (CPT-15.1).
       compareOffers: "Comparer les offres",
       // The choice of an article in the sheets of a move and of a merge (CPT-15.13): its pop-up,

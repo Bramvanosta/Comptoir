@@ -1,4 +1,4 @@
-import { Button, ButtonSize, List, PlusIcon, ScaleIcon } from "@comptoir/ui";
+import { Button, ButtonSize, List, Menu, PlusIcon, ScaleIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,12 @@ import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { ArticleParameter, Path } from "../routes/paths.ts";
 import type { Article, Offer, Variant } from "./article-page.ts";
-import { NewVariant, VariantAddition, VariantHead } from "./article-variants.tsx";
+import {
+  NewVariant,
+  VariantAddition,
+  VariantAdditionPopover,
+  VariantHead,
+} from "./article-variants.tsx";
 import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
 import { OfferLine } from "./offer-line.tsx";
 import { OfferMoveSheet } from "./offer-move-sheet.tsx";
@@ -92,9 +97,11 @@ async function deletionOfAVariant(
 /** Where the form of a new offer is open: nowhere, among the offers, or in a variant. */
 const AMONG_THE_OFFERS = "";
 
+/** The entries of the menu + under the offers of an article without variants. */
+const Addition = { Offer: "offer", Variant: "variant" } as const;
+
 /**
- * "Comparer les offres", beside "Ajouter une offre" under the offers of an article with two offers
- * or more (`Article-comparer-bouton`): it opens the comparison of its offers, the cheapest that is
+ * "Comparer les offres", before the menu + under the offers of an article with two offers or more (`Article-comparer-bouton`): it opens the comparison of its offers, the cheapest that is
  * not the preferred one selected, as the core chooses it.
  */
 function CompareOffers({ article }: { readonly article: Article }): ReactElement {
@@ -113,12 +120,13 @@ function CompareOffers({ article }: { readonly article: Article }): ReactElement
 
 /**
  * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
- * preferred one first and selected, each other with its difference to the preferred one; the
- * button that adds an offer, and its form, the last row of the list. Making an offer the preferred one moves the selection
- * to it and the focus to its row; a refusal is said under the rows. "Ajouter une variante" beside
- * "Ajouter une offre" makes the first variants of an article that has offers (mockup
- * Variante-premiere). An
- * article with variants shows "Variantes" instead (mockup Variante-article): each variant its head
+ * preferred one first and selected, each other with its difference to the preferred one; under
+ * them on one row, "Comparer les offres" when they compare and the menu + (CPT-7 of the acceptance
+ * of 0.3.0-rc.1): "Ajouter une offre", whose form is the last row of the list, and "Ajouter une
+ * variante", which makes the first variants of an article that has offers (mockup
+ * Variante-premiere); an article without offers has "Ajouter une offre" alone, a button. Making an
+ * offer the preferred one moves the selection to it and the focus to its row; a refusal is said
+ * under the rows. An article with variants shows "Variantes" instead (mockup Variante-article): each variant its head
  * and its offers, "Retenir" choosing the preferred offer of its variant, or a dashed row and
  * "Ajouter une offre" for a variant without offer; "Ajouter une variante" at the end.
  */
@@ -163,7 +171,10 @@ export function ArticleOffers({
   const lines = useRef(new Map<string, HTMLLIElement>());
   const heads = useRef(new Map<string, HTMLDivElement>());
   const heading = useRef<HTMLHeadingElement>(null);
-  const addition = useRef<HTMLElement>(null);
+  // What adds among the offers, "Ajouter une offre" or the menu +, which takes the focus back.
+  const addition = useRef<HTMLElement | null>(null);
+  // Whether the form of the first variants is open, from the menu +.
+  const [isAddingAVariant, setIsAddingAVariant] = useState(false);
 
   useEffect(() => {
     if (additionsClosed > 0) {
@@ -520,23 +531,49 @@ export function ArticleOffers({
       {refused}
       {isAdding ? null : (
         <div className="article-inspector-actions" data-start="">
-          <Button
-            size={ButtonSize.Small}
-            onClick={() => setAddingTo(AMONG_THE_OFFERS)}
-            ref={addition}
-          >
-            <PlusIcon />
-            {t("purchasing.article.addOffer")}
-          </Button>
           {compare}
           {/* The current offers go into the first variant: an article without one has none to make. */}
-          {shown.length === 0 ? null : (
-            <VariantAddition
-              article={article}
-              offers={shown}
-              kind={NewVariant.First}
-              onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
-            />
+          {shown.length === 0 ? (
+            <Button
+              size={ButtonSize.Small}
+              onClick={() => setAddingTo(AMONG_THE_OFFERS)}
+              ref={addition}
+            >
+              <PlusIcon />
+              {t("purchasing.article.addOffer")}
+            </Button>
+          ) : (
+            <>
+              <Menu
+                trigger={{
+                  label: t("purchasing.article.additions"),
+                  icon: PlusIcon,
+                  isLabelHidden: true,
+                  size: ButtonSize.Small,
+                }}
+                triggerRef={addition}
+                items={[
+                  { value: Addition.Offer, label: t("purchasing.article.addOffer") },
+                  { value: Addition.Variant, label: t("purchasing.article.variants.add") },
+                ]}
+                onChoose={(value) => {
+                  if (value === Addition.Offer) {
+                    setAddingTo(AMONG_THE_OFFERS);
+                  } else {
+                    setIsAddingAVariant(true);
+                  }
+                }}
+              />
+              <VariantAdditionPopover
+                article={article}
+                offers={shown}
+                kind={NewVariant.First}
+                anchor={addition}
+                isOpen={isAddingAVariant}
+                onOpenChange={setIsAddingAVariant}
+                onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
+              />
+            </>
           )}
         </div>
       )}
