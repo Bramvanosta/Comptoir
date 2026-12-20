@@ -3216,7 +3216,7 @@ async fn cpt_29_13_ac5_each_command_of_the_invoices_asked_over_the_loopback_answ
     );
     assert_eq!(
         state_of(&ids[1]),
-        (json!("failed"), json!("Aucune facture dans ce fichier."))
+        (json!("failed"), json!("Aucun prix dans ce fichier."))
     );
     assert_eq!(
         state_of(&ids[2]),

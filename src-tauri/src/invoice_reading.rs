@@ -295,7 +295,7 @@ impl<R: InvoiceFileReading + 'static> InvoiceReadings<R> {
         let message = match invoice.state() {
             InvoiceState::ToRead { failure } if is_read_again_at_start(*failure) => None,
             InvoiceState::ToRead { .. } => Some(
-                "the invoice is read already: its file shows no invoice to read, choose another \
+                "the invoice is read already: its file shows no price to read, choose another \
                  file",
             ),
             InvoiceState::ToReview | InvoiceState::Recorded { .. } => {

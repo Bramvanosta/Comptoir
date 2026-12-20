@@ -273,7 +273,7 @@ test("CPT-29.6 AC3: Lire une facture… reads the two files chosen in the open p
   await expect(waiting.locator(".ui-rate")).toHaveText("Attend le réseau");
   await expect(waiting.locator(".ui-rate")).toHaveAttribute("data-tone", "warn");
   const failed = rows.nth(1);
-  await expect(failed.locator(".ui-rate")).toHaveText("Aucune facture dans ce fichier.");
+  await expect(failed.locator(".ui-rate")).toHaveText("Aucun prix dans ce fichier.");
   await expect(failed.locator(".ui-rate")).toHaveAttribute("data-tone", "bad");
   await expect(failed).toContainText("Choisis un autre fichier.");
   await expect(failed.getByRole("button")).toHaveCount(0);

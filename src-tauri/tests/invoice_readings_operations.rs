@@ -557,7 +557,7 @@ async fn ac2_a_file_that_shows_no_invoice_says_so_and_nothing_is_matched() {
     let row = loaded.row(given[0]).await;
 
     assert_eq!(row.state, ShownInvoiceState::Failed);
-    assert_eq!(row.state_shown, "Aucune facture dans ce fichier.");
+    assert_eq!(row.state_shown, "Aucun prix dans ce fichier.");
     assert_eq!(row.hint_shown.as_deref(), Some("Choisis un autre fichier."));
     assert!(!row.can_retry);
     assert_eq!(
@@ -831,7 +831,7 @@ async fn ac2b_an_invoice_whose_reading_out_shows_no_invoice_is_sent_once_whateve
     assert_eq!(
         after,
         Err(ErrorDto::InvoiceReadAlready {
-            message: "The invoice is read already: its file shows no invoice to read, choose \
+            message: "The invoice is read already: its file shows no price to read, choose \
                       another file."
                 .to_string()
         })

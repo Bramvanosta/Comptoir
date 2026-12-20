@@ -132,7 +132,7 @@ fn the_answer_for_ex_2041() -> serde_json::Value {
         })
         .collect();
     json!({
-        "shows": "invoice",
+        "shows": "prices",
         "supplier": { "written": supplier_written, "proposed": supplier_proposed.unwrap_or("") },
         "number": number,
         "date": date,
@@ -379,6 +379,32 @@ fn ac1_the_question_lists_the_names_alone() {
 }
 
 #[test]
+fn recette_cpt_3_any_document_that_gives_prices_is_read_and_only_one_without_a_price_is_refused() {
+    let question = question_of_an_invoice(&InvoiceNamesKnown::default());
+
+    for kind in [
+        "an invoice",
+        "a proforma",
+        "a quote",
+        "an order confirmation",
+        "a delivery note with its prices",
+        "a price list",
+        "any other document",
+    ] {
+        assert!(
+            question.contains(kind),
+            "{kind} in the question: {question}"
+        );
+    }
+    assert!(question.contains("never whether it is an invoice"));
+    assert!(question.contains("\"no_prices\" when it can be made out but gives no price"));
+    assert_eq!(
+        schema_of_an_invoice()["properties"]["shows"]["enum"],
+        json!(["prices", "no_prices", "nothing"])
+    );
+}
+
+#[test]
 fn ac1_the_question_gives_no_figure_nor_pack_of_the_example_set() {
     let question = question_of_an_invoice(&InvoiceNamesKnown::default());
     // A date, an amount, a price, a quantity or a rate of any invoice of the set holds a digit:
@@ -567,7 +593,7 @@ async fn ac4_the_failures_of_the_api_are_said_and_each_message_answered_is_kept_
         (
             200,
             message(&json!({
-                "shows": "not_an_invoice",
+                "shows": "no_prices",
                 "supplier": { "written": "", "proposed": "" },
                 "number": "", "date": "", "amountExcludingVat": "", "vat": "",
                 "amountIncludingVat": "", "lines": [],

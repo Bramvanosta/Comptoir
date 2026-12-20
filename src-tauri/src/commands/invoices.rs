@@ -256,8 +256,10 @@ pub(super) fn failure_said(
             Some("Choisis un autre fichier, ou une photo plus nette."),
             false,
         ),
+        // Any document that gives prices is read: only one that gives none is refused
+        // (decisions.md, "Any document that gives prices").
         InvoiceReadingFailure::NotAnInvoice => (
-            "Aucune facture dans ce fichier.",
+            "Aucun prix dans ce fichier.",
             Some("Choisis un autre fichier."),
             false,
         ),

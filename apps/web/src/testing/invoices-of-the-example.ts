@@ -207,7 +207,7 @@ export const WAITING_AND_FAILED: ShownInvoices = {
     {
       ...notReadYet(GIVEN_IDS[0], "facture-laiterie-EX-2041.pdf", false),
       state: "failed",
-      stateShown: "Aucune facture dans ce fichier.",
+      stateShown: "Aucun prix dans ce fichier.",
       hintShown: "Choisis un autre fichier.",
     },
     ...RECORDED_ROWS,
