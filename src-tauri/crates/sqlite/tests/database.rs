@@ -5,7 +5,9 @@
 
 use std::path::Path;
 
-use comptoir_sqlite::{DATABASE_FILE, Database, MIGRATIONS, OpenCurrentError, OpenError, Schema};
+use comptoir_sqlite::{
+    DATABASE_FILE, Database, Durability, MIGRATIONS, OpenCurrentError, OpenError, Schema,
+};
 use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -71,10 +73,13 @@ async fn tables(database: &Database) -> Vec<String> {
     .expect("the tables")
 }
 
+// The application opens its database with `Durability::Full`, which a release build always takes
+// (src/lib.rs tests `Durability::of_this_process`); the tests of the settings ask it explicitly, so
+// they hold whatever durability the tests run with.
 #[tokio::test]
 async fn ac1_an_empty_folder_gets_comptoir_db_in_wal_with_foreign_keys_and_full_syncs() {
     let folder = TempDir::new().expect("a temporary folder");
-    let database = Database::open_with(folder.path(), &version_knowing(3))
+    let database = Database::open_durably(folder.path(), &version_knowing(3), Durability::Full)
         .await
         .expect("the database opens");
 
@@ -94,6 +99,45 @@ async fn ac1_an_empty_folder_gets_comptoir_db_in_wal_with_foreign_keys_and_full_
     assert_eq!(setting(&database, checkpoint_fullfsync).await, "1");
     assert_eq!(applied_versions(&database).await, [1, 2, 3]);
     assert_eq!(tables(&database).await, ["example_note", "example_tag"]);
+}
+
+#[cfg(debug_assertions)]
+#[tokio::test]
+async fn without_the_flush_of_the_drives_cache_a_test_database_keeps_every_other_setting() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let database = Database::open_durably(
+        folder.path(),
+        &version_knowing(3),
+        Durability::WithoutDriveCacheFlush,
+    )
+    .await
+    .expect("the database opens");
+
+    add_note(&database, "An example note").await;
+    let settings = [
+        ("SELECT journal_mode FROM pragma_journal_mode()", "wal"),
+        (
+            "SELECT CAST(foreign_keys AS TEXT) FROM pragma_foreign_keys()",
+            "1",
+        ),
+        (
+            "SELECT CAST(synchronous AS TEXT) FROM pragma_synchronous()",
+            "2",
+        ),
+        (
+            "SELECT CAST(fullfsync AS TEXT) FROM pragma_fullfsync()",
+            "0",
+        ),
+        (
+            "SELECT CAST(checkpoint_fullfsync AS TEXT) FROM pragma_checkpoint_fullfsync()",
+            "0",
+        ),
+    ];
+    for (query, value) in settings {
+        assert_eq!(setting(&database, query).await, value, "{query}");
+    }
+    // The journal is a real file beside the database.
+    assert!(files_of(folder.path()).contains(&format!("{DATABASE_FILE}-wal")));
 }
 
 #[tokio::test]
@@ -413,9 +457,10 @@ async fn opened_at_its_current_schema_a_database_is_read_and_written_as_it_is() 
     let folder = TempDir::new().expect("a temporary folder");
     written_at_schema(folder.path(), 3).await;
 
-    let database = Database::open_current(folder.path(), &version_knowing(3))
-        .await
-        .expect("a database at the current schema opens");
+    let database =
+        Database::open_current_durably(folder.path(), &version_knowing(3), Durability::Full)
+            .await
+            .expect("a database at the current schema opens");
 
     add_note(&database, "A second example note").await;
     assert_eq!(

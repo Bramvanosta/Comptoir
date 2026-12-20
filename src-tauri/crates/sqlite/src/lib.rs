@@ -11,7 +11,8 @@
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
 //! must survive one. `FULL` alone does not give it on macOS, whose `fsync` leaves the writes in the
 //! drive's cache: `fullfsync` and `checkpoint_fullfsync` make SQLite flush that cache too
-//! (`F_FULLFSYNC`), at each commit and each checkpoint. Elsewhere they change nothing.
+//! (`F_FULLFSYNC`), at each commit and each checkpoint. Elsewhere they change nothing. The tests
+//! alone may open it without that flush of the drive's cache (see [`Durability`]).
 //!
 //! A migration never changes once shipped: sqlx records the checksum of each migration it applies
 //! and refuses to start when a file no longer matches it (scripts/check-migrations-unchanged.sh
@@ -77,6 +78,57 @@ pub const DATABASE_FILE: &str = "comptoir.db";
 
 /// The migrations of Comptoir, embedded at build.
 pub static MIGRATIONS: Migrator = sqlx::migrate!("./migrations");
+
+/// The variable of the environment that opens a database of a debug build without the flush of
+/// the drive's cache, when it holds `1`: set by `scripts/rust-tests.sh` alone, for the tests,
+/// whose thousands of commits each waited on that flush on macOS. A release build never reads it.
+pub const WITHOUT_DRIVE_CACHE_FLUSH_VARIABLE: &str = "COMPTOIR_TESTS_WITHOUT_DRIVE_CACHE_FLUSH";
+
+/// How far a commit goes before SQLite says it is done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Durability {
+    /// The application's: `synchronous` at `FULL`, `fullfsync` and `checkpoint_fullfsync` on, so a
+    /// commit is in the drive itself, out of its cache, when it returns.
+    Full,
+    /// The tests': as [`Durability::Full`], WAL and real files included, but with `fullfsync` and
+    /// `checkpoint_fullfsync` off, so a commit waits on `fsync` alone. A release build does not
+    /// have it.
+    #[cfg(debug_assertions)]
+    WithoutDriveCacheFlush,
+}
+
+impl Durability {
+    /// The durability this process opens a database with: [`Durability::Full`] in a release
+    /// build, whatever its environment; in a debug build too, unless
+    /// [`WITHOUT_DRIVE_CACHE_FLUSH_VARIABLE`] holds `1`.
+    pub fn of_this_process() -> Self {
+        Self::of_variable(std::env::var_os(WITHOUT_DRIVE_CACHE_FLUSH_VARIABLE).as_deref())
+    }
+
+    /// The durability the value of [`WITHOUT_DRIVE_CACHE_FLUSH_VARIABLE`] asks: without the flush
+    /// for `1` alone, in a debug build alone.
+    #[cfg_attr(not(debug_assertions), allow(unused_variables))]
+    fn of_variable(value: Option<&std::ffi::OsStr>) -> Self {
+        #[cfg(debug_assertions)]
+        if value.is_some_and(|value| value == "1") {
+            return Self::WithoutDriveCacheFlush;
+        }
+        Self::Full
+    }
+
+    /// `options` with the syncs of this durability.
+    fn applied_to(self, options: SqliteConnectOptions) -> SqliteConnectOptions {
+        let flush = match self {
+            Self::Full => "ON",
+            #[cfg(debug_assertions)]
+            Self::WithoutDriveCacheFlush => "OFF",
+        };
+        options
+            .synchronous(SqliteSynchronous::Full)
+            .pragma("fullfsync", flush)
+            .pragma("checkpoint_fullfsync", flush)
+    }
+}
 
 /// Why the database could not be opened.
 #[derive(Debug)]
@@ -199,23 +251,31 @@ impl Database {
         Self::open_with(folder, &MIGRATIONS).await
     }
 
-    /// [`Database::open`] with other migrations than Comptoir's: those of a test. A database it
+    /// [`Database::open`] with other migrations than Comptoir's: those of a test.
+    pub async fn open_with(folder: &Path, migrations: &Migrator) -> Result<Self, OpenError> {
+        Self::open_durably(folder, migrations, Durability::of_this_process()).await
+    }
+
+    /// [`Database::open_with`] with the durability given rather than the process's. A database it
     /// refuses is closed as [`Database::close`] closes it: closed by the pool alone, it could keep
     /// its `-wal` and `-shm` beside it, and a refused database is left as it was.
-    pub async fn open_with(folder: &Path, migrations: &Migrator) -> Result<Self, OpenError> {
+    pub async fn open_durably(
+        folder: &Path,
+        migrations: &Migrator,
+        durability: Durability,
+    ) -> Result<Self, OpenError> {
         let path = folder.join(DATABASE_FILE);
         create_private(&path).map_err(|source| OpenError::Private {
             path: path.clone(),
             source,
         })?;
-        let options = SqliteConnectOptions::new()
-            .filename(&path)
-            .create_if_missing(true)
-            .foreign_keys(true)
-            .busy_timeout(BUSY_TIMEOUT)
-            .synchronous(SqliteSynchronous::Full)
-            .pragma("fullfsync", "ON")
-            .pragma("checkpoint_fullfsync", "ON");
+        let options = durability.applied_to(
+            SqliteConnectOptions::new()
+                .filename(&path)
+                .create_if_missing(true)
+                .foreign_keys(true)
+                .busy_timeout(BUSY_TIMEOUT),
+        );
         let pool = SqlitePool::connect_with(options).await?;
         let database = Self { pool, path };
         if let Err(e) = into_wal(&database.pool).await {
@@ -250,18 +310,26 @@ impl Database {
         folder: &Path,
         migrations: &Migrator,
     ) -> Result<Self, OpenCurrentError> {
+        Self::open_current_durably(folder, migrations, Durability::of_this_process()).await
+    }
+
+    /// [`Database::open_current`] with the durability given rather than the process's.
+    pub async fn open_current_durably(
+        folder: &Path,
+        migrations: &Migrator,
+        durability: Durability,
+    ) -> Result<Self, OpenCurrentError> {
         let path = folder.join(DATABASE_FILE);
         if !path.is_file() {
             return Err(OpenCurrentError::Missing);
         }
-        let options = SqliteConnectOptions::new()
-            .filename(&path)
-            .create_if_missing(false)
-            .foreign_keys(true)
-            .busy_timeout(BUSY_TIMEOUT)
-            .synchronous(SqliteSynchronous::Full)
-            .pragma("fullfsync", "ON")
-            .pragma("checkpoint_fullfsync", "ON");
+        let options = durability.applied_to(
+            SqliteConnectOptions::new()
+                .filename(&path)
+                .create_if_missing(false)
+                .foreign_keys(true)
+                .busy_timeout(BUSY_TIMEOUT),
+        );
         let pool = SqlitePool::connect_with(options)
             .await
             .map_err(OpenCurrentError::Database)?;
@@ -484,4 +552,31 @@ fn restrict_permissions(path: &Path) -> io::Result<()> {
 #[cfg(not(unix))]
 fn restrict_permissions(_path: &Path) -> io::Result<()> {
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsStr;
+
+    use super::Durability;
+
+    #[test]
+    fn without_the_variable_or_with_another_value_than_1_a_database_opens_with_full_durability() {
+        for value in [None, Some(""), Some("0"), Some("true"), Some("1 ")] {
+            assert_eq!(
+                Durability::of_variable(value.map(OsStr::new)),
+                Durability::Full,
+                "{value:?}"
+            );
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn with_the_variable_at_1_a_debug_build_opens_without_the_flush_of_the_drives_cache() {
+        assert_eq!(
+            Durability::of_variable(Some(OsStr::new("1"))),
+            Durability::WithoutDriveCacheFlush
+        );
+    }
 }

@@ -1269,7 +1269,9 @@ registry and `src-tauri/target/` in the cache of GitHub Actions under a key of e
 none. The tests of the workspace run through `scripts/rust-tests.sh`: under cargo-nextest when
 it is installed, each test a process of its own and the test binaries in parallel, then
 `cargo test --doc` for the doctests, which nextest does not run; under `cargo test` otherwise,
-so that a developer's machine needs nothing more. CI installs nextest's official binary, its
+so that a developer's machine needs nothing more; either way it opens the databases of the tests
+without the flush of the drive's cache (`COMPTOIR_TESTS_WITHOUT_DRIVE_CACHE_FLUSH`, see
+`comptoir-sqlite` below). CI installs nextest's official binary, its
 version and SHA-256 pinned in `scripts/install-nextest.sh`; `src-tauri/.config/nextest.toml`
 makes it print only what fails, which `scripts/quiet.sh` reduces as it does cargo's output.
 
@@ -1311,7 +1313,8 @@ the kernel: a Rust string cannot hold one, and the shell's decoding refuses it.
 
 Since CPT-19.5 the crate `comptoir-sqlite` opens or creates `comptoir.db` in the folder it is
 given, in WAL with foreign keys on, `synchronous` at FULL and `fullfsync` and
-`checkpoint_fullfsync` on (on macOS `fsync` alone leaves the drive's cache unflushed), the
+`checkpoint_fullfsync` on (on macOS `fsync` alone leaves the drive's cache unflushed:
+`Durability::Full`; the tests alone open it without that flush, below), the
 database, its journal and its copies readable by their owner alone (0600, as Ranch). It refuses
 with a message, before it writes anything, a database whose migrations are newer than its own;
 when a migration it knows is missing from those applied (sqlx applies one numbered below the
@@ -1324,7 +1327,17 @@ is changed, removed or renamed, and when a new one is not numbered above the new
 CI runs it on a pull request against its base branch, and on a push to `main` against the commit
 before it. The contract tests take a
 migrated database of their own from `TestDatabase` (feature `test-support`), in a temporary
-folder removed after them.
+folder removed after them. `Database::open` and `Database::open_current` take the durability of
+the process, `Durability::of_this_process()`: `Durability::Full` in a release build, whatever its
+environment, and in a debug build too unless `COMPTOIR_TESTS_WITHOUT_DRIVE_CACHE_FLUSH` holds
+`1`, which `scripts/rust-tests.sh` alone sets. Then the database opens with
+`Durability::WithoutDriveCacheFlush`, a variant a release build does not have: the same WAL files
+on disk, foreign keys and `synchronous` at FULL, with `fullfsync` and `checkpoint_fullfsync` off,
+so the thousands of commits of the tests no longer each wait on the flush of the drive's cache on
+macOS (decisions.md, "The tests without the flush of the drive's cache"). The tests of the
+settings open with `Database::open_durably` and `Database::open_current_durably` and
+`Durability::Full`, so they assert the application's syncs whatever the environment. The copy of
+an export keeps `fullfsync` in every build: one commit per export.
 
 Since CPT-19.6 every write goes with its entries in the change journal, in one unit. The crate
 `comptoir-journal` (pure) holds the `Actor` (the person at the station, an assistant with the
