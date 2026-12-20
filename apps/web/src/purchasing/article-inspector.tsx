@@ -1,5 +1,5 @@
 import { Inspector } from "@comptoir/ui";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
@@ -18,6 +18,7 @@ import {
 } from "./article-page.ts";
 import { ArticlePriceChange, type PriceChangeRead } from "./article-price-change.tsx";
 import { ArticlePrices } from "./article-prices.tsx";
+import type { PriceAddition } from "./offer-price-change.tsx";
 import { ArticleUsesShown } from "./article-uses.tsx";
 
 /**
@@ -39,6 +40,8 @@ function ShownArticle({
   // What changed, said by the status region of the inspector (WCAG 4.1.3).
   const [said, setSaid] = useState("");
   const uses = useAskedListing(() => desktopApi.readArticleUses(id));
+  // How a price is added to the preferred offer from its card, through the panel of its prices.
+  const preferredPrices = useRef<PriceAddition | undefined>(undefined);
   const { page, showArticle, readOffersAgain } = state;
   const preferred =
     page.status === PageStatus.Shown
@@ -113,6 +116,7 @@ function ShownArticle({
             : { ofAVariant: { variant: variantOfThePreferred.name, name: page.article.name } })}
           onPricesChanged={readAgain}
           onSaid={setSaid}
+          addition={preferredPrices}
         />
       )}
       <ArticlePriceChange
@@ -132,6 +136,7 @@ function ShownArticle({
         }}
         onChanged={readAgain}
         onSaid={setSaid}
+        preferredPrices={preferredPrices}
       />
       <ArticleUsesShown articleId={page.article.id} uses={uses.listed} hasFailed={uses.hasFailed} />
       <p className="visually-hidden" role="status">
@@ -175,9 +180,8 @@ function InspectedArticle({
 /**
  * The inspector of Articles (CPT-06.7, CPT-25.20), in place of the page an article had: the
  * article of the row selected, its name changed where it is shown, its type and its conversions
- * from their tags, the prices of its preferred offer with their chart and the form of a new price,
- * what the last change of that price did (CPT-15.2), its offers, which are added, chosen and
- * deleted there, the recipes it serves in, and its deletion from its menu "…". A change that the
+ * from their tags, the prices of its preferred offer with their chart, what the last change of that price did (CPT-15.2), its offers, which are added, chosen,
+ * priced from their card and deleted there, the recipes it serves in, and its deletion from its menu "…". A change that the
  * row of the article shows reads the list again.
  */
 export function ArticleInspector({

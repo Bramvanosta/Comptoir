@@ -8,13 +8,11 @@ import {
   FieldType,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
+import { type ReactElement, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto, PurchasePriceAddition, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
-import { useMenuItem } from "../shell/menu-events.tsx";
-import { MenuItem } from "../shell/menu-items.ts";
 import type { AddedPrice } from "./offer-prices.ts";
 
 /**
@@ -72,21 +70,28 @@ function refusalOf(
 }
 
 /**
- * The form that saves a dated price of the preferred offer: its day, typed as text (the WebKit of
+ * The form that saves a dated price of an offer, in its card, opened by "Changer le prix" of its
+ * menu "…" (CPT-8 of the acceptance of 0.3.0-rc.1): its day, typed as text (the WebKit of
  * Safari 13.1 has no field of a date on the Mac), today at the venue as the core writes it
  * (`30 nov. 2026`) until the person types another, and again once a price is saved; and its amount
  * in euros as French writes it. Both are sent as they were typed: an amount the core
  * does not read is said beside its field, a day it refuses, or that already has a price, beside
  * the day. Once the core has the price, the amount is emptied. A current price grown old adds "Le
- * prix n'a pas changé", which saves its amount again from today.
+ * prix n'a pas changé", which saves its amount again from today. "Annuler" closes it. Opened, and
+ * each time `focusAsked` grows, the amount takes the focus.
  */
 export function PriceAdditionForm({
   offerId,
+  label,
   today,
   unchanged,
+  focusAsked,
   send,
+  onCancel,
 }: {
   readonly offerId: string;
+  /** What the form is named by, the offer it changes the price of. */
+  readonly label: string;
   /** Today at the venue, written as the core answered it with the prices: `30 nov. 2026`. */
   readonly today: string;
   /**
@@ -94,8 +99,11 @@ export function PriceAdditionForm({
    * n'a pas changé" saves it again from today.
    */
   readonly unchanged?: string;
+  /** How many times the amount was asked for, by "Saisir un nouveau prix…" (⌥⌘P). */
+  readonly focusAsked: number;
   /** Sends a change once those before it are answered, and tells the panel what it added. */
   readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;
+  readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   // The day the person chose; until then, and once a price is saved, today as the core says it.
@@ -109,8 +117,13 @@ export function PriceAdditionForm({
   const dateInput = useRef<HTMLElement>(null);
   const amountInput = useRef<HTMLElement>(null);
 
-  // "Saisir un nouveau prix…" (⌥⌘P) in the menu Article brings the focus to the amount.
-  useMenuItem(MenuItem.EnterNewPrice, () => amountInput.current?.focus());
+  // Opened, and asked again from the menu Article, the form gives the focus to the amount, a frame
+  // after the menu that opened it gave it back to its button.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each request focuses once.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => amountInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusAsked]);
 
   function refuse(refused: Refusal): void {
     setRefusal(refused);
@@ -146,7 +159,7 @@ export function PriceAdditionForm({
   }
 
   return (
-    <form className="article-prices-form" noValidate onSubmit={submit}>
+    <form className="article-prices-form" aria-label={label} noValidate onSubmit={submit}>
       <FieldGrid columns={FieldGridColumns.Two}>
         <Field
           label={t("purchasing.article.prices.date")}
@@ -169,6 +182,7 @@ export function PriceAdditionForm({
         />
       </FieldGrid>
       <div className="article-inspector-actions">
+        <Button onClick={onCancel}>{t("purchasing.article.cancel")}</Button>
         {unchanged === undefined ? null : (
           <Button onClick={() => void sendOnce({ date: today, amount: unchanged })}>
             {t("purchasing.article.prices.unchanged")}

@@ -1310,3 +1310,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.1: the actions took several lines, and the two additions framed the comparison. The screenshot is taken natively, the menu open.
 - Mockup: ../15-supplier-report/assets/15.1/mockup-article-compare-button-light-1280.png
 - Built: evidence/0.3.0-rc.1/article-additions-menu-light-1280.png
+
+### G-rc3-8
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-8
+- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in its card, under its pack and its unit price, with "Annuler" before "Enregistrer". The mockups draw no form in a card, and no menu item "Changer le prix".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price. The screenshot is taken natively, the form open in the card of the plaque.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png

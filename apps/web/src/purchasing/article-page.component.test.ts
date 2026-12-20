@@ -1831,6 +1831,7 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
 
   await page.getByRole("button", { name: ITS_MENU }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Changer le prix",
     "Modifier l'offre…",
     "Ouvrir la page du produit",
     "Déplacer vers un autre article…",
@@ -1842,6 +1843,7 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
     .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 5 kg" })
     .click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Changer le prix",
     "Modifier l'offre…",
     "Déplacer vers un autre article…",
     "Supprimer l'offre",

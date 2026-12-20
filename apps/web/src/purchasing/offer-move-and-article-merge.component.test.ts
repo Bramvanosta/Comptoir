@@ -118,6 +118,7 @@ test("CPT-15.13 AC1: the menu of Grossiste exemple's carton holds Déplacer vers
 
   await offerMenuOf(page, CARTON_NAMED).click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Changer le prix",
     "Modifier l'offre…",
     "Déplacer vers un autre article…",
     "Supprimer l'offre",
@@ -127,7 +128,11 @@ test("CPT-15.13 AC1: the menu of Grossiste exemple's carton holds Déplacer vers
   await page.keyboard.press("Escape");
 
   await offerMenuOf(page, PLAQUE_NAMED).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Modifier l'offre…", "Supprimer l'offre"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Changer le prix",
+    "Modifier l'offre…",
+    "Supprimer l'offre",
+  ]);
 });
 
 test("CPT-15.13 AC2: Beurre doux chosen in Vers l'article, the sheet says the carton and its price, the note of the core and that Beurre doux retains it, nothing written", async ({

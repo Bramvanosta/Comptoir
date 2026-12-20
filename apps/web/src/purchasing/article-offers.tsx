@@ -1,6 +1,6 @@
 import { Button, ButtonSize, List, Menu, PlusIcon, ScaleIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useId, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { DeletionToUndo, ShownArticle } from "../api/bindings.ts";
@@ -19,6 +19,7 @@ import {
 import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
 import { OfferLine } from "./offer-line.tsx";
 import { OfferMoveSheet } from "./offer-move-sheet.tsx";
+import type { PriceAddition } from "./offer-price-change.tsx";
 import { useOldPriceDays } from "./old-prices.ts";
 
 export type ArticleOffersProps = {
@@ -44,6 +45,8 @@ export type ArticleOffersProps = {
   readonly onChanged: () => Promise<readonly Offer[] | undefined>;
   /** Says what changed in the status region of the page, which announces it. */
   readonly onSaid: (said: string) => void;
+  /** How "Prix de l'offre retenue" adds a price to the preferred offer, once its prices are read. */
+  readonly preferredPrices: RefObject<PriceAddition | undefined>;
 };
 
 /**
@@ -139,6 +142,7 @@ export function ArticleOffers({
   onArticleChanged,
   onChanged,
   onSaid,
+  preferredPrices,
 }: ArticleOffersProps): ReactElement {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -408,6 +412,9 @@ export function ArticleOffers({
       onChanged={() => {
         void changed(offer);
       }}
+      preferredPrices={preferredPrices}
+      onPricesChanged={onChanged}
+      onSaid={onSaid}
       onNotOpened={() => setRefusal(t("purchasing.article.pageNotOpened"))}
       ref={(line) => {
         if (line === null) {

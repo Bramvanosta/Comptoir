@@ -1528,6 +1528,10 @@ export const catalog = {
         },
         // Saves the current amount again from today, as the price of the day.
         unchanged: "Le prix n'a pas changé",
+        // The menu "…" of an offer opens the form of a new price in its card (CPT-8 of the
+        // acceptance of 0.3.0-rc.1), named by the offer.
+        changeThePrice: "Changer le prix",
+        changeThePriceOf: "Changer le prix de l'offre {{offer}}",
         // A price dated tomorrow, which waits until its day.
         waiting: "Puis {{amount}} à partir du {{day}}.",
         none: "Aucun prix pour cette offre pour l'instant.",

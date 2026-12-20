@@ -30,6 +30,7 @@ import {
 import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
+import { openThePriceForm } from "../testing/price-change-form.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
 import {
   MILL,
@@ -670,7 +671,9 @@ test("Recette rc.5 E: a price older than the days of the station says ancien in 
   await expect(offers.locator(".offer-card-old")).toHaveText("Prix du 28 juil. 2026, ancien");
   await keepScreen(page);
 
-  await prices.getByRole("button", { name: "Le prix n'a pas changé" }).click();
+  // The form of a new price of the plaque, in its card, saves it again from today.
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await form.getByRole("button", { name: "Le prix n'a pas changé" }).click();
   await expect.poll(() => saved.length).toBe(1);
 });
 
@@ -704,9 +707,8 @@ test("Recette rc.5 E: a price as old as the days of the station is not old yet, 
 
   await expect(page.getByText("1 article", { exact: true })).toBeVisible();
   await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toContainText("depuis le 31 août");
-  await expect(inspector(page).getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(
-    0,
-  );
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await expect(form.getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(0);
   await expect(inspector(page).locator(".offer-card-old")).toHaveCount(0);
 });
 

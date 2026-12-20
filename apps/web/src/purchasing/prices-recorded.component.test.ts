@@ -20,6 +20,7 @@ import {
   PRICES_WITH_A_PRICE_TYPED,
   TYPED_PRICE,
 } from "../testing/prices-recorded-of-the-example.ts";
+import { openThePriceForm } from "../testing/price-change-form.ts";
 import {
   checkScreen,
   expect,
@@ -231,8 +232,9 @@ test("CPT-29.8 AC4: before any recording, the butter's price says it came from F
     arguments: [BUTTER_ID],
     answer: BUTTER_PRICE_TYPED,
   });
-  await pricesOf(page).getByRole("textbox", { name: "Nouveau prix" }).fill("9,50");
-  await pricesOf(page).getByRole("button", { name: "Enregistrer" }).click();
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await form.getByRole("textbox", { name: "Nouveau prix" }).fill("9,50");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
   await expect(pricesOf(page).locator(".ui-figure > b")).toHaveText("9,50\u00a0€");
   await expect(sourceOf(page)).toHaveCount(0);
   expect(added).toHaveLength(1);
