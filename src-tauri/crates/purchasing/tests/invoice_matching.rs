@@ -65,6 +65,7 @@ fn line_read(
         amount: Some(amount.to_string()),
         vat_rate: Some("5,5".to_string()),
         article_proposed: article_proposed.map(str::to_string),
+        proposal: None,
     }
 }
 
@@ -220,6 +221,8 @@ impl Given {
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
             pack_size,
+            pack_name: None,
+            note: None,
             actor: Actor::Person,
         };
         at_once(mark_invoice_line_to_create(ports, request))

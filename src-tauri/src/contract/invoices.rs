@@ -186,6 +186,109 @@ pub struct ShownInvoiceLine {
     pub quantity: String,
     pub unit_price: String,
     pub vat_rate: String,
+    /// For a line to link, what "Ou le créer" is seeded with; `null` for any other line.
+    pub proposal: Option<ShownInvoiceLineProposal>,
+}
+
+/// What a line is, as its reading proposes it: an article, a charge or a discount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposedKind {
+    Article,
+    Charge,
+    Discount,
+}
+
+/// Which values of a proposal the reading by AI interpreted from the line, each marked "Interprété
+/// par l'IA" until the person changes it; a value the line prints as it is, a unit printed as its
+/// pack, is not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposalInterpreted {
+    pub name: bool,
+    #[serde(rename = "type")]
+    pub article_type: bool,
+    pub unit: bool,
+    pub pack_size: bool,
+    pub pack_name: bool,
+    pub note: bool,
+}
+
+/// The article of the station of the name a line proposes, without an offer of the invoice's
+/// supplier, on top of "Relier à un article": its identifier, its name and the key of its icon,
+/// and the offer it gains said under it (`Une offre de plus : plaque de 1 kg, 9,20 € / kg.`), in
+/// the pack proposed (`null` without one).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposedArticle {
+    pub article_id: Uuid,
+    pub name: String,
+    pub icon: String,
+    pub pack_size: Option<TypedQuantity>,
+    pub said: String,
+}
+
+/// The article another line of the invoice creates under the name a line proposes, on top of
+/// "Relier à un article": that line's number (`Créé par la ligne 2`), the name, the type and the
+/// unit of the article, and the second offer this line gives it said under it (`Sa deuxième offre
+/// : sac de 1 kg, 1,10 € / kg.`), in the pack proposed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposedCreation {
+    pub line_number: u32,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub unit: Unit,
+    pub pack_size: TypedQuantity,
+    pub pack_name: Option<String>,
+    pub note: Option<String>,
+    pub said: String,
+}
+
+/// What a line to link proposes to create (CPT-2 of the acceptance of 0.3.0-rc.1): its kind,
+/// `null` for a line read before the proposals; for an article, its name, its type, the unit it is
+/// dosed in, the size and the container of the pack of its first offer and the note of that offer
+/// (`Réf. 12345`), each `null` when none is proposed, and which of them the reading interpreted; a
+/// charge or a discount proposes nothing more. A line read before the proposals proposes a unit
+/// printed as its pack (`kg`: 1 kg) and its pack as printed when it is no unit. On top of "Relier
+/// à un article", the article of the station of that name, or the one another line creates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownInvoiceLineProposal {
+    pub kind: Option<ProposedKind>,
+    pub name: Option<String>,
+    #[serde(rename = "type")]
+    pub article_type: Option<ArticleType>,
+    pub unit: Option<Unit>,
+    pub pack_size: Option<TypedQuantity>,
+    pub pack_name: Option<String>,
+    pub note: Option<String>,
+    pub interpreted: ProposalInterpreted,
+    pub existing_article: Option<ProposedArticle>,
+    pub created_by_line: Option<ProposedCreation>,
+}
+
+/// The first offer of an article "Ou le créer" would create, as typed before it is sent: the unit
+/// the article is dosed in, the size of its pack and its container (`sac`, empty or `null` for
+/// none).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FirstOfferGiven {
+    pub unit: Unit,
+    pub pack_size: TypedQuantity,
+    pub pack_name: Option<String>,
+}
+
+/// That first offer as "Ou le créer" shows it under "Première offre": its pack (`paquet de 50
+/// pièces`) and the price the line gives it, per kilogram, litre or piece (`0,25 € / pièce`), else
+/// of its pack (`12,40 €`); each `null` while the size typed is none, the price while the line has
+/// none or the pack converts to neither the line's nor that unit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FirstOfferPriced {
+    pub pack_shown: Option<String>,
+    pub price_shown: Option<String>,
 }
 
 /// The total of the lines under its heading, `Total des lignes` (`126,10 €`, `null` while a line
@@ -282,8 +385,10 @@ pub enum InvoiceLineLinkGiven {
 }
 
 /// The article a line creates at the recording, as "Ou le créer" gives it: its name as typed, its
-/// type, the unit it is dosed in, and the size of the pack of its first offer, the line's pack
-/// (`500 g` for a pot).
+/// type, the unit it is dosed in, the size of the pack of its first offer, the line's pack (`500 g`
+/// for a pot), and, each as typed, the container of that pack (`pot`, empty for none; left out for
+/// the line's own) and the note of that offer (`Réf. 12345`, empty or left out for none). The name
+/// of an article another line creates, of its type and unit, gives that article a second offer.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ArticleOfAnInvoiceLine {
@@ -292,6 +397,12 @@ pub struct ArticleOfAnInvoiceLine {
     pub article_type: ArticleType,
     pub unit: Unit,
     pub pack_size: TypedQuantity,
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub pack_name: Option<String>,
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub note: Option<String>,
 }
 
 /// What the price a line gives changes, as the inspector of the line shows it (`M5-hausse`): the

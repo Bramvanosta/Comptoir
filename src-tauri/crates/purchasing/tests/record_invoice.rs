@@ -19,15 +19,16 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{
     FixedClock, IdsInOrder, InMemoryJournal, InMemoryWriteUnit, at_once,
 };
-use comptoir_journal::{ChangeAction, ChangeEntry, ChangeRecorder, Source, WriteFailure};
+use comptoir_journal::{Actor, ChangeAction, ChangeEntry, ChangeRecorder, Source, WriteFailure};
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
+use comptoir_kernel::{Amount, CalendarDay, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, a_purchase_price, day};
 use comptoir_purchasing::{
-    Article, ArticlePriced, ArticleReading, Invoice, InvoiceAsRead, InvoiceId,
-    InvoiceLineCorrection, InvoiceLineLink, InvoiceState, LinkedBy, Offer, OfferId, OfferReading,
+    Article, ArticlePriced, ArticleReading, ArticleType, Invoice, InvoiceAsRead, InvoiceId,
+    InvoiceLineCorrection, InvoiceLineLink, InvoiceState, LinkInvoiceLineOutcome,
+    LinkInvoiceLinePorts, LinkedBy, MarkInvoiceLineToCreateRequest, Offer, OfferId, OfferReading,
     PurchasePrice, PurchasePriceReading, ReadUnitPricePorts, RecordInvoiceOutcome,
-    read_unit_price_of_article,
+    mark_invoice_line_to_create, read_unit_price_of_article,
 };
 use invoices_support::{the_answer_for_ex_2041, with_the_invoices_recorded};
 use recording_support::{Desk, MASCARPONE, Recorded};
@@ -718,4 +719,174 @@ fn a_line_without_a_label_is_left_by_the_person_and_its_recording_confirms_no_la
         [ChangeAction::Created],
         "the mascarpone's label alone"
     );
+}
+
+// CPT-2 of the acceptance of 0.3.0-rc.1: a second line of the article another line creates.
+
+/// EX-2041 read with a second line of mascarpone, a pot of 1 kg (example), after the four of the
+/// set.
+fn ex_2041_with_a_second_mascarpone(given: &Given) -> Invoice {
+    let mut answer = the_answer_for_ex_2041();
+    let mut second = answer.lines[2].clone();
+    second.label = "MASCARPONE 1KG".to_string();
+    second.pack_name = Some("pot".to_string());
+    second.unit_price = Some("6,20".to_string());
+    second.quantity = Some("1".to_string());
+    second.amount = Some("6,20".to_string());
+    answer.lines.push(second);
+    given.desk().read_as(answer)
+}
+
+/// The line marked to create the mascarpone as given.
+fn mark_mascarpone(
+    given: &Given,
+    invoice: &Invoice,
+    line: usize,
+    article_type: ArticleType,
+    pack_size: Quantity,
+    note: Option<&str>,
+) -> Result<Invoice, Refusal<LinkInvoiceLineOutcome>> {
+    let ports = LinkInvoiceLinePorts {
+        writes: &given.unit,
+    };
+    let request = MarkInvoiceLineToCreateRequest {
+        invoice_id: invoice.id(),
+        line_id: invoice.lines()[line].id(),
+        name: MASCARPONE.to_string(),
+        article_type,
+        unit: Unit::Gram,
+        pack_size,
+        pack_name: None,
+        note: note.map(str::to_string),
+        actor: Actor::Person,
+    };
+    at_once(mark_invoice_line_to_create(ports, request)).unwrap_or_else(|e| panic!("the unit: {e}"))
+}
+
+#[test]
+fn cpt_2_two_lines_that_create_one_article_record_it_once_with_an_offer_each_the_note_kept() {
+    let given = Given::the_example_data();
+    let invoice = ex_2041_with_a_second_mascarpone(&given);
+    let pot = Quantity::of(500, Unit::Gram);
+    let kilo = Quantity::of(1, Unit::Kilogram);
+    mark_mascarpone(
+        &given,
+        &invoice,
+        2,
+        ArticleType::Ingredient,
+        pot.clone(),
+        None,
+    )
+    .expect("the first line creates the mascarpone");
+    let marked = mark_mascarpone(
+        &given,
+        &invoice,
+        4,
+        ArticleType::Ingredient,
+        kilo.clone(),
+        Some("R\u{E9}f. EX-500"),
+    )
+    .expect("the second line creates it in another pack");
+
+    let recorded = given.recorded(marked.id());
+
+    let articles = at_once(given.unit.list_articles()).expect("the articles");
+    let created: Vec<_> = articles
+        .iter()
+        .filter(|article| article.name().value() == MASCARPONE)
+        .collect();
+    let [mascarpone] = created.as_slice() else {
+        panic!("one article created: {created:?}");
+    };
+    let offers = given.offers_of(mascarpone.id());
+    let sizes: Vec<_> = offers
+        .iter()
+        .map(|offer| offer.pack().size().clone())
+        .collect();
+    assert_eq!(sizes.len(), 2, "an offer for each line: {offers:?}");
+    assert!(sizes.contains(&pot) && sizes.contains(&kilo), "{sizes:?}");
+    let of_the_kilo = offers
+        .iter()
+        .find(|offer| offer.pack().size() == &kilo)
+        .expect("the offer of the kilo");
+    assert_eq!(
+        of_the_kilo.details().note.as_deref(),
+        Some("R\u{E9}f. EX-500")
+    );
+    assert!(
+        offers.iter().all(|offer| offer.variant_id().is_none()),
+        "a second offer, never a variant"
+    );
+    for line in [2, 4] {
+        assert!(
+            matches!(
+                recorded.lines()[line].link(),
+                InvoiceLineLink::Offer { offer_id, .. }
+                    if offers.iter().any(|offer| offer.id() == *offer_id)
+            ),
+            "the line {line} is linked to an offer of the mascarpone"
+        );
+    }
+}
+
+#[test]
+fn cpt_2_a_second_line_of_the_same_pack_or_of_another_type_is_refused_name_already_used() {
+    let given = Given::the_example_data();
+    let invoice = ex_2041_with_a_second_mascarpone(&given);
+    let pot = Quantity::of(500, Unit::Gram);
+    mark_mascarpone(
+        &given,
+        &invoice,
+        2,
+        ArticleType::Ingredient,
+        pot.clone(),
+        None,
+    )
+    .expect("the first line creates the mascarpone");
+
+    let same_pack = mark_mascarpone(&given, &invoice, 4, ArticleType::Ingredient, pot, None)
+        .expect_err("the same pack twice");
+    let another_type = mark_mascarpone(
+        &given,
+        &invoice,
+        4,
+        ArticleType::ResoldAsItIs,
+        Quantity::of(1, Unit::Kilogram),
+        None,
+    )
+    .expect_err("another type");
+
+    assert_eq!(same_pack.outcome, LinkInvoiceLineOutcome::NameAlreadyUsed);
+    assert!(
+        same_pack.message.contains("in this pack"),
+        "{}",
+        same_pack.message
+    );
+    assert_eq!(
+        another_type.outcome,
+        LinkInvoiceLineOutcome::NameAlreadyUsed
+    );
+    assert!(
+        another_type.message.contains("another type or unit"),
+        "{}",
+        another_type.message
+    );
+}
+
+#[test]
+fn cpt_2_a_note_of_two_lines_is_refused_invalid_note() {
+    let given = Given::the_example_data();
+    let invoice = ex_2041_with_a_second_mascarpone(&given);
+
+    let refused = mark_mascarpone(
+        &given,
+        &invoice,
+        2,
+        ArticleType::Ingredient,
+        Quantity::of(500, Unit::Gram),
+        Some("R\u{E9}f.\nEX-500"),
+    )
+    .expect_err("a note of two lines");
+
+    assert_eq!(refused.outcome, LinkInvoiceLineOutcome::InvalidNote);
 }

@@ -74,7 +74,7 @@ use crate::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_preview_inner, record_invoice_inner,
+    read_invoice_line_first_offer_inner, read_invoice_preview_inner, record_invoice_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -829,6 +829,11 @@ routes! { shell;
     "create_article_for_invoice_line" (invoice_id, line_id, article) => {
         let ports = shell.purchasing.ports().await;
         answer(create_article_for_invoice_line_inner(&ports, invoice_id, line_id, article).await)
+    };
+    "read_invoice_line_first_offer" (invoice_id, line_id, offer) => {
+        let ports = shell.purchasing.ports().await;
+        let vat = VatOfTheVenue(ports.unit);
+        answer(read_invoice_line_first_offer_inner(ports.unit, &vat, invoice_id, line_id, offer).await)
     };
     "leave_invoice_line" (invoice_id, line_id) => {
         let ports = shell.purchasing.ports().await;

@@ -163,6 +163,7 @@
     "allow-change-invoice",
     "allow-correct-invoice-line",
     "allow-link-invoice-line",
+    "allow-read-invoice-line-first-offer",
     "allow-create-article-for-invoice-line",
     "allow-leave-invoice-line",
     "allow-discard-invoice",

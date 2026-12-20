@@ -6,7 +6,10 @@
 //! names given; the core reads every number (decisions.md, "The reading of a sheet proposes").
 //! Any document of a supplier that gives prices of articles is read as an invoice, whatever its
 //! kind; only one that gives no price is `not_an_invoice` (decisions.md, "Any document that gives
-//! prices").
+//! prices"). In the same message, the model proposes for each line what to create of it: an
+//! article with its name, its type, what it is dosed in, its pack, its container and the reference
+//! of the supplier, or a charge, or a discount, each part copied as printed (decisions.md, "The
+//! article a line proposes").
 //! The model, the larger one of the sheet's reading, is named here and in the sheet's adapter
 //! alone, never on a screen. Each message Anthropic answers is kept as a reading by AI with what
 //! it took and its cost, also when its answer is a failure, and its identifier is given back to be
@@ -20,7 +23,8 @@ use comptoir_assistant::{
 };
 use comptoir_purchasing::{
     InvoiceAsRead, InvoiceFile, InvoiceFileKind, InvoiceFileRead, InvoiceFileReading,
-    InvoiceLineAsRead, InvoiceNamesKnown, InvoiceReadingFailure, ReadingByAi,
+    InvoiceLineAsRead, InvoiceLineProposalAsRead, InvoiceNamesKnown, InvoiceReadingFailure,
+    ReadingByAi,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -109,9 +113,28 @@ impl<S: KeyStore, L: ReadingLedger, P: PhotoPreparation> ClaudeInvoiceReading<S,
 /// The schema of the answer: whether the file gives prices of articles to read, whatever the kind
 /// of the document, each part of it a text as written, an empty text where the document gives
 /// none; beside the supplier and the article of each line, the name of the station proposed, empty
-/// when none fits.
+/// when none fits; and for each line what it proposes to create, its kind among three.
 pub fn schema_of_an_invoice() -> serde_json::Value {
     let text = json!({ "type": "string" });
+    let proposal = json!({
+        "type": "object",
+        "properties": {
+            "kind": { "type": "string", "enum": ["article", "charge", "discount"] },
+            "name": text,
+            "type": text,
+            "dosedIn": text,
+            "packCount": text,
+            "packSize": text,
+            "packUnit": text,
+            "packName": text,
+            "reference": text,
+        },
+        "required": [
+            "kind", "name", "type", "dosedIn", "packCount", "packSize", "packUnit", "packName",
+            "reference"
+        ],
+        "additionalProperties": false,
+    });
     json!({
         "type": "object",
         "properties": {
@@ -139,8 +162,12 @@ pub fn schema_of_an_invoice() -> serde_json::Value {
                         "amount": text,
                         "vatRate": text,
                         "article": text,
+                        "proposal": proposal,
                     },
-                    "required": ["label", "quantity", "pack", "unitPrice", "amount", "vatRate", "article"],
+                    "required": [
+                        "label", "quantity", "pack", "unitPrice", "amount", "vatRate", "article",
+                        "proposal"
+                    ],
                     "additionalProperties": false,
                 },
             },
@@ -156,9 +183,11 @@ pub fn schema_of_an_invoice() -> serde_json::Value {
 /// What the model is asked: to read the prices a document of a supplier gives, whatever its kind
 /// (an invoice, a proforma, a quote, an order confirmation, a delivery note with its prices, a
 /// price list), every figure as printed, and to propose beside it a supplier and an article among
-/// the names of the station, never to compute nor to convert. The forms are described in words,
-/// with no figure nor pack as an example, so that no figure of an invoice of the example set, nor
-/// of any other, leads the reading.
+/// the names of the station, never to compute nor to convert; and, for each line, what to create
+/// of it, copied from the line. The forms are described in words, with no figure nor pack as an
+/// example, so that no figure of an invoice of the example set, nor of any other, leads the
+/// reading; the name proposed keeps what tells a product from another, its size included, and
+/// leaves its packaging and its count.
 pub fn question_of(names: &InvoiceNamesKnown) -> String {
     format!(
         "The file is a document of a supplier of a pastry shop, in French, read for the prices of \
@@ -184,7 +213,28 @@ pub fn question_of(names: &InvoiceNamesKnown) -> String {
          excluding VAT, as printed, without the currency, a discount keeping its minus sign. \
          vatRate: the rate of VAT of the line as printed, without the percent sign, empty when \
          the document gives none. article: when the line is clearly one of the known articles \
-         below, that known name as it is, else empty.\n\
+         below, that known name as it is, else empty. proposal: what to create of the line, \
+         copied from it, never computed nor converted. kind: \"article\" for a product bought, \
+         \"charge\" for a delivery, a transport, a fee or a deposit, \"discount\" for a \
+         discount or a credit; for a charge or a discount, every other part of the proposal is \
+         empty. name: the name of the product in French, in sentence case, keeping all that \
+         tells it from another product, such as its variety, its percentage of fat or of cocoa, \
+         its dimensions, its colour and its brand, since another size is another product; \
+         without its packaging, its container nor its count of items. type: \"ingredient\" for \
+         what goes into a recipe, \"packaging\" for what holds or wraps what is sold, such as a \
+         box, a bag or a cup, \"resold_as_it_is\" for a product sold as it is bought; empty \
+         when the line could be more than one. dosedIn: \"gram\" for what is weighed, \
+         \"litre\" for a liquid measured by its volume, \"piece\" for what is counted. One \
+         pack is what the quantity of the line counts: a line counted in a unit of weight or of \
+         volume is a pack of one of that unit; a line counted in packs is one of them, never \
+         multiplied by the quantity. packCount: the count of items in one pack as printed, \
+         empty when it prints none. packSize: the size of one item as printed, with its decimal \
+         comma, empty when it prints none. packUnit: the unit of packSize, or \"piece\" when \
+         the items are counted: one of \"g\", \"kg\", \"ml\", \"cl\", \"dl\", \"l\", \
+         \"piece\"; empty when the line prints none. packName: the French word for the \
+         container of one pack, in lower case and singular, empty when the line prints none. \
+         reference: the reference or the code of the product at the supplier as printed, empty \
+         when it prints none.\n\
          Write an empty text for any part the document does not give. Never invent a figure.\n\
          Known suppliers: {}\nKnown articles: {}",
         listed(&names.suppliers),
@@ -231,6 +281,41 @@ struct AnswerOfALine {
     amount: String,
     vat_rate: String,
     article: String,
+    /// None from an answer that proposes nothing: the line is read without a proposal.
+    #[serde(default)]
+    proposal: Option<AnswerOfAProposal>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AnswerOfAProposal {
+    kind: String,
+    name: String,
+    #[serde(rename = "type")]
+    article_type: String,
+    dosed_in: String,
+    pack_count: String,
+    pack_size: String,
+    pack_unit: String,
+    pack_name: String,
+    reference: String,
+}
+
+impl AnswerOfAProposal {
+    /// The proposal as read, each part none when empty.
+    fn into_as_read(self) -> InvoiceLineProposalAsRead {
+        InvoiceLineProposalAsRead {
+            kind: given(self.kind),
+            name: given(self.name),
+            article_type: given(self.article_type),
+            dosed_in: given(self.dosed_in),
+            pack_count: given(self.pack_count),
+            pack_size: given(self.pack_size),
+            pack_unit: given(self.pack_unit),
+            pack_name: given(self.pack_name),
+            reference: given(self.reference),
+        }
+    }
 }
 
 /// A text of the answer, none when it is empty.
@@ -276,6 +361,7 @@ pub fn invoice_of(answer: serde_json::Value) -> Result<InvoiceAsRead, InvoiceRea
                 amount: given(line.amount),
                 vat_rate: given(line.vat_rate),
                 article_proposed: given(line.article),
+                proposal: line.proposal.map(AnswerOfAProposal::into_as_read),
             })
             .collect(),
     })

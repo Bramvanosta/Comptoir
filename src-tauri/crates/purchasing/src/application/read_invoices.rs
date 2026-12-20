@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use comptoir_kernel::{Amount, CalendarDay, Name, Quantity, Ratio, Refusal, Sign, StationTime};
+use comptoir_kernel::{
+    Amount, CalendarDay, Name, Quantity, Ratio, Refusal, Sign, StationTime, Unit,
+};
 
 use super::article_ports::ArticleReading;
 use super::invoice_ports::{InvoiceListing, ListedInvoice, VenueVat, in_the_order_listed};
@@ -17,10 +19,11 @@ use crate::domain::invoice_line_price::{
     PriceInThePack, line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
     price_in_the_pack, price_in_the_pack_with,
 };
+use crate::domain::invoice_line_proposal::ProposedKind;
 use crate::domain::named;
 use crate::domain::offer::{Offer, OfferId};
 use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
-use crate::domain::pack::Pack;
+use crate::domain::pack::{Pack, PackDescription};
 use crate::domain::purchase_price::PurchasePrice;
 use crate::domain::supplier::{Supplier, SupplierId};
 
@@ -232,6 +235,33 @@ pub struct LineRead {
     pub amount_agrees: Option<bool>,
     /// The other lines linked to the same offer, in the order of the invoice.
     pub offer_given_with: Vec<InvoiceLineId>,
+    /// For a line to link, what links it at once to the article its reading proposed; none for
+    /// any other line.
+    pub proposed: Option<LineProposed>,
+}
+
+/// What links a line to link to the article its reading proposed, at once (CPT-2 of the
+/// acceptance of 0.3.0-rc.1): an article of the station of that name without an offer of the
+/// invoice's supplier, which gains one in the pack proposed; else the article another line of the
+/// invoice creates of that name, which this line gives a second offer in the pack proposed. Each
+/// with what the line gives in that pack, none without a pack proposed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LineProposed {
+    /// The article of the station of the name the line proposes, the article proposed or else the
+    /// name of its proposal, with the pack its offer would have.
+    Existing {
+        article: Article,
+        pack: Option<Pack>,
+        priced: Option<Result<LinePriced, LineNotPriced>>,
+    },
+    /// The article another line creates under the name the line's proposal gives, with the pack
+    /// this line's offer would have.
+    CreatedBy {
+        line_id: InvoiceLineId,
+        article: ArticleToCreate,
+        pack: Option<Pack>,
+        priced: Option<Result<LinePriced, LineNotPriced>>,
+    },
 }
 
 impl LineRead {
@@ -340,7 +370,24 @@ where
             line_matched(ports.invoices, &invoice, line, price, &mut the_day).await?;
         matched.push(line_matched);
     }
-    let lines = lines_read(&invoice, matched);
+    let mut lines = lines_read(&invoice, matched);
+    if let Some(supplier_id) = the_day.supplier_id {
+        for (at, line) in invoice.lines().iter().enumerate() {
+            if !matches!(lines[at].matched, LineMatched::ToLink(_)) {
+                continue;
+            }
+            let price = prices_given[at].as_ref().map_err(|refused| refused.outcome);
+            lines[at].proposed = line_proposed(
+                ports.invoices,
+                &invoice,
+                line,
+                price,
+                supplier_id,
+                &the_day.day,
+            )
+            .await?;
+        }
+    }
     let totals = totals_checked(&invoice, subject_to_vat);
     Ok(Ok(InvoiceRead {
         invoice,
@@ -568,6 +615,149 @@ where
     })
 }
 
+/// The pack of the offer a line proposes, of the size proposed, in the container proposed, else
+/// in the line's pack unless it is a unit; none without a size proposed.
+fn pack_proposed(line: &InvoiceLine) -> Option<Pack> {
+    let proposal = line.proposal()?;
+    let size = proposal.pack_size.clone()?;
+    let name = proposal.pack_name.clone().or_else(|| {
+        line.pack_name()
+            .filter(|name| pack_of_a_unit(name).is_none())
+            .map(str::to_string)
+    });
+    Pack::define(PackDescription { size, name }).ok()
+}
+
+/// What links a line to link at once to the article its reading proposed (`LineProposed`): none
+/// for a charge or a discount, and none when no article of the station has its name, or one has
+/// it with an offer of the supplier, and no other line creates it.
+async fn line_proposed<L>(
+    stored: &L,
+    invoice: &Invoice,
+    line: &InvoiceLine,
+    price: Result<&Amount, LinePriceOutcome>,
+    supplier_id: SupplierId,
+    day: &CalendarDay,
+) -> Result<Option<LineProposed>, <L as InvoiceListing>::Error>
+where
+    L: InvoiceListing + ArticleReading<Error = <L as InvoiceListing>::Error>,
+    L: OfferReading<Error = <L as InvoiceListing>::Error>,
+{
+    let proposal = line.proposal();
+    if proposal.is_some_and(|proposal| proposal.kind != ProposedKind::Article) {
+        return Ok(None);
+    }
+    let pack = pack_proposed(line);
+    let names = [
+        line.article_proposed()
+            .and_then(|name| Name::parse(name, named::OF_AN_ARTICLE).ok()),
+        proposal.and_then(|proposal| proposal.name.clone()),
+    ];
+    for name in names.iter().flatten() {
+        let Some(article) = stored.find_article_by_name(name).await? else {
+            continue;
+        };
+        let all = offers_in(&stored.offers_of_article(article.id(), day).await?);
+        if !offers_of_the_supplier(&all, supplier_id).is_empty() {
+            return Ok(None);
+        }
+        let priced = pack.as_ref().map(|pack| {
+            let named = line_pack_named(line.pack_name(), &all);
+            priced_in_its_own_pack(
+                price,
+                line,
+                |unit, price| {
+                    let line_pack = unit.or(named.as_ref()).filter(|size| *size != pack.size());
+                    price_in_the_pack(&article, pack.size(), line_pack, price, line.quantity())
+                },
+                pack_in_the_unit_of(&article, pack.size()).ok(),
+                article.unit().reference_quantity(),
+            )
+        });
+        return Ok(Some(LineProposed::Existing {
+            article,
+            pack,
+            priced,
+        }));
+    }
+    let Some(name) = proposal.and_then(|proposal| proposal.name.as_ref()) else {
+        return Ok(None);
+    };
+    let created = invoice.lines().iter().find_map(|other| match other.link() {
+        InvoiceLineLink::ToCreate(to_create)
+            if other.id() != line.id() && to_create.name.is_same_as(name) =>
+        {
+            Some((other.id(), to_create))
+        }
+        _ => None,
+    });
+    let Some((line_id, to_create)) = created else {
+        return Ok(None);
+    };
+    let priced = pack.as_ref().map(|pack| {
+        let per = to_create.unit.reference_quantity();
+        let in_the_reference = pack.size().in_unit(per.unit(), None).ok();
+        let in_the_pack = |unit: Option<&Quantity>, price: &Amount| {
+            price_in_the_pack_with(&[], pack.size(), unit, price, line.quantity())
+        };
+        priced_in_its_own_pack(price, line, in_the_pack, in_the_reference, per)
+    });
+    Ok(Some(LineProposed::CreatedBy {
+        line_id,
+        article: to_create.clone(),
+        pack,
+        priced,
+    }))
+}
+
+/// What reading the price of a first offer goes through, outside any unit: the invoices, and
+/// whether the venue is subject to VAT, which the price of the line follows.
+pub struct PriceOfAFirstOfferPorts<'a, L, V> {
+    pub invoices: &'a L,
+    pub venue: &'a V,
+}
+
+/// The price the line of an invoice gives a first offer in a pack of the size given, of an article
+/// dosed in the unit given, as the form that creates its article shows it before it is sent: none
+/// while the line has no price, or the pack converts to neither the line's nor that unit.
+pub async fn price_of_a_first_offer<L, V>(
+    ports: PriceOfAFirstOfferPorts<'_, L, V>,
+    invoice_id: InvoiceId,
+    line_id: InvoiceLineId,
+    unit: Unit,
+    pack_size: Quantity,
+) -> Result<Result<Option<LinePriced>, Refusal<ReadInvoiceOutcome>>, L::Error>
+where
+    L: InvoiceListing,
+    V: VenueVat<Error = L::Error>,
+{
+    let Some(invoice) = ports.invoices.find_invoice(invoice_id).await? else {
+        return Ok(Err(unknown_invoice(invoice_id)));
+    };
+    let Some(line) = invoice.line(line_id) else {
+        return Ok(Ok(None));
+    };
+    if pack_size.value().sign() != Sign::Positive {
+        return Ok(Ok(None));
+    }
+    let subject_to_vat = ports.venue.venue_is_subject_to_vat().await?;
+    let price = line.price_given(subject_to_vat);
+    let price = price.as_ref().map_err(|refused| refused.outcome);
+    let per = unit.reference_quantity();
+    let in_the_reference = pack_size.in_unit(per.unit(), None).ok();
+    let in_the_pack = |printed: Option<&Quantity>, price: &Amount| {
+        price_in_the_pack_with(&[], &pack_size, printed, price, line.quantity())
+    };
+    Ok(Ok(priced_in_its_own_pack(
+        price,
+        line,
+        in_the_pack,
+        in_the_reference,
+        per,
+    )
+    .ok()))
+}
+
 /// Why a line is still to link, read again as the matching reads it.
 async fn why_to_link<L>(
     stored: &L,
@@ -652,6 +842,7 @@ fn lines_read(invoice: &Invoice, matched: Vec<LineMatched>) -> Vec<LineRead> {
                 matched,
                 amount_agrees: line.amount_agrees(),
                 offer_given_with,
+                proposed: None,
             }
         })
         .collect()

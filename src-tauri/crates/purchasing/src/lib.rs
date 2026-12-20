@@ -169,9 +169,10 @@ pub use application::read_articles::{
     ReadArticleOutcome, list_articles, read_article, read_article_uses,
 };
 pub use application::read_invoices::{
-    InvoiceRead, LineMatched, LineNotPriced, LinePriced, LineRead, LineToLink, PriceCompared,
-    PriceOnTheDay, ReadInvoiceOutcome, ReadInvoicePorts, SameDayPrice, SameDayPriceBy,
-    TotalsChecked, list_invoices, price_on_the_day, read_invoice, read_invoice_file,
+    InvoiceRead, LineMatched, LineNotPriced, LinePriced, LineProposed, LineRead, LineToLink,
+    PriceCompared, PriceOfAFirstOfferPorts, PriceOnTheDay, ReadInvoiceOutcome, ReadInvoicePorts,
+    SameDayPrice, SameDayPriceBy, TotalsChecked, list_invoices, price_of_a_first_offer,
+    price_on_the_day, read_invoice, read_invoice_file,
 };
 pub use application::read_offers::{
     ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, ListedVariant, OffersAndVariants,
@@ -254,6 +255,11 @@ pub use domain::invoice_file::{
 };
 pub use domain::invoice_line_link::{
     ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy,
+};
+pub use domain::invoice_line_price::pack_of_a_unit;
+pub use domain::invoice_line_proposal::{
+    InvoiceLineProposal, InvoiceLineProposalAsRead, MAXIMUM_REFERENCE_LENGTH, ProposedKind,
+    REFERENCE_IN_A_NOTE, dosed_in_for,
 };
 pub use domain::named;
 pub use domain::offer::{

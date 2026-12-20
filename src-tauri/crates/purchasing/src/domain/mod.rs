@@ -6,6 +6,7 @@ pub mod invoice_as_read;
 pub mod invoice_file;
 pub mod invoice_line_link;
 pub mod invoice_line_price;
+pub mod invoice_line_proposal;
 pub mod named;
 pub mod offer;
 pub mod offer_comparison;

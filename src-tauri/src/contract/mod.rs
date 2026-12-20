@@ -112,12 +112,13 @@ pub use full_costs::{
 };
 pub use icons::{FoundIcon, FoundIcons};
 pub use invoices::{
-    ArticleOfAnInvoiceLine, InvoiceChangeGiven, InvoiceFileGiven, InvoiceFilter,
-    InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, InvoiceRecordedAlready,
-    LinePricedByAnInvoice, LinesRefused, RefusedFile, ShownCheaperOffer, ShownInvoice,
-    ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLineChange,
-    ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording,
-    ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
+    ArticleOfAnInvoiceLine, FirstOfferGiven, FirstOfferPriced, InvoiceChangeGiven,
+    InvoiceFileGiven, InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven,
+    InvoicePreview, InvoiceRecordedAlready, LinePricedByAnInvoice, LinesRefused,
+    ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind, RefusedFile,
+    ShownCheaperOffer, ShownInvoice, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine,
+    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineProposal, ShownInvoiceLineState,
+    ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
 };
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,

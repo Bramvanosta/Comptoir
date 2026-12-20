@@ -3,6 +3,8 @@
 //! reads every number into the invoice (`Invoice::read_as`), a figure it cannot read left empty,
 //! never guessed (decisions.md, "The reading of a sheet proposes").
 
+use super::invoice_line_proposal::InvoiceLineProposalAsRead;
+
 /// A line of an invoice as a reading answers it. A figure the reading did not find is none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InvoiceLineAsRead {
@@ -20,6 +22,9 @@ pub struct InvoiceLineAsRead {
     pub vat_rate: Option<String>,
     /// The article of the station the reading proposes, by its name; none when it proposes none.
     pub article_proposed: Option<String>,
+    /// What the reading proposes to create of the line, each part as printed; none from a reading
+    /// that proposes nothing.
+    pub proposal: Option<InvoiceLineProposalAsRead>,
 }
 
 /// An invoice as a reading answers it: whether the file shows one, what it writes, and what the

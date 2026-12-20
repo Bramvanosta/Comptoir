@@ -270,6 +270,9 @@ where
             }
         }
         let mut recorded = invoice.clone();
+        // The articles the lines created so far: a next line of one of their names gives it
+        // another offer.
+        let mut created = Vec::new();
         let written = given.into_iter().zip(on_the_day);
         for ((line, line_gives), asked) in written {
             let Some(line_gives) = line_gives else {
@@ -286,7 +289,10 @@ where
                 day: &day,
                 ids,
             };
-            match writing.write(stores, entries, line_gives, asked).await? {
+            match writing
+                .write(stores, entries, line_gives, asked, &mut created)
+                .await?
+            {
                 Ok(Some(offer_id)) => {
                     let link = InvoiceLineLink::Offer {
                         offer_id,
@@ -646,6 +652,7 @@ impl Writing<'_> {
         &self,
         article: &Article,
         pack: &Pack,
+        note: Option<&str>,
     ) -> Result<Offer, Refusal<RecordInvoiceOutcome>> {
         Offer::define(OfferDescription {
             id: self.ids.new_id().into(),
@@ -654,7 +661,10 @@ impl Writing<'_> {
             pack_size: pack.size().clone(),
             pack_name: pack.name().map(str::to_string),
             is_preferred: false,
-            details: OfferDetails::default(),
+            details: OfferDetails {
+                note: note.map(str::to_string),
+                ..OfferDetails::default()
+            },
             variant: None,
         })
         .map_err(|refusal| {
@@ -667,13 +677,15 @@ impl Writing<'_> {
     }
 
     /// Writes what a line gives with its entries, and gives the offer it added, which the line is
-    /// linked to once recorded.
+    /// linked to once recorded. An article to create of the name of one an earlier line created
+    /// (`created`) gains its offer instead.
     async fn write<S, E>(
         &self,
         stores: &mut S,
         entries: &mut Entries,
         given: Given,
         asked: PriceOnTheDay,
+        created: &mut Vec<Article>,
     ) -> Result<Result<Option<OfferId>, Refusal<RecordInvoiceOutcome>>, E>
     where
         S: ArticleRepository<Error = E>
@@ -711,13 +723,25 @@ impl Writing<'_> {
                 pack,
                 price,
             } => {
-                let offer = or_refused!(self.offer_of(&article, &pack));
+                let offer = or_refused!(self.offer_of(&article, &pack, None));
                 or_refused!(add_offer_of(stores, entries, &offer).await?);
                 let price = or_refused!(self.price_of(offer.id(), &price));
                 or_refused!(add_price(stores, entries, &price).await?);
                 Ok(Ok(Some(offer.id())))
             }
             Given::Create { to_create, price } => {
+                let earlier = created
+                    .iter()
+                    .find(|article| article.name().is_same_as(&to_create.name))
+                    .cloned();
+                if let Some(article) = earlier {
+                    let note = to_create.note.as_deref();
+                    let offer = or_refused!(self.offer_of(&article, &to_create.pack, note));
+                    or_refused!(add_offer_of(stores, entries, &offer).await?);
+                    let price = or_refused!(self.price_of(offer.id(), &price));
+                    or_refused!(add_price(stores, entries, &price).await?);
+                    return Ok(Ok(Some(offer.id())));
+                }
                 let article = or_refused!(
                     Article::define(ArticleDescription {
                         id: self.ids.new_id().into(),
@@ -747,10 +771,12 @@ impl Writing<'_> {
                         ),
                     }));
                 }
-                let offer = or_refused!(self.offer_of(&article, &to_create.pack));
+                let note = to_create.note.as_deref();
+                let offer = or_refused!(self.offer_of(&article, &to_create.pack, note));
                 or_refused!(add_offer_of(stores, entries, &offer).await?);
                 let price = or_refused!(self.price_of(offer.id(), &price));
                 or_refused!(add_price(stores, entries, &price).await?);
+                created.push(article);
                 Ok(Ok(Some(offer.id())))
             }
         }

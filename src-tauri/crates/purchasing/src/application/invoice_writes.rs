@@ -169,14 +169,20 @@ fn link_value(link: &InvoiceLineLink) -> Value {
         }
         InvoiceLineLink::ToCreate(to_create) => {
             let (size, name) = pack_values(&to_create.pack);
-            json!({
+            let mut value = json!({
                 "kind": link.word(),
                 "name": to_create.name.value(),
                 "type": to_create.article_type.word(),
                 "unit": to_create.unit.name(),
                 "packSize": size,
                 "packName": name,
-            })
+            });
+            // The note of its offer only when it has one, so that an entry written before the
+            // notes reads as the line it told.
+            if let (Some(note), Some(fields)) = (&to_create.note, value.as_object_mut()) {
+                fields.insert("note".to_string(), json!(note));
+            }
+            value
         }
         InvoiceLineLink::Left { by } => json!({ "kind": link.word(), "by": by.word() }),
     }
@@ -244,6 +250,7 @@ fn link_of(value: &Value) -> Result<InvoiceLineLink, Refusal<UndoOutcome>> {
                 article_type,
                 unit,
                 pack: pack_of(&values)?,
+                note: values.optional_text("note")?.map(str::to_string),
             })
         }
         "left" => InvoiceLineLink::Left {

@@ -435,6 +435,27 @@ pub struct ExampleLineAsRead {
     pub vat_rate: &'static str,
     /// The article of the set the reading proposes, by its name; none when it proposes none.
     pub article_proposed: Option<&'static str>,
+    /// What the reading proposes to create of the line, each part as printed.
+    pub proposal: ExampleProposal,
+}
+
+/// What a reading proposes to create of a line, each part a text as the reading writes it, empty
+/// when it gives none (decisions.md, "The article a line proposes").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExampleProposal {
+    /// `article`, `charge` or `discount`.
+    pub kind: &'static str,
+    pub name: &'static str,
+    /// `ingredient`, `packaging`, `resold_as_it_is`, or empty.
+    pub article_type: &'static str,
+    /// `gram`, `piece` or `litre`.
+    pub dosed_in: &'static str,
+    pub pack_count: &'static str,
+    pub pack_size: &'static str,
+    /// `g`, `kg`, `ml`, `cl`, `dl`, `l` or `piece`.
+    pub pack_unit: &'static str,
+    pub pack_name: &'static str,
+    pub reference: &'static str,
 }
 
 /// An invoice as a reading answers it: what the file shows, as written, and what the reading

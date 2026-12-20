@@ -19,16 +19,16 @@ use comptoir_assistant::testing::{InMemoryKeyStore, InMemoryReadingLedger};
 use comptoir_example_data::{ExampleInvoiceAsRead, example_data, invoice_files};
 use comptoir_journal::Actor;
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, TheseIds};
-use comptoir_kernel::shown_amount_value;
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{Quantity, Ratio, Unit, shown_amount_value};
 use comptoir_lib::assistant::{
     ClaudeInvoiceReading, READING_MODEL, ReadingsKept, question_of_an_invoice, schema_of_an_invoice,
 };
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use comptoir_purchasing::{
-    AddInvoicePorts, AddInvoiceRequest, Invoice, InvoiceId, InvoiceListing, InvoiceNamesKnown,
-    InvoiceReadingFailure, InvoiceState, ReadInvoiceFilePorts, ReadInvoiceFileRequest, ReadingByAi,
-    add_invoice_to_read, read_invoice_through,
+    AddInvoicePorts, AddInvoiceRequest, ArticleType, Invoice, InvoiceId, InvoiceListing,
+    InvoiceNamesKnown, InvoiceReadingFailure, InvoiceState, ProposedKind, ReadInvoiceFilePorts,
+    ReadInvoiceFileRequest, ReadingByAi, add_invoice_to_read, read_invoice_through,
 };
 use costs_support::the_example_set;
 use serde_json::json;
@@ -128,6 +128,17 @@ fn the_answer_for_ex_2041() -> serde_json::Value {
                 "amount": line.amount,
                 "vatRate": line.vat_rate,
                 "article": line.article_proposed.unwrap_or(""),
+                "proposal": {
+                    "kind": line.proposal.kind,
+                    "name": line.proposal.name,
+                    "type": line.proposal.article_type,
+                    "dosedIn": line.proposal.dosed_in,
+                    "packCount": line.proposal.pack_count,
+                    "packSize": line.proposal.pack_size,
+                    "packUnit": line.proposal.pack_unit,
+                    "packName": line.proposal.pack_name,
+                    "reference": line.proposal.reference,
+                },
             })
         })
         .collect();
@@ -315,6 +326,33 @@ async fn ac1_the_pdf_of_ex_2041_is_sent_as_a_document_with_the_names_and_the_ans
     assert_eq!(read.supplier_proposed(), Some("Laiterie exemple"));
     assert_eq!(read.number(), Some("EX-2041"));
     assert_eq!(read.lines().len(), 4);
+    // CPT-2 of the acceptance of 0.3.0-rc.1: each line keeps what the reading proposes of it, in
+    // the same call, read value by value by the core.
+    let proposals: Vec<_> = read
+        .lines()
+        .iter()
+        .map(|line| line.proposal().cloned())
+        .collect();
+    let butter = proposals[0]
+        .as_ref()
+        .expect("the butter proposes an article");
+    assert_eq!(butter.kind, ProposedKind::Article);
+    assert_eq!(
+        butter.name.as_ref().map(|name| name.value()),
+        Some("Beurre doux 82 %")
+    );
+    assert_eq!(butter.article_type, Some(ArticleType::Ingredient));
+    assert_eq!(butter.unit, Some(Unit::Gram));
+    assert_eq!(
+        butter.pack_size,
+        Some(Quantity::of(Ratio::of(1, 1), Unit::Kilogram))
+    );
+    assert_eq!(butter.pack_name.as_deref(), Some("plaque"));
+    let delivery = proposals[3]
+        .as_ref()
+        .expect("the delivery proposes a charge");
+    assert_eq!(delivery.kind, ProposedKind::Charge);
+    assert!(delivery.name.is_none() && delivery.pack_size.is_none());
     assert_eq!(read.readings(), [THE_READING]);
     assert_eq!(given.ledger.kept(), [the_reading_kept()]);
 

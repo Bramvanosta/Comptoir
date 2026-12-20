@@ -27,12 +27,13 @@ use comptoir_purchasing::{
     InvoiceField, InvoiceFileKind, InvoiceLine, InvoiceLineCorrection, InvoiceLineField,
     InvoiceLineId, InvoiceLineMatching, InvoiceListing, InvoiceReadingFailure, InvoiceRepository,
     InvoiceState, LeaveInvoiceLineRequest, LeftBy, LineLinkedTo, LineMatched, LineNotPriced,
-    LinePriceOutcome, LinePriced, LineRead, LineToLink, LinkInvoiceLineOutcome,
+    LinePriceOutcome, LinePriced, LineProposed, LineRead, LineToLink, LinkInvoiceLineOutcome,
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest, OfferReading,
-    OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared, PriceOnTheDay,
-    ReadInvoicePorts, SameDayPriceBy, SupplierReading, SupplierRepository, VenueVat,
-    change_invoice, correct_invoice_line, discard_invoice, leave_invoice_line, link_invoice_line,
-    mark_invoice_line_to_create, read_invoice, read_invoice_file,
+    OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared,
+    PriceOfAFirstOfferPorts, PriceOnTheDay, ReadInvoicePorts, SameDayPriceBy, SupplierReading,
+    SupplierRepository, VenueVat, change_invoice, correct_invoice_line, discard_invoice,
+    dosed_in_for, leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
+    price_of_a_first_offer, read_invoice, read_invoice_file,
 };
 use uuid::Uuid;
 
@@ -45,11 +46,13 @@ use super::supplier_report::euros_of;
 use super::updates::checked_shown;
 use crate::contract::{
     ArticleNameAlreadyUsed, ArticleOfAnInvoiceLine, ErrorDto, ExactInvoice, ExactInvoiceLine,
-    ExactLinePrice, ExactPurchasePriceOfALine, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
-    InvoiceLineLinkGiven, InvoicePreview, PackNotConverting, Ratio as ExactRatio, RefusedField,
-    RefusedFile, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLinePrice,
-    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, Tone, Toned,
-    WithExact, sentence_of,
+    ExactLinePrice, ExactPurchasePriceOfALine, FirstOfferGiven, FirstOfferPriced,
+    InvoiceChangeGiven, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview,
+    PackNotConverting, ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind,
+    Ratio as ExactRatio, RefusedField, RefusedFile, ShownInvoiceFields, ShownInvoiceFile,
+    ShownInvoiceLine, ShownInvoiceLinePrice, ShownInvoiceLineProposal, ShownInvoiceLineState,
+    ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, Tone, Toned, TypedQuantity, WithExact,
+    sentence_of,
 };
 use crate::purchasing::PurchasingPorts;
 
@@ -225,6 +228,145 @@ fn same_day_said(priced: &LinePriced, day: Option<&CalendarDay>) -> Option<(Stri
     }
 }
 
+/// A quantity as a person types it in a field: its number without the spaces between its groups
+/// of digits, and its unit.
+fn typed_of(quantity: &comptoir_kernel::Quantity) -> TypedQuantity {
+    TypedQuantity {
+        value: shown_quantity_value(quantity.value())
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect(),
+        unit: quantity.unit().into(),
+    }
+}
+
+/// What the line gives in the pack of an offer, as said under it: `plaque de 1 kg, 9,20 € /
+/// kg`, the pack alone while it gives no price.
+fn offer_said(pack: &Pack, priced: Option<&Result<LinePriced, LineNotPriced>>) -> String {
+    match priced {
+        Some(Ok(priced)) => format!("{}, {}", shown_pack(pack), first_price_shown(priced)),
+        _ => shown_pack(pack),
+    }
+}
+
+/// What "Ou le créer" is seeded with for a line to link (`ShownInvoiceLineProposal`): what its
+/// reading proposed, else, for a line read before the proposals, a unit printed as its pack and its
+/// pack as printed when it is no unit; and on top of "Relier à un article", the article of its
+/// name or the one another line creates.
+fn shown_proposal(
+    line: &InvoiceLine,
+    read: &LineRead,
+    places: &HashMap<InvoiceLineId, usize>,
+) -> ShownInvoiceLineProposal {
+    let printed = line.pack_name();
+    let unit_printed = printed.and_then(purchasing::pack_of_a_unit);
+    let (existing_article, created_by_line) = match &read.proposed {
+        Some(LineProposed::Existing {
+            article,
+            pack,
+            priced,
+        }) => {
+            let said = pack.as_ref().map_or_else(
+                || "Une offre de plus chez ce fournisseur.".to_string(),
+                |pack| {
+                    format!(
+                        "Une offre de plus{BEFORE_A_COLON} {}.",
+                        offer_said(pack, priced.as_ref())
+                    )
+                },
+            );
+            let found = ProposedArticle {
+                article_id: article.id().into(),
+                name: article.name().value().to_string(),
+                icon: article.icon().as_str().to_string(),
+                pack_size: pack.as_ref().map(|pack| typed_of(pack.size())),
+                said,
+            };
+            (Some(found), None)
+        }
+        Some(LineProposed::CreatedBy {
+            line_id,
+            article,
+            pack: Some(pack),
+            priced,
+        }) => {
+            let creation = ProposedCreation {
+                line_number: places.get(line_id).map_or(0, |place| *place as u32),
+                name: article.name.value().to_string(),
+                article_type: article.article_type.into(),
+                unit: article.unit.into(),
+                pack_size: typed_of(pack.size()),
+                pack_name: pack.name().map(str::to_string),
+                note: line.proposal().and_then(|proposal| proposal.note()),
+                said: format!(
+                    "Sa deuxi\u{E8}me offre{BEFORE_A_COLON} {}.",
+                    offer_said(pack, priced.as_ref())
+                ),
+            };
+            (None, Some(creation))
+        }
+        _ => (None, None),
+    };
+    let Some(proposal) = line.proposal() else {
+        // A line read before the proposals: a unit printed is its pack, a pack printed its
+        // container, neither interpreted.
+        let pack_name = printed
+            .filter(|_| unit_printed.is_none())
+            .map(str::to_string);
+        return ShownInvoiceLineProposal {
+            kind: None,
+            name: None,
+            article_type: None,
+            unit: unit_printed.as_ref().map(|pack| dosed_in_for(pack).into()),
+            pack_size: unit_printed.as_ref().map(typed_of),
+            pack_name,
+            note: None,
+            interpreted: ProposalInterpreted {
+                name: false,
+                article_type: false,
+                unit: false,
+                pack_size: false,
+                pack_name: false,
+                note: false,
+            },
+            existing_article,
+            created_by_line,
+        };
+    };
+    let kind = match proposal.kind {
+        purchasing::ProposedKind::Article => ProposedKind::Article,
+        purchasing::ProposedKind::Charge => ProposedKind::Charge,
+        purchasing::ProposedKind::Discount => ProposedKind::Discount,
+    };
+    // The name of an article of the station, or of one another line creates, is not proposed
+    // again: the form would make a duplicate.
+    let name = proposal
+        .name
+        .as_ref()
+        .filter(|_| existing_article.is_none() && created_by_line.is_none())
+        .map(|name| name.value().to_string());
+    let note = proposal.note();
+    ShownInvoiceLineProposal {
+        kind: Some(kind),
+        interpreted: ProposalInterpreted {
+            name: name.is_some(),
+            article_type: proposal.article_type.is_some(),
+            unit: proposal.unit.is_some(),
+            pack_size: proposal.pack_size.is_some(),
+            pack_name: proposal.pack_name.is_some(),
+            note: note.is_some(),
+        },
+        name,
+        article_type: proposal.article_type.map(Into::into),
+        unit: proposal.unit.map(Into::into),
+        pack_size: proposal.pack_size.as_ref().map(typed_of),
+        pack_name: proposal.pack_name.clone(),
+        note,
+        existing_article,
+        created_by_line,
+    }
+}
+
 /// The words of a line as its row shows it, at its place among the lines.
 fn shown_line(
     line: &InvoiceLine,
@@ -357,7 +499,17 @@ fn shown_line(
             None,
             None,
             label,
-            to_link_said(why),
+            // A line its reading takes for a charge says so, to be left, once the supplier is
+            // chosen.
+            if *why != LineToLink::SupplierToChoose
+                && line
+                    .proposal()
+                    .is_some_and(|proposal| proposal.kind == purchasing::ProposedKind::Charge)
+            {
+                "Ressemble \u{E0} des frais".to_string()
+            } else {
+                to_link_said(why)
+            },
             printed_quantity(line),
             ShownInvoiceLinePrice::ToLink,
         ),
@@ -381,6 +533,8 @@ fn shown_line(
         ),
     };
     let flagged = state == ShownInvoiceLineState::ToLink || refused;
+    let proposal =
+        (state == ShownInvoiceLineState::ToLink).then(|| shown_proposal(line, read, places));
     ShownInvoiceLine {
         id: line.id().into(),
         state,
@@ -402,6 +556,7 @@ fn shown_line(
         vat_rate: line
             .vat_rate()
             .map_or_else(String::new, shown_quantity_value),
+        proposal,
     }
 }
 
@@ -1088,6 +1243,7 @@ fn link_refused(
             ErrorDto::invalid_input("packName", &refusal.message)
         }
         LinkInvoiceLineOutcome::InvalidName => name_refused("name", typed_name, &refusal.message),
+        LinkInvoiceLineOutcome::InvalidNote => ErrorDto::invalid_input("note", &refusal.message),
         LinkInvoiceLineOutcome::NameAlreadyUsed => ErrorDto::ArticleNameAlreadyUsed {
             message,
             data: ArticleNameAlreadyUsed {
@@ -1186,11 +1342,61 @@ where
         article_type: article.article_type.into(),
         unit: article.unit.into(),
         pack_size,
+        pack_name: article.pack_name,
+        note: article.note,
         actor: ports.actor.clone(),
     };
     let answer =
         mark_invoice_line_to_create(LinkInvoiceLinePorts { writes: ports.unit }, request).await;
     linked(answer, LinkedTo::Created, &typed_name)
+}
+
+/// The first offer of the article "Ou le créer" would create, as the form shows it before it is
+/// sent (`FirstOfferPriced`): its pack, and the price the line gives it per kilogram, litre or
+/// piece of the unit given (`0,25 € / pièce`), else of its pack; `null` while the size typed is
+/// none, the price while the line has none or the pack converts to neither the line's nor that
+/// unit. Refused `unknown_invoice`.
+pub async fn read_invoice_line_first_offer_inner<U, V, E>(
+    invoices: &U,
+    venue: &V,
+    invoice_id: Uuid,
+    line_id: Uuid,
+    offer: FirstOfferGiven,
+) -> Result<FirstOfferPriced, ErrorDto>
+where
+    U: InvoiceListing<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
+    let nothing = FirstOfferPriced {
+        pack_shown: None,
+        price_shown: None,
+    };
+    let Ok(pack_size) = typed_quantity("packSize", &offer.pack_size) else {
+        return Ok(nothing);
+    };
+    let Ok(pack) = Pack::define(purchasing::PackDescription {
+        size: pack_size.clone(),
+        name: offer.pack_name,
+    }) else {
+        return Ok(nothing);
+    };
+    let priced = price_of_a_first_offer(
+        PriceOfAFirstOfferPorts { invoices, venue },
+        invoice_id.into(),
+        line_id.into(),
+        offer.unit.into(),
+        pack_size,
+    )
+    .await
+    .map_err(ErrorDto::database)?
+    .map_err(|refusal| ErrorDto::UnknownInvoice {
+        message: sentence_of(&refusal.message),
+    })?;
+    Ok(FirstOfferPriced {
+        pack_shown: Some(shown_pack(&pack)),
+        price_shown: priced.as_ref().map(first_price_shown),
+    })
 }
 
 /// Leaves a line of an invoice not recorded: no article, counted in its totals alone. Refused
@@ -1252,8 +1458,8 @@ pub mod tauri_commands {
     use crate::assistant::{PreviewOpening, SipsFirstPage, SipsPreparation};
     use crate::commands::ReadingsOfTheStation;
     use crate::contract::{
-        ArticleOfAnInvoiceLine, ErrorDto, InvoiceChangeGiven, InvoiceLineCorrectionGiven,
-        InvoiceLineLinkGiven, InvoicePreview, ShownInvoiceRead,
+        ArticleOfAnInvoiceLine, ErrorDto, FirstOfferGiven, FirstOfferPriced, InvoiceChangeGiven,
+        InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview, ShownInvoiceRead,
     };
     use crate::purchasing::Purchasing;
     use crate::venue::VatOfTheVenue;
@@ -1351,6 +1557,27 @@ pub mod tauri_commands {
     ) -> Result<(), ErrorDto> {
         let ports = purchasing.ports().await;
         super::create_article_for_invoice_line_inner(&ports, invoice_id, line_id, article).await
+    }
+
+    /// The price of the first offer of an article a line would create:
+    /// `read_invoice_line_first_offer_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_invoice_line_first_offer(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+        offer: FirstOfferGiven,
+    ) -> Result<FirstOfferPriced, ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::read_invoice_line_first_offer_inner(
+            ports.unit,
+            &VatOfTheVenue(ports.unit),
+            invoice_id,
+            line_id,
+            offer,
+        )
+        .await
     }
 
     /// A line of an invoice left: `leave_invoice_line_inner`.

@@ -25,7 +25,7 @@ pub(crate) struct PriceInThePack {
 /// One pack of a line printed as a unit, `kg`, `g`, `l`, `cl`, `ml` or `pièce`, whatever its case
 /// and its accents; none for a pack that is no unit. "u", "pc" or "unité" are none: printed beside
 /// a plaque or a pot, they say the pack of the offer, not a piece.
-pub(crate) fn pack_of_a_unit(pack_name: &str) -> Option<Quantity> {
+pub fn pack_of_a_unit(pack_name: &str) -> Option<Quantity> {
     let folded = folded_for_a_search(pack_name);
     let (number, unit) = match folded.trim_end_matches('.') {
         "g" | "gr" | "gramme" | "grammes" => (1, Unit::Gram),

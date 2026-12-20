@@ -311,6 +311,7 @@ pub fn an_invoice_line() -> InvoiceLineBuilder {
         amount: Some(Amount::of_cents(9600)),
         vat_rate: Some(Ratio::of(55, 10)),
         article_proposed: None,
+        proposal: None,
         link: InvoiceLineLink::ToLink,
     })
 }
@@ -361,6 +362,12 @@ impl InvoiceLineBuilder {
     /// Proposing the article of this name.
     pub fn proposing(mut self, article: &str) -> Self {
         self.0.article_proposed = Some(article.to_string());
+        self
+    }
+
+    /// With what its reading proposed to create of it.
+    pub fn with_proposal(mut self, proposal: crate::InvoiceLineProposal) -> Self {
+        self.0.proposal = Some(proposal);
         self
     }
 

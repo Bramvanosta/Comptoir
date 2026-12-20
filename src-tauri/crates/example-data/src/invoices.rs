@@ -10,7 +10,7 @@ use crate::day;
 use crate::identifiers::{invoice_id, invoice_line_id, offer_id, purchase_price_id, supplier_id};
 use crate::shapes::{
     ExampleInvoice, ExampleInvoiceAsRead, ExampleInvoiceLine, ExampleInvoiceLineLink,
-    ExampleInvoiceToRead, ExampleLineAsRead, ExampleVatAtRate,
+    ExampleInvoiceToRead, ExampleLineAsRead, ExampleProposal, ExampleVatAtRate,
 };
 
 /// A rate of VAT in tenths of a percent: 55 is 5,5 %.
@@ -305,6 +305,7 @@ fn as_read(
     (label, quantity, pack_name): (&'static str, &'static str, Option<&'static str>),
     (unit_price, amount): (&'static str, &'static str),
     article_proposed: Option<&'static str>,
+    proposal: ExampleProposal,
 ) -> ExampleLineAsRead {
     ExampleLineAsRead {
         label,
@@ -314,6 +315,27 @@ fn as_read(
         amount,
         vat_rate: "5,5",
         article_proposed,
+        proposal,
+    }
+}
+
+/// An ingredient a reading proposes, named, dosed and packed as its line prints it: a container
+/// of `size` of a unit.
+const fn ingredient(
+    name: &'static str,
+    dosed_in: &'static str,
+    (pack_size, pack_unit, pack_name): (&'static str, &'static str, &'static str),
+) -> ExampleProposal {
+    ExampleProposal {
+        kind: "article",
+        name,
+        article_type: "ingredient",
+        dosed_in,
+        pack_count: "",
+        pack_size,
+        pack_unit,
+        pack_name,
+        reference: "",
     }
 }
 
@@ -337,18 +359,30 @@ pub(crate) fn invoice_to_read() -> ExampleInvoiceToRead {
                     (BUTTER, "10", Some("plaque")),
                     ("9,60", "96,00"),
                     Some("Beurre doux 82 %"),
+                    ingredient("Beurre doux 82 %", "gram", ("1", "kg", "plaque")),
                 ),
                 as_read(
                     (MILK, "12", Some("brique")),
                     ("1,00", "12,00"),
                     Some("Lait entier"),
+                    ingredient("Lait entier", "litre", ("1", "l", "brique")),
                 ),
                 as_read(
                     ("MASCARPONE 500G", "4", Some("pot")),
                     ("3,40", "13,60"),
                     None,
+                    ingredient("Mascarpone", "gram", ("500", "g", "pot")),
                 ),
-                as_read((DELIVERY, "1", None), ("4,50", "4,50"), None),
+                as_read(
+                    (DELIVERY, "1", None),
+                    ("4,50", "4,50"),
+                    None,
+                    ExampleProposal {
+                        kind: "charge",
+                        article_type: "",
+                        ..ingredient("", "", ("", "", ""))
+                    },
+                ),
             ],
         },
     }
