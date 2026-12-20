@@ -278,7 +278,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `change_product_vat_rate` | Change the VAT rate of a product on a channel | true | `change_product_vat_rate_inner` of `product` on `channelId`: `vatRate`, an empty text taking the default of the channel again. |
 | `add_packaging` | Add a packaging to a product on a channel | false | `add_packaging_inner` to `product` on `channelId`: `articleId`, an article of the type packaging, and `quantityPerPiece`, after the packaging it has. |
 | `change_packaging_quantity` | Change the quantity of a packaging on a channel | true | `change_packaging_quantity_inner` of the packaging `articleId` of `product` on `channelId`: its `quantityPerPiece`. |
-| `delete_article` | Ask to delete an article | true | `ask_request_inner` of the deletion of the article `id`, journal kind `article`; refused `article_in_use`, `article_sold`, `article_used_as_packaging`. |
+| `delete_article` | Ask to delete an article | true | `ask_request_inner` of the deletion of the article `id`, journal kind `article`, its offers deleted with it (CPT-10); refused `article_in_use` (a recipe), `article_sold`, `article_used_as_packaging`. |
 | `delete_variant` | Ask to delete a variant of an article | true | `ask_request_inner` of the deletion of the variant `id`, journal kind `variant`; refused `variant_has_offers`, `variant_in_use`. |
 | `delete_offer` | Ask to delete an offer | true | `ask_request_inner` of the deletion of the offer `id` with its purchase prices, journal kind `offer`; refused `offer_is_preferred`, `offer_in_use`. |
 | `delete_supplier` | Ask to delete a supplier | true | `ask_request_inner` of the deletion of the supplier `id`, journal kind `supplier`; refused `supplier_in_use`. |

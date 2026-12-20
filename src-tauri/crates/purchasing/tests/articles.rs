@@ -853,8 +853,9 @@ fn deletes_an_article_that_nothing_uses_which_leaves_the_list_and_journals_the_v
     );
 }
 
+/// CPT-10: its offers, deleted with it, no longer keep it; a recipe still does.
 #[test]
-fn refuses_to_delete_an_article_that_an_offer_or_a_recipe_uses_and_names_what_uses_it() {
+fn refuses_to_delete_an_article_that_a_recipe_uses_and_names_the_recipe_not_its_offers() {
     let uses = [
         an_offer_use("Moulin exemple, sac de 25 kg"),
         a_recipe_use("Scone exemple"),
@@ -868,10 +869,10 @@ fn refuses_to_delete_an_article_that_an_offer_or_a_recipe_uses_and_names_what_us
         result,
         Err(Refusal {
             outcome: DeleteArticleOutcome::ArticleInUse {
-                uses: uses.to_vec()
+                uses: uses[1..].to_vec()
             },
             message: "the article \"Farine exemple T55\" cannot be deleted: it is used by the \
-                      offer \"Moulin exemple, sac de 25 kg\", the recipe \"Scone exemple\""
+                      recipe \"Scone exemple\""
                 .to_string(),
         })
     );

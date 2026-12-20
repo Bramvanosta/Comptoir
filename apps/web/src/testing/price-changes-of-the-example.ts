@@ -227,6 +227,7 @@ const OFFERS_OF_THE_FLOUR: ShownOffers = {
 /** What uses the flour. */
 const USES_OF_THE_FLOUR: ArticleUses = {
   recipesShown: "6 recettes",
+  offersShown: "1 offre",
   uses: [
     {
       id: "30000000-0000-4000-8000-000000000003",
@@ -363,6 +364,7 @@ const OFFERS_OF_THE_DARK_CHOCOLATE: ShownOffers = {
 /** What uses the chocolate. */
 const USES_OF_THE_DARK_CHOCOLATE: ArticleUses = {
   recipesShown: "2 recettes",
+  offersShown: "1 offre",
   uses: [
     {
       id: "30000000-0000-4000-8000-000000000007",

@@ -736,11 +736,13 @@ export type ArticleUseKind = "offer" | "recipe";
 /**
  *  What uses an article, as its deletion names it: its offers, then the recipes it is a component
  *  of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
- *  `0 recette`), as the inspector of the article says it.
+ *  `0 recette`), as the inspector of the article says it; how many offers it has, written
+ *  (`2 offres`, `1 offre`), as the question before its deletion says they go with it (CPT-10).
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
 	recipesShown: string,
+	offersShown: string,
 };
 
 /**

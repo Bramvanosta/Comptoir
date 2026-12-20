@@ -1387,8 +1387,10 @@ fn refuses_to_delete_a_supplier_with_an_offer_and_names_the_offer_by_its_article
     assert_eq!(suppliers.map(|listed| listed.len()), Ok(0));
 }
 
+/// CPT-10: an article is deleted with its offers, which no longer keep it (decisions.md, "An
+/// article deleted with its offers").
 #[test]
-fn refuses_to_delete_an_article_with_offers_and_names_each_by_its_supplier_and_its_pack_then_deletes_the_article_once_it_has_none()
+fn deletes_an_article_with_its_offers_in_one_write_the_preferred_offer_after_the_other_and_the_article_last_as_its_lead()
  {
     let given = Given::new();
     given
@@ -1401,29 +1403,24 @@ fn refuses_to_delete_an_article_with_offers_and_names_each_by_its_supplier_and_i
         .add(of_flour_packed_by(Quantity::of(500, Unit::Gram)))
         .ok();
 
-    let refused = given.delete_article(flour_id());
-    given.delete(second_offer()).ok();
-    given.delete(first_offer()).ok();
     let deleted = given.delete_article(flour_id());
 
-    assert_eq!(
-        refused,
-        Err(Refusal {
-            outcome: DeleteArticleOutcome::ArticleInUse {
-                uses: vec![
-                    ArticleUse::Offer {
-                        id: second_offer(),
-                        name: "Grossiste exemple, 500 g".to_string(),
-                    },
-                    ArticleUse::Offer {
-                        id: first_offer(),
-                        name: "Moulin exemple, sac, 1 kg".to_string(),
-                    },
-                ],
-            },
-            message: "the article \"Farine exemple T55\" cannot be deleted: it is used by the offer \"Grossiste exemple, 500 g\", the offer \"Moulin exemple, sac, 1 kg\"".to_string(),
-        })
-    );
     assert_eq!(deleted, Ok(()));
     assert_eq!(given.article(flour_id()), None);
+    assert_eq!(given.listed_in_the_stores(), vec![]);
+    let entries = given.entries();
+    let deletion: Vec<(&str, String, ChangeAction)> = entries[2..]
+        .iter()
+        .map(|e| (e.object_kind(), e.object_id().to_string(), e.action()))
+        .collect();
+    assert_eq!(
+        deletion,
+        vec![
+            ("offer", second_offer().to_string(), ChangeAction::Deleted),
+            ("offer", first_offer().to_string(), ChangeAction::Deleted),
+            ("article", flour_id().to_string(), ChangeAction::Deleted),
+        ]
+    );
+    let writes: Vec<Option<WriteId>> = entries[2..].iter().map(ChangeEntry::write).collect();
+    assert_eq!(writes, vec![Some(WriteId::new(entry_id(5))); 3]);
 }

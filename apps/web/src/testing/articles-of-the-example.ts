@@ -614,6 +614,7 @@ export const USES_OF_THE_BUTTER: ArticleUses = {
     },
   ],
   recipesShown: "6 recettes",
+  offersShown: "2 offres",
 };
 
 /** The recipes that use the butter, as "Sert dans" reads each. */
@@ -1685,6 +1686,7 @@ const USES_OF_THE_CUP: ArticleUses = {
     },
   ],
   recipesShown: "0 recette",
+  offersShown: "1 offre",
 };
 
 /** The prices of the paper cup's offer. */

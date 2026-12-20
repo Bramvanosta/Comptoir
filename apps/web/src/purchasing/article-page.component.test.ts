@@ -1311,6 +1311,7 @@ test("Recette rc.5, entry 27: Sert dans shows each recipe as a row, its icon in 
         { kind: "recipe", id: dough.id, name: dough.name },
       ],
       recipesShown: "2 recettes",
+      offersShown: "0 offre",
     },
     recipesUsing: [tart, dough],
     categories: [tarts],
@@ -1431,28 +1432,60 @@ test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as l
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER.id}$`, "u"));
 });
 
-test("CPT-25.21 AC3: an article only its offers use is kept, and the sheet says to delete them first", async ({
+test("CPT-10: an article with offers and no recipe is deleted with them once a sheet asked it, saying they go too; Annuler in the sheet sends nothing, the banner's brings everything back", async ({
   page,
 }) => {
-  await openTheArticle(page, "deletion-offers", {
-    ...OF_THE_MOCKUP,
-    uses: {
-      uses: [{ kind: "offer", id: DAIRY.id, name: "Laiterie exemple" }],
+  await openTheButterOfTheMockup(page, "deletion-asked");
+  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
+  answerCommand(page, {
+    command: "readArticleUses",
+    arguments: [LIME.id],
+    answer: {
+      uses: [
+        { kind: "offer", id: DAIRY.id, name: "Laiterie exemple" },
+        { kind: "offer", id: WHOLESALER.id, name: "Grossiste exemple" },
+      ],
       recipesShown: "0 recette",
+      offersShown: "2 offres",
     },
+  });
+  const deleted = answerCommand(page, {
+    command: "deleteArticle",
+    arguments: [LIME.id],
+    answer: null,
+  });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "article", id: LIME.id }],
+    answer: null,
   });
 
   await menuButton(page).click();
   await deleteEntry(page).click();
 
-  const sheet = page.getByRole("alertdialog", {
-    name: "Beurre doux 82 % ne peut pas être supprimé",
-  });
-  await expect(sheet).toHaveAccessibleDescription("Ses offres l'utilisent : supprime-les d'abord.");
-  await expect(sheet.getByRole("link")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  const sheet = page.getByRole("alertdialog", { name: "Supprimer Citron vert ?" });
+  await expect(sheet).toHaveAccessibleDescription("Ses 2 offres seront supprimées aussi.");
+  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Supprimer"]);
+  await expect(sheet.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await keepScreen(page);
+
+  // "Annuler" closes it, and sends nothing.
+  await sheet.getByRole("button", { name: "Annuler" }).click();
   await expect(sheet).toHaveCount(0);
   expect(commandsCalledBy(page)).not.toContain("delete_article");
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
+
+  // "Supprimer" deletes it behind its banner, whose "Annuler" has the core bring it back.
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+  await sheet.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page).toHaveURL(/\/achats$/u);
+  await expect(banner(page)).toContainText("Article supprimé : Citron vert.");
+  await expect.poll(() => deleted.length).toBe(1);
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect.poll(() => undone.length).toBe(1);
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length);
 });
 
 test("CPT-25.21 AC3: an article nothing uses is deleted at once, the banner offering Annuler, which has the core bring it back from the journal; the banner closed sends nothing more", async ({

@@ -1317,3 +1317,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price. The screenshot is taken natively, the form open in the card of the plaque.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
 - Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png
+
+### G-rc3-10
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-10, an article deleted with its offers
+- Gap: "Supprimer l'article" on an article with offers and no recipe opens a sheet that no mockup of the article draws, "Supprimer Citron vert ?" (example) with "Ses 2 offres seront supprimées aussi.", "Annuler" and "Supprimer"; `Article-suppression-refusee` draws only the refusal for recipes, and P-16 deleted an article without a question.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1 ("il faut informer mais toujours autoriser de tout supprimer", decisions.md, "An article deleted with its offers"); the sheet takes the shape of `Geste-supprimer` (the red bin, the question as its title, what goes with it, "Annuler" then "Supprimer" in red).
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-deletion-asked-light-1280.png

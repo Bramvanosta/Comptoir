@@ -271,7 +271,7 @@ test("CPT-29.8: Annuler while the mascarpone the recording created is selected s
   answerCommand(page, {
     command: "readArticleUses",
     arguments: [MASCARPONE_ID],
-    answer: { uses: [], recipesShown: "0 recette" },
+    answer: { uses: [], recipesShown: "0 recette", offersShown: "0 offre" },
   });
   await rowOf(page, "Mascarpone 40 %").click();
   await expect(inspectorOf(page).getByRole("textbox")).not.toHaveCount(0);

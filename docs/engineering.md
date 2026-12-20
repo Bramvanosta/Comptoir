@@ -341,16 +341,23 @@ What uses an article. The deletion of an article reads it for a change
 (`application/article_ports.rs`), on the stores of the same unit: the app crate fulfils it with
 `WhatUsesAnArticle` (`src/purchasing.rs`), the offers of the article, then the recipes it is a
 component of, so Purchasing never lists Recipes ("Writes of the recipes and their order"). An
-article in use is refused, `article_in_use`, with `uses: [{ kind, id, name }]`, every one of them,
-the identifier the offer's or the recipe's so that a screen says each its own way, the name the one
-the message says, an offer by `Pack::said`; the message, like the one of `supplier_in_use`, names
-the first three and says how many more there are (`said_in_use` of the kernel). The same port
+article a recipe uses is refused, `article_in_use`, with `uses: [{ kind, id, name }]`, every one of
+them, the identifier the recipe's, the name the one the message says; the message, like the one of
+`supplier_in_use`, names the first three and says how many more there are (`said_in_use` of the
+kernel). Its offers do not keep it (CPT-10, decisions.md, "An article deleted with its offers"):
+the deletion removes them in its unit, each with its prices from the latest, the preferred offers
+last, then its variants, then the article, the lead of the write, so that the undo of the write,
+which brings back the latest deleted first, adds each preferred offer before the others. Only the
+undo of the creation of an article still counts its offers as uses (`ItsOffers::KeepIt`), an offer
+added since refusing it as `article_in_use`, an offer named by `Pack::said`. The same port
 answers `uses_as_an_ingredient`: what uses the article as an ingredient, where packaging has no
 place, the offers answering none. A change that would turn an article into packaging asks it in its
 unit, and an article used as an ingredient is refused, `article_used_as_an_ingredient`, with the
 same `uses`; its offers do not prevent the change. `read_article_uses` answers the same outside any
 unit, the article and its uses read at one time (`ArticleUsesReading`), so an article deleted in
-between is answered as unknown.
+between is answered as unknown, with how many recipes and how many offers it has as French writes
+them (`recipesShown`, `offersShown`): the question before the deletion of an article with offers
+says they go too.
 
 Suppliers and offers (CPT-06.3, CPT-06.10, CPT-06.12, CPT-06.15). Purchasing keeps the suppliers
 in the table `supplier` and the offers in the table `offer` (migrations `0004_create_supplier.sql`

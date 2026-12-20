@@ -289,7 +289,7 @@ fn article_id(article: &str) -> ArticleId {
     id_of(article).into()
 }
 
-/// The article, the recipe and the offer of a case: "Farine exemple <case>", dosed in grams, and
+/// The article with its offer, and the recipes of a case: "Farine exemple <case>", dosed in grams, and
 /// "Tarte exemple <case>", which yields a kilogram, with "abricotier exemple <case>" beside it,
 /// which comes first in the order of names although its letter is small.
 struct Given {
@@ -297,7 +297,6 @@ struct Given {
     article: String,
     recipe: RecipeId,
     second: RecipeId,
-    offer: String,
 }
 
 async fn given(case: &str) -> Given {
@@ -306,7 +305,7 @@ async fn given(case: &str) -> Given {
     let recipe = station.recipe(&format!("Tarte exemple {case}")).await;
     let second = station.recipe(&format!("abricotier exemple {case}")).await;
     let supplier = station.supplier(&format!("Moulin exemple {case}")).await;
-    let offer = offer_added(
+    offer_added(
         &station.ports().await,
         &article,
         &supplier,
@@ -319,19 +318,18 @@ async fn given(case: &str) -> Given {
         article,
         recipe,
         second,
-        offer,
     }
 }
 
 #[tokio::test]
-async fn ac1_refuses_to_delete_an_article_recipes_use_naming_its_offers_then_the_recipes_each_once_in_the_order_of_their_names_and_no_longer_names_them_once_their_components_are_removed()
+async fn ac1_refuses_to_delete_an_article_recipes_use_naming_the_recipes_each_once_in_the_order_of_their_names_never_its_offer_and_deletes_it_with_its_offer_once_their_components_are_removed()
  {
     let Given {
         station,
         article,
         recipe,
         second,
-        offer,
+        ..
     } = given("usages").await;
     let added = [
         station.component(recipe, &article).await,
@@ -343,33 +341,24 @@ async fn ac1_refuses_to_delete_an_article_recipes_use_naming_its_offers_then_the
     for component in added {
         station.removed(component).await;
     }
-    let still_offered =
-        as_json(delete_article_inner(&station.ports().await, id_of(&article)).await);
+    let deleted = as_json(delete_article_inner(&station.ports().await, id_of(&article)).await);
 
-    let the_offer =
-        json!({ "kind": "offer", "id": offer, "name": "Moulin exemple usages, sac, 1 kg" });
     assert_eq!(
         in_use,
         Err(json!({
             "kind": "article_in_use",
-            "message": "The article \"Farine exemple usages\" cannot be deleted: it is used by the offer \"Moulin exemple usages, sac, 1 kg\", the recipe \"abricotier exemple usages\", the recipe \"Tarte exemple usages\".",
+            "message": "The article \"Farine exemple usages\" cannot be deleted: it is used by the recipe \"abricotier exemple usages\", the recipe \"Tarte exemple usages\".",
             "data": {
                 "uses": [
-                    the_offer,
                     Composed::as_a_use(second, "abricotier exemple usages"),
                     Composed::as_a_use(recipe, "Tarte exemple usages"),
                 ],
-                "usesShown": "l'offre «\u{202f}Moulin exemple usages, sac de 1 kg\u{202f}», la recette «\u{202f}abricotier exemple usages\u{202f}» et la recette «\u{202f}Tarte exemple usages\u{202f}»",
+                "usesShown": "la recette «\u{202f}abricotier exemple usages\u{202f}» et la recette «\u{202f}Tarte exemple usages\u{202f}»",
             },
         }))
     );
-    assert_eq!(
-        still_offered.expect_err("still offered")["data"],
-        json!({
-            "uses": [the_offer],
-            "usesShown": "l'offre «\u{202f}Moulin exemple usages, sac de 1 kg\u{202f}»",
-        })
-    );
+    // CPT-10: its offer goes with it.
+    assert_eq!(deleted, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -380,7 +369,6 @@ async fn ac2_refuses_that_an_article_recipes_use_becomes_packaging_naming_the_re
         article,
         recipe,
         second,
-        offer: _,
     } = given("emballage").await;
     let added = [
         station.component(recipe, &article).await,
@@ -420,7 +408,6 @@ async fn ac3_keeps_the_component_and_refuses_the_deletion_naming_the_recipe_when
         station,
         article,
         recipe,
-        offer,
         ..
     } = given("ajout d'abord").await;
 
@@ -435,16 +422,10 @@ async fn ac3_keeps_the_component_and_refuses_the_deletion_naming_the_recipe_when
     assert_eq!(
         deletion,
         Err(DeleteArticleOutcome::ArticleInUse {
-            uses: vec![
-                comptoir_purchasing::ArticleUse::Offer {
-                    id: id_of(&offer).into(),
-                    name: "Moulin exemple ajout d'abord, sac, 1 kg".to_string(),
-                },
-                comptoir_purchasing::ArticleUse::Recipe {
-                    id: Uuid::from(recipe).into(),
-                    name: "Tarte exemple ajout d'abord".to_string(),
-                },
-            ],
+            uses: vec![comptoir_purchasing::ArticleUse::Recipe {
+                id: Uuid::from(recipe).into(),
+                name: "Tarte exemple ajout d'abord".to_string(),
+            },],
         })
     );
     assert_eq!(
@@ -737,10 +718,10 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_its_offer_then_its_recipes_each
     expected.extend(["Abricot", "Brioche", "Kouign", "Mousse", "zeste", "éclair"].map(as_a_recipe));
     assert_eq!(
         uses,
-        Ok(json!({ "uses": expected, "recipesShown": "6 recettes" }))
+        Ok(json!({ "uses": expected, "recipesShown": "6 recettes", "offersShown": "1 offre" }))
     );
     assert_eq!(
         of_the_unused,
-        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+        Ok(json!({ "uses": [], "recipesShown": "0 recette", "offersShown": "0 offre" }))
     );
 }

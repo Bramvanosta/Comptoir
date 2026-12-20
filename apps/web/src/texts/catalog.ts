@@ -1388,7 +1388,13 @@ export const catalog = {
       cannotBeDeleted: "{{name}} ne peut pas être supprimé",
       recipesUseIt_one: "Cette recette l'utilise.",
       recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
-      offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
+      // The sheet that asks before an article goes with its offers (CPT-10), their count the
+      // core's: `Ses 2 offres seront supprimées aussi.`.
+      deletionAsked: "Supprimer {{name}}\u202f?",
+      offersGoToo_one: "Son offre sera supprimée aussi.",
+      offersGoToo_other: "Ses {{offers}} seront supprimées aussi.",
+      cancelDeletion: "Annuler",
+      confirmDeletion: "Supprimer",
       // The tag of the variants of an article, in its head: `3 variantes`.
       variantsTag_one: "{{count}} variante",
       variantsTag_other: "{{count}} variantes",

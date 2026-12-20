@@ -16,7 +16,7 @@ import { aRecipe } from "./recipe-builder.ts";
 import { aShownArticle } from "./shown-article-builder.ts";
 
 /** What uses an article when a test gives nothing: no offer, no recipe, as the core writes it. */
-export const NO_USE: ArticleUses = { uses: [], recipesShown: "0 recette" };
+export const NO_USE: ArticleUses = { uses: [], recipesShown: "0 recette", offersShown: "0 offre" };
 
 /** The counts of Achats in the sidebar when a test gives none: nothing, which it does not show. */
 const NOTHING_PURCHASED: PurchasingInTheSidebar = {

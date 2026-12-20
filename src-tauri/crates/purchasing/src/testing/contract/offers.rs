@@ -26,13 +26,13 @@ use crate::{
     AddPurchasePriceRequest, ArticleId, ArticleRepository, ArticleUse, ArticleUses,
     ArticlesByIdentifier, ArticlesKeptFromDeletion, ChangeOfferPorts, ChangeOfferRequest,
     ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
-    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteOfferOutcome,
-    DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome, DeleteSupplierPorts,
-    DeleteSupplierRequest, MoveOfferPorts, MoveOfferRequest, Offer, OfferChange, OfferCounts,
-    OfferId, OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading,
-    PurchasePriceRepository, SupplierId, SupplierRepository, SupplierUses, Variant, VariantId,
-    add_offer, add_purchase_price, change_offer, choose_preferred_offer, delete_article,
-    delete_offer, delete_supplier, move_offer,
+    DeleteArticlePorts, DeleteArticleRequest, DeleteOfferOutcome, DeleteOfferPorts,
+    DeleteOfferRequest, DeleteSupplierOutcome, DeleteSupplierPorts, DeleteSupplierRequest,
+    MoveOfferPorts, MoveOfferRequest, Offer, OfferChange, OfferCounts, OfferId, OfferOfArticle,
+    OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading, PurchasePriceRepository,
+    SupplierId, SupplierRepository, SupplierUses, Variant, VariantId, add_offer,
+    add_purchase_price, change_offer, choose_preferred_offer, delete_article, delete_offer,
+    delete_supplier, move_offer,
 };
 
 /// How many offers the case of the additions at the same time adds.
@@ -1124,9 +1124,9 @@ pub async fn applies_the_deletion_of_the_only_offer_and_the_addition_of_another_
     );
 }
 
-/// CPT-06.3 AC5: refuses to delete a supplier and an article that have an offer, naming it, and
-/// deletes them once the offer is deleted, with its purchase prices.
-pub async fn refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_deletes_them_once_it_is_deleted_with_its_prices<
+/// CPT-06.3 AC5: refuses to delete a supplier that has an offer, naming it; CPT-10: deletes the
+/// article of the offer with it and its purchase prices, and then the supplier.
+pub async fn refuses_to_delete_a_supplier_that_has_an_offer_and_deletes_the_article_with_the_offer_and_its_prices_then_the_supplier<
     H: PurchasingHarness,
 >() {
     let harness = harness::<H>().await;
@@ -1178,11 +1178,10 @@ pub async fn refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_
     };
 
     let supplier_in_use = delete_the_supplier(kept.wholesaler).await;
-    let article_in_use = delete_the_article().await;
     let supplier_without_an_offer = delete_the_supplier(kept.mill).await;
-    let offer_deleted = delete(&harness, offer).await;
-    let supplier_deleted = delete_the_supplier(kept.wholesaler).await;
     let article_deleted = delete_the_article().await;
+    let offer_gone = delete(&harness, offer).await;
+    let supplier_deleted = delete_the_supplier(kept.wholesaler).await;
 
     let plaque = kept.offer(1).in_a_pack_named("plaque").build();
     assert_eq!(
@@ -1200,26 +1199,10 @@ pub async fn refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_
         })
     );
     assert_eq!(
-        article_in_use,
-        Err(Refusal {
-            outcome: DeleteArticleOutcome::ArticleInUse {
-                uses: vec![ArticleUse::Offer {
-                    id: offer,
-                    name: "Grossiste exemple 31, plaque, 1 kg".to_string(),
-                }],
-            },
-            message: "the article \"Farine exemple 31\" cannot be deleted: it is used by the offer \"Grossiste exemple 31, plaque, 1 kg\"".to_string(),
-        })
+        (supplier_without_an_offer, article_deleted, supplier_deleted),
+        (Ok(()), Ok(()), Ok(()))
     );
-    assert_eq!(
-        (
-            supplier_without_an_offer,
-            offer_deleted,
-            supplier_deleted,
-            article_deleted
-        ),
-        (Ok(()), Ok(()), Ok(()), Ok(()))
-    );
+    assert_eq!(offer_gone, Err(DeleteOfferOutcome::UnknownOffer));
     let prices = read(
         harness.unit().purchase_prices_of_offer(offer).await,
         "the prices",
@@ -1493,7 +1476,7 @@ macro_rules! offers_contract {
             applies_a_choice_and_the_deletion_of_the_offer_chosen_away_at_the_same_time_one_after_the_other,
             applies_the_choice_of_an_offer_and_its_deletion_one_after_the_other,
             applies_the_deletion_of_the_only_offer_and_the_addition_of_another_one_after_the_other,
-            refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_deletes_them_once_it_is_deleted_with_its_prices,
+            refuses_to_delete_a_supplier_that_has_an_offer_and_deletes_the_article_with_the_offer_and_its_prices_then_the_supplier,
             keeps_the_variants_of_an_article_replaces_one_and_removes_the_other,
             keeps_the_variant_of_an_offer_and_whether_it_is_its_preferred_offer,
             moves_an_offer_onto_the_variant_of_another_article_its_price_following_it_with_one_entry,

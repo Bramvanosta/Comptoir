@@ -12,13 +12,13 @@ use comptoir_journal::{ActorKind, ChangeAction, RecordedEntry, WriteId};
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    DeletionOf, add_step_inner, add_variant_inner, create_article_inner, create_supplier_inner,
-    create_variants_inner, delete_article_inner, delete_fixed_charge_inner, delete_offer_inner,
-    delete_recipe_inner, delete_supplier_inner, delete_variant_inner, deletion_of,
-    list_full_costs_inner, read_margins_of_product_inner, remove_component_inner,
-    remove_fixed_charge_amount_inner, remove_packaging_inner, remove_purchase_price_inner,
-    remove_step_inner, stop_selling_inner, undo_profitability_deletion_inner,
-    undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
+    DeletionOf, add_offer_inner, add_purchase_price_inner, add_step_inner, add_variant_inner,
+    create_article_inner, create_supplier_inner, create_variants_inner, delete_article_inner,
+    delete_fixed_charge_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
+    delete_variant_inner, deletion_of, list_full_costs_inner, read_margins_of_product_inner,
+    remove_component_inner, remove_fixed_charge_amount_inner, remove_packaging_inner,
+    remove_purchase_price_inner, remove_step_inner, stop_selling_inner,
+    undo_profitability_deletion_inner, undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use comptoir_lib::contract::{
     CountedParts, DeletedKind, DeletionToUndo, ErrorDto, ProductKind, ShownChannelOfAProduct,
@@ -503,6 +503,76 @@ async fn an_article_deleted_comes_back_with_its_variants() {
 
     let kinds = undone_as_before(&set, &before, DeletedKind::Article, "article", id).await;
     assert_eq!(kinds, ["article", "variant", "variant"]);
+}
+
+/// CPT-10: an article is deleted with its offers and their prices, in one write, and the banner's
+/// "Annuler" brings everything back as it was: its variants, its offers each preferred where it
+/// was, of the article or of its variant, and their prices.
+#[tokio::test]
+async fn an_article_deleted_with_its_offers_comes_back_with_them_and_their_prices() {
+    let set = LoadedSet::new().await;
+    let ports = set.purchasing.ports().await;
+    let creation = serde_json::from_value(json!({
+        "name": "Article exemple",
+        "type": "ingredient",
+        "unit": "kilogram",
+        "pieceWeight": { "value": "60", "unit": "gram" },
+    }))
+    .expect("a creation");
+    let article = create_article_inner(&ports, creation)
+        .await
+        .expect("created");
+    let id = Uuid::parse_str(&article.id).expect("an identifier");
+    let variants = serde_json::from_value(json!({ "firstName": "Exemple A", "name": "Exemple B" }))
+        .expect("the variants");
+    create_variants_inner(&ports, id, variants)
+        .await
+        .expect("its variants");
+    let supplier = set
+        .id_of("SELECT id FROM supplier ORDER BY id LIMIT 1")
+        .await;
+    let variant = |name: &str| {
+        format!("SELECT id FROM article_variant WHERE article_id = '{id}' AND name = '{name}'")
+    };
+    let (first, second) = (
+        set.id_of(&variant("Exemple A")).await,
+        set.id_of(&variant("Exemple B")).await,
+    );
+    let mut offers = Vec::new();
+    for (variant, size) in [(first, "1"), (first, "5"), (second, "2")] {
+        let addition = serde_json::from_value(json!({
+            "supplierId": supplier,
+            "packSize": { "value": size, "unit": "kilogram" },
+            "variantId": variant,
+        }))
+        .expect("an addition");
+        let offer = add_offer_inner(&ports, id, addition)
+            .await
+            .expect("an offer");
+        offers.push(Uuid::parse_str(&offer.id).expect("an identifier"));
+    }
+    for (offer, date) in [
+        (offers[0], "2026-10-01"),
+        (offers[0], "2026-11-01"),
+        (offers[2], "2026-11-01"),
+    ] {
+        let addition =
+            serde_json::from_value(json!({ "date": date, "amount": "4,00" })).expect("a price");
+        add_purchase_price_inner(&ports, offer, addition)
+            .await
+            .expect("a price");
+    }
+    let before = before(&set).await;
+
+    delete_article_inner(&ports, id).await.expect("deleted");
+
+    let kinds = undone_as_before(&set, &before, DeletedKind::Article, "article", id).await;
+    assert_eq!(kinds[..3], ["article", "variant", "variant"]);
+    let count = |kind: &str| kinds.iter().filter(|created| *created == kind).count();
+    assert_eq!(
+        (count("offer"), count("purchase-price"), kinds.len()),
+        (3, 3, 9)
+    );
 }
 
 #[tokio::test]

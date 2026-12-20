@@ -1356,9 +1356,7 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
         .await;
     on.remove(&tart, &first).await.expect("the first removed");
     on.remove(&tart, &second).await.expect("the second removed");
-    delete_offer_inner(&on.purchasing.ports().await, id_of(&offer))
-        .await
-        .expect("the offer deleted");
+    // CPT-10: its offer no longer keeps it, and goes with it.
     let deleted = on
         .answer(delete_article_inner(
             &on.purchasing.ports().await,
@@ -1372,16 +1370,18 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
     ]);
     assert_eq!(
         uses,
-        Ok(json!({ "uses": uses_of_the_flour, "recipesShown": "1 recette" }))
+        Ok(
+            json!({ "uses": uses_of_the_flour, "recipesShown": "1 recette", "offersShown": "1 offre" })
+        )
     );
     assert_eq!(
         refused_deletion,
         Err(json!({
             "kind": "article_in_use",
-            "message": "The article \"Farine exemple\" cannot be deleted: it is used by the offer \"Moulin exemple, sac, 25 kg\", the recipe \"Tarte exemple\".",
+            "message": "The article \"Farine exemple\" cannot be deleted: it is used by the recipe \"Tarte exemple\".",
             "data": {
-                "uses": uses_of_the_flour,
-                "usesShown": "l'offre «\u{202f}Moulin exemple, sac de 25 kg\u{202f}» et la recette «\u{202f}Tarte exemple\u{202f}»",
+                "uses": [{ "kind": "recipe", "id": tart, "name": "Tarte exemple" }],
+                "usesShown": "la recette «\u{202f}Tarte exemple\u{202f}»",
             },
         }))
     );

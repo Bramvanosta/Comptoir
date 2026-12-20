@@ -1,6 +1,17 @@
-import { ButtonVariant, EllipsisIcon, Menu } from "@comptoir/ui";
+import {
+  BadgeColour,
+  Button,
+  ButtonVariant,
+  EllipsisIcon,
+  Menu,
+  Sheet,
+  SheetActions,
+  SheetRole,
+  SheetWidth,
+  Trash2Icon,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import type { ArticleUse, ErrorDto, ShownArticle } from "../api/bindings.ts";
@@ -23,35 +34,35 @@ const Action = { Merge: "merge", Delete: "delete" } as const;
 
 /**
  * Why the article is kept, said in a sheet: the recipes that use it, each a link to its page, with
- * how many they are as the core writes it; or, with no recipe, that its offers use it.
+ * how many they are as the core writes it.
  */
-type ArticleKept =
-  | { readonly recipes: readonly ArticleUse[]; readonly recipesShown: string }
-  | { readonly offers: true };
+type ArticleKept = { readonly recipes: readonly ArticleUse[]; readonly recipesShown: string };
 
-/** The sentence and the lines of the sheet that says why the article is kept. */
+/** The sentence and the links of the sheet that says why the article is kept. */
 function keptOf(t: TFunction, kept: ArticleKept): Kept {
-  return "offers" in kept
-    ? { said: t("purchasing.article.offersUseIt"), by: [] }
-    : {
-        said: t("purchasing.article.recipesUseIt", {
-          count: kept.recipes.length,
-          recipes: kept.recipesShown,
-        }),
-        by: kept.recipes.map(({ id, name }) => ({
-          key: id,
-          name,
-          path: generatePath(Path.Recipe, { id }),
-        })),
-      };
+  return {
+    said: t("purchasing.article.recipesUseIt", {
+      count: kept.recipes.length,
+      recipes: kept.recipesShown,
+    }),
+    by: kept.recipes.map(({ id, name }) => ({
+      key: id,
+      name,
+      path: generatePath(Path.Recipe, { id }),
+    })),
+  };
 }
+
+/** The offers that go with the article, asked about first: how many, and as the core writes it. */
+type OffersAsked = { readonly count: number; readonly offersShown: string };
 
 /**
  * The menu "…" of the inspector of an article (P-16): "Fusionner avec un autre article…" opens
  * the sheet of the merge (CPT-15.13). "Supprimer l'article" first asks the core
- * what uses the article. One that recipes or offers use is kept, and a sheet says why; any other
- * is deleted at once behind the banner of its deletion and Articles opens on its first article,
- * "Annuler" bringing it back from the change journal.
+ * what uses the article. One that recipes use is kept, and a sheet says why and what to do. One
+ * that has offers is deleted with them once a sheet asked it, saying they go too (CPT-10); any
+ * other is deleted at once. Either leaves behind the banner of its deletion, Articles opening on
+ * its first article, "Annuler" bringing it back from the change journal with its offers.
  */
 export function ArticleMenu({
   article,
@@ -65,7 +76,9 @@ export function ArticleMenu({
   const navigate = useNavigate();
   const { removeLater } = usePendingRemovals();
   const [kept, setKept] = useState<ArticleKept | undefined>(undefined);
+  const [asked, setAsked] = useState<OffersAsked | undefined>(undefined);
   const [isMerging, setIsMerging] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
 
   const notDone = (failed: Failed) =>
     "isUnreachable" in failed
@@ -93,16 +106,21 @@ export function ArticleMenu({
       onSaid(notDone(read));
       return;
     }
-    const { uses, recipesShown } = read.data;
+    const { uses, recipesShown, offersShown } = read.data;
     const recipes = uses.filter(({ kind }) => kind === "recipe");
     if (recipes.length > 0) {
       setKept({ recipes, recipesShown });
       return;
     }
     if (uses.length > 0) {
-      setKept({ offers: true });
+      setAsked({ count: uses.length, offersShown });
       return;
     }
+    deleteNow();
+  }
+
+  /** Hides the article behind the banner of its deletion, which sends it. */
+  function deleteNow(): void {
     removeLater({
       id: article.id,
       message: t("purchasing.article.deleted", { name: article.name }),
@@ -138,8 +156,10 @@ export function ArticleMenu({
   }
 
   // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does, but while a sheet
-  // is open over the article: the sheet of its merge, or the one that says why it stays.
-  useMenuItem(MenuItem.Delete, isMerging || kept !== undefined ? undefined : () => void remove());
+  // is open over the article: the sheet of its merge, the one that asks about its offers, or the
+  // one that says why it stays.
+  const isASheetOpen = isMerging || kept !== undefined || asked !== undefined;
+  useMenuItem(MenuItem.Delete, isASheetOpen ? undefined : () => void remove());
 
   return (
     <>
@@ -167,6 +187,46 @@ export function ArticleMenu({
           }
         }}
       />
+      <Sheet
+        title={t("purchasing.article.deletionAsked", { name: article.name })}
+        {...(asked === undefined
+          ? {}
+          : {
+              text: t("purchasing.article.offersGoToo", {
+                count: asked.count,
+                offers: asked.offersShown,
+              }),
+            })}
+        badge={{ colour: BadgeColour.Red, icon: Trash2Icon }}
+        role={SheetRole.AlertDialog}
+        width={SheetWidth.Confirmation}
+        open={asked !== undefined}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            setAsked(undefined);
+          }
+        }}
+        initialFocus={cancel}
+      >
+        <SheetActions>
+          <Button
+            ref={cancel}
+            variant={ButtonVariant.Secondary}
+            onClick={() => setAsked(undefined)}
+          >
+            {t("purchasing.article.cancelDeletion")}
+          </Button>
+          <Button
+            variant={ButtonVariant.Danger}
+            onClick={() => {
+              setAsked(undefined);
+              deleteNow();
+            }}
+          >
+            {t("purchasing.article.confirmDeletion")}
+          </Button>
+        </SheetActions>
+      </Sheet>
       <DeletionRefused
         title={t("purchasing.article.cannotBeDeleted", { name: article.name })}
         kept={kept === undefined ? undefined : keptOf(t, kept)}
