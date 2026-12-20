@@ -91,5 +91,7 @@ test("CPT-9: Beurre doux 82 %, which six recipes use, is kept: the sheet says wh
 
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/recettes\/[0-9a-f-]+$/u);
-  await expect(page.getByText("Tartelette citron meringuée").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron meringuée",
+  );
 });
