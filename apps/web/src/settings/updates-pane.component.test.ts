@@ -89,7 +89,7 @@ test("CPT-25.29 AC3: Rechercher maintenant runs the check, and the pane says its
     answer: { ...AVAILABLE, checked: "aujourd'hui à 14:05" },
   });
   await page.getByRole("button", { name: "Rechercher maintenant" }).click();
-  await expect(page.getByRole("button", { name: "Recherche en cours…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Recherche en cours" })).toBeVisible();
   checked.release();
 
   await expect(page.getByText("Comptoir 0.1.0 est disponible")).toBeVisible();
@@ -263,11 +263,11 @@ test("CPT-25.29 AC2: the window of the notes says the version found, the one tha
   await expect.poll(() => [closed.length, installed.length]).toEqual([1, 1]);
 });
 
-test("CPT-25.29: from Rechercher les mises à jour…, the window says the check, then that Comptoir is up to date or why it failed", async ({
+test("CPT-25.29: from Rechercher les mises à jour, the window says the check, then that Comptoir is up to date or why it failed", async ({
   page,
 }) => {
   await openTheNotes(page, { ...NOT_CHECKED, status: { state: "checking" } }, "up-to-date");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recherche des mises à jour…");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recherche des mises à jour");
 
   answerCommand(page, { command: "readUpdates", arguments: [], answer: UP_TO_DATE });
   await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);

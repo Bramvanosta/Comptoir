@@ -349,8 +349,9 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
   };
   const readAgain = answerTheArticle(page, priced);
 
-  await chip(page, "À la pièce").click();
-  await expect(pieceWeight(page)).toBeFocused();
+  await chip(page, "En pièces").click();
+  // "Se dose en" comes first (CPT-6): the focus goes to the unit the article is dosed in.
+  await expect(page.getByRole("radio", { name: "Pièces", exact: true })).toBeFocused();
   // An article dosed in pieces has no weight of a litre: no conversion links pieces and a volume.
   await expect(page.getByRole("textbox", { name: /Poids d'un litre/u })).toHaveCount(0);
   await pieceWeight(page).fill("60");
@@ -368,7 +369,7 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
   expect(readAgain).toHaveLength(1);
 
   await reopen(page, priced);
-  await chip(page, "À la pièce").click();
+  await chip(page, "En pièces").click();
   await expect(pieceWeight(page)).toHaveValue("60");
   await expect(page.getByRole("radio", { name: "g", exact: true }).first()).toBeChecked();
 });
@@ -669,6 +670,15 @@ const listingTheSuppliers = (page: Page) =>
 const supplierSelect = (page: Page) => page.getByRole("combobox", { name: "Fournisseur" });
 const packSize = (page: Page) => page.getByRole("textbox", { name: "Format", exact: true });
 
+/** The menu + under the offers, which holds "Ajouter une offre" and "Ajouter une variante". */
+const additionsOf = (page: Page) => page.getByRole("button", { name: "Ajouter", exact: true });
+
+/** Opens the form of a new offer from the menu + under the offers. */
+async function openTheOfferAddition(page: Page): Promise<void> {
+  await additionsOf(page).click();
+  await page.getByRole("menuitem", { name: "Ajouter une offre" }).click();
+}
+
 test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as a line", async ({
   page,
 }) => {
@@ -689,7 +699,7 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   });
   const readAgain = answerTheArticle(page, OF_THE_MOCKUP);
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await expect(supplierSelect(page)).toBeFocused();
   await supplierSelect(page).click();
   // The suppliers in the order the core answers them.
@@ -709,7 +719,8 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await expect(offerLines(page)).toHaveCount(2);
   await expect(offerLines(page).nth(1)).toContainText("0,50 € de moins par kg (5,3 %)");
   await expect(packSize(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ajouter une offre" })).toBeFocused();
+  // The focus back on the menu + that opened the form.
+  await expect(additionsOf(page)).toBeFocused();
   await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
   expect(sent).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
@@ -734,7 +745,7 @@ function addingTheCarton(page: Page) {
 
 /** Adds the carton of the wholesaler with the form. */
 async function addTheCarton(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
@@ -825,7 +836,7 @@ test("CPT-06.7 AC3: an offer without a supplier is said beside its choice, and n
   await openTheArticle(page, "addition-refused", OF_THE_MOCKUP);
   listingTheSuppliers(page);
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await packSize(page).fill("0");
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
@@ -861,7 +872,7 @@ test("CPT-23.6: a pack size left empty is sent as typed, and the core's refusal 
     },
   });
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
@@ -893,7 +904,7 @@ test("CPT-06.7 AC3 and CPT-23.6 AC4: a pack size the core refuses as no number a
     },
   });
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("0");
@@ -922,7 +933,7 @@ const theCartonAt = (amount: string, date: string): OfferAddition => ({
 
 /** Types the carton of the wholesaler and its price in "Nouvelle offre". */
 async function typeTheCartonAt(page: Page, amount: string): Promise<void> {
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
@@ -1301,6 +1312,7 @@ test("Recette rc.5, entry 27: Sert dans shows each recipe as a row, its icon in 
         { kind: "recipe", id: dough.id, name: dough.name },
       ],
       recipesShown: "2 recettes",
+      offersShown: "0 offre",
     },
     recipesUsing: [tart, dough],
     categories: [tarts],
@@ -1351,12 +1363,21 @@ test("CPT-25.21 AC1: the conversions open from the tag En grammes in a popover, 
   await chip(page, "En grammes").click();
   const conversions = page.getByRole("dialog", { name: "Conversions de l'article" });
   await expect(conversions.getByText("Conversions de l'article")).toBeVisible();
-  await expect(pieceWeight(page)).toBeFocused();
+  // "Se dose en" comes first (CPT-6): the focus goes to the unit the article is dosed in.
+  await expect(conversions.getByRole("radio", { name: "Grammes", exact: true })).toBeFocused();
   await expect(
     page.getByRole("textbox", { name: "Poids d'un litre", exact: true }),
   ).toHaveAttribute("placeholder", "facultatif");
   await pieceWeight(page).fill("250");
-  await expect(conversions.getByRole("radio")).toHaveText(["g", "kg", "g", "kg"]);
+  await expect(conversions.getByRole("radio")).toHaveText([
+    "Grammes",
+    "Pièces",
+    "Litres",
+    "g",
+    "kg",
+    "g",
+    "kg",
+  ]);
   await expect(conversions.getByRole("button")).toHaveText(["Annuler", "Enregistrer"]);
   await keepScreen(page);
 
@@ -1372,7 +1393,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
 }) => {
   await openTheButterOfTheMockup(page, "offer");
 
-  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  await openTheOfferAddition(page);
   const form = page.getByRole("form", { name: "Nouvelle offre" });
   await expect(offerLines(page).last()).toContainText("Nouvelle offre");
   await expect(supplierSelect(page)).toBeFocused();
@@ -1386,7 +1407,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
   await expect(format.getByRole("textbox", { name: "Format", exact: true })).toHaveValue("250");
   await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText("g");
   const container = form.getByRole("textbox", { name: "Contenant", exact: true });
-  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton");
   await container.fill("plaquette");
   await expect(form.getByText("Comme plaque, sac ou carton.")).toHaveCount(0);
   await expect(form.getByRole("combobox")).toHaveText(["Primeur exemple", "g"]);
@@ -1394,7 +1415,7 @@ test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the 
   await keepScreen(page);
 });
 
-test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as links; nothing is deleted", async ({
+test("CPT-25.21 AC3, CPT-9: an article recipes use is kept, and a sheet says what to do and names them as tags side by side, each a link; nothing is deleted", async ({
   page,
 }) => {
   await openTheButterOfTheMockup(page, "deletion-refused");
@@ -1405,12 +1426,20 @@ test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as l
   const sheet = page.getByRole("alertdialog", {
     name: "Beurre doux 82 % ne peut pas être supprimé",
   });
-  await expect(sheet).toHaveAccessibleDescription("Ces 6 recettes l'utilisent.");
+  await expect(sheet).toHaveAccessibleDescription(
+    "Ces 6 recettes l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.",
+  );
+  await expect(sheet.getByRole("listitem")).toHaveCount(RECIPES_OF_THE_BUTTER.length);
   await expect(sheet.getByRole("link")).toHaveText(RECIPES_OF_THE_BUTTER);
   await expect(sheet.getByRole("link").first()).toHaveAttribute(
     "href",
     "/recettes/00000000-0000-4000-8000-00000000b000",
   );
+  // Side by side: the second tag on the line of the first, not under it.
+  const first = await sheet.getByRole("link").nth(0).boundingBox();
+  const second = await sheet.getByRole("link").nth(1).boundingBox();
+  expect(second?.y).toBe(first?.y);
+  expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + (first?.width ?? 0));
   await expect(sheet.getByRole("button", { name: "OK" })).toBeFocused();
   await keepScreen(page);
 
@@ -1421,28 +1450,60 @@ test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as l
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER.id}$`, "u"));
 });
 
-test("CPT-25.21 AC3: an article only its offers use is kept, and the sheet says to delete them first", async ({
+test("CPT-10: an article with offers and no recipe is deleted with them once a sheet asked it, saying they go too; Annuler in the sheet sends nothing, the banner's brings everything back", async ({
   page,
 }) => {
-  await openTheArticle(page, "deletion-offers", {
-    ...OF_THE_MOCKUP,
-    uses: {
-      uses: [{ kind: "offer", id: DAIRY.id, name: "Laiterie exemple" }],
+  await openTheButterOfTheMockup(page, "deletion-asked");
+  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
+  answerCommand(page, {
+    command: "readArticleUses",
+    arguments: [LIME.id],
+    answer: {
+      uses: [
+        { kind: "offer", id: DAIRY.id, name: "Laiterie exemple" },
+        { kind: "offer", id: WHOLESALER.id, name: "Grossiste exemple" },
+      ],
       recipesShown: "0 recette",
+      offersShown: "2 offres",
     },
+  });
+  const deleted = answerCommand(page, {
+    command: "deleteArticle",
+    arguments: [LIME.id],
+    answer: null,
+  });
+  const undone = answerCommand(page, {
+    command: "undoDeletion",
+    arguments: [{ kind: "article", id: LIME.id }],
+    answer: null,
   });
 
   await menuButton(page).click();
   await deleteEntry(page).click();
 
-  const sheet = page.getByRole("alertdialog", {
-    name: "Beurre doux 82 % ne peut pas être supprimé",
-  });
-  await expect(sheet).toHaveAccessibleDescription("Ses offres l'utilisent : supprime-les d'abord.");
-  await expect(sheet.getByRole("link")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  const sheet = page.getByRole("alertdialog", { name: "Supprimer Citron vert ?" });
+  await expect(sheet).toHaveAccessibleDescription("Ses 2 offres seront supprimées aussi.");
+  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Supprimer"]);
+  await expect(sheet.getByRole("button", { name: "Annuler" })).toBeFocused();
+  await keepScreen(page);
+
+  // "Annuler" closes it, and sends nothing.
+  await sheet.getByRole("button", { name: "Annuler" }).click();
   await expect(sheet).toHaveCount(0);
   expect(commandsCalledBy(page)).not.toContain("delete_article");
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
+
+  // "Supprimer" deletes it behind its banner, whose "Annuler" has the core bring it back.
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+  await sheet.getByRole("button", { name: "Supprimer" }).click();
+  await expect(page).toHaveURL(/\/achats$/u);
+  await expect(banner(page)).toContainText("Article supprimé : Citron vert.");
+  await expect.poll(() => deleted.length).toBe(1);
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect.poll(() => undone.length).toBe(1);
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length);
 });
 
 test("CPT-25.21 AC3: an article nothing uses is deleted at once, the banner offering Annuler, which has the core bring it back from the journal; the banner closed sends nothing more", async ({
@@ -1821,9 +1882,10 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
 
   await page.getByRole("button", { name: ITS_MENU }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
-    "Modifier l'offre…",
+    "Changer le prix",
+    "Modifier l'offre",
     "Ouvrir la page du produit",
-    "Déplacer vers un autre article…",
+    "Déplacer vers un autre article",
     "Supprimer l'offre",
   ]);
   await keepScreen(page);
@@ -1832,8 +1894,9 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
     .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 5 kg" })
     .click();
   await expect(page.getByRole("menuitem")).toHaveText([
-    "Modifier l'offre…",
-    "Déplacer vers un autre article…",
+    "Changer le prix",
+    "Modifier l'offre",
+    "Déplacer vers un autre article",
     "Supprimer l'offre",
   ]);
 });
@@ -1864,7 +1927,7 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await openTheArticle(page, "offer-edit", THE_CHOCOLATE);
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
 
   const form = inThePopover(page);
   // The pack in two rows: "Format", its size and its unit, then "Contenant", its name.
@@ -1873,7 +1936,7 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await expect(format.getByRole("combobox", { name: "Unité du format" })).toHaveText(/kg/u);
   const container = form.getByRole("textbox", { name: "Contenant", exact: true });
   await expect(container).toHaveValue("seau");
-  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton…");
+  await expect(container).toHaveAttribute("placeholder", "sachet, plaque, carton");
   const formatBox = await format.boundingBox();
   const containerBox = await container.boundingBox();
   expect(containerBox?.y ?? 0).toBeGreaterThan((formatBox?.y ?? 0) + (formatBox?.height ?? 0) - 1);
@@ -1906,7 +1969,7 @@ test("Recette rc.5 B: what differs is sent as typed, a detail emptied removed, a
   const readAgain = answerTheArticle(page, THE_CHOCOLATE);
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
   const form = inThePopover(page);
   await form.getByRole("textbox", { name: "Marque" }).fill("Autre marque exemple");
   await form.getByRole("textbox", { name: "Note" }).fill("");
@@ -1933,7 +1996,7 @@ test("Recette rc.5 B: a link the core refuses as no page is said beside its fiel
   });
 
   await page.getByRole("button", { name: ITS_MENU }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
   const link = inThePopover(page).getByRole("textbox", { name: "Page du produit" });
   await link.fill("epicerie-exemple.fr");
   await inThePopover(page).getByRole("button", { name: "Enregistrer" }).click();
@@ -2018,7 +2081,7 @@ test("Recette rc.5 J: Renommer la variante opens its name beside its head, sent 
     answer: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
   });
 
-  await chooseForTheVariant(page, "70 %", "Renommer la variante…");
+  await chooseForTheVariant(page, "70 %", "Renommer la variante");
   const form = page.getByRole("dialog", { name: "Renommer la variante 70 %" });
   const name = form.getByRole("textbox", { name: "Nom" });
   await expect(name).toHaveValue("70 %");
@@ -2053,7 +2116,7 @@ test("Recette rc.5 J: Poids d'un litre ou d'une pièce opens the weights of the 
     ]),
   });
 
-  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce…");
+  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce");
   const form = page.getByRole("dialog", { name: "Poids de la variante 70 %" });
   await expect(form.getByRole("textbox", { name: "Poids d'une pièce" })).toHaveAttribute(
     "placeholder",

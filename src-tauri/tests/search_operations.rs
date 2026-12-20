@@ -1,4 +1,4 @@
-//! The search of "Aller à…" (`search_everything_inner`), on the example data loaded into a SQLite
+//! The search of "Aller à" (`search_everything_inner`), on the example data loaded into a SQLite
 //! of the test helper: the results grouped, ordered and written by the core.
 
 use std::sync::Arc;
@@ -200,7 +200,7 @@ async fn cpt_25_15_ac1_the_names_that_start_with_the_text_come_first_whatever_it
     assert_eq!(names_in(&results, "Articles"), ["Sucre semoule"]);
     assert_eq!(
         names_in(&searched(&data, "reglages").await, "Commandes"),
-        ["Réglages…"]
+        ["Réglages"]
     );
 }
 
@@ -235,9 +235,9 @@ async fn cpt_25_15_ac2_an_empty_text_answers_the_recipes_changed_last_and_the_ac
             "Nouvelle recette",
             "Nouvel article",
             "Nouveau fournisseur",
-            "Exporter les données…",
-            "Importer des données…",
-            "Réglages…",
+            "Exporter les données",
+            "Importer des données",
+            "Réglages",
         ]
     );
     let meringue = searched(&data, "meringue italienne").await["groups"][0]["results"][0]["found"]

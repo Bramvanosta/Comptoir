@@ -289,3 +289,57 @@ async fn the_time_an_invoice_came_is_read_from_its_uuidv7_else_from_its_recordin
         );
     }
 }
+
+/// CPT-2 of the acceptance of 0.3.0-rc.1: migration 0037 keeps what the reading proposes of a
+/// line, each value checked alone, and the note of a line to create, of one line: the table
+/// refuses a kind it does not know, a pack of no size and a note of two lines.
+#[tokio::test]
+async fn the_tables_refuse_a_kind_unknown_a_pack_of_no_size_and_a_note_of_two_lines() {
+    let harness = harness().await;
+    let invoice = Invoice::to_read(example_id(0xa01).into(), &an_invoice_file(), an_arrival());
+    outside_the_journal(&harness, async |stores: &mut SqliteStores| {
+        stores.add_invoice(&invoice, &an_invoice_file()).await
+    })
+    .await
+    .unwrap_or_else(|e| panic!("the invoice: {e}"));
+    let invoice_id = invoice.id().to_string();
+    // A statement of the test, kept for the rest of it as the query asks.
+    let line = |columns: &str, values: &str| -> &'static str {
+        String::leak(format!(
+            "INSERT INTO invoice_line (id, invoice_id, position, label, link, {columns}) \
+             VALUES ('00000000-0000-4000-8000-000000000b01', ?, 0, 'MASCARPONE 500G', \
+             'to_link', {values})"
+        ))
+    };
+
+    let kind = refused(&harness, line("proposed_kind", "'service'"), &[&invoice_id]).await;
+    let size = refused(
+        &harness,
+        line(
+            "proposed_pack_size_numerator, proposed_pack_size_denominator, \
+             proposed_pack_size_unit",
+            "'0', '1', 'gram'",
+        ),
+        &[&invoice_id],
+    )
+    .await;
+    let note = refused(
+        &harness,
+        line("link_note", "'R\u{E9}f.' || char(10) || 'EX-500'"),
+        &[&invoice_id],
+    )
+    .await;
+
+    assert_eq!(
+        kind,
+        "CHECK constraint failed: invoice_line_proposed_kind_known"
+    );
+    assert_eq!(
+        size,
+        "CHECK constraint failed: invoice_line_proposed_pack_size_numerator_above_zero"
+    );
+    assert_eq!(
+        note,
+        "CHECK constraint failed: invoice_line_link_note_one_line"
+    );
+}

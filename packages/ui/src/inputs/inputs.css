@@ -50,6 +50,13 @@
   -webkit-appearance: none;
 }
 
+/* The button that clears the field, which WebKit and Chromium hide while the field is empty but
+   still lay out: it took the end of the placeholder ("Chercher une factur"). It shows with a value
+   only, and the placeholder has the whole width between the glass and the shortcut. */
+.ui-search-input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
 .ui-search > svg {
   position: absolute;
   top: calc(50% - 7.5px);

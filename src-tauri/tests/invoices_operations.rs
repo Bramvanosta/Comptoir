@@ -29,16 +29,17 @@ use comptoir_lib::commands::{
     link_invoice_line_inner, list_changes_inner, list_invoices_inner, list_shown_articles_inner,
     list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_preview_inner, read_last_price_change_of_article_inner, record_invoice_inner,
-    undo_write_inner,
+    read_invoice_line_first_offer_inner, read_invoice_preview_inner,
+    read_last_price_change_of_article_inner, record_invoice_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
-    ArticleFilter, ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvalidInput,
-    InvoiceChangeGiven, InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven,
-    JournalQuery, JournalSource, PurchasePriceAddition, RecipeChanged, RefusedField,
-    ShownCheaperOffer, ShownInvoiceLine, ShownInvoiceLineChange, ShownInvoiceLinePrice,
-    ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState,
-    SupplierCreation, Tone, Toned, TypedQuantity, UndoReason, Unit, WriteUndone,
+    ArticleFilter, ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, FirstOfferGiven,
+    FirstOfferPriced, InvalidInput, InvoiceChangeGiven, InvoiceFilter, InvoiceLineCorrectionGiven,
+    InvoiceLineLinkGiven, JournalQuery, JournalSource, ProposalInterpreted, ProposedKind,
+    PurchasePriceAddition, RecipeChanged, RefusedField, ShownCheaperOffer, ShownInvoiceLine,
+    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
+    ShownInvoiceRecording, ShownInvoiceState, SupplierCreation, Tone, Toned, TypedQuantity,
+    UndoReason, Unit, WriteUndone,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
@@ -349,6 +350,8 @@ impl Loaded {
                 value: "500".to_string(),
                 unit: Unit::Gram,
             },
+            pack_name: None,
+            note: None,
         };
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
             .await
@@ -594,6 +597,8 @@ async fn cpt_29_14_ac2_the_mascarpone_created_is_said_with_its_first_price_and_a
             value: "500".to_string(),
             unit: Unit::Gram,
         },
+        pack_name: None,
+        note: None,
     };
 
     let used =
@@ -785,6 +790,8 @@ async fn cpt_29_14_each_change_of_a_line_is_answered_on_its_field() {
             value: "0,5".to_string(),
             unit: Unit::Litre,
         },
+        pack_name: None,
+        note: None,
     };
     let not_converting =
         create_article_for_invoice_line_inner(&ports, id, mascarpone, in_litres).await;
@@ -1523,6 +1530,8 @@ async fn create_for_the_line(loaded: &Loaded, id: Uuid, label: &str, name: &str)
             value: "500".to_string(),
             unit: Unit::Gram,
         },
+        pack_name: None,
+        note: None,
     };
     create_article_for_invoice_line_inner(&ports, id, line_id, article)
         .await
@@ -1637,4 +1646,144 @@ async fn cpt_29_8_articles_before_and_once_ex_2041_is_recorded() {
         .expect("JSON");
         std::fs::write(path, dumped).expect("written");
     }
+}
+
+// CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" starts from what the reading proposes.
+
+#[tokio::test]
+async fn cpt_2_the_mascarpone_to_link_shows_what_its_reading_proposes_each_value_interpreted() {
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    let proposal = line(&read, MASCARPONE)
+        .proposal
+        .clone()
+        .expect("what the reading proposes");
+    assert_eq!(proposal.kind, Some(ProposedKind::Article));
+    assert_eq!(proposal.name.as_deref(), Some("Mascarpone"));
+    assert_eq!(proposal.article_type, Some(ArticleType::Ingredient));
+    assert_eq!(proposal.unit, Some(Unit::Gram));
+    assert_eq!(
+        proposal.pack_size,
+        Some(TypedQuantity {
+            value: "500".to_string(),
+            unit: Unit::Gram,
+        })
+    );
+    assert_eq!(proposal.pack_name.as_deref(), Some("pot"));
+    assert_eq!(proposal.note, None);
+    assert_eq!(
+        proposal.interpreted,
+        ProposalInterpreted {
+            name: true,
+            article_type: true,
+            unit: true,
+            pack_size: true,
+            pack_name: true,
+            note: false,
+        }
+    );
+    assert!(proposal.existing_article.is_none() && proposal.created_by_line.is_none());
+    assert!(
+        line(&read, BUTTER).proposal.is_none(),
+        "a line linked proposes nothing"
+    );
+}
+
+#[tokio::test]
+async fn cpt_2_a_line_the_reading_takes_for_a_charge_says_so_and_proposes_no_article() {
+    let loaded = Loaded::new().await;
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let proposal = answer.lines[2].proposal.as_mut().expect("its proposal");
+    proposal.kind = Some("charge".to_string());
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    let mascarpone = line(&read, MASCARPONE);
+    assert_eq!(mascarpone.subtitle, "Ressemble \u{E0} des frais");
+    let proposal = mascarpone.proposal.clone().expect("its proposal");
+    assert_eq!(proposal.kind, Some(ProposedKind::Charge));
+    assert!(proposal.name.is_none() && proposal.pack_size.is_none());
+}
+
+#[tokio::test]
+async fn cpt_2_a_line_read_before_proposes_nothing_interpreted() {
+    let loaded = Loaded::new().await;
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    for line in &mut answer.lines {
+        line.proposal = None;
+    }
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    let proposal = line(&read, MASCARPONE)
+        .proposal
+        .clone()
+        .expect("the form of the line");
+    assert_eq!(proposal.kind, None);
+    assert!(proposal.name.is_none() && proposal.article_type.is_none());
+    assert_eq!(
+        proposal.interpreted,
+        ProposalInterpreted {
+            name: false,
+            article_type: false,
+            unit: false,
+            pack_size: false,
+            pack_name: false,
+            note: false,
+        }
+    );
+}
+
+#[tokio::test]
+async fn cpt_2_the_first_offer_of_the_mascarpone_in_a_pot_of_500_g_is_said_6_80_euros_per_kilogram()
+{
+    let loaded = Loaded::new().await;
+    let id = loaded.ex_2041().await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+    let offer = |size: &str| FirstOfferGiven {
+        unit: Unit::Gram,
+        pack_size: TypedQuantity {
+            value: size.to_string(),
+            unit: Unit::Gram,
+        },
+        pack_name: Some("pot".to_string()),
+    };
+
+    let priced = read_invoice_line_first_offer_inner(
+        ports.unit,
+        &VatOfTheVenue(ports.unit),
+        id,
+        mascarpone,
+        offer("500"),
+    )
+    .await
+    .expect("the first offer");
+    let typed_none = read_invoice_line_first_offer_inner(
+        ports.unit,
+        &VatOfTheVenue(ports.unit),
+        id,
+        mascarpone,
+        offer(""),
+    )
+    .await
+    .expect("nothing typed");
+
+    assert_eq!(priced.pack_shown.as_deref(), Some("pot de 500 g"));
+    assert_eq!(
+        priced.price_shown.as_deref(),
+        Some("6,80\u{A0}\u{20AC} / kg")
+    );
+    assert_eq!(
+        typed_none,
+        FirstOfferPriced {
+            pack_shown: None,
+            price_shown: None,
+        }
+    );
 }

@@ -141,7 +141,7 @@ pub fn start_the_updates(app: &AppHandle, folder: PathBuf, station_time: Arc<dyn
     });
 }
 
-/// "Rechercher les mises à jour…" in the menu of the application: the window of the notes, which
+/// "Rechercher les mises à jour" in the menu of the application: the window of the notes, which
 /// says the check under way and then its outcome, and the check itself.
 pub fn check_for_updates_from_the_menu(app: &AppHandle) {
     if let Err(e) = crate::desktop::open_update_window(app) {

@@ -25,3 +25,58 @@
   background: var(--warn-soft);
   color: var(--warn);
 }
+
+/* The sheet "Doser … en …" (CPT-6, `Dosage-convertit`, `Dosage-poids-manquant`): each weight the
+   change needs, 220 wide, its hint beside it on the line of the field; at the end of a row the value typed where nothing
+   converts, 56 wide, `soit` before it and its unit after it; the channels that keep it in pieces
+   under their callout. */
+.article-dose-weight {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-column-gap: var(--space-16);
+  align-items: end;
+}
+
+.article-dose-weight + .article-dose-weight {
+  margin-top: var(--space-12);
+}
+
+.article-dose-weight > .ui-text {
+  padding-bottom: var(--space-8);
+}
+
+/* What is said under "Ce que ça change", 6 under its lines, and its notice, 10 under them. */
+.article-dose-said {
+  margin: var(--space-6) 0 0;
+}
+
+.article-dose-notice {
+  margin: var(--space-10) 0 0;
+}
+
+.article-dose-weight .ui-input,
+.article-dose-value .ui-input {
+  text-align: right;
+}
+
+.article-dose-value {
+  display: flex;
+  align-items: center;
+}
+
+.article-dose-value > * + * {
+  margin-left: var(--space-8);
+}
+
+.article-dose-value > .ui-field {
+  width: 56px;
+}
+
+.article-dose-channels {
+  display: flex;
+  margin-top: var(--space-12);
+}
+
+.article-dose-channels > * + * {
+  margin-left: var(--space-8);
+}

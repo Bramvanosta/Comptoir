@@ -1,5 +1,5 @@
 import { Field, FieldType, Select } from "@comptoir/ui";
-import { type ReactElement, type Ref, useId } from "react";
+import { type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { Unit } from "../api/bindings.ts";
 import { LONGEST_PACK_NAME } from "../typed-lengths.ts";
@@ -21,6 +21,8 @@ export type PackFormatProps = {
   readonly error?: string;
   /** The input of the size, which takes the focus once refused. */
   readonly sizeRef?: Ref<HTMLElement>;
+  /** What follows the label: the mark of a format a reading proposed. */
+  readonly labelAfter?: ReactNode;
 };
 
 /**
@@ -36,6 +38,7 @@ export function PackFormat({
   isRequired = true,
   error,
   sizeRef,
+  labelAfter,
 }: PackFormatProps): ReactElement {
   const { t } = useTranslation();
   const labelId = useId();
@@ -43,9 +46,16 @@ export function PackFormat({
     // A fieldset holds a box of its own: the WebKit of Safari 11.1 lays out no grid on it.
     <fieldset className="pack-format-set" aria-labelledby={labelId}>
       <div className="pack-format">
-        <span id={labelId} className="ui-label">
-          {t("purchasing.article.packSize")}
-        </span>
+        {labelAfter == null ? (
+          <span id={labelId} className="ui-label">
+            {t("purchasing.article.packSize")}
+          </span>
+        ) : (
+          <span className="ui-label invoice-marked-label">
+            <span id={labelId}>{t("purchasing.article.packSize")}</span>
+            {labelAfter}
+          </span>
+        )}
         <div className="pack-format-fields">
           <Field
             label={t("purchasing.article.packSize")}
@@ -85,7 +95,7 @@ export type PackNameFieldProps = {
 
 /**
  * "Contenant", the name of the pack of an offer, optional, examples of it in its field ("sachet,
- * plaque, carton…") rather than in a hint under it.
+ * plaque, carton") rather than in a hint under it.
  */
 export function PackNameField({
   value,

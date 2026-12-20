@@ -337,3 +337,6 @@ export const RC5_PROPOSALS = [
   ["Cout-lectures", "K. Ce que coûtent les lectures", scrReadingCost, "Sous la clé, les lectures du mois, leur nombre, la dernière, et leur coût au tarif du modèle, en dollars comme Anthropic facture. La facture de la console d'Anthropic fait foi.", 1280, 800],
   ["Prix-ancien-reglage", "E. Le seuil, dans Réglages", scrOldSettings, "90 jours par défaut, dans Général.", 1280, 800],
 ];
+
+// the popover on the material of the menu, for the proposals of later acceptances
+export { MENU, mpop, sysFocus };

@@ -91,7 +91,7 @@ function DataRows({ read }: { readonly read: DataRead }): ReactElement {
   );
 }
 
-/** The pane Données: the folder of the data, the last export with Exporter…, and Importer…. */
+/** The pane Données: the folder of the data, the last export with Exporter, and Importer. */
 export function DataPane(): ReactElement {
   const { t } = useTranslation();
   const { read, failed, retry } = useDataRead();

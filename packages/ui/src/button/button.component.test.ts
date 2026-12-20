@@ -68,7 +68,7 @@ test("Q-909: a busy button shows a spinner in its middle at the width it had, sa
 
   await button.click();
 
-  const busy = shown.getByRole("button", { name: "Enregistrement en cours…", exact: true });
+  const busy = shown.getByRole("button", { name: "Enregistrement en cours", exact: true });
   await expect(busy).toHaveAttribute("aria-busy", "true");
   await expect(busy).toHaveAttribute("aria-disabled", "true");
   await expect(busy).toBeFocused();
@@ -89,7 +89,7 @@ test("Q-909: the spinner of a busy button turns slowly for a person who asks for
   const shown = await openView(page, { component: "button", state: "busy" });
 
   const turns = await shown
-    .getByRole("button", { name: "Enregistrement en cours…" })
+    .getByRole("button", { name: "Enregistrement en cours" })
     .locator("svg")
     .evaluate((spinner) =>
       spinner.getAnimations().map((turn) => Number(turn.effect?.getComputedTiming().duration)),

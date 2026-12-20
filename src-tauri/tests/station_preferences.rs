@@ -98,7 +98,7 @@ impl ImportDialogs for OpenedAndConfirmed {
     fn reload(&self) {}
 }
 
-/// Exports the station to `file`, as "Exporter les données…" does.
+/// Exports the station to `file`, as "Exporter les données" does.
 async fn exported(station: &VenueOnSqlite, file: &Path) {
     let instant = time(FIRST_OF_DECEMBER);
     export_from_the_menu(

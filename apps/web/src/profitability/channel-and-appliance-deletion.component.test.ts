@@ -154,7 +154,7 @@ function answerTheChoice(page: Page, channelId: string): readonly unknown[] {
   });
 }
 
-test("CPT-16.22 AC1: on Événement, which sells nothing, the menu … of the toolbar holds Renommer le canal… and Supprimer le canal… with ⌘⌫, as in Canal-menu-supprimer", async ({
+test("CPT-16.22 AC1: on Événement, which sells nothing, the menu … of the toolbar holds Renommer le canal and Supprimer le canal with ⌘⌫, as in Canal-menu-supprimer", async ({
   page,
 }) => {
   await openTheChannels(page, "menu-delete", EVENEMENT.id);
@@ -163,15 +163,15 @@ test("CPT-16.22 AC1: on Événement, which sells nothing, the menu … of the to
   await channelMenu(page, "Événement").click();
 
   await expect(menuOf(page).getByRole("menuitem")).toHaveText([
-    "Renommer le canal…",
-    "Supprimer le canal…⌘⌫",
+    "Renommer le canal",
+    "Supprimer le canal⌘⌫",
   ]);
-  await expect(entry(page, "Renommer le canal…")).toBeFocused();
-  await entry(page, "Supprimer le canal…").hover();
+  await expect(entry(page, "Renommer le canal")).toBeFocused();
+  await entry(page, "Supprimer le canal").hover();
   await keepScreen(page);
 });
 
-test("CPT-16.22 AC2: Supprimer le canal… on Événement takes it off the segmented control at once, Marché shows behind the banner Canal Événement supprimé, and Annuler brings Événement back with its settings", async ({
+test("CPT-16.22 AC2: Supprimer le canal on Événement takes it off the segmented control at once, Marché shows behind the banner Canal Événement supprimé, and Annuler brings Événement back with its settings", async ({
   page,
 }) => {
   await openTheChannels(page, "deleted", EVENEMENT.id);
@@ -189,7 +189,7 @@ test("CPT-16.22 AC2: Supprimer le canal… on Événement takes it off the segme
   answerTheChoice(page, MARCHE.id);
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
 
   await expect(banner(page)).toContainText("Canal Événement supprimé");
   await expect(channelChoices(page)).toHaveText(["Salon de thé", "Commande", "Marché"]);
@@ -235,7 +235,7 @@ test("CPT-16.22 AC2: Supprimer le canal… on Événement takes it off the segme
   await checkScreen(page);
 });
 
-test("CPT-16.22 AC3: Supprimer le canal… on Commande, which sells, opens the sheet Commande ne peut pas être supprimé with the core's sentence and its products, each a link to its page, and OK; Commande stays", async ({
+test("CPT-16.22 AC3: Supprimer le canal on Commande, which sells, opens the sheet Commande ne peut pas être supprimé with the core's sentence and its products, each a link to its page, and OK; Commande stays", async ({
   page,
 }) => {
   await openTheChannels(page, "deletion-refused", COMMANDE.id, ON_MARCHE);
@@ -246,7 +246,7 @@ test("CPT-16.22 AC3: Supprimer le canal… on Commande, which sells, opens the s
   });
 
   await channelMenu(page, "Commande").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
 
   const sheet = sheetOf(page);
   await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(
@@ -299,11 +299,11 @@ test("CPT-16.22: a deletion of a channel is sent once while the core has not ans
   answerTheChoice(page, MARCHE.id);
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
   await expect.poll(() => held.received.length).toBe(1);
   await chooseInTheMenu(page, "delete");
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
   held.release();
   await held.handedBack();
 
@@ -335,7 +335,7 @@ test("CPT-16.22: a deletion of a channel the core does not answer is said under 
   failToReachCommand(page, { command: "deleteChannel", arguments: [EVENEMENT.id] });
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
 
   await expect(mainOf(page).getByRole("alert")).toHaveText(
     "Le canal Événement n'a pas été supprimé. Comptoir ne répond pas. Réessaie dans un instant.",
@@ -404,15 +404,15 @@ test("CPT-16.22: deleting the only channel keeps the menu … with its entries g
   });
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
 
   await expect(banner(page)).toContainText("Canal Événement supprimé");
   await expect(channelChoices(page)).toHaveCount(0);
   const menu = toolbarOf(page).getByRole("button", { name: "Autres actions", exact: true });
   await expect(menu).toBeFocused();
   await menu.click();
-  await expect(entry(page, "Renommer le canal…")).toHaveAttribute("aria-disabled", "true");
-  await expect(entry(page, "Supprimer le canal…")).toHaveAttribute("aria-disabled", "true");
+  await expect(entry(page, "Renommer le canal")).toHaveAttribute("aria-disabled", "true");
+  await expect(entry(page, "Supprimer le canal")).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await checkScreen(page);
@@ -441,7 +441,7 @@ test("CPT-16.22: deleting the only channel keeps the menu … with its entries g
     answer: sidebarCountingChannels("0"),
   });
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
   await expect(banner(page)).toContainText("Canal Événement supprimé");
   await banner(page).getByRole("button", { name: "Fermer" }).focus();
   await page.keyboard.press("Enter");
@@ -474,7 +474,7 @@ test("CPT-16.22: a channel chosen while its deletion is under way stays chosen o
   });
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Supprimer le canal…").click();
+  await entry(page, "Supprimer le canal").click();
   await expect.poll(() => held.received.length).toBe(1);
   await channelChoice(page, "Salon de thé").click();
   await expect(channelChoice(page, "Salon de thé")).toHaveAttribute("aria-checked", "true");
@@ -502,13 +502,13 @@ test("CPT-16.22: ⌘⌫ on Canaux deletes nothing while the focus is in a field,
   await expect(banner(page)).toHaveCount(0);
 });
 
-test("CPT-16.22 AC5: Renommer le canal… gives the focus to the field Nom of the channel shown", async ({
+test("CPT-16.22 AC5: Renommer le canal gives the focus to the field Nom of the channel shown", async ({
   page,
 }) => {
   await openTheChannels(page, "rename", EVENEMENT.id);
 
   await channelMenu(page, "Événement").click();
-  await entry(page, "Renommer le canal…").click();
+  await entry(page, "Renommer le canal").click();
 
   const name = mainOf(page).getByRole("textbox", { name: "Nom" });
   await expect(name).toBeFocused();
@@ -522,7 +522,7 @@ async function openTheAppliances(page: Page, state: string): Promise<void> {
   await openScreen(page, { screen: Screen.Appliance, state });
 }
 
-test("CPT-16.22 AC4: the menu … of an appliance holds Modifier l'appareil… and Supprimer l'appareil… with ⌘⌫, as in Appareil-menu-supprimer", async ({
+test("CPT-16.22 AC4: the menu … of an appliance holds Modifier l'appareil and Supprimer l'appareil with ⌘⌫, as in Appareil-menu-supprimer", async ({
   page,
 }) => {
   await openTheAppliances(page, "menu-delete");
@@ -530,10 +530,10 @@ test("CPT-16.22 AC4: the menu … of an appliance holds Modifier l'appareil… a
   await applianceMenu(page, CHILLER.name).click();
 
   await expect(menuOf(page).getByRole("menuitem")).toHaveText([
-    "Modifier l'appareil…",
-    "Supprimer l'appareil…⌘⌫",
+    "Modifier l'appareil",
+    "Supprimer l'appareil⌘⌫",
   ]);
-  await entry(page, "Supprimer l'appareil…").hover();
+  await entry(page, "Supprimer l'appareil").hover();
   await keepScreen(page);
 });
 
@@ -554,7 +554,7 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebarCounting("3") });
 
   await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil…").click();
+  await entry(page, "Supprimer l'appareil").click();
 
   await expect(banner(page)).toContainText("Appareil Cellule de refroidissement supprimé");
   await expect(rowNames(page)).toHaveText([
@@ -589,7 +589,7 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
     refusal: { kind: "appliance_in_use", message: MESSAGE, data: OVEN_IN_USE },
   });
   await applianceMenu(page, OVEN.name).click();
-  await entry(page, "Supprimer l'appareil…").click();
+  await entry(page, "Supprimer l'appareil").click();
 
   const sheet = sheetOf(page);
   await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(
@@ -639,7 +639,7 @@ test("CPT-16.22: ⌘⌫ deletes the appliance whose … has the focus, once whil
   await expect.poll(() => held.received.length).toBe(1);
   await chooseInTheMenu(page, "delete");
   await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil…").click();
+  await entry(page, "Supprimer l'appareil").click();
   held.release();
   await held.handedBack();
 
@@ -655,7 +655,7 @@ test("CPT-16.22: a deletion of an appliance the core does not answer is said und
   failToReachCommand(page, { command: "deleteAppliance", arguments: [CHILLER.id] });
 
   await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil…").click();
+  await entry(page, "Supprimer l'appareil").click();
 
   await expect(mainOf(page).getByRole("alert")).toHaveText(
     "L'appareil Cellule de refroidissement n'a pas été supprimé. Comptoir ne répond pas. Réessaie dans un instant.",

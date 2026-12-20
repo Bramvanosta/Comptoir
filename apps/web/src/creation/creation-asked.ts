@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 
-/** What a screen may be opened on the creation of, from "Aller à…" (CPT-25.25). */
+/** What a screen may be opened on the creation of, from "Aller à" (CPT-25.25). */
 export const Created = { Article: "article", Supplier: "supplier" } as const;
 export type Created = (typeof Created)[keyof typeof Created];
 

@@ -272,9 +272,11 @@ where
         .iter()
         .filter(|used| matches!(used, purchasing::ArticleUse::Recipe { .. }))
         .count();
+    let offers = found.len() - recipes;
     Ok(ArticleUses {
         uses: found.iter().map(article_use).collect(),
         recipes_shown: shown_count(counted(recipes).into(), "recette", "recettes"),
+        offers_shown: shown_count(counted(offers).into(), "offre", "offres"),
     })
 }
 
@@ -495,12 +497,15 @@ where
                 }
             }
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
+            ChangeArticleOutcome::UnitChangesThroughItsDose => {
+                ErrorDto::invalid_input("unit", &refusal.message)
+            }
         }
     })
 }
 
-/// Deletes the article that has the identifier when nothing uses it, its deletion journaled with
-/// the actor of the ports.
+/// Deletes the article that has the identifier, with its offers, when no recipe uses it, its
+/// deletion journaled with the actor of the ports.
 pub async fn delete_article_inner<U, A, R, C, E>(
     ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,

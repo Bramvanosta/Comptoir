@@ -34,6 +34,8 @@ import {
   type DeletionToUndo,
   type DraftCreation,
   type ErrorDto,
+  type FirstOfferGiven,
+  type FirstOfferPriced,
   type FixedChargeAmountAddition,
   type FixedChargeCreation,
   type FixedChargeRenaming,
@@ -95,6 +97,9 @@ import {
   type ShownAppliance,
   type ShownApplianceEnergy,
   type ShownArticleMerge,
+  type ShownArticleDose,
+  type ShownArticleDosed,
+  type ArticleDoseTyped,
   type ShownArticles,
   type ShownChannel,
   type ShownChannels,
@@ -524,6 +529,13 @@ export const desktopApi = {
     article: ArticleOfAnInvoiceLine,
   ): Promise<null> =>
     answered(() => commands.createArticleForInvoiceLine(invoiceId, lineId, article)),
+  /** The first offer of the article a line would create, as its form shows it before it is sent. */
+  readInvoiceLineFirstOffer: (
+    invoiceId: string,
+    lineId: string,
+    offer: FirstOfferGiven,
+  ): Promise<FirstOfferPriced> =>
+    answered(() => commands.readInvoiceLineFirstOffer(invoiceId, lineId, offer)),
   /** A line left: no article, counted in the totals alone. */
   leaveInvoiceLine: (invoiceId: string, lineId: string): Promise<null> =>
     answered(() => commands.leaveInvoiceLine(invoiceId, lineId)),
@@ -617,6 +629,18 @@ export const desktopApi = {
     preferredOfferId: string | null,
   ): Promise<ShownArticleMerge> =>
     answered(() => commands.mergeArticles(keptArticleId, mergedArticleId, preferredOfferId)),
+  /**
+   * What dosing an article in another unit would change (CPT-6), the weights and the values typed
+   * with it, every name, cost and sentence written by the core, nothing written.
+   */
+  previewArticleDose: (articleId: string, dose: ArticleDoseTyped): Promise<ShownArticleDose> =>
+    answered(() => commands.previewArticleDose(articleId, dose)),
+  /**
+   * Doses an article in another unit, its offers, the lines of its recipes and its packaging with
+   * it, which the change journal undoes as one write.
+   */
+  changeArticleDose: (articleId: string, dose: ArticleDoseTyped): Promise<ShownArticleDosed> =>
+    answered(() => commands.changeArticleDose(articleId, dose)),
   /** Creates a supplier. */
   createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
     answered(() => commands.createSupplier(creation)),
@@ -852,7 +876,7 @@ export const desktopApi = {
   /** Closes the window of the notes of the update. */
   closeUpdateNotes: (): Promise<null> => answered(() => commands.closeUpdateNotes()),
   /**
-   * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
+   * The results of "Aller à" for a text, grouped, ordered and written by the core: the recipes,
    * the categories, the articles and the commands whose names hold it.
    */
   searchEverything: (text: string): Promise<SearchResults> =>

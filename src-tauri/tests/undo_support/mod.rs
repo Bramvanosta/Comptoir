@@ -282,6 +282,8 @@ impl UndoOnSqlite {
                 value: "500".to_string(),
                 unit: Unit::Gram,
             },
+            pack_name: None,
+            note: None,
         };
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
             .await

@@ -53,6 +53,7 @@ export const USES_OF_THE_BUTTER: ArticleUses = {
     })),
   ],
   recipesShown: "6 recettes",
+  offersShown: "2 offres",
 };
 export const BUTTER_HELD: ArticleHeld = {
   article: BUTTER,

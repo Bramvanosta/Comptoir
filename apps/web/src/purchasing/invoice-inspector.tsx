@@ -6,6 +6,7 @@ import {
   ButtonSize,
   ButtonVariant,
   Callout,
+  CalloutTone,
   Field,
   FieldGrid,
   FieldGridColumns,
@@ -46,7 +47,8 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ComparisonParameter, Path } from "../routes/paths.ts";
-import { LONGEST_NAME } from "../typed-lengths.ts";
+import { InterpretedMark } from "../photo/draft-step.tsx";
+import { LONGEST_NAME, LONGEST_OFFER_NOTE, LONGEST_PACK_NAME } from "../typed-lengths.ts";
 import { ARTICLE_TYPES, badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
 import { invoiceRefusalOf } from "./invoice-refusals.ts";
 import { InvoiceSentField, useRefusalSaid, useSending } from "./invoice-sent-field.tsx";
@@ -386,23 +388,29 @@ const isType = (value: string): value is ArticleType =>
 const isDosedIn = (value: string): value is (typeof DOSED_IN)[number] =>
   DOSED_IN.some((unit) => unit === value);
 
-/** A segmented control under its label, as Prune A's `field` draws it. */
+/**
+ * A segmented control under its label, as Prune A's `field` draws it, the mark of the reading after
+ * the label while the choice is the reading's, and what is asked of it under it, in the warning's
+ * tone: a choice none made.
+ */
 function LabelledSegmented({
   label,
+  isMarked = false,
   options,
   value,
   onValueChange,
+  asked,
 }: {
   readonly label: string;
+  readonly isMarked?: boolean;
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly value: string;
   readonly onValueChange: (value: string) => void;
+  readonly asked?: string;
 }): ReactElement {
   return (
     <div className="ui-field">
-      <span className="ui-label" aria-hidden="true">
-        {label}
-      </span>
+      <MarkedLabel label={label} isMarked={isMarked} />
       <Segmented
         label={label}
         size={SegmentedSize.Small}
@@ -410,6 +418,11 @@ function LabelledSegmented({
         value={value}
         onValueChange={onValueChange}
       />
+      {asked === undefined ? null : (
+        <p className="invoice-asked" role="status">
+          {asked}
+        </p>
+      )}
     </div>
   );
 }
@@ -422,6 +435,8 @@ type LinkRefusal = {
   readonly search?: string;
   readonly name?: string;
   readonly pack?: string;
+  readonly packName?: string;
+  readonly note?: string;
   readonly form?: string;
 };
 
@@ -431,19 +446,212 @@ function refusalOf(t: TFunction, failure: ErrorDto, where: "search" | "form"): L
   if (field === "name") {
     return { name: said };
   }
-  if (field === "packSize" || field === "packName") {
+  if (field === "packSize") {
     return { pack: said };
+  }
+  if (field === "packName") {
+    return { packName: said };
+  }
+  if (field === "note") {
+    return { note: said };
   }
   return { [where]: said };
 }
 
+/** The fields of "Ou le créer" a reading proposes, each marked until the person changes it. */
+type Proposed = "name" | "type" | "unit" | "packSize" | "packName" | "note";
+
+/** The unit a pack is typed in by default for an article dosed so: grams, pieces or litres. */
+const PACK_UNIT_OF: Readonly<Record<(typeof DOSED_IN)[number], Unit>> = {
+  gram: "gram",
+  piece: "piece",
+  litre: "litre",
+};
+
+/** What "Ou le créer" starts from: the proposal of the line, empty for a charge or a discount. */
+function seeded(line: ShownInvoiceLine) {
+  const proposal = line.proposal;
+  const isNotAnArticle = proposal?.kind === "charge" || proposal?.kind === "discount";
+  const given = isNotAnArticle ? null : proposal;
+  const unit = given?.unit ?? null;
+  return {
+    name: given?.name ?? "",
+    type: given?.type ?? null,
+    unit: unit !== null && isDosedIn(unit) ? unit : null,
+    pack: {
+      size: given?.packSize?.value ?? "",
+      unit: given?.packSize?.unit,
+    } satisfies Pack,
+    packName: given?.packName ?? "",
+    note: given?.note ?? "",
+    interpreted: new Set<Proposed>(
+      given === null
+        ? []
+        : (
+            [
+              ["name", given.interpreted.name],
+              ["type", given.interpreted.type],
+              ["unit", given.interpreted.unit],
+              ["packSize", given.interpreted.packSize],
+              ["packName", given.interpreted.packName],
+              ["note", given.interpreted.note],
+            ] as const
+          )
+            .filter(([, isInterpreted]) => isInterpreted)
+            .map(([field]) => field),
+    ),
+  };
+}
+
+/** A label of "Ou le créer", the mark of the reading after it while the value is the reading's. */
+function MarkedLabel({
+  label,
+  isMarked,
+}: {
+  readonly label: string;
+  readonly isMarked: boolean;
+}): ReactElement {
+  return (
+    <span className="ui-label invoice-marked-label">
+      <span aria-hidden="true">{label}</span>
+      {isMarked ? <InterpretedMark /> : null}
+    </span>
+  );
+}
+
+/** A text field of "Ou le créer" under its label, marked while the value is the reading's. */
+function MarkedField({
+  label,
+  isMarked,
+  ...field
+}: {
+  readonly label: string;
+  readonly isMarked: boolean;
+  readonly value: string;
+  readonly onValueChange: (value: string) => void;
+  readonly maxLength: number;
+  readonly placeholder?: string;
+  readonly error?: string;
+}): ReactElement {
+  return (
+    <div className="invoice-marked">
+      <MarkedLabel label={label} isMarked={isMarked} />
+      <Field label={label} isLabelHidden {...field} />
+    </div>
+  );
+}
+
 /**
- * A line to link (`M5-ligne-inconnue`): "Relier à un article" searches the articles of the station
- * and links the line to the one chosen; "Ou le créer" marks the line to create its article, a
- * name, a type and what it is dosed in, with its first offer at the invoice's supplier in the
- * line's pack, whose size the person gives in "Format" since the invoice prints none the core
- * reads; "Laisser la ligne" leaves a line that is no article. The size typed also goes with a link
- * to an article without an offer of that supplier. A refusal is said on its field.
+ * The article on top of "Relier à un article", proposed by the reading of the line: one of the
+ * station of its name, without an offer of the supplier ("Déjà dans tes articles"), or the one
+ * another line creates ("Créé par la ligne 2"); "Relier" links the line to it, and the offer it
+ * gains is said under it with its format.
+ */
+function ProposedOnTop({
+  line,
+  isSending,
+  onLink,
+}: {
+  readonly line: ShownInvoiceLine;
+  readonly isSending: boolean;
+  readonly onLink: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const existing = line.proposal?.existingArticle ?? null;
+  const created = line.proposal?.createdByLine ?? null;
+  if (existing === null && created === null) {
+    return null;
+  }
+  const name = existing?.name ?? created?.name ?? "";
+  const badge =
+    existing === null
+      ? { colour: BadgeColour.Slate, icon: PackageIcon }
+      : {
+          colour: hueOfIcon(existing.icon, BadgeColour.Slate),
+          icon: iconOfKey(existing.icon, PackageIcon),
+        };
+  return (
+    <div className="invoice-proposed">
+      <List label={t("purchasing.invoice.linkTo")}>
+        <ListRow
+          badge={{ ...badge, size: BadgeSize.Line }}
+          title={name}
+          subtitle={
+            existing === null
+              ? t("purchasing.invoice.createdByLine", { number: created?.lineNumber ?? 0 })
+              : t("purchasing.invoice.alreadyAnArticle")
+          }
+        >
+          <Button
+            size={ButtonSize.Small}
+            variant={ButtonVariant.Primary}
+            disabled={isSending}
+            aria-label={t("purchasing.invoice.linkNamed", { article: name })}
+            onClick={onLink}
+          >
+            {t("purchasing.invoice.link")}
+          </Button>
+        </ListRow>
+      </List>
+      <p className="invoice-hint">{existing?.said ?? created?.said}</p>
+    </div>
+  );
+}
+
+/**
+ * A line its reading takes for a charge (`M5-ligne-inconnue`, CPT-2): said in the part of the
+ * line, "Laisser la ligne" beside it.
+ */
+function ChargeSaid({ invoiceId, line, onChanged }: LineActions): ReactElement {
+  const { t } = useTranslation();
+  const said = useRefusalSaid();
+  const sending = useSending();
+  const [isSending, setIsSending] = useState(false);
+  const [refused, setRefused] = useState<string | undefined>(undefined);
+  const leave = async () => {
+    if (isSending) {
+      return;
+    }
+    setIsSending(true);
+    const answer = await sending(() =>
+      sent(() => answerOrError(desktopApi.leaveInvoiceLine(invoiceId, line.id))),
+    );
+    setIsSending(false);
+    if ("data" in answer) {
+      onChanged();
+      return;
+    }
+    setRefused(said(answer));
+  };
+  return (
+    <div className="invoice-said">
+      <Callout tone={CalloutTone.Info} isCompact>
+        <div className="invoice-charge">
+          <span>{t("purchasing.invoice.looksLikeCharges")}</span>
+          <Button size={ButtonSize.Small} disabled={isSending} onClick={() => void leave()}>
+            {t("purchasing.invoice.leave")}
+          </Button>
+        </div>
+      </Callout>
+      {refused === undefined ? null : (
+        <p className="invoice-hint" role="alert">
+          {refused}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A line to link (`M5-ligne-inconnue`): "Relier à un article" proposes on top the article the
+ * reading names, of the station or created by another line, then searches the articles of the
+ * station and links the line to the one chosen; "Ou le créer" marks the line to create its
+ * article, seeded from what the reading of the line proposed (CPT-2 of the acceptance of
+ * 0.3.0-rc.1): a name, a type and what it is dosed in, its first offer at the invoice's supplier
+ * in a format and a container, its note; each value the reading interpreted is marked until it is
+ * changed. A type and a unit not proposed are chosen before "Créer et relier", which asks them.
+ * "Première offre" says the pack and the price the core gives it. "Laisser la ligne" leaves a line
+ * that is no article. A refusal is said on its field.
  */
 function LineToLink({
   invoiceId,
@@ -454,11 +662,16 @@ function LineToLink({
   const { t } = useTranslation();
   const said = useRefusalSaid();
   const sending = useSending();
+  const [start] = useState(() => seeded(line));
   const [search, setSearch] = useState("");
-  const [name, setName] = useState("");
-  const [type, setType] = useState<ArticleType>("ingredient");
-  const [unit, setUnit] = useState<Unit>("gram");
-  const [pack, setPack] = useState<Pack>({ size: "", unit: undefined });
+  const [name, setName] = useState(start.name);
+  const [type, setType] = useState<ArticleType | null>(start.type);
+  const [unit, setUnit] = useState<(typeof DOSED_IN)[number] | null>(start.unit);
+  const [pack, setPack] = useState<Pack>(start.pack);
+  const [packName, setPackName] = useState(start.packName);
+  const [note, setNote] = useState(start.note);
+  const [marked, setMarked] = useState<ReadonlySet<Proposed>>(start.interpreted);
+  const [isAsked, setIsAsked] = useState(false);
   const [refusal, setRefusal] = useState<LinkRefusal>({});
   const [isSending, setIsSending] = useState(false);
   const searched = search.trim();
@@ -467,7 +680,24 @@ function LineToLink({
     { resting: searched, skip: searched === "" },
   );
   const articles = found.answeredFor === searched ? found.listed?.articles : undefined;
-  const packSize: TypedQuantity = { value: pack.size, unit: pack.unit ?? unit };
+  const packUnit: Unit = pack.unit ?? (unit === null ? "gram" : PACK_UNIT_OF[unit]);
+  const packSize: TypedQuantity = { value: pack.size, unit: packUnit };
+  const isCharge = line.proposal?.kind === "charge";
+  const firstOffer = useAskedListing(
+    () =>
+      desktopApi.readInvoiceLineFirstOffer(invoiceId, line.id, {
+        unit: unit ?? "gram",
+        packSize,
+        packName: packName.trim() === "" ? null : packName,
+      }),
+    { resting: [unit, pack.size, packUnit, packName].join(" "), skip: pack.size.trim() === "" },
+  );
+  const offerShown = pack.size.trim() === "" ? undefined : firstOffer.listed;
+  const changed = (field: Proposed) =>
+    setMarked((before) => new Set([...before].filter((each) => each !== field)));
+  const isMarked = (field: Proposed) => marked.has(field);
+  const typeAsked = type === null && (isAsked || start.interpreted.size > 0);
+  const unitAsked = unit === null && isAsked;
 
   async function send(call: () => Promise<null>, where: "search" | "form"): Promise<void> {
     if (isSending) {
@@ -486,21 +716,45 @@ function LineToLink({
     );
   }
 
-  const link = (articleId: string) =>
+  const link = (articleId: string, size: TypedQuantity | null) =>
     send(
       () =>
         desktopApi.linkInvoiceLine(invoiceId, line.id, {
           kind: "article",
           articleId,
-          packSize: pack.size.trim() === "" ? null : packSize,
+          packSize: size ?? (pack.size.trim() === "" ? null : packSize),
         }),
       "search",
     );
+
+  const linkProposed = () => {
+    const existing = line.proposal?.existingArticle ?? null;
+    if (existing !== null) {
+      void link(existing.articleId, existing.packSize);
+      return;
+    }
+    const created = line.proposal?.createdByLine ?? null;
+    if (created !== null) {
+      void send(
+        () =>
+          desktopApi.createArticleForInvoiceLine(invoiceId, line.id, {
+            name: created.name,
+            type: created.type,
+            unit: created.unit,
+            packSize: created.packSize,
+            packName: created.packName ?? "",
+            note: created.note ?? "",
+          }),
+        "search",
+      );
+    }
+  };
 
   return (
     <>
       <Part title={t("purchasing.invoice.linkTo")}>
         <div className="invoice-link">
+          <ProposedOnTop line={line} isSending={isSending} onLink={linkProposed} />
           <SearchField
             label={t("purchasing.invoice.searchArticle")}
             value={search}
@@ -516,7 +770,7 @@ function LineToLink({
                   badge={{ ...badgeOfArticle(article), size: BadgeSize.Line }}
                   title={article.name}
                   subtitle={t(TYPE_SHOWN[article.type].label)}
-                  onSelect={() => void link(article.id)}
+                  onSelect={() => void link(article.id, null)}
                 />
               ))}
             </List>
@@ -534,6 +788,10 @@ function LineToLink({
           className="invoice-creation"
           onSubmit={(event) => {
             event.preventDefault();
+            if (type === null || unit === null) {
+              setIsAsked(true);
+              return;
+            }
             void send(
               () =>
                 desktopApi.createArticleForInvoiceLine(invoiceId, line.id, {
@@ -541,63 +799,134 @@ function LineToLink({
                   type,
                   unit,
                   packSize,
+                  packName,
+                  note,
                 }),
               "form",
             );
           }}
         >
-          <Field
+          {start.interpreted.size === 0 ? null : (
+            <p className="invoice-interpreted">
+              <InterpretedMark />
+              <span>{t("purchasing.invoice.interpretedFromTheLine")}</span>
+            </p>
+          )}
+          <MarkedField
             label={t("purchasing.creation.name")}
+            isMarked={isMarked("name")}
             value={name}
             maxLength={LONGEST_NAME}
-            onValueChange={setName}
+            placeholder={t("purchasing.article.name")}
+            onValueChange={(typed) => {
+              setName(typed);
+              changed("name");
+            }}
             {...(refusal.name === undefined ? {} : { error: refusal.name })}
           />
           <LabelledSegmented
             label={t("purchasing.creation.type")}
+            isMarked={isMarked("type")}
             options={ARTICLE_TYPES.map((each) => ({
               value: each,
               label: t(TYPE_SHOWN[each].label),
             }))}
-            value={type}
-            onValueChange={(chosen) => isType(chosen) && setType(chosen)}
+            value={type ?? ""}
+            onValueChange={(chosen) => {
+              if (isType(chosen)) {
+                setType(chosen);
+                changed("type");
+              }
+            }}
+            {...(typeAsked ? { asked: t("purchasing.invoice.chooseType") } : {})}
           />
           <LabelledSegmented
             label={t("purchasing.creation.unit")}
+            isMarked={isMarked("unit")}
             options={DOSED_IN.map((each) => ({
               value: each,
               label: t(`purchasing.creation.dosedIn.${each}`),
             }))}
-            value={unit}
-            onValueChange={(chosen) => isDosedIn(chosen) && setUnit(chosen)}
+            value={unit ?? ""}
+            onValueChange={(chosen) => {
+              if (isDosedIn(chosen)) {
+                setUnit(chosen);
+                changed("unit");
+              }
+            }}
+            {...(unitAsked ? { asked: t("purchasing.invoice.chooseUnit") } : {})}
           />
+          <div className="invoice-pack">
+            <PackFormat
+              size={pack.size}
+              unit={packUnit}
+              labelAfter={isMarked("packSize") ? <InterpretedMark /> : null}
+              onSizeChange={(size) => {
+                setPack({ ...pack, size });
+                changed("packSize");
+              }}
+              onUnitChange={(chosen) => {
+                setPack({ ...pack, unit: chosen });
+                changed("packSize");
+              }}
+              {...(refusal.pack === undefined ? {} : { error: refusal.pack })}
+            />
+            <MarkedField
+              label={t("purchasing.article.packName")}
+              isMarked={isMarked("packName")}
+              value={packName}
+              maxLength={LONGEST_PACK_NAME}
+              placeholder={t("purchasing.invoice.packNamePlaceholder")}
+              onValueChange={(typed) => {
+                setPackName(typed);
+                changed("packName");
+              }}
+              {...(refusal.packName === undefined ? {} : { error: refusal.packName })}
+            />
+          </div>
+          {start.note === "" && note === "" ? null : (
+            <MarkedField
+              label={t("purchasing.invoice.offerNote")}
+              isMarked={isMarked("note")}
+              value={note}
+              maxLength={LONGEST_OFFER_NOTE}
+              onValueChange={(typed) => {
+                setNote(typed);
+                changed("note");
+              }}
+              {...(refusal.note === undefined ? {} : { error: refusal.note })}
+            />
+          )}
           <Lines>
             <Line
               label={t("purchasing.invoice.firstOffer")}
-              {...(supplierShown === null ? {} : { detail: supplierShown })}
+              {...(supplierShown === null
+                ? {}
+                : {
+                    detail:
+                      offerShown?.packShown == null
+                        ? supplierShown
+                        : `${supplierShown}, ${offerShown.packShown}`,
+                  })}
+              {...(offerShown?.priceShown == null ? {} : { value: offerShown.priceShown })}
             />
           </Lines>
-          <PackFormat
-            size={pack.size}
-            unit={pack.unit ?? unit}
-            onSizeChange={(size) => setPack({ ...pack, size })}
-            onUnitChange={(chosen) => setPack({ ...pack, unit: chosen })}
-            {...(refusal.pack === undefined ? {} : { error: refusal.pack })}
-          />
           {refusal.form === undefined ? null : (
             <p className="invoice-hint" role="alert">
               {refusal.form}
             </p>
           )}
           <div className="article-inspector-actions">
-            <Button
-              disabled={isSending}
-              onClick={() =>
-                void send(() => desktopApi.leaveInvoiceLine(invoiceId, line.id), "form")
-              }
-            >
-              {t("purchasing.invoice.leave")}
-            </Button>
+            {isCharge ? null : (
+              <Button
+                disabled={isSending}
+                onClick={() =>
+                  void send(() => desktopApi.leaveInvoiceLine(invoiceId, line.id), "form")
+                }
+              >
+                {t("purchasing.invoice.leave")}
+              </Button>
+            )}
             <Button variant={ButtonVariant.Primary} type="submit" disabled={isSending}>
               {t("purchasing.invoice.createAndLink")}
             </Button>
@@ -650,6 +979,9 @@ function LineInspector({
           canChange={canChange}
           onChanged={onChanged}
         />
+        {isToLink && canChange && line.proposal?.kind === "charge" ? (
+          <ChargeSaid invoiceId={invoice.id} line={line} onChanged={onChanged} />
+        ) : null}
       </Part>
       {isToLink && canChange ? (
         <LineToLink

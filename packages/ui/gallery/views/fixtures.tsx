@@ -57,7 +57,7 @@ function ButtonBusyOncePressed(): ReactElement {
       <Button
         variant={ButtonVariant.Primary}
         onClick={() => setTimes(times + 1)}
-        busy={times > 0 ? "Enregistrement en cours…" : undefined}
+        busy={times > 0 ? "Enregistrement en cours" : undefined}
       >
         Enregistrer
       </Button>
@@ -234,7 +234,7 @@ function MenuThatOpensASheet(): ReactElement {
         trigger={{ label: "Nouvelle recette" }}
         items={[
           { value: "vide", label: "Recette vide", shortcut: "⌘N" },
-          { value: "photo", label: "Depuis une photo…", shortcut: "⇧⌘N", isSeparated: true },
+          { value: "photo", label: "Depuis une photo", shortcut: "⇧⌘N", isSeparated: true },
         ]}
         onChoose={(way) => setIsOpen(way === "vide")}
         triggerRef={opener}

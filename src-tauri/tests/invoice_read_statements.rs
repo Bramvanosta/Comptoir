@@ -159,5 +159,5 @@ async fn an_invoice_read_asks_as_many_statements_beside_100_other_invoices_as_be
         beside_ten.lines
     );
     assert_eq!(for_a_hundred, for_ten, "as many statements");
-    assert_eq!(for_ten, 16, "the statements of the read");
+    assert_eq!(for_ten, 17, "the statements of the read");
 }

@@ -256,8 +256,8 @@ test("CPT-25.28 AC2: Données matches its mockup, and each button starts what it
   const exported = answerCommand(page, { command: "startExport", arguments: [], answer: null });
   const imported = answerCommand(page, { command: "startImport", arguments: [], answer: null });
   await page.getByRole("button", { name: "Afficher dans le Finder" }).click();
-  await page.getByRole("button", { name: "Exporter…" }).click();
-  await page.getByRole("button", { name: "Importer…" }).click();
+  await page.getByRole("button", { name: "Exporter" }).click();
+  await page.getByRole("button", { name: "Importer" }).click();
 
   await expect.poll(() => [shown.length, exported.length, imported.length]).toEqual([1, 1, 1]);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -290,7 +290,7 @@ test("CPT-25.28 AC2: a folder macOS does not show, or an export that does not st
 
   await page.getByRole("button", { name: "Afficher dans le Finder" }).click();
   await expect(page.getByRole("alert")).toHaveText("macOS n'a pas pu le faire. Réessaie.");
-  await page.getByRole("button", { name: "Exporter…" }).click();
+  await page.getByRole("button", { name: "Exporter" }).click();
   await expect(page.getByRole("alert")).toHaveText("Comptoir n'a pas pu répondre à cette demande.");
   await checkScreen(page);
 });

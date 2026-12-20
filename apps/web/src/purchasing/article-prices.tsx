@@ -1,13 +1,21 @@
 import { Callout, ClockIcon, Figure, Popover, Segmented, SegmentedSize } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { type Offer, PageStatus } from "./article-page.ts";
 import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type OfferPrices, type PurchasePrice, useOfferPrices } from "./offer-prices.ts";
-import { PriceAdditionForm } from "./price-addition-form.tsx";
+import { type PriceAddition, unchangedOf } from "./offer-price-change.tsx";
 import { PriceSource } from "./price-source.tsx";
 import { usePriceChanges } from "./price-changes.ts";
 import {
@@ -422,13 +430,19 @@ export type ArticlePricesProps = {
   readonly onPricesChanged: () => Promise<unknown>;
   /** Says what changed in the status region of the page, which announces it. */
   readonly onSaid: (said: string) => void;
+  /**
+   * Where the panel says how a price is added to the offer once its prices are read, which the
+   * form of a new price in the card of the offer sends through.
+   */
+  readonly addition: RefObject<PriceAddition | undefined>;
 };
 
 /**
  * The prices of the preferred offer in the inspector of its article (CPT-06.8, CPT-25.20, recette
  * rc.5 entry 32): its unit price and the pack it comes from, how it moved since the price before,
  * from three prices the chart of their history in the unit of the figure, from four the last of
- * them, each price opening to be corrected or removed, and the form that saves a dated price;
+ * them, each price opening to be corrected or removed; the form that saves a dated price is in
+ * the card of the offer, which adds it through the panel (CPT-8 of the acceptance of 0.3.0-rc.1);
  * then, for a current price an invoice recorded wrote, where it came from (CPT-29.8); read from
  * their route, one call, again after a change and once the database changed.
  */
@@ -437,6 +451,7 @@ export function ArticlePrices({
   ofAVariant,
   onPricesChanged,
   onSaid,
+  addition,
 }: ArticlePricesProps): ReactElement {
   const { t } = useTranslation();
   const headingId = useId();
@@ -446,13 +461,25 @@ export function ArticlePrices({
   const { read, retry } = prices;
   const oldAfter = useOldPriceDays();
   const current = read.status === PageStatus.Shown ? currentOf(read) : undefined;
-  // The price of the day, when the current one grew old: its amount again, from today.
-  const unchanged =
-    read.status === PageStatus.Shown &&
-    current !== undefined &&
-    isOld(read.drawnToday - current.drawnDay, oldAfter)
-      ? current.value
-      : undefined;
+  // How the card of the offer adds a price, once the prices are read: today, and the price of the
+  // day when the current one grew old, its amount again from today.
+  useLayoutEffect(() => {
+    addition.current =
+      read.status === PageStatus.Shown
+        ? {
+            offerId: offer.id,
+            today: read.todayShown,
+            unchanged: unchangedOf(read, oldAfter),
+            add,
+          }
+        : undefined;
+  });
+  useLayoutEffect(
+    () => () => {
+      addition.current = undefined;
+    },
+    [addition],
+  );
   return (
     <>
       <section className="article-inspector-section" aria-labelledby={headingId}>
@@ -463,21 +490,13 @@ export function ArticlePrices({
           <ListingFailure message={t("purchasing.article.prices.loadFailed")} onRetry={retry} />
         ) : null}
         {read.status === PageStatus.Shown ? (
-          <>
-            <PricesShown
-              offer={offer}
-              ofAVariant={ofAVariant}
-              read={read}
-              changes={changes}
-              oldAfter={oldAfter}
-            />
-            <PriceAdditionForm
-              offerId={offer.id}
-              today={read.todayShown}
-              send={add}
-              {...(unchanged === undefined ? {} : { unchanged })}
-            />
-          </>
+          <PricesShown
+            offer={offer}
+            ofAVariant={ofAVariant}
+            read={read}
+            changes={changes}
+            oldAfter={oldAfter}
+          />
         ) : null}
         {notice === undefined ? null : (
           <p className="article-page-refusal" role="alert">

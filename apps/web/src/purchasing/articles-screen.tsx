@@ -113,7 +113,7 @@ const MARKS_OF_THE_TYPES = [
 
 /**
  * The list with no article at all: the badges of the three types, what an article is, "Nouvel
- * article" and "Importer des données…", which starts the import of the menu Fichier, its dialogs
+ * article" and "Importer des données", which starts the import of the menu Fichier, its dialogs
  * the shell's. An import that does not start is said under the buttons.
  */
 function ArticlesEmpty({ onCreate }: { readonly onCreate: () => void }): ReactElement {

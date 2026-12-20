@@ -489,7 +489,7 @@ test("CPT-16.13: while the core has not answered an undo, Annuler ce changement 
   await sheet(page).getByRole("button", { name: "Annuler le changement" }).click();
   await expect.poll(() => held.received.length).toBe(1);
 
-  const waiting = inspector(page).getByRole("button", { name: "Annulation en cours…" });
+  const waiting = inspector(page).getByRole("button", { name: "Annulation en cours" });
   await expect(waiting).toHaveAttribute("aria-disabled", "true");
   // Busy, it says it is disabled, which Playwright would wait on: the press is a person's.
   await waiting.click({ force: true });
@@ -516,7 +516,7 @@ test("CPT-16.13: while the core has not answered Rétablir le changement, it wai
   await inspector(page).getByRole("button", { name: "Rétablir le changement" }).click();
   await expect.poll(() => held.received.length).toBe(1);
 
-  const waiting = inspector(page).getByRole("button", { name: "Rétablissement en cours…" });
+  const waiting = inspector(page).getByRole("button", { name: "Rétablissement en cours" });
   await expect(waiting).toHaveAttribute("aria-disabled", "true");
   // Busy, it says it is disabled, which Playwright would wait on: the press is a person's.
   await waiting.click({ force: true });

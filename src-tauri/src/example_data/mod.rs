@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use comptoir_example_data::{
     ExampleArticle, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
     ExampleFixedCharge, ExampleInvoice, ExampleInvoiceLineLink, ExampleOffer, ExampleProduct,
-    ExampleRecipe, ExampleSale, invoice_files,
+    ExampleProposal, ExampleRecipe, ExampleSale, invoice_files,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
 use comptoir_kernel::{
@@ -53,11 +53,11 @@ use comptoir_purchasing::{
     AddInvoicePorts, AddInvoiceRequest, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
     AddPurchasePriceRequest, ArticleType, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
     CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest,
-    InvoiceAsRead, InvoiceLineAsRead, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
-    LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLinePorts, LinkInvoiceLineRequest,
-    OfferDetails, RecordInvoicePorts, RecordInvoiceRequest, add_invoice_to_read, add_offer,
-    add_purchase_price, choose_preferred_offer, create_article, create_supplier,
-    keep_invoice_reading, leave_invoice_line, link_invoice_line, record_invoice,
+    InvoiceAsRead, InvoiceLineAsRead, InvoiceLineProposalAsRead, KeepInvoiceReadingPorts,
+    KeepInvoiceReadingRequest, LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLinePorts,
+    LinkInvoiceLineRequest, OfferDetails, RecordInvoicePorts, RecordInvoiceRequest,
+    add_invoice_to_read, add_offer, add_purchase_price, choose_preferred_offer, create_article,
+    create_supplier, keep_invoice_reading, leave_invoice_line, link_invoice_line, record_invoice,
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
@@ -990,8 +990,25 @@ pub fn the_invoice_to_read_as_read(set: &ExampleData) -> InvoiceAsRead {
                 amount: Some(line.amount.to_string()),
                 vat_rate: Some(line.vat_rate.to_string()),
                 article_proposed: line.article_proposed.map(str::to_string),
+                proposal: Some(proposal_as_read(&line.proposal)),
             })
             .collect(),
+    }
+}
+
+/// What the reading of a line of the set proposes to create of it, each part none when empty.
+pub fn proposal_as_read(proposal: &ExampleProposal) -> InvoiceLineProposalAsRead {
+    let given = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    InvoiceLineProposalAsRead {
+        kind: given(proposal.kind),
+        name: given(proposal.name),
+        article_type: given(proposal.article_type),
+        dosed_in: given(proposal.dosed_in),
+        pack_count: given(proposal.pack_count),
+        pack_size: given(proposal.pack_size),
+        pack_unit: given(proposal.pack_unit),
+        pack_name: given(proposal.pack_name),
+        reference: given(proposal.reference),
     }
 }
 
@@ -1037,6 +1054,7 @@ fn as_printed(set: &ExampleData, invoice: &ExampleInvoice) -> Result<InvoiceAsRe
                 amount: Some(shown_amount_value(&line.amount)),
                 vat_rate: Some(shown_quantity_value(&line.vat_rate)),
                 article_proposed: None,
+                proposal: None,
             })
             .collect(),
     })

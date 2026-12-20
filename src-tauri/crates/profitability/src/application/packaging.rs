@@ -19,11 +19,11 @@ use super::sales::{
     JOURNALED_PACKAGING, PACKAGING_FIELDS, PackagingField, SalePorts, Written, not_sold,
 };
 use crate::domain::ArticleId;
-use crate::domain::channel::{ChannelId, unknown_channel_message};
+use crate::domain::channel::{Channel, ChannelId, unknown_channel_message};
 use crate::domain::channel_costs::{ChannelCosts, channel_costs_of};
 use crate::domain::sale::{
-    ALREADY_PACKING_MESSAGE, ArticleToSell, Packaging, Product, ProductToSell, Sale, SaleId,
-    SaleOutcome, unknown_product_message,
+    ALREADY_PACKING_MESSAGE, ArticleToSell, Packaging, PackagingId, Product, ProductToSell, Sale,
+    SaleId, SaleOutcome, unknown_product_message,
 };
 
 /// What adding a packaging goes through: the write unit, the articles read through its stores,
@@ -498,4 +498,67 @@ fn articles_of(products: Vec<ProductToSell>) -> Vec<ArticleToSell> {
             ProductToSell::Recipe(_) => None,
         })
         .collect()
+}
+
+/// The packaging of products on channels that the article is, each with its channel and its sale, read for a
+/// change through the stores of the unit that changes the dose of the article (CPT-6), so that a
+/// packaging added meanwhile is either met here or meets the article as that unit leaves it: in
+/// the order of the channels then of the products the stores give.
+pub async fn packaging_of_article_for_change<S: SaleRepository>(
+    stores: &mut S,
+    article_id: ArticleId,
+) -> Result<Vec<(Channel, Sale, Packaging)>, S::Error> {
+    let mut packed = Vec::new();
+    for channel in stores.channels_packed_with_for_change(article_id).await? {
+        let channel_id = channel.id();
+        for product in stores.products_sold_on_for_change(channel_id).await? {
+            let Some(sale) = stores.find_sale_for_change(channel_id, product).await? else {
+                continue;
+            };
+            if let Some(packaging) = sale.packaging_of(article_id).cloned() {
+                packed.push((channel.clone(), sale, packaging));
+            }
+        }
+    }
+    Ok(packed)
+}
+
+/// Gives each packaging its quantity per piece through the stores of the unit that changes the
+/// dose of its article (CPT-6), and records the change of each as `change_packaging_quantity`
+/// journals it, in the order given. What Profitability offers Purchasing, through the app crate;
+/// a packaging gone, or given the quantity it has, is passed by, and a quantity of zero or below
+/// changes nothing.
+pub async fn requantify_packaging<S: SaleRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    quantities: &[(PackagingId, Ratio)],
+) -> Result<(), S::Error> {
+    for (id, quantity) in quantities {
+        let Some(sale_id) = stores.sale_of_packaging_for_change(*id).await? else {
+            continue;
+        };
+        let Some(sale) = stores.find_sale_by_id_for_change(sale_id).await? else {
+            continue;
+        };
+        let Some(article_id) = sale
+            .packaging()
+            .iter()
+            .find(|packaging| packaging.id == *id)
+            .map(|packaging| packaging.article_id)
+        else {
+            continue;
+        };
+        let (channel_id, product) = (sale.channel_id(), sale.product());
+        // A refusal keeps nothing of the unit: the quantity given is above zero.
+        let _ = quantity_with_its_entry(
+            stores,
+            entries,
+            channel_id,
+            product,
+            article_id,
+            quantity.clone(),
+        )
+        .await?;
+    }
+    Ok(())
 }

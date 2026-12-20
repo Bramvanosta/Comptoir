@@ -49,6 +49,7 @@ const BUTTER: ShownInvoiceLine = {
   quantity: "10",
   unitPrice: "9,60",
   vatRate: "5,5",
+  proposal: null,
 };
 
 const MILK: ShownInvoiceLine = {
@@ -66,6 +67,7 @@ const MILK: ShownInvoiceLine = {
   quantity: "12",
   unitPrice: "1,00",
   vatRate: "5,5",
+  proposal: null,
 };
 
 const MASCARPONE: ShownInvoiceLine = {
@@ -83,6 +85,25 @@ const MASCARPONE: ShownInvoiceLine = {
   quantity: "4",
   unitPrice: "3,40",
   vatRate: "5,5",
+  proposal: {
+    kind: "article",
+    name: "Mascarpone",
+    type: "ingredient",
+    unit: "gram",
+    packSize: { value: "500", unit: "gram" },
+    packName: "pot",
+    note: null,
+    interpreted: {
+      name: true,
+      type: true,
+      unit: true,
+      packSize: true,
+      packName: true,
+      note: false,
+    },
+    existingArticle: null,
+    createdByLine: null,
+  },
 };
 
 const DELIVERY: ShownInvoiceLine = {
@@ -100,6 +121,7 @@ const DELIVERY: ShownInvoiceLine = {
   quantity: "1",
   unitPrice: "4,50",
   vatRate: "5,5",
+  proposal: null,
 };
 
 /** EX-2041 read, to review: its mascarpone to link, so that it does not record yet. */
@@ -198,6 +220,38 @@ export const EX_2041_RECORDED: ShownInvoiceRead = {
   subtitle: "Laiterie exemple, 28 nov. 2026, enregistrée aujourd'hui à 14:12",
   fields: { ...EX_2041_MASCARPONE_CREATED.fields, canChange: false },
   canRecord: false,
+};
+
+/**
+ * The PDF of EX-2041 opened while its reading is under way (Recette 0.3.0-rc.1, CPT-12): titled by
+ * its file, "Lecture en cours" under it, nothing read yet.
+ */
+export const EX_2041_UNDER_READING: ShownInvoiceRead = {
+  id: EX_2041,
+  state: "to_read",
+  title: "EX-2041.pdf",
+  subtitle: "Lecture en cours",
+  fields: {
+    supplierId: null,
+    supplierShown: null,
+    supplierWritten: null,
+    number: "",
+    dateShown: "",
+    amountHeading: "Montant HT",
+    amountShown: "",
+    canChange: false,
+  },
+  linesMeta: "0",
+  lines: [],
+  total: {
+    heading: "Total des lignes",
+    shown: "0,00 €",
+    checked: { shown: "montant de la facture à saisir", tone: "muted" },
+  },
+  recordShown: "Enregistrer la facture",
+  canRecord: false,
+  recordHelp: null,
+  file: { ...EX_2041_READ.file, readShown: null, costShown: null },
 };
 
 /** The identifier the core gives the article "Mascarpone 40 %" its recording creates. */

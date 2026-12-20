@@ -1,4 +1,4 @@
-//! The wire types of the search of "Aller à…": the results grouped, each written.
+//! The wire types of the search of "Aller à": the results grouped, each written.
 
 use serde::Serialize;
 use specta::Type;
@@ -15,7 +15,7 @@ pub enum ResultGroup {
     Actions,
 }
 
-/// An action "Aller à…" runs, which the interface does as its button or its menu item does.
+/// An action "Aller à" runs, which the interface does as its button or its menu item does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum PaletteAction {

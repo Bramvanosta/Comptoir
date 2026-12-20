@@ -1,6 +1,6 @@
 # 29 Invoice reading
 
-A supplier invoice, a PDF or a photo, read by the AI into its lines. The core matches each line to an article and an offer, and nothing is written before the person confirms. The prices are recorded as dated prices of their offers at the invoice's date, and the preferred offer never moves. The invoices recorded give the real spending per supplier ([`../../decisions.md`](../../decisions.md), Q-109, Q-316, Q-602; [`../../product/catalog.md`](../../product/catalog.md), "Suppliers and purchases").
+A supplier invoice, a PDF or a photo, read by the AI into its lines; since the acceptance of 0.3.0-rc.1, any document of a supplier that gives prices of articles is read so, whatever its kind ([`../../decisions.md`](../../decisions.md), "Any document that gives prices"). The core matches each line to an article and an offer, and nothing is written before the person confirms. The prices are recorded as dated prices of their offers at the invoice's date, and the preferred offer never moves. The invoices recorded give the real spending per supplier ([`../../decisions.md`](../../decisions.md), Q-109, Q-316, Q-602; [`../../product/catalog.md`](../../product/catalog.md), "Suppliers and purchases").
 
 Milestone: M5, invoice reading.
 
@@ -32,4 +32,4 @@ Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports 
 - **A photo from the iPhone.** By AirDrop then a drop on the window, as in IA1; the menu holds "Choisir un fichier…" alone.
 - **The files.** Kept with the data and carried by the export of the data, as the proof of each price; amended on 2026-12-18: a BLOB in a table of its own in the database ("The choices of the tickets of M5", 1).
 
-Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export; credit notes ("The choices of the tickets of M5", 8); an invoice read or recorded by the assistant, whose tools read the invoices and the spending alone; the pages of a long PDF read as several messages.
+Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes as documents of their own (one that gives its prices is read as an invoice), the payment of the invoices, and the accounting export; credit notes ("The choices of the tickets of M5", 8); an invoice read or recorded by the assistant, whose tools read the invoices and the spending alone; the pages of a long PDF read as several messages.

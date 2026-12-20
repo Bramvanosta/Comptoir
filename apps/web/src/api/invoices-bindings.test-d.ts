@@ -4,6 +4,8 @@ import type {
   ArticleType,
   commands,
   ErrorDto,
+  FirstOfferGiven,
+  FirstOfferPriced,
   InvoiceChangeGiven,
   InvoiceFileGiven,
   InvoiceFilter,
@@ -24,6 +26,7 @@ import type {
   ShownInvoiceLine,
   ShownInvoiceLineChange,
   ShownInvoiceLinePrice,
+  ShownInvoiceLineProposal,
   ShownInvoiceLineState,
   ShownInvoiceRead,
   ShownInvoiceRecording,
@@ -212,6 +215,8 @@ describe("the commands of an invoice reviewed", () => {
       type: ArticleType;
       unit: Unit;
       packSize: TypedQuantity;
+      packName?: string;
+      note?: string;
     }>();
     expectTypeOf<Parameters<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<
       [invoiceId: string, lineId: string, options?: Parameters<typeof commands.leaveInvoiceLine>[2]]
@@ -311,5 +316,35 @@ describe("the commands of an invoice reviewed", () => {
       recordedWhen: string | null;
     }>();
     expectTypeOf<Priced["sinceShown"]>().toEqualTypeOf<string>();
+  });
+
+  it("CPT-2: a line to link carries what its reading proposes, and its first offer is priced before it is sent", () => {
+    expectTypeOf<ShownInvoiceLine["proposal"]>().toEqualTypeOf<ShownInvoiceLineProposal | null>();
+    expectTypeOf<ShownInvoiceLineProposal["kind"]>().toEqualTypeOf<
+      "article" | "charge" | "discount" | null
+    >();
+    expectTypeOf<ShownInvoiceLineProposal["interpreted"]>().toEqualTypeOf<{
+      name: boolean;
+      type: boolean;
+      unit: boolean;
+      packSize: boolean;
+      packName: boolean;
+      note: boolean;
+    }>();
+    expectTypeOf<
+      Parameters<typeof commands.readInvoiceLineFirstOffer>[2]
+    >().toEqualTypeOf<FirstOfferGiven>();
+    expectTypeOf<FirstOfferGiven>().toEqualTypeOf<{
+      unit: Unit;
+      packSize: TypedQuantity;
+      packName: string | null;
+    }>();
+    expectTypeOf<
+      Answer<typeof commands.readInvoiceLineFirstOffer>
+    >().toEqualTypeOf<FirstOfferPriced>();
+    expectTypeOf<FirstOfferPriced>().toEqualTypeOf<{
+      packShown: string | null;
+      priceShown: string | null;
+    }>();
   });
 });

@@ -11,7 +11,7 @@ use comptoir_assistant::{
 };
 use comptoir_purchasing::{
     InvoiceAsRead, InvoiceFile, InvoiceFileRead, InvoiceFileReading, InvoiceLineAsRead,
-    InvoiceNamesKnown, InvoiceReadingFailure,
+    InvoiceLineProposalAsRead, InvoiceNamesKnown, InvoiceReadingFailure,
 };
 use comptoir_recipes::{
     ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
@@ -290,6 +290,26 @@ pub fn the_invoice_ex_2041() -> InvoiceAsRead {
             amount: Some(prices.1.to_string()),
             vat_rate: Some("5,5".to_string()),
             article_proposed: article.map(str::to_string),
+            proposal: None,
+        }
+    };
+    // What the reading proposes to create of a line: an ingredient named, dosed and packed as
+    // printed, or a charge.
+    let proposing = |line: InvoiceLineAsRead, proposal: [&str; 6]| {
+        let given = |text: &str| (!text.is_empty()).then(|| text.to_string());
+        let [kind, name, dosed_in, size, unit, container] = proposal;
+        InvoiceLineAsRead {
+            proposal: Some(InvoiceLineProposalAsRead {
+                kind: given(kind),
+                name: given(name),
+                article_type: (kind == "article").then(|| "ingredient".to_string()),
+                dosed_in: given(dosed_in),
+                pack_size: given(size),
+                pack_unit: given(unit),
+                pack_name: given(container),
+                ..InvoiceLineProposalAsRead::default()
+            }),
+            ..line
         }
     };
     InvoiceAsRead {
@@ -302,22 +322,34 @@ pub fn the_invoice_ex_2041() -> InvoiceAsRead {
         vat: Some("6,94".to_string()),
         amount_including_vat: Some("133,04".to_string()),
         lines: vec![
-            line(
-                "BEURRE DX 82% PLQ 1KG",
-                "10",
-                Some("plaque"),
-                ("9,60", "96,00"),
-                Some("Beurre doux 82 %"),
+            proposing(
+                line(
+                    "BEURRE DX 82% PLQ 1KG",
+                    "10",
+                    Some("plaque"),
+                    ("9,60", "96,00"),
+                    Some("Beurre doux 82 %"),
+                ),
+                ["article", "Beurre doux 82 %", "gram", "1", "kg", "plaque"],
             ),
-            line(
-                "LAIT ENTIER 1L",
-                "12",
-                Some("brique"),
-                ("1,00", "12,00"),
-                Some("Lait entier"),
+            proposing(
+                line(
+                    "LAIT ENTIER 1L",
+                    "12",
+                    Some("brique"),
+                    ("1,00", "12,00"),
+                    Some("Lait entier"),
+                ),
+                ["article", "Lait entier", "litre", "1", "l", "brique"],
             ),
-            line("MASCARPONE 500G", "4", Some("pot"), ("3,40", "13,60"), None),
-            line("PARTICIPATION LIVRAISON", "1", None, ("4,50", "4,50"), None),
+            proposing(
+                line("MASCARPONE 500G", "4", Some("pot"), ("3,40", "13,60"), None),
+                ["article", "Mascarpone", "gram", "500", "g", "pot"],
+            ),
+            proposing(
+                line("PARTICIPATION LIVRAISON", "1", None, ("4,50", "4,50"), None),
+                ["charge", "", "", "", "", ""],
+            ),
         ],
     }
 }

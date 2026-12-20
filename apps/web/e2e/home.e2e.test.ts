@@ -29,7 +29,7 @@ test("CPT-07.24 AC2, CPT-25.16 AC3: on an empty station, the frame of the deskto
   await expect(page.getByLabel("Mot de passe")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Pas encore de recette");
-  await expect(page.getByRole("button", { name: "Importer des données…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Importer des données" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Commencer" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "empty" });

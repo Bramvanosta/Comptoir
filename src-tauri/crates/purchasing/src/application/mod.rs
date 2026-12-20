@@ -6,6 +6,7 @@ pub mod add_variant;
 pub mod article_ports;
 pub mod article_writes;
 pub mod change_article;
+pub mod change_article_dose;
 pub mod change_offer;
 pub mod change_supplier;
 pub mod change_variant;

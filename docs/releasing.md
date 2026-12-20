@@ -226,7 +226,7 @@ the background since CPT-25.29:
   `automatic-update-check` in the folder of the data). The last check that ended, its time and the
   newest version it knew of, is kept in `last-update-check` in the folder of the data: a start the
   same day after the update was installed reads no feed. A feed out of reach is asked again at the
-  next start. "Rechercher maintenant" in the pane and "Rechercher les mises à jour…" in the menu of
+  next start. "Rechercher maintenant" in the pane and "Rechercher les mises à jour" in the menu of
   the application read it whatever the day and the setting. A development build never reads it.
 - **What is offered.** The feed's version when it is newer than the application's, compared as
   semantic versions (`0.1.0-rc.2` after `0.1.0-rc.1`, `0.1.0` after both). It is downloaded at

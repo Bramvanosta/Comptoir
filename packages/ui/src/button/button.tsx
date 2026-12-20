@@ -40,7 +40,7 @@ export type ButtonProps = AriaAndDataAttributes & {
   readonly type?: ButtonType;
   readonly disabled?: boolean;
   /**
-   * What the button is doing while its action is under way, as "Connexion en cours…": its
+   * What the button is doing while its action is under way, as "Connexion en cours": its
    * presence makes the button busy (Q-909). A spinner turns in its middle while what it holds keeps
    * its place unseen, so the button keeps its width; the text given is its name, and the button
    * keeps the focus and cannot be pressed again.

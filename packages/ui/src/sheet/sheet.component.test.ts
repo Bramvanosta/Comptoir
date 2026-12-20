@@ -64,7 +64,7 @@ test("CPT-25.23: an entry of a menu after its separator, and a sheet it opens wi
   const sheet = page.getByRole("dialog", { name: "Nouvelle recette" });
 
   await button.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo⇧⌘N"]);
   await expect(page.getByRole("menu").getByRole("separator")).toHaveCount(1);
   await page.getByRole("menuitem", { name: "Recette vide" }).click();
 

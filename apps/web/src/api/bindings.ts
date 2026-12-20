@@ -138,7 +138,7 @@ export const commands = {
 	openUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_update_notes", undefined, options)),
 	/**  "Plus tard" and "OK": closes the window of the notes. */
 	closeUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("close_update_notes", undefined, options)),
-	/**  The results of "Aller à…" for a text, grouped and written. */
+	/**  The results of "Aller à" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**
 	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
@@ -435,6 +435,10 @@ export const commands = {
 	previewArticleMerge: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("preview_article_merge", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
 	/**  Merges an article into the one kept, on the parts the station counts. */
 	mergeArticles: (keptArticleId: string, mergedArticleId: string, preferredOfferId: string | null, options?: InvokeOptions) => typedError<ShownArticleMerge, ErrorDto>(__TAURI_INVOKE("merge_articles", { keptArticleId, mergedArticleId, preferredOfferId }, options)),
+	/**  What dosing an article in another unit would change, on the parts the station counts. */
+	previewArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDose, ErrorDto>(__TAURI_INVOKE("preview_article_dose", { articleId, dose }, options)),
+	/**  Doses an article in another unit, with what follows in its offers, recipes and packaging. */
+	changeArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDosed, ErrorDto>(__TAURI_INVOKE("change_article_dose", { articleId, dose }, options)),
 	/**  Opens the open panel on PDF and images: `choose_invoice_files_inner`. */
 	chooseInvoiceFiles: (options?: InvokeOptions) => typedError<string[] | null, ErrorDto>(__TAURI_INVOKE("choose_invoice_files", undefined, options)),
 	/**  Adds the files given and reads them: `read_invoice_files_inner`. */
@@ -463,6 +467,11 @@ export const commands = {
 	linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("link_invoice_line", { invoiceId, lineId, link }, options)),
 	/**  A line of an invoice marked to create its article: `create_article_for_invoice_line_inner`. */
 	createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("create_article_for_invoice_line", { invoiceId, lineId, article }, options)),
+	/**
+	 *  The price of the first offer of an article a line would create:
+	 *  `read_invoice_line_first_offer_inner`.
+	 */
+	readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE("read_invoice_line_first_offer", { invoiceId, lineId, offer }, options)),
 	/**  A line of an invoice left: `leave_invoice_line_inner`. */
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
@@ -649,6 +658,17 @@ export type ArticleCreation = {
 };
 
 /**
+ *  The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep
+ *  with it, each left out (or `null`) to keep the article's, and the values typed.
+ */
+export type ArticleDoseTyped = {
+	unit: Unit,
+	pieceWeight?: TypedQuantity | null,
+	litreWeight?: TypedQuantity | null,
+	values?: DoseValueTyped[],
+};
+
+/**
  *  What the list of the articles keeps: the articles whose name holds `search`, whatever its
  *  accents, its ligatures and the case of its letters, empty for every name, and of `type`, `null`
  *  for every type, without the article `without`, `null` for none (the article an offer moves
@@ -672,14 +692,18 @@ export type ArticleNameAlreadyUsed = {
 
 /**
  *  The article a line creates at the recording, as "Ou le créer" gives it: its name as typed, its
- *  type, the unit it is dosed in, and the size of the pack of its first offer, the line's pack
- *  (`500 g` for a pot).
+ *  type, the unit it is dosed in, the size of the pack of its first offer, the line's pack (`500 g`
+ *  for a pot), and, each as typed, the container of that pack (`pot`, empty for none; left out for
+ *  the line's own) and the note of that offer (`Réf. 12345`, empty or left out for none). The name
+ *  of an article another line creates, of its type and unit, gives that article a second offer.
  */
 export type ArticleOfAnInvoiceLine = {
 	name: string,
 	type: ArticleType,
 	unit: Unit,
 	packSize: TypedQuantity,
+	packName?: string,
+	note?: string,
 };
 
 /**
@@ -736,11 +760,13 @@ export type ArticleUseKind = "offer" | "recipe";
 /**
  *  What uses an article, as its deletion names it: its offers, then the recipes it is a component
  *  of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
- *  `0 recette`), as the inspector of the article says it.
+ *  `0 recette`), as the inspector of the article says it; how many offers it has, written
+ *  (`2 offres`, `1 offre`), as the question before its deletion says they go with it (CPT-10).
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
 	recipesShown: string,
+	offersShown: string,
 };
 
 /**
@@ -1130,6 +1156,28 @@ export type DifferenceWay = "less" | "more" | "same";
 
 /**  What a quantity measures: a mass, a volume or pieces. */
 export type Dimension = "mass" | "volume" | "piece";
+
+/**
+ *  What becomes of a row: in the new unit already, converting as typed, rewritten in the new unit,
+ *  or left without a value.
+ */
+export type DoseRowFate = "inTheUnit" | "converts" | "rewritten" | "leftWithout";
+
+/**
+ *  What a row of a change of dose is: an offer of the article, a line of a recipe that holds it,
+ *  a packaging of a product on a channel that it is.
+ */
+export type DoseRowKind = "offer" | "component" | "packaging";
+
+/**
+ *  A value typed in the new unit for a row that would stop converting: the pack size of an offer,
+ *  the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.
+ */
+export type DoseValueTyped = {
+	kind: DoseRowKind,
+	id: string,
+	value: string,
+};
 
 /**
  *  The appliance of a step of the draft and its time in whole minutes, and written (`45 min`): an
@@ -1620,6 +1668,28 @@ export type FirstOfferCreation = {
 	packSize: TypedQuantity,
 	packName?: string,
 	amount?: string,
+};
+
+/**
+ *  The first offer of an article "Ou le créer" would create, as typed before it is sent: the unit
+ *  the article is dosed in, the size of its pack and its container (`sac`, empty or `null` for
+ *  none).
+ */
+export type FirstOfferGiven = {
+	unit: Unit,
+	packSize: TypedQuantity,
+	packName: string | null,
+};
+
+/**
+ *  That first offer as "Ou le créer" shows it under "Première offre": its pack (`paquet de 50
+ *  pièces`) and the price the line gives it, per kilogram, litre or piece (`0,25 € / pièce`), else
+ *  of its pack (`12,40 €`); each `null` while the size typed is none, the price while the line has
+ *  none or the pack converts to neither the line's nor that unit.
+ */
+export type FirstOfferPriced = {
+	packShown: string | null,
+	priceShown: string | null,
 };
 
 /**
@@ -2383,7 +2453,7 @@ export type PackagingQuantityChange = {
 	quantityPerPiece: string,
 };
 
-/**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
+/**  An action "Aller à" runs, which the interface does as its button or its menu item does. */
 export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
 /**
@@ -2559,6 +2629,54 @@ export type ProfitabilityInTheSidebar = {
 	channelsShown: string,
 	appliancesShown: string,
 };
+
+/**
+ *  Which values of a proposal the reading by AI interpreted from the line, each marked "Interprété
+ *  par l'IA" until the person changes it; a value the line prints as it is, a unit printed as its
+ *  pack, is not.
+ */
+export type ProposalInterpreted = {
+	name: boolean,
+	type: boolean,
+	unit: boolean,
+	packSize: boolean,
+	packName: boolean,
+	note: boolean,
+};
+
+/**
+ *  The article of the station of the name a line proposes, without an offer of the invoice's
+ *  supplier, on top of "Relier à un article": its identifier, its name and the key of its icon,
+ *  and the offer it gains said under it (`Une offre de plus : plaque de 1 kg, 9,20 € / kg.`), in
+ *  the pack proposed (`null` without one).
+ */
+export type ProposedArticle = {
+	articleId: string,
+	name: string,
+	icon: string,
+	packSize: TypedQuantity | null,
+	said: string,
+};
+
+/**
+ *  The article another line of the invoice creates under the name a line proposes, on top of
+ *  "Relier à un article": that line's number (`Créé par la ligne 2`), the name, the type and the
+ *  unit of the article, and the second offer this line gives it said under it (`Sa deuxième offre
+ *  : sac de 1 kg, 1,10 € / kg.`), in the pack proposed.
+ */
+export type ProposedCreation = {
+	lineNumber: number,
+	name: string,
+	type: ArticleType,
+	unit: Unit,
+	packSize: TypedQuantity,
+	packName: string | null,
+	note: string | null,
+	said: string,
+};
+
+/**  What a line is, as its reading proposes it: an article, a charge or a discount. */
+export type ProposedKind = "article" | "charge" | "discount";
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
 export type PurchasePrice = {
@@ -3179,13 +3297,13 @@ export type SaleCreation = {
  *  shown says which apply (`enable_menu_items`).
  */
 export type ScreenAction = 
-/**  Imprimer la fiche technique…, on the page of a recipe. */
+/**  Imprimer la fiche technique, on the page of a recipe. */
 "print_sheet" | 
 /**  Ajouter un composant, on a recipe in editing. */
 "add_component" | 
 /**  Ajouter une étape, on a recipe in editing. */
 "add_step" | 
-/**  Saisir un nouveau prix…, on an article whose preferred offer takes a price. */
+/**  Saisir un nouveau prix, on an article whose preferred offer takes a price. */
 "enter_new_price" | 
 /**  Dupliquer, on a recipe in editing. */
 "duplicate" | 
@@ -3271,6 +3389,41 @@ export type ShownArticle = {
 	variantsShown: string | null,
 	preferredOffer: ShownPreferredOffer | null,
 	unitPrice: ShownUnitPrice,
+};
+
+/**
+ *  What dosing an article in another unit would change, as the sheet shows it, written nowhere:
+ *  its title (`Doser Œufs exemple en pièces`), its text, the words of its button (`Doser en
+ *  pièces`), the weights it needs, the offers, the lines of the recipes and the packaging touched,
+ *  "Ce que ça change" with what is said under it (`Aucun coût ne change : chaque quantité garde son
+ *  poids.`, `null` for nothing), the recipes whose cost would be incomplete (`null` for none), what
+ *  blocks the change (`null` for nothing), and whether it can be made as typed.
+ */
+export type ShownArticleDose = {
+	articleId: string,
+	unit: Unit,
+	title: string,
+	text: string,
+	action: string,
+	weights: ShownDoseWeight[],
+	offers: ShownDoseRow[],
+	recipes: ShownDoseRow[],
+	packaging: ShownDoseRow[],
+	changes: ShownDoseChange[],
+	changesSaid: string | null,
+	incomplete: ShownDoseNotice | null,
+	blocked: ShownDoseBlock | null,
+	canDose: boolean,
+};
+
+/**
+ *  An article dosed in another unit: the write, which `undo_write` undoes, and the banner's
+ *  sentence (`Œufs exemple se dose en pièces. 2 offres et 3 recettes ajustées.`).
+ */
+export type ShownArticleDosed = {
+	articleId: string,
+	write: string,
+	said: string,
 };
 
 /**
@@ -3478,6 +3631,67 @@ export type ShownCup = {
 };
 
 /**
+ *  Why the change cannot be made, said in the sheet (Q-1102): its title (`Vendu sur le canal
+ *  Marché`), its text, and the channels the article is sold on, each with the words of the button
+ *  that opens it (`Ouvrir Marché`).
+ */
+export type ShownDoseBlock = {
+	title: string,
+	text: string,
+	channels: Named[],
+	opensShown: string[],
+};
+
+/**
+ *  A line of "Ce que ça change": what it is about (`Prix de l'offre retenue`, a recipe), its value
+ *  before, `null` when it says none, and after (`0,28 € / pièce`).
+ */
+export type ShownDoseChange = {
+	label: string,
+	before: string | null,
+	value: string,
+};
+
+/**  A notice of the sheet: its title and its text. */
+export type ShownDoseNotice = {
+	title: string,
+	text: string,
+};
+
+/**
+ *  A row of the sheet: what it is, its identifier, its title (the supplier of an offer, the recipe
+ *  of a line, the product of a packaging), what is said under it (`Carton de 3 kg à 16,80 €, soit
+ *  60 pièces`, `50 g, rien de saisi : coût incomplet`), whether that says a cost incomplete, what
+ *  becomes of it, its tag (`se convertit`, `déjà en pièces`), `null` for a field, and for a field the
+ *  value it holds first, as French writes it (`60`, empty for none), and the unit after it
+ *  (`pièces`). A recipe's row names it by `recipeId`.
+ */
+export type ShownDoseRow = {
+	kind: DoseRowKind,
+	id: string,
+	title: string,
+	detail: string,
+	warns: boolean,
+	fate: DoseRowFate,
+	tag: string | null,
+	value: string | null,
+	unitShown: string | null,
+	recipeId: string | null,
+};
+
+/**
+ *  A weight the change needs, at the top of the sheet: which (`pieceWeight`, `litreWeight`), its
+ *  label (`Poids d'une pièce`), what the article holds, `null` for none, and what is said beside it
+ *  (`Ce que l'article tient déjà. Il convertit ce qui reste en grammes.`).
+ */
+export type ShownDoseWeight = {
+	weight: Conversion,
+	label: string,
+	value: ShownWeight | null,
+	hint: string,
+};
+
+/**
  *  A fixed charge as the list of the charges shows it: its name, its amount per month on the day
  *  read (`48,00 €`, `0,00 €` before its first amount), what its line says beneath its name
  *  (`576,00 € par an` for a yearly amount, `depuis le 1er nov., 90 € avant` for a monthly amount
@@ -3668,6 +3882,8 @@ export type ShownInvoiceLine = {
 	quantity: string,
 	unitPrice: string,
 	vatRate: string,
+	/**  For a line to link, what "Ou le créer" is seeded with; `null` for any other line. */
+	proposal: ShownInvoiceLineProposal | null,
 };
 
 /**
@@ -3703,6 +3919,28 @@ export type ShownInvoiceLineChange = {
  *  tag and a figure (`créé`, `6,80 € / kg`), or the line to link.
  */
 export type ShownInvoiceLinePrice = { kind: "change"; before: string; after: string; tone: Tone } | { kind: "rate"; shown: string; tone: Tone } | { kind: "tagged"; tag: string; shown: string } | { kind: "to_link" };
+
+/**
+ *  What a line to link proposes to create (CPT-2 of the acceptance of 0.3.0-rc.1): its kind,
+ *  `null` for a line read before the proposals; for an article, its name, its type, the unit it is
+ *  dosed in, the size and the container of the pack of its first offer and the note of that offer
+ *  (`Réf. 12345`), each `null` when none is proposed, and which of them the reading interpreted; a
+ *  charge or a discount proposes nothing more. A line read before the proposals proposes a unit
+ *  printed as its pack (`kg`: 1 kg) and its pack as printed when it is no unit. On top of "Relier
+ *  à un article", the article of the station of that name, or the one another line creates.
+ */
+export type ShownInvoiceLineProposal = {
+	kind: ProposedKind | null,
+	name: string | null,
+	type: ArticleType | null,
+	unit: Unit | null,
+	packSize: TypedQuantity | null,
+	packName: string | null,
+	note: string | null,
+	interpreted: ProposalInterpreted,
+	existingArticle: ProposedArticle | null,
+	createdByLine: ProposedCreation | null,
+};
 
 /**
  *  Where a line stands: linked to an offer of the supplier, linked to an article that gains an

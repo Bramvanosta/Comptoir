@@ -18,6 +18,7 @@ use uuid::Uuid;
 use super::invoice_as_read::{InvoiceAsRead, InvoiceLineAsRead, InvoiceReadingFailure};
 use super::invoice_file::{InvoiceFile, InvoiceFileKind, MAXIMUM_FILE_NAME_LENGTH};
 use super::invoice_line_link::InvoiceLineLink;
+use super::invoice_line_proposal::InvoiceLineProposal;
 use super::supplier::SupplierId;
 
 /// The most characters a text of an invoice keeps: a label, a name, a number, a pack.
@@ -145,6 +146,8 @@ pub struct InvoiceLineDescription {
     pub vat_rate: Option<Ratio>,
     /// The article the reading proposed, by its name.
     pub article_proposed: Option<String>,
+    /// What the reading proposed to create of it; none from a reading kept before the proposals.
+    pub proposal: Option<InvoiceLineProposal>,
     /// What it is linked to.
     pub link: InvoiceLineLink,
 }
@@ -160,6 +163,7 @@ pub struct InvoiceLine {
     amount: Option<Amount>,
     vat_rate: Option<Ratio>,
     article_proposed: Option<String>,
+    proposal: Option<InvoiceLineProposal>,
     link: InvoiceLineLink,
 }
 
@@ -201,6 +205,11 @@ impl InvoiceLine {
     /// The article the reading proposed, by its name.
     pub fn article_proposed(&self) -> Option<&str> {
         self.article_proposed.as_deref()
+    }
+
+    /// What the reading proposed to create of it.
+    pub fn proposal(&self) -> Option<&InvoiceLineProposal> {
+        self.proposal.as_ref()
     }
 
     /// What it is linked to.
@@ -290,6 +299,7 @@ impl InvoiceLine {
             amount: description.amount,
             vat_rate: description.vat_rate,
             article_proposed,
+            proposal: description.proposal,
             link: description.link,
         })
     }
@@ -306,6 +316,10 @@ impl InvoiceLine {
             amount: read_amount(line.amount.as_deref()),
             vat_rate: read_ratio(line.vat_rate.as_deref()).filter(is_a_vat_rate),
             article_proposed: fitted(line.article_proposed.as_deref()),
+            proposal: line
+                .proposal
+                .as_ref()
+                .and_then(InvoiceLineProposal::read_as),
             link: InvoiceLineLink::ToLink,
         }
     }

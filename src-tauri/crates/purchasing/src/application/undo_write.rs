@@ -11,7 +11,7 @@ use super::article_writes::{ARTICLE_OBJECT_KIND, JOURNALED_ARTICLE};
 use super::change_article::{self, ChangeArticleOutcome};
 use super::change_supplier::{self, ChangeSupplierOutcome};
 use super::correct_purchase_price::{self, CorrectPurchasePriceOutcome};
-use super::delete_article::{self, DeleteArticleOutcome};
+use super::delete_article::{self, DeleteArticleOutcome, ItsOffers};
 use super::delete_offer::{self, DeleteOfferOutcome};
 use super::delete_supplier::{self, DeleteSupplierOutcome};
 use super::delete_variant::{self, DeleteVariantOutcome};
@@ -576,8 +576,14 @@ where
     };
     Ok(match entry.object_kind() {
         ARTICLE_OBJECT_KIND => kept(
-            delete_article::delete_with_its_entry(stores, entries, (uses, sales), id.into())
-                .await?,
+            delete_article::delete_with_its_entry(
+                stores,
+                entries,
+                (uses, sales),
+                id.into(),
+                ItsOffers::KeepIt,
+            )
+            .await?,
             UndoPurchasingWriteOutcome::ArticleNotDeleted,
         ),
         OFFER_OBJECT_KIND => kept(
@@ -659,9 +665,15 @@ where
                 icon: Some(was.icon().as_str().to_string()),
             };
             let ports = (uses, sales);
-            let changing =
-                change_article::change_with_its_entry(stores, entries, ports, id.into(), change)
-                    .await?;
+            let units = change_article::UnitChange::Undone;
+            let changing = change_article::change_with_its_entry(
+                stores,
+                entries,
+                ports,
+                (id.into(), units),
+                change,
+            )
+            .await?;
             let (Outcome::Commit(changing) | Outcome::Undo(changing)) = changing;
             Ok(match changing {
                 change_article::Changing::Changed(_) => Outcome::Commit(Ok(())),

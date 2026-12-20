@@ -187,6 +187,7 @@ fn as_read(example: &ExampleInvoiceAsRead) -> InvoiceAsRead {
                 amount: Some(line.amount.to_string()),
                 vat_rate: Some(line.vat_rate.to_string()),
                 article_proposed: line.article_proposed.map(str::to_string),
+                proposal: None,
             })
             .collect(),
     }

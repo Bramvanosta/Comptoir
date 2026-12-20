@@ -189,7 +189,7 @@ test("CPT-06.8 AC1, recette rc.5 entry 32: one price alone draws no curve and sa
   await expect(curve(page)).toHaveCount(0);
 });
 
-test("CPT-06.8 AC4: a preferred offer without a price says so and shows the form, which saves its first price", async ({
+test("CPT-06.8 AC4: a preferred offer without a price says so, and the form of its card saves its first price", async ({
   page,
 }) => {
   await openThePrices(page, "none", {
@@ -200,6 +200,7 @@ test("CPT-06.8 AC4: a preferred offer without a price says so and shows the form
 
   await expect(panel(page)).toContainText("Aucun prix pour cette offre pour l'instant.");
   await expect(curve(page)).toHaveCount(0);
+  await openThePriceForm(page);
   await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await expect(amountField(page)).toBeVisible();
   await keepScreen(page);
@@ -251,8 +252,24 @@ const AMOUNT_REFUSED =
 const AMOUNT_AMBIGUOUS = "Une virgule avant les centimes, comme 9,40.";
 const UNREACHABLE = "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.";
 
-const dateField = (page: Page) => panel(page).getByLabel("À partir du", { exact: true });
-const amountField = (page: Page) => panel(page).getByRole("textbox", { name: "Nouveau prix" });
+/** The form of a new price, in the card of the plaque (CPT-8 of the acceptance of 0.3.0-rc.1). */
+const priceForm = (page: Page) =>
+  page.getByRole("form", { name: "Changer le prix de l'offre Laiterie exemple" });
+const dateField = (page: Page) => priceForm(page).getByLabel("À partir du", { exact: true });
+const amountField = (page: Page) => priceForm(page).getByRole("textbox", { name: "Nouveau prix" });
+
+/**
+ * Opens the form of a new price from the menu "…" of the plaque, once the panel read its prices,
+ * through which the form of the preferred offer adds a price.
+ */
+async function openThePriceForm(page: Page): Promise<void> {
+  await expect(
+    panel(page).locator(".article-prices-since, .article-prices-none").first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Autres actions, l'offre Laiterie exemple" }).click();
+  await page.getByRole("menuitem", { name: "Changer le prix" }).click();
+  await expect(amountField(page)).toBeFocused();
+}
 /** What the inspector says of a change, to assistive technology. */
 const said = (page: Page) =>
   page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
@@ -322,16 +339,19 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
     ]),
   );
 
+  await openThePriceForm(page);
   // Today at the venue, as the core answered it, is the day by default.
   await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await amountField(page).fill(" 9,60 ");
-  await panel(page).getByRole("button", { name: "Enregistrer" }).click();
+  await priceForm(page).getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(currentPrice(page)).toHaveText("9,60\u00a0€");
   await expect(panel(page).getByText("Laiterie exemple, plaque de 1 kg à 9,60 € HT")).toBeVisible();
   await expect(listedPrices(page).last()).toHaveText("9,60 € le 30 nov. 2026, prix actuel");
   await expect(said(page)).toHaveText("Le prix de 9,60 € du 30 nov. 2026 est enregistré.");
-  await expect(amountField(page)).toHaveValue("");
+  // Saved, the form closes, the focus on the card of the offer.
+  await expect(priceForm(page)).toHaveCount(0);
+  await expect(page.locator(".offer-card").filter({ hasText: "Laiterie exemple" })).toBeFocused();
   expect(added).toHaveLength(1);
   // The current price changed: the line of the offer and its unit price are read again.
   expect(offersRead).toHaveLength(1);
@@ -357,6 +377,7 @@ test("CPT-23.6: a day and an amount left empty are sent as typed, and the core's
     },
   });
 
+  await openThePriceForm(page);
   await dateField(page).fill("");
   await amountField(page).fill("9,50");
   await amountField(page).press("Enter");
@@ -389,6 +410,7 @@ test("CPT-06.8 AC2: a date that already has a price is said beside the date, and
     },
   });
 
+  await openThePriceForm(page);
   await dateField(page).fill("2026-11-12");
   await amountField(page).fill("9,50");
   await amountField(page).press("Enter");
@@ -418,6 +440,7 @@ test("CPT-25.12 AC3: the day of a price is a text field holding today written in
 }) => {
   await openThePrices(page, "date-typed", OF_THE_MOCKUP);
 
+  await openThePriceForm(page);
   await expect(dateField(page)).toHaveAttribute("type", "text");
   await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await keepScreen(page);
@@ -446,6 +469,7 @@ test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a t
   page,
 }) => {
   await openThePrices(page, "amount-refused", OF_THE_MOCKUP);
+  await openThePriceForm(page);
 
   for (const [typed, reason, sentence] of [
     ["1.250", "ambiguous", AMOUNT_AMBIGUOUS],
@@ -636,16 +660,15 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
     ]),
   );
 
+  await openThePriceForm(page);
   await amountField(page).fill("9,60");
   // Two submissions in the same moment, before the button shows that the first is under way.
-  await panel(page)
-    .locator("form")
-    .evaluate((form) => {
-      if (form instanceof HTMLFormElement) {
-        form.requestSubmit();
-        form.requestSubmit();
-      }
-    });
+  await priceForm(page).evaluate((form) => {
+    if (form instanceof HTMLFormElement) {
+      form.requestSubmit();
+      form.requestSubmit();
+    }
+  });
   // While the price is being saved, a correction waits for its answer.
   await point(page, "9,10 € le 2 oct. 2026").click();
   const amount = opened(page, "9,10 € le 2 oct. 2026").getByRole("textbox");
@@ -685,13 +708,17 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
       .on("2026-12-01", 20_788, "1 déc. 2026"),
   );
 
+  await openThePriceForm(page);
   await dateField(page).fill("2026-11-20");
   await amountField(page).fill("0");
   await amountField(page).press("Enter");
 
   await expect(said(page)).toHaveText("Le prix de 0,00 € du 20 nov. 2026 est enregistré.");
   expect(added).toHaveLength(1);
-  // The day the core answered with the prices read again, which turned to the next day.
+  // The day the core answered with the prices read again, which turned to the next day, once the
+  // form is opened again.
+  await expect(priceForm(page)).toHaveCount(0);
+  await openThePriceForm(page);
   await expect(dateField(page)).toHaveValue("1 déc. 2026");
 });
 
@@ -796,9 +823,10 @@ test("CPT-25.21 AC1: a price refused is said on its field, as in the mockup", as
     },
   });
 
+  await openThePriceForm(page);
   await dateField(page).fill("3 déc. 2026");
   await amountField(page).fill("1.234");
-  await panel(page).getByRole("button", { name: "Enregistrer" }).click();
+  await priceForm(page).getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(amountField(page)).toHaveAccessibleDescription(AMOUNT_AMBIGUOUS);
   await expect(amountField(page)).toBeFocused();
@@ -977,4 +1005,123 @@ test("Recette rc.5, entry 32: a point under the pointer shows a tooltip with its
   await itsPrice.getByRole("textbox", { name: "Montant HT" }).fill("28,20");
   await itsPrice.getByRole("button", { name: "Enregistrer" }).click();
   await expect(said(page)).toHaveText("Le prix du 2 mars 2026 est maintenant de 28,20 €.");
+});
+
+// The price change of an offer from its card, asked by Bram at the acceptance of 0.3.0-rc.1
+// (CPT-8): the carton of the wholesaler, another offer of the fictional butter.
+const CARTON = aShownOffer()
+  .withId("00000000-0000-4000-8000-0000000007b2")
+  .fromSupplier({ id: "00000000-0000-4000-8000-0000000007f2", name: "Grossiste exemple" })
+  .inAPack("carton de 10 kg", "Carton de 10 kg")
+  .pricedAt("89,00 €")
+  .unitPricedAt("8,90 € / kg", "3 nov. 2026")
+  .notPreferred()
+  .build();
+const cartonCard = (page: Page) => page.locator(".offer-card").filter({ hasText: "Grossiste" });
+const cartonForm = (page: Page) =>
+  page.getByRole("form", { name: "Changer le prix de l'offre Grossiste exemple" });
+const WITH_THE_CARTON: ArticleHeld = { ...OF_THE_MOCKUP, offers: [DAIRY, CARTON] };
+// The price of the carton from 3 November, as the core writes it, and one saved today.
+const CARTON_PRICE = "00000000-0000-4000-8000-0000000007d1";
+
+test("Acceptance CPT-8: Prix de l'offre retenue keeps its figure and its offer, without the form of a new price, which opens in the card of the plaque from Changer le prix of its menu", async ({
+  page,
+}) => {
+  await openThePrices(page, "price-change-in-the-card", WITH_THE_CARTON);
+
+  await expect(currentPrice(page)).toHaveText("9,40 €");
+  await expect(panel(page).getByText("Laiterie exemple, plaque de 1 kg à 9,40 € HT")).toBeVisible();
+  await expect(panel(page).getByRole("textbox")).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Autres actions, l'offre Laiterie exemple" }).click();
+  await expect(page.getByRole("menuitem").first()).toHaveText("Changer le prix");
+  await page.getByRole("menuitem", { name: "Changer le prix" }).click();
+  const card = page.locator(".offer-card").filter({ hasText: "Laiterie exemple" });
+  await expect(card.getByRole("form")).toBeVisible();
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
+  await expect(amountField(page)).toBeFocused();
+  await expect(priceForm(page).getByRole("button")).toHaveText(["Annuler", "Enregistrer"]);
+  await keepScreen(page);
+
+  await priceForm(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(priceForm(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Autres actions, l'offre Laiterie exemple" }),
+  ).toBeFocused();
+});
+
+test("Acceptance CPT-8: Changer le prix of an offer that is not the preferred one saves a price of that offer from its card, and the offers are read again", async ({
+  page,
+}) => {
+  await openThePrices(page, "price-change-of-another-offer", WITH_THE_CARTON);
+  /** Answers the prices of the carton, from now on. */
+  const cartonPrices = (prices: ReturnType<typeof thePricesOfAnOffer>) =>
+    answerCommand(page, {
+      command: "listPurchasePricesOfOffer",
+      arguments: [CARTON.id],
+      answer: prices.build(),
+    });
+  cartonPrices(
+    thePricesOfAnOffer().listing([
+      aShownPrice(
+        CARTON_PRICE,
+        "current",
+        ["89,00 €", "89,00"],
+        ["3 nov. 2026", "3 nov."],
+        [20_760, 890_000],
+      ),
+    ]),
+  );
+  const added = answerCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [CARTON.id, { date: "30 nov. 2026", amount: "87,50" }],
+    answer: { ...aPrice(NEW_PRICE, "2026-11-30", 8750), offerId: CARTON.id },
+  });
+  const offersRead = answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: {
+      offers: [DAIRY, { ...CARTON, currentPrice: "87,50 €" }],
+      variants: [],
+      canBeCompared: true,
+      todayShown: "30 nov. 2026",
+    },
+  });
+
+  await page.getByRole("button", { name: "Autres actions, l'offre Grossiste exemple" }).click();
+  await page.getByRole("menuitem", { name: "Changer le prix" }).click();
+  await expect(cartonCard(page).getByRole("form")).toBeVisible();
+  await expect(cartonForm(page).getByLabel("À partir du", { exact: true })).toHaveValue(
+    "30 nov. 2026",
+  );
+  cartonPrices(
+    thePricesOfAnOffer().listing([
+      aShownPrice(
+        CARTON_PRICE,
+        "past",
+        ["89,00 €", "89,00"],
+        ["3 nov. 2026", "3 nov."],
+        [20_760, 890_000],
+      ),
+      aShownPrice(
+        NEW_PRICE,
+        "current",
+        ["87,50 €", "87,50"],
+        ["30 nov. 2026", "30 nov."],
+        [20_787, 875_000],
+      ),
+    ]),
+  );
+  await cartonForm(page).getByRole("textbox", { name: "Nouveau prix" }).fill("87,50");
+  await cartonForm(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(said(page)).toHaveText("Le prix de 87,50 € du 30 nov. 2026 est enregistré.");
+  await expect(cartonForm(page)).toHaveCount(0);
+  await expect(cartonCard(page)).toBeFocused();
+  await expect(cartonCard(page)).toContainText("Carton de 10 kg à 87,50 €");
+  expect(added).toHaveLength(1);
+  expect(offersRead).toHaveLength(1);
+  // The price of the preferred offer stays as it was.
+  await expect(currentPrice(page)).toHaveText("9,40 €");
 });

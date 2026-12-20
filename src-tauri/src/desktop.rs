@@ -1,6 +1,6 @@
 //! The desktop shell: Tauri, its plugins and the windows on the interface of `apps/web`: the main
-//! one, Réglages, opened on "Réglages…" (⌘,), and the window of the notes of an update, opened on
-//! "Nouveautés" and "Rechercher les mises à jour…".
+//! one, Réglages, opened on "Réglages" (⌘,), and the window of the notes of an update, opened on
+//! "Nouveautés" and "Rechercher les mises à jour".
 
 use std::future::Future;
 use std::path::PathBuf;

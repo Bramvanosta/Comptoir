@@ -28,6 +28,7 @@ use crate::domain::invoice_line_price::{
 };
 use crate::domain::named;
 use crate::domain::offer::OfferId;
+use crate::domain::offer_details::OfferDetails;
 use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use crate::domain::pack::{Pack, PackDefinitionOutcome, PackDescription};
 use crate::domain::supplier::{Supplier, SupplierId};
@@ -208,9 +209,12 @@ pub enum LinkInvoiceLineOutcome {
     /// `invalid_name`: the text is not the name of an article.
     InvalidName,
     /// `name_already_used`: an article has the name, whatever the case of its letters, or another
-    /// line of the invoice creates one of it; the commands say `article_name_already_used`, as they
-    /// say a name used on the creation of an article (CPT-29.14).
+    /// line of the invoice creates one of it of another type or unit, or in the same pack; the
+    /// commands say `article_name_already_used`, as they say a name used on the creation of an
+    /// article (CPT-29.14).
     NameAlreadyUsed,
+    /// `invalid_note`: the note of the offer is not one line of 120 characters at most.
+    InvalidNote,
 }
 
 impl LinkInvoiceLineOutcome {
@@ -230,6 +234,7 @@ impl LinkInvoiceLineOutcome {
             Self::InvalidPack(PackDefinitionOutcome::InvalidPackName) => "invalid_pack_name",
             Self::InvalidName => "invalid_name",
             Self::NameAlreadyUsed => "name_already_used",
+            Self::InvalidNote => "invalid_note",
         }
     }
 }
@@ -264,7 +269,8 @@ pub struct LinkInvoiceLineRequest {
 }
 
 /// The line of an invoice a person marks to create with its article and its first offer at the
-/// invoice's supplier, in the line's pack of the size given, and who marks it.
+/// invoice's supplier, in the line's pack of the size given, and who marks it. A name another line
+/// creates, of the same type and unit, gives that article another offer in this line's pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkInvoiceLineToCreateRequest {
     pub invoice_id: InvoiceId,
@@ -276,6 +282,11 @@ pub struct MarkInvoiceLineToCreateRequest {
     pub unit: Unit,
     /// The size of the pack of its first offer, the line's pack: 500 g for a pot.
     pub pack_size: Quantity,
+    /// The container of that pack as typed, an empty text for none (`sac`); none for the one the
+    /// line gives (`pack_of_the_line`).
+    pub pack_name: Option<String>,
+    /// The note of its offer as typed (`Réf. 12345`), an empty text for none.
+    pub note: Option<String>,
     pub actor: Actor,
 }
 
@@ -340,16 +351,28 @@ fn supplier_of(invoice: &Invoice) -> Result<SupplierId, Refusal<LinkInvoiceLineO
     })
 }
 
-/// The pack of an offer the line gives to an article: the line's pack name, unless it is a unit,
-/// of the size given.
+/// The pack of an offer the line gives to an article, of the size given: the container the
+/// reading proposed, else the line's pack name unless it is a unit.
 fn pack_of_the_line(
     line: &InvoiceLine,
     size: Quantity,
 ) -> Result<Pack, Refusal<LinkInvoiceLineOutcome>> {
     let name = line
-        .pack_name()
-        .filter(|name| pack_of_a_unit(name).is_none())
+        .proposal()
+        .and_then(|proposal| proposal.pack_name.as_deref())
+        .or_else(|| {
+            line.pack_name()
+                .filter(|name| pack_of_a_unit(name).is_none())
+        })
         .map(str::to_string);
+    pack_named(size, name)
+}
+
+/// A pack of the size and of the name given, or the refusal of either.
+fn pack_named(
+    size: Quantity,
+    name: Option<String>,
+) -> Result<Pack, Refusal<LinkInvoiceLineOutcome>> {
     Pack::define(PackDescription { size, name }).map_err(|refused| {
         refusal(
             LinkInvoiceLineOutcome::InvalidPack(refused.outcome),
@@ -540,9 +563,12 @@ where
 
 /// Marks a line of an invoice not recorded to create, at its recording, its article under a name
 /// no article has, of its type and its unit, with its first offer at the invoice's supplier in the
-/// line's pack of the size given, which converts to that unit: refused `supplier_missing`,
-/// `invalid_name`, `article_name_already_used` (also for the name of an article another line of
-/// the invoice creates), `invalid_pack_size` and `pack_does_not_convert`. Nothing is journaled.
+/// line's pack of the size given, which converts to that unit, in the container and with the note
+/// given: refused `supplier_missing`, `invalid_name`, `article_name_already_used` (also for the
+/// name of an article another line of the invoice creates of another type or unit, or in the same
+/// pack), `invalid_pack_size`, `invalid_pack_name`, `invalid_note` and `pack_does_not_convert`. A
+/// name another line creates, of the same type and unit, in another pack, gives that article a
+/// second offer (decisions.md, "The article a line proposes"). Nothing is journaled.
 pub async fn mark_invoice_line_to_create<U>(
     ports: LinkInvoiceLinePorts<'_, U>,
     request: MarkInvoiceLineToCreateRequest,
@@ -558,6 +584,8 @@ where
         article_type,
         unit,
         pack_size,
+        pack_name,
+        note,
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
@@ -583,23 +611,52 @@ where
             let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
             return Ok(Outcome::Undo(Err(refusal(outcome, message))));
         }
-        let created_by_another = invoice.lines().iter().find(|other| {
-            other.id() != line_id
-                && matches!(other.link(), InvoiceLineLink::ToCreate(to_create)
-                    if to_create.name.is_same_as(&name))
-        });
-        if let Some(other) = created_by_another {
-            let message = format!(
-                "the name is already given to the article the line \"{}\" creates",
-                other.label()
-            );
-            let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
-            return Ok(Outcome::Undo(Err(refusal(outcome, message))));
-        }
-        let pack = match pack_of_the_line(&line, pack_size.clone()) {
+        let pack = match &pack_name {
+            Some(typed) => pack_named(pack_size.clone(), Some(typed.clone())),
+            None => pack_of_the_line(&line, pack_size.clone()),
+        };
+        let pack = match pack {
             Ok(pack) => pack,
             Err(refused) => return Ok(Outcome::Undo(Err(refused))),
         };
+        let note = match OfferDetails::define(OfferDetails {
+            note,
+            ..OfferDetails::default()
+        }) {
+            Ok(details) => details.note,
+            Err(refused) => {
+                let outcome = LinkInvoiceLineOutcome::InvalidNote;
+                return Ok(Outcome::Undo(Err(refusal(outcome, refused.message))));
+            }
+        };
+        let created_by_another = invoice.lines().iter().find_map(|other| match other.link() {
+            InvoiceLineLink::ToCreate(to_create)
+                if other.id() != line_id && to_create.name.is_same_as(&name) =>
+            {
+                Some((other, to_create))
+            }
+            _ => None,
+        });
+        if let Some((other, to_create)) = created_by_another {
+            let message = if to_create.article_type != article_type || to_create.unit != unit {
+                Some(format!(
+                    "the name is already given to the article the line \"{}\" creates, of \
+                     another type or unit",
+                    other.label()
+                ))
+            } else if to_create.pack.has_same_size_as(&pack) {
+                Some(format!(
+                    "the line \"{}\" already creates the article in this pack",
+                    other.label()
+                ))
+            } else {
+                None
+            };
+            if let Some(message) = message {
+                let outcome = LinkInvoiceLineOutcome::NameAlreadyUsed;
+                return Ok(Outcome::Undo(Err(refusal(outcome, message))));
+            }
+        }
         let reference = unit.reference_quantity().unit();
         if let Err(refused) = pack.size().in_unit(reference, None) {
             let comptoir_kernel::QuantityOutcome::MissingConversion { from, to } = refused.outcome;
@@ -617,6 +674,7 @@ where
             article_type,
             unit,
             pack,
+            note,
         });
         kept_linked(stores, entries, &invoice, line_id, link).await
     };

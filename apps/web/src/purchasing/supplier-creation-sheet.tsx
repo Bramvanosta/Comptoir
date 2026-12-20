@@ -154,7 +154,7 @@ export type SupplierCreationSheetProps = {
   readonly onCreated: (supplier: Supplier) => void;
   /**
    * The control of the page the sheet is opened from, without a button of its own: the pop-up of
-   * the supplier of an invoice, whose "Nouveau fournisseur…" opens it (CPT-29.7).
+   * the supplier of an invoice, whose "Nouveau fournisseur" opens it (CPT-29.7).
    */
   readonly opener?: RefObject<HTMLElement | null>;
 };

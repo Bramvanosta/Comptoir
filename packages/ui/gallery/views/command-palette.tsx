@@ -84,7 +84,7 @@ function GoingTo(): ReactElement {
   const count = groups.reduce((sum, group) => sum + group.results.length, 0);
   return (
     <div className="room-for-a-dialog">
-      <Button onClick={() => setIsOpen(true)}>Aller à…</Button>
+      <Button onClick={() => setIsOpen(true)}>Aller à</Button>
       <output>{chosen}</output>
       {isOpen ? (
         <CommandPalette

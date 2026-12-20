@@ -28,6 +28,30 @@ impl fmt::Display for ChannelId {
     }
 }
 
+/// The identifier of a packaging of a product on a channel, as Profitability gives it: Purchasing
+/// knows a quantity per piece a change of the dose of an article rewrites by it, and the app crate
+/// converts the one of Profitability into it where it composes the two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PackagingId(Uuid);
+
+impl From<Uuid> for PackagingId {
+    fn from(id: Uuid) -> Self {
+        Self(id)
+    }
+}
+
+impl From<PackagingId> for Uuid {
+    fn from(id: PackagingId) -> Self {
+        id.0
+    }
+}
+
+impl fmt::Display for PackagingId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
 /// A channel an article is sold on, by its identifier, so that a screen names it its own way, and
 /// by its name, which a message says. Profitability answers it through the port of the sales.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

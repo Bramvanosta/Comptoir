@@ -185,7 +185,7 @@ impl ComptoirMcp {
         name = "delete_article",
         input_schema = input_schema_of::<IdInput>(),
         title = "Ask to delete an article",
-        description = concat!("Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants. An article that has offers or that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them.", asked_not_done!()),
+        description = concat!("Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants, and its offers with their prices. An article that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them.", asked_not_done!()),
         annotations(
             title = "Ask to delete an article",
             read_only_hint = false,

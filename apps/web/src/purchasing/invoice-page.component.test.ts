@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
+import type { ShownInvoiceLineProposal, ShownInvoiceRead } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { answerTheArticlesOfTheExample } from "../testing/articles-of-the-example.ts";
 import {
@@ -19,6 +20,7 @@ import {
   EX_2041_READ,
   EX_2041_RECORDED,
   EX_2041_RECORDING,
+  EX_2041_UNDER_READING,
   LINE,
   NO_ARTICLE,
   PREVIEW_OF_EX_2041,
@@ -73,6 +75,38 @@ async function selectLine(page: Page, title: string, line: string): Promise<void
   });
   await rowOf(page, title).getByRole("button").first().click();
 }
+
+/** The first offer of the mascarpone in its pot of 500 g, as the core prices it. */
+function answerTheFirstOffer(page: Page, packSize = { value: "500", unit: "gram" as const }): void {
+  answerCommand(page, {
+    command: "readInvoiceLineFirstOffer",
+    arguments: [EX_2041, LINE.mascarpone, { unit: "gram", packSize, packName: "pot" }],
+    answer: { packShown: "pot de 500 g", priceShown: "6,80 € / kg" },
+  });
+}
+
+/** EX-2041 read, its mascarpone proposing as given, over what the set's reading proposes. */
+function withTheMascarpone(
+  proposal: Partial<ShownInvoiceLineProposal>,
+  subtitle?: string,
+): ShownInvoiceRead {
+  return {
+    ...EX_2041_READ,
+    lines: EX_2041_READ.lines.map((line) =>
+      line.id === LINE.mascarpone && line.proposal !== null
+        ? {
+            ...line,
+            ...(subtitle === undefined ? {} : { subtitle }),
+            proposal: { ...line.proposal, ...proposal },
+          }
+        : line,
+    ),
+  };
+}
+
+/** The marks of the reading after the labels of "Ou le créer". */
+const marksOf = (page: Page) =>
+  inspectorOf(page).locator(".invoice-marked-label .draft-interpreted");
 
 /** The database changed, as the window is told by the core. */
 async function dataChanged(page: Page): Promise<void> {
@@ -136,6 +170,7 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
   page,
 }) => {
   await openTheInvoice(page, "line-unknown");
+  answerTheFirstOffer(page);
   await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
 
   const inspector = inspectorOf(page);
@@ -156,7 +191,7 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
   await inspector.getByRole("radio", { name: "Ingrédient" }).click();
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");
-  await expect(inspector).toContainText("Première offreLaiterie exemple");
+  await expect(inspector).toContainText("Première offreLaiterie exemple, pot de 500 g6,80 € / kg");
   await keepScreen(page);
 
   const article = (name: string) => ({
@@ -164,6 +199,8 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
     type: "ingredient" as const,
     unit: "gram" as const,
     packSize: { value: "500", unit: "gram" as const },
+    packName: "pot",
+    note: "",
   });
   failCommand(page, {
     command: "createArticleForInvoiceLine",
@@ -345,7 +382,19 @@ test("CPT-29.7 AC5: EX-2041 recorded shows no field to type and no button, its s
   await keepScreen(page);
 });
 
-test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
+test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under way says Lecture en cours under its title, after the spinner", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading", EX_2041_UNDER_READING);
+
+  const subtitle = toolbarOf(page).locator(".invoices-reading");
+  await expect(subtitle).toHaveText("Lecture en cours");
+  await expect(subtitle.locator(".invoices-reading-spinner")).toBeVisible();
+  await expect(toolbarOf(page).getByRole("button", { name: /^Enregistrer/u })).toBeDisabled();
+  await keepScreen(page);
+});
+
+test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
   page,
 }) => {
   await openTheInvoice(page, "new-supplier");
@@ -354,7 +403,7 @@ test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, an
     "aria-checked",
     "true",
   );
-  await page.getByRole("menuitem", { name: "Nouveau fournisseur…" }).click();
+  await page.getByRole("menuitem", { name: "Nouveau fournisseur" }).click();
 
   const sheet = page.getByRole("dialog", { name: "Nouveau fournisseur" });
   await expect(sheet).toBeVisible();
@@ -403,16 +452,16 @@ test("CPT-29.7 AC5: Nouveau fournisseur… opens the sheet of a new supplier, an
   await checkScreen(page);
 });
 
-test("CPT-29.7: Supprimer la facture… asks first, then discards the invoice and its file, Factures opening", async ({
+test("CPT-29.7: Supprimer la facture asks first, then discards the invoice and its file, Factures opening", async ({
   page,
 }) => {
   await openTheInvoice(page, "discard");
   await toolbarOf(page).getByRole("button", { name: "Plus" }).click();
   await expect(page.getByRole("menuitem")).toHaveText([
     "Ouvrir dans Aperçu",
-    "Supprimer la facture…",
+    "Supprimer la facture",
   ]);
-  await page.getByRole("menuitem", { name: "Supprimer la facture…" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer la facture" }).click();
 
   const asked = page.getByRole("alertdialog", { name: "Supprimer cette facture ?" });
   await expect(asked).toContainText("Son fichier et ce qui a été relu sont supprimés.");
@@ -547,4 +596,237 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   await rowOf(page, "Lait entier").getByRole("button").first().click();
   await expect(picture).toBeVisible();
   expect(askedAgain).toHaveLength(0);
+});
+
+// CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" starts from what the reading proposes
+// (`Ligne-prefillee`, `Ligne-type-incertain`, `Ligne-frais`, `Ligne-deja-dans-tes-articles`,
+// `Ligne-creee-par-une-autre`). Examples on the fictional EX-2041.
+
+test("CPT-2: the mascarpone's form starts from what its reading proposes, each value marked until it is changed, its first offer priced", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-proposed");
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(inspector).toContainText("Interprété par l'IA depuis la ligne, à relire");
+  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("Mascarpone");
+  await expect(inspector.getByRole("radio", { name: "Ingrédient" })).toBeChecked();
+  await expect(inspector.getByRole("radio", { name: "Grammes" })).toBeChecked();
+  await expect(inspector.getByRole("textbox", { name: "Format" })).toHaveValue("500");
+  await expect(inspector.getByRole("textbox", { name: "Contenant" })).toHaveValue("pot");
+  await expect(marksOf(page)).toHaveCount(5);
+  await expect(inspector).toContainText("Première offreLaiterie exemple, pot de 500 g6,80 € / kg");
+  await keepScreen(page);
+
+  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await expect(marksOf(page)).toHaveCount(4);
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Mascarpone 40 %",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "",
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(rowOf(page, "Mascarpone 40 %")).toContainText("créé");
+  expect(created).toHaveLength(1);
+});
+
+test("CPT-2: a type the reading is not sure of is none chosen, and asked before Créer et relier", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "line-type-unsure",
+    withTheMascarpone({
+      type: null,
+      interpreted: {
+        name: true,
+        type: false,
+        unit: true,
+        packSize: true,
+        packName: true,
+        note: false,
+      },
+    }),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const types = inspector.getByRole("radiogroup", { name: "Type" });
+  await expect(types.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(inspector).toContainText("Choisis un type avant « Créer et relier ».");
+  await expect(marksOf(page)).toHaveCount(4);
+  await keepScreen(page);
+
+  // Nothing is sent without a type: the command is not answered, which the stage would say.
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect(inspector).toContainText("Choisis un type avant « Créer et relier ».");
+  await types.getByRole("radio", { name: "Ingrédient" }).click();
+  await expect(inspector).not.toContainText("Choisis un type");
+});
+
+test("CPT-2: a line the reading takes for a charge says so with Laisser la ligne, its form empty", async ({
+  page,
+}) => {
+  const charge = withTheMascarpone(
+    {
+      kind: "charge",
+      name: null,
+      type: null,
+      unit: null,
+      packSize: null,
+      packName: null,
+      interpreted: {
+        name: false,
+        type: false,
+        unit: false,
+        packSize: false,
+        packName: false,
+        note: false,
+      },
+    },
+    "Ressemble à des frais",
+  );
+  await openTheInvoice(page, "line-charge", charge);
+  await expect(rowOf(page, "MASCARPONE 500G")).toContainText("Ressemble à des frais");
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const callout = inspector.locator(".ui-callout");
+  await expect(callout).toContainText("Ressemble à des frais : laisse la ligne.");
+  await expect(inspector.getByRole("button", { name: "Laisser la ligne" })).toHaveCount(1);
+  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  await expect(inspector).not.toContainText("Interprété par l'IA");
+  await keepScreen(page);
+
+  const left = answerCommand(page, {
+    command: "leaveInvoiceLine",
+    arguments: [EX_2041, LINE.mascarpone],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await callout.getByRole("button", { name: "Laisser la ligne" }).click();
+  await expect.poll(() => left.length).toBe(1);
+});
+
+test("CPT-2: an article of the station of the name proposed comes first in Relier à un article, the offer it gains said under it", async ({
+  page,
+}) => {
+  const articleId = "20000000-0000-4000-8000-0000000000e1";
+  await openTheInvoice(
+    page,
+    "line-existing",
+    withTheMascarpone({
+      name: null,
+      interpreted: {
+        name: false,
+        type: true,
+        unit: true,
+        packSize: true,
+        packName: true,
+        note: false,
+      },
+      existingArticle: {
+        articleId,
+        name: "Mascarpone exemple",
+        icon: "wheat",
+        packSize: { value: "500", unit: "gram" },
+        said: "Une offre de plus : pot de 500 g, 6,80 € / kg.",
+      },
+    }),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const proposed = inspector.locator(".invoice-proposed");
+  await expect(proposed).toContainText("Mascarpone exempleDéjà dans tes articles");
+  await expect(proposed).toContainText("Une offre de plus : pot de 500 g, 6,80 € / kg.");
+  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  await keepScreen(page);
+
+  const linked = answerCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      { kind: "article", articleId, packSize: { value: "500", unit: "gram" } },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await proposed.getByRole("button", { name: "Relier à Mascarpone exemple" }).click();
+  await expect.poll(() => linked.length).toBe(1);
+});
+
+test("CPT-2: the article another line creates comes first, and Relier gives it a second offer", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "line-created-by-another",
+    withTheMascarpone({
+      name: null,
+      interpreted: {
+        name: false,
+        type: true,
+        unit: true,
+        packSize: true,
+        packName: true,
+        note: false,
+      },
+      createdByLine: {
+        lineNumber: 2,
+        name: "Mascarpone 40 %",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: null,
+        said: "Sa deuxième offre : pot de 500 g, 6,80 € / kg.",
+      },
+    }),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const proposed = inspector.locator(".invoice-proposed");
+  await expect(proposed).toContainText("Mascarpone 40 %Créé par la ligne 2");
+  await expect(proposed).toContainText("Sa deuxième offre : pot de 500 g, 6,80 € / kg.");
+  await keepScreen(page);
+
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Mascarpone 40 %",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "",
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await proposed.getByRole("button", { name: "Relier à Mascarpone 40 %" }).click();
+  await expect.poll(() => created.length).toBe(1);
 });

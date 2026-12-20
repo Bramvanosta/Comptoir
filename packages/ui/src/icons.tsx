@@ -81,7 +81,7 @@ export const CopyIcon = iconOf("copy");
 export const CroissantIcon = iconOf("croissant");
 /** The data of the station: the pane Données of the window Réglages. */
 export const DatabaseIcon = iconOf("database");
-/** Data brought in from a file: "Importer des données…". */
+/** Data brought in from a file: "Importer des données". */
 export const DownloadIcon = iconOf("download");
 export const EggIcon = iconOf("egg");
 /** What opens the other actions of what a screen shows: the menu "…". */

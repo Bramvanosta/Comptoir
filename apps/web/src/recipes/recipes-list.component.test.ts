@@ -1061,7 +1061,7 @@ async function chooseUnit(page: Page, unit: string): Promise<void> {
   await page.getByRole("option", { name: unit, exact: true }).click();
 }
 
-test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the categories, offers Nouvelle recette, Importer des données…, which starts the import, and Commencer toward Articles", async ({
+test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the categories, offers Nouvelle recette, Importer des données, which starts the import, and Commencer toward Articles", async ({
   page,
 }) => {
   answerNoRecipe(page);
@@ -1083,7 +1083,7 @@ test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the cat
   );
   await keepScreen(page);
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
   await expect.poll(() => started.length).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
@@ -1100,7 +1100,7 @@ test("CPT-25.16 AC3: an import that does not start is said under its button", as
   failToReachCommand(page, { command: "startImport", arguments: [] });
   await openTheRecipes(page, "import-failed");
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
 
   await expect(page.getByRole("alert")).toHaveText(
     "L'import n'a pas pu commencer. Réessaie dans un instant.",
@@ -1460,7 +1460,7 @@ test("CPT-24.8 AC1: with the reading of a photo off, Nouvelle recette is the but
   );
 });
 
-test("CPT-24.8 AC1, CPT-25.23 AC1: with the reading of a photo on, Nouvelle recette opens Prune A's context menu of its ways, the photo after a separator, and Depuis une photo… opens its sheet over the list", async ({
+test("CPT-24.8 AC1, CPT-25.23 AC1: with the reading of a photo on, Nouvelle recette opens Prune A's context menu of its ways, the photo after a separator, and Depuis une photo opens its sheet over the list", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
@@ -1471,9 +1471,9 @@ test("CPT-24.8 AC1, CPT-25.23 AC1: with the reading of a photo on, Nouvelle rece
   await page.getByRole("button", { name: NEW_RECIPE_BUTTON }).click();
 
   const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⌥⌘N"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo⌥⌘N"]);
   await expect(menu.getByRole("separator")).toHaveCount(1);
-  const fromAPhoto = menu.getByRole("menuitem", { name: "Depuis une photo…" });
+  const fromAPhoto = menu.getByRole("menuitem", { name: "Depuis une photo" });
   await fromAPhoto.hover();
   await expect(fromAPhoto).toHaveAttribute("data-highlighted", "");
   await keepScreen(page);
@@ -1533,9 +1533,9 @@ test("Recette rc.5, entry 5: with no recipe and the reading of a photo on, the N
   await page.getByRole("main").getByRole("button", { name: NEW_RECIPE_BUTTON }).last().click();
 
   const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⌥⌘N"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo⌥⌘N"]);
   await keepScreen(page);
-  await menu.getByRole("menuitem", { name: "Depuis une photo…" }).click();
+  await menu.getByRole("menuitem", { name: "Depuis une photo" }).click();
   await expect(
     page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
   ).toBeVisible();

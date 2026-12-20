@@ -16,9 +16,9 @@ use crate::testing::{
 };
 use crate::{
     ArticleRepository, ArticleToCreate, ArticleType, Invoice, InvoiceFile, InvoiceFileKind,
-    InvoiceId, InvoiceLineLink, InvoiceLineMatching, InvoiceListing, InvoiceRepository,
-    InvoiceState, LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice, OfferRepository,
-    Pack, PackDescription, ReadingByAi, SupplierRepository,
+    InvoiceId, InvoiceLineLink, InvoiceLineMatching, InvoiceLineProposal, InvoiceListing,
+    InvoiceRepository, InvoiceState, LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice,
+    OfferRepository, Pack, PackDescription, ProposedKind, ReadingByAi, SupplierRepository,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -223,6 +223,7 @@ pub async fn lists_the_lines_still_to_link_those_whose_offer_or_article_is_gone_
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
             pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+            note: None,
         }),
         InvoiceLineLink::Left {
             by: LeftBy::Discount,
@@ -535,6 +536,7 @@ pub async fn replaces_an_invoice_with_what_each_of_its_lines_is_linked_to<H: Inv
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
             pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+            note: Some("R\u{E9}f. EX-500".to_string()),
         }),
         InvoiceLineLink::Left {
             by: LeftBy::Discount,
@@ -860,6 +862,58 @@ pub async fn keeps_a_rate_of_vat_just_under_a_hundred_exactly<H: InvoicesHarness
     assert_eq!(found, read);
 }
 
+/// CPT-2 of the acceptance of 0.3.0-rc.1: each line keeps what its reading proposed to create of
+/// it, every value, a charge its kind alone, and none for a line without a proposal.
+pub async fn keeps_what_the_reading_proposed_of_each_line<H: InvoicesHarness>() {
+    let harness = harness::<H>().await;
+    let file = an_invoice_file();
+    let invoice = Invoice::to_read(invoice_id(0xa01), &file, an_arrival());
+    add(&harness, &invoice, &file).await;
+    let boxes = InvoiceLineProposal {
+        kind: ProposedKind::Article,
+        name: Some(
+            Name::parse("Bo\u{EE}te exemple 20x20x8 cm", "the name of an article")
+                .unwrap_or_else(|refusal| panic!("{}", refusal.message)),
+        ),
+        article_type: Some(ArticleType::Packaging),
+        unit: Some(Unit::Piece),
+        pack_size: Some(Quantity::of(Ratio::of(101, 2), Unit::Piece)),
+        pack_name: Some("paquet".to_string()),
+        reference: Some("REF-EX-1".to_string()),
+    };
+    let charge = InvoiceLineProposal {
+        kind: ProposedKind::Charge,
+        name: None,
+        article_type: None,
+        unit: None,
+        pack_size: None,
+        pack_name: None,
+        reference: None,
+    };
+    let read = [Some(boxes), Some(charge), None]
+        .into_iter()
+        .zip(1..)
+        .fold(
+            an_invoice().with_id(invoice.id()),
+            |built, (proposal, at)| {
+                let line = an_invoice_line().with_id(example_id(0xb00 + at).into());
+                built.with_line(match proposal {
+                    Some(proposal) => line.with_proposal(proposal).build(),
+                    None => line.build(),
+                })
+            },
+        )
+        .build();
+
+    outside_the_journal(&harness, async |stores: &mut H::Stores| {
+        stores.replace_invoice(&read).await
+    })
+    .await;
+
+    let found = find(&harness, invoice.id()).await.expect("the invoice");
+    assert_eq!(found, read);
+}
+
 /// The tests of the contract of the invoices for a harness, in one of the two forms of
 /// `__purchasing_contract_tests`.
 #[macro_export]
@@ -882,6 +936,7 @@ macro_rules! invoices_contract {
             reads_the_invoices_recorded_between_two_days_with_their_lines,
             keeps_a_line_without_a_label,
             keeps_a_rate_of_vat_just_under_a_hundred_exactly,
+            keeps_what_the_reading_proposed_of_each_line,
         );
     };
 }

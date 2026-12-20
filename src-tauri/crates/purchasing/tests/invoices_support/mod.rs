@@ -3,15 +3,15 @@
 //! figure is an example of a fictional pastry shop.
 
 use comptoir_example_data::{
-    ExampleInvoice, ExampleInvoiceAsRead, ExampleInvoiceLineLink, ExampleLineAsRead, example_data,
-    invoice_files,
+    ExampleInvoice, ExampleInvoiceAsRead, ExampleInvoiceLineLink, ExampleLineAsRead,
+    ExampleProposal, example_data, invoice_files,
 };
 use comptoir_journal::WriteId;
 use comptoir_kernel::{Amount, Ratio};
 use comptoir_purchasing::testing::{InMemoryPurchasing, an_invoice};
 use comptoir_purchasing::{
     Invoice, InvoiceAsRead, InvoiceFile, InvoiceLineAsRead, InvoiceLineDescription,
-    InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
+    InvoiceLineLink, InvoiceLineProposalAsRead, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
 };
 
 /// The bytes of the file of the set of this name, `EX-2041.pdf`.
@@ -30,6 +30,23 @@ fn line_as_read(line: &ExampleLineAsRead) -> InvoiceLineAsRead {
         amount: Some(line.amount.to_string()),
         vat_rate: Some(line.vat_rate.to_string()),
         article_proposed: line.article_proposed.map(str::to_string),
+        proposal: Some(proposal_as_read(&line.proposal)),
+    }
+}
+
+/// What the reading of the set proposes of a line, each value as the model writes it.
+pub fn proposal_as_read(proposal: &ExampleProposal) -> InvoiceLineProposalAsRead {
+    let text = |value: &str| Some(value.to_string());
+    InvoiceLineProposalAsRead {
+        kind: text(proposal.kind),
+        name: text(proposal.name),
+        article_type: text(proposal.article_type),
+        dosed_in: text(proposal.dosed_in),
+        pack_count: text(proposal.pack_count),
+        pack_size: text(proposal.pack_size),
+        pack_unit: text(proposal.pack_unit),
+        pack_name: text(proposal.pack_name),
+        reference: text(proposal.reference),
     }
 }
 
@@ -90,6 +107,7 @@ fn recorded(invoice: &ExampleInvoice) -> (Invoice, InvoiceFile) {
         amount: Some(line.amount.clone()),
         vat_rate: Some(line.vat_rate.clone()),
         article_proposed: None,
+        proposal: None,
         link: line_link(line.link),
     });
     let vat = invoice

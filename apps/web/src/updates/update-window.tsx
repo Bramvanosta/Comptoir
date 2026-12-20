@@ -138,7 +138,7 @@ function UpdateSaid({ shown }: { readonly shown: UpdatesShown }): ReactElement {
 
 /**
  * The window of the notes of an update, a window of its own that the shell opens on "Nouveautés"
- * and on "Rechercher les mises à jour…": the icon of the application, then, by where the updates
+ * and on "Rechercher les mises à jour": the icon of the application, then, by where the updates
  * stand, the check under way, that the application is up to date, why the update failed, or the version
  * found, the one that runs, its notes from the feed, "Plus tard" and "Installer et redémarrer".
  * Read again each time the shell says the updates changed.

@@ -26,3 +26,33 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - **G-29.1-1. A reading that never reached the provider. Closed on 2026-12-18 by the correction of CPT-29.1 AC2 and CPT-29.2 AC4 ([`../../decisions.md`](../../decisions.md), "Invoices in the core"): a reading failed `provider_unreachable` or `key_missing` adds no reading and leaves the cost.** As it was raised: CPT-29.1 AC2 keeps a reading failed `provider_unreachable` as a reading by AI with a cost, added to the invoice's. The glossary ("Reading by AI") and the client of the API say that a message that never reached Anthropic is no reading and costs nothing, so CPT-29.2's adapter will give none for that failure. The use case keeps whatever reading the port gives, none included; the test of AC2 gives the failed reading a cost as the criterion writes it. On the application, an invoice that waited for the network costs what its answered reading cost. Claude's call, 2026-12-18 ([`../../decisions.md`](../../decisions.md), "Invoices in the core"). CPT-29.1, CPT-29.2.
 - **G-29.2-1. The errors of the API keep no reading. Closed on 2026-12-18 by the correction of CPT-29.2 AC4 ([`../../decisions.md`](../../decisions.md), "Reading an invoice behind the AI port"): a refused key, a missing credit and an overload are errors of the API, not billed, and keep no reading.** As it was raised: CPT-29.2 AC4 kept "each message answered" as a reading by AI of the invoice with its cost, naming `key_refused`, `no_credit` and `provider_busy` beside `not_an_invoice`, `provider_unreachable` alone left out. A refused key (401), a missing credit (400) and an overload (429, 529) are errors of the API, not messages: Anthropic bills none and gives no `usage`, and the client reads them so since Recette rc.5 K for a sheet. The adapter keeps no reading for them and leaves the cost; a message answered, a file that shows no invoice, an answer outside the schema, declined or cut, keeps one. Claude's call, 2026-12-18 ([`../../decisions.md`](../../decisions.md), "Reading an invoice behind the AI port"). CPT-29.2.
 - **G-29.3-1. A line without an article proposed. Closed on 2026-12-18 by the correction of the scope of CPT-29.3 ([`../../decisions.md`](../../decisions.md), "The lines matched by the core"): a line the reading proposed no article for is to link, only a line below zero is left by the core.** As it was raised: the scope of CPT-29.3 left a line "when the reading proposed no article or when its amount is below zero". Its AC1 says "MASCARPONE 500G" is to link with no article proposed, and its AC5 that every line of an invoice without a supplier is to link: a line the reading proposed nothing for would be left, the mascarpone among them, and recorded without its price. The core leaves a line by the label confirmed of its supplier (the delivery) and a discount; any other line without a match waits for the person. Claude's call, 2026-12-18. CPT-29.3.
+
+## Acceptance of 0.3.0-rc.1
+
+### G-rc3-1
+- Ticket: Recette 0.3.0-rc.1 CPT-12, a reading under way
+- Gap: An invoice whose reading is asked, waiting its turn or under way, says "Lecture en cours" after the spinner of the kit in the column "État", and its screen says it under its title the same way; the mockup `M5-factures` draws no reading under way, and CPT-29.6 AC3 had such a row say "Pas encore lue" with nothing that moves. "Pas encore lue" stays under the title of the row, in the place of the supplier, as the mockup draws it for every file not read yet.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1 (decisions.md, "A reading under way"): nothing told the person that the reading was going on.
+- Mockup: `M5-factures` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png
+
+### G-rc3-2-1
+- Ticket: Recette 0.3.0-rc.1 CPT-2, the article another line creates
+- Gap: `Ligne-creee-par-une-autre` draws "Farine T65 exemple" (example) on top of "Relier à un article" with the icon of its type; the row shows the package icon in slate, since an article to create has no icon until the recording gives it one.
+- Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): the core keeps no icon for a line to create, and guessing one on the screen would show another icon than the recording gives.
+- Mockup: `Ligne-creee-par-une-autre` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-created-by-another-light-1280.png
+
+### G-rc3-2-2
+- Ticket: Recette 0.3.0-rc.1 CPT-2, what the article is dosed in, not proposed
+- Gap: The mockups draw "Se dose en" always chosen; when the reading proposes no unit and no pack, none is chosen, and "Créer et relier" asks it under the control, "Choisis comment il se dose avant « Créer et relier ».", as it asks the type.
+- Followed: Claude's call, 2026-12-20, on Bram's decision for the type (decisions.md, "The article a line proposes"): a unit not read is not guessed either.
+- Mockup: `Ligne-type-incertain` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-type-unsure-light-1280.png
+
+### G-rc3-2-3
+- Ticket: Recette 0.3.0-rc.1 CPT-2, a line read before the proposals
+- Gap: No mockup draws a line read before the proposals: its form starts empty but for the pack printed as a unit (`1 kg`, with "Se dose en" following it) and the container printed when it is no unit ("pot" in "Contenant"), neither marked, since the reading interpreted nothing.
+- Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): what the line prints is not an interpretation.
+- Mockup: none
+- Built: no screen; `cpt_2_a_line_read_before_proposes_nothing_interpreted` (src-tauri/tests/invoices_operations.rs)

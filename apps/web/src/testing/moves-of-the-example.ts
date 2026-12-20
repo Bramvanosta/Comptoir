@@ -279,12 +279,17 @@ const THE_RECIPE_ON_ITS_PAGE = aRecipe()
   .build();
 
 /** What uses "Beurre doux": the recipe made for the test. */
-const USES_OF_BEURRE_DOUX: ArticleUses = { uses: [THE_RECIPE], recipesShown: "1 recette" };
+const USES_OF_BEURRE_DOUX: ArticleUses = {
+  uses: [THE_RECIPE],
+  recipesShown: "1 recette",
+  offersShown: "0 offre",
+};
 
 /** What uses the butter once "Beurre doux" merged into it: the recipe made for the test too. */
 const USES_OF_THE_BUTTER_ONCE_MERGED: ArticleUses = {
   uses: [...USES_OF_THE_BUTTER.uses.slice(0, -1), THE_RECIPE, ...USES_OF_THE_BUTTER.uses.slice(-1)],
   recipesShown: "7 recettes",
+  offersShown: USES_OF_THE_BUTTER.offersShown,
 };
 
 /** What merging "Beurre doux" into the butter changes: the recipe follows it. */

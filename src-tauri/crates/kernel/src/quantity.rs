@@ -180,6 +180,31 @@ impl Quantity {
         Ok(self.value.compare(&converted.value))
     }
 
+    /// This quantity counted in another unit as a cost counts it: exactly inside its dimension,
+    /// otherwise with the first of the conversions given that links the two dimensions; none when
+    /// none does. A volume and pieces never convert into each other this way, as no conversion of
+    /// an article links them.
+    pub fn converted_with(&self, unit: Unit, conversions: &[Conversion]) -> Option<Self> {
+        if self.dimension() == unit.dimension() {
+            return Some(self.in_unit_of_same_dimension(unit));
+        }
+        conversions
+            .iter()
+            .find_map(|conversion| self.in_unit(unit, Some(conversion)).ok())
+    }
+
+    /// This quantity counted in another unit through its mass when no one conversion links them,
+    /// a volume to pieces or pieces to a volume: first to grams, then from grams, each with a
+    /// conversion given, exact. What a change of the unit an article is dosed in rewrites, never
+    /// what a cost converts. None when the conversions given do not reach the unit.
+    pub fn through_its_mass(&self, unit: Unit, conversions: &[Conversion]) -> Option<Self> {
+        if let Some(converted) = self.converted_with(unit, conversions) {
+            return Some(converted);
+        }
+        let in_grams = self.converted_with(Unit::Gram, conversions)?;
+        in_grams.converted_with(unit, conversions)
+    }
+
     fn in_unit_of_same_dimension(&self, unit: Unit) -> Self {
         let sizes = Ratio::of(self.unit.size(), unit.size());
         Self::of(self.value.times(&sizes), unit)

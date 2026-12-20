@@ -766,7 +766,7 @@ test("CPT-07.13 AC2: the choice that follows a creation waits for a choice under
   await create(page).click();
   // The creation has started: its button says so, and nothing has been sent yet.
   await expect(
-    popover(page).getByRole("button", { name: "Création en cours…", exact: true }),
+    popover(page).getByRole("button", { name: "Création en cours", exact: true }),
   ).toHaveAttribute("aria-busy", "true");
   expect(creation).toHaveLength(0);
   first.release();

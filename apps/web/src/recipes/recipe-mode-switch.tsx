@@ -26,7 +26,7 @@ function isSwitched(state: unknown): boolean {
  * its own path, so that a link opens either. Choosing the other mode opens its path; the switch of
  * the mode opened then takes the focus back on the mode chosen, where the keyboard left it.
  * "Fiche technique ou édition" (⌘E) in the menu Présentation chooses the other mode; in editing,
- * "Imprimer la fiche technique…" (⌘P) in Fichier opens the sheet, which then prints.
+ * "Imprimer la fiche technique" (⌘P) in Fichier opens the sheet, which then prints.
  */
 export function RecipeModeSwitch({
   recipeId,

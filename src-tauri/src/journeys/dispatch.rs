@@ -11,9 +11,10 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
-    ArticleMergeAsked, DeletionOf, OfferMoveAsked, deletion_of, merge_articles_inner,
-    move_offer_inner, preview_article_merge_inner, preview_offer_move_inner,
-    undo_profitability_deletion_inner, undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
+    ArticleMergeAsked, DeletionOf, OfferMoveAsked, change_article_dose_inner, deletion_of,
+    merge_articles_inner, move_offer_inner, preview_article_dose_inner,
+    preview_article_merge_inner, preview_offer_move_inner, undo_profitability_deletion_inner,
+    undo_purchasing_deletion_inner, undo_recipes_deletion_inner,
 };
 use crate::commands::{
     DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
@@ -73,7 +74,7 @@ use crate::commands::{
     change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_preview_inner, record_invoice_inner,
+    read_invoice_line_first_offer_inner, read_invoice_preview_inner, record_invoice_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -103,6 +104,7 @@ use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inn
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
+use crate::purchasing::WhatFollowsADoseInTheContexts;
 use crate::recipes::IngredientsOfPurchasing;
 use crate::updates::AutomaticCheckFile;
 use crate::venue::VatOfTheVenue;
@@ -769,6 +771,17 @@ routes! { shell;
         let asked = ArticleMergeAsked { kept_article_id, merged_article_id, preferred_offer_id };
         answer(merge_articles_inner(&purchasing, &costs, asked, counted_parts).await)
     };
+    "preview_article_dose" (article_id, dose) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let counted_parts = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database)).counted_parts;
+        answer(preview_article_dose_inner(&purchasing, &costs, article_id, dose, counted_parts).await)
+    };
+    "change_article_dose" (article_id, dose) => {
+        let purchasing = shell.purchasing.ports().await;
+        answer(change_article_dose_inner(&purchasing, &WhatFollowsADoseInTheContexts, article_id, dose).await)
+    };
     // The open panel is a person's: a journey gives its files by their bytes.
     "choose_invoice_files" () => {
         answer(choose_invoice_files_inner(&NoOpenPanel, &shell.chosen_invoice_files).await)
@@ -816,6 +829,11 @@ routes! { shell;
     "create_article_for_invoice_line" (invoice_id, line_id, article) => {
         let ports = shell.purchasing.ports().await;
         answer(create_article_for_invoice_line_inner(&ports, invoice_id, line_id, article).await)
+    };
+    "read_invoice_line_first_offer" (invoice_id, line_id, offer) => {
+        let ports = shell.purchasing.ports().await;
+        let vat = VatOfTheVenue(ports.unit);
+        answer(read_invoice_line_first_offer_inner(ports.unit, &vat, invoice_id, line_id, offer).await)
     };
     "leave_invoice_line" (invoice_id, line_id) => {
         let ports = shell.purchasing.ports().await;

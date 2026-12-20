@@ -56,6 +56,10 @@
   width: 640px;
 }
 
+.ui-sheet[data-width="660"] {
+  width: 660px;
+}
+
 /* What is read beside what it was read from: longer than the window under the toolbar, it scrolls
    inside, its foot a margin from the edge. */
 .ui-sheet[data-width="980"] {

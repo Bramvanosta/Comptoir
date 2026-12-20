@@ -30,7 +30,7 @@ type Pane = (typeof Pane)[keyof typeof Pane];
 const DRAG_REGION = { "data-tauri-drag-region": "" } as const;
 
 /**
- * The window Réglages, a window of its own that the shell opens on "Réglages…" (⌘,): its panes as
+ * The window Réglages, a window of its own that the shell opens on "Réglages" (⌘,): its panes as
  * the tabs of its toolbar, the name of the one shown as the title of the window, Général first.
  * Général holds the appearance, Données the folder of the data, the export and the import,
  * Assistant the entry of the local MCP server and the reading by AI of IA1, Mises à jour the

@@ -276,7 +276,7 @@ where
 
 /// The unit price an offer gives an article as the line of what changes writes it: `8,90 € / kg`,
 /// or `sans prix`.
-fn unit_price_shown(unit_price: &purchasing::ArticleUnitPrice) -> String {
+pub(super) fn unit_price_shown(unit_price: &purchasing::ArticleUnitPrice) -> String {
     match unit_price {
         Ok(priced) => shown_amount_per_reference_unit(&priced.amount, priced.per.unit()),
         Err(_) => WITHOUT_A_PRICE.to_string(),

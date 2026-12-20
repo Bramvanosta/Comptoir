@@ -1299,3 +1299,49 @@ Decided by Bram on 2026-12-18 without a mockup ([`../../decisions.md`](../../dec
 - Followed: A deliberate change decided by Bram at the acceptance of 0.2.0: the two labels did not say they were the names of two variants; the wider labels keep the name of a supplier on two lines at most.
 - Mockup: assets/rc5/Variante-premiere.png
 - Built: evidence/0.2.0/articles-list-first-variant-light-1280.png, evidence/0.2.0/articles-list-first-variants-of-two-offers-light-1280.png
+
+## Acceptance of 0.3.0-rc.1, the inspector of an article
+
+Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouche): each entry compares the inspector with the mockup it was built from.
+
+### G-rc3-7
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-7
+- Gap: Under the butter's offers, one row: "Comparer les offres", then a button + ("Ajouter") whose menu holds "Ajouter une offre" and "Ajouter une variante"; `Article-comparer-bouton` draws "Ajouter une offre" and "Comparer les offres" side by side, and the acceptance of 0.1.0-rc.5 had added "Ajouter une variante" after them, the three wrapping on two lines (G-15.1-4). An article without offers keeps the button "Ajouter une offre" alone, a menu of one entry hiding its only action; an article with variants keeps "Comparer les offres" and "Ajouter une variante", its offers added from the menu "…" of each variant.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1: the actions took several lines, and the two additions framed the comparison. The screenshot is taken natively, the menu open.
+- Mockup: ../15-supplier-report/assets/15.1/mockup-article-compare-button-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-additions-menu-light-1280.png
+
+### G-rc3-8
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-8
+- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in its card, under its pack and its unit price, with "Annuler" before "Enregistrer". The mockups draw no form in a card, and no menu item "Changer le prix".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price. The screenshot is taken natively, the form open in the card of the plaque.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png
+
+### G-rc3-10
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-10, an article deleted with its offers
+- Gap: "Supprimer l'article" on an article with offers and no recipe opens a sheet that no mockup of the article draws, "Supprimer Citron vert ?" (example) with "Ses 2 offres seront supprimées aussi.", "Annuler" and "Supprimer"; `Article-suppression-refusee` draws only the refusal for recipes, and P-16 deleted an article without a question.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1 ("il faut informer mais toujours autoriser de tout supprimer", decisions.md, "An article deleted with its offers"); the sheet takes the shape of `Geste-supprimer` (the red bin, the question as its title, what goes with it, "Annuler" then "Supprimer" in red).
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-deletion-asked-light-1280.png
+
+### G-rc3-9
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-9, the refusal of the deletion of an article recipes use
+- Gap: The sheet "Beurre doux 82 % ne peut pas être supprimé" says what to do after the count, "Ces 6 recettes l'utilisent. Retire-le de ces recettes, ou remplace-le, puis supprime-le.", and names the recipes as tags side by side that wrap, each a link to its recipe; `Article-suppression-refusee` draws "Ces 6 recettes l'utilisent." and one tight line per recipe with its chevron. The sheets of a channel, of an appliance and of a supplier, drawn by the same component, show their tags the same way.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1: nine lines with chevrons did not say what to do and took the height of the window.
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-deletion-refused-light-1280.png
+
+### G-rc3-6-1
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-6, the unit an article is dosed in
+- Gap: In the sheet "Doser … en …", the rows of "Recettes" show the name of the recipe and its quantity without the badge of its category; `Dosage-convertit` and `Dosage-poids-manquant` draw each recipe with its icon in the hue of its category.
+- Followed: The preview of the core names the recipe of each line by its identifier, not its category nor its icon, which Recipes would have to give the use case through its port for a badge alone; the rows keep their order, their title and what is said under them, as drawn. To close with the next change of the port of the recipes that hold an article.
+- Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-offers-dose-converts-light-1280.png
+
+### G-rc3-6-2
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-6, the unit an article is dosed in
+- Gap: Activité says the change "Dosage de Œufs exemple : grammes → pièces", where the note of `Dosage-fait` says "grammes, puis pièces".
+- Followed: The arrow of the plan Bram accepted ("Dosage de X : grammes → pièces"), which reads as the other changes of a value in Activité.
+- Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png

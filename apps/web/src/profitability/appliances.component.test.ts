@@ -243,14 +243,14 @@ test("CPT-11.6 AC2: « Four à sole » created with 9 kW from Créer cet apparei
   await checkScreen(page);
 });
 
-test("CPT-11.6 AC3: the oven's utilisation changed to 50 % from Modifier… is kept and its row shows it; 120 % is refused on its field and nothing changes", async ({
+test("CPT-11.6 AC3: the oven's utilisation changed to 50 % from Modifier is kept and its row shows it; 120 % is refused on its field and nothing changes", async ({
   page,
 }) => {
   const reads = answerTheAppliancesScreen(page);
   await openScreen(page, { screen: Screen.ProfitabilityAppliances, state: "edited" });
 
   await rowOf(page, OVEN.name).getByRole("button", { name: "Actions de Four ventilé" }).click();
-  await page.getByRole("menuitem", { name: "Modifier l'appareil…" }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'appareil" }).click();
   const editing = appliancesOf(page).getByRole("form", { name: "Modification de Four ventilé" });
   await expect(editing.getByRole("textbox", { name: "Nom" })).toBeFocused();
   await expect(editing.getByRole("textbox", { name: "Nom" })).toHaveValue(OVEN.name);

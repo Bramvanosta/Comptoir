@@ -45,9 +45,9 @@ pub use shapes::{
     ExampleFixedCharge, ExampleFixedChargeAmount, ExampleIngredient, ExampleInvoice,
     ExampleInvoiceAsRead, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleInvoiceToRead,
     ExampleKwhPrice, ExampleLabelConfirmed, ExampleLineAsRead, ExampleNestedRecipe, ExampleOffer,
-    ExamplePackaging, ExampleProduct, ExampleProductionHours, ExamplePurchasePrice, ExampleRecipe,
-    ExampleSale, ExampleStep, ExampleSupplier, ExampleTargetHourlyRate, ExampleVatAtRate,
-    ExampleVenue, ExampleYield,
+    ExamplePackaging, ExampleProduct, ExampleProductionHours, ExampleProposal,
+    ExamplePurchasePrice, ExampleRecipe, ExampleSale, ExampleStep, ExampleSupplier,
+    ExampleTargetHourlyRate, ExampleVatAtRate, ExampleVenue, ExampleYield,
 };
 
 /// A day the set writes, which is one: a day of the calendar written by hand.

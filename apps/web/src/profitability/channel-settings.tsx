@@ -170,7 +170,7 @@ function SettingField({
  * "Réglages du canal": its name, its default VAT, its flat amount per piece and its target margin
  * rate, each changed in place (`Canaux`, `Rentabilite-canal-vide`); at a venue not subject to VAT,
  * no VAT (`Rentabilite-canaux-sans-tva`, Q-1103). A setting not yet typed shows its unit as a
- * placeholder. "Renommer le canal…" gives the focus to its name (CPT-16.22).
+ * placeholder. "Renommer le canal" gives the focus to its name (CPT-16.22).
  */
 export function ChannelSettings({
   channel,

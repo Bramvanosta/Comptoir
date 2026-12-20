@@ -73,6 +73,7 @@ const usesOf = (
     })),
   ],
   recipesShown: `${recipes.length} recettes`,
+  offersShown: `${offers.length} ${offers.length < 2 ? "offre" : "offres"}`,
 });
 
 /** The price of a preferred offer, its one price, current, as the core writes it on 30 November. */

@@ -1,4 +1,4 @@
-//! The search of "Aller à…": one text over the recipes, the categories, the articles and the
+//! The search of "Aller à": one text over the recipes, the categories, the articles and the
 //! actions, answered grouped, ordered and written by the core. Recipes, Profitability, Purchasing
 //! and the journal meet here.
 
@@ -59,19 +59,19 @@ const ACTIONS: [ActionListed; 6] = [
     },
     ActionListed {
         action: PaletteAction::Export,
-        name: "Exporter les données…",
+        name: "Exporter les données",
         icon: "download",
         menu_item: None,
     },
     ActionListed {
         action: PaletteAction::Import,
-        name: "Importer des données…",
+        name: "Importer des données",
         icon: "package-open",
         menu_item: None,
     },
     ActionListed {
         action: PaletteAction::Settings,
-        name: "Réglages…",
+        name: "Réglages",
         icon: "settings",
         menu_item: Some(SETTINGS_MENU_ITEM),
     },
@@ -326,7 +326,7 @@ pub mod tauri_commands {
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
 
-    /// The results of "Aller à…" for a text, grouped and written.
+    /// The results of "Aller à" for a text, grouped and written.
     #[tauri::command]
     #[specta::specta]
     pub async fn search_everything(

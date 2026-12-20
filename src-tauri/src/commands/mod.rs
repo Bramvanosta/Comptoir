@@ -14,6 +14,7 @@ mod component_proposals;
 mod components;
 mod costs;
 mod deletions;
+mod doses;
 mod exports;
 mod fixed_charges;
 mod full_costs;
@@ -99,6 +100,7 @@ pub use deletions::{
     DeletionOf, deletion_of, undo_profitability_deletion_inner, undo_purchasing_deletion_inner,
     undo_recipes_deletion_inner,
 };
+pub use doses::{change_article_dose_inner, preview_article_dose_inner};
 pub use exports::read_last_export_inner;
 pub use fixed_charges::{
     add_fixed_charge_amount_inner, check_fixed_charge_amount_inner,
@@ -117,7 +119,7 @@ pub use invoice_reviewed::{
     FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
     leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
-    read_invoice_preview_inner, read_invoice_with_exact_inner,
+    read_invoice_line_first_offer_inner, read_invoice_preview_inner, read_invoice_with_exact_inner,
 };
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
@@ -405,6 +407,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             moves::tauri_commands::preview_offer_move,
             moves::tauri_commands::preview_article_merge,
             moves::tauri_commands::merge_articles,
+            doses::tauri_commands::preview_article_dose,
+            doses::tauri_commands::change_article_dose,
             invoices::tauri_commands::choose_invoice_files,
             invoices::tauri_commands::read_invoice_files,
             invoices::tauri_commands::retry_invoice_reading,
@@ -416,6 +420,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_reviewed::tauri_commands::correct_invoice_line,
             invoice_reviewed::tauri_commands::link_invoice_line,
             invoice_reviewed::tauri_commands::create_article_for_invoice_line,
+            invoice_reviewed::tauri_commands::read_invoice_line_first_offer,
             invoice_reviewed::tauri_commands::leave_invoice_line,
             invoice_reviewed::tauri_commands::discard_invoice,
             invoice_recorded::tauri_commands::read_invoice_line_change,

@@ -28,6 +28,20 @@ const material = (page: Page) =>
 const componentLineOf = (page: Page, name: string) =>
   page.getByRole("list", { name: "Composants" }).locator("li.ui-row").filter({ hasText: name });
 const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
+/**
+ * Opens the form of a new price of the plaque of the dairy, the preferred offer of the butter, from
+ * "Changer le prix" of its menu "…", once its prices are read; gives the form, in its card.
+ */
+async function openThePriceForm(page: Page) {
+  await expect(prices(page).locator(".article-prices-since").first()).toBeVisible();
+  await page
+    .getByRole("button", { name: "Autres actions, l'offre Laiterie exemple, plaque de 1 kg" })
+    .click();
+  await page.getByRole("menuitem", { name: "Changer le prix" }).click();
+  return page.getByRole("form", {
+    name: "Changer le prix de l'offre Laiterie exemple, plaque de 1 kg",
+  });
+}
 /** The cell of the price of an article in the table of Articles. */
 const priceCellOf = (page: Page, name: string) =>
   page
@@ -64,12 +78,15 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   await expect(priceCellOf(page, BUTTER)).toHaveText(
     /^9,40\s€\s\/ kg\s*depuis le 12 nov\., facture EX-2026$/u,
   );
-  const day = prices(page).getByLabel("À partir du", { exact: true });
+  // The form of a new price in the card of the plaque, from its menu (CPT-8 of the acceptance of
+  // 0.3.0-rc.1).
+  const form = await openThePriceForm(page);
+  const day = form.getByLabel("À partir du", { exact: true });
   await expect(day).toHaveValue("30 nov. 2026");
   // The day typed as a person writes it in French.
   await day.fill("30 novembre 2026");
-  await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,40");
-  await prices(page).getByRole("button", { name: "Enregistrer" }).click();
+  await form.getByRole("textbox", { name: "Nouveau prix" }).fill("11,40");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "11,40" })).toHaveText(
     "Le prix de 11,40 € du 30 nov. 2026 est enregistré.",
@@ -145,9 +162,10 @@ test("CPT-15.2 AC2, CPT-15.15 AC1 and AC3: a price of 11,00 € added to the but
   await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(4);
   await checkAndKeepScreen(page, { screen: "articles", state: "butter-selected-journey" });
 
-  await expect(prices(page).getByLabel("À partir du", { exact: true })).toHaveValue("30 nov. 2026");
-  await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
-  await prices(page).getByRole("button", { name: "Enregistrer" }).click();
+  const form = await openThePriceForm(page);
+  await expect(form.getByLabel("À partir du", { exact: true })).toHaveValue("30 nov. 2026");
+  await form.getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "11,00" })).toHaveText(
     "Le prix de 11,00 € du 30 nov. 2026 est enregistré.",

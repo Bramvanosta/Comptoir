@@ -5,17 +5,24 @@ import {
   Field,
   FieldType,
   Popover,
+  Segmented,
   SegmentedSize,
+  Text,
+  TextSize,
+  TextTone,
   TriggerLook,
   TwoWaySwitch,
 } from "@comptoir/ui";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ErrorDto, ShownWeight, TypedQuantity } from "../api/bindings.ts";
+import type { ErrorDto, ShownWeight, TypedQuantity, Unit } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { DATA_CHANGED_EVENT } from "../data/data-changed.ts";
+import { ArticleDoseSheet } from "./article-dose-sheet.tsx";
 import type { ArticleChangeNotDone } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
+import { useDoseBanner } from "./dose-banner.ts";
 
 /** A conversion an article holds: what a piece of it weighs, and what a litre of it weighs. */
 type Weight = Article["conversions"][number];
@@ -195,9 +202,30 @@ export function ConversionsForm({
   );
 }
 
+/** The units "Se dose en" offers: grams, pieces, litres. */
+const DOSES = ["gram", "piece", "litre"] as const;
+type Dose = (typeof DOSES)[number];
+
+const isDose = (unit: string): unit is Dose => DOSES.some((dose) => dose === unit);
+
+/** The way of "Se dose en" an article's unit is: a kilogram counts as grams, a millilitre as litres. */
+function doseOf(unit: Unit): Dose {
+  switch (unit) {
+    case "kilogram":
+      return "gram";
+    case "millilitre":
+      return "litre";
+    default:
+      return unit;
+  }
+}
+
 /**
- * The tag of the unit of the article, `En grammes`, which opens its conversions: what a piece of
- * it weighs and what a litre of it weighs, which bring an offer in another unit to its price.
+ * The tag of the unit of the article, `En grammes`, which opens its conversions: on top, what it
+ * is dosed in, "Se dose en" (CPT-6), whose other unit closes the popover and opens the sheet
+ * "Doser … en …", which writes nothing until confirmed; then what a piece of it weighs and what a
+ * litre of it weighs, which bring an offer in another unit to its price. Once dosed, the banner
+ * says what followed, with "Annuler", and the article is read again.
  */
 export function ArticleConversions({
   article,
@@ -208,24 +236,62 @@ export function ArticleConversions({
 }): ReactElement {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [dosedIn, setDosedIn] = useState<Dose | undefined>(undefined);
+  const showTheBanner = useDoseBanner();
+  const current = doseOf(article.unit);
   return (
-    <Popover
-      trigger={{ look: TriggerLook.Tag, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
-      label={t("purchasing.article.conversionsTitle")}
-      open={isOpen}
-      onOpenChange={setIsOpen}
-    >
-      <p className="article-popover-title" aria-hidden="true">
-        {t("purchasing.article.conversionsTitle")}
-      </p>
-      <ConversionsForm
+    <>
+      <Popover
+        trigger={{ look: TriggerLook.Tag, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
+        label={t("purchasing.article.conversionsTitle")}
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <p className="article-popover-title" aria-hidden="true">
+          {t("purchasing.article.conversionsTitle")}
+        </p>
+        <div className="article-conversions-dose">
+          <span className="article-conversions-label" aria-hidden="true">
+            {t("purchasing.article.dose.label")}
+          </span>
+          <Segmented
+            label={t("purchasing.article.dose.label")}
+            options={DOSES.map((dose) => ({
+              value: dose,
+              label: t(`purchasing.article.dose.units.${dose}`),
+            }))}
+            value={current}
+            onValueChange={(unit) => {
+              if (isDose(unit) && unit !== current) {
+                setIsOpen(false);
+                setDosedIn(unit);
+              }
+            }}
+          />
+          <Text tone={TextTone.Muted} size={TextSize.Small}>
+            {t("purchasing.article.dose.hint")}
+          </Text>
+        </div>
+        <hr className="article-conversions-rule" />
+        <ConversionsForm
+          article={article}
+          onChanged={(changed) => {
+            setIsOpen(false);
+            onChanged(changed);
+          }}
+          onCancel={() => setIsOpen(false)}
+        />
+      </Popover>
+      <ArticleDoseSheet
         article={article}
-        onChanged={(changed) => {
-          setIsOpen(false);
-          onChanged(changed);
+        unit={dosedIn}
+        onClose={() => setDosedIn(undefined)}
+        onDosed={(dosed) => {
+          showTheBanner(dosed);
+          // The article, its offers and its uses are read again in their new unit.
+          window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
         }}
-        onCancel={() => setIsOpen(false)}
       />
-    </Popover>
+    </>
   );
 }

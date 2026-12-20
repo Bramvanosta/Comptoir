@@ -628,7 +628,7 @@
         "readOnlyHint": false,
         "title": "Change an article"
       },
-      "description": "Changes the fields given of an article: its name, its type, its unit, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+      "description": "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "ArticleType": {
@@ -721,6 +721,161 @@
       },
       "name": "change_article",
       "title": "Change an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change the unit of an article"
+      },
+      "description": "Doses an article (`articleId`) in another unit (`dose`), with what follows, in one change: the weights given kept on the article; each offer and each line of a recipe that still converts stays as typed, and those that would stop converting take the value given in `values`, or the one their mass gives between pieces and litres, or stay as they are, their cost incomplete; each packaging takes its quantity per piece in the new unit, from the weight of a piece or from `values`, refused when neither. An article sold on a channel stays in pieces (`article_sold`). Read `preview_article_dose` first. Answers `write`, which `undo_write` undoes whole, and `said`, the sentence of the application. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "DoseInput": {
+            "additionalProperties": false,
+            "description": "The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep with it, each left out (or `null`) to keep the article's, and the values typed.",
+            "properties": {
+              "litreWeight": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/QuantityInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pieceWeight": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/QuantityInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "values": {
+                "items": {
+                  "$ref": "#/$defs/DoseValueInput"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "unit"
+            ],
+            "type": "object"
+          },
+          "DoseRowKind": {
+            "description": "What a row of a change of dose is: an offer of the article, a line of a recipe that holds it, a packaging of a product on a channel that it is.",
+            "enum": [
+              "offer",
+              "component",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "DoseValueInput": {
+            "additionalProperties": false,
+            "description": "A value typed in the new unit for a row that would stop converting: the pack size of an offer, the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/DoseRowKind"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "value"
+            ],
+            "type": "object"
+          },
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures of the preview count beside the material, which they always count: `labour`, `energy` and `workshop`, each `true` unless the call says `false`; left out of the call, every part is counted. The change itself ignores it."
+          },
+          "dose": {
+            "$ref": "#/$defs/DoseInput",
+            "description": "The unit asked (`gram`, `kilogram`, `millilitre`, `litre`, `piece`), the weight of a piece and of a litre to keep with it, each left out to keep the article's, and `values`, a value in the new unit for each row `preview_article_dose` answers with a field (`kind`: `offer`, `component` or `packaging`, its `id`, and its `value` as a decimal text)."
+          }
+        },
+        "required": [
+          "articleId",
+          "dose"
+        ],
+        "type": "object"
+      },
+      "name": "change_article_dose",
+      "title": "Change the unit of an article"
     },
     {
       "annotations": {
@@ -2529,7 +2684,7 @@
         "readOnlyHint": false,
         "title": "Ask to delete an article"
       },
-      "description": "Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants. An article that has offers or that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
+      "description": "Asks a person to delete an article (`id`, as `list_articles` gives it), with its variants, and its offers with their prices. An article that a recipe holds is refused (`article_in_use`), one sold on a channel (`article_sold`) or packing a product on one (`article_used_as_packaging`) too, each naming them. Changes nothing now: it leaves a request to validate, which waits in Activité until a person accepts it, which deletes it, or refuses it. A deletion the rules refuse is refused now, with the kind and the data its command gives, and nothing is asked. Answers `requestId`, `state` (`waiting`), `said`, the sentence of the application saying a person validates it in Activité, and `request`, what the person will be asked: the request as Activité lists it, who asked it, `verbShown`, `objectShown` and `detailShown`. The request is kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -3265,6 +3420,161 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Preview a change of the unit of an article"
+      },
+      "description": "What dosing an article (`articleId`) in another unit (`dose`) would change, today at the venue, on the parts counted (`countedParts`): `title`, `text` and `action`; `weights`, the weight of a piece or of a litre the change needs, with what the article holds; `offers`, `recipes` (the lines of the recipes that hold it) and `packaging`, each row with what becomes of it (`fate`: `inTheUnit`, `converts`, which stays as typed, `rewritten` in the new unit, or `leftWithout` a value, its cost incomplete) and, for a row rewritten or left without, the `value` it takes; `changes`, the price of the preferred offer before and after and each cost that changes; `changesSaid`; `incomplete`, the recipes whose cost would be incomplete; `blocked`, the channels an article sold in pieces is on, which keep it in pieces; `canDose`. Every sentence is written by the core. Read only.",
+      "inputSchema": {
+        "$defs": {
+          "CountedPartsInput": {
+            "additionalProperties": false,
+            "description": "The parts of a cost the figures count beside the material, as Réglages of the application chooses them: each counted unless the call says `false`.",
+            "properties": {
+              "energy": {
+                "description": "The energy of the appliances of the steps at the price of the kWh; `true` when left out.",
+                "type": "boolean"
+              },
+              "labour": {
+                "description": "The working time of the steps at the target hourly rate; `true` when left out.",
+                "type": "boolean"
+              },
+              "workshop": {
+                "description": "The share of the workshop, the working time at the hourly cost of the workshop; `true` when left out.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "DoseInput": {
+            "additionalProperties": false,
+            "description": "The dose a person asks of an article: the unit, the weight of a piece and of a litre to keep with it, each left out (or `null`) to keep the article's, and the values typed.",
+            "properties": {
+              "litreWeight": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/QuantityInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pieceWeight": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/QuantityInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "values": {
+                "items": {
+                  "$ref": "#/$defs/DoseValueInput"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "unit"
+            ],
+            "type": "object"
+          },
+          "DoseRowKind": {
+            "description": "What a row of a change of dose is: an offer of the article, a line of a recipe that holds it, a packaging of a product on a channel that it is.",
+            "enum": [
+              "offer",
+              "component",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "DoseValueInput": {
+            "additionalProperties": false,
+            "description": "A value typed in the new unit for a row that would stop converting: the pack size of an offer, the quantity of a line, the quantity per piece of a packaging, a decimal text such as `60`.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/DoseRowKind"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "value"
+            ],
+            "type": "object"
+          },
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "countedParts": {
+            "$ref": "#/$defs/CountedPartsInput",
+            "description": "The parts of a cost the figures of the preview count beside the material, which they always count: `labour`, `energy` and `workshop`, each `true` unless the call says `false`; left out of the call, every part is counted. The change itself ignores it."
+          },
+          "dose": {
+            "$ref": "#/$defs/DoseInput",
+            "description": "The unit asked (`gram`, `kilogram`, `millilitre`, `litre`, `piece`), the weight of a piece and of a litre to keep with it, each left out to keep the article's, and `values`, a value in the new unit for each row `preview_article_dose` answers with a field (`kind`: `offer`, `component` or `packaging`, its `id`, and its `value` as a decimal text)."
+          }
+        },
+        "required": [
+          "articleId",
+          "dose"
+        ],
+        "type": "object"
+      },
+      "name": "preview_article_dose",
+      "title": "Preview a change of the unit of an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "What merging two articles would change"
       },
       "description": "What merging an article (`mergedArticleId`) into the one kept (`keptArticleId`) would change, today at the venue, on the parts counted (`countedParts`): `title`; `changes`, each recipe that follows the article merged with its cost per unit once merged, the offers it moves and the offer the article kept prefers after it; `offersMoved`, the offers it moves, each by its identifier; `preferredOfferId`, the offer the article kept prefers after it, the one given or, left out, its own preferred offer, or the merged article's when it has none; `recipesFollowing`, the recipes that follow the article merged; `recipesHoldingBoth` and `holdingBothSaid`, the recipes that hold both and keep two lines; `text`, `note` and `footnote`, every sentence written by the core. A merge that would be refused is refused as `merge_articles` refuses it. Read only.",
@@ -3443,7 +3753,7 @@
         "readOnlyHint": true,
         "title": "An invoice and its lines"
       },
-      "description": "One supplier invoice (`id`) as the application shows it: its state (`recorded` once a person recorded it), its title and its subtitle, its fields (its supplier, its number, its date and its amount), each line with its article and what it is linked to (`state`: `linked` to an offer, `to_gain_an_offer`, `to_create`, `to_link`, `left`), its quantity, its price compared with the price before (`price`) and what is said of it, the total of the lines checked against the amount, and the name of its file and when it was read. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the invoice and the total of its lines, and each line by `lineId` in the same order (its quantity, its unit price and its amount, and `price`, the price of one pack of its offer it gives, its unit price and the price before, in euros, with `wrote`, the purchase price the recording of this invoice wrote, its source the invoice, or `matched`, the purchase price of the offer it matched, for which nothing was written, each with its `purchasePriceId` and its `day`, and `toWrite`, whether recording an invoice to review would write it; `price` is `null` for a line that gives no price) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Never the file itself nor what its readings cost. An unknown invoice is refused (`unknown_invoice`). An invoice is read and recorded by a person in the application. Read only.",
+      "description": "One supplier invoice (`id`) as the application shows it: its state (`recorded` once a person recorded it), its title and its subtitle, its fields (its supplier, its number, its date and its amount), each line with its article and what it is linked to (`state`: `linked` to an offer, `to_gain_an_offer`, `to_create`, `to_link`, `left`), its quantity, its price compared with the price before (`price`) and what is said of it, and for a line to link what its reading proposes to create of it (`proposal`: an article, a charge or a discount, the name, type, unit, pack, container and note of an article, the article of the station of that name without an offer of the supplier, or the line that creates it), the total of the lines checked against the amount, and the name of its file and when it was read. Every figure and sentence is written as the application shows it, and `exact` gives the amount of the invoice and the total of its lines, and each line by `lineId` in the same order (its quantity, its unit price and its amount, and `price`, the price of one pack of its offer it gives, its unit price and the price before, in euros, with `wrote`, the purchase price the recording of this invoice wrote, its source the invoice, or `matched`, the purchase price of the offer it matched, for which nothing was written, each with its `purchasePriceId` and its `day`, and `toWrite`, whether recording an invoice to review would write it; `price` is `null` for a line that gives no price) as an exact number, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Never the file itself nor what its readings cost. An unknown invoice is refused (`unknown_invoice`). An invoice is read and recorded by a person in the application. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

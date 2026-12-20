@@ -9,22 +9,24 @@ mod support;
 
 use std::sync::Arc;
 
-use comptoir_example_data::supplier_id;
+use comptoir_example_data::{example_data, supplier_id};
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_once};
 use comptoir_journal::{Actor, ChangeRecorder};
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Amount, Ratio, Refusal};
+use comptoir_kernel::{Amount, Quantity, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, day};
 use comptoir_purchasing::{
-    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ChangeInvoiceRequest,
+    AddInvoiceOutcome, AddInvoicePorts, AddInvoiceRequest, ArticleType, ChangeInvoiceRequest,
     CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, CorrectedField,
     DiscardInvoiceOutcome, DiscardInvoicePorts, DiscardInvoiceRequest, Invoice, InvoiceAsRead,
     InvoiceChange, InvoiceCorrectionOutcome, InvoiceField, InvoiceFile, InvoiceFileKind, InvoiceId,
     InvoiceLineCorrection, InvoiceListing, InvoiceRead, InvoiceReadingFailure, InvoiceState,
-    KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, ListedInvoice,
+    KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, LineProposed,
+    LinkInvoiceLinePorts, ListedInvoice, MarkInvoiceLineToCreateRequest, PriceOfAFirstOfferPorts,
     ReadInvoicePorts, ReadingByAi, add_invoice_to_read, change_invoice, correct_invoice_line,
-    discard_invoice, keep_invoice_reading, list_invoices, read_invoice, read_invoice_file,
+    discard_invoice, keep_invoice_reading, list_invoices, mark_invoice_line_to_create,
+    price_of_a_first_offer, read_invoice, read_invoice_file,
 };
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
@@ -651,4 +653,123 @@ fn cpt_29_1_ac4_ex_2041_discarded_is_gone_with_its_file_and_a_recorded_invoice_i
     assert!(given.file(ex_2033()).is_some());
     assert_eq!(given.list().len(), 10);
     given.assert_nothing_journaled();
+}
+
+// CPT-2 of the acceptance of 0.3.0-rc.1: what a line to link proposes on top of "Relier à un
+// article", and the price of the first offer of the article it would create.
+
+/// An article of the set that Laiterie exemple sells nothing of.
+fn an_article_without_an_offer_of_laiterie() -> &'static str {
+    let set = example_data();
+    set.articles
+        .iter()
+        .find(|article| {
+            !set.offers.iter().any(|offer| {
+                offer.article_id == article.id && offer.supplier_id == supplier_id::LAITERIE
+            })
+        })
+        .map(|article| article.name)
+        .expect("an article Laiterie exemple does not sell")
+}
+
+#[test]
+fn cpt_2_a_line_whose_proposal_names_an_article_without_an_offer_of_the_supplier_proposes_it() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let name = an_article_without_an_offer_of_laiterie();
+    let mut answer = the_answer_for_ex_2041();
+    let proposal = answer.lines[2].proposal.as_mut().expect("its proposal");
+    proposal.name = Some(name.to_string());
+    let read = given
+        .keep(added.id(), Ok(answer), Some(ANSWERED))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let read = given.read(read.id());
+
+    let Some(LineProposed::Existing { article, pack, .. }) = &read.lines[2].proposed else {
+        panic!("the article of the station: {:?}", read.lines[2].proposed);
+    };
+    assert_eq!(article.name().value(), name);
+    let pack = pack.as_ref().expect("the pack the line proposes");
+    assert_eq!(pack.size(), &Quantity::of(500, Unit::Gram));
+    assert!(
+        read.lines[0].proposed.is_none() && read.lines[3].proposed.is_none(),
+        "a line linked or left proposes nothing"
+    );
+}
+
+#[test]
+fn cpt_2_a_line_whose_proposal_names_the_article_another_line_creates_proposes_that_line() {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let mut answer = the_answer_for_ex_2041();
+    let mut second = answer.lines[2].clone();
+    second.label = "MASCARPONE 1KG".to_string();
+    let proposal = second.proposal.as_mut().expect("its proposal");
+    proposal.name = Some("Mascarpone 40 %".to_string());
+    proposal.pack_size = Some("1".to_string());
+    proposal.pack_unit = Some("kg".to_string());
+    answer.lines.push(second);
+    let read = given
+        .keep(added.id(), Ok(answer), Some(ANSWERED))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let request = MarkInvoiceLineToCreateRequest {
+        invoice_id: read.id(),
+        line_id: read.lines()[2].id(),
+        name: "Mascarpone 40 %".to_string(),
+        article_type: ArticleType::Ingredient,
+        unit: Unit::Gram,
+        pack_size: Quantity::of(500, Unit::Gram),
+        pack_name: None,
+        note: None,
+        actor: the_person(),
+    };
+    let ports = LinkInvoiceLinePorts {
+        writes: &given.unit,
+    };
+    at_once(mark_invoice_line_to_create(ports, request))
+        .unwrap_or_else(|e| panic!("the unit: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let shown = given.read(read.id());
+
+    let Some(LineProposed::CreatedBy {
+        line_id,
+        article,
+        pack,
+        ..
+    }) = &shown.lines[4].proposed
+    else {
+        panic!("the line that creates it: {:?}", shown.lines[4].proposed);
+    };
+    assert_eq!(*line_id, read.lines()[2].id());
+    assert_eq!(article.name.value(), "Mascarpone 40 %");
+    assert_eq!(
+        pack.as_ref().map(|pack| pack.size().clone()),
+        Some(Quantity::of(1, Unit::Kilogram))
+    );
+}
+
+#[test]
+fn cpt_2_the_first_offer_of_the_mascarpone_in_a_pot_of_500_g_is_priced_6_80_euros_per_kilogram() {
+    let given = Given::the_example_data();
+    let read = given.ex_2041_to_review();
+    let ports = PriceOfAFirstOfferPorts {
+        invoices: &given.unit,
+        venue: &given.venue,
+    };
+
+    let priced = at_once(price_of_a_first_offer(
+        ports,
+        read.id(),
+        read.lines()[2].id(),
+        Unit::Gram,
+        Quantity::of(500, Unit::Gram),
+    ))
+    .unwrap_or_else(|e| panic!("the read: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    .expect("a price");
+
+    assert_eq!(priced.unit_price, Some(euros(680)));
+    assert_eq!(priced.per, Quantity::of(1, Unit::Kilogram));
 }

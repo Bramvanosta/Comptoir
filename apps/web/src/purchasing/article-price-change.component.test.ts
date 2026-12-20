@@ -10,6 +10,7 @@ import {
   FLOUR,
   THE_BUTTERS_LAST_CHANGE,
 } from "../testing/price-changes-of-the-example.ts";
+import { openThePriceForm } from "../testing/price-change-form.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: Articles and what the last change of a price did,
@@ -88,12 +89,12 @@ test("CPT-15.2 AC2: a price of 11,00 € added to the plaque on the set's today 
 }) => {
   await openTheArticle(page, "price-rise-under-target", BUTTER);
   await expect(sentencesOf(page)).toHaveCount(4);
-  const prices = inspectorOf(page).getByRole("region", { name: "Prix de l'offre retenue" });
   const added = answerElevenEurosOnThePlaque(page);
   const before = await callsHandedBackTo(page, "read_last_price_change_of_article");
 
-  await prices.getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
-  await prices.getByRole("button", { name: "Enregistrer" }).click();
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await form.getByRole("textbox", { name: "Nouveau prix" }).fill("11,00");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(sentencesOf(page)).toHaveCount(5);
   expect(added).toHaveLength(1);

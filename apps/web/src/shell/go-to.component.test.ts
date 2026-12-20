@@ -13,7 +13,7 @@ import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { MenuItem } from "./menu-items.ts";
 
-// Examples, on the fictional tea room of the mockup (Prune A's "Aller à…" over Recettes): the core
+// Examples, on the fictional tea room of the mockup (Prune A's "Aller à" over Recettes): the core
 // is the test's, in the stage, and answers the search as it groups and writes it.
 const MESSAGE = "An example of a message.";
 
@@ -91,14 +91,14 @@ const NEW_RECIPE: SearchResult = {
 const SETTINGS: SearchResult = {
   found: { kind: "action", action: "settings", keysShown: "⌘," },
   icon: "settings",
-  name: "Réglages…",
+  name: "Réglages",
   detail: null,
   colour: null,
 };
 const EXPORT: SearchResult = {
   found: { kind: "action", action: "export", keysShown: null },
   icon: "download",
-  name: "Exporter les données…",
+  name: "Exporter les données",
   detail: null,
   colour: null,
 };
@@ -175,7 +175,7 @@ function answerTheSearch(page: Page, text: string, answer: SearchResults): reado
   return answerCommand(page, { command: "searchEverything", arguments: [text], answer });
 }
 
-/** Opens the list of recipes, then "Aller à…" by its item (⌘K), the core answering an empty text. */
+/** Opens the list of recipes, then "Aller à" by its item (⌘K), the core answering an empty text. */
 async function openThePalette(page: Page, state: string): Promise<void> {
   answerTheRecipes(page, RECIPES);
   answerTheSearch(page, "", FOUND_FOR_NOTHING);
@@ -192,7 +192,7 @@ async function typeTar(page: Page): Promise<readonly unknown[]> {
   return asked;
 }
 
-test("CPT-25.25 AC1: Aller à… (⌘K) opens the palette on the content with its field focused, drawn as its mockup without the line of a new window", async ({
+test("CPT-25.25 AC1: Aller à (⌘K) opens the palette on the content with its field focused, drawn as its mockup without the line of a new window", async ({
   page,
 }) => {
   await openThePalette(page, "palette");
@@ -219,8 +219,8 @@ test("CPT-25.25 AC2: the text typed shows the groups of the core and their detai
   await expect(results(page)).toHaveText([
     "Cookie chocolat noisette Ouvrir⏎",
     "Nouvelle recette⌘N",
-    "Exporter les données…",
-    "Réglages…⌘,",
+    "Exporter les données",
+    "Réglages⌘,",
   ]);
 
   const asked = await typeTar(page);
@@ -285,7 +285,7 @@ test("CPT-25.25 AC3: Return opens the page of the result highlighted or runs its
     refusal: { kind: "database", message: MESSAGE },
   });
   await chooseInTheMenu(page, MenuItem.GoTo);
-  await results(page).filter({ hasText: "Exporter les données…" }).click();
+  await results(page).filter({ hasText: "Exporter les données" }).click();
   await expect(
     palette(page).getByText("L'export n'a pas pu commencer.", { exact: false }),
   ).toBeVisible();
@@ -296,19 +296,19 @@ test("CPT-25.25 AC3: Return opens the page of the result highlighted or runs its
   await expect(page.getByRole("dialog", { name: "Nouvelle recette" })).toBeVisible();
 });
 
-test("CPT-25.28 AC1: Réglages… opens the window Réglages through the shell and closes the palette, and says so when it does not open", async ({
+test("CPT-25.28 AC1: Réglages opens the window Réglages through the shell and closes the palette, and says so when it does not open", async ({
   page,
 }) => {
   await openThePalette(page, "palette-settings");
   failToReachCommand(page, { command: "openSettings", arguments: [] });
 
-  await results(page).filter({ hasText: "Réglages…" }).click();
+  await results(page).filter({ hasText: "Réglages" }).click();
   await expect(
     palette(page).getByText("Les réglages n'ont pas pu s'ouvrir.", { exact: false }),
   ).toBeVisible();
 
   const opened = answerCommand(page, { command: "openSettings", arguments: [], answer: null });
-  await results(page).filter({ hasText: "Réglages…" }).click();
+  await results(page).filter({ hasText: "Réglages" }).click();
   await expect(palette(page)).toHaveCount(0);
   expect(opened).toHaveLength(1);
   await expect(page).not.toHaveURL(/\/reglages$/u);

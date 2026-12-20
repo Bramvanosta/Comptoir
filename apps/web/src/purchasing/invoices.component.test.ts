@@ -30,7 +30,7 @@ const mainOf = (page: Page) => page.getByRole("main");
 const toolbarOf = (page: Page) => mainOf(page).locator(".ui-toolbar");
 const tableOf = (page: Page) => mainOf(page).getByRole("table", { name: "Factures" });
 const rowsOf = (page: Page) => tableOf(page).locator("tbody tr");
-const readButton = (page: Page) => mainOf(page).getByRole("button", { name: "Lire une facture…" });
+const readButton = (page: Page) => mainOf(page).getByRole("button", { name: "Lire une facture" });
 const veilOf = (page: Page) => page.locator(".invoices-veil");
 const subEntry = (page: Page, name: string) =>
   page
@@ -198,7 +198,7 @@ test("CPT-29.6 AC2: the table has ten rows, the latest first, EX-2033 recorded a
   await expect(page).toHaveURL(/\/achats\/factures\/a0000000-0000-4000-8000-000000000010$/u);
 });
 
-test("CPT-29.6 AC3: Lire une facture… reads the two files chosen in the open panel, Pas encore lue first, then À relire, 1 ligne à relier flagged in the warning tone, the sidebar counting 2; a file waiting for the network says Attend le réseau with Réessayer", async ({
+test("CPT-29.6 AC3: Lire une facture reads the two files chosen in the open panel, Lecture en cours first after the spinner, then À relire, 1 ligne à relier flagged in the warning tone, the sidebar counting 2; a file waiting for the network says Attend le réseau with Réessayer", async ({
   page,
 }) => {
   await openTheInvoices(page, "reading");
@@ -221,15 +221,24 @@ test("CPT-29.6 AC3: Lire une facture… reads the two files chosen in the open p
     "30 nov. 2026",
     "",
     "",
-    "Pas encore lue",
+    "Lecture en cours",
   ]);
   expect(await cellsOf(rows.nth(1))).toEqual([
     "Photo du 30 nov.Pas encore lue",
     "30 nov. 2026",
     "",
     "",
-    "Pas encore lue",
+    "Lecture en cours",
   ]);
+  // The spinner of the kit turns before the core's words while the reading is under way, slowly
+  // for a person who asks for less motion (Recette 0.3.0-rc.1, CPT-12).
+  const spinner = rows.nth(0).locator(".invoices-reading-spinner");
+  await expect(spinner).toBeVisible();
+  const turn = () => spinner.evaluate((element) => getComputedStyle(element).animationDuration);
+  expect(await turn()).toBe("0.8s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await turn()).toBe("3s");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(toolbarOf(page)).toContainText("Novembre, 8 factures");
   await expect(subEntry(page, "Factures")).toHaveText("Factures2");
   await checkScreen(page);
@@ -264,7 +273,7 @@ test("CPT-29.6 AC3: Lire une facture… reads the two files chosen in the open p
   await expect(waiting.locator(".ui-rate")).toHaveText("Attend le réseau");
   await expect(waiting.locator(".ui-rate")).toHaveAttribute("data-tone", "warn");
   const failed = rows.nth(1);
-  await expect(failed.locator(".ui-rate")).toHaveText("Aucune facture dans ce fichier.");
+  await expect(failed.locator(".ui-rate")).toHaveText("Aucun prix dans ce fichier.");
   await expect(failed.locator(".ui-rate")).toHaveAttribute("data-tone", "bad");
   await expect(failed).toContainText("Choisis un autre fichier.");
   await expect(failed.getByRole("button")).toHaveCount(0);
@@ -304,7 +313,7 @@ test("CPT-29.6 AC4: two files dragged over the screen show the veil, its count, 
 
   await expect(veilOf(page)).toHaveCount(0);
   await expect(rowsOf(page)).toHaveCount(12);
-  await expect(rowsOf(page).first()).toContainText("Pas encore lue");
+  await expect(rowsOf(page).first()).toContainText("Lecture en cours");
   expect(read).toHaveLength(1);
   await checkScreen(page);
 });
@@ -417,11 +426,11 @@ test("CPT-29.6 AC3: while an invoice is read, the list is read again a second af
   answerTheList(page, TWO_GIVEN);
   await dataChanged(page);
   const rows = rowsOf(page);
-  await expect(rows.nth(0)).toContainText("Pas encore lue");
+  await expect(rows.nth(0)).toContainText("Lecture en cours");
 
   answerTheList(page, TWO_READ);
   await page.clock.runFor(500);
-  await expect(rows.nth(0)).toContainText("Pas encore lue");
+  await expect(rows.nth(0)).toContainText("Lecture en cours");
   await page.clock.runFor(600);
   await expect(rows.nth(0).locator(".ui-rate")).toHaveText("À relire, 1 ligne à relier");
 

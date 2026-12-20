@@ -36,7 +36,7 @@ test.describe("on 1 December 2026", () => {
     await toolbarOf(page)
       .getByRole("button", { name: "Autres actions, le canal Événement" })
       .click();
-    await page.getByRole("menuitem", { name: "Supprimer le canal…" }).click();
+    await page.getByRole("menuitem", { name: "Supprimer le canal" }).click();
 
     await expect(banner(page)).toContainText("Canal Événement supprimé");
     await expect(channelsOf(page).getByRole("radio")).toHaveText([
@@ -90,7 +90,7 @@ test.describe("on 1 December 2026", () => {
     await rowOf(page, "Étuve exemple")
       .getByRole("button", { name: "Actions de Étuve exemple" })
       .click();
-    await page.getByRole("menuitem", { name: "Supprimer l'appareil…" }).click();
+    await page.getByRole("menuitem", { name: "Supprimer l'appareil" }).click();
 
     await expect(banner(page)).toContainText("Appareil Étuve exemple supprimé");
     await expect(rowOf(page, "Étuve exemple")).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe("on 1 December 2026", () => {
     await rowOf(page, "Four ventilé")
       .getByRole("button", { name: "Actions de Four ventilé" })
       .click();
-    await page.getByRole("menuitem", { name: "Supprimer l'appareil…" }).click();
+    await page.getByRole("menuitem", { name: "Supprimer l'appareil" }).click();
 
     const sheet = sheetOf(page);
     await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(

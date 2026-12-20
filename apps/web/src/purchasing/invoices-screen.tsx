@@ -42,6 +42,7 @@ import { Path } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
+import { ReadingUnderWay } from "./reading-under-way.tsx";
 import "./invoices.css";
 
 /**
@@ -69,9 +70,10 @@ function badgeOf(invoice: ShownInvoice) {
 }
 
 /**
- * What the state of an invoice says, in the core's words: muted once recorded, in the warning
- * tone while it waits for the network or is to review, in the bad tone when its reading failed,
- * with what the person can do under it and "Réessayer" for a reading that can be asked again.
+ * What the state of an invoice says, in the core's words: after the spinner while it is read,
+ * muted once recorded, in the warning tone while it waits for the network or is to review, in the
+ * bad tone when its reading failed, with what the person can do under it and "Réessayer" for a
+ * reading that can be asked again.
  */
 function StateCell({
   invoice,
@@ -82,7 +84,7 @@ function StateCell({
 }): ReactElement {
   const { t } = useTranslation();
   const said: Readonly<Record<ShownInvoiceState, ReactNode>> = {
-    to_read: <TextCell text={invoice.stateShown} />,
+    to_read: <TextCell text={<ReadingUnderWay said={invoice.stateShown} />} />,
     waiting_for_the_network: <Rate tone={RateTone.Warn}>{invoice.stateShown}</Rate>,
     failed: <Rate tone={RateTone.Bad}>{invoice.stateShown}</Rate>,
     to_review: <Rate tone={RateTone.Warn}>{invoice.stateShown}</Rate>,
@@ -236,7 +238,7 @@ function useInvoiceFilesRead(onRead: () => void) {
 
   return {
     refused,
-    /** "Lire une facture…": the open panel of the system at once, then the files chosen read. */
+    /** "Lire une facture": the open panel of the system at once, then the files chosen read. */
     choose: async (): Promise<void> => {
       if (isChoosing.current) {
         return;
@@ -377,7 +379,7 @@ const countedOf = (invoices: ShownInvoices | undefined): string =>
  * Factures, the sub-entry of Achats after Fournisseurs (`M5-factures`): the invoices of the
  * supplier the pop-up keeps whose number, supplier or line holds the search, each with its state,
  * every word the core's (`list_invoices`); a row opens its invoice (its screen is CPT-29.7's).
- * "Lire une facture…" opens the open panel of the system at once and reads the files chosen, files
+ * "Lire une facture" opens the open panel of the system at once and reads the files chosen, files
  * dropped on the window are read by their bytes, under the veil of `M5-deposer` while they hover.
  * The list is read again once the database changed, the window taken the focus again, and a second
  * after each answer while an invoice is read. The frame puts it in a `Content`.

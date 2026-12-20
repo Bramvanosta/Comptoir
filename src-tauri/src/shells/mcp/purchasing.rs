@@ -648,7 +648,7 @@ impl ComptoirMcp {
         name = "change_article",
         input_schema = input_schema_of::<ArticleChangeInput>(),
         title = "Change an article",
-        description = "Changes the fields given of an article: its name, its type, its unit, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+        description = "Changes the fields given of an article: its name, its type, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. Its unit stays as it is: another unit is refused on `unit`, as it changes through `change_article_dose`, which says and writes what follows in its offers, its recipes and its packaging. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
         annotations(
             title = "Change an article",
             read_only_hint = false,

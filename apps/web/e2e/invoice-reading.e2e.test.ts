@@ -209,6 +209,37 @@ test("CPT-29.7 AC2: the mascarpone of EX-2041 searched says Aucun article de ce 
   await checkAndKeepScreen(page, { screen: "invoice", state: "journey-created" });
 });
 
+test("CPT-2 of the acceptance of 0.3.0-rc.1: the mascarpone of EX-2041 opens Ou le créer filled from its reading, each value marked, its first offer at 6,80 € / kg; its name changed, it is created as Mascarpone 40 % in its pot of 500 g", async ({
+  page,
+  exampleStation,
+}) => {
+  await openEx2041(page, exampleStation.address("/achats/factures"));
+  await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
+
+  await expect(inspector).toContainText("Interprété par l'IA depuis la ligne, à relire");
+  const name = inspector.getByRole("textbox", { name: "Nom" });
+  await expect(name).toHaveValue("Mascarpone");
+  await expect(inspector.getByRole("radio", { name: "Ingrédient" })).toBeChecked();
+  await expect(inspector.getByRole("radio", { name: "Grammes" })).toBeChecked();
+  await expect(inspector.getByRole("textbox", { name: "Format" })).toHaveValue("500");
+  await expect(inspector.getByRole("textbox", { name: "Contenant" })).toHaveValue("pot");
+  const marks = inspector.locator(".invoice-marked-label .draft-interpreted");
+  await expect(marks).toHaveCount(5);
+  await expect(inspector).toContainText("Laiterie exemple, pot de 500 g");
+  await expect(inspector).toContainText("6,80 € / kg");
+  await checkAndKeepScreen(page, { screen: "invoice", state: "journey-line-proposed" });
+
+  await name.fill("Mascarpone 40 %");
+  await expect(marks).toHaveCount(4);
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  const created = lineOf(page, "Mascarpone 40 %");
+  await expect(created).toContainText("créé");
+  await expect(created).toContainText("« MASCARPONE 500G », pot de 500 g");
+  await expect(created).toContainText("6,80 € / kg");
+});
+
 test("CPT-29.7 AC4: EX-2041 at 130,00 € says the lines 3,90 € under it; its line to link keeps the button unavailable; its butter corrected to 9,50 says 9,50 €; its mascarpone left, the button records it and Articles opens on the butter", async ({
   page,
   exampleStation,

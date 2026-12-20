@@ -178,6 +178,7 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         ("add_purchase_price", false, false),
         ("add_variant", false, false),
         ("change_article", false, true),
+        ("change_article_dose", false, true),
         ("change_offer", false, true),
         ("change_supplier", false, true),
         ("change_variant", false, true),
@@ -194,6 +195,7 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         // It asks a merge, which a person validates (CPT-15.14).
         ("merge_articles", false, true),
         ("move_offer", false, true),
+        ("preview_article_dose", true, false),
         ("preview_article_merge", true, false),
         ("read_article", true, false),
     ];

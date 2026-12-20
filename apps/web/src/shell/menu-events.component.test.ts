@@ -149,7 +149,7 @@ test("CPT-25.27 AC2: a recipe in editing tells the shell that the items of a rec
   await checkScreen(page);
 });
 
-test("CPT-25.27 AC2: Imprimer la fiche technique… prints the sheet, from the sheet as from the editing, once", async ({
+test("CPT-25.27 AC2: Imprimer la fiche technique prints the sheet, from the sheet as from the editing, once", async ({
   page,
 }) => {
   await countThePrints(page);
@@ -233,7 +233,7 @@ test("CPT-25.27 AC2: the list of recipes says Rechercher applies and brings the 
   await checkScreen(page);
 });
 
-test("CPT-25.27 AC2: an article says Saisir un nouveau prix… and Supprimer apply, and Saisir un nouveau prix… brings the focus to the amount", async ({
+test("CPT-25.27 AC2: an article says Saisir un nouveau prix and Supprimer apply, and Saisir un nouveau prix brings the focus to the amount", async ({
   page,
 }) => {
   const butter = anArticle().build();

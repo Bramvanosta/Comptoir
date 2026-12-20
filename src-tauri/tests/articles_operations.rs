@@ -459,12 +459,11 @@ async fn cpt_06_2_ac2_refuses_a_name_another_article_has_in_another_letter_case_
 }
 
 #[tokio::test]
-async fn cpt_06_2_ac4_refuses_the_deletion_of_an_article_an_offer_uses_with_the_offer_and_keeps_the_article()
- {
+async fn cpt_10_deletes_an_article_with_its_offer() {
     let station = InMemory::new();
     created(&station, flour()).await.expect("the flour");
     let supplier = supplier_created(&station, "Moulin exemple").await;
-    let offer = offer_added(
+    offer_added(
         &station.ports(),
         FIRST_ARTICLE,
         &supplier,
@@ -473,20 +472,10 @@ async fn cpt_06_2_ac4_refuses_the_deletion_of_an_article_an_offer_uses_with_the_
     )
     .await;
 
-    let refused = deleted(&station, FIRST_ARTICLE).await;
+    let deleted = deleted(&station, FIRST_ARTICLE).await;
 
-    assert_eq!(
-        refused,
-        Err(json!({
-            "kind": "article_in_use",
-            "message": "The article \"Farine exemple T55\" cannot be deleted: it is used by the offer \"Moulin exemple, sac, 25 kg\".",
-            "data": {
-                "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sac, 25 kg" }],
-                "usesShown": "l'offre «\u{202f}Moulin exemple, sac de 25 kg\u{202f}»",
-            },
-        }))
-    );
-    assert!(read(&station, FIRST_ARTICLE).await.is_ok());
+    assert_eq!(deleted, Ok(Value::Null));
+    assert!(read(&station, FIRST_ARTICLE).await.is_err());
 }
 
 #[tokio::test]
@@ -644,14 +633,14 @@ async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_gi
 }
 
 #[tokio::test]
-async fn changes_the_type_and_the_unit_of_an_article() {
+async fn changes_the_type_of_an_article_and_keeps_its_unit_as_it_is() {
     let station = InMemory::new();
     created(&station, flour()).await.expect("the flour");
 
     let changed = changed(
         &station,
         FIRST_ARTICLE,
-        json!({ "type": "packaging", "unit": "kilogram" }),
+        json!({ "type": "packaging", "unit": "gram" }),
     )
     .await
     .expect("the change");
@@ -661,10 +650,31 @@ async fn changes_the_type_and_the_unit_of_an_article() {
         (
             &json!("Farine exemple T55"),
             &json!("packaging"),
-            &json!("kilogram")
+            &json!("gram")
         )
     );
     assert_eq!(read(&station, FIRST_ARTICLE).await, Ok(changed));
+}
+
+/// CPT-6: another unit changes through a change of the dose of the article, which says and writes
+/// what follows; a plain change refuses it on `unit`, and keeps nothing.
+#[tokio::test]
+async fn cpt_6_refuses_another_unit_on_unit_which_changes_through_the_dose() {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let before = read(&station, FIRST_ARTICLE).await;
+
+    let refused = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "type": "packaging", "unit": "kilogram" }),
+    )
+    .await
+    .expect_err("refused");
+
+    assert_eq!(refused["kind"], json!("invalid_input"));
+    assert_eq!(refused["data"]["field"], json!("unit"));
+    assert_eq!(read(&station, FIRST_ARTICLE).await, before);
 }
 
 #[tokio::test]
@@ -846,11 +856,11 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_as_its_deletion_names_it_its_of
     expected.extend(recipes.iter().map(as_a_recipe));
     assert_eq!(
         of_the_flour,
-        Ok(json!({ "uses": expected, "recipesShown": "6 recettes" }))
+        Ok(json!({ "uses": expected, "recipesShown": "6 recettes", "offersShown": "1 offre" }))
     );
     assert_eq!(
         of_the_sugar,
-        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+        Ok(json!({ "uses": [], "recipesShown": "0 recette", "offersShown": "0 offre" }))
     );
 }
 
@@ -878,7 +888,7 @@ async fn cpt_06_16_ac2_cpt_23_6_refuses_the_deletion_of_an_article_used_by_more_
         InMemory::used(InMemoryArticleUses::default().used_by(example_id(1).into(), &recipes));
     created(&station, flour()).await.expect("the flour");
     let supplier = supplier_created(&station, "Moulin exemple").await;
-    let offer = offer_added(
+    offer_added(
         &station.ports(),
         FIRST_ARTICLE,
         &supplier,
@@ -889,18 +899,16 @@ async fn cpt_06_16_ac2_cpt_23_6_refuses_the_deletion_of_an_article_used_by_more_
 
     let refused = deleted(&station, FIRST_ARTICLE).await;
 
-    let mut every_use =
-        vec![json!({ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" })];
-    every_use.extend(recipes.iter().map(as_a_recipe));
+    // CPT-10: its offer, which would go with it, is not named.
+    let every_use: Vec<Value> = recipes.iter().map(as_a_recipe).collect();
     assert_eq!(
         refused,
         Err(json!({
             "kind": "article_in_use",
-            "message": "The article \"Farine exemple T55\" cannot be deleted: it is used by the offer \"Moulin exemple, sachet, 500 g\", the recipe \"Abricot exemple\", the recipe \"Brioche exemple\" and 4 more.",
+            "message": "The article \"Farine exemple T55\" cannot be deleted: it is used by the recipe \"Abricot exemple\", the recipe \"Brioche exemple\", the recipe \"Kouign exemple\" and 3 more.",
             "data": {
                 "uses": every_use,
-                "usesShown": "l'offre «\u{202f}Moulin exemple, sachet de 500 g\u{202f}», \
-                    la recette «\u{202f}Abricot exemple\u{202f}», \
+                "usesShown": "la recette «\u{202f}Abricot exemple\u{202f}», \
                     la recette «\u{202f}Brioche exemple\u{202f}», \
                     la recette «\u{202f}Kouign exemple\u{202f}», \
                     la recette «\u{202f}Mousse exemple\u{202f}», \

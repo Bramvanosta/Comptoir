@@ -223,7 +223,7 @@ function SupplierDeletion({
 }
 
 /**
- * The deletion of a supplier, as its button in the inspector and "Supprimer…" of its menu send it:
+ * The deletion of a supplier, as its button in the inspector and "Supprimer" of its menu send it:
  * behind the banner that brings it back, or refused at once for a supplier with offers, why said
  * in `refusal` until it is asked again or `clear`ed.
  */

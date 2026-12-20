@@ -23,11 +23,11 @@ use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     ChosenInvoiceFiles, InvoiceFilesPanel, choose_invoice_files_inner, list_invoices_inner,
-    read_invoice_files_inner, retry_invoice_reading_inner,
+    read_invoice_files_inner, read_invoice_inner, retry_invoice_reading_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceState,
-    ShownInvoices,
+    ErrorDto, InvoiceFileGiven, InvoiceFilter, RefusedFile, ShownInvoice, ShownInvoiceRead,
+    ShownInvoiceState, ShownInvoices,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
@@ -246,6 +246,20 @@ impl Loaded {
             .expect("the row of the invoice")
     }
 
+    /// The screen of an invoice, as `read_invoice` answers it.
+    async fn read(&self, id: Uuid) -> ShownInvoiceRead {
+        let ports = self.purchasing.ports().await;
+        read_invoice_inner(
+            ports.unit,
+            &VatOfTheVenue(ports.unit),
+            &SqliteReadingLedger::on(self.database.database()),
+            ports.station_time,
+            id,
+        )
+        .await
+        .expect("the invoice read")
+    }
+
     async fn invoice(&self, id: Uuid) -> Invoice {
         let ports = self.purchasing.ports().await;
         ports
@@ -338,7 +352,7 @@ fn said(row: &ShownInvoice) -> [Option<&str>; 6] {
 }
 
 #[tokio::test]
-async fn ac1_the_pdf_and_a_photo_say_not_read_yet_then_ex_2041_to_review_with_its_line_to_link() {
+async fn ac1_the_pdf_and_a_photo_say_under_way_then_ex_2041_to_review_with_its_line_to_link() {
     let loaded = Loaded::new().await;
     loaded.hold();
     let mut watch = loaded
@@ -360,8 +374,18 @@ async fn ac1_the_pdf_and_a_photo_say_not_read_yet_then_ex_2041_to_review_with_it
         .map(|row| (row.id, row.state, row.state_shown.as_str(), row.is_a_photo))
         .collect();
     let mut expected = vec![
-        (given[0], ShownInvoiceState::ToRead, "Pas encore lue", false),
-        (given[1], ShownInvoiceState::ToRead, "Pas encore lue", true),
+        (
+            given[0],
+            ShownInvoiceState::ToRead,
+            "Lecture en cours",
+            false,
+        ),
+        (
+            given[1],
+            ShownInvoiceState::ToRead,
+            "Lecture en cours",
+            true,
+        ),
     ];
     let mut first_sorted = first.clone();
     first_sorted.sort_by_key(|row| row.0);
@@ -380,6 +404,10 @@ async fn ac1_the_pdf_and_a_photo_say_not_read_yet_then_ex_2041_to_review_with_it
         .map(|row| row.date_shown.as_deref())
         .collect();
     assert_eq!(dates, [Some("30 nov. 2026"), Some("30 nov. 2026")]);
+    // Its screen, opened while its reading is out, says so too (Recette 0.3.0-rc.1, CPT-12).
+    for id in &given {
+        assert_eq!(loaded.read(*id).await.subtitle, "Lecture en cours");
+    }
 
     loaded.readings.reading().release(2);
     once_read(&loaded.readings).await;
@@ -529,7 +557,7 @@ async fn ac2_a_file_that_shows_no_invoice_says_so_and_nothing_is_matched() {
     let row = loaded.row(given[0]).await;
 
     assert_eq!(row.state, ShownInvoiceState::Failed);
-    assert_eq!(row.state_shown, "Aucune facture dans ce fichier.");
+    assert_eq!(row.state_shown, "Aucun prix dans ce fichier.");
     assert_eq!(row.hint_shown.as_deref(), Some("Choisis un autre fichier."));
     assert!(!row.can_retry);
     assert_eq!(
@@ -803,7 +831,7 @@ async fn ac2b_an_invoice_whose_reading_out_shows_no_invoice_is_sent_once_whateve
     assert_eq!(
         after,
         Err(ErrorDto::InvoiceReadAlready {
-            message: "The invoice is read already: its file shows no invoice to read, choose \
+            message: "The invoice is read already: its file shows no price to read, choose \
                       another file."
                 .to_string()
         })

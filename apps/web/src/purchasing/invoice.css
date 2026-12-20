@@ -142,3 +142,73 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* CPT-2: "Ou le créer" seeded from the reading of the line. The mark of the reading after a label,
+   6 after it, as the mockup draws the sparkles of the draft of a recipe; the line that says the
+   form was interpreted, its sparkles before it; what a choice none made asks, in the warning's
+   tone. */
+.invoice-marked-label {
+  display: flex;
+  align-items: center;
+}
+
+.invoice-marked-label > * + * {
+  margin-left: var(--space-6);
+}
+
+.invoice-marked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.invoice-interpreted {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.invoice-interpreted > * + * {
+  margin-left: var(--space-6);
+}
+
+.invoice-asked {
+  margin: var(--space-4) 0 0;
+  color: var(--warn);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The format and the container side by side, the format the wider. */
+.invoice-pack {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-column-gap: var(--space-12);
+  align-items: start;
+}
+
+/* The article the reading proposes on top of "Relier à un article", the offer it gains under it. */
+.invoice-proposed {
+  margin-bottom: var(--space-12);
+}
+
+/* A line taken for a charge: what is said, then "Laisser la ligne" at its end. */
+.invoice-charge {
+  display: flex;
+  align-items: center;
+}
+
+.invoice-charge > * + * {
+  margin-left: var(--space-8);
+}
+
+.invoice-charge > span {
+  flex: 1;
+}
+
+/* A choice of "Ou le créer" as wide as its ways, as the mockups draw it. */
+.invoice-creation .ui-field > .ui-segmented {
+  align-self: flex-start;
+}

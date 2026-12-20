@@ -30,6 +30,7 @@ import {
 import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
+import { openThePriceForm } from "../testing/price-change-form.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
 import {
   MILL,
@@ -452,7 +453,7 @@ test("CPT-06.5 AC3: a creation sent twice before the screen redraws, as a key re
       form.requestSubmit();
     }
   });
-  await expect(page.getByRole("button", { name: "Création en cours…" })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Création en cours" })).toHaveAttribute(
     "aria-busy",
     "true",
   );
@@ -558,7 +559,7 @@ test("CPT-06.5 AC3: cancelling the creation closes the sheet and gives the focus
   await expect(page.getByRole("button", { name: "Nouvel article" })).toBeFocused();
 });
 
-test("CPT-25.20 AC4: with no article, the empty state shows the badges of the types, Nouvel article and Importer des données…, which starts the import", async ({
+test("CPT-25.20 AC4: with no article, the empty state shows the badges of the types, Nouvel article and Importer des données, which starts the import", async ({
   page,
 }) => {
   listing(page, [], countsOf(0, 0));
@@ -574,7 +575,7 @@ test("CPT-25.20 AC4: with no article, the empty state shows the badges of the ty
   await expect(page.getByRole("link", { name: /^Articles/u })).toHaveText("Articles");
   await keepScreen(page);
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
   await expect.poll(() => started.length).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
@@ -587,7 +588,7 @@ test("CPT-25.20 AC4: an import that does not start is said under its button", as
   failToReachCommand(page, { command: "startImport", arguments: [] });
   await openTheArticles(page, "import-failed");
 
-  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await page.getByRole("button", { name: "Importer des données" }).click();
 
   await expect(page.getByRole("alert")).toHaveText(
     "L'import n'a pas pu commencer. Réessaie dans un instant.",
@@ -670,7 +671,9 @@ test("Recette rc.5 E: a price older than the days of the station says ancien in 
   await expect(offers.locator(".offer-card-old")).toHaveText("Prix du 28 juil. 2026, ancien");
   await keepScreen(page);
 
-  await prices.getByRole("button", { name: "Le prix n'a pas changé" }).click();
+  // The form of a new price of the plaque, in its card, saves it again from today.
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await form.getByRole("button", { name: "Le prix n'a pas changé" }).click();
   await expect.poll(() => saved.length).toBe(1);
 });
 
@@ -704,9 +707,8 @@ test("Recette rc.5 E: a price as old as the days of the station is not old yet, 
 
   await expect(page.getByText("1 article", { exact: true })).toBeVisible();
   await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toContainText("depuis le 31 août");
-  await expect(inspector(page).getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(
-    0,
-  );
+  const form = await openThePriceForm(page, "Laiterie exemple");
+  await expect(form.getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(0);
   await expect(inspector(page).locator(".offer-card-old")).toHaveCount(0);
 });
 
@@ -772,9 +774,9 @@ test("Recette rc.5 J: an article with variants says how many in its line and its
   await variants.getByRole("button", { name: "Autres actions, la variante 64 %" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText([
-    "Renommer la variante…",
+    "Renommer la variante",
     "Retenir pour l'article",
-    "Poids d'un litre ou d'une pièce…",
+    "Poids d'un litre ou d'une pièce",
     "Ajouter une offre",
     "Supprimer la variante",
   ]);
@@ -798,7 +800,8 @@ test("Acceptance 0.2.0: the first variants of an article of several offers name 
   await openTheArticles(page, "first-variants-of-two-offers", row);
 
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
 
   await expect(form).toContainText(
@@ -836,7 +839,8 @@ test("Acceptance 0.2.0: an offer being deleted, still undoable, is not among the
   await expect.poll(() => deleted.length).toBe(1);
   // The deletion can still be undone: the offer is hidden, and the first variants leave it out.
   await expect(page.getByRole("button", { name: "Annuler", exact: true })).toBeVisible();
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
 
   await expect(form).toContainText(
@@ -862,7 +866,8 @@ test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the
   await openTheArticles(page, "first-variant", row);
 
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
-  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  await offers.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajouter une variante" }).click();
   const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
   // What happens, in one sentence, and the first variant named by the supplier of the offer.
   await expect(form).toContainText(

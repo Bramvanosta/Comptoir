@@ -265,11 +265,11 @@ async fn cpt_07_2_ac4_reads_the_uses_of_an_article_with_its_offer_none_for_an_un
             "kind": "offer",
             "id": plaquette,
             "name": "Laiterie exemple usages, plaquette, 250 g",
-        }], "recipesShown": "0 recette" }))
+        }], "recipesShown": "0 recette", "offersShown": "1 offre" }))
     );
     assert_eq!(
         of_the_unused,
-        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+        Ok(json!({ "uses": [], "recipesShown": "0 recette", "offersShown": "0 offre" }))
     );
     assert_eq!(
         unknown,
@@ -321,7 +321,7 @@ async fn cpt_06_2_ac5_changes_an_article_keeping_the_weight_of_a_piece_refuses_a
 }
 
 #[tokio::test]
-async fn cpt_06_2_ac5_refuses_the_deletion_of_an_article_with_an_offer_naming_it_by_its_supplier_and_its_pack_and_deletes_it_once_nothing_uses_it()
+async fn cpt_10_deletes_an_article_with_its_offer_and_its_price_in_one_write_and_answers_the_code_of_an_unknown_article()
  {
     let station = OnSqlite::new().await;
     let id = ingredient(&station, "Levure exemple").await;
@@ -334,28 +334,29 @@ async fn cpt_06_2_ac5_refuses_the_deletion_of_an_article_with_an_offer_naming_it
         Some("sachet"),
     )
     .await;
+    price_added(&station.ports().await, &offer, "2026-02-12", "3,20").await;
 
-    let in_use = article_deleted(&station, &id).await;
     let unknown = article_deleted(&station, NO_OBJECT).await;
-    offer_deleted(&station, &offer).await;
     let deleted = article_deleted(&station, &id).await;
 
-    assert_eq!(
-        in_use,
-        Err(json!({
-            "kind": "article_in_use",
-            "message": "The article \"Levure exemple\" cannot be deleted: it is used by the offer \"Moulin exemple, sachet, 500 g\".",
-            "data": {
-                "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }],
-                "usesShown": "l'offre «\u{202f}Moulin exemple, sachet de 500 g\u{202f}»",
-            },
-        }))
-    );
     assert_eq!(
         unknown.expect_err("no article")["kind"],
         json!("unknown_article")
     );
     assert_eq!(deleted, Ok(Value::Null));
+    assert_eq!(
+        station.entries_of(&offer).await,
+        by_the_person("offer", &offer, &["created", "deleted"])
+    );
+    let offers: i64 = sqlx::query_scalar("SELECT count(*) FROM offer")
+        .fetch_one(station.database.pool())
+        .await
+        .expect("the offers");
+    let prices: i64 = sqlx::query_scalar("SELECT count(*) FROM purchase_price")
+        .fetch_one(station.database.pool())
+        .await
+        .expect("the prices");
+    assert_eq!((offers, prices), (0, 0));
     assert_eq!(
         article_read(&station, &id).await.expect_err("deleted")["kind"],
         json!("unknown_article")
@@ -400,19 +401,20 @@ async fn reads_where_an_article_is_used_while_a_write_holds_the_lock_of_writing_
         Ok(json!({
             "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }],
             "recipesShown": "0 recette",
+            "offersShown": "1 offre",
         }))
     );
 }
 
 #[tokio::test]
-async fn cpt_06_16_ac2_refuses_the_deletion_of_an_article_used_by_more_than_three_objects_with_every_use_naming_the_first_three_and_how_many_more()
+async fn cpt_10_deletes_an_article_with_its_five_offers_each_from_its_own_supplier_which_can_then_be_deleted()
  {
     let station = OnSqlite::new().await;
     let id = ingredient(&station, "Farine exemple usages").await;
-    let mut offers = Vec::new();
+    let mut sellers = Vec::new();
     for name in ["Atelier", "Brasserie", "Cave", "Dépôt", "Entrepôt"] {
         let seller = supplier(&station, &format!("{name} exemple")).await;
-        let offer = offer_added(
+        offer_added(
             &station.ports().await,
             &id,
             &seller,
@@ -420,23 +422,15 @@ async fn cpt_06_16_ac2_refuses_the_deletion_of_an_article_used_by_more_than_thre
             None,
         )
         .await;
-        offers
-            .push(json!({ "kind": "offer", "id": offer, "name": format!("{name} exemple, 1 kg") }));
+        sellers.push(seller);
     }
 
-    let refused = article_deleted(&station, &id).await;
+    let deleted = article_deleted(&station, &id).await;
 
-    assert_eq!(
-        refused,
-        Err(json!({
-            "kind": "article_in_use",
-            "message": "The article \"Farine exemple usages\" cannot be deleted: it is used by the offer \"Atelier exemple, 1 kg\", the offer \"Brasserie exemple, 1 kg\", the offer \"Cave exemple, 1 kg\" and 2 more.",
-            "data": {
-                "uses": offers,
-                "usesShown": "l'offre «\u{202f}Atelier exemple, 1 kg\u{202f}», l'offre «\u{202f}Brasserie exemple, 1 kg\u{202f}», l'offre «\u{202f}Cave exemple, 1 kg\u{202f}», l'offre «\u{202f}Dépôt exemple, 1 kg\u{202f}» et l'offre «\u{202f}Entrepôt exemple, 1 kg\u{202f}»",
-            },
-        }))
-    );
+    assert_eq!(deleted, Ok(Value::Null));
+    for seller in sellers {
+        assert_eq!(supplier_deleted(&station, &seller).await, Ok(Value::Null));
+    }
 }
 
 #[tokio::test]

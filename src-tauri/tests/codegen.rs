@@ -579,6 +579,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "correctInvoiceLine: (invoiceId: string, lineId: string, correction: InvoiceLineCorrectionGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"correct_invoice_line\", { invoiceId, lineId, correction }, options))",
         "linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"link_invoice_line\", { invoiceId, lineId, link }, options))",
         "createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"create_article_for_invoice_line\", { invoiceId, lineId, article }, options))",
+        "readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE(\"read_invoice_line_first_offer\", { invoiceId, lineId, offer }, options))",
         "leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"leave_invoice_line\", { invoiceId, lineId }, options))",
         "discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"discard_invoice\", { invoiceId }, options))",
         "{ kind: \"unknown_invoice_line\"; message: string }",
@@ -592,7 +593,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "export type InvoiceChangeGiven = {\n\tsupplierId?: string,\n\tnumber?: string,\n\tdate?: string,\n\tamount?: string,\n};",
         "export type InvoiceLineCorrectionGiven = {\n\tquantity?: string,\n\tunitPrice?: string,\n\tvatRate?: string,\n};",
         "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null };",
-        "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n};",
+        "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n\tpackName?: string,\n\tnote?: string,\n};",
         "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpagesShown: string,\n};",
         "export type ShownInvoiceLineState = \"linked\" | \"to_gain_an_offer\" | \"to_create\" | \"to_link\" | \"left\";",
         "export type ShownInvoiceLinePrice = { kind: \"change\"; before: string; after: string; tone: Tone } | { kind: \"rate\"; shown: string; tone: Tone } | { kind: \"tagged\"; tag: string; shown: string } | { kind: \"to_link\" };",
@@ -665,5 +666,22 @@ fn cpt_29_15_ac5_the_bindings_carry_the_spending_its_words_and_its_refusals() {
             bindings.contains(carried),
             "the bindings do not carry {carried}"
         );
+    }
+}
+
+/// CPT-6: the bindings carry the change of the unit an article is dosed in and its preview, with
+/// their arguments and their answers typed.
+#[test]
+fn cpt_6_the_bindings_carry_the_change_of_the_dose_of_an_article_and_its_preview() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "previewArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDose, ErrorDto>(__TAURI_INVOKE(\"preview_article_dose\", { articleId, dose }, options))",
+        "changeArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDosed, ErrorDto>(__TAURI_INVOKE(\"change_article_dose\", { articleId, dose }, options))",
+    ] {
+        assert!(bindings.contains(carried), "the bindings lack {carried}");
     }
 }

@@ -77,8 +77,8 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                 PRODUCT_NAME.to_string(),
                 owned(&[
                     &about,
-                    "Rechercher les mises à jour…",
-                    "Réglages…",
+                    "Rechercher les mises à jour",
+                    "Réglages",
                     &hide,
                     "Masquer les autres",
                     "Tout afficher",
@@ -90,19 +90,19 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                 owned(&[
                     "Nouvelle recette",
                     "Nouvel article",
-                    "Nouvelle recette depuis une photo…",
-                    "Aller à…",
+                    "Nouvelle recette depuis une photo",
+                    "Aller à",
                     "Fermer la fenêtre",
-                    "Exporter les données…",
-                    "Importer des données…",
-                    "Imprimer la fiche technique…",
+                    "Exporter les données",
+                    "Importer des données",
+                    "Imprimer la fiche technique",
                 ]),
             ),
             (
                 "Recette".to_string(),
                 owned(&["Ajouter un composant", "Ajouter une étape"]),
             ),
-            ("Article".to_string(), owned(&["Saisir un nouveau prix…"])),
+            ("Article".to_string(), owned(&["Saisir un nouveau prix"])),
             (
                 "Édition".to_string(),
                 owned(&[
@@ -142,15 +142,15 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
     assert_eq!(
         shortcuts(&menu_bar()),
         vec![
-            (PRODUCT_NAME.to_string(), owned(&["Réglages… ⌘,"])),
+            (PRODUCT_NAME.to_string(), owned(&["Réglages ⌘,"])),
             (
                 "Fichier".to_string(),
                 owned(&[
                     "Nouvelle recette ⌘N",
                     "Nouvel article ⇧⌘N",
-                    "Nouvelle recette depuis une photo… ⌥⌘N",
-                    "Aller à… ⌘K",
-                    "Imprimer la fiche technique… ⌘P",
+                    "Nouvelle recette depuis une photo ⌥⌘N",
+                    "Aller à ⌘K",
+                    "Imprimer la fiche technique ⌘P",
                 ]),
             ),
             (
@@ -159,7 +159,7 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
             ),
             (
                 "Article".to_string(),
-                owned(&["Saisir un nouveau prix… ⌥⌘P"]),
+                owned(&["Saisir un nouveau prix ⌥⌘P"]),
             ),
             (
                 "Édition".to_string(),
@@ -519,7 +519,7 @@ fn cpt_25_27_ac3_the_right_click_on_a_recipe_card_offers_its_actions_and_the_cat
             "Fiche technique ⌘E",
             "—",
             "Dupliquer ⌘D",
-            "Imprimer la fiche… ⌘P",
+            "Imprimer la fiche ⌘P",
             "Changer de catégorie ›",
             "  Tartes et flans",
             "  ✓ Biscuits",

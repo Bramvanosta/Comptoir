@@ -13,7 +13,7 @@ use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::contract::{an_example_write, example_id};
 use comptoir_purchasing::testing::{InMemoryArticleSales, a_supplier, an_article, an_offer, day};
 use comptoir_purchasing::{
-    AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleId, ArticleRepository, ArticleUse,
+    AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleId, ArticleRepository,
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteSupplierOutcome,
     DeleteSupplierPorts, DeleteSupplierRequest, OfferDetails, OfferId, OfferOfArticle,
     OfferOfSupplier, OfferReading, OfferRepository, SupplierRepository, SupplierUses, add_offer,
@@ -154,9 +154,10 @@ async fn an_offer_added_while_its_article_is_deleted_after_the_deletion_is_answe
 }
 
 /// AC4, CPT-06.3 AC5: the addition of an offer holds the lock first; the deletion of its article,
-/// from another connection, begins then, waits, and is refused naming the offer.
+/// from another connection, begins then, waits, and deletes the offer added with the article
+/// (CPT-10), the offer journaled before the article.
 #[tokio::test]
-async fn an_article_deleted_while_an_offer_of_it_is_added_after_the_addition_is_refused_naming_the_offer()
+async fn an_article_deleted_while_an_offer_of_it_is_added_after_the_addition_is_deleted_with_the_offer()
  {
     let harness = sqlite().await;
     article_and_suppliers(&harness).await;
@@ -168,20 +169,14 @@ async fn an_article_deleted_while_an_offer_of_it_is_added_after_the_addition_is_
     )
     .await;
 
-    let offer: OfferId = uuid(AN_OFFER).into();
     assert!(addition.is_ok(), "the addition: {addition:?}");
-    assert_eq!(
-        deletion.map_err(|refusal| refusal.outcome),
-        Err(DeleteArticleOutcome::ArticleInUse {
-            uses: vec![ArticleUse::Offer {
-                id: offer,
-                name: "Grossiste exemple, plaque, 1 kg".to_string(),
-            }],
-        })
-    );
-    assert_eq!(kept_offers(&harness).await, [offer]);
+    assert_eq!(deletion, Ok(()));
+    assert_eq!(kept_offers(&harness).await, []);
     let recorded = recorded_objects(&harness).await;
-    assert_eq!(recorded.last().map(String::as_str), Some(AN_OFFER));
+    assert_eq!(
+        recorded[recorded.len() - 2..],
+        [AN_OFFER.to_string(), ARTICLE.to_string()]
+    );
 }
 
 /// CPT-06.3 AC5 on PostgreSQL, "deletes the supplier and answers the addition that no supplier has

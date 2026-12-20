@@ -16,7 +16,7 @@ const resultsOf = (page: Page) => paletteOf(page).getByRole("option");
 /** Opens the view and the palette from its button with the keyboard, and gives the button. */
 async function opened(page: Page): Promise<Locator> {
   const shown = await openView(page, OPEN);
-  const button = shown.getByRole("button", { name: "Aller à…" });
+  const button = shown.getByRole("button", { name: "Aller à" });
   await reachWithTab(page, button);
   await page.keyboard.press("Enter");
   await expect(paletteOf(page)).toBeVisible();

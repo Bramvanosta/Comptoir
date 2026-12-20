@@ -95,6 +95,8 @@ impl Desk<'_> {
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
             pack_size: Quantity::of(500, Unit::Gram),
+            pack_name: None,
+            note: None,
             actor: Actor::Person,
         };
         at_once(mark_invoice_line_to_create(ports, request))

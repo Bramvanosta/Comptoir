@@ -15,6 +15,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  type RefObject,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -58,8 +59,8 @@ export type VariantHeadProps = {
 /**
  * The head of a variant in the inspector of its article (mockup Variante-article): its name, how
  * many offers it has as the core writes it, "Pour l'article" on the variant whose preferred offer
- * is the article's, and its menu "…": "Renommer la variante…" and "Poids d'un litre ou d'une
- * pièce…", which open their form in a popover beside the head, "Retenir pour l'article", greyed on
+ * is the article's, and its menu "…": "Renommer la variante" and "Poids d'un litre ou d'une
+ * pièce", which open their form in a popover beside the head, "Retenir pour l'article", greyed on
  * the variant for the article and on one without offer, "Ajouter une offre" for a variant that has
  * offers already, and "Supprimer la variante", behind the banner that brings it back.
  */
@@ -215,29 +216,57 @@ export const NewVariant = {
 } as const;
 export type NewVariant = (typeof NewVariant)[keyof typeof NewVariant];
 
-/**
- * "Ajouter une variante", at the end of the offers of an article, and the form it opens in a
- * popover beside it (mockup Variante-premiere): for an article without variants, the variant its
- * current offers go into, named by the supplier of the offer when it is one, the other one and
- * the weight it holds of its own, sent together, each name with an example; for an
- * article that has variants, the new one and its weight.
- */
-export function VariantAddition({
-  article,
-  offers,
-  kind,
-  onAdded,
-}: {
+/** What the form of a new variant takes: the article, its offers, and the kind of variant. */
+type VariantAdditionProps = {
   readonly article: Article;
   /** The offers of the article, which go into the first of its first variants. */
   readonly offers: readonly Offer[];
   readonly kind: NewVariant;
   /** The article as the core answered it, and what to say. */
   readonly onAdded: (article: Article, said: string) => void;
-}): ReactElement {
+};
+
+/**
+ * "Ajouter une variante", at the end of the variants of an article that has some, and the form it
+ * opens in a popover beside it.
+ */
+export function VariantAddition(props: VariantAdditionProps): ReactElement {
   const { t } = useTranslation();
   const button = useRef<HTMLButtonElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <Button size={ButtonSize.Small} ref={button} onClick={() => setIsOpen(true)}>
+        <PlusIcon />
+        {t("purchasing.article.variants.add")}
+      </Button>
+      <VariantAdditionPopover {...props} anchor={button} isOpen={isOpen} onOpenChange={setIsOpen} />
+    </>
+  );
+}
+
+/**
+ * The form of a new variant in a popover beside what opened it, "Ajouter une variante" or the
+ * menu + of the offers (mockup Variante-premiere, CPT-7 of the acceptance of 0.3.0-rc.1): for an
+ * article without variants, the variant its current offers go into, named by the supplier of the
+ * offer when it is one, the other one and the weight it holds of its own, sent together, each
+ * name with an example; for an article that has variants, the new one and its weight.
+ */
+export function VariantAdditionPopover({
+  article,
+  offers,
+  kind,
+  anchor,
+  isOpen,
+  onOpenChange,
+  onAdded,
+}: VariantAdditionProps & {
+  /** What the popover is placed against, which takes the focus back once it closes. */
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly isOpen: boolean;
+  readonly onOpenChange: (isOpen: boolean) => void;
+}): ReactElement {
+  const { t } = useTranslation();
   const isFirst = kind === NewVariant.First;
   const title = isFirst
     ? t("purchasing.article.variants.first.title", { name: article.name })
@@ -246,83 +275,77 @@ export function VariantAddition({
   const supplierOfTheOffer = offers[0]?.supplier.name ?? "";
   const weight = weightOfANewVariant(article);
   return (
-    <>
-      <Button size={ButtonSize.Small} ref={button} onClick={() => setIsOpen(true)}>
-        <PlusIcon />
-        {t("purchasing.article.variants.add")}
-      </Button>
-      <Popover anchor={button} label={title} open={isOpen} onOpenChange={setIsOpen}>
-        <VariantForm
-          article={article}
-          title={title}
-          {...(isFirst
-            ? {
-                text: t("purchasing.article.variants.first.text", {
-                  count: offers.length,
-                  supplier: supplierOfTheOffer,
-                  name: article.name,
-                }),
-                firstName: {
-                  label:
-                    offers.length === 1
-                      ? t("purchasing.article.variants.first.ofTheOffer", {
-                          supplier: supplierOfTheOffer,
-                        })
-                      : t("purchasing.article.variants.first.ofTheOffers"),
-                  placeholder: t("purchasing.article.variants.first.firstPlaceholder"),
-                },
-              }
-            : {})}
-          name={
-            isFirst
-              ? {
-                  label: t("purchasing.article.variants.first.name"),
-                  placeholder: t("purchasing.article.variants.first.namePlaceholder"),
-                }
-              : { label: t("purchasing.article.variants.addition.name") }
-          }
-          hasWeight
-          submit={
-            isFirst
-              ? {
-                  label: t("purchasing.article.variants.first.create"),
-                  busy: t("purchasing.article.variants.first.creating"),
-                }
-              : {
-                  label: t("purchasing.article.variants.addition.add"),
-                  busy: t("purchasing.article.variants.addition.adding"),
-                }
-          }
-          send={(typed) => {
-            const typedWeight = weightTyped(typed);
-            const weighed =
-              typedWeight === undefined || weight === undefined ? {} : { [weight]: typedWeight };
-            return sent(() =>
-              answerOrError(
-                isFirst
-                  ? desktopApi.createVariants(article.id, {
-                      firstName: typed.firstName,
-                      name: typed.name,
-                      ...weighed,
-                    })
-                  : desktopApi.addVariant(article.id, { name: typed.name, ...weighed }),
-              ),
-            );
-          }}
-          onDone={(added, typed) => {
-            setIsOpen(false);
-            if (added !== undefined) {
-              onAdded(
-                added,
-                isFirst
-                  ? t("purchasing.article.variants.created", { name: article.name })
-                  : t("purchasing.article.variants.added", { name: typed.name }),
-              );
+    <Popover anchor={anchor} label={title} open={isOpen} onOpenChange={onOpenChange}>
+      <VariantForm
+        article={article}
+        title={title}
+        {...(isFirst
+          ? {
+              text: t("purchasing.article.variants.first.text", {
+                count: offers.length,
+                supplier: supplierOfTheOffer,
+                name: article.name,
+              }),
+              firstName: {
+                label:
+                  offers.length === 1
+                    ? t("purchasing.article.variants.first.ofTheOffer", {
+                        supplier: supplierOfTheOffer,
+                      })
+                    : t("purchasing.article.variants.first.ofTheOffers"),
+                placeholder: t("purchasing.article.variants.first.firstPlaceholder"),
+              },
             }
-          }}
-          onCancel={() => setIsOpen(false)}
-        />
-      </Popover>
-    </>
+          : {})}
+        name={
+          isFirst
+            ? {
+                label: t("purchasing.article.variants.first.name"),
+                placeholder: t("purchasing.article.variants.first.namePlaceholder"),
+              }
+            : { label: t("purchasing.article.variants.addition.name") }
+        }
+        hasWeight
+        submit={
+          isFirst
+            ? {
+                label: t("purchasing.article.variants.first.create"),
+                busy: t("purchasing.article.variants.first.creating"),
+              }
+            : {
+                label: t("purchasing.article.variants.addition.add"),
+                busy: t("purchasing.article.variants.addition.adding"),
+              }
+        }
+        send={(typed) => {
+          const typedWeight = weightTyped(typed);
+          const weighed =
+            typedWeight === undefined || weight === undefined ? {} : { [weight]: typedWeight };
+          return sent(() =>
+            answerOrError(
+              isFirst
+                ? desktopApi.createVariants(article.id, {
+                    firstName: typed.firstName,
+                    name: typed.name,
+                    ...weighed,
+                  })
+                : desktopApi.addVariant(article.id, { name: typed.name, ...weighed }),
+            ),
+          );
+        }}
+        onDone={(added, typed) => {
+          onOpenChange(false);
+          if (added !== undefined) {
+            onAdded(
+              added,
+              isFirst
+                ? t("purchasing.article.variants.created", { name: article.name })
+                : t("purchasing.article.variants.added", { name: typed.name }),
+            );
+          }
+        }}
+        onCancel={() => onOpenChange(false)}
+      />
+    </Popover>
   );
 }

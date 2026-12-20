@@ -63,16 +63,21 @@ impl LeftBy {
 }
 
 /// An article to create at the recording of the invoice, with its first offer at the invoice's
-/// supplier in the pack of the line: its name, which no article has, its type, its unit, and that
-/// pack, the line's pack name with the size the person gives.
+/// supplier in the pack of the line: its name, which no article has, its type, its unit, that
+/// pack, the container and the size the person gives, and the note of that offer. Two lines may
+/// create one name, of one type and one unit, each in its own pack: the first in the order of the
+/// invoice creates the article, the next ones give it another offer (decisions.md, "The article a
+/// line proposes").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleToCreate {
     pub name: Name,
     pub article_type: ArticleType,
     /// The unit it is dosed in.
     pub unit: Unit,
-    /// The pack of its first offer.
+    /// The pack of its offer.
     pub pack: Pack,
+    /// The note of its offer, one line of 120 characters at most: `Réf. 12345`.
+    pub note: Option<String>,
 }
 
 /// What a line of an invoice not recorded is linked to.

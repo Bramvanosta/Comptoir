@@ -5,19 +5,23 @@
 //! their lines, their readings), in one read transaction outside a unit; its file in one more, only
 //! when it is asked. Each statement that writes an invoice tells its unit the rows it changed
 //! (`SqliteStores::changed_invoice_rows`), so that the unit keeps an invoice not recorded without
-//! an entry of the change journal (decisions.md, "The choices of the tickets of M5", 2).
+//! an entry of the change journal (decisions.md, "The choices of the tickets of M5", 2). What the
+//! reading proposes to create of a line, and the note of the offer of a line to create, are in the
+//! columns of migration 0037.
 
 use std::collections::HashMap;
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use comptoir_journal::WriteId;
-use comptoir_kernel::{Amount, CalendarDay, Name, QuantityWireForm, Ratio, RatioWireForm, Unit};
+use comptoir_kernel::{
+    Amount, CalendarDay, Name, Quantity, QuantityWireForm, Ratio, RatioWireForm, Unit,
+};
 use comptoir_purchasing::{
     Article, ArticleToCreate, ArticleType, Invoice, InvoiceDescription, InvoiceFile,
     InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineLink, InvoiceLineMatching,
-    InvoiceListing, InvoiceReadingFailure, InvoiceRepository, InvoiceState, LabelConfirmed,
-    LabelConfirmedId, LabelLink, LeftBy, LinkedBy, ListedInvoice, Pack, PackDescription,
-    ReadingByAi, Supplier, SupplierId,
+    InvoiceLineProposal, InvoiceListing, InvoiceReadingFailure, InvoiceRepository, InvoiceState,
+    LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy, ListedInvoice, Pack,
+    PackDescription, ProposedKind, ReadingByAi, Supplier, SupplierId,
 };
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
@@ -62,7 +66,11 @@ macro_rules! invoices_where {
                 "l.vat_rate_numerator, l.vat_rate_denominator, l.article_proposed, l.link, ",
                 "l.linked_by, l.left_by, l.offer_id, l.article_id, l.article_name, ",
                 "l.article_type, l.article_unit, l.link_pack_size_numerator, ",
-                "l.link_pack_size_denominator, l.link_pack_size_unit, l.link_pack_name ",
+                "l.link_pack_size_denominator, l.link_pack_size_unit, l.link_pack_name, ",
+                "l.link_note, l.proposed_kind, l.proposed_name, l.proposed_type, ",
+                "l.proposed_unit, l.proposed_pack_size_numerator, ",
+                "l.proposed_pack_size_denominator, l.proposed_pack_size_unit, ",
+                "l.proposed_pack_name, l.proposed_reference ",
                 "FROM invoice_line AS l JOIN invoice AS i ON i.id = l.invoice_id WHERE ",
                 $condition,
                 " ORDER BY l.invoice_id, l.position"
@@ -254,12 +262,17 @@ fn invoice_of(row: &SqliteRow) -> Result<InvoiceDescription, sqlx::Error> {
     })
 }
 
-/// The pack of a link, from its columns.
-fn link_pack_of(columns: &Columns<'_>) -> Result<Pack, sqlx::Error> {
-    let numerator = columns.required("link_pack_size_numerator")?;
-    let denominator = columns.required("link_pack_size_denominator")?;
-    let unit = columns.required("link_pack_size_unit")?;
-    let size = QuantityWireForm {
+/// A size of a pack from its three columns of a prefix, none when they are empty.
+fn size_of(columns: &Columns<'_>, prefix: &str) -> Result<Option<Quantity>, sqlx::Error> {
+    let numerator = columns.text(&format!("{prefix}_numerator"))?;
+    let denominator = columns.text(&format!("{prefix}_denominator"))?;
+    let unit = columns.text(&format!("{prefix}_unit"))?;
+    let (numerator, denominator, unit) = match (numerator, denominator, unit) {
+        (None, None, None) => return Ok(None),
+        (Some(numerator), Some(denominator), Some(unit)) => (numerator, denominator, unit),
+        _ => return Err(columns.said(&format!("its {prefix} is half kept"))),
+    };
+    QuantityWireForm {
         value: RatioWireForm {
             numerator,
             denominator,
@@ -267,7 +280,14 @@ fn link_pack_of(columns: &Columns<'_>) -> Result<Pack, sqlx::Error> {
         unit,
     }
     .read()
-    .map_err(|refusal| columns.said(&format!("the size of its pack: {}", refusal.message)))?;
+    .map(Some)
+    .map_err(|refusal| columns.said(&format!("the size of its pack: {}", refusal.message)))
+}
+
+/// The pack of a link, from its columns.
+fn link_pack_of(columns: &Columns<'_>) -> Result<Pack, sqlx::Error> {
+    let size = size_of(columns, "link_pack_size")?
+        .ok_or_else(|| columns.said("its link_pack_size is empty"))?;
     Pack::define(PackDescription {
         size,
         name: columns.text("link_pack_name")?,
@@ -315,6 +335,7 @@ fn link_of(columns: &Columns<'_>) -> Result<InvoiceLineLink, sqlx::Error> {
                 article_type,
                 unit,
                 pack: link_pack_of(columns)?,
+                note: columns.text("link_note")?,
             }))
         }
         "left" => {
@@ -328,6 +349,47 @@ fn link_of(columns: &Columns<'_>) -> Result<InvoiceLineLink, sqlx::Error> {
         }
         _ => Err(columns.said("what it is linked to is none of the product")),
     }
+}
+
+/// What the reading proposed of a line, from its columns: none when it has no kind.
+fn proposal_of(columns: &Columns<'_>) -> Result<Option<InvoiceLineProposal>, sqlx::Error> {
+    let Some(kind) = columns.text("proposed_kind")? else {
+        return Ok(None);
+    };
+    let kind = ProposedKind::of_word(&kind)
+        .ok_or_else(|| columns.said("the kind proposed is none of the product"))?;
+    let name = columns
+        .text("proposed_name")?
+        .map(|name| Name::parse(&name, "the name of an article"))
+        .transpose()
+        .map_err(|refusal| columns.said(&refusal.message))?;
+    let article_type = columns
+        .text("proposed_type")?
+        .map(|word| {
+            ArticleType::ALL
+                .into_iter()
+                .find(|known| known.word() == word)
+                .ok_or_else(|| columns.said("the type proposed is none of the product"))
+        })
+        .transpose()?;
+    let unit = columns
+        .text("proposed_unit")?
+        .map(|name| {
+            Unit::ALL
+                .into_iter()
+                .find(|known| known.name() == name)
+                .ok_or_else(|| columns.said("the unit proposed is none of the product"))
+        })
+        .transpose()?;
+    Ok(Some(InvoiceLineProposal {
+        kind,
+        name,
+        article_type,
+        unit,
+        pack_size: size_of(columns, "proposed_pack_size")?,
+        pack_name: columns.text("proposed_pack_name")?,
+        reference: columns.text("proposed_reference")?,
+    }))
 }
 
 /// A line's row, read, with the identifier of its invoice.
@@ -351,6 +413,7 @@ fn line_of(row: &SqliteRow) -> Result<(String, InvoiceLineDescription), sqlx::Er
             amount: columns.amount("amount")?,
             vat_rate: columns.ratio("vat_rate")?,
             article_proposed: columns.text("article_proposed")?,
+            proposal: proposal_of(&columns)?,
             link: link_of(&columns)?,
         },
     ))
@@ -578,9 +641,9 @@ fn invoice_values(invoice: &Invoice) -> Vec<Option<String>> {
 
 /// The values of the columns of what a line is linked to, in the order of `INSERT_LINE`, from
 /// `link`.
-fn link_values(link: &InvoiceLineLink) -> [Option<String>; 12] {
-    let mut values: [Option<String>; 12] = Default::default();
-    let pack_values = |values: &mut [Option<String>; 12], pack: &Pack| {
+fn link_values(link: &InvoiceLineLink) -> [Option<String>; 13] {
+    let mut values: [Option<String>; 13] = Default::default();
+    let pack_values = |values: &mut [Option<String>; 13], pack: &Pack| {
         let QuantityWireForm { value, unit } = QuantityWireForm::of(pack.size());
         values[8] = Some(value.numerator);
         values[9] = Some(value.denominator);
@@ -603,6 +666,7 @@ fn link_values(link: &InvoiceLineLink) -> [Option<String>; 12] {
             values[6] = Some(to_create.article_type.word().to_string());
             values[7] = Some(to_create.unit.name().to_string());
             pack_values(&mut values, &to_create.pack);
+            values[12].clone_from(&to_create.note);
         }
         InvoiceLineLink::Left { by } => {
             values[2] = Some(by.word().to_string());
@@ -616,8 +680,38 @@ const INSERT_LINE: &str = "INSERT INTO invoice_line (id, invoice_id, position, l
      unit_price_denominator, amount_numerator, amount_denominator, vat_rate_numerator, \
      vat_rate_denominator, article_proposed, link, linked_by, left_by, offer_id, article_id, \
      article_name, article_type, article_unit, link_pack_size_numerator, \
-     link_pack_size_denominator, link_pack_size_unit, link_pack_name) \
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+     link_pack_size_denominator, link_pack_size_unit, link_pack_name, link_note, proposed_kind, \
+     proposed_name, proposed_type, proposed_unit, proposed_pack_size_numerator, \
+     proposed_pack_size_denominator, proposed_pack_size_unit, proposed_pack_name, \
+     proposed_reference) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
+     ?, ?, ?, ?, ?, ?, ?)";
+
+/// The values of the columns of what the reading proposed of a line, in the order of
+/// `INSERT_LINE`, all none when it proposed nothing.
+fn proposal_values(proposal: Option<&InvoiceLineProposal>) -> [Option<String>; 9] {
+    let Some(proposal) = proposal else {
+        return Default::default();
+    };
+    let size = proposal.pack_size.as_ref().map(QuantityWireForm::of);
+    let (numerator, denominator, unit) = match size {
+        Some(QuantityWireForm { value, unit }) => {
+            (Some(value.numerator), Some(value.denominator), Some(unit))
+        }
+        None => (None, None, None),
+    };
+    [
+        Some(proposal.kind.word().to_string()),
+        proposal.name.as_ref().map(|name| name.value().to_string()),
+        proposal.article_type.map(|kind| kind.word().to_string()),
+        proposal.unit.map(|unit| unit.name().to_string()),
+        numerator,
+        denominator,
+        unit,
+        proposal.pack_name.clone(),
+        proposal.reference.clone(),
+    ]
+}
 
 impl SqliteStores {
     /// Runs a statement that writes an invoice, and counts the rows it changed as the invoice's.
@@ -656,6 +750,7 @@ impl SqliteStores {
                 .bind(line.article_proposed().map(str::to_string));
             let query = link_values(line.link())
                 .into_iter()
+                .chain(proposal_values(line.proposal()))
                 .fold(query, |query, value| query.bind(value));
             self.invoice_written(query).await?;
         }

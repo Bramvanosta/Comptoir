@@ -5,7 +5,7 @@ import {
   EllipsisIcon,
   GlobeIcon,
   Menu,
-  type MenuItem,
+  type MenuItem as MenuEntry,
   MenuItemTone,
   PencilIcon,
   Popover,
@@ -13,18 +13,35 @@ import {
   RateTone,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type Ref, useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type Ref,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import type { Offer } from "./article-page.ts";
 import { OfferTags, tagsOf } from "./offer-details.tsx";
 import { OfferEditForm } from "./offer-edit-form.tsx";
 import { isOld } from "./old-prices.ts";
+import { OfferPriceChange, type PriceAddition } from "./offer-price-change.tsx";
 import { REASONS } from "./unit-price-reasons.ts";
 
 /** The entries of the menu "…" of an offer. */
-const Action = { Edit: "edit", Open: "open", Move: "move", Delete: "delete" } as const;
+const Action = {
+  ChangePrice: "change-price",
+  Edit: "edit",
+  Open: "open",
+  Move: "move",
+  Delete: "delete",
+} as const;
 
 /** The pack and its current price, `Seau de 3 kg à 52,62 €`, or the pack alone without a price. */
 function packOf(t: TFunction, offer: Offer): string {
@@ -70,6 +87,12 @@ export type OfferLineProps = {
   readonly onMove: () => void;
   /** The offer was changed: the offers are read again. */
   readonly onChanged: () => void;
+  /** How "Prix de l'offre retenue" adds a price to the preferred offer, once its prices are read. */
+  readonly preferredPrices: RefObject<PriceAddition | undefined>;
+  /** Reads the offers again, once the current price of the offer changed. */
+  readonly onPricesChanged: () => Promise<unknown>;
+  /** Says what changed in the status region of the page. */
+  readonly onSaid: (said: string) => void;
   /** The page of its product did not open: why, said under the offers. */
   readonly onNotOpened: () => void;
   /** The line, which takes the focus when its offer becomes the preferred one. */
@@ -80,8 +103,10 @@ export type OfferLineProps = {
  * An offer as a card of Prune A's `List` (mockup Offre-menu): on the line of its name, the pill
  * "Retenue" for the preferred offer, selected, and for the preferred offer of a variant, or the
  * button that makes another the preferred one, of its variant for an article with variants, then
- * its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card, "Ouvrir la
- * page du produit" when it has a link, "Déplacer vers un autre article…" for an offer that is not
+ * its menu "…": "Changer le prix", which opens the form of a new price in the card, under what it
+ * says (CPT-8 of the acceptance of 0.3.0-rc.1), as "Saisir un nouveau prix" (⌥⌘P) does for the
+ * preferred offer, "Modifier l'offre", which opens its form in a popover beside the card, "Ouvrir la
+ * page du produit" when it has a link, "Déplacer vers un autre article" for an offer that is not
  * the preferred one, which opens its sheet (CPT-15.13), and "Supprimer l'offre", behind the banner
  * that brings it back. Below, on the whole width of the card: its pack and its current price, its
  * unit price on the right, or why it has none; the day of its price when it grew old (mockup
@@ -96,6 +121,9 @@ export function OfferLine({
   onDelete,
   onMove,
   onChanged,
+  preferredPrices,
+  onPricesChanged,
+  onSaid,
   onNotOpened,
   ref,
 }: OfferLineProps): ReactElement {
@@ -117,10 +145,21 @@ export function OfferLine({
     }
   }, []);
   const [isEditing, setIsEditing] = useState(false);
+  // Whether the form of a new price is open, and how many times its amount was asked for.
+  const [isChangingThePrice, setIsChangingThePrice] = useState(false);
+  const [amountAsked, setAmountAsked] = useState(0);
+  const menuTrigger = useRef<HTMLElement | null>(null);
+  const changeThePrice = (): void => {
+    setIsChangingThePrice(true);
+    setAmountAsked((count) => count + 1);
+  };
+  // "Saisir un nouveau prix" (⌥⌘P) in the menu Article opens the form of the preferred offer.
+  useMenuItem(MenuItem.EnterNewPrice, offer.isPreferred ? changeThePrice : undefined);
   const { unitPrice, details } = offer;
   const named = t("purchasing.articles.offer", { supplier: offer.supplier.name, pack: offer.pack });
   const tags = tagsOf(details);
-  const items: readonly MenuItem[] = [
+  const items: readonly MenuEntry[] = [
+    { value: Action.ChangePrice, label: t("purchasing.article.prices.changeThePrice") },
     { value: Action.Edit, label: t("purchasing.article.offerEdit.open") },
     ...(details.link === null
       ? []
@@ -172,9 +211,12 @@ export function OfferLine({
             variant: ButtonVariant.Plain,
             size: ButtonSize.Small,
           }}
+          triggerRef={menuTrigger}
           items={items}
           onChoose={(value) => {
-            if (value === Action.Edit) {
+            if (value === Action.ChangePrice) {
+              changeThePrice();
+            } else if (value === Action.Edit) {
               setIsEditing(true);
             } else if (value === Action.Open) {
               void openThePage();
@@ -236,6 +278,24 @@ export function OfferLine({
           </p>
         )}
       </div>
+      {isChangingThePrice ? (
+        <OfferPriceChange
+          offerId={offer.id}
+          label={t("purchasing.article.prices.changeThePriceOf", { offer: named })}
+          preferred={preferredPrices}
+          focusAsked={amountAsked}
+          onPricesChanged={onPricesChanged}
+          onSaid={onSaid}
+          onSaved={() => {
+            setIsChangingThePrice(false);
+            card.current?.focus();
+          }}
+          onCancel={() => {
+            setIsChangingThePrice(false);
+            menuTrigger.current?.focus();
+          }}
+        />
+      ) : null}
     </li>
   );
 }
