@@ -49,6 +49,7 @@ const BUTTER: ShownInvoiceLine = {
   quantity: "10",
   unitPrice: "9,60",
   vatRate: "5,5",
+  proposal: null,
 };
 
 const MILK: ShownInvoiceLine = {
@@ -66,6 +67,7 @@ const MILK: ShownInvoiceLine = {
   quantity: "12",
   unitPrice: "1,00",
   vatRate: "5,5",
+  proposal: null,
 };
 
 const MASCARPONE: ShownInvoiceLine = {
@@ -83,6 +85,25 @@ const MASCARPONE: ShownInvoiceLine = {
   quantity: "4",
   unitPrice: "3,40",
   vatRate: "5,5",
+  proposal: {
+    kind: "article",
+    name: "Mascarpone",
+    type: "ingredient",
+    unit: "gram",
+    packSize: { value: "500", unit: "gram" },
+    packName: "pot",
+    note: null,
+    interpreted: {
+      name: true,
+      type: true,
+      unit: true,
+      packSize: true,
+      packName: true,
+      note: false,
+    },
+    existingArticle: null,
+    createdByLine: null,
+  },
 };
 
 const DELIVERY: ShownInvoiceLine = {
@@ -100,6 +121,7 @@ const DELIVERY: ShownInvoiceLine = {
   quantity: "1",
   unitPrice: "4,50",
   vatRate: "5,5",
+  proposal: null,
 };
 
 /** EX-2041 read, to review: its mascarpone to link, so that it does not record yet. */

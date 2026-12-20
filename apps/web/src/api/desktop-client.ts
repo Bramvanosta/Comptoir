@@ -34,6 +34,8 @@ import {
   type DeletionToUndo,
   type DraftCreation,
   type ErrorDto,
+  type FirstOfferGiven,
+  type FirstOfferPriced,
   type FixedChargeAmountAddition,
   type FixedChargeCreation,
   type FixedChargeRenaming,
@@ -527,6 +529,13 @@ export const desktopApi = {
     article: ArticleOfAnInvoiceLine,
   ): Promise<null> =>
     answered(() => commands.createArticleForInvoiceLine(invoiceId, lineId, article)),
+  /** The first offer of the article a line would create, as its form shows it before it is sent. */
+  readInvoiceLineFirstOffer: (
+    invoiceId: string,
+    lineId: string,
+    offer: FirstOfferGiven,
+  ): Promise<FirstOfferPriced> =>
+    answered(() => commands.readInvoiceLineFirstOffer(invoiceId, lineId, offer)),
   /** A line left: no article, counted in the totals alone. */
   leaveInvoiceLine: (invoiceId: string, lineId: string): Promise<null> =>
     answered(() => commands.leaveInvoiceLine(invoiceId, lineId)),

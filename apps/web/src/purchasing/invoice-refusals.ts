@@ -26,6 +26,8 @@ function inputRefusal(t: TFunction, field: string | undefined, reason: string | 
         : t("purchasing.article.sizeRefused");
     case "packName":
       return t("purchasing.article.packNameRefused");
+    case "note":
+      return t("purchasing.article.offerEdit.refused.note");
     case "number":
       return t("purchasing.invoice.refused.number");
     case "date":

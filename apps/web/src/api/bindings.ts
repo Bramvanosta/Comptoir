@@ -467,6 +467,11 @@ export const commands = {
 	linkInvoiceLine: (invoiceId: string, lineId: string, link: InvoiceLineLinkGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("link_invoice_line", { invoiceId, lineId, link }, options)),
 	/**  A line of an invoice marked to create its article: `create_article_for_invoice_line_inner`. */
 	createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("create_article_for_invoice_line", { invoiceId, lineId, article }, options)),
+	/**
+	 *  The price of the first offer of an article a line would create:
+	 *  `read_invoice_line_first_offer_inner`.
+	 */
+	readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE("read_invoice_line_first_offer", { invoiceId, lineId, offer }, options)),
 	/**  A line of an invoice left: `leave_invoice_line_inner`. */
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
@@ -687,14 +692,18 @@ export type ArticleNameAlreadyUsed = {
 
 /**
  *  The article a line creates at the recording, as "Ou le créer" gives it: its name as typed, its
- *  type, the unit it is dosed in, and the size of the pack of its first offer, the line's pack
- *  (`500 g` for a pot).
+ *  type, the unit it is dosed in, the size of the pack of its first offer, the line's pack (`500 g`
+ *  for a pot), and, each as typed, the container of that pack (`pot`, empty for none; left out for
+ *  the line's own) and the note of that offer (`Réf. 12345`, empty or left out for none). The name
+ *  of an article another line creates, of its type and unit, gives that article a second offer.
  */
 export type ArticleOfAnInvoiceLine = {
 	name: string,
 	type: ArticleType,
 	unit: Unit,
 	packSize: TypedQuantity,
+	packName?: string,
+	note?: string,
 };
 
 /**
@@ -1662,6 +1671,28 @@ export type FirstOfferCreation = {
 };
 
 /**
+ *  The first offer of an article "Ou le créer" would create, as typed before it is sent: the unit
+ *  the article is dosed in, the size of its pack and its container (`sac`, empty or `null` for
+ *  none).
+ */
+export type FirstOfferGiven = {
+	unit: Unit,
+	packSize: TypedQuantity,
+	packName: string | null,
+};
+
+/**
+ *  That first offer as "Ou le créer" shows it under "Première offre": its pack (`paquet de 50
+ *  pièces`) and the price the line gives it, per kilogram, litre or piece (`0,25 € / pièce`), else
+ *  of its pack (`12,40 €`); each `null` while the size typed is none, the price while the line has
+ *  none or the pack converts to neither the line's nor that unit.
+ */
+export type FirstOfferPriced = {
+	packShown: string | null,
+	priceShown: string | null,
+};
+
+/**
  *  What adds an amount to a fixed charge: the amount as typed, its period and the day it counts
  *  from as typed.
  */
@@ -2598,6 +2629,54 @@ export type ProfitabilityInTheSidebar = {
 	channelsShown: string,
 	appliancesShown: string,
 };
+
+/**
+ *  Which values of a proposal the reading by AI interpreted from the line, each marked "Interprété
+ *  par l'IA" until the person changes it; a value the line prints as it is, a unit printed as its
+ *  pack, is not.
+ */
+export type ProposalInterpreted = {
+	name: boolean,
+	type: boolean,
+	unit: boolean,
+	packSize: boolean,
+	packName: boolean,
+	note: boolean,
+};
+
+/**
+ *  The article of the station of the name a line proposes, without an offer of the invoice's
+ *  supplier, on top of "Relier à un article": its identifier, its name and the key of its icon,
+ *  and the offer it gains said under it (`Une offre de plus : plaque de 1 kg, 9,20 € / kg.`), in
+ *  the pack proposed (`null` without one).
+ */
+export type ProposedArticle = {
+	articleId: string,
+	name: string,
+	icon: string,
+	packSize: TypedQuantity | null,
+	said: string,
+};
+
+/**
+ *  The article another line of the invoice creates under the name a line proposes, on top of
+ *  "Relier à un article": that line's number (`Créé par la ligne 2`), the name, the type and the
+ *  unit of the article, and the second offer this line gives it said under it (`Sa deuxième offre
+ *  : sac de 1 kg, 1,10 € / kg.`), in the pack proposed.
+ */
+export type ProposedCreation = {
+	lineNumber: number,
+	name: string,
+	type: ArticleType,
+	unit: Unit,
+	packSize: TypedQuantity,
+	packName: string | null,
+	note: string | null,
+	said: string,
+};
+
+/**  What a line is, as its reading proposes it: an article, a charge or a discount. */
+export type ProposedKind = "article" | "charge" | "discount";
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
 export type PurchasePrice = {
@@ -3803,6 +3882,8 @@ export type ShownInvoiceLine = {
 	quantity: string,
 	unitPrice: string,
 	vatRate: string,
+	/**  For a line to link, what "Ou le créer" is seeded with; `null` for any other line. */
+	proposal: ShownInvoiceLineProposal | null,
 };
 
 /**
@@ -3838,6 +3919,28 @@ export type ShownInvoiceLineChange = {
  *  tag and a figure (`créé`, `6,80 € / kg`), or the line to link.
  */
 export type ShownInvoiceLinePrice = { kind: "change"; before: string; after: string; tone: Tone } | { kind: "rate"; shown: string; tone: Tone } | { kind: "tagged"; tag: string; shown: string } | { kind: "to_link" };
+
+/**
+ *  What a line to link proposes to create (CPT-2 of the acceptance of 0.3.0-rc.1): its kind,
+ *  `null` for a line read before the proposals; for an article, its name, its type, the unit it is
+ *  dosed in, the size and the container of the pack of its first offer and the note of that offer
+ *  (`Réf. 12345`), each `null` when none is proposed, and which of them the reading interpreted; a
+ *  charge or a discount proposes nothing more. A line read before the proposals proposes a unit
+ *  printed as its pack (`kg`: 1 kg) and its pack as printed when it is no unit. On top of "Relier
+ *  à un article", the article of the station of that name, or the one another line creates.
+ */
+export type ShownInvoiceLineProposal = {
+	kind: ProposedKind | null,
+	name: string | null,
+	type: ArticleType | null,
+	unit: Unit | null,
+	packSize: TypedQuantity | null,
+	packName: string | null,
+	note: string | null,
+	interpreted: ProposalInterpreted,
+	existingArticle: ProposedArticle | null,
+	createdByLine: ProposedCreation | null,
+};
 
 /**
  *  Where a line stands: linked to an offer of the supplier, linked to an article that gains an
