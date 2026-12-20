@@ -1331,3 +1331,17 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.1: nine lines with chevrons did not say what to do and took the height of the window.
 - Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
 - Built: the CI artifact `component-screenshots`, articles-list-deletion-refused-light-1280.png
+
+### G-rc3-6-1
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-6, the unit an article is dosed in
+- Gap: In the sheet "Doser … en …", the rows of "Recettes" show the name of the recipe and its quantity without the badge of its category; `Dosage-convertit` and `Dosage-poids-manquant` draw each recipe with its icon in the hue of its category.
+- Followed: The preview of the core names the recipe of each line by its identifier, not its category nor its icon, which Recipes would have to give the use case through its port for a badge alone; the rows keep their order, their title and what is said under them, as drawn. To close with the next change of the port of the recipes that hold an article.
+- Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-offers-dose-converts-light-1280.png
+
+### G-rc3-6-2
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-6, the unit an article is dosed in
+- Gap: Activité says the change "Dosage de Œufs exemple : grammes → pièces", where the note of `Dosage-fait` says "grammes, puis pièces".
+- Followed: The arrow of the plan Bram accepted ("Dosage de X : grammes → pièces"), which reads as the other changes of a value in Activité.
+- Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png
