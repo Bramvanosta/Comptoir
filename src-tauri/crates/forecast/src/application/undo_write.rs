@@ -15,6 +15,7 @@ use super::ports::{ForecastAddition, ForecastRepository, SaleAddition, SaleRepos
 use super::sale_journal::{
     ALL_FIELDS, FlatSale, JOURNALED_SALE, SALE_OBJECT_KIND, months_of, name_of as sale_field_name,
 };
+use crate::domain::calendar::{Season, SeasonsOfTheMonths};
 use crate::domain::forecast::{
     ContributionBase, Forecast, ForecastChange, ForecastField, HoursOfTheMonths,
 };
@@ -326,9 +327,37 @@ fn change_of(entry: &ChangeEntry) -> Result<ForecastChange, Refusal<UndoOutcome>
             ForecastField::ChangeOfTheThirdYear => {
                 change.change_of_the_third_year = Some(before.ratio(name)?);
             }
+            ForecastField::DaysOpen => {
+                let told = the_value_before(entry, name).ok_or_else(unreadable)?;
+                change.days_open = Some(months_of(told).ok_or_else(unreadable)?);
+            }
+            ForecastField::Seasons => {
+                let told = the_value_before(entry, name).ok_or_else(unreadable)?;
+                change.seasons = Some(seasons_of(told).ok_or_else(unreadable)?);
+            }
         }
     }
     Ok(change)
+}
+
+/// The value a field of an entry holds before it.
+fn the_value_before<'a>(entry: &'a ChangeEntry, name: &str) -> Option<&'a Value> {
+    let told = entry.fields().iter().find(|told| told.name() == name)?;
+    told.before()
+}
+
+/// The seasons of the twelve months as the journal keeps them, each a key or `null`; nothing when
+/// they are of another shape.
+fn seasons_of(value: &Value) -> Option<SeasonsOfTheMonths> {
+    let months = value.as_array()?;
+    let read: Option<Vec<Option<Season>>> = months
+        .iter()
+        .map(|season| match season {
+            Value::Null => Some(None),
+            key => Season::of_key(key.as_str()?).map(Some),
+        })
+        .collect();
+    read?.try_into().ok()
 }
 
 /// The hours of the twelve months an entry holds before it, as `journaled_ratio` writes each, or

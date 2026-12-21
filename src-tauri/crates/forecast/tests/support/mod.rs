@@ -9,13 +9,14 @@
 #![allow(dead_code)]
 
 use comptoir_example_data::{
-    ExampleData, ExampleForecastSale, ExampleProduct, ExampleSaleWay, ExampleSource, ForecastValue,
-    example_data, forecast_cases, forecast_id,
+    ExampleContributionBase, ExampleData, ExampleForecastSale, ExampleMonth, ExampleProduct,
+    ExampleSaleWay, ExampleSource, ForecastValue, example_data, forecast_cases, forecast_id,
 };
 use comptoir_forecast::testing::InMemoryProducts;
 use comptoir_forecast::{
-    AssumptionSource, BasketLine, ChannelId, ForecastId, Helper, MarketPieces, OfTheMonths,
-    PieceCost, Product, ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay,
+    AssumptionSource, BasketLine, ChannelId, ContributionBase, Forecast, ForecastDescription,
+    ForecastId, Helper, MarketPieces, Month, OfTheMonths, PieceCost, Product,
+    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -23,6 +24,44 @@ use uuid::Uuid;
 /// The identifier of the forecast of the set.
 pub fn the_forecast_id() -> ForecastId {
     forecast_id::FORECAST.into()
+}
+
+/// The forecast of the example data, its settings and its calendar as the set gives them.
+pub fn the_forecast_of_the_set() -> Forecast {
+    let forecast = example_data().forecast;
+    let settings = forecast.settings;
+    let ExampleMonth { year, month } = settings.first_month;
+    let hours = months(&settings.hours);
+    let [second, third]: [Ratio; 2] = settings
+        .changes_of_the_years
+        .try_into()
+        .unwrap_or_else(|_| panic!("the set changes years 2 and 3"));
+    let days_open: Vec<Ratio> = forecast
+        .calendar
+        .iter()
+        .map(|m| m.days_open.clone())
+        .collect();
+    let seasons: Vec<Option<Season>> = (forecast.calendar.iter())
+        .map(|m| m.season.and_then(|season| Season::of_key(season.key())))
+        .collect();
+    Forecast::define(ForecastDescription {
+        id: forecast.id.into(),
+        first_month: Month::of(year, month).unwrap_or_else(|| panic!("the set's first month")),
+        contribution_rate: Some(settings.contribution_rate),
+        contribution_base: match settings.contribution_base {
+            ExampleContributionBase::Turnover => ContributionBase::Turnover,
+            ExampleContributionBase::Result => ContributionBase::Result,
+        },
+        net_pay_aimed_for: Some(settings.net_pay_aimed_for),
+        hours: Some(hours),
+        change_of_the_second_year: second,
+        change_of_the_third_year: third,
+        days_open: months(&days_open),
+        seasons: seasons
+            .try_into()
+            .unwrap_or_else(|_| panic!("the set gives the seasons of twelve months")),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
 
 /// The identifier of the sale of the set at its place, from 1.

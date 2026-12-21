@@ -1,14 +1,16 @@
 //! The use cases of the forecast: started, read and changed, each write journaled as `forecast`
 //! with its fields `firstMonth`, `contributionRate`, `contributionBase`, `netPayAimedFor`,
-//! `hours`, `changeOfTheSecondYear` and `changeOfTheThirdYear`.
+//! `hours`, `changeOfTheSecondYear`, `changeOfTheThirdYear`, and its calendar, `daysOpen` and
+//! `seasons`.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
 };
-use comptoir_kernel::{Refusal, StationTime};
+use comptoir_kernel::{Ratio, Refusal, StationTime};
 use serde_json::{Value, json};
 
 use super::ports::{ForecastAddition, ForecastReading, ForecastRepository};
+use crate::domain::calendar::Season;
 use crate::domain::forecast::{
     Forecast, ForecastChange, ForecastChanging, ForecastField, ForecastId, ForecastOutcome,
 };
@@ -32,12 +34,16 @@ fn name_of(field: ForecastField) -> &'static str {
         ForecastField::Hours => "hours",
         ForecastField::ChangeOfTheSecondYear => "changeOfTheSecondYear",
         ForecastField::ChangeOfTheThirdYear => "changeOfTheThirdYear",
+        ForecastField::DaysOpen => "daysOpen",
+        ForecastField::Seasons => "seasons",
     }
 }
 
 /// The value of a setting as the change journal keeps it: the month as `2027-01`, a rate, an
 /// amount in euros and a change in their exact wire form, `null` for none, the key of the base,
-/// and the hours as the list of the twelve months in their exact wire form, or `null`.
+/// the hours as the list of the twelve months in their exact wire form, or `null`, the days open as
+/// the list of the twelve months in their exact wire form, and the seasons as the list of the keys
+/// of the twelve months, `null` for a month without one.
 fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
     match field {
         ForecastField::FirstMonth => json!(forecast.first_month().to_string()),
@@ -55,6 +61,16 @@ fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
         ForecastField::ChangeOfTheThirdYear => {
             journaled_ratio(Some(forecast.change_of_the_third_year()))
         }
+        ForecastField::DaysOpen => Value::Array(
+            (forecast.days_open().iter())
+                .map(|days| journaled_ratio(Some(days)))
+                .collect(),
+        ),
+        ForecastField::Seasons => Value::Array(
+            (forecast.seasons().iter())
+                .map(|season| season.map_or(Value::Null, |season| json!(season.key())))
+                .collect(),
+        ),
     }
 }
 
@@ -143,6 +159,11 @@ pub enum ChangeForecastOutcome {
     InvalidAmount(ForecastField),
     /// `invalid_change`: the change of the sales of a year is below -100 %.
     InvalidChange(ForecastField),
+    /// `invalid_days`: the days open of a month are not a whole or half number from 0 to the days
+    /// of the month.
+    InvalidDays,
+    /// `month_not_in_the_year`: the month is not one of the first year of the forecast.
+    MonthNotInTheYear,
     /// `no_forecast`: the station has not started its forecast.
     NoForecast,
 }
@@ -153,7 +174,8 @@ impl ChangeForecastOutcome {
         match self {
             Self::InvalidRate => Some(ForecastField::ContributionRate),
             Self::InvalidAmount(field) | Self::InvalidChange(field) => Some(field),
-            Self::NoForecast => None,
+            Self::InvalidDays => Some(ForecastField::DaysOpen),
+            Self::MonthNotInTheYear | Self::NoForecast => None,
         }
     }
 }
@@ -164,6 +186,7 @@ impl From<ForecastOutcome> for ChangeForecastOutcome {
             ForecastOutcome::InvalidRate => Self::InvalidRate,
             ForecastOutcome::InvalidAmount(field) => Self::InvalidAmount(field),
             ForecastOutcome::InvalidChange(field) => Self::InvalidChange(field),
+            ForecastOutcome::InvalidDays => Self::InvalidDays,
         }
     }
 }
@@ -236,6 +259,63 @@ where
     let fields = &changing.changed_fields;
     entries.record_lead(JOURNALED_FORECAST.changed(id, fields, &before, &changing.forecast));
     Ok(Outcome::Commit(Ok(changing)))
+}
+
+/// The message of a month outside the first year of the forecast.
+pub const MONTH_NOT_IN_THE_YEAR_MESSAGE: &str =
+    "the month is not one of the first year of the forecast";
+
+/// A month of the calendar changed, by its month, to its days open, half days counted, and its
+/// season, none for a month closed, and who changes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeMonthRequest {
+    pub month: Month,
+    pub days_open: Ratio,
+    pub season: Option<Season>,
+    pub actor: Actor,
+}
+
+/// Changes the days open and the season of a month of the first year, as `change_forecast` does
+/// with the calendar: journaled as the change of the forecast's `daysOpen` and `seasons` that
+/// differ, undone as it is. Refused `invalid_days` for days that are not a whole or half number
+/// from 0 to the days of the month, `month_not_in_the_year` for a month outside the first year,
+/// and `no_forecast`; a refused change writes nothing.
+pub async fn change_month<U>(
+    ports: ChangeForecastPorts<'_, U>,
+    request: ChangeMonthRequest,
+) -> Result<Result<ForecastChanging, Refusal<ChangeForecastOutcome>>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ForecastRepository<Error = U::Error>,
+{
+    let ChangeMonthRequest {
+        month,
+        days_open,
+        season,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_forecast_for_change().await? else {
+            return Ok(Outcome::Undo(Err(no_forecast())));
+        };
+        let Some(place) = before.place_of(month) else {
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: ChangeForecastOutcome::MonthNotInTheYear,
+                message: MONTH_NOT_IN_THE_YEAR_MESSAGE.to_string(),
+            })));
+        };
+        let mut days = before.days_open().clone();
+        let mut seasons = *before.seasons();
+        days[place] = days_open.clone();
+        seasons[place] = season;
+        let change = ForecastChange {
+            days_open: Some(days),
+            seasons: Some(seasons),
+            ..ForecastChange::default()
+        };
+        change_with_its_entry(stores, entries, change).await
+    };
+    ports.writes.run(&actor, work).await
 }
 
 pub(super) fn no_forecast() -> Refusal<ChangeForecastOutcome> {

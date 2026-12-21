@@ -1,5 +1,8 @@
 use comptoir_kernel::{Amount, Ratio, Refusal, Sign};
 
+use super::calendar::{
+    DAYS_MESSAGE, DaysOfTheMonths, SeasonsOfTheMonths, are_days_of, proposed_days, proposed_seasons,
+};
 use super::month::{MONTHS_IN_A_YEAR, Month};
 
 identifier!(
@@ -60,11 +63,14 @@ pub enum ForecastField {
     Hours,
     ChangeOfTheSecondYear,
     ChangeOfTheThirdYear,
+    /// The days open of each month of the first year, its calendar with the seasons.
+    DaysOpen,
+    Seasons,
 }
 
 impl ForecastField {
     /// Every setting, in the order a change lists those that differ.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::FirstMonth,
         Self::ContributionRate,
         Self::ContributionBase,
@@ -72,6 +78,8 @@ impl ForecastField {
         Self::Hours,
         Self::ChangeOfTheSecondYear,
         Self::ChangeOfTheThirdYear,
+        Self::DaysOpen,
+        Self::Seasons,
     ];
 }
 
@@ -84,6 +92,9 @@ pub enum ForecastOutcome {
     InvalidAmount(ForecastField),
     /// `invalid_change`: the change of the sales of a year is below -100 %.
     InvalidChange(ForecastField),
+    /// `invalid_days`: the days open of a month are not a whole or half number from 0 to the days
+    /// of the month.
+    InvalidDays,
 }
 
 impl ForecastOutcome {
@@ -92,6 +103,7 @@ impl ForecastOutcome {
         match self {
             Self::InvalidRate => ForecastField::ContributionRate,
             Self::InvalidAmount(field) | Self::InvalidChange(field) => field,
+            Self::InvalidDays => ForecastField::DaysOpen,
         }
     }
 }
@@ -115,6 +127,10 @@ pub struct ForecastDescription {
     pub change_of_the_second_year: Ratio,
     /// The change of the sales of year 3 on year 2, in percent.
     pub change_of_the_third_year: Ratio,
+    /// The calendar: the days open of each month of the first year, from its first month.
+    pub days_open: DaysOfTheMonths,
+    /// The calendar: the season of each month of the first year, none for a month closed.
+    pub seasons: SeasonsOfTheMonths,
 }
 
 /// What a person changes of the forecast: only the settings given change. A rate, a pay or hours
@@ -128,6 +144,8 @@ pub struct ForecastChange {
     pub hours: Option<Option<HoursOfTheMonths>>,
     pub change_of_the_second_year: Option<Ratio>,
     pub change_of_the_third_year: Option<Ratio>,
+    pub days_open: Option<DaysOfTheMonths>,
+    pub seasons: Option<SeasonsOfTheMonths>,
 }
 
 /// The forecast once changed, with the settings whose value differs.
@@ -140,8 +158,9 @@ pub struct ForecastChanging {
 /// The forecast of the venue over three years, one per station, its variants being scenarios
 /// (decisions.md, "The choices of the tickets of M4", 13): its first month, the contribution rate
 /// the person gives and its base, the net pay they aim for each month, their hours of each month
-/// of the first year, and the change of the sales of years 2 and 3, each on the year before. The
-/// tool decides no rate. Never changed: a change gives another forecast.
+/// of the first year, the change of the sales of years 2 and 3, each on the year before, and its
+/// calendar, the days open and the season of each month of the first year, each month by its place
+/// from the first month. The tool decides no rate. Never changed: a change gives another forecast.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Forecast {
     id: ForecastId,
@@ -152,11 +171,15 @@ pub struct Forecast {
     hours: Option<HoursOfTheMonths>,
     change_of_the_second_year: Ratio,
     change_of_the_third_year: Ratio,
+    days_open: DaysOfTheMonths,
+    seasons: SeasonsOfTheMonths,
 }
 
 impl Forecast {
     /// The forecast as it starts, from its first month: no contribution rate, on the turnover, no
-    /// pay aimed for, no hours, and the sales of years 2 and 3 as those of the year before.
+    /// pay aimed for, no hours, the sales of years 2 and 3 as those of the year before, and the
+    /// calendar it proposes, Monday to Friday of each month open, winter from October to April and
+    /// summer from May to September.
     pub fn started(id: ForecastId, first_month: Month) -> Self {
         Self {
             id,
@@ -167,11 +190,15 @@ impl Forecast {
             hours: None,
             change_of_the_second_year: Ratio::zero(),
             change_of_the_third_year: Ratio::zero(),
+            days_open: proposed_days(first_month),
+            seasons: proposed_seasons(first_month),
         }
     }
 
     /// The forecast a description defines, or the refusal of its first setting that is not one, in
-    /// the order of `ForecastField::ALL`.
+    /// the order of `ForecastField::ALL`. Each month's days open are those of its place from the
+    /// first month, so a first month changed keeps them and is refused `invalid_days` when a month
+    /// would have more days open than it has days.
     pub fn define(description: ForecastDescription) -> Result<Self, Refusal<ForecastOutcome>> {
         if let Some(rate) = &description.contribution_rate {
             check(is_a_rate(rate), ForecastOutcome::InvalidRate, RATE_MESSAGE)?;
@@ -205,6 +232,9 @@ impl Forecast {
                 CHANGE_MESSAGE,
             )?;
         }
+        let all_days = (description.days_open.iter().enumerate())
+            .all(|(at, days)| are_days_of(days, description.first_month.after(at)));
+        check(all_days, ForecastOutcome::InvalidDays, DAYS_MESSAGE)?;
         Ok(Self {
             id: description.id,
             first_month: description.first_month,
@@ -214,6 +244,8 @@ impl Forecast {
             hours: description.hours,
             change_of_the_second_year: description.change_of_the_second_year,
             change_of_the_third_year: description.change_of_the_third_year,
+            days_open: description.days_open,
+            seasons: description.seasons,
         })
     }
 
@@ -228,6 +260,8 @@ impl Forecast {
             hours: self.hours.clone(),
             change_of_the_second_year: self.change_of_the_second_year.clone(),
             change_of_the_third_year: self.change_of_the_third_year.clone(),
+            days_open: self.days_open.clone(),
+            seasons: self.seasons,
         }
     }
 
@@ -269,6 +303,39 @@ impl Forecast {
         &self.change_of_the_third_year
     }
 
+    /// The days open of each month of the first year, from its first month, half days counted.
+    pub fn days_open(&self) -> &DaysOfTheMonths {
+        &self.days_open
+    }
+
+    /// The season of each month of the first year, from its first month: none for a month closed.
+    pub fn seasons(&self) -> &SeasonsOfTheMonths {
+        &self.seasons
+    }
+
+    /// The days open of the first year, half days counted.
+    pub fn days_open_in_the_year(&self) -> Ratio {
+        (self.days_open.iter()).fold(Ratio::zero(), |total, days| total.plus(days))
+    }
+
+    /// The months of the first year with a day open or more; a month without one is closed.
+    pub fn months_open(&self) -> usize {
+        self.days_open.iter().filter(|days| !days.is_zero()).count()
+    }
+
+    /// The months of the first year, from its first month.
+    pub fn months(&self) -> Vec<Month> {
+        self.first_month.twelve()
+    }
+
+    /// The place of a month in the first year, from 0 for its first month; none for a month
+    /// outside it.
+    pub fn place_of(&self, month: Month) -> Option<usize> {
+        self.months()
+            .iter()
+            .position(|of_the_year| *of_the_year == month)
+    }
+
     /// The settings the person has not given yet that the forecast needs to say what is left to
     /// pay them: the contribution rate and the net pay aimed for, in that order.
     pub fn missing(&self) -> Vec<ForecastField> {
@@ -303,6 +370,8 @@ impl Forecast {
             change_of_the_third_year: change
                 .change_of_the_third_year
                 .unwrap_or(before.change_of_the_third_year),
+            days_open: change.days_open.unwrap_or(before.days_open),
+            seasons: change.seasons.unwrap_or(before.seasons),
         })?;
         let changed_fields: Vec<ForecastField> = ForecastField::ALL
             .into_iter()
@@ -327,6 +396,8 @@ impl Forecast {
             ForecastField::ChangeOfTheThirdYear => {
                 self.change_of_the_third_year == other.change_of_the_third_year
             }
+            ForecastField::DaysOpen => self.days_open == other.days_open,
+            ForecastField::Seasons => self.seasons == other.seasons,
         }
     }
 }

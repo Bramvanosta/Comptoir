@@ -4,17 +4,19 @@
 //! clock a test moves and the time at the venue it fixes. Every figure is an example of a
 //! fictional tea room.
 
+mod support;
+
 use std::sync::Arc;
 
-use comptoir_example_data::{ExampleContributionBase, ExampleMonth, example_data, forecast_id};
+use comptoir_example_data::forecast_id;
 use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
     ALREADY_STARTED_MESSAGE, CHANGE_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts,
     ChangeForecastRequest, ContributionBase, FORECAST_OBJECT_KIND, Forecast, ForecastChange,
-    ForecastChanging, ForecastDescription, ForecastField, ForecastId, HOURS_MESSAGE, Month,
-    PAY_MESSAGE, RATE_MESSAGE, StartForecastOutcome, StartForecastPorts, StartForecastRequest,
-    UndoForecastWriteOutcome, UndoForecastWritePorts, UndoForecastWriteRequest, change_forecast,
-    read_forecast, start_forecast, undo_forecast_write,
+    ForecastChanging, ForecastField, ForecastId, HOURS_MESSAGE, Month, PAY_MESSAGE, RATE_MESSAGE,
+    StartForecastOutcome, StartForecastPorts, StartForecastRequest, UndoForecastWriteOutcome,
+    UndoForecastWritePorts, UndoForecastWriteRequest, change_forecast, read_forecast,
+    start_forecast, undo_forecast_write,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{
@@ -60,33 +62,9 @@ fn the_forecast_id() -> ForecastId {
     Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f01).into()
 }
 
-/// The forecast of the example data, its settings as the set gives them.
+/// The forecast of the example data, its settings and its calendar as the set gives them.
 fn the_forecast_of_the_set() -> Forecast {
-    let forecast = example_data().forecast;
-    let settings = forecast.settings;
-    let ExampleMonth { year, month: of } = settings.first_month;
-    let hours: [Ratio; 12] = settings
-        .hours
-        .try_into()
-        .unwrap_or_else(|_| panic!("the set types the hours of twelve months"));
-    let [second, third]: [Ratio; 2] = settings
-        .changes_of_the_years
-        .try_into()
-        .unwrap_or_else(|_| panic!("the set changes years 2 and 3"));
-    Forecast::define(ForecastDescription {
-        id: forecast.id.into(),
-        first_month: month(year, of),
-        contribution_rate: Some(settings.contribution_rate),
-        contribution_base: match settings.contribution_base {
-            ExampleContributionBase::Turnover => ContributionBase::Turnover,
-            ExampleContributionBase::Result => ContributionBase::Result,
-        },
-        net_pay_aimed_for: Some(settings.net_pay_aimed_for),
-        hours: Some(hours),
-        change_of_the_second_year: second,
-        change_of_the_third_year: third,
-    })
-    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    support::the_forecast_of_the_set()
 }
 
 /// The store, empty or holding a forecast, the unit whose journal it reads, the clock of the
