@@ -19,6 +19,7 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::an_investment;
 use super::{
     InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
     a_forecast_id, a_sale, a_staff_member,
@@ -31,6 +32,11 @@ use crate::{
     StaffMemberChange, StaffMemberRequest, StaffReading, StaffRepository, add_charge,
     add_charge_change, add_staff_member, change_staff_member, delete_charge, delete_staff_member,
     remove_charge_change,
+};
+use crate::{
+    AddInvestmentRequest, ChangeInvestmentRequest, INVESTMENT_OBJECT_KIND, Investment,
+    InvestmentChange, InvestmentReading, InvestmentRepository, InvestmentRequest,
+    InvestmentWritePorts, add_investment, change_investment, delete_investment,
 };
 use crate::{
     AddSalePorts, AddSaleRequest, AssumptionSource, BasketLine, ChangeForecastOutcome,
@@ -55,13 +61,15 @@ pub trait ForecastHarness: Sized {
     type Stores: ForecastRepository<Error = Self::Error>
         + SaleRepository<Error = Self::Error>
         + ChargeRepository<Error = Self::Error>
-        + StaffRepository<Error = Self::Error>;
+        + StaffRepository<Error = Self::Error>
+        + InvestmentRepository<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
         + ForecastReading<Error = Self::Error>
         + SaleReading<Error = Self::Error>
         + ChargeReading<Error = Self::Error>
-        + StaffReading<Error = Self::Error>;
+        + StaffReading<Error = Self::Error>
+        + InvestmentReading<Error = Self::Error>;
 
     /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
     async fn new(recorder: ChangeRecorder) -> Self;
@@ -1396,6 +1404,165 @@ pub async fn starts_the_forecast_proposing_the_fixed_charges_of_the_venue<H: For
     assert!(writes.iter().all(|write| *write == writes[0]));
 }
 
+// The investments.
+
+async fn investments<H: ForecastHarness>(harness: &H) -> Vec<Investment> {
+    harness
+        .unit()
+        .list_investments()
+        .await
+        .unwrap_or_else(|e| panic!("the investments: {e}"))
+}
+
+/// Two investments, one not depreciated, with a note and a range.
+fn two_investments() -> Vec<Investment> {
+    let oven = an_investment()
+        .with_id(id(0x81).into())
+        .estimated(Estimate {
+            low: euros(900),
+            kept: Amount::of_cents(120_050),
+            high: euros(1_500),
+        })
+        .noted("Devis exemple")
+        .build();
+    let cups = an_investment()
+        .with_id(id(0x82).into())
+        .named("Tasses exemple")
+        .in_category("Vaisselle")
+        .over(None)
+        .build();
+    vec![oven, cups]
+}
+
+/// Keeps two investments and reads each back as it was added, in their order, outside a unit and
+/// for a change; one whose name another has, whatever the case of its letters, is refused as a
+/// value. A replacement or a removal of one none has says so and changes nothing; one of an
+/// investment kept replaces it in its place, or removes it alone.
+pub async fn keeps_replaces_and_removes_the_investments_in_their_order<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let [oven, cups] = <[Investment; 2]>::try_from(two_investments())
+        .unwrap_or_else(|_| panic!("two investments"));
+    let twin = an_investment()
+        .with_id(id(0x89).into())
+        .named("FOUR exemple")
+        .build();
+    let none = an_investment().with_id(id(0x88).into()).build();
+    let oven_changed = oven
+        .redefined(crate::InvestmentDescription {
+            depreciation_years: None,
+            category: "Cuisine".to_string(),
+            ..oven.description()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert!(investments(&harness).await.is_empty());
+
+    let (additions, before, replaced) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let before = (
+            stores.replace_investment(&none).await?,
+            stores.remove_investment(none.id()).await?,
+        );
+        let mut additions = Vec::new();
+        for investment in [&oven, &cups, &twin] {
+            additions.push(stores.add_investment(investment).await?);
+        }
+        Ok((
+            additions,
+            before,
+            stores.find_investments_for_change().await?,
+        ))
+    })
+    .await;
+    let kept = investments(&harness).await;
+    let changed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let replaced = stores.replace_investment(&oven_changed).await?;
+        Ok((replaced, stores.remove_investment(cups.id()).await?))
+    })
+    .await;
+
+    assert_eq!(
+        additions,
+        [
+            NamedAddition::Added,
+            NamedAddition::Added,
+            NamedAddition::NameTaken
+        ]
+    );
+    assert_eq!(before, (false, false));
+    assert_eq!(replaced, [oven.clone(), cups.clone()]);
+    assert_eq!(kept, [oven, cups]);
+    assert_eq!(changed, (true, true));
+    assert_eq!(investments(&harness).await, [oven_changed]);
+}
+
+/// An investment added, changed and deleted through its use cases is kept as each says, its
+/// entries holding every field when added and deleted, those that differ when changed.
+pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    started(&harness).await;
+    let ports = || InvestmentWritePorts {
+        writes: harness.unit(),
+    };
+    let oven = an_investment().build();
+    let description = oven.description();
+
+    let added = add_investment(
+        ports(),
+        AddInvestmentRequest {
+            id: description.id,
+            name: description.name,
+            category: description.category,
+            estimate: description.estimate,
+            source: description.source,
+            note: description.note,
+            depreciation_years: description.depreciation_years,
+            actor: the_person(),
+        },
+    );
+    let added = kept("the addition", added.await);
+    let changed = change_investment(
+        ports(),
+        ChangeInvestmentRequest {
+            id: added.id(),
+            change: InvestmentChange {
+                depreciation_years: Some(Some(7)),
+                ..InvestmentChange::default()
+            },
+            actor: the_person(),
+        },
+    );
+    let changed = kept("the change", changed.await);
+    let request = InvestmentRequest {
+        id: added.id(),
+        actor: the_person(),
+    };
+    let deleted = kept("the deletion", delete_investment(ports(), request).await);
+
+    assert_eq!(added, oven);
+    assert_eq!(changed.investment.depreciation_years(), Some(7));
+    assert_eq!(deleted, changed.investment);
+    assert!(investments(&harness).await.is_empty());
+    let every_field = names(&[
+        "forecastId",
+        "name",
+        "category",
+        "low",
+        "high",
+        "kept",
+        "source",
+        "note",
+        "depreciationYears",
+    ]);
+    assert_eq!(
+        journaled_of(&harness, INVESTMENT_OBJECT_KIND).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (ChangeAction::Changed, names(&["depreciationYears"])),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `forecast_contract!(Harness, #[test] with
 /// at_once)` or `forecast_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1419,6 +1586,8 @@ macro_rules! forecast_contract {
             replaces_and_removes_only_the_charge_and_the_person_that_have_their_identifier,
             adds_changes_and_deletes_a_charge_and_a_person_journaled,
             starts_the_forecast_proposing_the_fixed_charges_of_the_venue,
+            keeps_replaces_and_removes_the_investments_in_their_order,
+            adds_changes_and_deletes_an_investment_journaled,
         );
     };
 }

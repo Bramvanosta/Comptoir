@@ -4,6 +4,7 @@ use comptoir_kernel::CalendarDay;
 
 use crate::domain::charge::{Charge, ChargeId, VenueFixedCharge};
 use crate::domain::forecast::{Forecast, ForecastId};
+use crate::domain::investment::{Investment, InvestmentId};
 use crate::domain::product::{ProductForTheForecast, RecipeCost};
 use crate::domain::sale::{ChannelId, RecipeId, Sale, SaleId};
 use crate::domain::staff::{StaffMember, StaffMemberId};
@@ -223,4 +224,46 @@ pub trait FixedChargesOfTheVenue {
         &self,
         day: CalendarDay,
     ) -> impl Future<Output = Result<Vec<VenueFixedCharge>, Self::Error>>;
+}
+
+/// The investments of the forecast as a use case reads them outside any write unit.
+pub trait InvestmentReading {
+    type Error;
+
+    /// The investments of the forecast, in the order they were added; one brought back by an undo
+    /// comes after those kept.
+    fn list_investments(&self) -> impl Future<Output = Result<Vec<Investment>, Self::Error>>;
+}
+
+/// The investments of the forecast as a use case writes them, a port of the stores of a write
+/// unit.
+pub trait InvestmentRepository {
+    type Error;
+
+    /// The investments as they are now, in the order they were added, kept from any other change
+    /// until the unit ends.
+    fn find_investments_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<Investment>, Self::Error>>;
+
+    /// Keeps the investment after the others, unless another has its name, whatever the case of
+    /// its letters.
+    fn add_investment(
+        &mut self,
+        investment: &Investment,
+    ) -> impl Future<Output = Result<NamedAddition, Self::Error>>;
+
+    /// Keeps the investment in the place of the one that has its identifier, and says whether it
+    /// did: `false` when none has it.
+    fn replace_investment(
+        &mut self,
+        investment: &Investment,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the investment that has the identifier, and says whether it did: `false` when none
+    /// has it.
+    fn remove_investment(
+        &mut self,
+        id: InvestmentId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }

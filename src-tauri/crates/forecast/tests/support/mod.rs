@@ -10,17 +10,17 @@
 
 use comptoir_example_data::{
     ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData, ExampleEstimate,
-    ExampleForecastCharge, ExampleForecastSale, ExampleMonth, ExampleProduct, ExampleSaleWay,
-    ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data, forecast_cases,
-    forecast_id,
+    ExampleForecastCharge, ExampleForecastSale, ExampleInvestment, ExampleMonth, ExampleProduct,
+    ExampleSaleWay, ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data,
+    forecast_cases, forecast_id,
 };
 use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     AssumptionSource, BasketLine, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind,
     ContributionBase, DatedChange, Estimate, Forecast, ForecastDescription, ForecastId, Helper,
-    MarketPieces, Month, OfTheMonths, PieceCost, Product, ProductForTheForecast, RecipeCost, Sale,
-    SaleDescription, SaleId, SaleWay, Season, SharedSales, StaffMember, StaffMemberDescription,
-    StaffMemberId,
+    Investment, InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost,
+    Product, ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season,
+    SharedSales, StaffMember, StaffMemberDescription, StaffMemberId,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -456,4 +456,31 @@ pub fn the_venue_of_the_set() -> InMemoryVenue {
                 .collect();
             venue.charging(charge.name, amounts)
         })
+}
+
+/// The identifier of the investment of the set at its place, from 1: "Machine à café, d'occasion"
+/// is the third.
+pub fn investment_of_the_set(count: u128) -> InvestmentId {
+    forecast_id::investment(count).into()
+}
+
+fn investment_of(investment: &ExampleInvestment) -> Investment {
+    Investment::define(InvestmentDescription {
+        id: investment.id.into(),
+        forecast_id: the_forecast_id(),
+        name: investment.name.to_string(),
+        category: investment.category.to_string(),
+        estimate: estimate_of(&investment.estimate),
+        source: source_of(investment.source),
+        note: investment.note.map(str::to_string),
+        depreciation_years: investment.depreciation_years,
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The nine investments of the forecast of the set, in their order.
+pub fn the_investments_of_the_set() -> Vec<Investment> {
+    (example_data().forecast.investments.iter())
+        .map(investment_of)
+        .collect()
 }

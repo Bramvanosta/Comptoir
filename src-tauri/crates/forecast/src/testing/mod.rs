@@ -1,5 +1,5 @@
-//! For tests only (feature `test-support`): the builders of a forecast, of a sale, of a charge and
-//! of a person of the staff, valid by default and changed by one call, their store in memory,
+//! For tests only (feature `test-support`): the builders of a forecast, of a sale, of a charge, of
+//! a person of the staff and of an investment, valid by default and changed by one call, their store in memory,
 //! written through the in-memory write unit of the journal, which it reads inside a unit, the
 //! products of the forecast and the fixed charges of the venue in memory, and the contract suite
 //! every adapter of its ports passes.
@@ -16,10 +16,11 @@ use crate::{
     AssumptionSource, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind, ChargeReading,
     ChargeRepository, ContributionBase, DaysOfTheMonths, Estimate, FixedChargesOfTheVenue,
     Forecast, ForecastAddition, ForecastDescription, ForecastId, ForecastReading,
-    ForecastRepository, HoursOfTheMonths, Month, NamedAddition, OfTheMonths, ProductForTheForecast,
-    ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition, SaleDescription, SaleId,
-    SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember, StaffMemberDescription,
-    StaffMemberId, StaffReading, StaffRepository, VenueFixedCharge,
+    ForecastRepository, HoursOfTheMonths, Investment, InvestmentDescription, InvestmentId,
+    InvestmentReading, InvestmentRepository, Month, NamedAddition, OfTheMonths,
+    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
+    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember,
+    StaffMemberDescription, StaffMemberId, StaffReading, StaffRepository, VenueFixedCharge,
 };
 
 /// The identifier of the example forecast.
@@ -191,6 +192,7 @@ pub struct InMemoryForecast {
     sales: Vec<Sale>,
     charges: Vec<Charge>,
     staff: Vec<StaffMember>,
+    investments: Vec<Investment>,
     journal: InMemoryJournal,
 }
 
@@ -216,6 +218,14 @@ impl InMemoryForecast {
     /// The store with this staff too, in their order, as if units had added them.
     pub fn with_staff(self, staff: Vec<StaffMember>) -> Self {
         Self { staff, ..self }
+    }
+
+    /// The store with these investments too, in their order, as if units had added them.
+    pub fn with_investments(self, investments: Vec<Investment>) -> Self {
+        Self {
+            investments,
+            ..self
+        }
     }
 
     /// The unit that writes into this store, which reads the journal the unit records into, and
@@ -422,6 +432,54 @@ impl StaffReading for InMemoryWriteUnit<InMemoryForecast> {
     }
 }
 
+impl InvestmentRepository for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn find_investments_for_change(&mut self) -> Result<Vec<Investment>, InMemoryFailure> {
+        Ok(self.investments.clone())
+    }
+
+    async fn add_investment(
+        &mut self,
+        investment: &Investment,
+    ) -> Result<NamedAddition, InMemoryFailure> {
+        if (self.investments.iter()).any(|kept| kept.name() == investment.name()) {
+            return Ok(NamedAddition::NameTaken);
+        }
+        self.investments.push(investment.clone());
+        Ok(NamedAddition::Added)
+    }
+
+    async fn replace_investment(
+        &mut self,
+        investment: &Investment,
+    ) -> Result<bool, InMemoryFailure> {
+        let found = (self.investments.iter_mut()).find(|kept| kept.id() == investment.id());
+        match found {
+            Some(kept) => {
+                *kept = investment.clone();
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn remove_investment(&mut self, id: InvestmentId) -> Result<bool, InMemoryFailure> {
+        let before = self.investments.len();
+        self.investments.retain(|kept| kept.id() != id);
+        Ok(self.investments.len() < before)
+    }
+}
+
+/// The investments as the units committed them, read outside any unit.
+impl InvestmentReading for InMemoryWriteUnit<InMemoryForecast> {
+    type Error = InMemoryFailure;
+
+    async fn list_investments(&self) -> Result<Vec<Investment>, InMemoryFailure> {
+        Ok(self.stores().investments)
+    }
+}
+
 /// The fixed charges of the venue in memory: each its name and what it counts for a month from
 /// each day it is given, in the order given.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -569,6 +627,67 @@ impl StaffMemberBuilder {
     /// The person, or a panic: a builder builds no person the domain refuses.
     pub fn build(self) -> StaffMember {
         StaffMember::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// The identifier of the example investment.
+pub fn an_investment_id() -> InvestmentId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0d81).into()
+}
+
+/// An example investment, valid as it is, of the example forecast: "Four exemple", in "Matériel",
+/// 1 200 € low, kept and high, by quote, without a note, depreciated over 5 years.
+/// `an_investment().named("…").in_category("…").estimated(estimate).over(years).build()`.
+pub fn an_investment() -> InvestmentBuilder {
+    InvestmentBuilder(InvestmentDescription {
+        id: an_investment_id(),
+        forecast_id: a_forecast_id(),
+        name: "Four exemple".to_string(),
+        category: "Matériel".to_string(),
+        estimate: Estimate::exactly(Amount::of_euros(Ratio::from(1_200))),
+        source: AssumptionSource::Quote,
+        note: None,
+        depreciation_years: Some(5),
+    })
+}
+
+pub struct InvestmentBuilder(InvestmentDescription);
+
+impl InvestmentBuilder {
+    pub fn with_id(mut self, id: InvestmentId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    pub fn in_category(mut self, category: &str) -> Self {
+        self.0.category = category.to_string();
+        self
+    }
+
+    pub fn estimated(mut self, estimate: Estimate) -> Self {
+        self.0.estimate = estimate;
+        self
+    }
+
+    /// Depreciated over these years, or not at all for none.
+    pub fn over(mut self, years: Option<u32>) -> Self {
+        self.0.depreciation_years = years;
+        self
+    }
+
+    pub fn noted(mut self, note: &str) -> Self {
+        self.0.note = Some(note.to_string());
+        self
+    }
+
+    /// The investment, or a panic: a builder builds no investment the domain refuses.
+    pub fn build(self) -> Investment {
+        Investment::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 

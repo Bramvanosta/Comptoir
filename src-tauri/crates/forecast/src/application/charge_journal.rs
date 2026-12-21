@@ -341,22 +341,22 @@ impl FlatStaffMember {
 }
 
 /// None for `null`, the value read otherwise, nothing when it is of another shape.
-fn optional<T>(is_null: bool, read: impl FnOnce() -> Option<T>) -> Option<Option<T>> {
+pub(super) fn optional<T>(is_null: bool, read: impl FnOnce() -> Option<T>) -> Option<Option<T>> {
     if is_null {
         return Some(None);
     }
     read().map(Some)
 }
 
-fn text(value: Option<String>) -> Value {
+pub(super) fn text(value: Option<String>) -> Value {
     value.map_or(Value::Null, Value::String)
 }
 
-fn text_of(value: &Value) -> Option<String> {
+pub(super) fn text_of(value: &Value) -> Option<String> {
     value.as_str().map(str::to_string)
 }
 
-fn uuid_of(value: &Value) -> Option<Uuid> {
+pub(super) fn uuid_of(value: &Value) -> Option<Uuid> {
     Uuid::parse_str(value.as_str()?).ok()
 }
 

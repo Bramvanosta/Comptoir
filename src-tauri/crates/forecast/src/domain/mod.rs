@@ -31,6 +31,7 @@ pub mod calendar;
 pub mod charge;
 pub mod charges_of_the_years;
 pub mod forecast;
+pub mod investment;
 pub mod month;
 pub mod product;
 pub mod sale;

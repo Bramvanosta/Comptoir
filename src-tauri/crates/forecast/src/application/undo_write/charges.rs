@@ -42,29 +42,29 @@ where
     }
 }
 
-fn gone(what: &str) -> Outcome<Undone> {
+pub(super) fn gone(what: &str) -> Outcome<Undone> {
     undone_with(undo_refused(
         UndoOutcome::Gone,
         format!("{what} is gone since"),
     ))
 }
 
-fn name_taken(what: &str) -> Outcome<Undone> {
+pub(super) fn name_taken(what: &str) -> Outcome<Undone> {
     let message = format!("another {what} of the forecast has its name since");
     undone_with(undo_refused(UndoOutcome::NameTaken, message))
 }
 
-fn place_taken() -> Outcome<Undone> {
+pub(super) fn place_taken() -> Outcome<Undone> {
     let message = "an object of this identifier is back already";
     undone_with(undo_refused(UndoOutcome::PlaceTaken, message))
 }
 
-fn not_changed(outcome: UndoForecastWriteOutcome, message: String) -> Outcome<Undone> {
+pub(super) fn not_changed(outcome: UndoForecastWriteOutcome, message: String) -> Outcome<Undone> {
     Outcome::Undo(Err(Refusal { outcome, message }))
 }
 
 /// The value a field of an entry holds before it, `null` for none.
-fn before_of(told: &comptoir_journal::FieldChange) -> &Value {
+pub(super) fn before_of(told: &comptoir_journal::FieldChange) -> &Value {
     told.before().unwrap_or(&Value::Null)
 }
 

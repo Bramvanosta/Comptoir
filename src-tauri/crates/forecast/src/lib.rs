@@ -11,10 +11,12 @@
 //! year, proposed when it starts; and each sale month by month over the first year under it, the
 //! months together, their hours and the busiest month. Its charges, of each month with their dated
 //! changes, of each year, in a share of sales and of the start, and its staff paid by the hour,
-//! each over the three years. Its application: the use cases that start the forecast, proposing
+//! each over the three years. Its investments, by category, each depreciated month by month over
+//! its years. Its application: the use cases that start the forecast, proposing
 //! the venue's fixed charges, read and change it and a month of its calendar, each write journaled
 //! as `forecast`, those of its sales, journaled as `forecast-sale`, of its charges and its staff,
-//! journaled as `forecast-charge` and `forecast-staff-member`, the sales of the year and the
+//! journaled as `forecast-charge` and `forecast-staff-member`, of its investments, journaled as
+//! `forecast-investment`, the sales of the year and the
 //! charges of the years read, and the undo of a write of the forecast, through its ports, the
 //! forecast written in a unit and read outside one.
 
@@ -40,10 +42,17 @@ pub use application::forecast::{
     NO_FORECAST_MESSAGE, StartForecastOutcome, StartForecastPorts, StartForecastRequest,
     change_forecast, change_month, read_forecast, start_forecast,
 };
+pub use application::investment_journal::{INVESTMENT_OBJECT_KIND, JOURNALED_INVESTMENT};
+pub use application::investments::{
+    AddInvestmentRequest, ChangeInvestmentRequest, InvestmentChange, InvestmentChanging,
+    InvestmentRequest, InvestmentWritePorts, UNKNOWN_INVESTMENT_MESSAGE, add_investment,
+    change_investment, delete_investment, list_investments, read_depreciation_of_the_years,
+};
 pub use application::ports::{
     ChargeReading, ChargeRepository, FixedChargesOfTheVenue, ForecastAddition, ForecastReading,
-    ForecastRepository, NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading,
-    SaleRepository, StaffReading, StaffRepository,
+    ForecastRepository, InvestmentReading, InvestmentRepository, NamedAddition,
+    ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
+    StaffRepository,
 };
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
 pub use application::sales::{
@@ -75,6 +84,11 @@ pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,
     HoursOfTheMonths, PAY_MESSAGE, RATE_MESSAGE,
+};
+pub use domain::investment::{
+    DEPRECIATION_MESSAGE, DepreciationOfTheYears, INVESTMENT_AMOUNT_MESSAGE,
+    INVESTMENT_NAME_TAKEN_MESSAGE, INVESTMENT_RANGE_MESSAGE, Investment, InvestmentDescription,
+    InvestmentField, InvestmentId, InvestmentOutcome, by_category,
 };
 pub use domain::month::{MONTHS_IN_A_YEAR, Month};
 pub use domain::product::{PieceCost, ProductForTheForecast, RecipeCost};
