@@ -2,10 +2,11 @@
 //! database and kept.
 
 use comptoir_journal::StationId;
-use comptoir_kernel::IdGenerator;
+use comptoir_kernel::{CalendarDay, IdGenerator};
 use sqlx::SqlitePool;
 use uuid::fmt::Hyphenated;
 
+use crate::rows::{corrupted, id_of};
 use crate::{Database, SqliteReadUnit};
 
 /// The station kept in the database of `pool`, read without writing.
@@ -45,4 +46,40 @@ impl SqliteReadUnit {
     pub async fn kept_station(&self) -> Result<Option<StationId>, sqlx::Error> {
         kept_on(self.pool()).await
     }
+
+    /// The stations the imports brought, each with the day of its import, in the order they were
+    /// brought: those of the first import first, the stations one import brought in the order of
+    /// their first entry.
+    pub async fn imported_stations(&self) -> Result<Vec<ImportedStation>, sqlx::Error> {
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(IMPORTED_STATIONS)
+            .fetch_all(self.pool())
+            .await?;
+        rows.into_iter()
+            .map(|(id, imported_on)| {
+                let station = StationId::new(id_of("imported station", &id)?);
+                let imported_on = imported_on
+                    .map(|day| {
+                        CalendarDay::parse(&day).map_err(|_| {
+                            corrupted("imported station", &id, "its day is no calendar day")
+                        })
+                    })
+                    .transpose()?;
+                Ok(ImportedStation {
+                    station,
+                    imported_on,
+                })
+            })
+            .collect()
+    }
 }
+
+/// A station an import brought, which the change journal names: its identifier and the day at the
+/// station of the import that brought it, none for a station brought before that day was recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportedStation {
+    pub station: StationId,
+    pub imported_on: Option<CalendarDay>,
+}
+
+/// The stations an import brought, in the order they were brought.
+const IMPORTED_STATIONS: &str = "SELECT id, imported_on FROM imported_station ORDER BY place";

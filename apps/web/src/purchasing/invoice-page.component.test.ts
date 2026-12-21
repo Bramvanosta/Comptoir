@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { ShownInvoiceLineProposal, ShownInvoiceRead } from "../api/bindings.ts";
+import type {
+  ProposedArticle,
+  ShownInvoiceLineProposal,
+  ShownInvoiceRead,
+} from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { answerTheArticlesOfTheExample } from "../testing/articles-of-the-example.ts";
 import {
@@ -89,6 +93,7 @@ function answerTheFirstOffer(page: Page, packSize = { value: "500", unit: "gram"
 function withTheMascarpone(
   proposal: Partial<ShownInvoiceLineProposal>,
   subtitle?: string,
+  proposed = true,
 ): ShownInvoiceRead {
   return {
     ...EX_2041_READ,
@@ -97,6 +102,7 @@ function withTheMascarpone(
         ? {
             ...line,
             ...(subtitle === undefined ? {} : { subtitle }),
+            proposed,
             proposal: { ...line.proposal, ...proposal },
           }
         : line,
@@ -104,9 +110,28 @@ function withTheMascarpone(
   };
 }
 
+/** What Lignes says of a reading done that gave no line. */
+const NO_LINE = "Aucune ligne n'a été lue sur ce fichier.";
+
 /** The marks of the reading after the labels of "Ou le créer". */
-const marksOf = (page: Page) =>
-  inspectorOf(page).locator(".invoice-marked-label .draft-interpreted");
+const marksOf = (page: Page) => inspectorOf(page).locator(".ui-label .draft-interpreted");
+
+/** The mascarpone's proposal with the reference of its supplier, every value interpreted. */
+const WITH_ITS_NOTE: Partial<ShownInvoiceLineProposal> = {
+  note: "Réf. EX-500",
+  interpreted: {
+    name: true,
+    type: true,
+    unit: true,
+    packSize: true,
+    packName: true,
+    note: true,
+    variant: false,
+    brand: false,
+    range: false,
+    label: false,
+  },
+};
 
 /** The database changed, as the window is told by the core. */
 async function dataChanged(page: Page): Promise<void> {
@@ -140,7 +165,7 @@ test("CPT-29.7 AC1: EX-2041 read shows its title, its subtitle, the four fields,
   await expect(rowOf(page, "Lait entier")).toContainText("inchangé, 1,00 €");
   const mascarpone = rowOf(page, "MASCARPONE 500G");
   await expect(mascarpone).toHaveAttribute("data-flagged", "");
-  await expect(mascarpone).toContainText("Aucun article reconnu");
+  await expect(mascarpone).toContainText("Nouvel article\u202f: Mascarpone");
   await expect(mascarpone).toContainText("4 × 3,40 €");
   await expect(rowOf(page, "Participation livraison")).toContainText("Pas un article");
   await expect(rowOf(page, "Participation livraison")).toContainText("laissée");
@@ -152,16 +177,16 @@ test("CPT-29.7 AC1: EX-2041 read shows its title, its subtitle, the four fields,
 
   const inspector = inspectorOf(page);
   await expect(inspector.getByRole("heading", { name: "Le fichier EX-2041.pdf" })).toBeVisible();
-  const picture = inspector.getByRole("img", { name: "Première page de EX-2041.pdf" });
+  const picture = inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" });
   await expect(picture).toBeVisible();
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBe(420);
-  await expect(inspector).toContainText("Luepar Anthropic, à ta demandeaujourd'hui à 10:15");
-  await expect(inspector.locator(".ui-line").filter({ hasText: "Pages" })).toHaveText("Pages1");
-  await expect(inspector).toContainText(
-    "Ce qui est partila facture, les noms de tes articles et de tes fournisseursenviron 0,02 $",
+  await expect(inspector.locator(".invoice-file-note")).toHaveText(
+    "Analysée par l'IA aujourd'hui à 10:15, 1 page",
   );
+  await expect(inspector).not.toContainText("Ce qui est parti");
+  await expect(inspector).not.toContainText("$");
   await expect(inspector.getByRole("button", { name: "Ouvrir dans Aperçu" })).toBeVisible();
   await keepScreen(page);
 });
@@ -185,13 +210,13 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
     arguments: [{ search: "mascarpone", type: null, without: null }],
     answer: NO_ARTICLE,
   });
-  await inspector.getByRole("searchbox", { name: "Chercher un article" }).fill("mascarpone");
+  await inspector.getByRole("searchbox", { name: "Chercher un autre article" }).fill("mascarpone");
   await expect(inspector).toContainText("Aucun article de ce nom.");
-  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("textbox", { name: "Nom de l'article" }).fill("Mascarpone 40 %");
   await inspector.getByRole("radio", { name: "Ingrédient" }).click();
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");
-  await expect(inspector).toContainText("Première offreLaiterie exemple, pot de 500 g6,80 € / kg");
+  await expect(inspector).toContainText("Prix de la première offrepot de 500 g6,80 € / kg");
   await keepScreen(page);
 
   const article = (name: string) => ({
@@ -201,6 +226,10 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
     packSize: { value: "500", unit: "gram" as const },
     packName: "pot",
     note: "",
+    variant: "",
+    brand: "",
+    range: "",
+    label: "",
   });
   failCommand(page, {
     command: "createArticleForInvoiceLine",
@@ -211,11 +240,13 @@ test("CPT-29.7 AC2: the mascarpone selected, mascarpone searched says Aucun arti
       data: {},
     },
   });
-  const name = inspector.getByRole("textbox", { name: "Nom" });
+  const name = inspector.getByRole("textbox", { name: "Nom de l'article" });
   await name.fill("Beurre doux 82 %");
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
   // The core's message is a developer's: the screen says why in its own words.
-  await expect(name).toHaveAccessibleDescription("Ce nom est déjà celui d'un autre article.");
+  await expect(name).toHaveAccessibleDescription(
+    "Le produit, sans marque ni taille. Ce nom est déjà celui d'un autre article.",
+  );
   await checkScreen(page);
 
   const created = answerCommand(page, {
@@ -391,6 +422,45 @@ test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under wa
   await expect(subtitle).toHaveText("Lecture en cours");
   await expect(subtitle.locator(".invoices-reading-spinner")).toBeVisible();
   await expect(toolbarOf(page).getByRole("button", { name: /^Enregistrer/u })).toBeDisabled();
+  // No line yet, and none said missing while the reading is under way (CPT-29).
+  await expect(mainOf(page).getByText(NO_LINE)).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.1 CPT-12, reopened: while its reading is under way, a band sweeps down the page and rows stand in for the lines, which come once it is read", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading-animated", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-picture-frame .invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "invoice-sweep");
+  const beingRead = mainOf(page).locator(".invoice-lines-being-read");
+  await expect(beingRead).toHaveAttribute("aria-hidden", "true");
+  await expect(beingRead.locator(".invoice-line-being-read")).toHaveCount(4);
+  await expect(mainOf(page).getByRole("list", { name: "Lignes" })).toHaveCount(0);
+  await expect(totalOf(page)).toHaveCount(0);
+
+  answerTheInvoice(page, EX_2041_READ);
+  await dataChanged(page);
+  await expect(linesOf(page)).toHaveCount(4);
+  await expect(beingRead).toHaveCount(0);
+  await expect(sweep).toHaveCount(0);
+});
+
+test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion, the band and the rows stand still", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTheInvoice(page, "under-reading-still", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "none");
+  await expect(mainOf(page).locator(".invoice-line-being-read").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
   await keepScreen(page);
 });
 
@@ -450,6 +520,87 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
   await expect(toolbarOf(page)).toContainText("Crèmerie exemple, 28 nov. 2026");
   expect(given).toHaveLength(1);
   await checkScreen(page);
+});
+
+/** EX-2041 read without a supplier, the reading having read one as given. */
+/** The invoice without a supplier, the name it writes, and the one the core says to create. */
+function withoutASupplier(written: string, toCreate: string | null): ShownInvoiceRead {
+  return {
+    ...EX_2041_READ,
+    subtitle: "Fournisseur à choisir, 28 nov. 2026, 4 lignes à relier",
+    fields: {
+      ...EX_2041_READ.fields,
+      supplierId: null,
+      supplierShown: null,
+      supplierWritten: written,
+      supplierToCreate: toCreate,
+    },
+  };
+}
+
+test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not have proposes first to create the supplier read, which the invoice then takes", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "supplier-read",
+    withoutASupplier("Fromagerie exemple", "Fromagerie exemple"),
+  );
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+  const create = page.getByRole("menuitem", { name: "Créer « Fromagerie exemple »" });
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveAccessibleName(
+    "Créer « Fromagerie exemple »",
+  );
+  await checkScreen(page);
+
+  const created = {
+    id: "10000000-0000-4000-8000-000000000008",
+    name: "Fromagerie exemple",
+    note: null,
+  };
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: "Fromagerie exemple", note: "" }],
+    answer: created,
+  });
+  const given = answerCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { supplierId: created.id }],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listSuppliers",
+    arguments: [],
+    answer: {
+      suppliers: [
+        { id: created.id, name: created.name, note: null, offersShown: "", hasOffers: false },
+        ...SUPPLIERS_OF_THE_EXAMPLE,
+      ],
+      countShown: "7 fournisseurs",
+    },
+  });
+  answerTheInvoice(page, {
+    ...EX_2041_READ,
+    subtitle: "Fromagerie exemple, 28 nov. 2026, 4 lignes à relier",
+    fields: { ...EX_2041_READ.fields, supplierId: created.id, supplierShown: created.name },
+  });
+  await create.click();
+
+  await expect(
+    mainOf(page).getByRole("button", { name: "Fournisseur, Fromagerie exemple" }),
+  ).toHaveText("Fromagerie exemple");
+  expect(asked).toHaveLength(1);
+  expect(given).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.2 CPT-28: a supplier read the core does not say to create, one the station has whatever the case of its letters, is not proposed", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "supplier-read-known", withoutASupplier("LAITERIE EXEMPLE", null));
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Laiterie exemple" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Créer/ })).toHaveCount(0);
 });
 
 test("CPT-29.7: Supprimer la facture asks first, then discards the invoice and its file, Factures opening", async ({
@@ -584,11 +735,11 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   page,
 }) => {
   await openTheInvoice(page, "picture-once");
-  const picture = inspectorOf(page).getByRole("img", { name: "Première page de EX-2041.pdf" });
+  const picture = inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" });
   await expect(picture).toBeVisible();
   const askedAgain = answerCommand(page, {
     command: "readInvoicePreview",
-    arguments: [EX_2041],
+    arguments: [EX_2041, 1],
     answer: PREVIEW_OF_EX_2041,
   });
   await selectLine(page, "Lait entier", LINE.milk);
@@ -596,6 +747,75 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   await rowOf(page, "Lait entier").getByRole("button").first().click();
   await expect(picture).toBeVisible();
   expect(askedAgain).toHaveLength(0);
+});
+
+test("CPT-30: in the dark appearance, the page of the file is drawn on the white of paper", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTheInvoice(page, "picture-on-paper");
+  const picture = inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" });
+  await expect(picture).toBeVisible();
+
+  await expect(picture).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(inspectorOf(page)).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await keepScreen(page);
+});
+
+/** EX-2041 as a file of three pages, the page asked drawn as the first is. */
+function answerThreePages(page: Page): void {
+  for (const shown of [1, 2, 3]) {
+    answerCommand(page, {
+      command: "readInvoicePreview",
+      arguments: [EX_2041, shown],
+      answer: { ...PREVIEW_OF_EX_2041, page: shown, pages: 3, pagesShown: "3 pages" },
+    });
+  }
+}
+
+test("The preview's pages: a file of three pages turns its pages under its picture, 1/3 to 3/3, from the keyboard, a button with no page beyond it keeping the focus", async ({
+  page,
+}) => {
+  answerTheInvoiceScreen(page);
+  answerThreePages(page);
+  await openScreen(page, {
+    screen: Screen.Invoice,
+    state: "three-pages",
+    path: generatePath(Path.Invoice, { id: EX_2041 }),
+  });
+  const inspector = inspectorOf(page);
+  const previous = inspector.getByRole("button", { name: "Page précédente" });
+  const next = inspector.getByRole("button", { name: "Page suivante" });
+  const at = inspector.locator(".invoice-pages-at");
+  await expect(inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
+  await expect(at).toHaveText("1/3Page 1 sur 3");
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await expect(inspector.locator(".invoice-file-note")).toHaveText(
+    "Analysée par l'IA aujourd'hui à 10:15, 3 pages",
+  );
+  await keepScreen(page);
+
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(inspector.getByRole("img", { name: "Page 2 de EX-2041.pdf" })).toBeVisible();
+  await expect(at).toHaveText("2/3Page 2 sur 3");
+  await expect(previous).toHaveAttribute("aria-disabled", "false");
+  await page.keyboard.press("Space");
+  await expect(inspector.getByRole("img", { name: "Page 3 de EX-2041.pdf" })).toBeVisible();
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(at).toHaveText("3/3Page 3 sur 3");
+  await expect(next).toBeFocused();
+
+  await previous.click();
+  await expect(inspector.getByRole("img", { name: "Page 2 de EX-2041.pdf" })).toBeVisible();
+});
+
+test("The preview's pages: a file of one page shows no way to turn its pages", async ({ page }) => {
+  await openTheInvoice(page, "one-page");
+
+  await expect(inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
+  await expect(inspectorOf(page).locator(".invoice-pages")).toHaveCount(0);
 });
 
 // CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" starts from what the reading proposes
@@ -611,16 +831,18 @@ test("CPT-2: the mascarpone's form starts from what its reading proposes, each v
 
   const inspector = inspectorOf(page);
   await expect(inspector).toContainText("Interprété par l'IA depuis la ligne, à relire");
-  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("Mascarpone");
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(
+    "Mascarpone",
+  );
   await expect(inspector.getByRole("radio", { name: "Ingrédient" })).toBeChecked();
   await expect(inspector.getByRole("radio", { name: "Grammes" })).toBeChecked();
   await expect(inspector.getByRole("textbox", { name: "Format" })).toHaveValue("500");
   await expect(inspector.getByRole("textbox", { name: "Contenant" })).toHaveValue("pot");
   await expect(marksOf(page)).toHaveCount(5);
-  await expect(inspector).toContainText("Première offreLaiterie exemple, pot de 500 g6,80 € / kg");
+  await expect(inspector).toContainText("Prix de la première offrepot de 500 g6,80 € / kg");
   await keepScreen(page);
 
-  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("textbox", { name: "Nom de l'article" }).fill("Mascarpone 40 %");
   await expect(marksOf(page)).toHaveCount(4);
   const created = answerCommand(page, {
     command: "createArticleForInvoiceLine",
@@ -634,6 +856,10 @@ test("CPT-2: the mascarpone's form starts from what its reading proposes, each v
         packSize: { value: "500", unit: "gram" },
         packName: "pot",
         note: "",
+        variant: "",
+        brand: "",
+        range: "",
+        label: "",
       },
     ],
     answer: null,
@@ -642,6 +868,120 @@ test("CPT-2: the mascarpone's form starts from what its reading proposes, each v
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
   await expect(rowOf(page, "Mascarpone 40 %")).toContainText("créé");
   expect(created).toHaveLength(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-22: neither Return nor ⌘↵ in a field creates the article; Créer et relier does, and its banner's Annuler puts the line back to link", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-created-undo");
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+  const inspector = inspectorOf(page);
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Mascarpone",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "",
+        variant: "",
+        brand: "",
+        range: "",
+        label: "",
+      },
+    ],
+    answer: null,
+  });
+
+  const name = inspector.getByRole("textbox", { name: "Nom de l'article" });
+  await name.press("Enter");
+  await name.press("ControlOrMeta+Enter");
+  await inspector.getByRole("textbox", { name: "Contenant" }).press("ControlOrMeta+Enter");
+  expect(created).toHaveLength(0);
+
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  const banner = page.getByRole("status").filter({ hasText: "Annuler" });
+  await expect(banner).toContainText(
+    "Mascarpone sera créé à l'enregistrement, la ligne y est reliée.",
+  );
+  expect(created).toHaveLength(1);
+  await keepScreen(page);
+
+  const unlinked = answerCommand(page, {
+    command: "unlinkInvoiceLine",
+    arguments: [EX_2041, LINE.mascarpone],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await banner.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect.poll(() => unlinked.length).toBe(1);
+  await expect(banner).toHaveCount(0);
+});
+
+test("Recette 0.3.0-rc.2 CPT-19: every field of the line has its label at one gap above its input, and Contenant stands on the line of Format", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-fields-aligned", withTheMascarpone(WITH_ITS_NOTE));
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(marksOf(page)).toHaveCount(5);
+  // The note is a detail of the offer, folded under "Détails de l'offre" (CPT-20).
+  await inspector.getByRole("button", { name: /Détails de l'offre/ }).click();
+  await expect(marksOf(page)).toHaveCount(6);
+  /** The space between the label of a field and its input, and the top of its input. */
+  const gapOf = async (name: string) => {
+    const input = inspector.getByRole("textbox", { name, exact: true });
+    return input.evaluate((element) => {
+      // The nearest box that holds a label of its own: the field, or the format of the pack.
+      let label: Element | null = null;
+      for (let box = element.parentElement; box !== null && label === null; ) {
+        label = box.querySelector(":scope > .ui-label");
+        box = box.parentElement;
+      }
+      if (label === null) {
+        throw new Error("The field has no label.");
+      }
+      const top = element.getBoundingClientRect().top;
+      return { gap: top - label.getBoundingClientRect().bottom, top };
+    });
+  };
+  const quantity = await gapOf("Quantité");
+  for (const name of ["Nom de l'article", "Format", "Contenant", "Note"]) {
+    expect((await gapOf(name)).gap, name).toBe(quantity.gap);
+  }
+  expect((await gapOf("Contenant")).top).toBe((await gapOf("Format")).top);
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.2 CPT-21: the note of the offer wraps on as many lines as it takes, and Return writes no line break in it", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-note-wraps", withTheMascarpone(WITH_ITS_NOTE));
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  await inspectorOf(page)
+    .getByRole("button", { name: /Détails de l'offre/ })
+    .click();
+  const note = inspectorOf(page).getByRole("textbox", { name: "Note", exact: true });
+  const oneLine = (await note.boundingBox())?.height ?? 0;
+  // Typed again, so that what follows is typed at its end.
+  await note.fill("Réf. EX-500");
+  await note.press("Enter");
+  await page.keyboard.type(", à commander le lundi pour une livraison le jeudi suivant");
+  await expect(note).toHaveValue(
+    "Réf. EX-500, à commander le lundi pour une livraison le jeudi suivant",
+  );
+  expect((await note.boundingBox())?.height ?? 0).toBeGreaterThan(oneLine);
+  await keepScreen(page);
 });
 
 test("CPT-2: a type the reading is not sure of is none chosen, and asked before Créer et relier", async ({
@@ -659,6 +999,10 @@ test("CPT-2: a type the reading is not sure of is none chosen, and asked before 
         packSize: true,
         packName: true,
         note: false,
+        variant: false,
+        brand: false,
+        range: false,
+        label: false,
       },
     }),
   );
@@ -697,9 +1041,14 @@ test("CPT-2: a line the reading takes for a charge says so with Laisser la ligne
         packSize: false,
         packName: false,
         note: false,
+        variant: false,
+        brand: false,
+        range: false,
+        label: false,
       },
     },
     "Ressemble à des frais",
+    false,
   );
   await openTheInvoice(page, "line-charge", charge);
   await expect(rowOf(page, "MASCARPONE 500G")).toContainText("Ressemble à des frais");
@@ -709,7 +1058,7 @@ test("CPT-2: a line the reading takes for a charge says so with Laisser la ligne
   const callout = inspector.locator(".ui-callout");
   await expect(callout).toContainText("Ressemble à des frais : laisse la ligne.");
   await expect(inspector.getByRole("button", { name: "Laisser la ligne" })).toHaveCount(1);
-  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue("");
   await expect(inspector).not.toContainText("Interprété par l'IA");
   await keepScreen(page);
 
@@ -722,6 +1071,18 @@ test("CPT-2: a line the reading takes for a charge says so with Laisser la ligne
   await callout.getByRole("button", { name: "Laisser la ligne" }).click();
   await expect.poll(() => left.length).toBe(1);
 });
+
+/** What the card shows of an article of the station without variants, but its words. */
+const THE_STATION_S = {
+  subtitle: "Dans tes articles, sans variante",
+  isSure: true,
+  variants: [],
+  variant: { kind: "none" },
+  offer: { supplier: "Laiterie exemple", pack: "pot de 500 g", price: "6,80 € / kg" },
+  details: [],
+  optionSaid: "",
+  newSaid: "",
+} satisfies Partial<ProposedArticle>;
 
 test("CPT-2: an article of the station of the name proposed comes first in Relier à un article, the offer it gains said under it", async ({
   page,
@@ -739,6 +1100,10 @@ test("CPT-2: an article of the station of the name proposed comes first in Relie
         packSize: true,
         packName: true,
         note: false,
+        variant: false,
+        brand: false,
+        range: false,
+        label: false,
       },
       existingArticle: {
         articleId,
@@ -746,6 +1111,7 @@ test("CPT-2: an article of the station of the name proposed comes first in Relie
         icon: "wheat",
         packSize: { value: "500", unit: "gram" },
         said: "Une offre de plus : pot de 500 g, 6,80 € / kg.",
+        ...THE_STATION_S,
       },
     }),
   );
@@ -753,10 +1119,10 @@ test("CPT-2: an article of the station of the name proposed comes first in Relie
   await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
 
   const inspector = inspectorOf(page);
-  const proposed = inspector.locator(".invoice-proposed");
-  await expect(proposed).toContainText("Mascarpone exempleDéjà dans tes articles");
+  const proposed = inspector.locator(".invoice-link");
+  await expect(proposed).toContainText("Mascarpone exempleDans tes articles, sans variante");
   await expect(proposed).toContainText("Une offre de plus : pot de 500 g, 6,80 € / kg.");
-  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveCount(0);
   await keepScreen(page);
 
   const linked = answerCommand(page, {
@@ -771,6 +1137,66 @@ test("CPT-2: an article of the station of the name proposed comes first in Relie
   answerTheInvoice(page, EX_2041_READ);
   await proposed.getByRole("button", { name: "Relier à Mascarpone exemple" }).click();
   await expect.poll(() => linked.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-27: without a supplier, the article of the station of the name proposed comes first, its name not proposed again, and Relier asks the supplier first", async ({
+  page,
+}) => {
+  const articleId = "20000000-0000-4000-8000-0000000000e1";
+  const proposing = withTheMascarpone({
+    name: null,
+    interpreted: {
+      name: false,
+      type: true,
+      unit: true,
+      packSize: true,
+      packName: true,
+      note: false,
+      variant: false,
+      brand: false,
+      range: false,
+      label: false,
+    },
+    existingArticle: {
+      articleId,
+      name: "Mascarpone exemple",
+      icon: "wheat",
+      packSize: { value: "500", unit: "gram" },
+      said: "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg.",
+      ...THE_STATION_S,
+    },
+  });
+  await openTheInvoice(page, "line-existing-without-supplier", {
+    ...proposing,
+    fields: { ...proposing.fields, supplierId: null, supplierShown: null },
+  });
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const proposed = inspector.locator(".invoice-link");
+  await expect(proposed).toContainText("Mascarpone exempleDans tes articles, sans variante");
+  await expect(proposed).toContainText(
+    "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg.",
+  );
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveCount(0);
+  await keepScreen(page);
+
+  failCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      { kind: "article", articleId, packSize: { value: "500", unit: "gram" } },
+    ],
+    refusal: {
+      kind: "supplier_missing",
+      message: "The invoice has no supplier: choose it before its lines are linked.",
+      data: { field: "supplierId" },
+    },
+  });
+  await proposed.getByRole("button", { name: "Relier à Mascarpone exemple" }).click();
+  await expect(inspector).toContainText("Choisis d'abord le fournisseur de la facture.");
 });
 
 test("CPT-2: the article another line creates comes first, and Relier gives it a second offer", async ({
@@ -788,6 +1214,10 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
         packSize: true,
         packName: true,
         note: false,
+        variant: false,
+        brand: false,
+        range: false,
+        label: false,
       },
       createdByLine: {
         lineNumber: 2,
@@ -798,6 +1228,13 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
         packName: "pot",
         note: null,
         said: "Sa deuxième offre : pot de 500 g, 6,80 € / kg.",
+        variant: null,
+        brand: null,
+        range: null,
+        label: null,
+        subtitle: "Créé par la ligne 2",
+        offer: { supplier: "Laiterie exemple", pack: "pot de 500 g", price: "6,80 € / kg" },
+        details: [],
       },
     }),
   );
@@ -805,7 +1242,7 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
   await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
 
   const inspector = inspectorOf(page);
-  const proposed = inspector.locator(".invoice-proposed");
+  const proposed = inspector.locator(".invoice-link");
   await expect(proposed).toContainText("Mascarpone 40 %Créé par la ligne 2");
   await expect(proposed).toContainText("Sa deuxième offre : pot de 500 g, 6,80 € / kg.");
   await keepScreen(page);
@@ -822,6 +1259,10 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
         packSize: { value: "500", unit: "gram" },
         packName: "pot",
         note: "",
+        variant: "",
+        brand: "",
+        range: "",
+        label: "",
       },
     ],
     answer: null,
@@ -829,4 +1270,527 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
   answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
   await proposed.getByRole("button", { name: "Relier à Mascarpone 40 %" }).click();
   await expect.poll(() => created.length).toBe(1);
+});
+
+// CPT-2 of the acceptance of 0.3.0-rc.1, CPT-20 of the acceptance of 0.3.0-rc.2: what the reading
+// found comes first in "Relier à un article", in a card: the article, its variant, the offer the
+// line gives and its details (`docs/design/prune-a/build/proposals-cpt20.mjs`). Examples on the
+// fictional EX-2041: "Farine exemple", "Grossiste exemple" and "Marque exemple" are fictional.
+
+const FLOUR_ID = "20000000-0000-4000-8000-0000000000f1";
+const T45 = "30000000-0000-4000-8000-0000000000f1";
+const T55 = "30000000-0000-4000-8000-0000000000f2";
+const T80 = "30000000-0000-4000-8000-0000000000f3";
+
+/** Farine exemple of the station, its three variants, as the card proposes it. */
+function flourProposed(variant: ProposedArticle["variant"], said: string): ProposedArticle {
+  return {
+    articleId: FLOUR_ID,
+    name: "Farine exemple",
+    icon: "wheat",
+    packSize: { value: "500", unit: "gram" },
+    said,
+    subtitle:
+      variant.kind === "new"
+        ? "Dans tes articles, 3 variantes : T45, T55, T80"
+        : "Dans tes articles, 3 variantes",
+    isSure: true,
+    variants: [
+      { variantId: T45, name: "T45" },
+      { variantId: T55, name: "T55" },
+      { variantId: T80, name: "T80" },
+    ],
+    variant,
+    offer: { supplier: "Laiterie exemple", pack: "pot de 500 g", price: "6,80 € / kg" },
+    details: ["Marque exemple"],
+    optionSaid: "",
+    newSaid: "",
+  };
+}
+
+/** The mascarpone's proposal once the reading found an article: no name to create. */
+const FOUND = {
+  name: null,
+  interpreted: {
+    name: false,
+    type: true,
+    unit: true,
+    packSize: true,
+    packName: true,
+    note: false,
+    variant: false,
+    brand: true,
+    range: false,
+    label: false,
+  },
+  brand: "Marque exemple",
+} satisfies Partial<ShownInvoiceLineProposal>;
+
+/** The card of what the reading found, on top of "Relier à un article". */
+const cardOf = (page: Page) => inspectorOf(page).locator(".invoice-card");
+
+test("Recette 0.3.0-rc.2 CPT-20: the article and its variant exist, the card adds an offer to the variant, Ou le créer folded", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "cpt20-offre-en-plus",
+    withTheMascarpone(
+      {
+        ...FOUND,
+        existingArticle: flourProposed(
+          { kind: "existing", variantId: T55, name: "T55" },
+          "Une offre de plus pour T55, 0,06 € de moins par kg que Minoterie exemple, qui reste retenue.",
+        ),
+      },
+      "Farine exemple, T55 : une offre de plus",
+    ),
+  );
+  answerTheFirstOffer(page);
+  await expect(rowOf(page, "MASCARPONE 500G")).toContainText(
+    "Farine exemple, T55 : une offre de plus",
+  );
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const card = cardOf(page);
+  await expect(card).toContainText("Farine exempleDans tes articles, 3 variantes");
+  await expect(card.getByRole("combobox", { name: "Variante" })).toContainText("T55");
+  await expect(card).toContainText("existe");
+  await expect(card).toContainText("OffreLaiterie exemplepot de 500 g6,80 € / kgnouvelle");
+  await expect(card).toContainText("DétailsMarque exemple");
+  await expect(inspectorOf(page)).toContainText(
+    "Une offre de plus pour T55, 0,06 € de moins par kg que Minoterie exemple, qui reste retenue.",
+  );
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveCount(0);
+  await expect(inspector).toContainText("Le formulaire s'ouvre prérempli depuis la ligne.");
+  await keepScreen(page);
+
+  const linked = answerCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        kind: "article",
+        articleId: FLOUR_ID,
+        packSize: { value: "500", unit: "gram" },
+        variant: { kind: "existing", variantId: T55 },
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await card.getByRole("button", { name: "Relier à Farine exemple" }).click();
+  await expect.poll(() => linked.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: the article exists and the variant is new, Relier creates it with the offer", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "cpt20-nouvelle-variante",
+    withTheMascarpone(
+      {
+        ...FOUND,
+        existingArticle: flourProposed(
+          { kind: "new", name: "T65" },
+          "Relier crée la variante T65 avec cette offre, sa retenue. Le menu propose aussi T45, T55 et T80.",
+        ),
+      },
+      "Farine exemple : nouvelle variante T65",
+    ),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const card = cardOf(page);
+  await expect(card.getByRole("combobox", { name: "Variante" })).toContainText(
+    "Nouvelle variante : T65",
+  );
+  await expect(card.locator(".invoice-card-variant .ui-tag")).toHaveText("nouvelle");
+  await keepScreen(page);
+
+  const linked = answerCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        kind: "article",
+        articleId: FLOUR_ID,
+        packSize: { value: "500", unit: "gram" },
+        variant: { kind: "new", name: "T65" },
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await card.getByRole("button", { name: "Relier à Farine exemple" }).click();
+  await expect.poll(() => linked.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: an article without variants the line gives one, its offers go into a first variant read from their details, editable", async ({
+  page,
+}) => {
+  const chocolate: ProposedArticle = {
+    ...flourProposed(
+      {
+        kind: "first_variants",
+        ofTheLine: "70 %",
+        ofItsOffers: "64 %",
+        lineSaid: "La ligne dit 70 %, qui change l'usage.",
+        offersSaid: "Cette offre va dans 70 %. Tes 2 offres vont dans :",
+        readSaid: "Lu dans leurs détails : Dessert 64 %. Les recettes gardent leur prix.",
+        keptSaid: "Une offre de plus ; 70 % va dans sa gamme.",
+      },
+      "",
+    ),
+    name: "Chocolat noir exemple",
+    icon: "chocolat",
+    subtitle: "Dans tes articles, sans variante, 2 offres",
+    variants: [],
+    details: ["Marque exemple", "Couverture, pistoles"],
+  };
+  await openTheInvoice(
+    page,
+    "cpt20-premieres-variantes",
+    withTheMascarpone(
+      { ...FOUND, existingArticle: chocolate },
+      "Chocolat noir exemple : des variantes à créer",
+    ),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const card = cardOf(page);
+  await expect(card).toContainText("La ligne dit 70 %, qui change l'usage.");
+  await expect(card.getByRole("radio", { name: /Créer des variantes/ })).toBeChecked();
+  const ofItsOffers = card.getByRole("textbox", { name: "Variante de tes offres" });
+  await expect(ofItsOffers).toHaveValue("64 %");
+  await keepScreen(page);
+
+  await card.getByRole("radio", { name: /Garder sans variante/ }).check();
+  await expect(card.getByRole("button", { name: "Relier à Chocolat noir exemple" })).toHaveText(
+    "Relier",
+  );
+  await card.getByRole("radio", { name: /Créer des variantes/ }).check();
+  await ofItsOffers.fill("Dessert 64 %");
+  const linked = answerCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        kind: "article",
+        articleId: FLOUR_ID,
+        packSize: { value: "500", unit: "gram" },
+        variant: { kind: "first_variants", ofItsOffers: "Dessert 64 %", ofTheLine: "70 %" },
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await card.getByRole("button", { name: "Créer les variantes et relier" }).click();
+  await expect.poll(() => linked.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: a new article, its brand, range and label in the details of its first offer, the reference in its note", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "cpt20-nouvel-article",
+    withTheMascarpone({
+      brand: "Marque exemple",
+      range: "Gamme exemple",
+      label: "bio",
+      note: "Réf. MS-5012",
+      detailsShown:
+        "Marque : Marque exemple ; gamme : Gamme exemple ; label : bio ; note : réf. MS-5012",
+      interpreted: {
+        name: true,
+        type: true,
+        unit: true,
+        packSize: true,
+        packName: true,
+        note: true,
+        variant: false,
+        brand: true,
+        range: true,
+        label: true,
+      },
+    }),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(inspector).toContainText("Aucun de tes articles ne ressemble à cette ligne.");
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(
+    "Mascarpone",
+  );
+  await expect(inspector.getByRole("textbox", { name: "Variante" })).toHaveValue("");
+  await expect(inspector).toContainText("Première offre, chez Laiterie exemple");
+  await inspector.getByRole("button", { name: /Détails de l'offre/ }).click();
+  await expect(inspector.getByRole("textbox", { name: "Marque" })).toHaveValue("Marque exemple");
+  await expect(inspector.getByRole("textbox", { name: "Gamme" })).toHaveValue("Gamme exemple");
+  await expect(inspector.getByRole("textbox", { name: "Label" })).toHaveValue("bio");
+  await expect(inspector.getByRole("textbox", { name: "Note", exact: true })).toHaveValue(
+    "Réf. MS-5012",
+  );
+  await keepScreen(page);
+
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Mascarpone",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "Réf. MS-5012",
+        variant: "",
+        brand: "Marque exemple",
+        range: "Gamme exemple",
+        label: "bio",
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  await expect.poll(() => created.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: the form of Ou le créer, the article, its variant, then the first offer and its details folded", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "cpt20-formulaire",
+    withTheMascarpone(
+      {
+        name: "Boîte gâteau carrée",
+        type: "packaging",
+        unit: "piece",
+        packSize: { value: "50", unit: "piece" },
+        packName: "paquet",
+        variant: "18 x 8 cm",
+        note: "Blanche, réf. BX-1808",
+        variantSaid: "Les lignes 7 à 10 ajoutent les autres variantes.",
+        interpreted: {
+          name: true,
+          type: true,
+          unit: true,
+          packSize: true,
+          packName: true,
+          note: true,
+          variant: true,
+          brand: false,
+          range: false,
+          label: false,
+        },
+      },
+      "Nouvel article : Boîte gâteau carrée, 18 x 8 cm",
+    ),
+  );
+  answerCommand(page, {
+    command: "readInvoiceLineFirstOffer",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      { unit: "piece", packSize: { value: "50", unit: "piece" }, packName: "paquet" },
+    ],
+    answer: { packShown: "paquet de 50", priceShown: "0,23 € / pièce" },
+  });
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const variant = inspector.getByRole("textbox", { name: "Variante" });
+  await expect(variant).toHaveValue("18 x 8 cm");
+  await expect(variant).toHaveAccessibleDescription(
+    "Ce qui change l'usage : une taille, un pourcentage, un type. Les lignes 7 à 10 ajoutent les autres variantes.",
+  );
+  await expect(inspector.locator(".invoice-details-closed")).toContainText(
+    "Détails de l'offreNote : blanche, réf. BX-1808",
+  );
+  await inspector.getByRole("button", { name: "Créer et relier" }).scrollIntoViewIfNeeded();
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: five lines, one article, the line after the one that creates it adds its own variant", async ({
+  page,
+}) => {
+  await openTheInvoice(
+    page,
+    "cpt20-variantes-d-une-facture",
+    withTheMascarpone(
+      {
+        name: null,
+        interpreted: {
+          name: false,
+          type: true,
+          unit: true,
+          packSize: true,
+          packName: true,
+          note: true,
+          variant: true,
+          brand: false,
+          range: false,
+          label: false,
+        },
+        createdByLine: {
+          lineNumber: 2,
+          name: "Boîte gâteau carrée",
+          type: "packaging",
+          unit: "piece",
+          packSize: { value: "500", unit: "gram" },
+          packName: "pot",
+          note: "Blanche, réf. BX-2008",
+          said: "Relier crée la variante 20 x 8 cm avec cette offre.",
+          variant: "20 x 8 cm",
+          brand: null,
+          range: null,
+          label: null,
+          subtitle: "Créé par la ligne 2, avec 18 x 8 cm",
+          offer: { supplier: "Laiterie exemple", pack: "pot de 500 g", price: "6,80 € / kg" },
+          details: ["Note : blanche, réf. BX-2008"],
+        },
+      },
+      "Boîte gâteau carrée (ligne 2) : nouvelle variante 20 x 8 cm",
+    ),
+  );
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const card = cardOf(page);
+  await expect(card).toContainText("Boîte gâteau carréeCréé par la ligne 2, avec 18 x 8 cm");
+  await expect(card.getByRole("combobox", { name: "Variante" })).toContainText(
+    "Nouvelle variante : 20 x 8 cm",
+  );
+  await keepScreen(page);
+
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Boîte gâteau carrée",
+        type: "packaging",
+        unit: "piece",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "Blanche, réf. BX-2008",
+        variant: "20 x 8 cm",
+        brand: "",
+        range: "",
+        label: "",
+      },
+    ],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await card.getByRole("button", { name: "Relier à Boîte gâteau carrée" }).click();
+  await expect.poll(() => created.length).toBe(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: the reading hesitates, the line says so in orange and Relier waits for the choice", async ({
+  page,
+}) => {
+  const pecan: ProposedArticle = {
+    ...flourProposed({ kind: "none" }, ""),
+    name: "Noix de pécan exemple",
+    icon: "nut",
+    subtitle: "Dans tes articles, sans variante",
+    isSure: false,
+    variants: [],
+    optionSaid:
+      "Dans tes articles, sans variante. Le même produit : une offre de plus, pot de 500 g, 6,80 € / kg.",
+    newSaid: "Mascarpone, prérempli ci-dessous depuis la ligne.",
+  };
+  const hesitating = withTheMascarpone(
+    { existingArticle: pecan },
+    "Ressemble à Noix de pécan exemple",
+  );
+  await openTheInvoice(page, "cpt20-hesite", {
+    ...hesitating,
+    lines: hesitating.lines.map((line) =>
+      line.id === LINE.mascarpone ? { ...line, subtitleWarns: true } : line,
+    ),
+  });
+  answerTheFirstOffer(page);
+  const row = rowOf(page, "MASCARPONE 500G");
+  await expect(row.locator("small")).toHaveAttribute("data-tone", "warn");
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(inspector).toContainText("La lecture hésite. Choisis ce que dit la ligne.");
+  const link = inspector.locator(".invoice-hesitation").getByRole("button", { name: "Relier" });
+  await expect(link).toBeDisabled();
+  await expect(inspector.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(
+    "Mascarpone",
+  );
+  await keepScreen(page);
+
+  await inspector.getByRole("radio", { name: /Noix de pécan exemple/ }).check();
+  await expect(link).toBeEnabled();
+});
+
+test("Recette 0.3.0-rc.2 CPT-20: the list once read says what each line became, its article and its variant", async ({
+  page,
+}) => {
+  const [butter] = EX_2041_READ.lines;
+  if (butter === undefined) {
+    throw new Error("EX-2041 has its butter.");
+  }
+  const linked = (
+    id: string,
+    title: string,
+    tag: string,
+    shown: string,
+  ): ShownInvoiceRead["lines"][number] => ({
+    ...butter,
+    id,
+    state: "linked",
+    title,
+    price: { kind: "tagged", tag, shown },
+  });
+  await openTheInvoice(page, "cpt20-liste", {
+    ...EX_2041_READ,
+    linesMeta: "6",
+    lines: [
+      linked(LINE.butter, "Farine exemple, T55", "offre ajoutée", "0,86 € / kg"),
+      linked(
+        "0193a000-0000-7000-8000-0000000004d1",
+        "Farine exemple, T65",
+        "variante créée",
+        "0,91 € / kg",
+      ),
+      linked(
+        "0193a000-0000-7000-8000-0000000004d2",
+        "Chocolat noir exemple, 70 %",
+        "variantes créées",
+        "18,50 € / kg",
+      ),
+      ...EX_2041_READ.lines.slice(1),
+    ],
+  });
+  await expect(rowOf(page, "Farine exemple, T65").locator(".ui-tag")).toHaveText("variante créée");
+  await expect(rowOf(page, "Chocolat noir exemple, 70 %").locator(".ui-tag")).toHaveText(
+    "variantes créées",
+  );
+  await keepScreen(page);
+});
+
+test("CPT-29: an invoice whose reading gave no line says so under Lignes", async ({ page }) => {
+  // Example: EX-2041 read without a line.
+  await openTheInvoice(page, "no-line", { ...EX_2041_READ, linesMeta: "0", lines: [] });
+  await expect(mainOf(page).getByText(NO_LINE)).toBeVisible();
+  await keepScreen(page);
 });

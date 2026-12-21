@@ -27,6 +27,8 @@ import {
   SheetWidth,
   Split,
   Tag,
+  Text,
+  TextTone,
   Trash2Icon,
   TriggerLook,
 } from "@comptoir/ui";
@@ -66,6 +68,9 @@ const Action = { Open: "open", Discard: "discard" } as const;
 /** The entry of the pop-up of the supplier that creates one, last. */
 const NEW_SUPPLIER = "";
 
+/** The entry of the pop-up that creates the supplier the reading read, first. */
+const SUPPLIER_READ = "read";
+
 /** The tone of a change of price, from a tone of the core. */
 function changeToneOf(tone: Tone): ChangeTone {
   return tone === "bad" ? ChangeTone.Bad : tone === "good" ? ChangeTone.Good : ChangeTone.Plain;
@@ -104,10 +109,36 @@ function PriceOfALine({ price }: { readonly price: ShownInvoiceLinePrice }): Rea
   );
 }
 
+/** The rows that stand in for the lines of an invoice while its reading is under way, by key. */
+const LINES_WHILE_READING = ["first", "second", "third", "fourth"] as const;
+
+/**
+ * The lines of an invoice whose reading is under way (Recette 0.3.0-rc.1, CPT-12): rows drawn as
+ * bars where the badge, the label and the price will be, hidden from assistive technology, which
+ * the subtitle tells that the reading is under way.
+ */
+function LinesBeingRead(): ReactElement {
+  return (
+    <div className="invoice-lines-being-read" aria-hidden="true">
+      {LINES_WHILE_READING.map((key) => (
+        <div key={key} className="invoice-line-being-read">
+          <span className="invoice-bar-badge" />
+          <span className="invoice-bars">
+            <span className="invoice-bar" />
+            <span className="invoice-bar" />
+          </span>
+          <span className="invoice-bar invoice-bar-price" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The lines of the invoice in its order, each as the core says it, a line to link or refused
  * flagged with what the core says on it; a row selects its line in the inspector, and selected
- * again gives the inspector back to the file. Then the total of the lines and its check.
+ * again gives the inspector back to the file. Then the total of the lines and its check. While the
+ * reading is under way, rows that stand in for the lines, and no total.
  */
 function InvoiceLines({
   invoice,
@@ -121,9 +152,22 @@ function InvoiceLines({
   const { t } = useTranslation();
   const title = t("purchasing.invoice.lines");
   const { total } = invoice;
+  if (invoice.state === "to_read") {
+    return (
+      <Section>
+        <SectionHeader title={title} />
+        <LinesBeingRead />
+      </Section>
+    );
+  }
+  const isRead = invoice.state === "to_review" || invoice.state === "recorded";
   return (
     <Section>
       <SectionHeader title={title} meta={invoice.linesMeta} />
+      {invoice.lines.length === 0 && isRead ? (
+        // A reading that gave no line, once it is done (acceptance of 0.3.0-rc.2, CPT-29).
+        <Text tone={TextTone.Muted}>{t("purchasing.invoice.noLine")}</Text>
+      ) : null}
       {invoice.lines.length === 0 ? null : (
         <List label={title}>
           {invoice.lines.map((line) => (
@@ -132,7 +176,11 @@ function InvoiceLines({
               badge={{ ...badgeOfLine(line), size: BadgeSize.Line }}
               title={line.title}
               subtitle={line.said === null ? line.subtitle : `${line.subtitle}\n${line.said}`}
-              subtitleTone={line.flagged ? RowTone.Warn : RowTone.Plain}
+              subtitleTone={
+                line.subtitleWarns || (line.flagged && !line.proposed)
+                  ? RowTone.Warn
+                  : RowTone.Plain
+              }
               isWrapped
               isFlagged={line.flagged && line.id !== selected}
               isSelected={line.id === selected}
@@ -162,7 +210,10 @@ function InvoiceLines({
  * The supplier of the invoice in a pop-up of macOS: every supplier of the station in the order the
  * core lists them, the invoice's checked, then "Nouveau fournisseur", which opens the sheet of a
  * new supplier the invoice then takes (decided by Bram on 2026-12-18, "The choices of the tickets of
- * M5", 10). Each choice is sent to the core, which matches the lines again.
+ * M5", 10). Each choice is sent to the core, which matches the lines again. An invoice without a
+ * supplier whose reading read one the station does not have proposes it first, "Créer « Crèmerie
+ * exemple »" (example), which creates it under that name and gives it to the invoice (decided by
+ * Bram on 2026-12-21, "The supplier an invoice names").
  */
 function SupplierPopUp({
   invoiceId,
@@ -195,6 +246,23 @@ function SupplierPopUp({
     onRefused(said(answer));
   }
 
+  // The supplier the reading read, created under its name as read and given to the invoice.
+  async function createRead(name: string): Promise<void> {
+    const created = await sending(() =>
+      sent(() => answerOrError(desktopApi.createSupplier({ name, note: "" }))),
+    );
+    if (!("data" in created)) {
+      onRefused(said(created));
+      return;
+    }
+    suppliers.readAgain();
+    await choose(created.data.id);
+  }
+
+  const listed = suppliers.listed?.suppliers;
+  // The core says which name read no supplier of the station has (acceptance of 0.3.0-rc.2, CPT-28).
+  const read = fields.supplierToCreate;
+  const canCreateRead = read !== null && listed !== undefined;
   return (
     <div className="ui-field">
       <span className="ui-label" aria-hidden="true">
@@ -208,15 +276,26 @@ function SupplierPopUp({
           name: t("purchasing.invoice.supplierNamed", { supplier: shown }),
         }}
         items={[
-          ...(suppliers.listed?.suppliers ?? []).map((supplier) => ({
+          ...(canCreateRead
+            ? [
+                {
+                  value: SUPPLIER_READ,
+                  label: t("purchasing.invoice.createSupplierRead", { supplier: read }),
+                },
+              ]
+            : []),
+          ...(listed ?? []).map((supplier, at) => ({
             value: supplier.id,
             label: supplier.name,
             isChecked: supplier.id === fields.supplierId,
+            ...(canCreateRead && at === 0 ? { isSeparated: true } : {}),
           })),
           { value: NEW_SUPPLIER, label: t("purchasing.invoice.newSupplier"), isSeparated: true },
         ]}
         onChoose={(value) => {
-          if (value === NEW_SUPPLIER) {
+          if (value === SUPPLIER_READ && read !== null) {
+            void createRead(read);
+          } else if (value === NEW_SUPPLIER) {
             setIsCreating(true);
           } else if (value !== fields.supplierId) {
             void choose(value);

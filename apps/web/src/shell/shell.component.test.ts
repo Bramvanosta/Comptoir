@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { Sidebar } from "../api/bindings.ts";
 import { THE_APPLIANCES } from "../testing/appliances-of-the-example.ts";
+import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
-import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
@@ -85,9 +85,36 @@ test("CPT-25.6 AC1: a screen sits beside the sidebar under its toolbar, which ho
   expect(sidebar.height).toBe(viewport?.height);
   expect(bar.y).toBe(0);
   expect(bar.x).toBe(sidebar.width);
-  expect(bar.height).toBe(52);
+  expect(bar.height).toBe(60);
   expect((await boxOf(title)).x).toBe((await boxOf(main.getByText("Exemple de contenu"))).x);
   await keepScreen(page);
+});
+
+test("CPT-36: the toolbar is 60 points high, its title and subtitle 10 points under its top and 10 over its hairline, and the sidebar's name starts under it", async ({
+  page,
+}) => {
+  await openScreen(page, { screen: Screen.Shell, state: "frame" });
+
+  const measures = await page.evaluate(() => {
+    const bar = document.querySelector(".ui-toolbar");
+    const title = document.querySelector(".ui-toolbar-title > h1");
+    const subtitle = document.querySelector(".ui-toolbar-title > p");
+    const lights = document.querySelector(".ui-sidebar-lights");
+    if (bar === null || title === null || subtitle === null || lights === null) {
+      return undefined;
+    }
+    const of = (element: Element) => element.getBoundingClientRect();
+    const hairline = Number.parseFloat(getComputedStyle(bar).borderBottomWidth);
+    // The subtitle's line, without the room its box keeps below for the descenders.
+    const subtitleLine = Number.parseFloat(getComputedStyle(subtitle).lineHeight);
+    return {
+      bar: of(bar).height,
+      above: of(title).top - of(bar).top,
+      below: of(bar).bottom - hairline - (of(subtitle).top + subtitleLine),
+      lights: of(lights).height,
+    };
+  });
+  expect(measures).toEqual({ bar: 60, above: 10, below: 10, lights: 60 });
 });
 
 test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen scrolls under it, and the window and its sidebar never move", async ({
@@ -109,6 +136,27 @@ test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen 
   const title = page.getByRole("heading", { level: 1, name: "Exemple d'activité" });
   await expect(title).toBeInViewport();
   await expect(navigationOf(page).getByRole("link", { name: "Recettes" })).toBeInViewport();
+});
+
+test("CPT-16: neither the window, nor the sidebar, nor the main column bounces at its ends, so the purple of the sidebar never leaves its top", async ({
+  page,
+}) => {
+  await openScreen(page, {
+    screen: Screen.Shell,
+    state: "no-bounce",
+    path: AreaFixturePath.Activity,
+  });
+
+  const bounces = await page.evaluate(() =>
+    ["html", ".ui-sidebar", ".ui-main"].map((selector) => {
+      const element = document.querySelector(selector);
+      return element === null
+        ? `${selector} missing`
+        : `${selector} ${getComputedStyle(element).overscrollBehaviorY}`;
+    }),
+  );
+  expect(bounces).toEqual(["html none", ".ui-sidebar none", ".ui-main none"]);
+  await checkScreen(page);
 });
 
 test("CPT-25.6 AC2: a page reached from a list goes back to the list, and forward to the page again", async ({
@@ -341,7 +389,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
   await checkScreen(page);
 
   for (const [name, path, said] of [
-    ["Établissement", "etablissement", "L'établissement"],
+    ["Établissement", "etablissement", "Coût horaire de l'atelier"],
     ["Appareils", "appareils", "Nommés dans des étapes, sans appareil"],
   ] as const) {
     await entryOf(page, name).click();

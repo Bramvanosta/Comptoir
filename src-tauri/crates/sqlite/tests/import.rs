@@ -254,8 +254,9 @@ async fn tables_of(connection: &mut SqliteConnection, schema: &str) -> Vec<Strin
 }
 
 /// What differs between the tables of the station's database and those of the file, compared
-/// row by row, value by value, in both directions; the migrations each database keeps for itself
-/// and the table `export` left out. Empty when the station holds the file's rows.
+/// row by row, value by value, in both directions; the migrations each database keeps for itself,
+/// the table `export` and the stations the import brought, which it records beside the file's,
+/// left out. Empty when the station holds the file's rows.
 async fn differences(station: &Database, file: &Path) -> Vec<String> {
     let options = SqliteConnectOptions::new()
         .filename(station.path())
@@ -271,7 +272,10 @@ async fn differences(station: &Database, file: &Path) -> Vec<String> {
     let mut found = Vec::new();
     let tables = tables_of(&mut connection, "file").await;
     assert_eq!(tables_of(&mut connection, "main").await, tables);
-    for table in tables {
+    for table in tables
+        .into_iter()
+        .filter(|table| table != "imported_station")
+    {
         // The names of the tables come from the databases themselves.
         let (in_file, in_station, only_in_file, only_in_station): (i64, i64, i64, i64) =
             sqlx::query_as(AssertSqlSafe(format!(
@@ -334,7 +338,10 @@ async fn assert_as_it_was(station: &TestDatabase) {
 
 async fn refused(file: &Path) -> (ImportError, TestDatabase) {
     let station = an_empty_station().await;
-    let answer = station.database().import_into_empty(file).await;
+    let answer = station
+        .database()
+        .import_into_empty(file, import_day())
+        .await;
     let Err(refusal) = answer else {
         panic!("the import was not refused: {answer:?}");
     };
@@ -360,7 +367,7 @@ async fn ac1_the_station_holds_every_row_of_the_export_its_station_and_the_stati
 
     let imported = station
         .database()
-        .import_into_empty(&export.file)
+        .import_into_empty(&export.file, import_day())
         .await
         .unwrap_or_else(|e| panic!("the import: {e}"));
 
@@ -379,6 +386,7 @@ async fn ac1_the_station_holds_every_row_of_the_export_its_station_and_the_stati
             ("article_variant", 2),
             ("category", 1),
             ("change_entry", 4),
+            ("imported_station", 2),
             ("offer", 2),
             ("purchase_price", 1),
             ("recipe", 2),
@@ -395,7 +403,21 @@ async fn ac1_the_station_holds_every_row_of_the_export_its_station_and_the_stati
             .expect("the stations of the entries");
     let here = example_station().uuid().hyphenated().to_string();
     let elsewhere = OTHER_STATION.hyphenated().to_string();
-    assert_eq!(stations, [here.clone(), elsewhere, here.clone(), here]);
+    assert_eq!(
+        stations,
+        [here.clone(), elsewhere.clone(), here.clone(), here.clone()]
+    );
+    // The entries of the file are not of the station it names: each is brought.
+    let brought: Vec<(String, Option<String>, i64)> =
+        sqlx::query_as("SELECT id, imported_on, place FROM imported_station ORDER BY place")
+            .fetch_all(station.pool())
+            .await
+            .expect("the stations brought");
+    let on_the_day = Some("2026-03-02".to_string());
+    assert_eq!(
+        brought,
+        [(here, on_the_day.clone(), 1), (elsewhere, on_the_day, 2)]
+    );
     assert_eq!(
         station
             .database()
@@ -441,7 +463,7 @@ async fn an_export_without_a_station_is_imported_and_the_station_keeps_its_own()
 
     let imported = station
         .database()
-        .import_into_empty(&export.file)
+        .import_into_empty(&export.file, import_day())
         .await
         .unwrap_or_else(|e| panic!("the import: {e}"));
 
@@ -475,7 +497,10 @@ async fn a_station_that_has_data_is_refused_and_left_as_it_was() {
     .await
     .expect("a supplier");
 
-    let answer = station.database().import_into_empty(&export.file).await;
+    let answer = station
+        .database()
+        .import_into_empty(&export.file, import_day())
+        .await;
 
     assert!(
         matches!(answer, Err(ImportError::StationHasData)),
@@ -761,7 +786,7 @@ async fn a_write_after_the_import_names_the_station_of_the_file() {
 
     station
         .database()
-        .import_into_empty(&export.file)
+        .import_into_empty(&export.file, import_day())
         .await
         .unwrap_or_else(|e| panic!("the import: {e}"));
     written(&made_before, async |stores: &mut SqliteStores| {
@@ -810,7 +835,10 @@ async fn the_import_waits_for_a_unit_writing_beside_it_and_sees_its_row() {
             .expect("the commit");
     });
 
-    let answer = station.database().import_into_empty(&export.file).await;
+    let answer = station
+        .database()
+        .import_into_empty(&export.file, import_day())
+        .await;
 
     committed.await.expect("the unit beside");
     assert!(
@@ -1000,10 +1028,20 @@ async fn the_import_is_a_future_any_thread_can_run() {
     let export = an_export().await;
     let station = an_empty_station().await;
 
-    let imported = sent(station.database().import_into_empty(&export.file)).await;
+    let imported = sent(
+        station
+            .database()
+            .import_into_empty(&export.file, import_day()),
+    )
+    .await;
 
     assert_eq!(
         imported.expect("the import"),
         Some(StationId::new(EXPORTED_STATION))
     );
+}
+
+/// The day of the imports of these tests, at the station.
+fn import_day() -> comptoir_kernel::CalendarDay {
+    comptoir_kernel::CalendarDay::parse("2026-03-02").expect("a day")
 }

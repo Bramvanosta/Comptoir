@@ -22,7 +22,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Quantity, Ratio, Unit, shown_amount_value};
 use comptoir_lib::assistant::{
-    ClaudeInvoiceReading, READING_MODEL, ReadingsKept, question_of_an_invoice, schema_of_an_invoice,
+    ClaudeInvoiceReading, READING_MODEL, ReadingsKept, invoice_of, question_of_an_invoice,
+    schema_of_an_invoice,
 };
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use comptoir_purchasing::{
@@ -379,6 +380,7 @@ async fn ac1_the_pdf_of_ex_2041_is_sent_as_a_document_with_the_names_and_the_ans
     let names = InvoiceNamesKnown {
         suppliers: set.suppliers.iter().map(|s| s.name.to_string()).collect(),
         articles: set.articles.iter().map(|a| a.name.to_string()).collect(),
+        ..InvoiceNamesKnown::default()
     };
     assert_eq!((names.suppliers.len(), names.articles.len()), (6, 17));
     let question = content[1]["text"].as_str().expect("the question");
@@ -408,12 +410,69 @@ fn ac1_the_question_lists_the_names_alone() {
     let names = InvoiceNamesKnown {
         suppliers: vec!["Laiterie exemple".to_string()],
         articles: vec!["Beurre doux".to_string(), "Lait entier".to_string()],
+        ..InvoiceNamesKnown::default()
     };
 
     let question = question_of_an_invoice(&names);
 
     assert!(question.contains("Known suppliers: Laiterie exemple\n"));
-    assert!(question.ends_with("Known articles: Beurre doux | Lait entier"));
+    assert!(question.contains("Known articles: Beurre doux | Lait entier\n"));
+}
+
+#[test]
+fn recette_0_3_0_rc_2_cpt_20_the_reading_asks_the_product_alone_its_variant_and_the_details_of_its_offer()
+ {
+    let question = question_of_an_invoice(&InvoiceNamesKnown::default());
+    let required = &schema_of_an_invoice()["properties"]["lines"]["items"]["properties"]["proposal"]
+        ["required"];
+
+    for part in ["variant", "brand", "range", "label", "details", "reference"] {
+        assert!(
+            required
+                .as_array()
+                .is_some_and(|parts| parts.contains(&json!(part))),
+            "{part} in the schema"
+        );
+        assert!(
+            question.contains(&format!(" {part}: ")),
+            "{part} in the question"
+        );
+    }
+    assert!(question.contains("without its brand, its range, its label, its size"));
+    assert!(question.contains("that known name as it is. variant:"));
+    assert!(question.contains("never its colour nor its material"));
+    // The page of the product is never asked: the reading leaves it empty.
+    assert!(!question.contains("link") && !question.contains("page of the product"));
+}
+
+#[test]
+fn recette_0_3_0_rc_2_cpt_20_an_answer_gives_the_variant_and_the_details_of_the_offer_read_alone() {
+    let mut answer = the_answer_for_ex_2041();
+    let proposal = &mut answer["lines"][0]["proposal"];
+    proposal["name"] = json!("Boîte gâteau carrée");
+    proposal["variant"] = json!("18 x 8 cm");
+    proposal["brand"] = json!("Marque exemple");
+    proposal["range"] = json!("Gamme exemple");
+    proposal["label"] = json!("bio");
+    proposal["details"] = json!("blanche");
+    proposal["reference"] = json!("BX-1808");
+
+    let read = invoice_of(answer).expect("an invoice");
+
+    let line = &read.lines[0];
+    let proposal = line.proposal.as_ref().expect("its proposal");
+    assert_eq!(proposal.variant.as_deref(), Some("18 x 8 cm"));
+    assert_eq!(proposal.brand.as_deref(), Some("Marque exemple"));
+    assert_eq!(proposal.range.as_deref(), Some("Gamme exemple"));
+    assert_eq!(proposal.label.as_deref(), Some("bio"));
+    assert_eq!(proposal.details.as_deref(), Some("blanche"));
+    // An answer from before the variant reads as before, its new parts empty.
+    let before = invoice_of(the_answer_for_ex_2041()).expect("an invoice");
+    let proposal = before.lines[0].proposal.as_ref().expect("its proposal");
+    assert_eq!(
+        (proposal.variant.as_deref(), proposal.brand.as_deref()),
+        (None, None)
+    );
 }
 
 #[test]

@@ -242,7 +242,7 @@ export type ToolbarProps = {
 };
 
 /**
- * Prune A's `Toolbar`: 52 points, the title of the screen on the content's left line and its
+ * Prune A's `Toolbar`: 60 points, the title of the screen on the content's left line and its
  * subtitle under it, the actions at the right, a hairline under it. Its empty parts move the
  * window. Inside a `Main` it is drawn at the top of the main column.
  */

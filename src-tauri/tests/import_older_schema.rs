@@ -165,7 +165,7 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
 
     let imported = station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .unwrap_or_else(|e| panic!("the import: {e}"));
 
@@ -341,7 +341,10 @@ async fn an_export_whose_text_is_not_in_utf_8_is_no_export() {
     let file = the_older_export_in(folder.path(), "UTF-16le").await;
     let station = an_empty_station().await;
 
-    let refused = station.database.import_into_empty(&file).await;
+    let refused = station
+        .database
+        .import_into_empty(&file, import_day())
+        .await;
 
     assert!(
         matches!(refused, Err(ImportError::NotAnExport)),
@@ -375,7 +378,7 @@ async fn cpt_25_7_ac4_each_article_of_an_older_schema_keeps_the_icon_its_name_su
 
     station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .expect("the import");
     let opened = Database::open(opened_folder.path())
@@ -527,7 +530,7 @@ async fn cpt_25_8_ac3_an_export_before_the_hues_and_icons_of_a_category_imported
 
     station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .expect("the import");
 
@@ -611,7 +614,7 @@ async fn cpt_25_9_ac3_every_recipe_of_a_database_before_the_icon_of_a_recipe_has
 
     station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .expect("the import");
     let opened = Database::open(opened_folder.path())
@@ -965,7 +968,7 @@ async fn cpt_11_5_ac5_a_database_before_the_appliance_of_a_step_keeps_every_name
 
     station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .expect("the import");
     let opened = Database::open(opened_folder.path())
@@ -1088,7 +1091,7 @@ async fn cpt_29_10_ac5_an_export_before_the_invoices_imports_its_data_without_an
 
     station
         .database
-        .import_into_empty(&file)
+        .import_into_empty(&file, import_day())
         .await
         .unwrap_or_else(|e| panic!("the import: {e}"));
 
@@ -1165,4 +1168,9 @@ async fn cpt_29_10_ac5_an_export_before_the_invoices_imports_its_data_without_an
             "EX-2041".to_string()
         )]
     );
+}
+
+/// The day of the imports of these tests, at the station.
+fn import_day() -> comptoir_kernel::CalendarDay {
+    comptoir_kernel::CalendarDay::parse("2026-03-02").expect("a day")
 }

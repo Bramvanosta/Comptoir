@@ -75,6 +75,7 @@ use crate::commands::{
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
     read_invoice_line_first_offer_inner, read_invoice_preview_inner, record_invoice_inner,
+    unlink_invoice_line_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -303,7 +304,11 @@ routes! { shell;
         Err(error) => Err(error),
     });
     "copy_assistant_entry" () => answer(Ok::<(), ErrorDto>(()));
-    "open_settings" () => answer(Ok::<(), ErrorDto>(()));
+    "install_in_claude" () => answer(Ok::<(), ErrorDto>(()));
+    "open_settings" (pane) => {
+        let _: Option<crate::contract::SettingsPane> = pane;
+        answer(Ok::<(), ErrorDto>(()))
+    };
     // The page of the journeys reads no feed and installs nothing: the updates stand as before any
     // check, "Rechercher automatiquement" kept in the folder of the journey's data.
     "read_updates" () => {
@@ -804,10 +809,10 @@ routes! { shell;
         answer(read_invoice_inner(ports.unit, &venue, ledger, ports.station_time, invoice_id).await)
     };
     // No `sips` and no Aperçu in the journeys: a white page, and a file as if opened.
-    "read_invoice_preview" (invoice_id) => {
+    "read_invoice_preview" (invoice_id, page) => {
         let ports = shell.purchasing.ports().await;
-        let (page, photos) = (&super::JourneysFirstPage, &super::JourneysPreparation);
-        answer(read_invoice_preview_inner(ports.unit, page, photos, invoice_id).await)
+        let (pages, photos) = (&super::JourneysPages, &super::JourneysPreparation);
+        answer(read_invoice_preview_inner(ports.unit, pages, photos, invoice_id, page).await)
     };
     "open_invoice_file" (invoice_id) => {
         let ports = shell.purchasing.ports().await;
@@ -838,6 +843,10 @@ routes! { shell;
     "leave_invoice_line" (invoice_id, line_id) => {
         let ports = shell.purchasing.ports().await;
         answer(leave_invoice_line_inner(&ports, invoice_id, line_id).await)
+    };
+    "unlink_invoice_line" (invoice_id, line_id) => {
+        let ports = shell.purchasing.ports().await;
+        answer(unlink_invoice_line_inner(&ports, invoice_id, line_id).await)
     };
     "discard_invoice" (invoice_id) => {
         let ports = shell.purchasing.ports().await;

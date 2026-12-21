@@ -1,7 +1,8 @@
-import { type ReactElement, useId, useState } from "react";
+import { type ReactElement, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UpdatesShown } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
+import { sizeTheWindow } from "../api/window-size.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { useUpdatesRead } from "./updates-read.ts";
 import "./updates.css";
@@ -10,6 +11,34 @@ const askForUpdates = (): Promise<UpdatesShown> => desktopApi.readUpdates();
 
 // What starts a drag of the window: its top, under the lights.
 const DRAG_REGION = { "data-tauri-drag-region": "" } as const;
+
+/**
+ * Keeps the window as high as what it says, as an alert of macOS is (acceptance of 0.3.0-rc.2,
+ * CPT-18): its height is the foot of `said`, set at once and again each time what it holds changes,
+ * its width kept. A size the shell could not set leaves the window as it was. What it holds is
+ * watched by a `MutationObserver`, not a `ResizeObserver`, which the Safari of High Sierra lacks.
+ */
+function useWindowFitted(said: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const shown = said.current;
+    if (shown === null) {
+      return undefined;
+    }
+    const fit = (): void =>
+      void sizeTheWindow(window.innerWidth, Math.ceil(shown.getBoundingClientRect().bottom)).catch(
+        () => undefined,
+      );
+    fit();
+    const observer = new MutationObserver(fit);
+    observer.observe(shown, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    return () => observer.disconnect();
+  }, [said]);
+}
 
 /** The icon of the application, the receipt on the prune square, as Prune A draws it. */
 function ApplicationIcon(): ReactElement {
@@ -146,10 +175,12 @@ function UpdateSaid({ shown }: { readonly shown: UpdatesShown }): ReactElement {
 export function UpdateWindow(): ReactElement {
   const { t } = useTranslation();
   const { updates, reread } = useUpdatesRead(askForUpdates);
+  const body = useRef<HTMLDivElement>(null);
+  useWindowFitted(body);
   return (
     <main className="update-window">
       <div className="update-window-bar" {...DRAG_REGION} />
-      <div className="update-window-body">
+      <div className="update-window-body" ref={body}>
         <ApplicationIcon />
         <div className="update-window-said">
           {updates.isRead ? (

@@ -140,6 +140,8 @@ export function OfferEditForm({ offer, onChanged, onCancel }: OfferEditFormProps
       value={typed[field]}
       onValueChange={set(field)}
       maxLength={longest}
+      // The note wraps on as many lines as it takes (CPT-21 of the acceptance of 0.3.0-rc.2).
+      isWrapping={field === "note"}
       ref={held(field)}
       {...(hint === undefined ? {} : { hint })}
       {...errorOf(field)}

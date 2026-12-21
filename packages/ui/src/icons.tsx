@@ -144,6 +144,8 @@ export const StoreIcon = iconOf("store");
 export const TerminalIcon = iconOf("terminal");
 /** What removes a line. */
 export const Trash2Icon = iconOf("trash-2");
+/** The energy: the price of the kWh. */
+export const ZapIcon = iconOf("zap");
 /** What is incomplete: a cost that misses a price or a conversion. */
 export const TriangleAlertIcon = iconOf("triangle-alert");
 /** The entry Rentabilité of the navigation. */

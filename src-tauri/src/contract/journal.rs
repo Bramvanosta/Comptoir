@@ -106,7 +106,7 @@ impl JournalSource {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum JournalActor {
-    /// The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`.
+    /// The person at a station, named as a change says it: `Ce poste`, `Import du 20 déc.`.
     #[serde(rename_all = "camelCase")]
     Person {
         key: String,

@@ -90,6 +90,11 @@ const LACKS_TAKEN: readonly { readonly path: string; readonly reason: string }[]
       "the Mac has a dark appearance from macOS 10.14: the WebKit of High Sierra skips the dark theme, the only one of its Mac being light",
   },
   {
+    path: "css.properties.overscroll-behavior*",
+    reason:
+      "it keeps the window, the sidebar and the scrolling areas from bouncing at their ends (decided by Bram on 2026-12-21): the WebKit of High Sierra keeps the bounce, as it did before",
+  },
+  {
     path: "css.properties.touch-action*",
     reason: "it acts on a touch screen alone, which no Mac has",
   },

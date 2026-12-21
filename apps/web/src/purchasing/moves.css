@@ -68,6 +68,12 @@
   margin-left: var(--space-8);
 }
 
+/* The unit after the field, as far from it as "soit" before it: the margin of nothing of a text
+   would otherwise hold it against the field (acceptance of 0.3.0-rc.2, CPT-25). */
+.article-dose-value > .ui-field + .ui-text {
+  margin-left: var(--space-8);
+}
+
 .article-dose-value > .ui-field {
   width: 56px;
 }

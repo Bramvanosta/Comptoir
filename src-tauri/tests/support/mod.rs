@@ -27,7 +27,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::ShownFixedCharges;
 use comptoir_lib::example_data::load_example_data;
-use comptoir_lib::journal::JournalPorts;
+use comptoir_lib::journal::{ImportedStationNames, JournalPorts};
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
@@ -158,6 +158,7 @@ impl InMemory {
             station_time: &self.station_time,
             station: example_station(),
             assistant_names: AssistantNames::default(),
+            imported_stations: ImportedStationNames::default(),
         }
     }
 

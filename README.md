@@ -66,7 +66,7 @@ What the application does today (milestone M1):
 - **Recipes**: components (articles or other recipes) with their quantities, steps with their times, the technical sheet to print, the material cost per piece and per batch.
 - **Activité**: the journal of every change, with its author.
 - **Export and import** of all the data in one file.
-- **The local MCP server**: an assistant reads and writes the same through the core ([`docs/mcp-tools.md`](docs/mcp-tools.md)).
+- **The local MCP server**: an assistant reads and writes the same through the core ([`docs/mcp-tools.md`](docs/mcp-tools.md)). Claude for Mac installs it from Réglages, Assistant, "Installer dans Claude"; Claude Code from the plugin of this repository, `/plugin install comptoir --marketplace Bramvanosta/Comptoir` ([`plugin/README.md`](plugin/README.md)).
 
 ## Roadmap
 

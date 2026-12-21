@@ -1,0 +1,24 @@
+{
+  "manifest_version": "0.3",
+  "name": "comptoir",
+  "version": "0.0.0",
+  "description": "Les recettes, les articles, les fournisseurs et les coûts de Comptoir sur ce Mac, lus et modifiés par Claude.",
+  "author": {
+    "name": "Bram van Osta"
+  },
+  "homepage": "https://github.com/Bramvanosta/Comptoir",
+  "license": "MIT",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/comptoir-mcp",
+    "mcp_config": {
+      "command": "/bin/sh",
+      "args": ["${__dirname}/server/comptoir-mcp"]
+    }
+  },
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": ["darwin"]
+  }
+}

@@ -11,9 +11,9 @@ export type PriceChangeRead = { readonly change: ShownPriceChange | null };
 /**
  * What the last change of the price of the preferred offer of an article did (CPT-15.2, mockup
  * `Article-hausse`), under "Prix de l'offre retenue": the core's title and count of recipes, a
- * line for each recipe whose cost changed, its detail, its cost before struck through and its
- * cost after, and a compact callout in the core's tone holding each of its sentences, one per
- * margin. Nothing while it is read and for an article without a change; that it could not be read,
+ * line for each recipe whose cost changed, its name on a line of its own, and under it its detail,
+ * its cost before struck through and its cost after (acceptance of 0.3.0-rc.2, CPT-13), and a
+ * compact callout in the core's tone holding each of its sentences, one per margin. Nothing while it is read and for an article without a change; that it could not be read,
  * and a new try. Every word and figure is the core's.
  */
 export function ArticlePriceChange({
@@ -49,17 +49,20 @@ export function ArticlePriceChange({
         <small> {change.recipesShown}</small>
       </h2>
       {change.recipes.length === 0 ? null : (
-        <Lines>
-          {change.recipes.map((recipe) => (
-            <Line
-              key={recipe.recipeId}
-              label={recipe.name}
-              detail={recipe.detail}
-              before={recipe.before}
-              value={recipe.after}
-            />
-          ))}
-        </Lines>
+        <div className="article-price-change-lines">
+          <Lines>
+            {change.recipes.map((recipe) => (
+              <Line
+                key={recipe.recipeId}
+                label={recipe.name}
+                before={recipe.before}
+                value={recipe.after}
+              >
+                <small className="article-price-change-detail">{recipe.detail}</small>
+              </Line>
+            ))}
+          </Lines>
+        </div>
       )}
       {change.said.length === 0 ? null : (
         <div className="article-price-change-callout">

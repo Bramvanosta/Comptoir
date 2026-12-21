@@ -14,7 +14,7 @@ Four entries, which hold in a phone's bar: Recipes, Purchasing, Profitability, A
 | Purchasing | Articles and offers | Ingredients, packaging and resold articles, their offers, their dated prices, the preferred offer |
 | Purchasing | Suppliers and supplier report | List per supplier, comparison of offers for one article, evolution of prices |
 | Profitability | Channels | The channels, their VAT rates, their flat amount per piece |
-| Profitability | Settings of the venue | Fixed charges, appliances, target hourly rate, production hours, price of the kWh |
+| Profitability | Settings of the venue | Fixed charges and appliances; the name, the time zone, the VAT, the target hourly rate, the production hours and the price of the kWh are given in Réglages, Établissement, and summed up there (CPT-35) |
 | Activity | Activity | Requests of the assistant to validate on top, then the journal of changes with undo. A counter in the navigation signals a pending request |
 | | Account and connected assistants | Password, assistants authorised through OAuth and the removal of their access. In M1 (Q-702) |
 | | Authorisation of an assistant | Which assistant asks for access, what it will read and change, authorise or refuse (Q-703) |
@@ -89,5 +89,5 @@ The choices that are Bram's were framing lot 10 (Q-1001 to Q-1010), decided on 2
 - A step shows what its times cost; the appliance of a step is chosen among those of the venue, and a name typed in M1 that matches none is listed on the Appliances tab, to link or to create, and makes its recipes incomplete.
 - A missing setting of the venue (target hourly rate, production hours, price of the kWh) makes every recipe incomplete the same way.
 - A fixed charge is typed per month or per year, and shown per month.
-- The venue has its name, its time zone (until now configuration values) and whether it is subject to VAT on the Venue tab.
+- The venue has its name, its time zone (until now configuration values) and whether it is subject to VAT on the Venue tab. Since the acceptance of 0.3.0-rc.2 they are given, with the target hourly rate, the production hours and the price of the kWh, in Réglages, on its tab Établissement; Établissement and Appareils sum them up with "Modifier dans les Réglages" (decisions.md, "The settings of the venue in Réglages").
 - An article resold as it is costs its purchase price, plus the packaging and the flat amount of the channel; no labour and no share of the workshop.

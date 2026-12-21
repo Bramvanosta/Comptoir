@@ -233,3 +233,25 @@ test("CPT-15.12 AC5: Modifier opens Fournisseurs with Laiterie exemple selected 
   await expect(inspector.getByRole("heading", { level: 2 })).toHaveText("Laiterie exemple");
   await checkScreen(page);
 });
+
+test("CPT-29: a supplier without an offer says so under Ce qui s'achète ici, in place of its table", async ({
+  page,
+}) => {
+  answerTheSupplierReport(page);
+  answerThePurchases(page, [
+    {
+      supplierId: LAITERIE,
+      since: "2026-09-01",
+      // Example: the dairy whose offers all went.
+      answer: { ...LAITERIE_SINCE_SEPTEMBER, offersShown: "aucune offre", offers: [] },
+    },
+  ]);
+  await openScreen(page, { screen: Screen.SupplierReport, state: "supplier-without-offer" });
+  await rowOf(page, "Laiterie exemple").click();
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Laiterie exemple");
+
+  const bought = sectionOf(page, "Ce qui s'achète ici");
+  await expect(bought).toContainText("Aucune offre chez ce fournisseur pour l'instant.");
+  await expect(bought.getByRole("table")).toHaveCount(0);
+  await keepScreen(page);
+});

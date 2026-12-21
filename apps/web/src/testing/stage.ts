@@ -98,6 +98,7 @@ export const Screen = {
   Activity: { name: "activity", path: Path.Activity },
   // The window Réglages (CPT-25.28), each pane under its own name.
   SettingsGeneral: { name: "settings-general", path: Path.Settings, window: SETTINGS_WINDOW },
+  SettingsVenue: { name: "settings-venue", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsData: { name: "settings-data", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsAssistant: { name: "settings-assistant", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsUpdates: { name: "settings-updates", path: Path.Settings, window: SETTINGS_WINDOW },

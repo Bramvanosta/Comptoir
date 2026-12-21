@@ -400,6 +400,8 @@ Decided by Bram on 2026-12-03, asked whether the default of the open question wa
 - The person at this station is said "Ce poste", with the badge "Poste". No mockup of the actors is made before CPT-09.6: the ticket writes it on the mockup of CPT-09.3, the account replaced by the station.
 - Claude's call, the same day, for the other question of that mockup; Bram can reverse it: the person of another station, met after an import onto a station that has data (CPT-21.3) and later with the synchronisation, is said "Autre poste" followed by the last four characters of that station's identifier ("Autre poste 00b2", an example), with the badge "Poste", one chip per station. The four characters are in the name the line and the chip show, not in the badge: a badge is an icon alone, whose label only assistive technology hears (`aria-label`), and two other stations must show two chips one can tell apart.
 
+Its "Autre poste" was superseded on 2026-12-21 by "A station named by the day of its import": a station an import brought is said by the day of that import.
+
 ### focus-trap 8.2.6 taken before its two weeks
 
 Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go maintenant on bloque rien je veux terminer ce mvp".
@@ -2455,3 +2457,170 @@ Claude's calls, 2026-12-21, for CPT-27.19; Bram can reverse each.
 - The sources the ticket does not give: "Devis" for the bank loan, its note citing a proposal; "Estimé" for the honour loan and the aid.
 - "Prudent" keeps its changes in the order the ticket, the mockup and CPT-27.8 list them, every sale at 80 % then the goûters at 3 000 €; its figures, 42 891,12 € first, are those of the percentage applied on top of the amount set, whatever their order, as the mockup computes them and decision 15 of "The choices of the tickets of M4" says.
 - The fourth part writes, beside each figure of the ticket, every figure it is made of: the cost of each product exact, each sale's unit, each sale month by month, the result, the cash plan month by month, each payment of the two loans, the financing plan and the three years, each scenario and the sale whose cost is incomplete. A figure is rounded half away from zero to the decimals it writes; the tables of the products and of the units write theirs exact.
+
+### The assistant installed from Settings
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-31), shown the entry of Réglages, Assistant, to paste "sous mcpServers" in the assistant's configuration, a file Claude Desktop no longer shows. Claude Desktop installs a local stdio server as a Desktop Extension, a `.mcpb` file, by a double-click on it, a drag into its window or Settings, Extensions, Advanced settings, Install Extension, each of which opens its install screen ([Build a desktop extension with MCPB](https://claude.com/docs/connectors/building/mcpb.md), [Add an unlisted connector](https://claude.com/docs/connectors/custom/add-unlisted.md), read on 2026-12-21); no link installs one. A plugin is not the way for Claude Desktop: the local MCP servers of plugins are ignored in Claude's chat ([Plugins, platform support](https://claude.com/docs/plugins/platform-support.md)). This replaces the configuration by hand of CPT-20.2 and the entry of "The window Réglages" as the way to Claude.
+
+- **comptoir.mcpb in the bundle.** Each build packs `comptoir.mcpb` (`scripts/pack-mcpb.mjs`, run by Tauri's `beforeBuildCommand`) with the MCPB command line, `@anthropic-ai/mcpb` 2.1.2, a development dependency, and the bundle carries it in its Resources (`src-tauri/tauri.bundle.conf.json`, given to `tauri bundle --config`, so that no build of the crate needs the file). Its manifest ([the MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), version 0.3): `comptoir`, shown under the `productName` of `tauri.conf.json`, the icon of the application, macOS alone, the version of the application, a server of type `binary` whose `mcp_config` starts `/bin/sh` on `${__dirname}/server/comptoir-mcp`.
+- **A launcher, not a copy of the server.** `server/comptoir-mcp` is a script that starts the server inside `/Applications/Comptoir.app`, or the one `COMPTOIR_MCP` names: the extension is installed once, and every update of the application updates the server Claude speaks to, which a copy of the binary in the extension would not (the extension would keep an older server than the database after the first update). The manifest's description of `binary` speaks of a compiled executable and names no rule against a script; started by `/bin/sh`, the script needs no executable bit from whatever unpacks it.
+- **"Installer dans Claude".** The section "Brancher un assistant" of the pane Assistant holds the button "Installer dans Claude", which asks the shell to open `comptoir.mcpb` in Claude (`install_in_claude`: `open -b com.anthropic.claudefordesktop`, the identifier that claims `.mcpb` files on the Mac), and the sentence "Claude affiche alors son écran d'installation : clique sur Installer.". Once opened it says "Claude est ouvert sur l'installation de Comptoir : clique sur Installer."; when Claude cannot open, "Claude n'a pas pu s'ouvrir. Installe Claude pour Mac, puis réessaie.".
+- **"Autre assistant".** The entry to paste and Copier stay, folded under "Autre assistant", for a client other than Claude.
+- **Claude Code.** The repository is a marketplace of plugins (`.claude-plugin/marketplace.json`) with one plugin, `comptoir` (`plugin/`), whose `.mcp.json` starts the same launcher; it has no skill, the server's instructions and its tool `guide` saying what a skill would.
+- **The zod and tmp of the command line.** `@anthropic-ai/mcpb` 2.1.2, its latest release, depends on zod 3 and, for its interactive `init`, on tmp 0.0.33, both with a known vulnerability of high severity that `pnpm check:audit` refuses. The overrides of `pnpm-workspace.yaml` give it zod 4.6.7 and tmp 0.2.7; its `validate`, `pack`, `unpack` and `info` run with them, and Comptoir runs nothing else of it.
+- **ChatGPT.** The ChatGPT app for Mac adds no local stdio server of a person's own: its developer mode connects remote servers over SSE or streaming HTTP ([Developer mode](https://developers.openai.com/api/docs/guides/developer-mode)), and a plugin with a local MCP server is desktop only and submitted by approved partners alone ([Desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only)); neither page names `.mcpb`. Nothing is built for it; "The assistant from ChatGPT on the web" stands.
+
+### A list that holds nothing says so
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-14 and CPT-29): Canaux without a channel showed an empty page, and Factures without an invoice in the month showed the head of its table alone.
+
+- **A screen that holds nothing** shows Prune A's `EmptyState`, as Recettes, Articles and Fournisseurs did: the badges of what it will hold, a title, one sentence on where to begin, and its main action centred under them (`EmptyList` of `apps/web/src/listing/`), the same action as the one of its toolbar. Canaux says "Pas encore de canal de vente", and its "Nouveau canal" opens the sheet of the toolbar.
+- **A section that holds nothing** says it in one muted sentence where its list would be, as "Aucune offre pour l'instant." does, its action kept where the list would put it. A list whose last row adds (the products of a channel, the fixed charges, the appliances) keeps that row alone, as `Rentabilite-canal-vide` draws it; a section the screen leaves out when it holds nothing (what a price change did, the names without an appliance, the channels of a recipe at a station without a channel) stays left out.
+- **Every list was looked at.** Factures and Rapport gained an empty state ("Pas encore de facture", "Pas encore de fournisseur"), Factures a sentence when a supplier or a search keeps no invoice; the lines of an invoice read without a line, the offers of a supplier in the report and those of a comparison gained a sentence. The gaps from the mockups, which do not draw them, are in `tickets/25-interface-on-prune-a/gaps.md` (G-rc3-14, G-rc3-29).
+
+### The window that does not bounce
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-16): scrolled past its top, the purple sidebar was pulled down and showed the white of the page above it. The window had stopped scrolling as a whole on 2026-12-05, but WebKit on the Mac still bounces a page that does not scroll.
+
+- **`overscroll-behavior: none`** on the document (`page.css`), on the sidebar, on the main column and on the inspector (`frame.css`): the WebKit of the recent Mac (Safari 16 and later) bounces none of them, so the purple never leaves the top of the window.
+- **The WebKit of High Sierra keeps the bounce.** Safari 13.1 lacks the property and ignores it, as it bounced before; the check of the stylesheets takes that lack with its reason (`LACKS_TAKEN` of `packages/tooling/src/browser-support/compat-data.ts`). This amends, for the window and its scrolling areas, the property dropped in "The interface on the WebKit of Safari 13.1"; the list of a proposal field still bounces at its ends.
+
+### The window of an update as an alert
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-18): the window that says "Comptoir est à jour" was 262 high whatever it said, a blank under its text and "OK" as wide as "Installer et redémarrer".
+
+- **Laid out as an alert of macOS**: the icon of the application on the left, the title and the text beside it, the buttons under the text at its right end; "OK" alone takes the width of "Plus tard".
+- **As high as what it says**: the page sets the height of its window to the foot of what it says, at once and each time it changes (an update found, with its notes, makes it grow), its width kept. The capability of the window grants it `core:window:allow-set-size` for that, and nothing more of the window's API; the size `tauri.conf.json` gives it is the one it opens at.
+
+### A reading under way, shown on the page
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-12 reopened): the subtitle "Lecture en cours" with its spinner was not enough, the content of the invoice staying still while it was read. This adds to "A reading under way" of 2026-12-20.
+
+- **A band over the page.** While the invoice is to read and its reading never failed, a band of light sweeps down the picture of its page in the inspector, from top to bottom and again, its lower edge in lavender, the colour of what the reading by AI marks. For a person who asks for less motion it does not move: the page stays veiled in that light.
+- **Rows in place of the lines.** "Lignes" shows four rows drawn as bars where the badge, the label and the price will be, breathing slowly, without the count of the lines nor their total, until the reading ends and the invoice is read again; for a person who asks for less motion they stand still. Both are hidden from assistive technology, which the subtitle tells. The gap from the mockups is G-rc3-12 (`tickets/29-invoice-reading/gaps.md`).
+
+### The note of the file of an invoice
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-23 and CPT-24), on the inspector of an invoice read: "Ce qui est parti" and its cost were not needed there, nor "Lue, par Anthropic, à ta demande", "juste une note comme quoi ça a été analysé à telle heure".
+
+- **One note under the picture.** The inspector of the file says, under the picture of its page, one discreet line, "Analysée par l'IA aujourd'hui à 11:02, 2 pages" (example): when the AI last read the file, in the words of the checks of the updates, then its pages once the picture is there ("1 page", "2 pages"), then "Ouvrir dans Aperçu". A file never read says its pages alone. The core writes each part (`file.readShown`, `pagesShown` of `read_invoice_preview`), the screen joins them.
+- **No cost nor what left the Mac on the invoice.** `ShownInvoiceFile` loses `readByShown`, `sentShown` and `costShown`; the cost of the readings stays in Réglages, Assistant, "Ce mois-ci", and what leaves the Mac stays on the veil of a drop. This replaces, for the screen of an invoice, decision 16 of "The choices of the tickets of M5" (the cost said in the inspector) and "The last reading" of "An invoice reviewed on the commands" ("Lue", "par Anthropic, à ta demande", "Ce qui est parti"). `read_invoice` of the assistant answers the file as the screen reads it, with nothing left to take out.
+- The gap from the mockups is G-rc3-23 (`tickets/29-invoice-reading/gaps.md`), which closes G-29.7-2.
+
+### The pages of the preview of an invoice
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2: the preview of a file showed its first page alone. Its details are Claude's calls; Bram can reverse each.
+
+- **Under the picture.** A file of several pages shows under its picture "Page précédente", the page shown of its pages, "1/3" (example), and "Page suivante", buttons of the keyboard like any other; a button with no page beyond it says it is unavailable and keeps the focus, and the page shown is said "Page 1 sur 3" to assistive technology when it changes. A file of one page, a photo among them, shows none. The picture is named "Page 2 de FA-001.pdf" (example), where it was "Première page de".
+- **One page at a time, drawn by the core.** `read_invoice_preview` takes the page asked, counted from 1, and answers the page drawn and the pages besides "2 pages" (`page`, `pages`, `pagesShown`); a page beyond the last draws the last. `sips` draws the first page of what it is given, so the core keeps the page asked alone in a PDF of its own (`lopdf`, the version `claude-api` already builds), then draws it as before; a photo is its one page. The screen asks each page once while the invoice is open, the page shown before staying until the next is drawn. This changes "The pages in the preview" and "The preview behind a port" of "An invoice reviewed on the commands" (`InvoiceFirstPage` is `InvoicePages`, `SipsFirstPage` is `SipsPages`). The gap from the mockups is G-rc3-pages (`tickets/29-invoice-reading/gaps.md`).
+
+### The price of an offer, changed in a popover
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-8 reopened): "Changer le prix" opened its form in the card of the offer while "Modifier l'offre" opened a popover.
+
+- **A popover beside the card.** "Changer le prix" of the menu "…" of an offer, and "Saisir un nouveau prix" (⌥⌘P) for the preferred offer, open the form of a new price in a popover on the left of the card of the offer, as "Modifier l'offre" does, named "Changer le prix de l'offre" and the offer for assistive technology; its amount takes the focus. Saved, the popover closes and the card takes the focus; "Annuler", Escape or a press outside close it, the focus back on the card. This replaces "in its card" and the focus going back to the button of the menu in "The price of an offer, changed from its card" of 2026-12-20; the rest of that section stays. The gap is G-rc3-8 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### A sheet no higher than the window
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-26): the sheet "Doser … en pièces" ran past the foot of the window, its action out of reach.
+
+- **Every sheet stops a margin above the foot of the window** under the toolbar (`packages/ui`, `sheet.css`): its head, the badge, the title and the text, stays at its top, and what it holds scrolls under it, its actions with it, without bouncing at its ends. A sheet shorter than the window is drawn as before.
+- **The sheet of what is read beside its file** (980 wide), which scrolled as a whole, now keeps its head as the others do.
+
+### One gap between a label and its field
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-19), shown "Ou le créer" whose "Nom" and "Note de l'offre" stood closer to their label than "Format", and "Contenant" lower than "Format" beside it.
+
+- **One field component, one gap.** Every field takes its label from `Field` of `@comptoir/ui`, at its one gap; a mark after the label, such as the mark of a value the reading by AI interpreted, is given to `Field` (`labelAfter`) and never makes a label of its own.
+- **Contenant on the line of Format.** The two fields of a pack stand on one line, their labels and their inputs at the same height.
+
+### The article of a line, matched without a supplier
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-27), shown a line "Noix de pécan" (example) proposed as a new article while the station has the article of that name, on an invoice whose supplier was still to choose.
+
+- **Matched whatever the supplier.** The article of the station whose name a line proposes, whatever the case of its letters, comes first in "Relier à un article" ("Déjà dans tes articles") also on an invoice without a supplier; the supplier decides only whether the line gains an offer or is matched to one it has. This supersedes "when an article of the station bears the name proposed and has no offer of the supplier" of "The article a line proposes", which read it only once the supplier was chosen.
+- **Its offer once the supplier is chosen.** Without a supplier, the offer it would gain is said "Une offre de plus, une fois le fournisseur choisi : poche de 1 kg, 21,90 € / kg." (example), and "Relier" asks for the supplier first, as every link of a line does (`supplier_missing`). Claude's call.
+- **No duplicate proposed.** The name of that article is not proposed again in "Ou le créer", as before with a supplier.
+- The gap from the mockups is G-rc3-27 (`tickets/29-invoice-reading/gaps.md`).
+
+### The supplier an invoice names
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-28), shown an invoice whose supplier the station did not have yet.
+
+- **The name read is kept.** An invoice whose supplier is not of the station keeps the name the reading wrote, said under "Fournisseur" as before.
+- **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it creates the supplier with that name and no note and sets it on the invoice. It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
+- The gap from the mockups is G-rc3-28 (`tickets/29-invoice-reading/gaps.md`).
+
+### The note of an offer on several lines
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a note of an offer cut at the width of its field.
+
+- **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
+- **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
+- The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).
+
+### Créer et relier, undone
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-22), shown ⌘↵ in "Ou le créer" creating the article with nothing to undo it.
+
+- **No shortcut.** Neither ⌘↵ nor Return in a field of "Ou le créer" creates the article: "Créer et relier" alone does. This supersedes the form submitted from the keyboard of "The article a line proposes".
+- **Annuler after Créer et relier.** "Créer et relier" shows the banner of the app's undo, "Mascarpone exemple sera créé à l'enregistrement, la ligne y est reliée." (example) with "Annuler" and ⌘Z, which puts the line back to link, its form as the reading proposed it.
+- **Outside the journal.** A line marked to create its article is not in the journal until the invoice is recorded, the article being created at the recording; "Annuler" undoes the mark through `unlink_invoice_line`, journaling nothing, as linking and leaving a line do. Claude's call.
+- The gap from the mockups is G-rc3-22 (`tickets/29-invoice-reading/gaps.md`).
+
+### Each column scrolls on its own
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-32), shown two scroll bars at the right of Articles with an article selected: the inspector's, and one along the whole edge of the window.
+
+- **The window never scrolls, only the columns do, each with its own bar.** The second bar was the main column's, which held the list and the inspector side by side, the inspector kept in place over it (`sticky`): the list scrolled the column, and the column's bar ran along the edge of the window beside the inspector's.
+- **Beside an inspector, the content scrolls itself.** The content and the inspector are as high as the window under the toolbar and each scrolls on its own, as `.pa-content` and the inspector of Prune A do; the main column that holds them no longer scrolls. A screen without an inspector keeps its main column scrolling under the toolbar, as decided on 2026-12-05. A modal popup holds the scroll of the content as it held the main column's.
+
+### The change of a component, in one row
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-34), shown "Le changement" of a component removed in the inspector of Activité: its name cut after a few letters by the value beside it, and two rows, its article and its quantity, where removing the article removes its quantity.
+
+- **One row for a component added or removed.** What it is with its quantity ("bicarbonate alimentaire, 4 g", example), struck through when removed, "Retiré" or "Ajouté" under it. The core writes the row (`whole` of `ShownValueOfAWrite`), as it writes every row of the inspector.
+- **A title is never cut for its value.** Any other row keeps its title at the width it needs, its change beside it while both hold on one line, else under it at the end of the row (`isEndWrapping` of `ListRow`).
+- The gap from the mockups is G-rc3-34 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### The reading fills the article, its variant and the offer
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-20), shown lines read with the brand, the size or the type of the product in the name of the article to create. The mockups are `design/prune-a/build/proposals-cpt20.mjs`.
+
+- **The right box for every part of a line.** The name of the article is the generic product, an article of the station whenever it is the same product (`Farine exemple` for "FARINE T55 MARQUE EXEMPLE SAC 25KG", example). What changes its use is a variant (a type of flour, a percentage of chocolate, a size of box): one the article has, or a new one. The brand, the range and the label go into the details of the offer; the reference of the supplier into its note, after what else the line says (`Blanche, réf. BX-2008`, example). A colour or a material is a detail of the offer, in its note; a variant only by hand. The link of the product is never asked and stays empty.
+- **The card of the proposal.** On top of "Relier à un article", the article found, its variant in a menu of its variants and the new one ("existe" or "nouvelle"), the offer the line gives and its details as read; "Relier" adds the offer to the variant, creating it if it is new. "Ou le créer" stays folded behind "Créer un autre article" while an article is found.
+- **First variants of an article without variants.** When the line implies a variant of an article that has none, its offers go together into a first variant named from their details by the reading, prefilled and editable, and the line's offer into the variant it names ("Créer les variantes et relier"); "Garder sans variante" adds the offer, the variant read going into its range.
+- **One click per line.** Lines that create one article in several variants each add their own: the first creates the article and its variant, each next one adds its variant and its offer.
+- **The reading hesitates.** A line that only resembles an article of the station is said so in orange; the person chooses between that article and a new one before "Relier".
+- **The list says what Relier does.** Before linking, a line says what the reading proposes ("Farine exemple : nouvelle variante T65", example); once linked, its title names the article and its variant, and its tag what linking does: "offre ajoutée", "variante créée", "variantes créées", "créé".
+- The gaps from the mockups are G-rc3-20 (`tickets/29-invoice-reading/gaps.md`).
+
+### A station named by the day of its import
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-33), shown "Autre poste 7556" in Activité after an import: "On peut trouver mieux comme formulation que « Autre poste 7556 » non ? On sait que c'est un import en plus". It supersedes "Autre poste" of "The actors of the Activité page" (2026-12-03).
+
+- **Each import records the stations it brings.** Inside the unit of the import, into an empty station as onto one that has data, each station of the journal the file brings, other than this station and one recorded already, is recorded with the day of the import at the station (table `imported_station`, migration 0039), the stations of one import in the order of their first entry.
+- **Said by the day of its import.** The person of such a station is "Import du 20 déc." (example), the day written short, the year added when it is not this year's ("Import du 20 déc. 2025"), in the line of a change, the chip of "Qui" and the inspector. In the middle of a sentence it takes a lower case as "ce poste" does: "Retirée par import du 20 déc. hier à 11:02". The badge stays "Poste".
+- **Two of one day.** "Import du 20 déc." then "Import du 20 déc. (2)", in the order they were brought, then the order of their first entry within one import.
+- **Brought before the day was recorded.** A station of the journal brought before migration 0039 is recorded by it without a day and said "Données importées", then "Données importées (2)" for another, in the order of their first entry.
+- **An export carries them.** The table travels in an export as every table does, so a file holding an earlier import keeps the names its entries had; the import copies the file's rows, then records only the stations they do not hold, after them. Claude's call: a file that carried no day would turn an import from long ago into one of today. The record names entries of the journal and makes no station hold data by itself.
+
+### The settings of the venue in Réglages
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-35): the name of the venue, its time zone, its VAT, the target hourly rate, the production hours and the price of the kWh are settings, given once and seldom changed; they filled Établissement and the inspector of Appareils, between the charges and the appliances worked on every month. Built on the proposals `Etablissement-charges`, `Etablissement-vide`, `Appareils-kwh-resume` and `Reglages-etablissement` (`design/prune-a/proposals-cpt35/`), with the five recommendations Bram accepted.
+
+- **A tab Établissement in Réglages**, between Général and Données: the name ("Dans la barre latérale et en tête des fiches imprimées."), the time zone and the VAT, saved as before; then "Le travail", "Les heures de production" and "L'énergie", each the value of today at the end of its row, its history under it, a value to come marked "à venir", and "Changer à partir d'une date", which opens the sheet of the setting with its corrections, as on Établissement before. Only the window Réglages is granted the writes of these settings (`capabilities/settings.json`); the main window keeps reading the venue and its work.
+- **Établissement sums them up.** Its head is the hourly cost of the workshop, its figure and its sentence, then the settings in one line ("20,00 € de l'heure, 115 h par mois, assujettie à la TVA", example), in the warning colour while one is left to give, and "Modifier dans les Réglages", which opens Réglages on Établissement (`open_settings` takes the pane, ⌘, still opens the pane shown). One sentence under the summary says the nearest value to come, and only it (recommendation 1).
+- **The fixed charges in a table, the charge selected in the inspector.** The main column is the table of the charges, its name, its amount with its period, its share per month and its day; the inspector shows the charge selected, the first as the page opens: its name, its amounts, an amount from a day and "Supprimer la charge"; "Nouvelle charge" of the toolbar and "Ajouter une charge" open its form there. The arrows move in the table, ⌘⌫ deletes the charge selected behind the banner "Annuler". Without a charge, an empty state and no inspector.
+- **The price of the kWh in the tab Établissement**, section "L'énergie" (recommendation 2). Appareils sums it up in its head, the day it counts from and the same button, in the warning colour without a price; its inspector keeps "Comment se compte l'énergie d'une étape" alone, and an appliance is still changed in its row: Appareils does not become a table with an inspector (recommendation 5).
+- **"Ce que comptent les coûts" stays in Général** (recommendation 3).
+- **The name on a new station.** It is given in Réglages, Établissement; "Par où commencer" of the welcome of the recipes gains it as its first entry, with "Ouvrir les Réglages", which opens that tab (recommendation 4).
+- This replaces where the settings live in "The venue, its work and its hours on one screen" and the inspector of the price of the kWh of Appareils. The gaps from the mockups are G-rc3-35 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### The toolbar at 60 points
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-36), shown the title of a page and its subtitle with 6 points of air above and below in the 52-point toolbar, on every page. Of the two proposals (`docs/design/prune-a/build/proposals-cpt36.mjs`), he chose B.
+
+- **The toolbar is 60 points high, its title and subtitle keep their sizes.** `size-toolbar` goes from 52 to 60 points: the title in `title-window` (19 on 23) over its subtitle in `caption` (12 on 16) has 10 points above and 10 below. Everything that starts under the toolbar through the token moves down 8 points: the sidebar's name, the content, the inspector, the sheets.
+- **Not the sizes of a native toolbar.** Proposal A kept 52 points and set the title in 15 points, as a Mac application's: the page title would then be smaller than the titles of its sections.
+- **The traffic lights stay centred on it.** The main window places them 4 points lower, `trafficLightPosition` at x 20, y 30 (y 26 before). Réglages and the window of the notes of an update keep their own toolbars, which do not read `size-toolbar`, and their lights where they are.

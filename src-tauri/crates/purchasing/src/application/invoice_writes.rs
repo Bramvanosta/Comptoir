@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::domain::article::ArticleType;
 use crate::domain::invoice::{Invoice, InvoiceLine, InvoiceState};
 use crate::domain::invoice_line_link::{
-    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy,
+    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LeftBy, LinkedBy, VariantOfALine,
 };
 use crate::domain::named;
 use crate::domain::pack::{Pack, PackDescription};
@@ -158,14 +158,38 @@ fn link_value(link: &InvoiceLineLink) -> Value {
             "offerId": offer_id.to_string(),
             "by": by.word(),
         }),
-        InvoiceLineLink::Article { article_id, pack } => {
+        InvoiceLineLink::Article {
+            article_id,
+            pack,
+            variant,
+        } => {
             let (size, name) = pack_values(pack);
-            json!({
+            let mut value = json!({
                 "kind": link.word(),
                 "articleId": article_id.to_string(),
                 "packSize": size,
                 "packName": name,
-            })
+            });
+            // Its variant only when it has one (CPT-20 of the acceptance of 0.3.0-rc.2), so that
+            // an entry written before the variants reads as the line it told.
+            let variant = match variant {
+                Some(VariantOfALine::Existing(id)) => vec![("variantId", id.to_string())],
+                Some(VariantOfALine::New(name)) => vec![("variantName", name.value().to_string())],
+                Some(VariantOfALine::FirstVariants {
+                    of_its_offers,
+                    of_the_line,
+                }) => vec![
+                    ("variantName", of_the_line.value().to_string()),
+                    ("variantOfItsOffers", of_its_offers.value().to_string()),
+                ],
+                None => Vec::new(),
+            };
+            if let Some(fields) = value.as_object_mut() {
+                for (field, variant) in variant {
+                    fields.insert(field.to_string(), json!(variant));
+                }
+            }
+            value
         }
         InvoiceLineLink::ToCreate(to_create) => {
             let (size, name) = pack_values(&to_create.pack);
@@ -179,8 +203,25 @@ fn link_value(link: &InvoiceLineLink) -> Value {
             });
             // The note of its offer only when it has one, so that an entry written before the
             // notes reads as the line it told.
-            if let (Some(note), Some(fields)) = (&to_create.note, value.as_object_mut()) {
-                fields.insert("note".to_string(), json!(note));
+            // So are its variant and the details of its offer (CPT-20 of the acceptance of
+            // 0.3.0-rc.2).
+            let variant = to_create
+                .variant
+                .as_ref()
+                .map(|name| name.value().to_string());
+            let optional = [
+                ("note", &to_create.note),
+                ("variant", &variant),
+                ("brand", &to_create.brand),
+                ("range", &to_create.range),
+                ("label", &to_create.label),
+            ];
+            if let Some(fields) = value.as_object_mut() {
+                for (field, text) in optional {
+                    if let Some(text) = text {
+                        fields.insert(field.to_string(), json!(text));
+                    }
+                }
             }
             value
         }
@@ -211,6 +252,30 @@ fn pack_of(values: &ValuesBefore<'_>) -> Result<Pack, Refusal<UndoOutcome>> {
     .map_err(|_| unreadable("the pack of a line"))
 }
 
+/// The variant of an article a line is linked to, as the change journal keeps it: none in an entry
+/// written before the variants.
+fn variant_of(values: &ValuesBefore<'_>) -> Result<Option<VariantOfALine>, Refusal<UndoOutcome>> {
+    let named = |name: &str| {
+        Name::parse(name, named::OF_A_VARIANT).map_err(|_| unreadable("the variant of a line"))
+    };
+    if let Some(name) = values.optional_text("variantName")? {
+        let of_the_line = named(name)?;
+        return Ok(Some(match values.optional_text("variantOfItsOffers")? {
+            Some(first) => VariantOfALine::FirstVariants {
+                of_its_offers: named(first)?,
+                of_the_line,
+            },
+            None => VariantOfALine::New(of_the_line),
+        }));
+    }
+    if values.optional_text("variantId")?.is_some() {
+        return Ok(Some(VariantOfALine::Existing(
+            values.uuid("variantId")?.into(),
+        )));
+    }
+    Ok(None)
+}
+
 /// What a line is linked to, as the change journal keeps it (`link_value`).
 fn link_of(value: &Value) -> Result<InvoiceLineLink, Refusal<UndoOutcome>> {
     let object = value
@@ -233,6 +298,7 @@ fn link_of(value: &Value) -> Result<InvoiceLineLink, Refusal<UndoOutcome>> {
         "article" => InvoiceLineLink::Article {
             article_id: values.uuid("articleId")?.into(),
             pack: pack_of(&values)?,
+            variant: variant_of(&values)?,
         },
         "to_create" => {
             let name = Name::parse(word("name")?, named::OF_AN_ARTICLE)
@@ -249,7 +315,15 @@ fn link_of(value: &Value) -> Result<InvoiceLineLink, Refusal<UndoOutcome>> {
                 name,
                 article_type,
                 unit,
+                variant: values
+                    .optional_text("variant")?
+                    .map(|name| Name::parse(name, named::OF_A_VARIANT))
+                    .transpose()
+                    .map_err(|_| unreadable("the variant of an article to create"))?,
                 pack: pack_of(&values)?,
+                brand: values.optional_text("brand")?.map(str::to_string),
+                range: values.optional_text("range")?.map(str::to_string),
+                label: values.optional_text("label")?.map(str::to_string),
                 note: values.optional_text("note")?.map(str::to_string),
             })
         }

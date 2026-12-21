@@ -25,7 +25,7 @@ The plum navigation column under the traffic lights: the application's name, the
 The content column of the Window: a \`Toolbar\` first, then a \`Split\` (content and inspector) or a \`Content\` alone.
 `, preview: box(`h("div", { style: { width: "100%", height: 88, border: "1px dashed var(--line-strong)", borderRadius: 10 } }, h(P.Main, null, h(P.Toolbar, { title: "Fournisseurs", subtitle: "6 fournisseurs" })))`) },
   { name: "Toolbar", group: "Frame", height: 200, width: 1048, readme: `
-The unified toolbar: 52 points high, its title on the content's left line (\`space-24\`), the actions at the right, a hairline under it.
+The unified toolbar: 60 points high, its title on the content's left line (\`space-24\`), the actions at the right, a hairline under it.
 
 - \`title\`, \`subtitle\`: the screen or object, in \`title-window\` and \`caption\`.
 - \`history\`: shows back and forward, as the Finder, for a page reached from a list (a recipe, an article). \`forward\`: forward is enabled.

@@ -23,23 +23,23 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{StationTime, TimeZone};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    FirstPage, InvoiceFileOpening, InvoiceFirstPage, add_purchase_price_inner,
-    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
-    create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
-    link_invoice_line_inner, list_changes_inner, list_invoices_inner, list_shown_articles_inner,
-    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
-    open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_line_first_offer_inner, read_invoice_preview_inner,
-    read_last_price_change_of_article_inner, record_invoice_inner, undo_write_inner,
+    DrawnPage, InvoiceFileOpening, InvoicePages, add_purchase_price_inner, change_invoice_inner,
+    correct_invoice_line_inner, create_article_for_invoice_line_inner, create_supplier_inner,
+    discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner, list_changes_inner,
+    list_invoices_inner, list_shown_articles_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, open_invoice_file_inner, read_invoice_inner,
+    read_invoice_line_change_inner, read_invoice_line_first_offer_inner,
+    read_invoice_preview_inner, read_last_price_change_of_article_inner, record_invoice_inner,
+    undo_write_inner,
 };
 use comptoir_lib::contract::{
     ArticleFilter, ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, FirstOfferGiven,
     FirstOfferPriced, InvalidInput, InvoiceChangeGiven, InvoiceFilter, InvoiceLineCorrectionGiven,
     InvoiceLineLinkGiven, JournalQuery, JournalSource, ProposalInterpreted, ProposedKind,
-    PurchasePriceAddition, RecipeChanged, RefusedField, ShownCheaperOffer, ShownInvoiceLine,
-    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineState, ShownInvoiceRead,
-    ShownInvoiceRecording, ShownInvoiceState, SupplierCreation, Tone, Toned, TypedQuantity,
-    UndoReason, Unit, WriteUndone,
+    ProposedVariantShown, PurchasePriceAddition, RecipeChanged, RefusedField, ShownCheaperOffer,
+    ShownInvoiceLine, ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineState,
+    ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState, SupplierCreation, Tone, Toned,
+    TypedQuantity, UndoReason, Unit, VariantOfALinkGiven, WriteUndone,
 };
 use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
 use comptoir_lib::journal::Journal;
@@ -77,17 +77,18 @@ impl VenueVat for NotSubjectToVat {
     }
 }
 
-/// A fictional picture the double draws every first page as.
+/// A fictional picture the double draws every page as.
 const DRAWN: &[u8] = b"\x89PNG\r\n\x1a\npage-exemple";
 
-/// The first page drawn by the test, the same picture for every PDF, of two pages as the double
-/// counts them.
+/// The page drawn by the test, the same picture for every PDF, of two pages as the double counts
+/// them: the page asked, the second for any after it.
 struct TestDrawing;
 
-impl InvoiceFirstPage for TestDrawing {
-    async fn first_page_of(&self, _pdf: &[u8]) -> Option<FirstPage> {
-        Some(FirstPage {
+impl InvoicePages for TestDrawing {
+    async fn page_of(&self, _pdf: &[u8], page: usize) -> Option<DrawnPage> {
+        Some(DrawnPage {
             png: DRAWN.to_vec(),
+            page: page.min(2),
             pages: Some(2),
         })
     }
@@ -352,6 +353,10 @@ impl Loaded {
             },
             pack_name: None,
             note: None,
+            variant: None,
+            brand: None,
+            range: None,
+            label: None,
         };
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
             .await
@@ -496,7 +501,7 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
         mascarpone.title,
         "\u{AB}\u{202F}MASCARPONE 500G\u{202F}\u{BB}"
     );
-    assert_eq!(mascarpone.subtitle, "Aucun article reconnu");
+    assert_eq!(mascarpone.subtitle, "Nouvel article\u{202F}: Mascarpone");
     assert_eq!(mascarpone.quantity_shown, "4 \u{D7} 3,40\u{A0}\u{20AC}");
     assert_eq!(mascarpone.price, ShownInvoiceLinePrice::ToLink);
     assert!(mascarpone.flagged);
@@ -523,15 +528,9 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
 
     assert_eq!(read.file.name, example_data().invoice_to_read.file_name);
     assert!(!read.file.is_a_photo);
-    assert_eq!(read.file.read_by_shown, "par Anthropic, \u{E0} ta demande");
-    assert_eq!(
-        read.file.sent_shown,
-        "la facture, les noms de tes articles et de tes fournisseurs"
-    );
-    assert_eq!(read.file.cost_shown.as_deref(), Some("environ 0,02\u{A0}$"));
     assert_eq!(
         read.file.read_shown.as_deref(),
-        Some("aujourd'hui \u{E0} 10:15")
+        Some("Analys\u{E9}e par l'IA aujourd'hui \u{E0} 10:15")
     );
 }
 
@@ -541,20 +540,26 @@ async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_it
     let id = loaded.ex_2041().await;
     let ports = loaded.purchasing.ports().await;
 
-    let preview = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id)
+    let preview = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id, 1)
         .await
         .expect("the preview");
+    let second = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id, 2)
+        .await
+        .expect("the second page");
 
     assert_eq!(preview.media_type, "image/png");
     assert_eq!(BASE64.decode(&preview.base64).expect("base 64"), DRAWN);
-    // The pages the drawing counted.
-    assert_eq!(preview.pages_shown, "2");
+    // The page drawn and the pages the drawing counted.
+    assert_eq!((preview.page, preview.pages), (1, 2));
+    assert_eq!(preview.pages_shown, "2 pages");
+    assert_eq!((second.page, second.pages), (2, 2));
 
     let unknown = read_invoice_preview_inner(
         ports.unit,
         &TestDrawing,
         &NoPhotoPreparation,
         Uuid::now_v7(),
+        1,
     )
     .await;
     assert!(matches!(unknown, Err(ErrorDto::UnknownInvoice { .. })));
@@ -599,6 +604,10 @@ async fn cpt_29_14_ac2_the_mascarpone_created_is_said_with_its_first_price_and_a
         },
         pack_name: None,
         note: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
     };
 
     let used =
@@ -792,6 +801,10 @@ async fn cpt_29_14_each_change_of_a_line_is_answered_on_its_field() {
         },
         pack_name: None,
         note: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
     };
     let not_converting =
         create_article_for_invoice_line_inner(&ports, id, mascarpone, in_litres).await;
@@ -915,6 +928,7 @@ async fn cpt_29_14_a_line_of_an_invoice_without_a_supplier_is_refused_supplier_m
     let link = InvoiceLineLinkGiven::Article {
         article_id: comptoir_example_data::article_id::BEURRE,
         pack_size: None,
+        variant: None,
     };
     let refused = link_invoice_line_inner(&ports, id, mascarpone, link).await;
 
@@ -1532,6 +1546,10 @@ async fn create_for_the_line(loaded: &Loaded, id: Uuid, label: &str, name: &str)
         },
         pack_name: None,
         note: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
     };
     create_article_for_invoice_line_inner(&ports, id, line_id, article)
         .await
@@ -1683,6 +1701,10 @@ async fn cpt_2_the_mascarpone_to_link_shows_what_its_reading_proposes_each_value
             pack_size: true,
             pack_name: true,
             note: false,
+            variant: false,
+            brand: false,
+            range: false,
+            label: false,
         }
     );
     assert!(proposal.existing_article.is_none() && proposal.created_by_line.is_none());
@@ -1707,6 +1729,65 @@ async fn cpt_2_a_line_the_reading_takes_for_a_charge_says_so_and_proposes_no_art
     let proposal = mascarpone.proposal.clone().expect("its proposal");
     assert_eq!(proposal.kind, Some(ProposedKind::Charge));
     assert!(proposal.name.is_none() && proposal.pack_size.is_none());
+}
+
+#[tokio::test]
+async fn recette_0_3_0_rc_2_cpt_27_without_a_supplier_the_article_of_the_name_proposed_comes_first_its_offer_added_once_the_supplier_is_chosen()
+ {
+    let loaded = Loaded::new().await;
+    let set = example_data();
+    let named = set.articles[0].name;
+    let mut answer = InvoiceAsRead {
+        supplier_written: Some("CREMERIE INCONNUE EXEMPLE".to_string()),
+        supplier_proposed: None,
+        ..the_invoice_to_read_as_read(&set)
+    };
+    let proposal = answer.lines[2].proposal.as_mut().expect("its proposal");
+    proposal.name = Some(named.to_lowercase());
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    assert_eq!(read.fields.supplier_id, None);
+    let proposal = line(&read, MASCARPONE)
+        .proposal
+        .clone()
+        .expect("the form of the line");
+    let existing = proposal.existing_article.expect("the article of its name");
+    assert_eq!(existing.name, named);
+    assert!(
+        existing
+            .said
+            .starts_with("Une offre de plus, une fois le fournisseur choisi"),
+        "{}",
+        existing.said
+    );
+    assert_eq!(proposal.name, None, "the form proposes no duplicate");
+}
+
+#[tokio::test]
+async fn recette_0_3_0_rc_2_cpt_28_the_core_says_the_supplier_written_to_create_while_none_is_chosen_nor_has_that_name()
+ {
+    let loaded = Loaded::new().await;
+    let set = example_data();
+    let unknown = loaded
+        .read_as(InvoiceAsRead {
+            supplier_written: Some("CREMERIE INCONNUE EXEMPLE".to_string()),
+            supplier_proposed: None,
+            ..the_invoice_to_read_as_read(&set)
+        })
+        .await;
+    let chosen = loaded.read_as(the_invoice_to_read_as_read(&set)).await;
+
+    let unknown = loaded.read(unknown).await.expect("the invoice read");
+    let chosen = loaded.read(chosen).await.expect("the invoice read");
+
+    assert_eq!(
+        unknown.fields.supplier_to_create.as_deref(),
+        Some("CREMERIE INCONNUE EXEMPLE")
+    );
+    assert!(chosen.fields.supplier_id.is_some());
+    assert_eq!(chosen.fields.supplier_to_create, None);
 }
 
 #[tokio::test]
@@ -1735,6 +1816,10 @@ async fn cpt_2_a_line_read_before_proposes_nothing_interpreted() {
             pack_size: false,
             pack_name: false,
             note: false,
+            variant: false,
+            brand: false,
+            range: false,
+            label: false,
         }
     );
 }
@@ -1785,5 +1870,107 @@ async fn cpt_2_the_first_offer_of_the_mascarpone_in_a_pot_of_500_g_is_said_6_80_
             pack_shown: None,
             price_shown: None,
         }
+    );
+}
+
+// CPT-20 of the acceptance of 0.3.0-rc.2: what the list and the card say of what the reading
+// proposes.
+
+/// EX-2041 read with its mascarpone taken for the dark chocolate of the station, which has no
+/// variant and an offer of Chocolatier exemple, in a variant of 70 %, its brand read.
+async fn ex_2041_with_a_chocolate_in_70(loaded: &Loaded) -> Uuid {
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let line = &mut answer.lines[2];
+    let proposal = line.proposal.get_or_insert_with(Default::default);
+    proposal.kind = Some("article".to_string());
+    proposal.name = Some("Chocolat noir 64 %".to_string());
+    proposal.variant = Some("70 %".to_string());
+    proposal.variant_of_its_offers = Some("64 %".to_string());
+    proposal.brand = Some("Marque exemple".to_string());
+    proposal.reference = Some("CN-70".to_string());
+    loaded.read_as(answer).await
+}
+
+#[tokio::test]
+async fn cpt_20_the_line_says_the_variants_to_create_and_the_card_its_first_variants_and_details() {
+    let loaded = Loaded::new().await;
+    let id = ex_2041_with_a_chocolate_in_70(&loaded).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    let shown = line(&read, MASCARPONE);
+    assert_eq!(
+        shown.subtitle,
+        "Chocolat noir 64 %\u{202F}: des variantes \u{E0} cr\u{E9}er"
+    );
+    assert!(shown.proposed && !shown.subtitle_warns);
+    let proposal = shown.proposal.clone().expect("the proposal");
+    let found = proposal
+        .existing_article
+        .expect("the chocolate of the station");
+    assert!(found.is_sure);
+    assert_eq!(found.subtitle, "Dans tes articles, sans variante, 1 offre");
+    assert_eq!(
+        found.details,
+        ["Marque exemple", "Note\u{202F}: r\u{E9}f. CN-70"]
+    );
+    let ProposedVariantShown::FirstVariants {
+        of_the_line,
+        of_its_offers,
+        offers_said,
+        ..
+    } = found.variant
+    else {
+        panic!("first variants: {:?}", found.variant);
+    };
+    assert_eq!(
+        (of_the_line.as_str(), of_its_offers.as_str()),
+        ("70 %", "64 %")
+    );
+    assert_eq!(
+        offers_said,
+        "Cette offre va dans 70 %. Ton offre va dans\u{202F}:"
+    );
+    assert_eq!(
+        proposal.name, None,
+        "the article is found: no name to create"
+    );
+    assert_eq!(proposal.variant.as_deref(), Some("70 %"));
+    assert_eq!(proposal.brand.as_deref(), Some("Marque exemple"));
+}
+
+#[tokio::test]
+async fn cpt_20_the_line_linked_to_its_first_variants_is_titled_with_its_variant_and_tagged_so() {
+    let loaded = Loaded::new().await;
+    let id = ex_2041_with_a_chocolate_in_70(&loaded).await;
+    let mascarpone = line(&loaded.read(id).await.expect("read"), MASCARPONE).id;
+    let ports = loaded.purchasing.ports().await;
+
+    link_invoice_line_inner(
+        &ports,
+        id,
+        mascarpone,
+        InvoiceLineLinkGiven::Article {
+            article_id: comptoir_example_data::article_id::CHOCOLAT,
+            pack_size: Some(TypedQuantity {
+                value: "500".to_string(),
+                unit: Unit::Gram,
+            }),
+            variant: Some(VariantOfALinkGiven::FirstVariants {
+                of_its_offers: "64 %".to_string(),
+                of_the_line: "70 %".to_string(),
+            }),
+        },
+    )
+    .await
+    .expect("linked");
+
+    let read = loaded.read(id).await.expect("the invoice read");
+    let shown = line(&read, MASCARPONE);
+    assert_eq!(shown.title, "Chocolat noir 64 %, 70 %");
+    assert!(
+        matches!(&shown.price, ShownInvoiceLinePrice::Tagged { tag, .. } if tag == "variantes cr\u{E9}\u{E9}es"),
+        "{:?}",
+        shown.price
     );
 }

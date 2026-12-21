@@ -16,7 +16,6 @@ use rmcp::model::{CallToolResult, JsonObject};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use uuid::Uuid;
 
 use super::answers::{IdInput, answer_of, input_of, input_schema_of, page_of, refused};
@@ -26,14 +25,10 @@ use crate::commands::{
     read_spending_of_supplier_with_exact_inner, read_spending_with_exact_inner,
 };
 use crate::contract::{
-    ErrorDto, ExactInvoices, ExactSpending, ExactSpendingOfSupplier, InvoiceFilter, ShownInvoice,
+    ExactInvoices, ExactSpending, ExactSpendingOfSupplier, InvoiceFilter, ShownInvoice,
     ShownSpending, ShownSpendingOfSupplier, SpendingPeriodGiven, WithExact, present,
 };
 use crate::venue::VatOfTheVenue;
-
-/// What the answer of `read_invoice` leaves out of the file of the invoice: what its readings
-/// cost, which the application shows the person alone.
-const COST_OF_THE_READINGS: &str = "costShown";
 
 /// The invoices kept by a supplier and a search, by page.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -97,15 +92,6 @@ struct InvoicesPage {
 struct SpendingRead {
     spending: Option<WithExact<ShownSpending, ExactSpending>>,
     supplier: Option<WithExact<ShownSpendingOfSupplier, ExactSpendingOfSupplier>>,
-}
-
-/// The invoice as the tool answers it: as the operation reads it, without what its readings cost.
-fn without_the_cost(read: impl Serialize) -> Result<Value, ErrorDto> {
-    let mut value = serde_json::to_value(read).map_err(ErrorDto::database)?;
-    if let Some(file) = value.get_mut("file").and_then(Value::as_object_mut) {
-        file.remove(COST_OF_THE_READINGS);
-    }
-    Ok(value)
 }
 
 impl ComptoirMcp {
@@ -197,7 +183,7 @@ impl ComptoirMcp {
             input.id,
         )
         .await;
-        answer_of(read.and_then(without_the_cost))
+        answer_of(read)
     }
 
     /// `read_spending_with_exact_inner`, then `read_spending_of_supplier_with_exact_inner` of the

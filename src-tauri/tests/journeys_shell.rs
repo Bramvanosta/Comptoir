@@ -3278,13 +3278,15 @@ async fn cpt_29_14_ac5_each_command_of_an_invoice_reviewed_asked_over_the_loopba
     let ports = shell.purchasing.ports().await;
     let line_id = |line: &str| -> uuid::Uuid { line.parse().expect("an identifier") };
 
-    let preview = invoke(address, "read_invoice_preview", &of_the_invoice).await;
+    let of_its_first_page = json!({ "invoiceId": id, "page": 1 });
+    let preview = invoke(address, "read_invoice_preview", &of_its_first_page).await;
     let preview_by_the_operation = as_json(
         read_invoice_preview_inner(
             ports.unit,
-            &journeys::JourneysFirstPage,
+            &journeys::JourneysPages,
             &journeys::JourneysPreparation,
             invoice_id,
+            1,
         )
         .await,
     );

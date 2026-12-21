@@ -3,7 +3,9 @@ import type { UpdatesShown } from "../api/bindings.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
+  answerTheWindow,
   failToReachCommand,
+  WindowCommand,
 } from "../testing/command-answers.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { OF_THE_MOCKUP } from "../testing/recipes-of-the-mockup.ts";
@@ -52,10 +54,40 @@ async function openTheUpdates(page: Page, shown: UpdatesShown, state: string): P
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mises à jour");
 }
 
-/** Opens the window of the notes, the core answering `shown`. */
-async function openTheNotes(page: Page, shown: UpdatesShown, state: string): Promise<void> {
+/**
+ * Opens the window of the notes, the core answering `shown`; returns the sizes the page set the
+ * window to, as the IPC carries them.
+ */
+async function openTheNotes(
+  page: Page,
+  shown: UpdatesShown,
+  state: string,
+): Promise<readonly unknown[]> {
+  const sized = answerTheWindow(page, WindowCommand.SetSize);
   answerCommand(page, { command: "readUpdates", arguments: [], answer: shown });
   await openScreen(page, { screen: Screen.UpdateNotes, state });
+  return sized;
+}
+
+/**
+ * The size the page last set the window to, in points, as the IPC of Tauri's window plugin takes it:
+ * `{ Logical: { width, height } }`.
+ */
+function lastSize(sized: readonly unknown[]): { width: number; height: number } | undefined {
+  const last = sized.at(-1);
+  if (typeof last !== "object" || last === null || !("value" in last)) {
+    return undefined;
+  }
+  const { value } = last;
+  if (typeof value !== "object" || value === null || !("Logical" in value)) {
+    return undefined;
+  }
+  const size = value.Logical;
+  if (typeof size !== "object" || size === null || !("width" in size) || !("height" in size)) {
+    return undefined;
+  }
+  const { width, height } = size;
+  return typeof width === "number" && typeof height === "number" ? { width, height } : undefined;
 }
 
 test("CPT-25.29 AC3: the pane says the version, that it is up to date and when it was checked, and Rechercher automatiquement", async ({
@@ -65,6 +97,7 @@ test("CPT-25.29 AC3: the pane says the version, that it is up to date and when i
 
   await expect(toolbar(page).getByRole("tab")).toHaveText([
     "Général",
+    "Établissement",
     "Données",
     "Assistant",
     "Mises à jour",
@@ -261,6 +294,54 @@ test("CPT-25.29 AC2: the window of the notes says the version found, the one tha
   await page.getByRole("button", { name: "Plus tard" }).click();
   await page.getByRole("button", { name: "Installer et redémarrer" }).click();
   await expect.poll(() => [closed.length, installed.length]).toEqual([1, 1]);
+});
+
+test("CPT-18: the window says that Comptoir is up to date as an alert of macOS, the icon beside the text, OK under it on the right, the window as high as they are", async ({
+  page,
+}) => {
+  const sized = await openTheNotes(page, UP_TO_DATE, "up-to-date-alert");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comptoir est à jour");
+  const ok = page.getByRole("button", { name: "OK" });
+  await expect(ok).toBeVisible();
+
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).boundingBox();
+    if (found === null) {
+      throw new Error(`${selector} is not shown.`);
+    }
+    return found;
+  };
+  const icon = await box(".update-icon");
+  const title = await box(".update-window-title");
+  const hint = await box(".update-window-hint");
+  const button = await box(".update-window-button");
+  const said = await box(".update-window-said");
+  // The icon on the left, the title and the text beside it, OK under the text at its right end.
+  expect(icon.x + icon.width).toBeLessThan(title.x);
+  expect(button.y).toBeGreaterThanOrEqual(hint.y + hint.height);
+  expect(button.x + button.width).toBeCloseTo(said.x + said.width, 0);
+  expect(button.width).toBe(110);
+  // The window as high as what it says: the foot of its body, its width kept.
+  const body = await box(".update-window-body");
+  await expect
+    .poll(() => lastSize(sized))
+    .toEqual({
+      width: 540,
+      height: Math.ceil(body.y + body.height),
+    });
+  expect(Math.ceil(body.y + body.height)).toBeLessThan(200);
+  const fitted = lastSize(sized);
+  // The stage keeps the window at the size `tauri.conf.json` gives it: the screenshot shows the
+  // page above the size it asks.
+  await keepScreen(page);
+
+  // What it says grows: the window follows.
+  answerCommand(page, { command: "readUpdates", arguments: [], answer: AVAILABLE });
+  await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comptoir 0.1.0 est disponible");
+  const grown = await box(".update-window-body");
+  await expect.poll(() => lastSize(sized)?.height).toBe(Math.ceil(grown.y + grown.height));
+  expect(lastSize(sized)?.height).toBeGreaterThan(fitted?.height ?? 0);
 });
 
 test("CPT-25.29: from Rechercher les mises à jour, the window says the check, then that Comptoir is up to date or why it failed", async ({

@@ -460,7 +460,7 @@ where
             let (recorded_by, recorded_when) = match recording {
                 Some((one, at)) => {
                     let actor = ActorKey::of_entry(&one.subject().entry);
-                    let actor = actor_of(&actor, journal.station, &journal.assistant_names);
+                    let actor = actor_of(&actor, journal);
                     let when = when_said(station_time, &station_time.at_the_station(at));
                     (Some(name_shown(&actor)), Some(when))
                 }

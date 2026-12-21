@@ -1,9 +1,19 @@
-import { Section, SectionHeader, Segmented, ToolbarSeparator } from "@comptoir/ui";
+import {
+  BadgeColour,
+  CoffeeIcon,
+  Section,
+  SectionHeader,
+  Segmented,
+  ShoppingBagIcon,
+  StoreIcon,
+  ToolbarSeparator,
+} from "@comptoir/ui";
 import { type ReactElement, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CountedParts, ProductsSoldOnChannel, ShownChannel } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
+import { EmptyList } from "../listing/empty-list.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
@@ -19,6 +29,13 @@ type ProductsRead = {
   readonly key: string;
   readonly sold: ProductsSoldOnChannel;
 };
+
+/** The badges of a station without a channel: where a tea room sells, in place, to take away, out. */
+const MARKS_OF_THE_CHANNELS = [
+  { colour: BadgeColour.Rose, icon: CoffeeIcon },
+  { colour: BadgeColour.Lavender, icon: ShoppingBagIcon },
+  { colour: BadgeColour.Gold, icon: StoreIcon },
+];
 
 const keyOf = (channelId: string, countedParts: CountedParts): string =>
   `${channelId} ${keyOfCountedParts(countedParts)}`;
@@ -92,6 +109,7 @@ export function ChannelsScreen(): ReactElement {
     chooseBeside,
   } = useChosenChannel(listed?.channels);
   const nameField = useRef<HTMLElement>(null);
+  const [isCreating, setIsCreating] = useState(false);
   // What is said of a deletion that did not go through, on the channel and the products it was
   // said with: another channel chosen, or the products read again after a write, take it away.
   const [failure, setFailure] = useState<
@@ -163,6 +181,15 @@ export function ChannelsScreen(): ReactElement {
         />
       </>
     );
+  } else if (shown?.length === 0) {
+    body = (
+      <EmptyList
+        marks={MARKS_OF_THE_CHANNELS}
+        title={t("profitability.channels.empty.title")}
+        text={t("profitability.channels.empty.text")}
+        action={{ label: t("profitability.channels.newChannel"), onAct: () => setIsCreating(true) }}
+      />
+    );
   } else if (products.hasFailed) {
     body = (
       <ListingFailure
@@ -184,6 +211,8 @@ export function ChannelsScreen(): ReactElement {
         )}
         {chosen === undefined ? null : <ToolbarSeparator />}
         <ChannelCreationSheet
+          isOpen={isCreating}
+          onOpenChange={setIsCreating}
           onCreated={(created) => {
             chooseAtOnce(created);
             channels.readAgain();

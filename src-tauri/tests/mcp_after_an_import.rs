@@ -58,7 +58,10 @@ async fn after_an_import_the_server_answers_and_writes_under_the_station_of_the_
     let station = Database::open(folder.path())
         .await
         .expect("the database opens");
-    let imported = station.import_into_empty(&file).await.expect("the import");
+    let imported = station
+        .import_into_empty(&file, import_day())
+        .await
+        .expect("the import");
     assert_eq!(imported, Some(exported_station));
 
     let after = about().await.expect("about answers");
@@ -82,4 +85,9 @@ async fn after_an_import_the_server_answers_and_writes_under_the_station_of_the_
         .await
         .expect("the client closes");
     station.close().await;
+}
+
+/// The day of the imports of these tests, at the station.
+fn import_day() -> comptoir_kernel::CalendarDay {
+    comptoir_kernel::CalendarDay::parse("2026-03-02").expect("a day")
 }

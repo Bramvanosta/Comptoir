@@ -156,12 +156,7 @@ async fn ac2_the_assistant_lists_the_invoices_reads_ex_2033_and_the_spending_of_
 
     // EX-2033, its three lines, the butter's price matched, the milk's written, the delivery left,
     // without what its readings cost.
-    let mut expected = json_of(read);
-    expected["file"]
-        .as_object_mut()
-        .expect("the file")
-        .remove("costShown");
-    assert_eq!(without_rounded(ex_2033.clone()), expected);
+    assert_eq!(without_rounded(ex_2033.clone()), json_of(read));
     assert_eq!(ex_2033["state"], "recorded");
     assert_eq!(ex_2033["title"], "Facture EX-2033");
     assert_eq!(

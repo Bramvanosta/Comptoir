@@ -1,6 +1,7 @@
 //! What the window Réglages reads from the shell and asks of it beyond the core: the folder of the
-//! data, written and shown in the Finder, the entry an assistant is given to start the local MCP
-//! server, put on the pasteboard, and the window itself, opened from the main one.
+//! data, written and shown in the Finder, the Desktop Extension of the local MCP server opened in
+//! Claude, the entry another assistant is given to start that server, put on the pasteboard, and
+//! the window itself, opened from the main one.
 
 use std::io::Write;
 use std::path::Path;
@@ -10,6 +11,13 @@ use crate::contract::ErrorDto;
 
 /// The name of the local MCP server's binary, beside the application's own in its bundle.
 pub const MCP_SERVER_BINARY: &str = "comptoir-mcp";
+
+/// The Desktop Extension of the local MCP server, in the Resources of the bundle
+/// (scripts/pack-mcpb.mjs, src-tauri/tauri.bundle.conf.json).
+pub const CLAUDE_EXTENSION: &str = "comptoir.mcpb";
+
+/// The bundle identifier of Claude for Mac, which claims the `.mcpb` files.
+const CLAUDE_DESKTOP: &str = "com.anthropic.claudefordesktop";
 
 /// The name the entry gives the server among those of the assistant's configuration.
 const SERVER_NAME: &str = "comptoir";
@@ -42,6 +50,40 @@ pub fn mcp_server_beside_this_binary() -> Result<std::path::PathBuf, ErrorDto> {
     Ok(std::env::current_exe()
         .map_err(ErrorDto::system_refused)?
         .with_file_name(MCP_SERVER_BINARY))
+}
+
+/// Hands the Desktop Extension at `extension` to `open`, which gives it to Claude: Claude then
+/// shows its own screen to install it. A bundle without the extension (a build that did not pack
+/// it) is refused before anything opens.
+pub fn install_in_claude_inner(
+    extension: &Path,
+    open: impl FnOnce(&Path) -> Result<(), ErrorDto>,
+) -> Result<(), ErrorDto> {
+    if !extension.is_file() {
+        return Err(ErrorDto::system_refused(format!(
+            "no Desktop Extension at {}",
+            extension.display()
+        )));
+    }
+    open(extension)
+}
+
+/// Opens a file in Claude for Mac, as a double-click on it does: `open -b`, without a plugin. It
+/// fails when Claude is not installed.
+pub fn open_in_claude(file: &Path) -> Result<(), ErrorDto> {
+    let status = Command::new("/usr/bin/open")
+        .arg("-b")
+        .arg(CLAUDE_DESKTOP)
+        .arg(file)
+        .status()
+        .map_err(ErrorDto::system_refused)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(ErrorDto::system_refused(format!(
+            "open -b {CLAUDE_DESKTOP} ended with {status}"
+        )))
+    }
 }
 
 /// Shows a folder in the Finder, selected in its parent, as "Afficher dans le Finder" does
@@ -124,10 +166,29 @@ pub mod tauri_commands {
         super::put_on_the_pasteboard(&entry)
     }
 
-    /// Opens the window Réglages, or brings it to the front when it is open.
+    /// Opens the Desktop Extension of the Resources of the bundle in Claude, which shows its screen
+    /// to install the local MCP server.
     #[tauri::command]
     #[specta::specta]
-    pub async fn open_settings(app: AppHandle) -> Result<(), ErrorDto> {
-        crate::desktop::open_settings_window(&app).map_err(ErrorDto::system_refused)
+    pub async fn install_in_claude(app: AppHandle) -> Result<(), ErrorDto> {
+        let extension = app
+            .path()
+            .resolve(
+                super::CLAUDE_EXTENSION,
+                tauri::path::BaseDirectory::Resource,
+            )
+            .map_err(ErrorDto::system_refused)?;
+        super::install_in_claude_inner(&extension, super::open_in_claude)
+    }
+
+    /// Opens the window Réglages, or brings it to the front when it is open; on `pane` when one is
+    /// given, else on Général or the pane it shows.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn open_settings(
+        app: AppHandle,
+        pane: Option<crate::contract::SettingsPane>,
+    ) -> Result<(), ErrorDto> {
+        crate::desktop::open_settings_window(&app, pane).map_err(ErrorDto::system_refused)
     }
 }
