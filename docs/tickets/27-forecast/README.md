@@ -8,52 +8,37 @@ Milestone: M4, forecast.
 
 The mockups were redrawn from a forecast made in a spreadsheet and validated by Bram on 2026-12-04: the page "Jalons suivants" of the Prune A canvas, milestone M4, built from [`../../design/prune-a/build/screens-m4.mjs`](../../design/prune-a/build/screens-m4.mjs). The example is fictional, in a venue without VAT. The forecast is a fifth area of the sidebar, "Prévisionnel", with Synthèse, Ventes, L'année, Charges, Investissements, Financement, Trésorerie, Sur 3 ans and Scénarios.
 
-The tickets are only titled until M4 approaches (Q-603). Then they are written in full, one file each:
+The tickets are written in full, one file each, on 2026-12-21 for the Rust core and the Prune A mockups, each mockup a capture of the reference taken with `docs/design/prune-a/build/shot.mjs` into `assets/27.N/`. Their criteria use the figures of the core's example data, a forecast of four sales on the products of the set, every figure redone by hand in the fourth part of `reference-cases.md` ([CPT-27.19](27.19-example-data-and-reference-cases-of-m4.md)); where a mockup draws others (six sales, 59 678 €, a pay of 1 500 € aimed for), the ticket says so and its evidence compares what both show. The example's figures are computed at the venue of the set made not subject to VAT, as the mockups are; the VAT of a venue subject to it has its own case ([CPT-27.7](27.7-the-cash-plan-and-the-financing-plan.md)).
 
-- **CPT-27.1 The forecast in the core.** A new context: the forecast of the venue over three years, holding its sales, its calendar, its charges and staff, its investments and financing, the contribution rate and the net pay aimed for. Every value carries its source (measured, contract, quote, survey, estimated, to estimate) and may carry a note. Stored, journaled, read and written through the commands.
-- **CPT-27.2 The sales, each the way it is sold.** Four ways, chosen per sale:
-  - visitors a day by season times an average basket made of products;
-  - pieces per product, at the prices of the channel; a market forecast product by product or as one amount per market, switched at any time;
-  - gatherings: dates, participants in winter and in summer, a price, a formula of recipes for the cost, a helper paid at each date;
-  - an amount over the year, spread by month or by last year's spread.
+Forecast is a bounded context of its own, `comptoir-forecast`, which reads the cost of a product on a channel and of a recipe from Profitability through a port the app crate fulfils. The workbook and the PDF engine are packages of their own, `comptoir-workbook` on `rust_xlsxwriter` and `comptoir-typeset` on Typst, which know nothing of the forecast.
 
-  The costs come from the recipes; an amount's cost follows the products of its channel. A sale may carry last year's figure. Depends on CPT-27.1 and epic 14.
-- **CPT-27.3 The calendar and the year month by month.** The days open each month, half days counted and a month closed, and the season that sets the visitors a day; each sale and what is left, month by month. Depends on CPT-27.2.
-- **CPT-27.4 The charges and the staff.** A charge has a low and a high estimate, the amount kept, its source and a note. A charge changes its amount from a date. Its kind decides when it is paid:
-  - those of the venue, each month;
-  - those of each year, in their month;
-  - those in a share of sales, a rate on some sales or on all;
-  - those of the start: deposit, starting stock, setting up.
+The order inside the epic:
 
-  Staff: a person paid by the hour (an hourly cost with its contributions, hours for each month) or a helper paid at each date of a gathering, a line of its own. Depends on CPT-27.1.
-- **CPT-27.5 The investments and their financing.** Investments by category, with a range, the amount kept, a status and a depreciation period; the depreciation of each year. The needs at the start, then what pays them: the person's own contribution, each loan with its rate, duration and deferral and its schedule computed, each aid in its month. Depends on CPT-27.1.
-- **CPT-27.6 The result over three years.** The income statement as an accountant reads it, the contributions at the given rate, what is left against the net pay aimed for and the target hourly rate, the break-even with and without pay, the self-financing capacity. Years 2 and 3 follow a growth on the year before and the dated charges. Depends on CPT-27.3 to CPT-27.5.
-- **CPT-27.7 The cash plan and the financing plan.** The three years month by month: the start in the first month, the aid in its month, the sales, the costs, the staff, the charges paid in their month, the contributions, the loan payments and the drawings. The lowest point, the highest and each year end. With VAT, the VAT paid each month or quarter. The financing plan, year by year. Depends on CPT-27.6.
-- **CPT-27.8 Scenarios and sensitivity.** A scenario is a copy of the base with what it changes. The person keeps as many as they want, each compared with the base line by line, each change removable. What the pay and the cash become if sales vary by 10 and 20 %. Depends on CPT-27.6.
-- **CPT-27.9 An incomplete cost in the forecast.** A sale whose cost lacks a price (an article with no offer in one of its recipes, or among the products of its channel) does not stop the forecast: it is computed without it and says so. The costs read "au moins", the margin, the result and what is left "au plus", in the warn tone, and the break-even can only be higher. The summary names what is missing with "Donner un prix", the sale reads "Coût incomplet" in Ventes, and the export stays possible, its sheet saying what is missing and the dossier and the workbook saying it in a note. Depends on CPT-27.6. Mockups `Previsionnel-incomplet`, `Previsionnel-ventes-incomplet`, `Previsionnel-export-incomplet`.
-- **CPT-27.10 The area Prévisionnel and its summary.** The fifth area of the sidebar, the first forecast with the status and the contributions, the summary of the first year. Mockups `Previsionnel-vide`, `Previsionnel-synthese`.
-- **CPT-27.11 The screens of the sales.** The list of the sales, a sale of each way, a new sale. Mockups `Previsionnel-ventes`, `Previsionnel-ventes-montant`, `Previsionnel-ventes-rdv`, `Previsionnel-ventes-volumes`, `Previsionnel-ventes-volumes-montant`, `Previsionnel-vente-nouvelle`.
-- **CPT-27.12 The screens of the year and the charges.** Mockups `Previsionnel-annee`, `Previsionnel-charges`, `Previsionnel-charges-personnel`.
-- **CPT-27.13 The screens of the investments, the financing, the cash plan and the three years.** Mockups `Previsionnel-investissements`, `Previsionnel-financement`, `Previsionnel-tresorerie`, `Previsionnel-trois-ans`.
-- **CPT-27.14 The screen of the scenarios.** The scenario picked in the toolbar of every screen, compared with the base. Mockup `Previsionnel-scenario`.
-- **CPT-27.15 The Excel workbook.** For the accountant, every figure of the dossier: a summary, the assumptions with their notes, the income statement, a cash sheet for each year, the financing plan, the break-even, the depreciation and the loans. It opens ready to read: no gridlines, a tinted head and tinted totals, the values the person typed in blue, red for trouble. Mockups `Previsionnel-export` and the `Previsionnel-xl-…`.
-- **CPT-27.16 The PDF dossier.** For the bank, in A4 landscape:
-  - thirteen pages before any page that goes on, written in the third person, the venue's logo and colour from Établissement;
-  - one sentence to retain on each page, computed by the core;
-  - nothing ever runs past a page, and red only for trouble, so it reads the same in black and white.
+1. The example data and the reference cases of M4: [CPT-27.19](27.19-example-data-and-reference-cases-of-m4.md).
+2. The core on in-memory adapters: the forecast, its settings, the sources and the notes, [CPT-27.1](27.1-the-forecast-in-the-core.md); the sales, each the way it is sold, [CPT-27.2](27.2-the-sales-each-the-way-it-is-sold.md); the calendar and the sales month by month, [CPT-27.3](27.3-the-calendar-and-the-sales-month-by-month.md); the charges and the staff, [CPT-27.4](27.4-the-charges-and-the-staff.md); the investments and their financing, [CPT-27.5](27.5-the-investments-and-their-financing.md); the result over three years, [CPT-27.6](27.6-the-result-over-three-years.md); the cash plan, the financing plan and the VAT, [CPT-27.7](27.7-the-cash-plan-and-the-financing-plan.md); the scenarios and the sensitivity, [CPT-27.8](27.8-scenarios-and-sensitivity.md); an incomplete cost, [CPT-27.9](27.9-an-incomplete-cost-in-the-forecast.md).
+3. SQLite, the ports fulfilled from Profitability and the forecast of the example data: [CPT-27.20](27.20-the-forecast-on-sqlite.md).
+4. The operations and the commands: the forecast, its sales and its calendar, [CPT-27.21](27.21-the-forecast-its-sales-and-its-calendar-on-the-commands.md); the charges, the investments and the financing, [CPT-27.22](27.22-the-charges-the-investments-and-the-financing-on-the-commands.md); the computed forecast, [CPT-27.23](27.23-the-computed-forecast-on-the-commands.md); the scenarios and the sensitivity, [CPT-27.24](27.24-scenarios-and-sensitivity-on-the-commands.md).
+5. Beside them, at any time: the logo and the colour of the venue, [CPT-27.25](27.25-the-logo-and-the-colour-of-the-venue.md), once its row on Établissement is drawn and validated; the PDF engine of the core, [CPT-27.26](27.26-the-pdf-engine-of-the-core.md).
+6. The screens: the area and its summary, [CPT-27.10](27.10-the-area-previsionnel-and-its-summary.md); the sales, [CPT-27.11](27.11-the-screens-of-the-sales.md); the market and the gatherings, [CPT-27.27](27.27-the-market-and-the-gatherings-on-ventes.md); the year, [CPT-27.12](27.12-the-year-month-by-month.md); the charges, [CPT-27.28](27.28-the-charges-and-the-staff-on-charges.md); the investments and the financing, [CPT-27.13](27.13-the-investments-and-the-financing-screens.md); the cash plan and the three years, [CPT-27.29](27.29-the-cash-plan-and-the-three-years.md); the scenarios, [CPT-27.14](27.14-the-screen-of-the-scenarios.md).
+7. The exports: the Excel workbook, [CPT-27.15](27.15-the-excel-workbook.md); the PDF dossier, [CPT-27.16](27.16-the-pdf-dossier.md); the dossier when a part does not fit, [CPT-27.30](27.30-the-dossier-when-a-part-does-not-fit.md).
+8. The tools of the assistant and the export of the data: [CPT-27.17](27.17-the-forecast-for-the-assistant-and-in-the-export-of-the-data.md).
+9. The journeys: [CPT-27.31](27.31-journeys-of-the-forecast.md).
+10. With milestone IA: CPT-27.18, the AI in the forecast, still titled below.
 
-  Mockups `Previsionnel-export-pdf` and the `Previsionnel-pdf-…`, `Previsionnel-pdf-debord` and `Previsionnel-pdf-debord-suite` for what goes on.
-- **CPT-27.17 The forecast for the assistant and in the export of the data.** The tools of the local MCP server read the forecast and write its sales, charges and scenarios; the export and the import of the data carry it.
+The titled list of 2026-12-04 was split by layer, as M2, M3 and M5 were: CPT-27.1 to CPT-27.9 kept the core on in-memory adapters, and gave SQLite to CPT-27.20 and the commands to CPT-27.21 to CPT-27.24; CPT-27.10 to CPT-27.14 kept their screens, the market and the gatherings going to CPT-27.27, the charges to CPT-27.28 and the cash plan and the three years to CPT-27.29, so that each screen ticket stays one or two screens; CPT-27.15 and CPT-27.16 kept the exports, a part that does not fit going to CPT-27.30; CPT-27.17 kept the tools and the export of the data. CPT-27.19 is new for the example data, as CPT-29.11 was in M5, CPT-27.25 for the logo and the colour the dossier needs and the venue does not hold, CPT-27.26 for the PDF engine no crate holds yet, and CPT-27.31 for the journeys. No ticket was canceled.
+
+The points that are a choice for Bram are said in each ticket as Claude's recommendation, until he decides; none is in [`../../decisions.md`](../../decisions.md) yet.
+
+CPT-27.18 stays titled until milestone IA approaches (Q-603):
+
 - **CPT-27.18 The AI in the forecast.** Milestone IA, on what epic 24 brings and the palette of CPT-28.5. Four uses:
   - a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged;
   - "Relire" gives remarks, not corrections;
   - the export proposes the presentation text of the dossier;
   - a sentence in the palette becomes a scenario, with what it gives computed before it is created.
 
-  Mockups `Previsionnel-ia-import`, `Previsionnel-ia-relire`, `Previsionnel-ia-texte`, `Previsionnel-ia-demander`.
+  Mockups `Previsionnel-ia-import`, `Previsionnel-ia-relire`, `Previsionnel-ia-texte`, `Previsionnel-ia-demander`. "Relire", "Depuis un classeur" and "Proposer un texte", which the mockups of M4 draw, are not shown before it.
 
-The order: the core (CPT-27.1 to CPT-27.8), the incomplete cost (CPT-27.9), the screens (CPT-27.10 to CPT-27.14), the two exports (CPT-27.15, CPT-27.16), the assistant (CPT-27.17), and the AI with milestone IA (CPT-27.18).
-
-Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"): the workbook is written by the core with `rust_xlsxwriter`; the dossier is a PDF made by the Typst engine of the core, the one the technical sheet brings in M1 (CPT-07.7).
+Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"): the workbook is written by the core with `rust_xlsxwriter`; the dossier is a PDF made by the Typst engine of the core. The technical sheet of M1 was printed by the webview (CPT-07.7), so the engine is built for the dossier, CPT-27.26, and the technical sheet takes it later.
 
 Left out of M4: real sales entered or imported and compared with the forecast, importing the till's sales history, the link with a till, and real cash tracking ([`../../product/catalog.md`](../../product/catalog.md), sorted later).
