@@ -201,6 +201,10 @@ fn optional_line_unless(
     Ok(Some(line).filter(|line| !line.is_empty()))
 }
 
+/// The most characters of a text of several lines a person types, the longest text the core keeps:
+/// the note of a supplier or of an assumption of the forecast, the text of a step.
+pub const MAXIMUM_TEXT_LENGTH: usize = 2000;
+
 /// The optional text of several lines a text holds, such as the note of a supplier or the text of
 /// a step: trimmed, composed (Unicode NFC), its line breaks kept and each written as one line
 /// feed, of the most characters given once trimmed; no text for no text and for one that is empty

@@ -1,0 +1,356 @@
+use comptoir_kernel::{Amount, Ratio, Refusal, Sign};
+
+use super::month::{MONTHS_IN_A_YEAR, Month};
+
+identifier!(
+    /// The identifier of the forecast, made by the core when it starts (UUID v7).
+    ForecastId
+);
+
+/// A whole, in percent.
+const WHOLE_PERCENT: i64 = 100;
+
+/// The message of a contribution rate below zero, or of 100 % or more.
+pub const RATE_MESSAGE: &str = "the contribution rate is 0 % or more and below 100 %, such as 13 %";
+
+/// The message of a net pay aimed for below zero.
+pub const PAY_MESSAGE: &str = "the net pay aimed for is 0 € or more, such as 1 800 €";
+
+/// The message of hours of a month below zero.
+pub const HOURS_MESSAGE: &str = "the hours of a month are 0 or more, such as 115";
+
+/// The message of a change of the sales of a year below -100 %.
+pub const CHANGE_MESSAGE: &str =
+    "the change of the sales of a year is -100 % or more, such as 8 % or -5 %";
+
+/// What the contributions are worked out on, as the person's status says (decisions.md, "The
+/// forecast, redrawn from a spreadsheet", choice 6): their base ("assiette").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ContributionBase {
+    /// `turnover`: the turnover of each month.
+    Turnover,
+    /// `result`: the result before contributions, worked out on the year.
+    Result,
+}
+
+impl ContributionBase {
+    /// The key of the base, as it travels and as the journal keeps it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Turnover => "turnover",
+            Self::Result => "result",
+        }
+    }
+
+    /// The base of a key, none for a text that is not one.
+    pub fn of_key(key: &str) -> Option<Self> {
+        [Self::Turnover, Self::Result]
+            .into_iter()
+            .find(|base| base.key() == key)
+    }
+}
+
+/// The settings of the forecast a person sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ForecastField {
+    FirstMonth,
+    ContributionRate,
+    ContributionBase,
+    NetPayAimedFor,
+    Hours,
+    ChangeOfTheSecondYear,
+    ChangeOfTheThirdYear,
+}
+
+impl ForecastField {
+    /// Every setting, in the order a change lists those that differ.
+    pub const ALL: [Self; 7] = [
+        Self::FirstMonth,
+        Self::ContributionRate,
+        Self::ContributionBase,
+        Self::NetPayAimedFor,
+        Self::Hours,
+        Self::ChangeOfTheSecondYear,
+        Self::ChangeOfTheThirdYear,
+    ];
+}
+
+/// Why a setting of the forecast is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ForecastOutcome {
+    /// `invalid_rate`: the contribution rate is below zero, or 100 % or more.
+    InvalidRate,
+    /// `invalid_amount`: the net pay aimed for, or the hours of a month, is below zero.
+    InvalidAmount(ForecastField),
+    /// `invalid_change`: the change of the sales of a year is below -100 %.
+    InvalidChange(ForecastField),
+}
+
+impl ForecastOutcome {
+    /// The setting the refusal is about.
+    pub fn field(self) -> ForecastField {
+        match self {
+            Self::InvalidRate => ForecastField::ContributionRate,
+            Self::InvalidAmount(field) | Self::InvalidChange(field) => field,
+        }
+    }
+}
+
+/// The hours of the person, one for each month of the first year from its first month.
+pub type HoursOfTheMonths = [Ratio; MONTHS_IN_A_YEAR];
+
+/// What the forecast is defined with, as it is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForecastDescription {
+    pub id: ForecastId,
+    pub first_month: Month,
+    /// In percent, 13 for 13 %; none until the person gives it.
+    pub contribution_rate: Option<Ratio>,
+    pub contribution_base: ContributionBase,
+    /// Each month; none until the person gives it.
+    pub net_pay_aimed_for: Option<Amount>,
+    /// None until the person types them.
+    pub hours: Option<HoursOfTheMonths>,
+    /// The change of the sales of year 2 on year 1, in percent, 8 for + 8 %.
+    pub change_of_the_second_year: Ratio,
+    /// The change of the sales of year 3 on year 2, in percent.
+    pub change_of_the_third_year: Ratio,
+}
+
+/// What a person changes of the forecast: only the settings given change. A rate, a pay or hours
+/// given as none are taken away, as the undo of their first value does.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ForecastChange {
+    pub first_month: Option<Month>,
+    pub contribution_rate: Option<Option<Ratio>>,
+    pub contribution_base: Option<ContributionBase>,
+    pub net_pay_aimed_for: Option<Option<Amount>>,
+    pub hours: Option<Option<HoursOfTheMonths>>,
+    pub change_of_the_second_year: Option<Ratio>,
+    pub change_of_the_third_year: Option<Ratio>,
+}
+
+/// The forecast once changed, with the settings whose value differs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForecastChanging {
+    pub forecast: Forecast,
+    pub changed_fields: Vec<ForecastField>,
+}
+
+/// The forecast of the venue over three years, one per station, its variants being scenarios
+/// (decisions.md, "The choices of the tickets of M4", 13): its first month, the contribution rate
+/// the person gives and its base, the net pay they aim for each month, their hours of each month
+/// of the first year, and the change of the sales of years 2 and 3, each on the year before. The
+/// tool decides no rate. Never changed: a change gives another forecast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Forecast {
+    id: ForecastId,
+    first_month: Month,
+    contribution_rate: Option<Ratio>,
+    contribution_base: ContributionBase,
+    net_pay_aimed_for: Option<Amount>,
+    hours: Option<HoursOfTheMonths>,
+    change_of_the_second_year: Ratio,
+    change_of_the_third_year: Ratio,
+}
+
+impl Forecast {
+    /// The forecast as it starts, from its first month: no contribution rate, on the turnover, no
+    /// pay aimed for, no hours, and the sales of years 2 and 3 as those of the year before.
+    pub fn started(id: ForecastId, first_month: Month) -> Self {
+        Self {
+            id,
+            first_month,
+            contribution_rate: None,
+            contribution_base: ContributionBase::Turnover,
+            net_pay_aimed_for: None,
+            hours: None,
+            change_of_the_second_year: Ratio::zero(),
+            change_of_the_third_year: Ratio::zero(),
+        }
+    }
+
+    /// The forecast a description defines, or the refusal of its first setting that is not one, in
+    /// the order of `ForecastField::ALL`.
+    pub fn define(description: ForecastDescription) -> Result<Self, Refusal<ForecastOutcome>> {
+        if let Some(rate) = &description.contribution_rate {
+            check(is_a_rate(rate), ForecastOutcome::InvalidRate, RATE_MESSAGE)?;
+        }
+        if let Some(pay) = &description.net_pay_aimed_for {
+            let field = ForecastField::NetPayAimedFor;
+            check(
+                pay.sign() != Sign::Negative,
+                ForecastOutcome::InvalidAmount(field),
+                PAY_MESSAGE,
+            )?;
+        }
+        if let Some(hours) = &description.hours {
+            let all_counted = hours.iter().all(|hours| hours.sign() != Sign::Negative);
+            let outcome = ForecastOutcome::InvalidAmount(ForecastField::Hours);
+            check(all_counted, outcome, HOURS_MESSAGE)?;
+        }
+        for (change, field) in [
+            (
+                &description.change_of_the_second_year,
+                ForecastField::ChangeOfTheSecondYear,
+            ),
+            (
+                &description.change_of_the_third_year,
+                ForecastField::ChangeOfTheThirdYear,
+            ),
+        ] {
+            check(
+                is_a_change(change),
+                ForecastOutcome::InvalidChange(field),
+                CHANGE_MESSAGE,
+            )?;
+        }
+        Ok(Self {
+            id: description.id,
+            first_month: description.first_month,
+            contribution_rate: description.contribution_rate,
+            contribution_base: description.contribution_base,
+            net_pay_aimed_for: description.net_pay_aimed_for,
+            hours: description.hours,
+            change_of_the_second_year: description.change_of_the_second_year,
+            change_of_the_third_year: description.change_of_the_third_year,
+        })
+    }
+
+    /// What the forecast is defined with.
+    pub fn description(&self) -> ForecastDescription {
+        ForecastDescription {
+            id: self.id,
+            first_month: self.first_month,
+            contribution_rate: self.contribution_rate.clone(),
+            contribution_base: self.contribution_base,
+            net_pay_aimed_for: self.net_pay_aimed_for.clone(),
+            hours: self.hours.clone(),
+            change_of_the_second_year: self.change_of_the_second_year.clone(),
+            change_of_the_third_year: self.change_of_the_third_year.clone(),
+        }
+    }
+
+    pub fn id(&self) -> ForecastId {
+        self.id
+    }
+
+    /// The first month of the first year.
+    pub fn first_month(&self) -> Month {
+        self.first_month
+    }
+
+    /// In percent, none until the person gives it.
+    pub fn contribution_rate(&self) -> Option<&Ratio> {
+        self.contribution_rate.as_ref()
+    }
+
+    pub fn contribution_base(&self) -> ContributionBase {
+        self.contribution_base
+    }
+
+    /// Each month, none until the person gives it.
+    pub fn net_pay_aimed_for(&self) -> Option<&Amount> {
+        self.net_pay_aimed_for.as_ref()
+    }
+
+    /// The person's hours of each month of the first year, none until typed.
+    pub fn hours(&self) -> Option<&HoursOfTheMonths> {
+        self.hours.as_ref()
+    }
+
+    /// In percent, on year 1.
+    pub fn change_of_the_second_year(&self) -> &Ratio {
+        &self.change_of_the_second_year
+    }
+
+    /// In percent, on year 2.
+    pub fn change_of_the_third_year(&self) -> &Ratio {
+        &self.change_of_the_third_year
+    }
+
+    /// The settings the person has not given yet that the forecast needs to say what is left to
+    /// pay them: the contribution rate and the net pay aimed for, in that order.
+    pub fn missing(&self) -> Vec<ForecastField> {
+        let mut missing = Vec::new();
+        if self.contribution_rate.is_none() {
+            missing.push(ForecastField::ContributionRate);
+        }
+        if self.net_pay_aimed_for.is_none() {
+            missing.push(ForecastField::NetPayAimedFor);
+        }
+        missing
+    }
+
+    /// This forecast with the settings a change gives, and which of them differ: none when every
+    /// setting given has the value it had, and the forecast is then this one. Refused as a
+    /// definition is.
+    pub fn changed_by(
+        &self,
+        change: ForecastChange,
+    ) -> Result<ForecastChanging, Refusal<ForecastOutcome>> {
+        let before = self.description();
+        let forecast = Self::define(ForecastDescription {
+            id: self.id,
+            first_month: change.first_month.unwrap_or(before.first_month),
+            contribution_rate: change.contribution_rate.unwrap_or(before.contribution_rate),
+            contribution_base: change.contribution_base.unwrap_or(before.contribution_base),
+            net_pay_aimed_for: change.net_pay_aimed_for.unwrap_or(before.net_pay_aimed_for),
+            hours: change.hours.unwrap_or(before.hours),
+            change_of_the_second_year: change
+                .change_of_the_second_year
+                .unwrap_or(before.change_of_the_second_year),
+            change_of_the_third_year: change
+                .change_of_the_third_year
+                .unwrap_or(before.change_of_the_third_year),
+        })?;
+        let changed_fields: Vec<ForecastField> = ForecastField::ALL
+            .into_iter()
+            .filter(|&field| !self.has_same(field, &forecast))
+            .collect();
+        Ok(ForecastChanging {
+            forecast,
+            changed_fields,
+        })
+    }
+
+    fn has_same(&self, field: ForecastField, other: &Self) -> bool {
+        match field {
+            ForecastField::FirstMonth => self.first_month == other.first_month,
+            ForecastField::ContributionRate => self.contribution_rate == other.contribution_rate,
+            ForecastField::ContributionBase => self.contribution_base == other.contribution_base,
+            ForecastField::NetPayAimedFor => self.net_pay_aimed_for == other.net_pay_aimed_for,
+            ForecastField::Hours => self.hours == other.hours,
+            ForecastField::ChangeOfTheSecondYear => {
+                self.change_of_the_second_year == other.change_of_the_second_year
+            }
+            ForecastField::ChangeOfTheThirdYear => {
+                self.change_of_the_third_year == other.change_of_the_third_year
+            }
+        }
+    }
+}
+
+fn check(
+    holds: bool,
+    outcome: ForecastOutcome,
+    message: &str,
+) -> Result<(), Refusal<ForecastOutcome>> {
+    if holds {
+        return Ok(());
+    }
+    Err(Refusal {
+        outcome,
+        message: message.to_string(),
+    })
+}
+
+/// A rate from 0 % to below 100 %.
+fn is_a_rate(rate: &Ratio) -> bool {
+    rate.sign() != Sign::Negative && rate.compare(&Ratio::from(WHOLE_PERCENT)) == Sign::Negative
+}
+
+/// A change of -100 % or more: the sales of a year may fall to nothing, not under it.
+fn is_a_change(change: &Ratio) -> bool {
+    change.compare(&Ratio::from(-WHOLE_PERCENT)) != Sign::Negative
+}

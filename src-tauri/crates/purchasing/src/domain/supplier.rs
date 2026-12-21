@@ -1,12 +1,12 @@
 use std::fmt;
 
-use comptoir_kernel::{Name, Refusal, optional_text_of};
+use comptoir_kernel::{MAXIMUM_TEXT_LENGTH, Name, Refusal, optional_text_of};
 use uuid::Uuid;
 
 use super::named;
 
-/// The most characters a note of a supplier has, counted once trimmed.
-pub const MAXIMUM_NOTE_LENGTH: usize = 2000;
+/// The most characters a note of a supplier has, counted once trimmed: the kernel's longest text.
+pub const MAXIMUM_NOTE_LENGTH: usize = MAXIMUM_TEXT_LENGTH;
 
 /// The identifier of a supplier, made by the core (UUID v7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -1434,6 +1434,33 @@ fn the_requests_are_a_context_held_to_its_rule() {
     );
 }
 
+/// CPT-27.1: the forecast is a context, so its crate lists no other context and no store: what it
+/// reads of Profitability comes through ports the app crate composes.
+#[test]
+fn the_forecast_is_a_context_held_to_its_rule() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/forecast/Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
+    let root = "[workspace.dependencies]\nstore = { path = \"crates/sqlite\", package = \"comptoir-sqlite\" }\n";
+    // The real manifest, then the same listing a context and a store, written for the test.
+    let listing = format!(
+        "{manifest}\n[target.'cfg(unix)'.dependencies]\ncomptoir-profitability = {{ workspace = true }}\nstore.workspace = true\n"
+    );
+
+    assert!(!NOT_CONTEXTS.contains(&"forecast"));
+    assert_eq!(
+        breaches("forecast", "crates/forecast/Cargo.toml", &manifest, ""),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches("forecast", "crates/forecast/Cargo.toml", &listing, root),
+        [
+            "crates/forecast/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-profitability = { workspace = true }` lists `comptoir-profitability`, another context, which only the app crate composes",
+            "crates/forecast/Cargo.toml: `[target.'cfg(unix)'.dependencies] store.workspace = true` lists `comptoir-sqlite`, a store, which only the app crate composes"
+        ]
+    );
+}
+
 #[test]
 fn every_crate_the_rule_names_is_refused() {
     for krate in SHELL_CRATES

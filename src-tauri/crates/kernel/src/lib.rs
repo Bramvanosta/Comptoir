@@ -37,8 +37,8 @@ pub use name::{MAXIMUM_NAME_LENGTH, Name, NameOutcome};
 pub use names_in_french::{folded_for_a_search, holds_the_search, in_french_order};
 pub use num_bigint::BigInt;
 pub use one_line::{
-    SAID_OF_A_CONTROL_OR_FORMAT_CHARACTER, first_characters_of, fitted_line_of, length_of,
-    optional_line_of, optional_note_line_of, optional_text_of,
+    MAXIMUM_TEXT_LENGTH, SAID_OF_A_CONTROL_OR_FORMAT_CHARACTER, first_characters_of,
+    fitted_line_of, length_of, optional_line_of, optional_note_line_of, optional_text_of,
 };
 pub use quantity::{
     Conversion, ConversionDefinitionOutcome, Dimension, Quantity, QuantityOutcome, Unit,

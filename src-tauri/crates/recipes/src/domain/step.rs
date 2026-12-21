@@ -1,5 +1,6 @@
 use comptoir_kernel::{
-    Duration, MAXIMUM_NAME_LENGTH, Name, Refusal, optional_line_of, optional_text_of,
+    Duration, MAXIMUM_NAME_LENGTH, MAXIMUM_TEXT_LENGTH, Name, Refusal, optional_line_of,
+    optional_text_of,
 };
 
 use super::appliance::{Appliance, ApplianceId};
@@ -9,8 +10,8 @@ identifier!(
     StepId
 );
 
-/// The most characters the text of a step has.
-pub const MAXIMUM_STEP_TEXT_LENGTH: usize = 2000;
+/// The most characters the text of a step has: the kernel's longest text.
+pub const MAXIMUM_STEP_TEXT_LENGTH: usize = MAXIMUM_TEXT_LENGTH;
 
 /// The fields of a step a person sets: those a change judges, in that order, then its position
 /// among the steps of its recipe, which a move sets.

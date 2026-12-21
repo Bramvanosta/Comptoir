@@ -1,0 +1,38 @@
+# Forecast: the forecast of a venue over three years, its settings (its first month, the
+# contribution rate and its base, the net pay aimed for, the person's hours of each month, the
+# change of the sales of years 2 and 3), the source and the note an assumption holds, and the use
+# cases that start, read, change and undo it through its ports. A context: pure, no shell, no wire
+# format, no I/O, no store and no other context (see tests/dependency_rules.rs); what it reads of
+# another context comes through ports the app crate composes.
+[package]
+name = "comptoir-forecast"
+description = "The forecast of Comptoir: a venue over three years, its settings and its assumptions"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+# The write unit through which the forecast is written, and the entries of the change journal it
+# records.
+comptoir-journal = { workspace = true }
+uuid = { workspace = true }
+# The values of the fields of an entry of the change journal.
+serde_json = { workspace = true }
+
+[features]
+# The builder of a forecast, its store in memory, written through the in-memory write unit of the
+# journal, and the contract suite every adapter of its ports passes, with the time at the venue it
+# fixes: for tests only.
+test-support = ["comptoir-journal/test-support", "comptoir-kernel/test-support"]
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-forecast = { path = ".", features = ["test-support"] }
+# The write unit in memory, the clock and the identifiers a test fixes.
+comptoir-journal = { workspace = true, features = ["test-support"] }
+# The time at the venue a test fixes, which tells the first month proposed.
+comptoir-kernel = { workspace = true, features = ["test-support"] }
+# The forecast of the example data, held by the store in memory (tests/forecast.rs).
+comptoir-example-data = { path = "../example-data" }
