@@ -1,3 +1,9 @@
+/* The window does not bounce at its ends, which would pull the sidebar away from its top and show
+   the page above it (acceptance of 0.3.0-rc.2, CPT-16). */
+html {
+  overscroll-behavior: none;
+}
+
 /* The page under every screen: the background, the text, the title and the links of the tokens. */
 body {
   margin: 0;

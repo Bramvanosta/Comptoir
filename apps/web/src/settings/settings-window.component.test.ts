@@ -72,6 +72,26 @@ test("CPT-25.28 AC1: the window shows its panes as the tabs of its toolbar, Gén
   await checkScreen(page);
 });
 
+test("CPT-15: the pane scrolls under the toolbar of its tabs, which stays at the top of the window", async ({
+  page,
+}) => {
+  await openOnGeneral(page, "pane-scrolled");
+  const top = async () => (await toolbar(page).boundingBox())?.y;
+  const before = await top();
+
+  await page.mouse.move(300, 400);
+  await page.mouse.wheel(0, 800);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.querySelector(".ui-tab-panel:not([hidden])")?.scrollTop ?? 0),
+    )
+    .toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await top()).toBe(before);
+  await expect(tab(page, "Général")).toBeInViewport();
+  await keepScreen(page);
+});
+
 test("CPT-25.28 AC2: Général matches its mockup, the appearance kept chosen, and a choice is applied at once", async ({
   page,
 }) => {

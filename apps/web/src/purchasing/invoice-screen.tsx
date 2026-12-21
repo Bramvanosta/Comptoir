@@ -27,6 +27,8 @@ import {
   SheetWidth,
   Split,
   Tag,
+  Text,
+  TextTone,
   Trash2Icon,
   TriggerLook,
 } from "@comptoir/ui";
@@ -121,9 +123,14 @@ function InvoiceLines({
   const { t } = useTranslation();
   const title = t("purchasing.invoice.lines");
   const { total } = invoice;
+  const isRead = invoice.state === "to_review" || invoice.state === "recorded";
   return (
     <Section>
       <SectionHeader title={title} meta={invoice.linesMeta} />
+      {invoice.lines.length === 0 && isRead ? (
+        // A reading that gave no line, once it is done (acceptance of 0.3.0-rc.2, CPT-29).
+        <Text tone={TextTone.Muted}>{t("purchasing.invoice.noLine")}</Text>
+      ) : null}
       {invoice.lines.length === 0 ? null : (
         <List label={title}>
           {invoice.lines.map((line) => (

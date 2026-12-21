@@ -246,3 +246,34 @@ test("CPT-15.3 AC5:a station without any price changed nor any cheaper offer sho
   await expect(mainOf(page).getByRole("list", { name: "Moins cher ailleurs" })).toHaveCount(0);
   await keepScreen(page);
 });
+
+test("CPT-29: a station without a supplier shows the empty state of Rapport in place of its sections, whose Voir les fournisseurs opens Fournisseurs", async ({
+  page,
+}) => {
+  // Example: what the core would answer of a station without a supplier.
+  const none = {
+    ...NOTHING_CHANGED,
+    subtitle: "Aucun fournisseur, aucun prix changé depuis le 1er déc.",
+    suppliersShown: "aucune offre retenue",
+    suppliers: [],
+  };
+  answerTheSupplierReport(page, [{ since: null, search: "", answer: none }]);
+  await openScreen(page, { screen: Screen.SupplierReport, state: "no-supplier" });
+
+  const empty = mainOf(page).locator(".ui-empty");
+  await expect(empty.getByRole("heading", { level: 2 })).toHaveText("Pas encore de fournisseur");
+  await expect(mainOf(page).getByRole("table")).toHaveCount(0);
+  await keepScreen(page);
+
+  answerCommand(page, {
+    command: "listSuppliers",
+    arguments: [],
+    answer: { suppliers: [], countShown: "Aucun fournisseur" },
+  });
+  answerCommand(page, { command: "readSpending", arguments: [null, "month"], answer: null });
+  await empty.getByRole("button", { name: "Voir les fournisseurs" }).click();
+  await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
+  await expect(mainOf(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Pas encore de fournisseur",
+  );
+});

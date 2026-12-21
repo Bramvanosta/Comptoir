@@ -14,7 +14,9 @@ import {
   RateTone,
   ReceiptIcon,
   Table,
+  Text,
   TextCell,
+  TextTone,
   TriggerLook,
 } from "@comptoir/ui";
 import {
@@ -36,6 +38,7 @@ import type {
 } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
+import { EmptyList } from "../listing/empty-list.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { base64Of, carriesAFile, filesIn, transferOf } from "../photo/photo-files.ts";
 import { Path } from "../routes/paths.ts";
@@ -112,6 +115,45 @@ function StateCell({
         </Button>
       ) : null}
     </span>
+  );
+}
+
+/** The badges of a station without an invoice: a PDF read, a photo not read yet. */
+const MARKS_OF_THE_INVOICES = [
+  { colour: BadgeColour.Slate, icon: ReceiptIcon },
+  { colour: BadgeColour.Grey, icon: CameraIcon },
+];
+
+/**
+ * What the list shows of the invoices the filter keeps: their table; none at all, the empty state
+ * whose "Lire une facture" opens the open panel as the toolbar's does; none kept by a supplier or a
+ * search, a sentence in place of the table (acceptance of 0.3.0-rc.2, CPT-29).
+ */
+function InvoicesShown({
+  invoices,
+  isFiltered,
+  onRead,
+  onRetry,
+}: {
+  readonly invoices: ShownInvoices;
+  readonly isFiltered: boolean;
+  readonly onRead: () => void;
+  readonly onRetry: (id: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (invoices.invoices.length > 0) {
+    return <InvoicesTable invoices={invoices} onRetry={onRetry} />;
+  }
+  if (isFiltered) {
+    return <Text tone={TextTone.Muted}>{t("purchasing.invoices.noMatch")}</Text>;
+  }
+  return (
+    <EmptyList
+      marks={MARKS_OF_THE_INVOICES}
+      title={t("purchasing.invoices.empty.title")}
+      text={t("purchasing.invoices.empty.text")}
+      action={{ label: t("purchasing.invoices.read"), icon: ReceiptIcon, onAct: onRead }}
+    />
   );
 }
 
@@ -453,8 +495,10 @@ export function InvoicesScreen(): ReactElement {
           </Callout>
         </div>
       )}
-      <InvoicesTable
+      <InvoicesShown
         invoices={invoices}
+        isFiltered={supplierId !== null || search.trim() !== ""}
+        onRead={() => void files.choose()}
         onRetry={(id) => {
           void desktopApi
             .retryInvoiceReading(id)

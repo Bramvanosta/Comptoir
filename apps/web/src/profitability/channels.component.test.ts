@@ -364,3 +364,26 @@ test("CPT-13.5 AC5: at a venue not subject to VAT, Canaux shows no VAT by defaul
   await expect(rows.first().locator(".ui-cell-figure")).toHaveCSS("color", BAD);
   await keepScreen(page);
 });
+
+test("CPT-14: a station without a channel shows the empty state of Canaux, whose Nouveau canal opens the sheet, its name focused", async ({
+  page,
+}) => {
+  answerTheChannelsScreen(page, {
+    channels: { channels: [], countShown: "Aucun canal de vente" },
+    preferences: { countedParts: COUNTING_EVERY_PART, channelId: null },
+  });
+  await openScreen(page, { screen: Screen.ProfitabilityChannels, state: "no-channel" });
+
+  const empty = mainOf(page).locator(".ui-empty");
+  await expect(empty.getByRole("heading", { level: 2 })).toHaveText("Pas encore de canal de vente");
+  await expect(empty.locator(".ui-empty-text")).toHaveText(
+    "Un canal est un endroit où tu vends, comme le salon de thé, la vente à emporter ou un marché : chaque recette y prend son prix et sa marge.",
+  );
+  await expect(empty.locator(".ui-badge")).toHaveCount(3);
+  await keepScreen(page);
+
+  await empty.getByRole("button", { name: "Nouveau canal" }).click();
+  const sheet = page.getByRole("dialog", { name: "Nouveau canal" });
+  await expect(sheet.getByRole("textbox", { name: "Nom" })).toBeFocused();
+  await checkScreen(page);
+});

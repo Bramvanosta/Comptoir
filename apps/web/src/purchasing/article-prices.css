@@ -271,12 +271,16 @@
   height: 14px;
 }
 
-/* Who recorded the price: its label on one line, a long actor and time wrapping at the end. */
+/* Who recorded the price: its label on one line, as wide as it is, a long actor and time wrapping
+   at the end in the width left (acceptance of 0.3.0-rc.2, CPT-13: the label shrank under them). */
 .price-source .ui-line-label {
+  flex: none;
   white-space: nowrap;
 }
 
 .price-source .ui-line-value {
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: normal;
   text-align: right;
 }

@@ -1,13 +1,26 @@
 /* The window Réglages as Prune A draws it (screens.mjs, `settings`): its toolbar of panes on the
    surface, then the pane on the ground of the page. The gaps are margins: Safari 13.1 has no gap
    in a flex container. */
+/* The window as high as it is, its toolbar fixed at its top and the pane alone scrolling under
+   it, without bouncing at its ends (acceptance of 0.3.0-rc.2, CPT-15). */
 #root > main.settings-window {
-  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   padding: 0;
+}
+
+.settings-window > .ui-tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
 }
 
 /* The toolbar: the title of the pane, then its tabs, under the lights of the window. */
 .settings-toolbar {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;

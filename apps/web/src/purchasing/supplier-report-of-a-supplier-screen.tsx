@@ -12,7 +12,9 @@ import {
   Section,
   SectionHeader,
   Table,
+  Text,
   TextCell,
+  TextTone,
 } from "@comptoir/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -54,41 +56,46 @@ function Bought({ purchases }: { readonly purchases: ShownPurchasesOfSupplier })
   return (
     <Section>
       <SectionHeader title={title} meta={purchases.offersShown} />
-      <Table
-        label={title}
-        columns={[
-          { label: t("purchasing.report.supplier.bought.article") },
-          { label: t("purchasing.report.supplier.bought.offer") },
-          { label: t("purchasing.report.supplier.bought.price"), align: end },
-          {
-            label: t("purchasing.report.supplier.bought.since", { day: purchases.sinceShown }),
-            align: end,
-          },
-          { label: t("purchasing.report.supplier.bought.recipes"), align: end },
-        ]}
-        rows={purchases.offers.map((offer) => ({
-          id: offer.offerId,
-          cells: [
-            <NameCell
-              key="name"
-              badge={badgeOf(offer.icon)}
-              title={offer.name}
-              subtitle={offer.subtitle}
-            />,
-            <OfferCell key="offer" offer={offer.pack} detail={offer.detail} />,
-            offer.price === null ? null : (
-              <PriceCell
-                key="price"
-                price={offer.price}
-                {...(offer.per === null ? {} : { per: offer.per })}
-                {...(offer.priceSince === null ? {} : { since: offer.priceSince })}
-              />
-            ),
-            changeOf(offer),
-            <TextCell key="recipes" text={offer.recipesShown} />,
-          ],
-        }))}
-      />
+      {purchases.offers.length === 0 ? (
+        // A supplier without an offer (acceptance of 0.3.0-rc.2, CPT-29).
+        <Text tone={TextTone.Muted}>{t("purchasing.report.supplier.bought.none")}</Text>
+      ) : (
+        <Table
+          label={title}
+          columns={[
+            { label: t("purchasing.report.supplier.bought.article") },
+            { label: t("purchasing.report.supplier.bought.offer") },
+            { label: t("purchasing.report.supplier.bought.price"), align: end },
+            {
+              label: t("purchasing.report.supplier.bought.since", { day: purchases.sinceShown }),
+              align: end,
+            },
+            { label: t("purchasing.report.supplier.bought.recipes"), align: end },
+          ]}
+          rows={purchases.offers.map((offer) => ({
+            id: offer.offerId,
+            cells: [
+              <NameCell
+                key="name"
+                badge={badgeOf(offer.icon)}
+                title={offer.name}
+                subtitle={offer.subtitle}
+              />,
+              <OfferCell key="offer" offer={offer.pack} detail={offer.detail} />,
+              offer.price === null ? null : (
+                <PriceCell
+                  key="price"
+                  price={offer.price}
+                  {...(offer.per === null ? {} : { per: offer.per })}
+                  {...(offer.priceSince === null ? {} : { since: offer.priceSince })}
+                />
+              ),
+              changeOf(offer),
+              <TextCell key="recipes" text={offer.recipesShown} />,
+            ],
+          }))}
+        />
+      )}
     </Section>
   );
 }

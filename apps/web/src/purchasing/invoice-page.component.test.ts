@@ -104,6 +104,9 @@ function withTheMascarpone(
   };
 }
 
+/** What Lignes says of a reading done that gave no line. */
+const NO_LINE = "Aucune ligne n'a été lue sur ce fichier.";
+
 /** The marks of the reading after the labels of "Ou le créer". */
 const marksOf = (page: Page) =>
   inspectorOf(page).locator(".invoice-marked-label .draft-interpreted");
@@ -391,6 +394,8 @@ test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under wa
   await expect(subtitle).toHaveText("Lecture en cours");
   await expect(subtitle.locator(".invoices-reading-spinner")).toBeVisible();
   await expect(toolbarOf(page).getByRole("button", { name: /^Enregistrer/u })).toBeDisabled();
+  // No line yet, and none said missing while the reading is under way (CPT-29).
+  await expect(mainOf(page).getByText(NO_LINE)).toHaveCount(0);
   await keepScreen(page);
 });
 
@@ -829,4 +834,11 @@ test("CPT-2: the article another line creates comes first, and Relier gives it a
   answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
   await proposed.getByRole("button", { name: "Relier à Mascarpone 40 %" }).click();
   await expect.poll(() => created.length).toBe(1);
+});
+
+test("CPT-29: an invoice whose reading gave no line says so under Lignes", async ({ page }) => {
+  // Example: EX-2041 read without a line.
+  await openTheInvoice(page, "no-line", { ...EX_2041_READ, linesMeta: "0", lines: [] });
+  await expect(mainOf(page).getByText(NO_LINE)).toBeVisible();
+  await keepScreen(page);
 });

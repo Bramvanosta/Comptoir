@@ -2467,3 +2467,25 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-31), shown t
 - **Claude Code.** The repository is a marketplace of plugins (`.claude-plugin/marketplace.json`) with one plugin, `comptoir` (`plugin/`), whose `.mcp.json` starts the same launcher; it has no skill, the server's instructions and its tool `guide` saying what a skill would.
 - **The zod and tmp of the command line.** `@anthropic-ai/mcpb` 2.1.2, its latest release, depends on zod 3 and, for its interactive `init`, on tmp 0.0.33, both with a known vulnerability of high severity that `pnpm check:audit` refuses. The overrides of `pnpm-workspace.yaml` give it zod 4.6.7 and tmp 0.2.7; its `validate`, `pack`, `unpack` and `info` run with them, and Comptoir runs nothing else of it.
 - **ChatGPT.** The ChatGPT app for Mac adds no local stdio server of a person's own: its developer mode connects remote servers over SSE or streaming HTTP ([Developer mode](https://developers.openai.com/api/docs/guides/developer-mode)), and a plugin with a local MCP server is desktop only and submitted by approved partners alone ([Desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only)); neither page names `.mcpb`. Nothing is built for it; "The assistant from ChatGPT on the web" stands.
+
+### A list that holds nothing says so
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-14 and CPT-29): Canaux without a channel showed an empty page, and Factures without an invoice in the month showed the head of its table alone.
+
+- **A screen that holds nothing** shows Prune A's `EmptyState`, as Recettes, Articles and Fournisseurs did: the badges of what it will hold, a title, one sentence on where to begin, and its main action centred under them (`EmptyList` of `apps/web/src/listing/`), the same action as the one of its toolbar. Canaux says "Pas encore de canal de vente", and its "Nouveau canal" opens the sheet of the toolbar.
+- **A section that holds nothing** says it in one muted sentence where its list would be, as "Aucune offre pour l'instant." does, its action kept where the list would put it. A list whose last row adds (the products of a channel, the fixed charges, the appliances) keeps that row alone, as `Rentabilite-canal-vide` draws it; a section the screen leaves out when it holds nothing (what a price change did, the names without an appliance, the channels of a recipe at a station without a channel) stays left out.
+- **Every list was looked at.** Factures and Rapport gained an empty state ("Pas encore de facture", "Pas encore de fournisseur"), Factures a sentence when a supplier or a search keeps no invoice; the lines of an invoice read without a line, the offers of a supplier in the report and those of a comparison gained a sentence. The gaps from the mockups, which do not draw them, are in `tickets/25-interface-on-prune-a/gaps.md` (G-rc3-14, G-rc3-29).
+
+### The window that does not bounce
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-16): scrolled past its top, the purple sidebar was pulled down and showed the white of the page above it. The window had stopped scrolling as a whole on 2026-12-05, but WebKit on the Mac still bounces a page that does not scroll.
+
+- **`overscroll-behavior: none`** on the document (`page.css`), on the sidebar, on the main column and on the inspector (`frame.css`): the WebKit of the recent Mac (Safari 16 and later) bounces none of them, so the purple never leaves the top of the window.
+- **The WebKit of High Sierra keeps the bounce.** Safari 13.1 lacks the property and ignores it, as it bounced before; the check of the stylesheets takes that lack with its reason (`LACKS_TAKEN` of `packages/tooling/src/browser-support/compat-data.ts`). This amends, for the window and its scrolling areas, the property dropped in "The interface on the WebKit of Safari 13.1"; the list of a proposal field still bounces at its ends.
+
+### The window of an update as an alert
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-18): the window that says "Comptoir est à jour" was 262 high whatever it said, a blank under its text and "OK" as wide as "Installer et redémarrer".
+
+- **Laid out as an alert of macOS**: the icon of the application on the left, the title and the text beside it, the buttons under the text at its right end; "OK" alone takes the width of "Plus tard".
+- **As high as what it says**: the page sets the height of its window to the foot of what it says, at once and each time it changes (an update found, with its notes, makes it grow), its width kept. The capability of the window grants it `core:window:allow-set-size` for that, and nothing more of the window's API; the size `tauri.conf.json` gives it is the one it opens at.

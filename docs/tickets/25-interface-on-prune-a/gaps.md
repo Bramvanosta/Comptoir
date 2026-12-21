@@ -1345,3 +1345,35 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: The arrow of the plan Bram accepted ("Dosage de X : grammes → pièces"), which reads as the other changes of a value in Activité.
 - Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
 - Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png
+
+## Acceptance of 0.3.0-rc.2
+
+Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry compares the screen with the mockup it was built from.
+
+### G-rc3-13
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-13, what a rise changed in the inspector of an article
+- Gap: Each line of "Ce que la hausse a changé" shows the name of the recipe on a line of its own, as wide as the inspector, and under it its detail at the start and its cost before, struck through, then its cost after at the end; `Article-hausse` draws the name and its detail at the start and the two costs beside them, on the same line. "Enregistré par", in "D'où vient ce prix", keeps its width, who recorded the price wrapping beside it.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2: in the inspector, beside the two costs, a name was cut to a word a line and ran over the cost before, as "Enregistré par" ran under who recorded the price.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-price-rise-names-on-their-line-light-1280.png
+
+### G-rc3-14
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-14, Canaux without a channel
+- Gap: Canaux without a channel shows, under its toolbar, three badges (a cup, a bag, a shop), "Pas encore de canal de vente", one sentence on what a channel is and "Nouveau canal", which opens the sheet of the toolbar; no mockup draws Canaux without a channel. `Rentabilite-canal-vide` draws a channel without a product.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"), built as the empty states of `Recettes-vide` and `Fournisseurs-vide`.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, profitability-channels-no-channel-light-1280.png
+
+### G-rc3-29
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-29, the lists that hold nothing
+- Gap: Factures without an invoice shows two badges (a receipt, a camera), "Pas encore de facture", one sentence on reading or dropping a file and "Lire une facture", which opens the open panel as the toolbar's does; a supplier or a search that keeps no invoice says "Aucune facture ne correspond." in place of the table. Rapport without a supplier shows the badge of a supplier, "Pas encore de fournisseur", one sentence and "Voir les fournisseurs" in place of its sections. "Lignes" of an invoice read without a line says "Aucune ligne n'a été lue sur ce fichier.", "Ce qui s'achète ici" of a supplier without an offer "Aucune offre chez ce fournisseur pour l'instant.", "Offres" of a comparison without an offer "Aucune offre pour l'instant.". `M5-factures`, `Rapport-fournisseur`, `Rapport-un-fournisseur` and `Article-comparer-offres` draw these screens full; no mockup draws them empty.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"): Factures showed the head of its table alone. The screens take the empty state of `Recettes-vide`, the sections the muted sentence of the inspector of an article.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, invoices-no-invoice-light-1280.png, supplier-report-no-supplier-light-1280.png, invoice-no-line-light-1280.png, supplier-report-supplier-without-offer-light-1280.png, article-no-offer-light-1280.png
+
+### G-rc3-18
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-18, the window that says Comptoir is up to date
+- Gap: The window of an update is as high as what it says, its width kept at 540: up to date, it is the icon, the title, the text and "OK" alone, 110 wide, under the text at its right end, as an alert of macOS lays them out, with no blank under them; it grows with the notes of an update found. `Mise-a-jour-proposee` draws the window 540 wide with its notes and its two buttons; no mockup draws it up to date, and the window was 262 high whatever it said, "OK" 180 wide as "Installer et redémarrer".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The window of an update as an alert"). The stage keeps the window at the size of `tauri.conf.json`: its screenshot shows the page above the size it asks, which the test reads.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: the CI artifact `component-screenshots`, update-notes-up-to-date-alert-light-540.png
