@@ -23,11 +23,16 @@
   pointer-events: none;
 }
 
+/* No higher than the window under the toolbar, its foot a margin from the edge: its head stays at
+   its top and what it holds scrolls under it (acceptance of 0.3.0-rc.2, CPT-26). */
 .ui-sheet {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: 480px;
   max-width: 100%;
-  padding: var(--space-24);
+  max-height: calc(100vh - var(--size-toolbar) - var(--space-16));
+  padding: var(--space-24) 0 0;
   border-radius: 0 0 var(--radius-12) var(--radius-12);
   background: var(--surface);
   box-shadow: var(--shadow-sheet);
@@ -60,17 +65,24 @@
   width: 660px;
 }
 
-/* What is read beside what it was read from: longer than the window under the toolbar, it scrolls
-   inside, its foot a margin from the edge. */
+/* What is read beside what it was read from. */
 .ui-sheet[data-width="980"] {
   width: 980px;
-  max-height: calc(100vh - var(--size-toolbar) - var(--space-16));
-  overflow-y: auto;
 }
 
 .ui-sheet-head {
   display: flex;
+  flex: none;
   align-items: flex-start;
+  padding: 0 var(--space-24);
+}
+
+.ui-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  padding: 0 var(--space-24) var(--space-24);
 }
 
 .ui-sheet-head > .ui-badge {

@@ -2517,3 +2517,10 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2: the preview of a
 Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-8 reopened): "Changer le prix" opened its form in the card of the offer while "Modifier l'offre" opened a popover.
 
 - **A popover beside the card.** "Changer le prix" of the menu "…" of an offer, and "Saisir un nouveau prix" (⌥⌘P) for the preferred offer, open the form of a new price in a popover on the left of the card of the offer, as "Modifier l'offre" does, named "Changer le prix de l'offre" and the offer for assistive technology; its amount takes the focus. Saved, the popover closes and the card takes the focus; "Annuler", Escape or a press outside close it, the focus back on the card. This replaces "in its card" and the focus going back to the button of the menu in "The price of an offer, changed from its card" of 2026-12-20; the rest of that section stays. The gap is G-rc3-8 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### A sheet no higher than the window
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-26): the sheet "Doser … en pièces" ran past the foot of the window, its action out of reach.
+
+- **Every sheet stops a margin above the foot of the window** under the toolbar (`packages/ui`, `sheet.css`): its head, the badge, the title and the text, stays at its top, and what it holds scrolls under it, its actions with it, without bouncing at its ends. A sheet shorter than the window is drawn as before.
+- **The sheet of what is read beside its file** (980 wide), which scrolled as a whole, now keeps its head as the others do.

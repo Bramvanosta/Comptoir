@@ -164,7 +164,9 @@ export function Sheet({
                       )}
                     </div>
                   </div>
-                  <OverlayLayer>{children}</OverlayLayer>
+                  <OverlayLayer>
+                    <div className="ui-sheet-body">{children}</div>
+                  </OverlayLayer>
                 </div>
               </div>
             </>,
