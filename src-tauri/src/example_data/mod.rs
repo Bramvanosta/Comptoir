@@ -1009,6 +1009,7 @@ pub fn proposal_as_read(proposal: &ExampleProposal) -> InvoiceLineProposalAsRead
         pack_unit: given(proposal.pack_unit),
         pack_name: given(proposal.pack_name),
         reference: given(proposal.reference),
+        ..InvoiceLineProposalAsRead::default()
     }
 }
 

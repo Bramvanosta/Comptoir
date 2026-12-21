@@ -115,10 +115,11 @@ pub use invoices::{
     ArticleOfAnInvoiceLine, FirstOfferGiven, FirstOfferPriced, InvoiceChangeGiven,
     InvoiceFileGiven, InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven,
     InvoicePreview, InvoiceRecordedAlready, LinePricedByAnInvoice, LinesRefused,
-    ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind, RefusedFile,
-    ShownCheaperOffer, ShownInvoice, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine,
-    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineProposal, ShownInvoiceLineState,
-    ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
+    ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind, ProposedOfferShown,
+    ProposedVariantShown, RefusedFile, ShownCheaperOffer, ShownInvoice, ShownInvoiceFields,
+    ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLineChange, ShownInvoiceLinePrice,
+    ShownInvoiceLineProposal, ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording,
+    ShownInvoiceState, ShownInvoiceTotal, ShownInvoices, VariantChoice, VariantOfALinkGiven,
 };
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,

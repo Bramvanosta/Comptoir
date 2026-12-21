@@ -27,18 +27,19 @@ use comptoir_purchasing::{
     InvoiceField, InvoiceFileKind, InvoiceLine, InvoiceLineCorrection, InvoiceLineField,
     InvoiceLineId, InvoiceLineMatching, InvoiceListing, InvoiceReadingFailure, InvoiceRepository,
     InvoiceState, LeaveInvoiceLineRequest, LeftBy, LineLinkedTo, LineMatched, LineNotPriced,
-    LinePriceOutcome, LinePriced, LineProposed, LineRead, LineToLink, LinkInvoiceLineOutcome,
+    LinePriceOutcome, LinePriced, LineRead, LineToLink, LinkInvoiceLineOutcome,
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest, OfferReading,
     OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared,
     PriceOfAFirstOfferPorts, PriceOnTheDay, ReadInvoicePorts, SameDayPriceBy, SupplierReading,
-    SupplierRepository, UnlinkInvoiceLineRequest, VenueVat, change_invoice, correct_invoice_line,
-    discard_invoice, dosed_in_for, leave_invoice_line, link_invoice_line,
+    SupplierRepository, UnlinkInvoiceLineRequest, VariantGiven, VariantOfALine, VenueVat,
+    change_invoice, correct_invoice_line, discard_invoice, leave_invoice_line, link_invoice_line,
     mark_invoice_line_to_create, price_of_a_first_offer, read_invoice, read_invoice_file,
     unlink_invoice_line,
 };
 use uuid::Uuid;
 
 use super::input::{name_refused, typed_quantity};
+use super::invoice_proposal::{AroundTheLine, adds_a_variant, proposal_said, shown_proposal};
 use super::invoices::{READING_UNDER_WAY, failure_said};
 use super::moves::{conversion_lacking, dimension_key};
 use super::offers::shown_pack;
@@ -48,11 +49,10 @@ use crate::contract::{
     ArticleNameAlreadyUsed, ArticleOfAnInvoiceLine, ErrorDto, ExactInvoice, ExactInvoiceLine,
     ExactLinePrice, ExactPurchasePriceOfALine, FirstOfferGiven, FirstOfferPriced,
     InvoiceChangeGiven, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven, InvoicePreview,
-    PackNotConverting, ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind,
-    Ratio as ExactRatio, RefusedField, RefusedFile, ShownInvoiceFields, ShownInvoiceFile,
-    ShownInvoiceLine, ShownInvoiceLinePrice, ShownInvoiceLineProposal, ShownInvoiceLineState,
-    ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, Tone, Toned, TypedQuantity, WithExact,
-    sentence_of,
+    PackNotConverting, Ratio as ExactRatio, RefusedField, RefusedFile, ShownInvoiceFields,
+    ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLinePrice, ShownInvoiceLineState,
+    ShownInvoiceRead, ShownInvoiceState, ShownInvoiceTotal, Tone, Toned, TypedQuantity,
+    VariantOfALinkGiven, WithExact, sentence_of,
 };
 use crate::purchasing::PurchasingPorts;
 
@@ -123,7 +123,7 @@ fn amount_of(line: &InvoiceLine) -> Option<Amount> {
 
 /// The price a line gives first, a new offer or a new article: for the reference quantity of its
 /// unit (`6,80 € / kg`), else of its pack.
-fn first_price_shown(priced: &LinePriced) -> String {
+pub(super) fn first_price_shown(priced: &LinePriced) -> String {
     priced.unit_price.as_ref().map_or_else(
         || shown_amount(&priced.price),
         |unit_price| shown_amount_per_reference_unit(unit_price, priced.per.unit()),
@@ -226,7 +226,7 @@ fn same_day_said(priced: &LinePriced, day: Option<&CalendarDay>) -> Option<(Stri
 
 /// A quantity as a person types it in a field: its number without the spaces between its groups
 /// of digits, and its unit.
-fn typed_of(quantity: &comptoir_kernel::Quantity) -> TypedQuantity {
+pub(super) fn typed_of(quantity: &comptoir_kernel::Quantity) -> TypedQuantity {
     TypedQuantity {
         value: shown_quantity_value(quantity.value())
             .chars()
@@ -236,139 +236,12 @@ fn typed_of(quantity: &comptoir_kernel::Quantity) -> TypedQuantity {
     }
 }
 
-/// What the line gives in the pack of an offer, as said under it: `plaque de 1 kg, 9,20 € /
-/// kg`, the pack alone while it gives no price.
-fn offer_said(pack: &Pack, priced: Option<&Result<LinePriced, LineNotPriced>>) -> String {
-    match priced {
-        Some(Ok(priced)) => format!("{}, {}", shown_pack(pack), first_price_shown(priced)),
-        _ => shown_pack(pack),
-    }
-}
-
-/// What "Ou le créer" is seeded with for a line to link (`ShownInvoiceLineProposal`): what its
-/// reading proposed, else, for a line read before the proposals, a unit printed as its pack and its
-/// pack as printed when it is no unit; and on top of "Relier à un article", the article of its
-/// name or the one another line creates.
-fn shown_proposal(
-    line: &InvoiceLine,
-    read: &LineRead,
-    places: &HashMap<InvoiceLineId, usize>,
-) -> ShownInvoiceLineProposal {
-    let printed = line.pack_name();
-    let unit_printed = printed.and_then(purchasing::pack_of_a_unit);
-    let (existing_article, created_by_line) = match &read.proposed {
-        Some(LineProposed::Existing {
-            article,
-            pack,
-            priced,
-        }) => {
-            // Without a supplier, the offer is added once it is chosen (CPT-27 of the acceptance
-            // of 0.3.0-rc.2).
-            let supplier_to_choose = matches!(
-                read.matched,
-                LineMatched::ToLink(LineToLink::SupplierToChoose)
-            );
-            let said = match (pack, supplier_to_choose) {
-                (None, false) => "Une offre de plus chez ce fournisseur.".to_string(),
-                (None, true) => "Une offre de plus, une fois le fournisseur choisi.".to_string(),
-                (Some(pack), false) => format!(
-                    "Une offre de plus{BEFORE_A_COLON} {}.",
-                    offer_said(pack, priced.as_ref())
-                ),
-                (Some(pack), true) => format!(
-                    "Une offre de plus, une fois le fournisseur choisi{BEFORE_A_COLON} {}.",
-                    offer_said(pack, priced.as_ref())
-                ),
-            };
-            let found = ProposedArticle {
-                article_id: article.id().into(),
-                name: article.name().value().to_string(),
-                icon: article.icon().as_str().to_string(),
-                pack_size: pack.as_ref().map(|pack| typed_of(pack.size())),
-                said,
-            };
-            (Some(found), None)
-        }
-        Some(LineProposed::CreatedBy {
-            line_id,
-            article,
-            pack: Some(pack),
-            priced,
-        }) => {
-            let creation = ProposedCreation {
-                line_number: places.get(line_id).map_or(0, |place| *place as u32),
-                name: article.name.value().to_string(),
-                article_type: article.article_type.into(),
-                unit: article.unit.into(),
-                pack_size: typed_of(pack.size()),
-                pack_name: pack.name().map(str::to_string),
-                note: line.proposal().and_then(|proposal| proposal.note()),
-                said: format!(
-                    "Sa deuxi\u{E8}me offre{BEFORE_A_COLON} {}.",
-                    offer_said(pack, priced.as_ref())
-                ),
-            };
-            (None, Some(creation))
-        }
-        _ => (None, None),
-    };
-    let Some(proposal) = line.proposal() else {
-        // A line read before the proposals: a unit printed is its pack, a pack printed its
-        // container, neither interpreted.
-        let pack_name = printed
-            .filter(|_| unit_printed.is_none())
-            .map(str::to_string);
-        return ShownInvoiceLineProposal {
-            kind: None,
-            name: None,
-            article_type: None,
-            unit: unit_printed.as_ref().map(|pack| dosed_in_for(pack).into()),
-            pack_size: unit_printed.as_ref().map(typed_of),
-            pack_name,
-            note: None,
-            interpreted: ProposalInterpreted {
-                name: false,
-                article_type: false,
-                unit: false,
-                pack_size: false,
-                pack_name: false,
-                note: false,
-            },
-            existing_article,
-            created_by_line,
-        };
-    };
-    let kind = match proposal.kind {
-        purchasing::ProposedKind::Article => ProposedKind::Article,
-        purchasing::ProposedKind::Charge => ProposedKind::Charge,
-        purchasing::ProposedKind::Discount => ProposedKind::Discount,
-    };
-    // The name of an article of the station, or of one another line creates, is not proposed
-    // again: the form would make a duplicate.
-    let name = proposal
-        .name
-        .as_ref()
-        .filter(|_| existing_article.is_none() && created_by_line.is_none())
-        .map(|name| name.value().to_string());
-    let note = proposal.note();
-    ShownInvoiceLineProposal {
-        kind: Some(kind),
-        interpreted: ProposalInterpreted {
-            name: name.is_some(),
-            article_type: proposal.article_type.is_some(),
-            unit: proposal.unit.is_some(),
-            pack_size: proposal.pack_size.is_some(),
-            pack_name: proposal.pack_name.is_some(),
-            note: note.is_some(),
-        },
-        name,
-        article_type: proposal.article_type.map(Into::into),
-        unit: proposal.unit.map(Into::into),
-        pack_size: proposal.pack_size.as_ref().map(typed_of),
-        pack_name: proposal.pack_name.clone(),
-        note,
-        existing_article,
-        created_by_line,
+/// The name of an article and the variant of the line's offer, as the title of its row says them:
+/// `Farine exemple, T55`, the article alone without a variant.
+fn with_its_variant(article: &str, variant: Option<&comptoir_kernel::Name>) -> String {
+    match variant {
+        Some(variant) => format!("{article}, {}", variant.value()),
+        None => article.to_string(),
     }
 }
 
@@ -376,9 +249,10 @@ fn shown_proposal(
 fn shown_line(
     line: &InvoiceLine,
     read: &LineRead,
-    places: &HashMap<InvoiceLineId, usize>,
+    around: &AroundTheLine<'_>,
     day: Option<&CalendarDay>,
 ) -> ShownInvoiceLine {
+    let places = around.places;
     let label = quoted(line.label());
     let mut said = Vec::new();
     let mut refused = false;
@@ -429,10 +303,19 @@ fn shown_line(
             refused = true;
             Some(not_priced_shown(not_priced))
         };
+    // What the reading proposes of a line to link, said in its subtitle once its supplier is
+    // chosen (CPT-20 of the acceptance of 0.3.0-rc.2).
+    let proposal_shown = match &read.matched {
+        LineMatched::ToLink(why) if *why != LineToLink::SupplierToChoose => {
+            proposal_said(line, read, places)
+        }
+        _ => None,
+    };
     let (state, article_id, icon, title, subtitle, quantity_shown, price) = match &read.matched {
         LineMatched::Offer {
             offer,
             article,
+            variant,
             priced,
             ..
         } => {
@@ -450,7 +333,10 @@ fn shown_line(
                 ShownInvoiceLineState::Linked,
                 Some(Uuid::from(article.id())),
                 Some(article.icon().as_str().to_string()),
-                article.name().value().to_string(),
+                with_its_variant(
+                    article.name().value(),
+                    variant.as_ref().map(|variant| variant.name()),
+                ),
                 format!("{label}, {}", shown_pack(offer.pack())),
                 priced_pack(priced, offer.pack()),
                 price,
@@ -459,11 +345,20 @@ fn shown_line(
         LineMatched::ArticleToGainAnOffer {
             article,
             pack,
+            variant,
+            variant_name,
             priced,
         } => {
+            // What linking does, said as the mockup of CPT-20 of the acceptance of 0.3.0-rc.2
+            // says it.
+            let tag = match variant {
+                Some(VariantOfALine::New(_)) => "variante cr\u{E9}\u{E9}e",
+                Some(VariantOfALine::FirstVariants { .. }) => "variantes cr\u{E9}\u{E9}es",
+                _ => "offre ajout\u{E9}e",
+            };
             let price = not_priced(priced).unwrap_or_else(|| match priced {
                 Ok(priced) => ShownInvoiceLinePrice::Tagged {
-                    tag: "nouvelle offre".to_string(),
+                    tag: tag.to_string(),
                     shown: first_price_shown(priced),
                 },
                 Err(_) => unreachable!("a line not priced is shown so above"),
@@ -472,7 +367,7 @@ fn shown_line(
                 ShownInvoiceLineState::ToGainAnOffer,
                 Some(Uuid::from(article.id())),
                 Some(article.icon().as_str().to_string()),
-                article.name().value().to_string(),
+                with_its_variant(article.name().value(), variant_name.as_ref()),
                 format!("{label}, {}", shown_pack(pack)),
                 priced_pack(priced, pack),
                 price,
@@ -480,11 +375,17 @@ fn shown_line(
         }
         LineMatched::ToCreate {
             article: to_create,
+            created_by,
             priced,
         } => {
+            let tag = match created_by {
+                None => "cr\u{E9}\u{E9}",
+                Some(by) if adds_a_variant(around.invoice, line, *by) => "variante cr\u{E9}\u{E9}e",
+                Some(_) => "offre ajout\u{E9}e",
+            };
             let price = not_priced(priced).unwrap_or_else(|| match priced {
                 Ok(priced) => ShownInvoiceLinePrice::Tagged {
-                    tag: "cr\u{E9}\u{E9}".to_string(),
+                    tag: tag.to_string(),
                     shown: first_price_shown(priced),
                 },
                 Err(_) => unreachable!("a line not priced is shown so above"),
@@ -493,7 +394,7 @@ fn shown_line(
                 ShownInvoiceLineState::ToCreate,
                 None,
                 None,
-                to_create.name.value().to_string(),
+                with_its_variant(to_create.name.value(), to_create.variant.as_ref()),
                 format!("{label}, {}", shown_pack(&to_create.pack)),
                 priced_pack(priced, &to_create.pack),
                 price,
@@ -512,6 +413,8 @@ fn shown_line(
                     .is_some_and(|proposal| proposal.kind == purchasing::ProposedKind::Charge)
             {
                 "Ressemble \u{E0} des frais".to_string()
+            } else if let Some((proposed, _)) = proposal_shown.as_ref() {
+                proposed.clone()
             } else {
                 to_link_said(why)
             },
@@ -539,7 +442,7 @@ fn shown_line(
     };
     let flagged = state == ShownInvoiceLineState::ToLink || refused;
     let proposal =
-        (state == ShownInvoiceLineState::ToLink).then(|| shown_proposal(line, read, places));
+        (state == ShownInvoiceLineState::ToLink).then(|| shown_proposal(line, read, around));
     ShownInvoiceLine {
         id: line.id().into(),
         state,
@@ -547,6 +450,8 @@ fn shown_line(
         icon,
         title,
         subtitle,
+        subtitle_warns: proposal_shown.as_ref().is_some_and(|(_, warns)| *warns),
+        proposed: proposal_shown.is_some(),
         flagged,
         quantity_shown,
         price,
@@ -848,7 +753,14 @@ where
         .lines()
         .iter()
         .zip(&read.lines)
-        .map(|(line, line_read)| shown_line(line, line_read, &places, invoice.date()))
+        .map(|(line, line_read)| {
+            let around = AroundTheLine {
+                invoice,
+                places: &places,
+                supplier: supplier.map(|found| found.name().value()),
+            };
+            shown_line(line, line_read, &around, invoice.date())
+        })
         .collect();
     let to_link = read
         .lines
@@ -1265,6 +1177,21 @@ fn link_refused(
         }
         LinkInvoiceLineOutcome::InvalidName => name_refused("name", typed_name, &refusal.message),
         LinkInvoiceLineOutcome::InvalidNote => ErrorDto::invalid_input("note", &refusal.message),
+        LinkInvoiceLineOutcome::InvalidDetail(detail) => {
+            let field = match detail {
+                purchasing::OfferDetail::Brand => "brand",
+                purchasing::OfferDetail::Range => "range",
+                _ => "label",
+            };
+            ErrorDto::invalid_input(field, &refusal.message)
+        }
+        LinkInvoiceLineOutcome::InvalidVariantName | LinkInvoiceLineOutcome::VariantRequired => {
+            ErrorDto::invalid_input("variant", &refusal.message)
+        }
+        LinkInvoiceLineOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
+        LinkInvoiceLineOutcome::VariantNameAlreadyUsed => {
+            ErrorDto::VariantNameAlreadyUsed { message }
+        }
         LinkInvoiceLineOutcome::NameAlreadyUsed => ErrorDto::ArticleNameAlreadyUsed {
             message,
             data: ArticleNameAlreadyUsed {
@@ -1316,15 +1243,30 @@ where
         InvoiceLineLinkGiven::Article {
             article_id,
             pack_size,
+            variant,
         } => {
             let pack_size = pack_size
                 .as_ref()
                 .map(|size| typed_quantity("packSize", size))
                 .transpose()?;
+            let variant = variant.map(|variant| match variant {
+                VariantOfALinkGiven::Existing { variant_id } => {
+                    VariantGiven::Existing(variant_id.into())
+                }
+                VariantOfALinkGiven::New { name } => VariantGiven::New(name),
+                VariantOfALinkGiven::FirstVariants {
+                    of_its_offers,
+                    of_the_line,
+                } => VariantGiven::FirstVariants {
+                    of_its_offers,
+                    of_the_line,
+                },
+            });
             (
                 LineLinkedTo::Article {
                     article_id: article_id.into(),
                     pack_size,
+                    variant,
                 },
                 LinkedTo::Article,
             )
@@ -1365,6 +1307,10 @@ where
         pack_size,
         pack_name: article.pack_name,
         note: article.note,
+        variant: article.variant,
+        brand: article.brand,
+        range: article.range,
+        label: article.label,
         actor: ports.actor.clone(),
     };
     let answer =

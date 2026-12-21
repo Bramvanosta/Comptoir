@@ -2580,3 +2580,15 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-34), shown "
 - **One row for a component added or removed.** What it is with its quantity ("bicarbonate alimentaire, 4 g", example), struck through when removed, "Retiré" or "Ajouté" under it. The core writes the row (`whole` of `ShownValueOfAWrite`), as it writes every row of the inspector.
 - **A title is never cut for its value.** Any other row keeps its title at the width it needs, its change beside it while both hold on one line, else under it at the end of the row (`isEndWrapping` of `ListRow`).
 - The gap from the mockups is G-rc3-34 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### The reading fills the article, its variant and the offer
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-20), shown lines read with the brand, the size or the type of the product in the name of the article to create. The mockups are `design/prune-a/build/proposals-cpt20.mjs`.
+
+- **The right box for every part of a line.** The name of the article is the generic product, an article of the station whenever it is the same product (`Farine exemple` for "FARINE T55 MARQUE EXEMPLE SAC 25KG", example). What changes its use is a variant (a type of flour, a percentage of chocolate, a size of box): one the article has, or a new one. The brand, the range and the label go into the details of the offer; the reference of the supplier into its note, after what else the line says (`Blanche, réf. BX-2008`, example). A colour or a material is a detail of the offer, in its note; a variant only by hand. The link of the product is never asked and stays empty.
+- **The card of the proposal.** On top of "Relier à un article", the article found, its variant in a menu of its variants and the new one ("existe" or "nouvelle"), the offer the line gives and its details as read; "Relier" adds the offer to the variant, creating it if it is new. "Ou le créer" stays folded behind "Créer un autre article" while an article is found.
+- **First variants of an article without variants.** When the line implies a variant of an article that has none, its offers go together into a first variant named from their details by the reading, prefilled and editable, and the line's offer into the variant it names ("Créer les variantes et relier"); "Garder sans variante" adds the offer, the variant read going into its range.
+- **One click per line.** Lines that create one article in several variants each add their own: the first creates the article and its variant, each next one adds its variant and its offer.
+- **The reading hesitates.** A line that only resembles an article of the station is said so in orange; the person chooses between that article and a new one before "Relier".
+- **The list says what Relier does.** Before linking, a line says what the reading proposes ("Farine exemple : nouvelle variante T65", example); once linked, its title names the article and its variant, and its tag what linking does: "offre ajoutée", "variante créée", "variantes créées", "créé".
+- The gaps from the mockups are G-rc3-20 (`tickets/29-invoice-reading/gaps.md`).

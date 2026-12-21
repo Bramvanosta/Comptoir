@@ -178,6 +178,11 @@ pub struct ShownInvoiceLine {
     pub icon: Option<String>,
     pub title: String,
     pub subtitle: String,
+    /// Whether its subtitle is a warning: a line the reading hesitates on (CPT-20 of the
+    /// acceptance of 0.3.0-rc.2).
+    pub subtitle_warns: bool,
+    /// Whether the reading proposes what the line is, which its badge marks with the sparkles.
+    pub proposed: bool,
     pub flagged: bool,
     pub quantity_shown: String,
     pub price: ShownInvoiceLinePrice,
@@ -212,6 +217,60 @@ pub struct ProposalInterpreted {
     pub pack_size: bool,
     pub pack_name: bool,
     pub note: bool,
+    pub variant: bool,
+    pub brand: bool,
+    pub range: bool,
+    pub label: bool,
+}
+
+/// A variant of an article as the menu of the proposal offers it: its identifier and its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VariantChoice {
+    pub variant_id: Uuid,
+    pub name: String,
+}
+
+/// The variant the offer of a line goes into, as the proposal shows it (CPT-20 of the acceptance
+/// of 0.3.0-rc.2): none; one the article has; a new one, `null` while it is to name; or the first
+/// variants of an article without variants, the line's and the one its offers go into, with what
+/// is said of them (`La ligne dit 70 %, qui change l'usage.`, `Cette offre va dans 70 %. Tes 2
+/// offres vont dans :`, `Lu dans leurs détails : Dessert 64 %. Les recettes gardent leur prix.`,
+/// and of keeping the article without variants, `Une offre de plus ; 70 % va dans sa gamme.`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum ProposedVariantShown {
+    None,
+    Existing {
+        variant_id: Uuid,
+        name: String,
+    },
+    New {
+        name: Option<String>,
+    },
+    FirstVariants {
+        of_the_line: String,
+        of_its_offers: String,
+        line_said: String,
+        offers_said: String,
+        read_said: String,
+        kept_said: String,
+    },
+}
+
+/// The offer a line gives an article, as the card of the proposal shows it: its supplier, `null`
+/// without one, its pack (`sac de 25 kg`) and the price the line gives it (`0,86 € / kg`), `null`
+/// without one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposedOfferShown {
+    pub supplier: Option<String>,
+    pub pack: Option<String>,
+    pub price: Option<String>,
 }
 
 /// The article of the station of the name a line proposes, without an offer of the invoice's
@@ -226,6 +285,25 @@ pub struct ProposedArticle {
     pub icon: String,
     pub pack_size: Option<TypedQuantity>,
     pub said: String,
+    /// Under its name (`Dans tes articles, 3 variantes`, `Dans tes articles, sans variante, 2
+    /// offres`), CPT-20 of the acceptance of 0.3.0-rc.2.
+    pub subtitle: String,
+    /// Whether the reading is sure it is the line's article; else it resembles it, and the person
+    /// chooses between it and a new article.
+    pub is_sure: bool,
+    /// Its variants, in the order shown, for the menu of the variant.
+    pub variants: Vec<VariantChoice>,
+    pub variant: ProposedVariantShown,
+    pub offer: ProposedOfferShown,
+    /// The details of the offer read from the line, each a tag (`Marque exemple`, `Note : blanche,
+    /// réf. BX-2008`).
+    pub details: Vec<String>,
+    /// Said in an option when the reading hesitates (`Dans tes articles, sans variante. Le même
+    /// produit : une offre de plus, sac de 1 kg, 21,00 € / kg.`).
+    pub option_said: String,
+    /// Said in the other option, a new article (`Cerneaux de pécan, prérempli ci-dessous depuis la
+    /// ligne, gamme « extra » dans les détails.`).
+    pub new_said: String,
 }
 
 /// The article another line of the invoice creates under the name a line proposes, on top of
@@ -244,6 +322,16 @@ pub struct ProposedCreation {
     pub pack_name: Option<String>,
     pub note: Option<String>,
     pub said: String,
+    /// The variant this line's offer goes into, the brand, the range and the label of that offer,
+    /// each `null` for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+    pub variant: Option<String>,
+    pub brand: Option<String>,
+    pub range: Option<String>,
+    pub label: Option<String>,
+    /// Under its name (`Créé par la ligne 6, avec 18 x 8 cm`).
+    pub subtitle: String,
+    pub offer: ProposedOfferShown,
+    pub details: Vec<String>,
 }
 
 /// What a line to link proposes to create (CPT-2 of the acceptance of 0.3.0-rc.1): its kind,
@@ -264,6 +352,20 @@ pub struct ShownInvoiceLineProposal {
     pub pack_size: Option<TypedQuantity>,
     pub pack_name: Option<String>,
     pub note: Option<String>,
+    /// The variant, the brand, the range and the label of the article and its first offer, each
+    /// `null` when none is proposed (CPT-20 of the acceptance of 0.3.0-rc.2).
+    pub variant: Option<String>,
+    pub brand: Option<String>,
+    pub range: Option<String>,
+    pub label: Option<String>,
+    /// What "Détails de l'offre" says closed, of what the reading read (`Gamme : kraft ; note : 12
+    /// x 25 cm, réf. SC-1225`), `null` for nothing.
+    pub details_shown: Option<String>,
+    /// What is said under the variant of the form of the other lines that give the article a
+    /// variant (`Les lignes 7 à 10 ajoutent les autres variantes.`), `null` for none.
+    pub variant_said: Option<String>,
+    /// The supplier of the first offer, as "Première offre, chez Grossiste exemple" names it.
+    pub supplier: Option<String>,
     pub interpreted: ProposalInterpreted,
     pub existing_article: Option<ProposedArticle>,
     pub created_by_line: Option<ProposedCreation>,
@@ -382,6 +484,32 @@ pub enum InvoiceLineLinkGiven {
     Article {
         article_id: Uuid,
         pack_size: Option<TypedQuantity>,
+        #[serde(default)]
+        #[specta(optional)]
+        variant: Option<VariantOfALinkGiven>,
+    },
+}
+
+/// The variant of an article a line is linked to (CPT-20 of the acceptance of 0.3.0-rc.2): one it
+/// has, a new one by its name as typed, or the first variants of an article without variants, the
+/// one its offers go into and the line's, as typed.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum VariantOfALinkGiven {
+    Existing {
+        variant_id: Uuid,
+    },
+    New {
+        name: String,
+    },
+    FirstVariants {
+        of_its_offers: String,
+        of_the_line: String,
     },
 }
 
@@ -404,6 +532,20 @@ pub struct ArticleOfAnInvoiceLine {
     #[serde(default)]
     #[specta(type = String, optional)]
     pub note: Option<String>,
+    /// The variant of its offer, its brand, its range and its label, each as typed, empty or left
+    /// out for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub variant: Option<String>,
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub brand: Option<String>,
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub range: Option<String>,
+    #[serde(default)]
+    #[specta(type = String, optional)]
+    pub label: Option<String>,
 }
 
 /// What the price a line gives changes, as the inspector of the line shows it (`M5-hausse`): the

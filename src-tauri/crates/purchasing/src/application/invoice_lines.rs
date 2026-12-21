@@ -21,17 +21,19 @@ use crate::domain::article::{Article, ArticleId, ArticleType};
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId};
 use crate::domain::invoice_line_link::{
     ArticleFound, ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink,
-    LeftBy, LinkedBy, line_converts_to, link_proposed, offer_converting, offers_of_the_supplier,
+    LeftBy, LinkedBy, VariantOfALine, line_converts_to, link_proposed, offer_converting,
+    offers_of_the_supplier, variant_named,
 };
 use crate::domain::invoice_line_price::{
     line_pack_for, line_pack_named, line_packs_in_one, line_packs_in_one_with, pack_of_a_unit,
 };
 use crate::domain::named;
-use crate::domain::offer::OfferId;
-use crate::domain::offer_details::OfferDetails;
+use crate::domain::offer::{Offer, OfferId};
+use crate::domain::offer_details::{OfferDetail, OfferDetails};
 use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use crate::domain::pack::{Pack, PackDefinitionOutcome, PackDescription};
 use crate::domain::supplier::{Supplier, SupplierId};
+use crate::domain::variant::{Variant, VariantId};
 
 /// What the matching of the lines of an invoice reads inside its unit, a port of the stores: the
 /// supplier and the article of a name, as names compare, whatever the case of their letters, and
@@ -144,7 +146,12 @@ where
             Some(name) => match stores.article_by_name(&name).await? {
                 Some(article) => {
                     let offers = stores.list_offers_of_article(article.id()).await?;
-                    Some(ArticleFound { article, offers })
+                    let variants = stores.list_variants_of_article(article.id()).await?;
+                    Some(ArticleFound {
+                        article,
+                        offers,
+                        variants,
+                    })
                 }
                 None => None,
             },
@@ -176,7 +183,11 @@ where
         return Ok(None);
     };
     let offers = stores.list_offers_of_article(article.id()).await?;
-    let found = ArticleFound { article, offers };
+    let found = ArticleFound {
+        article,
+        offers,
+        variants: Vec::new(),
+    };
     Ok(line_converts_to(line, &offer, &found).then_some(LabelLink::Offer(offer_id)))
 }
 
@@ -215,6 +226,20 @@ pub enum LinkInvoiceLineOutcome {
     NameAlreadyUsed,
     /// `invalid_note`: the note of the offer is not one line of 120 characters at most.
     InvalidNote,
+    /// `invalid_brand`, `invalid_range` or `invalid_label`: a detail of the offer is not one line
+    /// of 60 characters at most.
+    InvalidDetail(OfferDetail),
+    /// `invalid_variant_name`: the text is not the name of a variant.
+    InvalidVariantName,
+    /// `variant_required`: the article has variants, and the line names none of them; or it has
+    /// offers without variants, and the line names the variant of its own offer alone, not the
+    /// one its offers go into.
+    VariantRequired,
+    /// `unknown_variant`: the variant is not one of the variants of the article.
+    UnknownVariant,
+    /// `variant_name_already_used`: the first two variants of an article have one name, whatever
+    /// the case of its letters.
+    VariantNameAlreadyUsed,
 }
 
 impl LinkInvoiceLineOutcome {
@@ -235,6 +260,13 @@ impl LinkInvoiceLineOutcome {
             Self::InvalidName => "invalid_name",
             Self::NameAlreadyUsed => "name_already_used",
             Self::InvalidNote => "invalid_note",
+            Self::InvalidDetail(OfferDetail::Brand) => "invalid_brand",
+            Self::InvalidDetail(OfferDetail::Range) => "invalid_range",
+            Self::InvalidDetail(_) => "invalid_label",
+            Self::InvalidVariantName => "invalid_variant_name",
+            Self::VariantRequired => "variant_required",
+            Self::UnknownVariant => "unknown_variant",
+            Self::VariantNameAlreadyUsed => "variant_name_already_used",
         }
     }
 }
@@ -252,10 +284,27 @@ pub enum LineLinkedTo {
     /// An article of the station: its offer at the invoice's supplier whose pack the line's
     /// converts to, or, when it has none of that supplier, an offer to gain in the line's pack,
     /// of the size given, or else of the size the line's pack says (a unit, or the pack of an
-    /// offer of the article of that name).
+    /// offer of the article of that name); in the variant given, which an article with variants
+    /// asks (CPT-20 of the acceptance of 0.3.0-rc.2).
     Article {
         article_id: ArticleId,
         pack_size: Option<Quantity>,
+        variant: Option<VariantGiven>,
+    },
+}
+
+/// The variant of an article a person links a line to, each name as typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VariantGiven {
+    /// One the article has.
+    Existing(VariantId),
+    /// One to add at the recording, or the one of that name the article has.
+    New(String),
+    /// The first variants of an article without variants: the one its offers go into, and the
+    /// line's.
+    FirstVariants {
+        of_its_offers: String,
+        of_the_line: String,
     },
 }
 
@@ -287,6 +336,13 @@ pub struct MarkInvoiceLineToCreateRequest {
     pub pack_name: Option<String>,
     /// The note of its offer as typed (`Réf. 12345`), an empty text for none.
     pub note: Option<String>,
+    /// The variant its offer belongs to, as typed, an empty text for none (CPT-20 of the
+    /// acceptance of 0.3.0-rc.2).
+    pub variant: Option<String>,
+    /// The brand, the range and the label of its offer as typed, an empty text for none.
+    pub brand: Option<String>,
+    pub range: Option<String>,
+    pub label: Option<String>,
     pub actor: Actor,
 }
 
@@ -456,6 +512,7 @@ async fn link_to_article<S, E>(
     line: &InvoiceLine,
     article_id: ArticleId,
     pack_size: Option<Quantity>,
+    variant: Option<&VariantGiven>,
 ) -> Result<Result<InvoiceLineLink, Refusal<LinkInvoiceLineOutcome>>, E>
 where
     S: OfferRepository<Error = E> + ArticleRepository<Error = E>,
@@ -467,16 +524,31 @@ where
         )));
     };
     let offers = stores.list_offers_of_article(article_id).await?;
-    let of_the_supplier = offers_of_the_supplier(&offers, supplier_id);
+    let variants = stores.list_variants_of_article(article_id).await?;
+    let variant = match variant_of_the_link(variant, &variants, !offers.is_empty()) {
+        Ok(variant) => variant,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    // The offers the line may price: those of its variant, none of a variant to add.
+    let considered: Vec<Offer> = match &variant {
+        None => offers.clone(),
+        Some(VariantOfALine::Existing(id)) => offers
+            .iter()
+            .filter(|offer| offer.variant_id() == Some(*id))
+            .cloned()
+            .collect(),
+        Some(_) => Vec::new(),
+    };
+    let of_the_supplier = offers_of_the_supplier(&considered, supplier_id);
     if let Some(first) = of_the_supplier.first() {
         return Ok(
-            match offer_converting(line, supplier_id, &article, &offers) {
+            match offer_converting(line, supplier_id, &article, &considered) {
                 Some(offer) => Ok(InvoiceLineLink::Offer {
                     offer_id: offer.id(),
                     by: LinkedBy::Person,
                 }),
                 None => {
-                    let line_pack = line_pack_for(line.pack_name(), first, &offers);
+                    let line_pack = line_pack_for(line.pack_name(), first, &considered);
                     let missing =
                         line_packs_in_one(&article, first.pack().size(), line_pack.as_ref())
                             .err()
@@ -509,7 +581,88 @@ where
     if let Err(missing) = line_packs_in_one(&article, pack.size(), unit_printed.as_ref()) {
         return Ok(Err(pack_does_not_convert(missing, "the pack given")));
     }
-    Ok(Ok(InvoiceLineLink::Article { article_id, pack }))
+    Ok(Ok(InvoiceLineLink::Article {
+        article_id,
+        pack,
+        variant,
+    }))
+}
+
+/// The variant of the article a line is linked to, from the one given (CPT-20 of the acceptance
+/// of 0.3.0-rc.2): an article with variants asks one, of its own or a new name, one of a name it
+/// has being that one; an article without variants takes none, or the first variants: its offers
+/// into one, the line's into the other, a single one when it has no offer.
+fn variant_of_the_link(
+    given: Option<&VariantGiven>,
+    variants: &[Variant],
+    has_offers: bool,
+) -> Result<Option<VariantOfALine>, Refusal<LinkInvoiceLineOutcome>> {
+    let named = |text: &str| {
+        Name::parse(text, named::OF_A_VARIANT)
+            .map_err(|refused| refusal(LinkInvoiceLineOutcome::InvalidVariantName, refused.message))
+    };
+    let unknown = |id: VariantId| {
+        refusal(
+            LinkInvoiceLineOutcome::UnknownVariant,
+            format!("the article has no variant with the identifier {id}"),
+        )
+    };
+    if !variants.is_empty() {
+        let name = match given {
+            None => {
+                return Err(refusal(
+                    LinkInvoiceLineOutcome::VariantRequired,
+                    "the article has variants: the line names one of them, or a new one"
+                        .to_string(),
+                ));
+            }
+            Some(VariantGiven::Existing(id)) => {
+                return match variants.iter().find(|variant| variant.id() == *id) {
+                    Some(_) => Ok(Some(VariantOfALine::Existing(*id))),
+                    None => Err(unknown(*id)),
+                };
+            }
+            Some(
+                VariantGiven::New(name)
+                | VariantGiven::FirstVariants {
+                    of_the_line: name, ..
+                },
+            ) => named(name)?,
+        };
+        return Ok(Some(match variant_named(variants, &name) {
+            Some(variant) => VariantOfALine::Existing(variant.id()),
+            None => VariantOfALine::New(name),
+        }));
+    }
+    match given {
+        None => Ok(None),
+        Some(VariantGiven::Existing(id)) => Err(unknown(*id)),
+        Some(VariantGiven::New(_)) if has_offers => Err(refusal(
+            LinkInvoiceLineOutcome::VariantRequired,
+            "the article has offers without variants: name the variant they go into".to_string(),
+        )),
+        Some(VariantGiven::New(name)) => Ok(Some(VariantOfALine::New(named(name)?))),
+        Some(VariantGiven::FirstVariants {
+            of_its_offers,
+            of_the_line,
+        }) => {
+            let of_the_line = named(of_the_line)?;
+            if !has_offers {
+                return Ok(Some(VariantOfALine::New(of_the_line)));
+            }
+            let of_its_offers = named(of_its_offers)?;
+            if of_its_offers.is_same_as(&of_the_line) {
+                return Err(refusal(
+                    LinkInvoiceLineOutcome::VariantNameAlreadyUsed,
+                    "the two variants have one name".to_string(),
+                ));
+            }
+            Ok(Some(VariantOfALine::FirstVariants {
+                of_its_offers,
+                of_the_line,
+            }))
+        }
+    }
 }
 
 /// Links a line of an invoice not recorded to an offer of its supplier, or to an article of the
@@ -549,8 +702,17 @@ where
             LineLinkedTo::Article {
                 article_id,
                 pack_size,
+                variant,
             } => {
-                link_to_article(stores, supplier_id, &line, *article_id, pack_size.clone()).await?
+                link_to_article(
+                    stores,
+                    supplier_id,
+                    &line,
+                    *article_id,
+                    pack_size.clone(),
+                    variant.as_ref(),
+                )
+                .await?
             }
         };
         match link {
@@ -586,6 +748,10 @@ where
         pack_size,
         pack_name,
         note,
+        variant,
+        brand,
+        range,
+        label,
         actor,
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
@@ -619,15 +785,31 @@ where
             Ok(pack) => pack,
             Err(refused) => return Ok(Outcome::Undo(Err(refused))),
         };
-        let note = match OfferDetails::define(OfferDetails {
-            note,
-            ..OfferDetails::default()
+        let details = match OfferDetails::define(OfferDetails {
+            brand: brand.clone(),
+            range: range.clone(),
+            label: label.clone(),
+            link: None,
+            note: note.clone(),
         }) {
-            Ok(details) => details.note,
+            Ok(details) => details,
             Err(refused) => {
-                let outcome = LinkInvoiceLineOutcome::InvalidNote;
+                let outcome = match refused.outcome {
+                    OfferDetail::Note | OfferDetail::Link => LinkInvoiceLineOutcome::InvalidNote,
+                    detail => LinkInvoiceLineOutcome::InvalidDetail(detail),
+                };
                 return Ok(Outcome::Undo(Err(refusal(outcome, refused.message))));
             }
+        };
+        let variant = match variant.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(typed) => match Name::parse(typed, named::OF_A_VARIANT) {
+                Ok(name) => Some(name),
+                Err(refused) => {
+                    let outcome = LinkInvoiceLineOutcome::InvalidVariantName;
+                    return Ok(Outcome::Undo(Err(refusal(outcome, refused.message))));
+                }
+            },
         };
         let created_by_another = invoice.lines().iter().find_map(|other| match other.link() {
             InvoiceLineLink::ToCreate(to_create)
@@ -644,7 +826,23 @@ where
                      another type or unit",
                     other.label()
                 ))
-            } else if to_create.pack.has_same_size_as(&pack) {
+            } else if to_create.variant.is_some() != variant.is_some() {
+                // One article has variants or none: every line of its name gives one, or none.
+                Some(format!(
+                    "the line \"{}\" creates the article {} variant",
+                    other.label(),
+                    if variant.is_some() {
+                        "without a"
+                    } else {
+                        "with a"
+                    }
+                ))
+            } else if to_create.pack.has_same_size_as(&pack)
+                && match (&to_create.variant, &variant) {
+                    (Some(first), Some(second)) => first.is_same_as(second),
+                    _ => true,
+                }
+            {
                 Some(format!(
                     "the line \"{}\" already creates the article in this pack",
                     other.label()
@@ -673,8 +871,12 @@ where
             name,
             article_type,
             unit,
+            variant,
             pack,
-            note,
+            brand: details.brand,
+            range: details.range,
+            label: details.label,
+            note: details.note,
         });
         kept_linked(stores, entries, &invoice, line_id, link).await
     };

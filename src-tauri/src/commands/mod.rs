@@ -20,6 +20,7 @@ mod fixed_charges;
 mod full_costs;
 mod icons;
 mod input;
+mod invoice_proposal;
 mod invoice_recorded;
 mod invoice_reviewed;
 mod invoices;

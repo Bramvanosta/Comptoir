@@ -39,6 +39,7 @@ import type {
   Toned,
   TypedQuantity,
   Unit,
+  VariantOfALinkGiven,
 } from "./bindings.ts";
 
 // CPT-29.13 AC5: the reading of the invoices, generated from the core. The window opens the panel
@@ -212,7 +213,18 @@ describe("the commands of an invoice reviewed", () => {
     >().toEqualTypeOf<InvoiceLineLinkGiven>();
     expectTypeOf<InvoiceLineLinkGiven>().toEqualTypeOf<
       | { kind: "offer"; offerId: string }
-      | { kind: "article"; articleId: string; packSize: TypedQuantity | null }
+      | {
+          kind: "article";
+          articleId: string;
+          packSize: TypedQuantity | null;
+          variant?: VariantOfALinkGiven | null;
+        }
+    >();
+    // The variant of the line (Recette 0.3.0-rc.2 CPT-20).
+    expectTypeOf<VariantOfALinkGiven>().toEqualTypeOf<
+      | { kind: "existing"; variantId: string }
+      | { kind: "new"; name: string }
+      | { kind: "first_variants"; ofItsOffers: string; ofTheLine: string }
     >();
     expectTypeOf<
       Parameters<typeof commands.createArticleForInvoiceLine>[2]
@@ -224,6 +236,10 @@ describe("the commands of an invoice reviewed", () => {
       packSize: TypedQuantity;
       packName?: string;
       note?: string;
+      variant?: string;
+      brand?: string;
+      range?: string;
+      label?: string;
     }>();
     expectTypeOf<Parameters<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<
       [invoiceId: string, lineId: string, options?: Parameters<typeof commands.leaveInvoiceLine>[2]]
@@ -346,6 +362,10 @@ describe("the commands of an invoice reviewed", () => {
       packSize: boolean;
       packName: boolean;
       note: boolean;
+      variant: boolean;
+      brand: boolean;
+      range: boolean;
+      label: boolean;
     }>();
     expectTypeOf<
       Parameters<typeof commands.readInvoiceLineFirstOffer>[2]
