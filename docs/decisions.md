@@ -2524,3 +2524,44 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-26): the she
 
 - **Every sheet stops a margin above the foot of the window** under the toolbar (`packages/ui`, `sheet.css`): its head, the badge, the title and the text, stays at its top, and what it holds scrolls under it, its actions with it, without bouncing at its ends. A sheet shorter than the window is drawn as before.
 - **The sheet of what is read beside its file** (980 wide), which scrolled as a whole, now keeps its head as the others do.
+
+### One gap between a label and its field
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-19), shown "Ou le créer" whose "Nom" and "Note de l'offre" stood closer to their label than "Format", and "Contenant" lower than "Format" beside it.
+
+- **One field component, one gap.** Every field takes its label from `Field` of `@comptoir/ui`, at its one gap; a mark after the label, such as the mark of a value the reading by AI interpreted, is given to `Field` (`labelAfter`) and never makes a label of its own.
+- **Contenant on the line of Format.** The two fields of a pack stand on one line, their labels and their inputs at the same height.
+
+### The article of a line, matched without a supplier
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-27), shown a line "Noix de pécan" (example) proposed as a new article while the station has the article of that name, on an invoice whose supplier was still to choose.
+
+- **Matched whatever the supplier.** The article of the station whose name a line proposes, whatever the case of its letters, comes first in "Relier à un article" ("Déjà dans tes articles") also on an invoice without a supplier; the supplier decides only whether the line gains an offer or is matched to one it has. This supersedes "when an article of the station bears the name proposed and has no offer of the supplier" of "The article a line proposes", which read it only once the supplier was chosen.
+- **Its offer once the supplier is chosen.** Without a supplier, the offer it would gain is said "Une offre de plus, une fois le fournisseur choisi : poche de 1 kg, 21,90 € / kg." (example), and "Relier" asks for the supplier first, as every link of a line does (`supplier_missing`). Claude's call.
+- **No duplicate proposed.** The name of that article is not proposed again in "Ou le créer", as before with a supplier.
+- The gap from the mockups is G-rc3-27 (`tickets/29-invoice-reading/gaps.md`).
+
+### The supplier an invoice names
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-28), shown an invoice whose supplier the station did not have yet.
+
+- **The name read is kept.** An invoice whose supplier is not of the station keeps the name the reading wrote, said under "Fournisseur" as before.
+- **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it creates the supplier with that name and no note and sets it on the invoice. It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
+- The gap from the mockups is G-rc3-28 (`tickets/29-invoice-reading/gaps.md`).
+
+### The note of an offer on several lines
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a note of an offer cut at the width of its field.
+
+- **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
+- **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
+- The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).
+
+### Créer et relier, undone
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-22), shown ⌘↵ in "Ou le créer" creating the article with nothing to undo it.
+
+- **No shortcut.** Neither ⌘↵ nor Return in a field of "Ou le créer" creates the article: "Créer et relier" alone does. This supersedes the form submitted from the keyboard of "The article a line proposes".
+- **Annuler after Créer et relier.** "Créer et relier" shows the banner of the app's undo, "Mascarpone exemple sera créé à l'enregistrement, la ligne y est reliée." (example) with "Annuler" and ⌘Z, which puts the line back to link, its form as the reading proposed it.
+- **Outside the journal.** A line marked to create its article is not in the journal until the invoice is recorded, the article being created at the recording; "Annuler" undoes the mark through `unlink_invoice_line`, journaling nothing, as linking and leaving a line do. Claude's call.
+- The gap from the mockups is G-rc3-22 (`tickets/29-invoice-reading/gaps.md`).

@@ -990,6 +990,8 @@ export const catalog = {
       supplierNamed: "Fournisseur, {{supplier}}",
       // The pop-up of an invoice whose supplier is still to choose: the core's own words for it.
       chooseSupplier: "Fournisseur à choisir",
+      // The supplier the reading read, which the station does not have, created from the pop-up.
+      createSupplierRead: "Créer « {{supplier}} »",
       newSupplier: "Nouveau fournisseur",
       number: "Numéro",
       date: "Prix valables à partir du",
@@ -1019,6 +1021,7 @@ export const catalog = {
       orCreate: "Ou le créer",
       firstOffer: "Première offre",
       createAndLink: "Créer et relier",
+      createdAndLinked: "{{name}} sera créé à l'enregistrement, la ligne y est reliée.",
       leave: "Laisser la ligne",
       // CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" seeded from the reading of the line.
       interpretedFromTheLine: "Interprété par l'IA depuis la ligne, à relire",

@@ -371,22 +371,23 @@ where
         matched.push(line_matched);
     }
     let mut lines = lines_read(&invoice, matched);
-    if let Some(supplier_id) = the_day.supplier_id {
-        for (at, line) in invoice.lines().iter().enumerate() {
-            if !matches!(lines[at].matched, LineMatched::ToLink(_)) {
-                continue;
-            }
-            let price = prices_given[at].as_ref().map_err(|refused| refused.outcome);
-            lines[at].proposed = line_proposed(
-                ports.invoices,
-                &invoice,
-                line,
-                price,
-                supplier_id,
-                &the_day.day,
-            )
-            .await?;
+    // The article a line proposes is matched whether or not the invoice has a supplier: the
+    // supplier decides only whether it has an offer of it already (CPT-27 of the acceptance of
+    // 0.3.0-rc.2).
+    for (at, line) in invoice.lines().iter().enumerate() {
+        if !matches!(lines[at].matched, LineMatched::ToLink(_)) {
+            continue;
         }
+        let price = prices_given[at].as_ref().map_err(|refused| refused.outcome);
+        lines[at].proposed = line_proposed(
+            ports.invoices,
+            &invoice,
+            line,
+            price,
+            the_day.supplier_id,
+            &the_day.day,
+        )
+        .await?;
     }
     let totals = totals_checked(&invoice, subject_to_vat);
     Ok(Ok(InvoiceRead {
@@ -630,13 +631,15 @@ fn pack_proposed(line: &InvoiceLine) -> Option<Pack> {
 
 /// What links a line to link at once to the article its reading proposed (`LineProposed`): none
 /// for a charge or a discount, and none when no article of the station has its name, or one has
-/// it with an offer of the supplier, and no other line creates it.
+/// it with an offer of the supplier, and no other line creates it. An invoice without a supplier
+/// proposes the article of the station of that name all the same, its offer to add once the
+/// supplier is chosen.
 async fn line_proposed<L>(
     stored: &L,
     invoice: &Invoice,
     line: &InvoiceLine,
     price: Result<&Amount, LinePriceOutcome>,
-    supplier_id: SupplierId,
+    supplier_id: Option<SupplierId>,
     day: &CalendarDay,
 ) -> Result<Option<LineProposed>, <L as InvoiceListing>::Error>
 where
@@ -658,7 +661,9 @@ where
             continue;
         };
         let all = offers_in(&stored.offers_of_article(article.id(), day).await?);
-        if !offers_of_the_supplier(&all, supplier_id).is_empty() {
+        if supplier_id
+            .is_some_and(|supplier_id| !offers_of_the_supplier(&all, supplier_id).is_empty())
+        {
             return Ok(None);
         }
         let priced = pack.as_ref().map(|pack| {

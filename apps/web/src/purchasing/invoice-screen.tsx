@@ -68,6 +68,12 @@ const Action = { Open: "open", Discard: "discard" } as const;
 /** The entry of the pop-up of the supplier that creates one, last. */
 const NEW_SUPPLIER = "";
 
+/** The entry of the pop-up that creates the supplier the reading read, first. */
+const SUPPLIER_READ = "read";
+
+/** A name as the station compares the names of its suppliers: whatever the case of its letters. */
+const folded = (name: string) => name.trim().toLocaleLowerCase("fr");
+
 /** The tone of a change of price, from a tone of the core. */
 function changeToneOf(tone: Tone): ChangeTone {
   return tone === "bad" ? ChangeTone.Bad : tone === "good" ? ChangeTone.Good : ChangeTone.Plain;
@@ -203,7 +209,10 @@ function InvoiceLines({
  * The supplier of the invoice in a pop-up of macOS: every supplier of the station in the order the
  * core lists them, the invoice's checked, then "Nouveau fournisseur", which opens the sheet of a
  * new supplier the invoice then takes (decided by Bram on 2026-12-18, "The choices of the tickets of
- * M5", 10). Each choice is sent to the core, which matches the lines again.
+ * M5", 10). Each choice is sent to the core, which matches the lines again. An invoice without a
+ * supplier whose reading read one the station does not have proposes it first, "Créer « Crèmerie
+ * exemple »" (example), which creates it under that name and gives it to the invoice (decided by
+ * Bram on 2026-12-21, "The supplier an invoice names").
  */
 function SupplierPopUp({
   invoiceId,
@@ -236,6 +245,26 @@ function SupplierPopUp({
     onRefused(said(answer));
   }
 
+  // The supplier the reading read, created under its name as read and given to the invoice.
+  async function createRead(name: string): Promise<void> {
+    const created = await sending(() =>
+      sent(() => answerOrError(desktopApi.createSupplier({ name, note: "" }))),
+    );
+    if (!("data" in created)) {
+      onRefused(said(created));
+      return;
+    }
+    suppliers.readAgain();
+    await choose(created.data.id);
+  }
+
+  const listed = suppliers.listed?.suppliers;
+  const read = fields.supplierWritten?.trim() ?? "";
+  const canCreateRead =
+    fields.supplierId === null &&
+    read !== "" &&
+    listed !== undefined &&
+    !listed.some((supplier) => folded(supplier.name) === folded(read));
   return (
     <div className="ui-field">
       <span className="ui-label" aria-hidden="true">
@@ -249,15 +278,26 @@ function SupplierPopUp({
           name: t("purchasing.invoice.supplierNamed", { supplier: shown }),
         }}
         items={[
-          ...(suppliers.listed?.suppliers ?? []).map((supplier) => ({
+          ...(canCreateRead
+            ? [
+                {
+                  value: SUPPLIER_READ,
+                  label: t("purchasing.invoice.createSupplierRead", { supplier: read }),
+                },
+              ]
+            : []),
+          ...(listed ?? []).map((supplier, at) => ({
             value: supplier.id,
             label: supplier.name,
             isChecked: supplier.id === fields.supplierId,
+            ...(canCreateRead && at === 0 ? { isSeparated: true } : {}),
           })),
           { value: NEW_SUPPLIER, label: t("purchasing.invoice.newSupplier"), isSeparated: true },
         ]}
         onChoose={(value) => {
-          if (value === NEW_SUPPLIER) {
+          if (value === SUPPLIER_READ) {
+            void createRead(read);
+          } else if (value === NEW_SUPPLIER) {
             setIsCreating(true);
           } else if (value !== fields.supplierId) {
             void choose(value);

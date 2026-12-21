@@ -1711,6 +1711,40 @@ async fn cpt_2_a_line_the_reading_takes_for_a_charge_says_so_and_proposes_no_art
 }
 
 #[tokio::test]
+async fn recette_0_3_0_rc_2_cpt_27_without_a_supplier_the_article_of_the_name_proposed_comes_first_its_offer_added_once_the_supplier_is_chosen()
+ {
+    let loaded = Loaded::new().await;
+    let set = example_data();
+    let named = set.articles[0].name;
+    let mut answer = InvoiceAsRead {
+        supplier_written: Some("CREMERIE INCONNUE EXEMPLE".to_string()),
+        supplier_proposed: None,
+        ..the_invoice_to_read_as_read(&set)
+    };
+    let proposal = answer.lines[2].proposal.as_mut().expect("its proposal");
+    proposal.name = Some(named.to_lowercase());
+    let id = loaded.read_as(answer).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    assert_eq!(read.fields.supplier_id, None);
+    let proposal = line(&read, MASCARPONE)
+        .proposal
+        .clone()
+        .expect("the form of the line");
+    let existing = proposal.existing_article.expect("the article of its name");
+    assert_eq!(existing.name, named);
+    assert!(
+        existing
+            .said
+            .starts_with("Une offre de plus, une fois le fournisseur choisi"),
+        "{}",
+        existing.said
+    );
+    assert_eq!(proposal.name, None, "the form proposes no duplicate");
+}
+
+#[tokio::test]
 async fn cpt_2_a_line_read_before_proposes_nothing_interpreted() {
     let loaded = Loaded::new().await;
     let mut answer = the_invoice_to_read_as_read(&example_data());

@@ -120,6 +120,7 @@ pub use invoice_reviewed::{
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
     leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
     read_invoice_line_first_offer_inner, read_invoice_preview_inner, read_invoice_with_exact_inner,
+    unlink_invoice_line_inner,
 };
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
@@ -423,6 +424,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_reviewed::tauri_commands::create_article_for_invoice_line,
             invoice_reviewed::tauri_commands::read_invoice_line_first_offer,
             invoice_reviewed::tauri_commands::leave_invoice_line,
+            invoice_reviewed::tauri_commands::unlink_invoice_line,
             invoice_reviewed::tauri_commands::discard_invoice,
             invoice_recorded::tauri_commands::read_invoice_line_change,
             invoice_recorded::tauri_commands::record_invoice,

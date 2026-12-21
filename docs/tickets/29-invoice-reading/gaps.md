@@ -77,3 +77,33 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "The pages of the preview of an invoice"): the preview showed the first page alone.
 - Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-three-pages-light-1280.png
+
+## Acceptance of 0.3.0-rc.2
+
+### G-rc3-27
+- Ticket: Recette 0.3.0-rc.2 CPT-27, the article of a line on an invoice without a supplier
+- Gap: `Ligne-deja-dans-tes-articles` draws the article proposed on an invoice whose supplier is chosen, "Une offre de plus : plaque de 1 kg, 9,20 € / kg." under it; without a supplier the hint says "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg." and "Relier" says "Choisis d'abord le fournisseur de la facture." under the search.
+- Followed: Claude's call, 2026-12-21 (decisions.md, "The article of a line, matched without a supplier"): the offer cannot be added before its supplier is known.
+- Mockup: `Ligne-deja-dans-tes-articles` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-existing-without-supplier-light-1280.png
+
+### G-rc3-28
+- Ticket: Recette 0.3.0-rc.2 CPT-28, the supplier an invoice names and the station has not
+- Gap: No mockup draws the pop-up of "Fournisseur" of an invoice whose supplier is not of the station; it offers first "Créer « Fromagerie exemple »" (example), the name read, set apart from the suppliers of the station by a separator, as "Nouveau fournisseur" of the other pop-ups is.
+- Followed: Claude's call, 2026-12-21, on Bram's decision (decisions.md, "The supplier an invoice names").
+- Mockup: none (`M5-lecture` draws the pop-up of a supplier the station has)
+- Built: the CI artifact `component-screenshots`, invoice-supplier-read-light-1280.png
+
+### G-rc3-21
+- Ticket: Recette 0.3.0-rc.2 CPT-21, the note of an offer on several lines
+- Gap: The mockups draw "Note de l'offre" one line high; it grows with its text, a line at a time, and keeps its width.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "The note of an offer on several lines").
+- Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-note-wraps-light-1280.png; the gallery view field-wrapping
+
+### G-rc3-22
+- Ticket: Recette 0.3.0-rc.2 CPT-22, Créer et relier undone
+- Gap: No mockup draws the banner after "Créer et relier"; it is the banner of the app's undo, a check, "Mascarpone sera créé à l'enregistrement, la ligne y est reliée." (example) and "Annuler" with ⌘Z, as after a recording.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "Créer et relier, undone").
+- Mockup: none (`M5-prix-enregistres` draws the banner of a recording)
+- Built: the CI artifact `component-screenshots`, invoice-line-created-undo-light-1280.png

@@ -257,3 +257,15 @@ h1 {
   margin: 0;
   color: var(--muted);
 }
+
+/* The mark a screen puts after the label of a value a reading by AI proposed, as the screens draw
+   it: the sparkles at 14 points, in lavender. */
+.gallery-mark {
+  display: inline-flex;
+  color: var(--hue-lavender);
+}
+
+.gallery-mark > svg {
+  width: 14px;
+  height: 14px;
+}

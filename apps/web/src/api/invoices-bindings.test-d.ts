@@ -229,6 +229,15 @@ describe("the commands of an invoice reviewed", () => {
       [invoiceId: string, lineId: string, options?: Parameters<typeof commands.leaveInvoiceLine>[2]]
     >();
     expectTypeOf<Answer<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<null>();
+    // The mark to create put back, "Annuler" after "Créer et relier" (Recette 0.3.0-rc.2 CPT-22).
+    expectTypeOf<Parameters<typeof commands.unlinkInvoiceLine>>().toEqualTypeOf<
+      [
+        invoiceId: string,
+        lineId: string,
+        options?: Parameters<typeof commands.unlinkInvoiceLine>[2],
+      ]
+    >();
+    expectTypeOf<Answer<typeof commands.unlinkInvoiceLine>>().toEqualTypeOf<null>();
     expectTypeOf<Parameters<typeof commands.discardInvoice>[0]>().toEqualTypeOf<string>();
     expectTypeOf<Answer<typeof commands.discardInvoice>>().toEqualTypeOf<null>();
   });

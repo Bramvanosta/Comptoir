@@ -43,6 +43,41 @@ textarea.ui-input {
   resize: vertical;
 }
 
+/* A text of one line that wraps (CPT-21 of the acceptance of 0.3.0-rc.2): the text area and a copy
+   of what it holds in one cell, as `field-sizing: content` would size it, which no Safari of High
+   Sierra has; the copy wraps as the text area does and makes the row, and the text area, as high
+   as its lines, one line as high as every control. The copy draws its text from its attribute,
+   unseen. */
+.ui-input-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ui-input-lines > .ui-input {
+  grid-area: 1 / 1;
+  min-height: var(--size-control);
+  padding-top: calc((var(--size-control) - var(--body-leading) - 2px) / 2);
+  padding-bottom: calc((var(--size-control) - var(--body-leading) - 2px) / 2);
+  line-height: var(--body-leading);
+  overflow-wrap: break-word;
+}
+
+.ui-input-lines > textarea.ui-input {
+  height: auto;
+  overflow: hidden;
+  resize: none;
+}
+
+.ui-input-copy {
+  visibility: hidden;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.ui-input-copy::before {
+  content: attr(data-copy);
+}
+
 .ui-input::placeholder {
   color: var(--muted);
   opacity: 1;

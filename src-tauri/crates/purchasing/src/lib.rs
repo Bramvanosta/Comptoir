@@ -122,7 +122,8 @@ pub use application::delete_variant::{
 pub use application::invoice_lines::{
     InvoiceLineMatching, LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLineOutcome,
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest,
-    leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
+    UnlinkInvoiceLineRequest, leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
+    unlink_invoice_line,
 };
 pub use application::invoice_ports::{
     InvoiceListing, InvoiceRepository, ListedInvoice, VenueVat, in_the_order_listed,

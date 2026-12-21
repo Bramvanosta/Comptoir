@@ -681,6 +681,43 @@ where
     ports.writes.run(&actor, work).await
 }
 
+/// The line of an invoice whose link a person undoes, and who undoes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnlinkInvoiceLineRequest {
+    pub invoice_id: InvoiceId,
+    pub line_id: InvoiceLineId,
+    pub actor: Actor,
+}
+
+/// Puts a line of an invoice not recorded back to link, whatever it was linked to: the undo of
+/// "Créer et relier", which marked it to create its article (CPT-22 of the acceptance of
+/// 0.3.0-rc.2). Nothing was created, since the article is created at the recording; the matching
+/// does not link it again until the supplier is chosen again. Refused `unknown_invoice`,
+/// `unknown_invoice_line` and `invoice_recorded`. Nothing is journaled, as nothing of an invoice is
+/// before its recording.
+pub async fn unlink_invoice_line<U>(
+    ports: LinkInvoiceLinePorts<'_, U>,
+    request: UnlinkInvoiceLineRequest,
+) -> Result<Linking, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: InvoiceRepository<Error = U::Error>,
+{
+    let UnlinkInvoiceLineRequest {
+        invoice_id,
+        line_id,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let invoice = match invoice_and_line(stores, invoice_id, line_id).await? {
+            Ok((invoice, _)) => invoice,
+            Err(refused) => return Ok(Outcome::Undo(Err(refused))),
+        };
+        kept_linked(stores, entries, &invoice, line_id, InvoiceLineLink::ToLink).await
+    };
+    ports.writes.run(&actor, work).await
+}
+
 /// Leaves a line of an invoice not recorded: no article, counted in its totals alone, such as a
 /// delivery charge. Nothing is journaled.
 pub async fn leave_invoice_line<U>(

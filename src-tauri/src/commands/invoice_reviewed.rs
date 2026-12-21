@@ -31,9 +31,10 @@ use comptoir_purchasing::{
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest, OfferReading,
     OfferRepository, Pack, PackDefinitionOutcome, PackDoesNotConvert, PriceCompared,
     PriceOfAFirstOfferPorts, PriceOnTheDay, ReadInvoicePorts, SameDayPriceBy, SupplierReading,
-    SupplierRepository, VenueVat, change_invoice, correct_invoice_line, discard_invoice,
-    dosed_in_for, leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
-    price_of_a_first_offer, read_invoice, read_invoice_file,
+    SupplierRepository, UnlinkInvoiceLineRequest, VenueVat, change_invoice, correct_invoice_line,
+    discard_invoice, dosed_in_for, leave_invoice_line, link_invoice_line,
+    mark_invoice_line_to_create, price_of_a_first_offer, read_invoice, read_invoice_file,
+    unlink_invoice_line,
 };
 use uuid::Uuid;
 
@@ -261,15 +262,24 @@ fn shown_proposal(
             pack,
             priced,
         }) => {
-            let said = pack.as_ref().map_or_else(
-                || "Une offre de plus chez ce fournisseur.".to_string(),
-                |pack| {
-                    format!(
-                        "Une offre de plus{BEFORE_A_COLON} {}.",
-                        offer_said(pack, priced.as_ref())
-                    )
-                },
+            // Without a supplier, the offer is added once it is chosen (CPT-27 of the acceptance
+            // of 0.3.0-rc.2).
+            let supplier_to_choose = matches!(
+                read.matched,
+                LineMatched::ToLink(LineToLink::SupplierToChoose)
             );
+            let said = match (pack, supplier_to_choose) {
+                (None, false) => "Une offre de plus chez ce fournisseur.".to_string(),
+                (None, true) => "Une offre de plus, une fois le fournisseur choisi.".to_string(),
+                (Some(pack), false) => format!(
+                    "Une offre de plus{BEFORE_A_COLON} {}.",
+                    offer_said(pack, priced.as_ref())
+                ),
+                (Some(pack), true) => format!(
+                    "Une offre de plus, une fois le fournisseur choisi{BEFORE_A_COLON} {}.",
+                    offer_said(pack, priced.as_ref())
+                ),
+            };
             let found = ProposedArticle {
                 article_id: article.id().into(),
                 name: article.name().value().to_string(),
@@ -1430,6 +1440,28 @@ where
     linked(answer, LinkedTo::Article, "")
 }
 
+/// Puts a line marked to create its article back to link (CPT-22 of the acceptance of
+/// 0.3.0-rc.2): "Annuler" of the banner shown after "Créer et relier", the line being outside the
+/// journal until the recording. Refused `unknown_invoice`, `unknown_invoice_line` and
+/// `invoice_recorded`.
+pub async fn unlink_invoice_line_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
+    invoice_id: Uuid,
+    line_id: Uuid,
+) -> Result<(), ErrorDto>
+where
+    U: WriteUnit<Error = E, Stores: InvoiceStores<E>>,
+    E: Display,
+{
+    let request = UnlinkInvoiceLineRequest {
+        invoice_id: invoice_id.into(),
+        line_id: line_id.into(),
+        actor: ports.actor.clone(),
+    };
+    let answer = unlink_invoice_line(LinkInvoiceLinePorts { writes: ports.unit }, request).await;
+    linked(answer, LinkedTo::Article, "")
+}
+
 /// Discards an invoice not recorded with its file. Refused `unknown_invoice` and
 /// `invoice_recorded`, a recorded invoice being undone from the journal instead.
 pub async fn discard_invoice_inner<U, A, R, C, O, E>(
@@ -1590,6 +1622,18 @@ pub mod tauri_commands {
             offer,
         )
         .await
+    }
+
+    /// A line marked to create its article put back to link: `unlink_invoice_line_inner`.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn unlink_invoice_line(
+        purchasing: State<'_, Purchasing>,
+        invoice_id: Uuid,
+        line_id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        let ports = purchasing.ports().await;
+        super::unlink_invoice_line_inner(&ports, invoice_id, line_id).await
     }
 
     /// A line of an invoice left: `leave_invoice_line_inner`.

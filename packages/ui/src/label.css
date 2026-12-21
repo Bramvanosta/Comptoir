@@ -7,6 +7,18 @@
   color: var(--muted);
 }
 
+/* A label followed on its line by what is not part of its name, as the mark of a value a reading
+   by AI proposed: centred on its text, 6 after it, the label as high as any other (Safari 13.1 has
+   no gap in a flex container). */
+.ui-label-with-after {
+  display: flex;
+  align-items: center;
+}
+
+.ui-label-with-after > * + * {
+  margin-left: var(--space-6);
+}
+
 /* The word after the label of a field that may stay empty, "facultatif": in the colour of the
    label, lighter, and in the case it is written, never upper-cased with the label (Q-904). */
 .ui-label-optional {

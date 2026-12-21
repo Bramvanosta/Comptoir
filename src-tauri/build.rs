@@ -185,6 +185,7 @@ const COMMANDS: &[&str] = &[
     "create_article_for_invoice_line",
     "read_invoice_line_first_offer",
     "leave_invoice_line",
+    "unlink_invoice_line",
     "discard_invoice",
     "read_invoice_line_change",
     "record_invoice",
