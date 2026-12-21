@@ -4,7 +4,34 @@ Comptoir delivers a local MCP server, `comptoir-mcp`, beside the application in 
 (`Comptoir.app/Contents/MacOS/comptoir-mcp`). The assistant's client starts it on the station and
 speaks to it over its standard input and output: there is no port and no sign-in (options.md,
 "MCP connector", "Connector sign-in"). It is the model of Ranch's `ranch-mcp`, on rmcp 3.11.0.
-How Claude Desktop is configured to start it comes with CPT-20.2.
+
+## Installing it in an assistant
+
+Since CPT-31 (decisions.md, "The assistant installed from Settings") nobody edits a client's
+configuration by hand:
+
+- **Claude for Mac.** Réglages, Assistant, "Installer dans Claude" opens `comptoir.mcpb`, a
+  Desktop Extension in the Resources of the bundle, in Claude (`open -b
+  com.anthropic.claudefordesktop`), which shows its own screen to install it; the person clicks
+  Installer there. A double-click on the file, or a drag into Claude's window, does the same. It
+  is removed in Claude, Settings, Extensions. The extension carries no server: its manifest
+  (`src-tauri/mcpb/manifest.json`, a server of type `binary`) starts the launcher
+  `server/comptoir-mcp` with `/bin/sh`, and the launcher starts the server inside
+  `/Applications/Comptoir.app`, so that an update of the application updates the server Claude
+  speaks to. `scripts/pack-mcpb.mjs` packs it with the MCPB command line (`@anthropic-ai/mcpb`),
+  from Tauri's `beforeBuildCommand`; the bundle alone takes it into the Resources, through
+  `src-tauri/tauri.bundle.conf.json` given to `tauri bundle --config` (or to `tauri build
+  --config` for a local build), so that no build of the crate needs it. Claude keeps the standard error
+  of the server in its logs.
+- **Claude Code.** The plugin `comptoir` of the repository's marketplace (`plugin/README.md`):
+  `claude plugin marketplace add <the repository>`, then `claude plugin install
+  comptoir@comptoir`. Its `.mcp.json` starts the same launcher, `plugin/bin/comptoir-mcp`, which
+  starts the server `COMPTOIR_MCP` names (a development build) or else the installed one.
+- **Another client.** Réglages, Assistant, "Autre assistant" shows the entry to paste under its
+  `mcpServers`, the server `comptoir` and the path of the `comptoir-mcp` beside the application
+  that runs, with Copier (CPT-25.28).
+
+After an update of the application, the client is restarted, as "What it opens" says.
 
 ## What it opens
 
