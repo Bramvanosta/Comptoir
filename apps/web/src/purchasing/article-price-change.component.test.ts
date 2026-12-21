@@ -38,7 +38,7 @@ async function openTheArticle(page: Page, state: string, id: string): Promise<vo
 /** The label, the detail, the cost before and the cost after of a line, its spaces made plain. */
 async function partsOf(line: Locator): Promise<string[]> {
   return await line.evaluate((element) =>
-    [".ui-line-label", ".ui-line-label small", ".ui-line-before", ".ui-line-value"].map(
+    [".ui-line-label", ".article-price-change-detail", ".ui-line-before", ".ui-line-value"].map(
       (selector) =>
         (element.querySelector(selector)?.textContent ?? "").replaceAll(" ", " ").trim(),
     ),
@@ -63,13 +63,13 @@ test("CPT-15.2 AC1: the butter's inspector shows under Prix de l'offre retenue w
   );
   await expect(changeOf(page).locator(".ui-line-label").last()).toContainText("Crème citron");
   expect(await partsOf(lineOf(page, "Tartelette citron meringuée"))).toEqual([
-    "Tartelette citron meringuéepar pièce",
+    "Tartelette citron meringuée",
     "par pièce",
     "3,74 €",
     "3,74 €",
   ]);
   expect(await partsOf(lineOf(page, "Paris-brest individuel"))).toEqual([
-    "Paris-brest individuelpar pièce",
+    "Paris-brest individuel",
     "par pièce",
     "2,86 €",
     "2,88 €",
@@ -105,7 +105,7 @@ test("CPT-15.2 AC2: a price of 11,00 € added to the plaque on the set's today 
     "Tartelette citron meringuée passe de 40,3 % à 39,6 % sur Salon de thé, sous l'objectif de 40 %.",
   );
   expect(await partsOf(lineOf(page, "Tartelette citron meringuée"))).toEqual([
-    "Tartelette citron meringuéepar pièce",
+    "Tartelette citron meringuée",
     "par pièce",
     "3,74 €",
     "3,79 €",
@@ -132,7 +132,7 @@ test("CPT-15.2 AC4: the dark chocolate's last change counts two recipes, the ent
 
   await expect(changeOf(page)).toHaveAccessibleName("Ce que la hausse a changé 2 recettes");
   expect(await partsOf(lineOf(page, "Entremets framboise pistache"))).toEqual([
-    "Entremets framboise pistacheau moins, par pièce",
+    "Entremets framboise pistache",
     "au moins, par pièce",
     "au moins 16,21 €",
     "au moins 16,65 €",
@@ -233,4 +233,51 @@ test("CPT-15.2: another offer retained from the inspector reads the change again
   await expect(changeOf(page)).toHaveCount(0);
   await checkScreen(page);
   expect(await callsHandedBackTo(page, "read_last_price_change_of_article")).toBe(before + 1);
+});
+
+test("CPT-13: in the inspector, each recipe's name takes a line as wide as the section, its detail and its cost before and after under it, the costs at its end", async ({
+  page,
+}) => {
+  await openTheArticle(page, "price-rise-names-on-their-line", BUTTER);
+  await expect(changeOf(page).locator(".ui-line")).toHaveCount(6);
+
+  // Where the parts of each line sit, or what is out of place.
+  const placed = await changeOf(page)
+    .locator(".ui-line")
+    .evaluateAll((lines) =>
+      lines.map((line) => {
+        const whole = line.getBoundingClientRect();
+        const label = line.querySelector(".ui-line-label")?.getBoundingClientRect();
+        const before = line.querySelector(".ui-line-before")?.getBoundingClientRect();
+        const value = line.querySelector(".ui-line-value")?.getBoundingClientRect();
+        if (label === undefined || before === undefined || value === undefined) {
+          return "a part is missing";
+        }
+        if (label.width !== whole.width) {
+          return "the name is narrower than the line";
+        }
+        if (before.top < label.bottom) {
+          return "the cost before is beside the name";
+        }
+        return Math.abs(value.right - whole.right) < 1
+          ? "placed"
+          : "the cost after is not at the end";
+      }),
+    );
+  expect(placed).toEqual(Array.from({ length: 6 }, () => "placed"));
+  // Above it, in D'où vient ce prix, who recorded the price ends before its label's text begins.
+  const recorded = inspectorOf(page)
+    .locator(".price-source .ui-line")
+    .filter({ hasText: "Enregistré par" });
+  const overlap = await recorded.evaluate((line) => {
+    const label = line.querySelector(".ui-line-label");
+    const value = line.querySelector(".ui-line-value")?.getBoundingClientRect();
+    if (label === null || value === undefined) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return label.getBoundingClientRect().left + label.scrollWidth - value.left;
+  });
+  expect(overlap).toBeLessThanOrEqual(0);
+  await changeOf(page).scrollIntoViewIfNeeded();
+  await keepScreen(page);
 });

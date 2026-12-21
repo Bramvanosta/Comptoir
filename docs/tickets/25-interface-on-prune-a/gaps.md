@@ -1345,3 +1345,14 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: The arrow of the plan Bram accepted ("Dosage de X : grammes → pièces"), which reads as the other changes of a value in Activité.
 - Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
 - Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png
+
+## Acceptance of 0.3.0-rc.2
+
+Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry compares the screen with the mockup it was built from.
+
+### G-rc3-13
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-13, what a rise changed in the inspector of an article
+- Gap: Each line of "Ce que la hausse a changé" shows the name of the recipe on a line of its own, as wide as the inspector, and under it its detail at the start and its cost before, struck through, then its cost after at the end; `Article-hausse` draws the name and its detail at the start and the two costs beside them, on the same line. "Enregistré par", in "D'où vient ce prix", keeps its width, who recorded the price wrapping beside it.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2: in the inspector, beside the two costs, a name was cut to a word a line and ran over the cost before, as "Enregistré par" ran under who recorded the price.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-price-rise-names-on-their-line-light-1280.png
