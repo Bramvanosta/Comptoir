@@ -14,8 +14,9 @@ const DRAG_REGION = { "data-tauri-drag-region": "" } as const;
 
 /**
  * Keeps the window as high as what it says, as an alert of macOS is (acceptance of 0.3.0-rc.2,
- * CPT-18): its height is the foot of `said`, set at once and again each time it changes, its width
- * kept. A size the shell could not set leaves the window as it was.
+ * CPT-18): its height is the foot of `said`, set at once and again each time what it holds changes,
+ * its width kept. A size the shell could not set leaves the window as it was. What it holds is
+ * watched by a `MutationObserver`, not a `ResizeObserver`, which the Safari of High Sierra lacks.
  */
 function useWindowFitted(said: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -27,8 +28,14 @@ function useWindowFitted(said: RefObject<HTMLElement | null>): void {
       void sizeTheWindow(window.innerWidth, Math.ceil(shown.getBoundingClientRect().bottom)).catch(
         () => undefined,
       );
-    const observer = new ResizeObserver(fit);
-    observer.observe(shown);
+    fit();
+    const observer = new MutationObserver(fit);
+    observer.observe(shown, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
     return () => observer.disconnect();
   }, [said]);
 }

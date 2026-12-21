@@ -70,8 +70,8 @@ async function openTheNotes(
 }
 
 /**
- * The size the page last set the window to, in points, as `LogicalSize` of `@tauri-apps/api` holds
- * it before the IPC writes it.
+ * The size the page last set the window to, in points, as the IPC of Tauri's window plugin takes it:
+ * `{ Logical: { width, height } }`.
  */
 function lastSize(sized: readonly unknown[]): { width: number; height: number } | undefined {
   const last = sized.at(-1);
@@ -79,10 +79,10 @@ function lastSize(sized: readonly unknown[]): { width: number; height: number } 
     return undefined;
   }
   const { value } = last;
-  if (typeof value !== "object" || value === null || !("size" in value)) {
+  if (typeof value !== "object" || value === null || !("Logical" in value)) {
     return undefined;
   }
-  const { size } = value;
+  const size = value.Logical;
   if (typeof size !== "object" || size === null || !("width" in size) || !("height" in size)) {
     return undefined;
   }
