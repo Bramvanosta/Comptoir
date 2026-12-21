@@ -20,6 +20,7 @@ import {
   type RefusalOf,
 } from "../testing/command-answers.ts";
 import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
+import { scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
@@ -1539,4 +1540,18 @@ test("Recette rc.5, entry 5: with no recipe and the reading of a photo on, the N
   await expect(
     page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
   ).toBeVisible();
+});
+
+test("CPT-32: the recipes scroll in their column under the toolbar, and the window never scrolls", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "columns");
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
+  const column = page.locator(".ui-main");
+  await column.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => column.evaluate((main) => main.scrollTop)).toBeGreaterThan(0);
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
 });

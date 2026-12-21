@@ -2565,3 +2565,10 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-22), shown �
 - **Annuler after Créer et relier.** "Créer et relier" shows the banner of the app's undo, "Mascarpone exemple sera créé à l'enregistrement, la ligne y est reliée." (example) with "Annuler" and ⌘Z, which puts the line back to link, its form as the reading proposed it.
 - **Outside the journal.** A line marked to create its article is not in the journal until the invoice is recorded, the article being created at the recording; "Annuler" undoes the mark through `unlink_invoice_line`, journaling nothing, as linking and leaving a line do. Claude's call.
 - The gap from the mockups is G-rc3-22 (`tickets/29-invoice-reading/gaps.md`).
+
+### Each column scrolls on its own
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-32), shown two scroll bars at the right of Articles with an article selected: the inspector's, and one along the whole edge of the window.
+
+- **The window never scrolls, only the columns do, each with its own bar.** The second bar was the main column's, which held the list and the inspector side by side, the inspector kept in place over it (`sticky`): the list scrolled the column, and the column's bar ran along the edge of the window beside the inspector's.
+- **Beside an inspector, the content scrolls itself.** The content and the inspector are as high as the window under the toolbar and each scrolls on its own, as `.pa-content` and the inspector of Prune A do; the main column that holds them no longer scrolls. A screen without an inspector keeps its main column scrolling under the toolbar, as decided on 2026-12-05. A modal popup holds the scroll of the content as it held the main column's.

@@ -13,6 +13,7 @@ import {
   answerCommandOnceReleased,
   failCommand,
 } from "../testing/command-answers.ts";
+import { scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import {
   anAssistantActor,
   aPersonActor,
@@ -310,6 +311,30 @@ async function undoTheButter(page: Page, state: string): Promise<readonly unknow
   await expect(dayLines(page).first()).toContainText("Ce poste a annulé un changement de");
   return undone;
 }
+
+test("CPT-32: a change selected, the journal and the inspector each scroll on their own under the toolbar, and neither the window nor the column that holds both scrolls", async ({
+  page,
+}) => {
+  const financiers = Array.from({ length: 12 }, (_, at) =>
+    change(10 + at)
+      .by(ASSISTANT)
+      .at("14:10")
+      .saying("recipe", "created", { name: "Financier noisette" })
+      .withDetail(`Rendement${NARROW}: 24 financiers.`)
+      .build(),
+  );
+  await openWith(page, "columns", [BUTTER, ...financiers]);
+  answerTheWrite(page, BUTTER_READ);
+  await select(page, "Beurre doux 82 %");
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Beurre doux 82 %");
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
+  const content = page.locator(".ui-content");
+  await content.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => content.evaluate((column) => column.scrollTop)).toBeGreaterThan(0);
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toBeInViewport();
+});
 
 test("CPT-16.13 AC1: the assistant's price of the butter selected, the inspector shows Prix, Laiterie exemple, 9,40 € before and 9,70 € after, Ce que ça change with 6 recipes, and Annuler ce changement", async ({
   page,
@@ -695,3 +720,4 @@ test("CPT-16.13: a change and a request are never both selected: the request ope
   await expect(inspector(page)).toHaveCount(1);
   await expect(request).not.toHaveAttribute("aria-current", "true");
 });
+

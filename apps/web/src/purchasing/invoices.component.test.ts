@@ -20,6 +20,7 @@ import {
   TWO_READ,
   WAITING_AND_FAILED,
 } from "../testing/invoices-of-the-example.ts";
+import { scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data set: the invoices as the core lists them on the set's
@@ -486,4 +487,12 @@ test("CPT-29: a station without an invoice shows the empty state of Factures, wh
   await expect(empty).toHaveCount(0);
   await expect(tableOf(page)).toHaveCount(0);
   await checkScreen(page);
+});
+
+test("CPT-32: the invoices scroll in their column under the toolbar, and the window never scrolls", async ({
+  page,
+}) => {
+  await openTheInvoices(page, "columns");
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
 });
