@@ -153,14 +153,17 @@ fn by_text(first: Option<&str>, second: Option<&str>) -> Ordering {
 }
 
 /// The invoices in the order of the list: those to read and to review first, then by date, the
-/// latest first, an invoice without a date before one with, then by the name of the supplier, then
-/// by number, then by identifier as it is written, so that two invoices alike never swap; texts
-/// compared by UTF-16 code unit, the same on every machine and on every adapter.
+/// latest first, an invoice without a date before one with and two without by when they were
+/// added, the latest first, as the list shows that time in place of the date (CPT-17), then by
+/// the name of the supplier, then by number, then by identifier as it is written, so that two
+/// invoices alike never swap; texts compared by UTF-16 code unit, the same on every machine and
+/// on every adapter.
 pub fn in_the_order_listed(mut invoices: Vec<ListedInvoice>) -> Vec<ListedInvoice> {
     invoices.sort_by(|first, second| {
         let by_place = place_of(&first.state).cmp(&place_of(&second.state));
         let by_date = || match (&first.date, &second.date) {
             (Some(first), Some(second)) => Ordering::from(second.compare(first)),
+            (None, None) => second.added_at.cmp(&first.added_at),
             (first, second) => first.is_some().cmp(&second.is_some()),
         };
         let by_supplier = || by_text(first.supplier_name(), second.supplier_name());
@@ -173,4 +176,51 @@ pub fn in_the_order_listed(mut invoices: Vec<ListedInvoice>) -> Vec<ListedInvoic
             .then_with(by_id)
     });
     invoices
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeZone;
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn invoice_to_read(id: u128, added_at_minute: u32) -> ListedInvoice {
+        ListedInvoice {
+            id: InvoiceId::from(Uuid::from_u128(id)),
+            file_name: format!("exemple-{id}.pdf"),
+            file_kind: InvoiceFileKind::Pdf,
+            added_at: Utc
+                .with_ymd_and_hms(2026, 12, 21, 11, added_at_minute, 0)
+                .single()
+                .unwrap_or_else(|| panic!("a time of the example")),
+            state: InvoiceState::ToRead { failure: None },
+            supplier: None,
+            supplier_proposed: None,
+            supplier_written: None,
+            number: None,
+            date: None,
+            line_count: 0,
+            lines_to_link: 0,
+            amount_excluding_vat: None,
+            amount_including_vat: None,
+            labels: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn cpt_17_the_invoices_without_a_date_come_the_latest_added_first() {
+        let invoices = vec![
+            invoice_to_read(1, 2),
+            invoice_to_read(2, 9),
+            invoice_to_read(3, 5),
+        ];
+
+        let ids: Vec<u128> = in_the_order_listed(invoices)
+            .iter()
+            .map(|invoice| Uuid::from(invoice.id).as_u128())
+            .collect();
+
+        assert_eq!(ids, [2, 3, 1]);
+    }
 }
