@@ -2413,3 +2413,34 @@ Decided by Bram on 2026-12-20, at the acceptance of 0.3.0-rc.1 (CPT-2), on "Ou l
 - **Created by another line.** When another line of the invoice already creates the article of that name, the line proposes it ("Créé par la ligne 2") with "Relier": the line is marked to create the same name, type and unit in another pack, and the recording creates the article once, with the first line's offer, and gives it the other's as a second offer with its own format, never a variant. Two lines that create one name in the same pack, or one name of another type or unit, are refused, as a name already used is.
 - **What is journaled.** The proposal is not journaled, as the reading is not; the note of a line to create is, only when it has one, so that an entry written before reads as it did.
 - The gaps from the mockups are G-rc3-2-1 to G-rc3-2-3 (`tickets/29-invoice-reading/gaps.md`).
+
+### The choices of the tickets of M4
+
+Decided by Bram on 2026-12-21 ("ok, je te fais confiance"), on the recommendations given with the tickets of M4 (epic 27), once an independent agent had read them and recomputed the example forecast:
+
+1. The set's venue stays subject to VAT; every criterion that reads the example forecast's figures first makes it not subject to VAT, and the loader gains an option for it and one that leaves the forecast out (CPT-27.19, CPT-27.20).
+2. The cost of a piece in the forecast is its material, its energy and the costs of its channel; its working time counts in hours; the workshop and the labour stay with the forecast's own charges (CPT-27.2).
+3. The cost rate of an amount over the year is the mean of the cost rates of the products of its channel; a market forecast as one amount keeps the cost rate of its own pieces (CPT-27.2, CPT-27.27).
+4. The hours of a gathering are its hours a date alone; its formula is a recipe of the station (CPT-27.2, CPT-27.27).
+5. No unsold piece is counted in M4; "invendus compris" leaves the summary (gap G-27.10-3).
+6. A sale added later joins the sales the bank card is taken on, as "Commandes de fêtes" does in the set (CPT-27.9).
+7. Starting a forecast proposes the venue's fixed charges; the loader writes the set's forecast without them (CPT-27.4, CPT-27.20).
+8. At a venue subject to VAT: 20 % on charges and investments and 5,5 % on purchases by default, paid each month, a row "TVA reversée" in the cash plan; the fields are built as their neighbours and logged as gaps (CPT-27.7, gaps G-27.28-2, G-27.29-2).
+9. The contributions are worked out on the year and spread evenly over its months; their base, the pay or the result, is the person's (CPT-27.6).
+10. A loan's payments are rounded to the cent, the last one taking what is left (CPT-27.5).
+11. The drawings start in the first month open, with no field (CPT-27.7).
+12. The person's hours are typed month by month (CPT-27.4).
+13. A station keeps one forecast; its variants are scenarios (CPT-27.1).
+14. The first month is chosen when the forecast starts, January after today by default, and changed with "Premier mois" on Sur 3 ans (gap G-27.29-1); the days proposed are Monday to Friday of each month (CPT-27.1, CPT-27.3).
+15. The changes of a scenario apply in their order, so a percentage applies on top of a value a change set (CPT-27.8).
+16. The sensitivity gives the base and sales 20 and 10 % under and 10 and 20 % over; the dossier's page is redrawn (CPT-27.8, gap G-27.33-1).
+17. "Sur quoi il repose" follows the mockup's computation, 81 % for the set (CPT-27.23).
+18. The summary says the hourly figure beside the venue's target hourly rate (CPT-27.23, gap G-27.10-2).
+19. On equal figures the first month wins; the break-even month is the month the cumulative turnover reaches the year's break-even (CPT-27.3, CPT-27.6).
+20. The logo is an icon of the catalogue on the venue's colour, one of eight dark colours that read in black and white, set on Établissement, its row drawn and validated before it is built (CPT-27.25).
+21. The dossier is set in Bricolage Grotesque for the titles and Inter for the text, both embedded (CPT-27.26).
+22. The workbook's totals and derived cells are formulas, each written with the value the core computed (CPT-27.15, gap G-27.15-1).
+23. "Le projet" of the dossier takes four short fields under "Ta présentation" (activity, place, opening, status), drawn and validated before it is built (CPT-27.16, gap G-27.16-2).
+24. The scenarios chosen in the export sheet are one choice for the workbook and the dossier (CPT-27.15, CPT-27.16).
+25. The assistant exports the forecast into Téléchargements and answers the path (CPT-27.34).
+26. The screens not drawn (the basket's sheet, the scenarios' sheets, the VAT fields, "Premier mois", the row "TVA reversée") are built as their neighbours and logged as gaps; the project's fields and the logo's row are drawn first.
