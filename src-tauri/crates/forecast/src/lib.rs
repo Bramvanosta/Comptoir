@@ -9,8 +9,21 @@
 //! `forecast`, and the undo of a write of the forecast, through its ports, the forecast written in
 //! a unit and read outside one.
 
+mod application;
 mod domain;
+#[cfg(feature = "test-support")]
+pub mod testing;
 
+pub use application::forecast::{
+    ALREADY_STARTED_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest,
+    FORECAST_OBJECT_KIND, JOURNALED_FORECAST, NO_FORECAST_MESSAGE, StartForecastOutcome,
+    StartForecastPorts, StartForecastRequest, change_forecast, read_forecast, start_forecast,
+};
+pub use application::ports::{ForecastAddition, ForecastReading, ForecastRepository};
+pub use application::undo_write::{
+    FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
+    UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
+};
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,

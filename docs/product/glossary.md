@@ -18,7 +18,7 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 | Yield | rendement | What the recipe really produces, above zero: a number of pieces, which then carries the noun of a piece ("parts", "entremets"), or a quantity, a mass or a volume, which carries none. It keeps its dimension while another recipe holds the recipe | The sum of its ingredients |
 | Reference batch | fournée de référence | The quantity of the yield. The times of the recipe are those of that batch (Q-305) | |
 | Cup | tasse | A recipe whose yield is one piece named "tasse", a drink for example. A category whose recipes are all cups shows, under their cards, what is in each cup with its costs and its margin on the channel shown (CPT-14.14) | A unit of the core: a cup is counted as one piece |
-| Loss | perte | An optional percentage of an ingredient lost in its preparation, at least 0 and below 100; 0 is no loss. A nested recipe has none: what a recipe loses is in its yield | Unsold pieces, which belong to the forecast |
+| Loss | perte | An optional percentage of an ingredient lost in its preparation, at least 0 and below 100; 0 is no loss. A nested recipe has none: what a recipe loses is in its yield | Unsold pieces, of which the forecast of M4 counts none |
 | On demand | sur demande, hors coût | A component offered with a recipe when the customer asks for it, the milk with a tea for example: its line gives its cost, which counts neither in the material cost nor in the full cost of the recipe, at any depth | An optional ingredient of a recipe, which counts |
 | Quantity bought | quantité achetée | The quantity of an ingredient to buy for a recipe: its quantity in the recipe divided by one minus its loss | The quantity in the recipe |
 | Reference case | cas de référence | A recipe of the example set whose cost is written by hand, line by line, to prove the computation | |
@@ -92,6 +92,60 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 | To look at | à regarder | The recipes under the target of the channel chosen or whose cost is incomplete, on top of the list of recipes | |
 | Minimum price | prix minimum | The selling price that reaches the target margin rate | |
 
+## Forecast
+
+The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn from a spreadsheet" and "The choices of the tickets of M4"), entered with CPT-27.1.
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Forecast | prévisionnel | The venue over three years, built on the costs of the recipes: its sales, its calendar, its charges, its staff, its investments and their financing, from its first month, chosen when it starts (January after today at the venue by default), the first year month by month and the next two by a change on the year before. A station keeps one | Real sales, which M4 does not follow |
+| Forecast sale | vente | One way the venue expects to sell, chosen per sale: visitors and a basket, by market, a gathering or an amount over the year, on a channel, with its source and its note | A sale of Profitability, a product at its price on a channel |
+| Assumption source | source | Where an assumption comes from: measured, contract, quote, survey, estimated or to estimate ("Mesuré", "Contrat", "Devis", "Sondage", "Estimé", "À estimer"). Every assumption carries one | The source of an entry of the journal, which says who wrote it |
+| Note | note | What a person writes of an assumption, where it comes from or what to look at again, of one or several lines up to the kernel's longest text, carried into the export. An empty note is no note | The note of a component, of an offer or of a supplier |
+| Base scenario | scénario de base | The forecast as it is, without a scenario | "Base", a recipe sold on no channel |
+| Scenario | scénario | A variant of the forecast, a name and its changes, computed beside the base scenario | A second forecast, which a station does not keep |
+| Change of a scenario | changement | One change a scenario makes: every sale at a percentage, or a value set on one sale. The values set apply first and the percentage on top, whatever their order | A dated change of a charge |
+| Sensitivity | sensibilité ("si les ventes varient") | What the pay and the cash become when every sale is 20 and 10 % under and 10 and 20 % over the base scenario | A scenario, which the person names and keeps |
+| Turnover | chiffre d'affaires | The sales of a period at their prices, excluding VAT at a venue subject to it | The margin |
+| Variable costs | coûts variables | What the sales cost as they are made: the material, the packaging and the energy of the pieces, and the fees of the channels (flat amounts, placements, shares of sales) | The charges, paid whatever is sold |
+| Margin on variable costs | marge sur coûts variables | The turnover minus the variable costs, and its share of the turnover | The margin of a product on a channel |
+| Visitors | clients ("fréquentation") | The people who buy in a day, in winter and in summer, for a sale by visitors and a basket | The participants of a gathering |
+| Basket | panier moyen | What one visitor takes: products of the channel, each with a quantity, so that its price, its cost and its time come from the recipes | |
+| Market | marché | A sale held at markets: the pieces of each product of the channel a market sells, or one amount a market, and the markets of each month | The channel "Marché" alone |
+| Placement | emplacement | What the venue pays each time it holds a market | A flat amount per piece |
+| Gathering | rendez-vous | A sale held on dates, a brunch or a workshop: a price a person, the participants in winter and in summer, a formula, the dates of each month and the hours a date | An amount over the year |
+| Formula | formule | The recipe of the station whose cost is what one person at a gathering costs | A category of recipes |
+| Helper | extra | A person paid at each date of a gathering, a cost a date, counted in the staff | Staff paid by the hour; an aid |
+| Amount over the year | montant sur l'année | A sale without a fixed product (private events), an amount over the year spread by month in shares, its cost the mean cost rate of the products of its channel | A gathering |
+| Calendar | calendrier | The days open and the season of each month of the first year; a forecast started proposes Monday to Friday of each month | The share of a typical month, which it replaces |
+| Day open | jour ouvert | A day the venue sells, half days counted; a month without one is closed ("fermé") | |
+| Season | saison | Winter ("hiver") or summer ("été"), the season of a month, which sets the visitors and the participants a day | |
+| Charge of each month | charge de chaque mois | A charge of the forecast paid each month, with a low and a high estimate, the amount kept, its source and its note; a forecast started proposes one for each fixed charge of the venue | A fixed charge of the venue |
+| Charge of each year | charge de chaque année | A charge paid once a year in its month, a tax or not | A charge of each month |
+| Dated change | changement | Another amount of a charge of each month from a month on, a rent that rises | A change of a scenario |
+| Share of sales | part des ventes | A charge at a rate of some sales or of all, the card payment fee or hygiene and upkeep | A flat amount per piece |
+| Start | démarrage | What the venue pays before it opens, the deposit, the starting stock and the setting up, in cash only or as a charge of the first year | An investment |
+| Staff | personnel | The people paid besides the person: by the hour, an hourly cost with its contributions and the hours of each month, or a helper; a line of its own in the result and the cash plan | The person, paid from what is left |
+| Investment | investissement | What the venue buys to start, by category, with a low and a high estimate, the amount kept, its source, its note and an optional depreciation period | A charge of the start |
+| Depreciation | amortissement | An investment spread over its years, counted in the result each month and never in the cash plan | A loan's payment |
+| Own contribution | apport | What the person puts into the venue at the start | A loan; an aid |
+| Loan | prêt | An amount, a yearly rate, a duration and a deferral, its schedule computed, the interest in the result and the capital in the cash plan; a bank loan or an honour loan without interest | An aid |
+| Deferral | différé | The months before the first payment of a loan | |
+| Schedule | échéancier | The payments of a loan month by month, each rounded to the cent and the last taking what is left: the payment, the interest, the capital and what is left to pay | |
+| Aid | aide | An amount the venue receives in its month, counted in the cash plan and the financing plan, not in the result | A loan; a helper |
+| Contribution rate | cotisations | The rate of the person's social contributions, which the person gives, 0 % or more and below 100 %; the tool decides none | The contributions of the staff, in their hourly cost |
+| Contribution base | assiette | What the contributions are worked out on, as the person's status says: the turnover of each month, or the result before contributions, worked out on the year and spread evenly over its months | "Base", a recipe sold on no channel |
+| Net pay aimed for | rémunération visée | The net pay a month the person aims for, read against what is left | The target hourly rate; a salary of the staff |
+| Drawings | prélèvements | What the person takes from the account each month, the net pay aimed for, from the first month open | What is left |
+| What is left | ce qui te reste | The result before contributions minus the contributions: what the person can be paid, by month, on average and per hour over their hours, beside the target hourly rate | The drawings |
+| Break-even | seuil de rentabilité | The turnover of the first year at which what is left is nothing, without pay or with the pay aimed for, and the month the turnover added since the first month reaches it | |
+| Self-financing capacity | capacité d'autofinancement | What is left plus the depreciation | The cash |
+| Cash plan | plan de trésorerie | The account month by month over three years, what comes in and what goes out, with its lowest point, its highest and each year end | The income statement |
+| Financing plan | plan de financement | The needs and the resources of each year, and the change of the cash they give | The cash plan |
+| Income statement | compte de résultat | The result of each year as an accountant reads it, each line with its share of the turnover | The cash plan |
+| Workbook | classeur Excel | The export of the forecast for the accountant, written by the core, every figure of the dossier in it | The export of the data |
+| Dossier | dossier PDF ("dossier prévisionnel") | The export of the forecast for any reader, a bank first, in A4 landscape and in the third person, made by the core | The technical sheet |
+
 ## Station and journal
 
 | Code | Interface | Definition | Is not |
@@ -126,4 +180,4 @@ The words of the Mac application around the domain, from milestone UI (the redes
 
 ## Not used yet
 
-Words noted in the competitor analysis of 2026-11-30 and left out for now: "food cost", "coefficient", "formule", "carte", "mercuriale", "charges variables", "seuil de rentabilité". The last one enters with the forecast.
+Words noted in the competitor analysis of 2026-11-30 and left out for now: "food cost", "coefficient", "carte", "mercuriale". "Formule", "coûts variables" (noted "charges variables") and "seuil de rentabilité" entered with the forecast (CPT-27.1).
