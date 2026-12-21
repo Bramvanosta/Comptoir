@@ -85,9 +85,36 @@ test("CPT-25.6 AC1: a screen sits beside the sidebar under its toolbar, which ho
   expect(sidebar.height).toBe(viewport?.height);
   expect(bar.y).toBe(0);
   expect(bar.x).toBe(sidebar.width);
-  expect(bar.height).toBe(52);
+  expect(bar.height).toBe(60);
   expect((await boxOf(title)).x).toBe((await boxOf(main.getByText("Exemple de contenu"))).x);
   await keepScreen(page);
+});
+
+test("CPT-36: the toolbar is 60 points high, its title and subtitle 10 points under its top and 10 over its hairline, and the sidebar's name starts under it", async ({
+  page,
+}) => {
+  await openScreen(page, { screen: Screen.Shell, state: "frame" });
+
+  const measures = await page.evaluate(() => {
+    const bar = document.querySelector(".ui-toolbar");
+    const title = document.querySelector(".ui-toolbar-title > h1");
+    const subtitle = document.querySelector(".ui-toolbar-title > p");
+    const lights = document.querySelector(".ui-sidebar-lights");
+    if (bar === null || title === null || subtitle === null || lights === null) {
+      return undefined;
+    }
+    const of = (element: Element) => element.getBoundingClientRect();
+    const hairline = Number.parseFloat(getComputedStyle(bar).borderBottomWidth);
+    // The subtitle's line, without the room its box keeps below for the descenders.
+    const subtitleLine = Number.parseFloat(getComputedStyle(subtitle).lineHeight);
+    return {
+      bar: of(bar).height,
+      above: of(title).top - of(bar).top,
+      below: of(bar).bottom - hairline - (of(subtitle).top + subtitleLine),
+      lights: of(lights).height,
+    };
+  });
+  expect(measures).toEqual({ bar: 60, above: 10, below: 10, lights: 60 });
 });
 
 test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen scrolls under it, and the window and its sidebar never move", async ({

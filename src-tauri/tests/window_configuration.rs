@@ -44,8 +44,23 @@ fn cpt_25_6_ac3_the_window_has_its_title_bar_in_overlay_its_title_hidden_and_its
     assert_eq!(window["hiddenTitle"], true);
     assert_eq!(
         window["trafficLightPosition"],
-        serde_json::json!({ "x": 20, "y": 26 })
+        serde_json::json!({ "x": 20, "y": 30 })
     );
+}
+
+/// Acceptance of 0.3.0-rc.2, CPT-36: the toolbar is 60 points high (`--size-toolbar`), and the
+/// traffic lights stay centred on it, 4 points lower than on the 52 points it had.
+#[test]
+fn cpt_36_the_traffic_lights_are_centred_on_the_toolbar_of_60_points() {
+    let tokens = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../packages/ui/src/tokens.css"),
+    )
+    .expect("the tokens");
+    assert!(
+        tokens.contains("  --size-toolbar: 60px;"),
+        "the toolbar of tokens.css is 60 points high"
+    );
+    assert_eq!(main_window()["trafficLightPosition"]["y"], 30);
 }
 
 #[test]

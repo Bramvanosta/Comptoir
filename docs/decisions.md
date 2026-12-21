@@ -2616,3 +2616,11 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-35): the nam
 - **"Ce que comptent les coûts" stays in Général** (recommendation 3).
 - **The name on a new station.** It is given in Réglages, Établissement; "Par où commencer" of the welcome of the recipes gains it as its first entry, with "Ouvrir les Réglages", which opens that tab (recommendation 4).
 - This replaces where the settings live in "The venue, its work and its hours on one screen" and the inspector of the price of the kWh of Appareils. The gaps from the mockups are G-rc3-35 (`tickets/25-interface-on-prune-a/gaps.md`).
+
+### The toolbar at 60 points
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-36), shown the title of a page and its subtitle with 6 points of air above and below in the 52-point toolbar, on every page. Of the two proposals (`docs/design/prune-a/build/proposals-cpt36.mjs`), he chose B.
+
+- **The toolbar is 60 points high, its title and subtitle keep their sizes.** `size-toolbar` goes from 52 to 60 points: the title in `title-window` (19 on 23) over its subtitle in `caption` (12 on 16) has 10 points above and 10 below. Everything that starts under the toolbar through the token moves down 8 points: the sidebar's name, the content, the inspector, the sheets.
+- **Not the sizes of a native toolbar.** Proposal A kept 52 points and set the title in 15 points, as a Mac application's: the page title would then be smaller than the titles of its sections.
+- **The traffic lights stay centred on it.** The main window places them 4 points lower, `trafficLightPosition` at x 20, y 30 (y 26 before). Réglages and the window of the notes of an update keep their own toolbars, which do not read `size-toolbar`, and their lights where they are.
