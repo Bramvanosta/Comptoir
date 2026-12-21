@@ -7,6 +7,8 @@ import {
   ButtonVariant,
   Callout,
   CalloutTone,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   Field,
   FieldGrid,
   FieldGridColumns,
@@ -28,7 +30,7 @@ import {
   TruckIcon,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import type {
@@ -87,53 +89,150 @@ export function badgeOfLine(line: ShownInvoiceLine): {
   };
 }
 
-/** The picture of the first page of a file, as an address of the page, revoked once not shown. */
+/** A page of the file drawn: what the core answered, and the address of its picture in the page. */
+type DrawnPage = { readonly preview: InvoicePreview; readonly address: string };
+
+/** The picture of the page shown of a file, as an address of the page, revoked once not shown. */
 type Picture = {
   readonly preview: InvoicePreview | undefined;
   readonly address: string | undefined;
   readonly hasFailed: boolean;
 };
 
+/** The address in the page of the picture the core drew. */
+function addressOf(preview: InvoicePreview): string {
+  const read = atob(preview.base64);
+  const bytes = new Uint8Array(read.length);
+  for (let index = 0; index < read.length; index += 1) {
+    bytes[index] = read.charCodeAt(index);
+  }
+  return URL.createObjectURL(new Blob([bytes], { type: preview.mediaType }));
+}
+
 /**
- * The picture of the first page, asked once per invoice and kept while its screen is open, so
- * that the file shown again after a line is not drawn again.
+ * The picture of a page of the file, each page asked once per invoice and kept while its screen is
+ * open, so that the file shown again after a line, or a page shown again, is not drawn again;
+ * while a page is asked, the page shown before stays. Every address is revoked once the screen
+ * is left.
  */
-function usePicture(invoiceId: string): Picture {
-  const [shown, setShown] = useState<{
-    readonly preview?: InvoicePreview;
-    readonly address?: string;
-    readonly hasFailed: boolean;
-  }>({ hasFailed: false });
+function usePicture(invoiceId: string, page: number): Picture {
+  const addresses = useRef<string[]>([]);
+  // The page last shown, of its invoice, which stays while another page is asked.
+  const lastDrawn = useRef<{ readonly invoiceId: string; readonly page: DrawnPage } | undefined>(
+    undefined,
+  );
+  const [drawn, setDrawn] = useState<{
+    readonly invoiceId: string;
+    readonly pages: ReadonlyMap<number, DrawnPage>;
+  }>({ invoiceId, pages: new Map() });
+  const [hasFailed, setHasFailed] = useState(false);
+  const held = drawn.invoiceId === invoiceId ? drawn.pages.get(page) : undefined;
+  useEffect(
+    () => () => {
+      for (const address of addresses.current) {
+        URL.revokeObjectURL(address);
+      }
+    },
+    [],
+  );
   useEffect(() => {
-    let address: string | undefined;
+    if (held !== undefined) {
+      return;
+    }
     let isShown = true;
-    desktopApi.readInvoicePreview(invoiceId).then(
+    desktopApi.readInvoicePreview(invoiceId, page).then(
       (preview) => {
+        const address = addressOf(preview);
+        addresses.current.push(address);
         if (!isShown) {
           return;
         }
-        const read = atob(preview.base64);
-        const bytes = new Uint8Array(read.length);
-        for (let index = 0; index < read.length; index += 1) {
-          bytes[index] = read.charCodeAt(index);
-        }
-        address = URL.createObjectURL(new Blob([bytes], { type: preview.mediaType }));
-        setShown({ preview, address, hasFailed: false });
+        setHasFailed(false);
+        setDrawn((before) => ({
+          invoiceId,
+          pages: new Map(before.invoiceId === invoiceId ? before.pages : []).set(page, {
+            preview,
+            address,
+          }),
+        }));
       },
       () => {
         if (isShown) {
-          setShown({ hasFailed: true });
+          setHasFailed(true);
         }
       },
     );
     return () => {
       isShown = false;
-      if (address !== undefined) {
-        URL.revokeObjectURL(address);
-      }
     };
-  }, [invoiceId]);
-  return { ...shown, preview: shown.preview, address: shown.address };
+  }, [invoiceId, page, held]);
+  if (held !== undefined) {
+    lastDrawn.current = { invoiceId, page: held };
+  }
+  const before = lastDrawn.current;
+  const shown = held ?? (before?.invoiceId === invoiceId ? before.page : undefined);
+  return { preview: shown?.preview, address: shown?.address, hasFailed };
+}
+
+/**
+ * Under the picture of a file of several pages (the preview's pages, an addition of the acceptance
+ * of 0.3.0-rc.2): "Page précédente", the page shown of its pages, "1/3" (example), said "Page 1 sur
+ * 3" to assistive technology when it changes, and "Page suivante". A button with no page beyond
+ * it says it is unavailable and keeps the focus; nothing for a file of one page.
+ */
+function PageNavigation({
+  page,
+  pages,
+  onPage,
+}: {
+  readonly page: number;
+  readonly pages: number;
+  readonly onPage: (page: number) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (pages <= 1) {
+    return null;
+  }
+  const hasPrevious = page > 1;
+  const hasNext = page < pages;
+  return (
+    <div className="invoice-pages">
+      <Button
+        variant={ButtonVariant.Quiet}
+        size={ButtonSize.Small}
+        isSquare
+        aria-label={t("purchasing.invoice.previousPage")}
+        aria-disabled={!hasPrevious}
+        onClick={() => {
+          if (hasPrevious) {
+            onPage(page - 1);
+          }
+        }}
+      >
+        <ChevronLeftIcon />
+      </Button>
+      <span className="invoice-pages-at" aria-live="polite">
+        <span aria-hidden="true">{t("purchasing.invoice.pageAt", { page, pages })}</span>
+        <span className="visually-hidden">
+          {t("purchasing.invoice.pageAtSaid", { page, pages })}
+        </span>
+      </span>
+      <Button
+        variant={ButtonVariant.Quiet}
+        size={ButtonSize.Small}
+        isSquare
+        aria-label={t("purchasing.invoice.nextPage")}
+        aria-disabled={!hasNext}
+        onClick={() => {
+          if (hasNext) {
+            onPage(page + 1);
+          }
+        }}
+      >
+        <ChevronRightIcon />
+      </Button>
+    </div>
+  );
 }
 
 /** A part of the inspector: its title, what it holds said after it, muted, then its body. */
@@ -159,28 +258,70 @@ function Part({
 }
 
 /**
+ * The note under the picture of the file (Recette 0.3.0-rc.2, CPT-23 and CPT-24): when the AI last
+ * read it and its pages once the picture is there, "Analysée par l'IA aujourd'hui à 11:02, 2 pages"
+ * (example), each part the core's; nothing while neither is known.
+ */
+function FileNote({
+  readShown,
+  pagesShown,
+}: {
+  readonly readShown: string | null;
+  readonly pagesShown: string | undefined;
+}): ReactNode {
+  const { t } = useTranslation();
+  const pages = pagesShown === "" ? undefined : pagesShown;
+  if (readShown === null && pages === undefined) {
+    return null;
+  }
+  const said =
+    readShown !== null && pages !== undefined
+      ? t("purchasing.invoice.readAndPages", { read: readShown, pages })
+      : (readShown ?? pages);
+  return <p className="invoice-file-note">{said}</p>;
+}
+
+/**
  * The file of the invoice (`M5-lecture`): its name, the picture of its first page the core made,
- * when it was read and by whom, its pages once the picture is there, what left the Mac and what
- * its readings cost, then "Ouvrir dans Aperçu". Every word but the titles is the core's.
+ * the note of its last reading and its pages, then "Ouvrir dans Aperçu".
  */
 function FileInspector({
   invoiceId,
   file,
   picture,
+  onPage,
+  isReading,
 }: {
   readonly invoiceId: string;
   readonly file: ShownInvoiceFile;
   readonly picture: Picture;
+  /** Another page of the file asked. */
+  readonly onPage: (page: number) => void;
+  /** Its reading is under way: a band of light sweeps down the page (CPT-12). */
+  readonly isReading: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <div className="article-inspector invoice-inspector">
       <Part title={t("purchasing.invoice.file")} meta={file.name}>
         {picture.address === undefined ? null : (
-          <img
-            className="invoice-picture"
-            src={picture.address}
-            alt={t("purchasing.invoice.pictureOf", { name: file.name })}
+          <div className="invoice-picture-frame">
+            <img
+              className="invoice-picture"
+              src={picture.address}
+              alt={t("purchasing.invoice.pictureOf", {
+                page: picture.preview?.page ?? 1,
+                name: file.name,
+              })}
+            />
+            {isReading ? <span className="invoice-reading-sweep" aria-hidden="true" /> : null}
+          </div>
+        )}
+        {picture.preview === undefined ? null : (
+          <PageNavigation
+            page={picture.preview.page}
+            pages={picture.preview.pages}
+            onPage={onPage}
           />
         )}
         {picture.hasFailed ? (
@@ -188,23 +329,7 @@ function FileInspector({
         ) : null}
       </Part>
       <section className="article-inspector-section">
-        <Lines>
-          {file.readShown === null ? null : (
-            <Line
-              label={t("purchasing.invoice.read")}
-              detail={file.readByShown}
-              value={file.readShown}
-            />
-          )}
-          {picture.preview === undefined ? null : (
-            <Line label={t("purchasing.invoice.pages")} value={picture.preview.pagesShown} />
-          )}
-          <Line
-            label={t("purchasing.invoice.sent")}
-            detail={file.sentShown}
-            {...(file.costShown === null ? {} : { value: file.costShown })}
-          />
-        </Lines>
+        <FileNote readShown={file.readShown} pagesShown={picture.preview?.pagesShown} />
         <div className="article-inspector-actions">
           <Button onClick={() => void desktopApi.openInvoiceFile(invoiceId).catch(() => undefined)}>
             {t("purchasing.invoice.openInPreview")}
@@ -1009,11 +1134,20 @@ export function InvoiceInspector({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const picture = usePicture(invoice.id);
+  // The page of the file shown, the first for another invoice.
+  const [asked, setAsked] = useState({ invoiceId: invoice.id, page: 1 });
+  const page = asked.invoiceId === invoice.id ? asked.page : 1;
+  const picture = usePicture(invoice.id, page);
   return (
     <Inspector label={t("purchasing.invoice.inspector")} isFocusable>
       {selected === undefined ? (
-        <FileInspector invoiceId={invoice.id} file={invoice.file} picture={picture} />
+        <FileInspector
+          invoiceId={invoice.id}
+          file={invoice.file}
+          picture={picture}
+          onPage={(chosen) => setAsked({ invoiceId: invoice.id, page: chosen })}
+          isReading={invoice.state === "to_read"}
+        />
       ) : (
         <LineInspector key={selected.id} invoice={invoice} line={selected} onChanged={onChanged} />
       )}

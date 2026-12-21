@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use comptoir_assistant::LONGEST_SIDE;
 use comptoir_example_data::{example_data, invoice_files};
-use comptoir_lib::assistant::{PreviewOpening, SipsFirstPage};
-use comptoir_lib::commands::{InvoiceFileOpening, InvoiceFirstPage};
+use comptoir_lib::assistant::{PreviewOpening, SipsPages};
+use comptoir_lib::commands::{InvoiceFileOpening, InvoicePages};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -35,8 +35,8 @@ fn ex_2041() -> Vec<u8> {
 
 #[tokio::test]
 async fn cpt_29_14_ac1_the_first_page_of_ex_2041_is_drawn_as_a_png_by_sips_with_its_one_page() {
-    let page = SipsFirstPage::default()
-        .first_page_of(&ex_2041())
+    let page = SipsPages::default()
+        .page_of(&ex_2041(), 1)
         .await
         .expect("the first page drawn");
 
@@ -49,7 +49,7 @@ async fn cpt_29_14_ac1_the_first_page_of_ex_2041_is_drawn_as_a_png_by_sips_with_
 
 #[tokio::test]
 async fn cpt_29_14_ac1_what_is_not_a_pdf_draws_no_page() {
-    let drawn = SipsFirstPage::default().first_page_of(b"pas-un-pdf").await;
+    let drawn = SipsPages::default().page_of(b"pas-un-pdf", 1).await;
 
     assert_eq!(drawn, None);
 }
@@ -69,10 +69,10 @@ async fn cpt_29_14_a_sips_that_does_not_end_in_its_time_is_stopped_and_draws_no_
     let folder = TempDir::new().expect("a temporary folder");
     let program = folder.path().join("sips");
     never_ending(&program);
-    let drawing = SipsFirstPage::of(&program, Duration::from_millis(300));
+    let drawing = SipsPages::of(&program, Duration::from_millis(300));
     let started = Instant::now();
 
-    let drawn = drawing.first_page_of(&ex_2041()).await;
+    let drawn = drawing.page_of(&ex_2041(), 1).await;
 
     assert_eq!(drawn, None);
     assert!(

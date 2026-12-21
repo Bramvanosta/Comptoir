@@ -162,15 +162,22 @@ describe("the commands of an invoice reviewed", () => {
     >();
     expectTypeOf<ShownInvoiceLine["said"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownInvoiceTotal["checked"]>().toEqualTypeOf<Toned>();
-    expectTypeOf<ShownInvoiceFile["costShown"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceFile>().toEqualTypeOf<{
+      name: string;
+      isAPhoto: boolean;
+      readShown: string | null;
+    }>();
   });
 
-  it("CPT-29.14 AC5: the first page is a picture in base 64, the file opened in Aperçu", () => {
+  it("CPT-29.14 AC5: a page is a picture in base 64, the file opened in Aperçu", () => {
     expectTypeOf<Parameters<typeof commands.readInvoicePreview>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Parameters<typeof commands.readInvoicePreview>[1]>().toEqualTypeOf<number>();
     expectTypeOf<Answer<typeof commands.readInvoicePreview>>().toEqualTypeOf<InvoicePreview>();
     expectTypeOf<InvoicePreview>().toEqualTypeOf<{
       mediaType: string;
       base64: string;
+      page: number;
+      pages: number;
       pagesShown: string;
     }>();
     expectTypeOf<Parameters<typeof commands.openInvoiceFile>[0]>().toEqualTypeOf<string>();

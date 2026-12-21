@@ -573,7 +573,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
 
     for carried in [
         "readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE(\"read_invoice\", { invoiceId }, options))",
-        "readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE(\"read_invoice_preview\", { invoiceId }, options))",
+        "readInvoicePreview: (invoiceId: string, page: number, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE(\"read_invoice_preview\", { invoiceId, page }, options))",
         "openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"open_invoice_file\", { invoiceId }, options))",
         "changeInvoice: (invoiceId: string, change: InvoiceChangeGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"change_invoice\", { invoiceId, change }, options))",
         "correctInvoiceLine: (invoiceId: string, lineId: string, correction: InvoiceLineCorrectionGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"correct_invoice_line\", { invoiceId, lineId, correction }, options))",
@@ -594,11 +594,11 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "export type InvoiceLineCorrectionGiven = {\n\tquantity?: string,\n\tunitPrice?: string,\n\tvatRate?: string,\n};",
         "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null };",
         "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n\tpackName?: string,\n\tnote?: string,\n};",
-        "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpagesShown: string,\n};",
+        "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpage: number,\n\tpages: number,\n\tpagesShown: string,\n};",
         "export type ShownInvoiceLineState = \"linked\" | \"to_gain_an_offer\" | \"to_create\" | \"to_link\" | \"left\";",
         "export type ShownInvoiceLinePrice = { kind: \"change\"; before: string; after: string; tone: Tone } | { kind: \"rate\"; shown: string; tone: Tone } | { kind: \"tagged\"; tag: string; shown: string } | { kind: \"to_link\" };",
         "export type ShownInvoiceTotal = {\n\theading: string,\n\tshown: string | null,\n\tchecked: Toned,\n};",
-        "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n\treadByShown: string,\n\tsentShown: string,\n\tcostShown: string | null,\n};",
+        "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n};",
         "\tlines: ShownInvoiceLine[],\n\ttotal: ShownInvoiceTotal,\n\trecordShown: string,\n\tcanRecord: boolean,\n\trecordHelp: string | null,\n\tfile: ShownInvoiceFile,\n",
     ] {
         assert!(

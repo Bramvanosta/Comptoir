@@ -56,6 +56,12 @@
 }
 
 /* The first page of the file, as Aperçu shows it, its edge drawn. */
+.invoice-picture-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-6);
+}
+
 .invoice-picture {
   display: block;
   box-sizing: border-box;
@@ -63,6 +69,35 @@
   height: auto;
   border-radius: var(--radius-6);
   box-shadow: 0 0 0 1px var(--line);
+}
+
+/* The pages of a file of several, under its picture, centred: the previous page, the page shown
+   of its pages, the next page. */
+.invoice-pages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--space-8);
+}
+
+.invoice-pages > * + * {
+  margin-left: var(--space-8);
+}
+
+.invoice-pages-at {
+  min-width: 3em;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The note of the last reading and of the pages, under the picture, discreet. */
+.invoice-file-note {
+  margin: 0 0 var(--space-12);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
 }
 
 .invoice-hint {
@@ -211,4 +246,142 @@
 /* A choice of "Ou le créer" as wide as its ways, as the mockups draw it. */
 .invoice-creation .ui-field > .ui-segmented {
   align-self: flex-start;
+}
+
+/* A reading under way (Recette 0.3.0-rc.1, CPT-12): a band of light sweeps down the page, its
+   lower edge drawn in lavender, the colour of what the reading by AI marks, as a page passing
+   under a scanner. The page is paper in both appearances, so the band takes the hue itself,
+   the same in both, made light by its opacity. */
+.invoice-reading-sweep {
+  position: absolute;
+  top: -30%;
+  left: 0;
+  right: 0;
+  height: 30%;
+  pointer-events: none;
+  animation: invoice-sweep 2.4s ease-in-out infinite;
+}
+
+.invoice-reading-sweep::before,
+.invoice-reading-sweep::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.invoice-reading-sweep::before {
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, transparent, var(--hue-lavender));
+  opacity: 0.22;
+}
+
+.invoice-reading-sweep::after {
+  bottom: 0;
+  height: 2px;
+  background: var(--hue-lavender);
+}
+
+@keyframes invoice-sweep {
+  to {
+    top: 100%;
+  }
+}
+
+/* The lines while the reading is under way: rows as the list draws them, a bar where the badge,
+   the label, what is said under it and the price will be, breathing slowly. */
+.invoice-lines-being-read {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+.invoice-line-being-read {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--size-row);
+  padding: var(--space-12) var(--space-16);
+  animation: invoice-breathe 1.6s ease-in-out infinite alternate;
+}
+
+.invoice-line-being-read + .invoice-line-being-read {
+  border-top: 1px solid var(--line);
+}
+
+.invoice-line-being-read > * + * {
+  margin-left: var(--space-12);
+}
+
+.invoice-bar-badge,
+.invoice-bar {
+  display: block;
+  background: var(--line);
+}
+
+.invoice-bar-badge {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-6);
+}
+
+.invoice-bars {
+  flex: 1;
+  min-width: 0;
+}
+
+.invoice-bar {
+  width: 45%;
+  height: 10px;
+  border-radius: var(--radius-4);
+}
+
+.invoice-bars > .invoice-bar + .invoice-bar {
+  width: 70%;
+  margin-top: var(--space-6);
+}
+
+.invoice-line-being-read:nth-child(2n) .invoice-bars > .invoice-bar:first-child {
+  width: 35%;
+}
+
+.invoice-line-being-read:nth-child(3n) .invoice-bars > .invoice-bar + .invoice-bar {
+  width: 55%;
+}
+
+.invoice-bar.invoice-bar-price {
+  flex: none;
+  width: 64px;
+}
+
+@keyframes invoice-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* For a person who asks for less motion, nothing moves: the page stays veiled in the light of the
+   band, and the rows stand still, still the sign that the reading is under way. */
+@media (prefers-reduced-motion: reduce) {
+  .invoice-reading-sweep {
+    top: 0;
+    height: 100%;
+    animation: none;
+  }
+
+  .invoice-reading-sweep::before {
+    background: var(--hue-lavender);
+    opacity: 0.12;
+  }
+
+  .invoice-reading-sweep::after {
+    content: none;
+  }
+
+  .invoice-line-being-read {
+    animation: none;
+  }
 }

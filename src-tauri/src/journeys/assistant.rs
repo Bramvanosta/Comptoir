@@ -18,7 +18,7 @@ use comptoir_recipes::{
     RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
 };
 
-use crate::commands::{FirstPage, InvoiceFileOpening, InvoiceFirstPage};
+use crate::commands::{DrawnPage, InvoiceFileOpening, InvoicePages};
 
 /// What a fictional key holds for the check of the journeys to refuse it.
 pub const REFUSED_KEY_MARK: &str = "refusee";
@@ -84,13 +84,15 @@ const WHITE_PAGE: [u8; 67] = [
     0x42, 0x60, 0x82,
 ];
 
-/// The first page of a PDF drawn without `sips`: a white page of one, whatever the PDF.
-pub struct JourneysFirstPage;
+/// A page of a PDF drawn without `sips`: a white page of one, its first, whatever the PDF and the
+/// page asked.
+pub struct JourneysPages;
 
-impl InvoiceFirstPage for JourneysFirstPage {
-    async fn first_page_of(&self, _pdf: &[u8]) -> Option<FirstPage> {
-        Some(FirstPage {
+impl InvoicePages for JourneysPages {
+    async fn page_of(&self, _pdf: &[u8], _page: usize) -> Option<DrawnPage> {
+        Some(DrawnPage {
             png: WHITE_PAGE.to_vec(),
+            page: 1,
             pages: Some(1),
         })
     }

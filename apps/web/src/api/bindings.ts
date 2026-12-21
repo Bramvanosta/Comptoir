@@ -457,11 +457,8 @@ export const commands = {
 	 *  database.
 	 */
 	readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE("read_invoice", { invoiceId }, options)),
-	/**
-	 *  The picture of the first page of the file of an invoice, by `sips`:
-	 *  `read_invoice_preview_inner`.
-	 */
-	readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId }, options)),
+	/**  The picture of a page of the file of an invoice, by `sips`: `read_invoice_preview_inner`. */
+	readInvoicePreview: (invoiceId: string, page: number, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId, page }, options)),
 	/**  The file of an invoice opened in Aperçu: `open_invoice_file_inner`. */
 	openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_invoice_file", { invoiceId }, options)),
 	/**  The supplier, number, date and amount of an invoice changed: `change_invoice_inner`. */
@@ -1955,12 +1952,16 @@ export type InvoiceLineCorrectionGiven = {
 export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null };
 
 /**
- *  The picture of the first page of the file of an invoice: a PNG for a PDF, the photo as it was
- *  made ready, a JPEG, for an image; its type, its bytes in base 64, and its pages (`1`).
+ *  The picture of a page of the file of an invoice: a PNG for a PDF, the photo as it was made
+ *  ready, a JPEG, for an image; its type, its bytes in base 64, the page drawn, counted from 1, its
+ *  pages (`1` when they cannot be counted), and its pages as said (`2 pages`, empty when they
+ *  cannot be counted).
  */
 export type InvoicePreview = {
 	mediaType: string,
 	base64: string,
+	page: number,
+	pages: number,
 	pagesShown: string,
 };
 
@@ -3849,18 +3850,15 @@ export type ShownInvoiceFields = {
 };
 
 /**
- *  The file of an invoice as its inspector shows it: its name, whether it is a photo, when it was
- *  last read (`aujourd'hui à 14:38`) and by whom (`par Anthropic, à ta demande`), what left the
- *  Mac (`la facture, les noms de tes articles et de tes fournisseurs`) and what its readings cost
- *  (`environ 0,02 $`), the time and the cost `null` while it was never read.
+ *  The file of an invoice as its inspector shows it: its name, whether it is a photo, and the note
+ *  of its last reading (`Analysée par l'IA aujourd'hui à 14:38`), `null` while it was never read
+ *  (Recette 0.3.0-rc.2, CPT-23 and CPT-24: what left the Mac and what the readings cost are said
+ *  in Réglages alone).
  */
 export type ShownInvoiceFile = {
 	name: string,
 	isAPhoto: boolean,
 	readShown: string | null,
-	readByShown: string,
-	sentShown: string,
-	costShown: string | null,
 };
 
 /**

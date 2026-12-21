@@ -37,7 +37,7 @@ use crate::venue::VenueSettings;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
 pub use assistant::{
-    JourneysFirstPage, JourneysInvoiceReading, JourneysKeyCheck, JourneysKeyStore, JourneysOpening,
+    JourneysInvoiceReading, JourneysKeyCheck, JourneysKeyStore, JourneysOpening, JourneysPages,
     JourneysPreparation, JourneysSheetReading, NO_NETWORK_MARK, NOT_A_RECIPE_MARK,
     NOT_AN_INVOICE_MARK, REFUSED_KEY_MARK, the_cake_of_the_mockup, the_invoice_ex_2041,
 };

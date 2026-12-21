@@ -2489,3 +2489,31 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-18): the win
 
 - **Laid out as an alert of macOS**: the icon of the application on the left, the title and the text beside it, the buttons under the text at its right end; "OK" alone takes the width of "Plus tard".
 - **As high as what it says**: the page sets the height of its window to the foot of what it says, at once and each time it changes (an update found, with its notes, makes it grow), its width kept. The capability of the window grants it `core:window:allow-set-size` for that, and nothing more of the window's API; the size `tauri.conf.json` gives it is the one it opens at.
+
+### A reading under way, shown on the page
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-12 reopened): the subtitle "Lecture en cours" with its spinner was not enough, the content of the invoice staying still while it was read. This adds to "A reading under way" of 2026-12-20.
+
+- **A band over the page.** While the invoice is to read and its reading never failed, a band of light sweeps down the picture of its page in the inspector, from top to bottom and again, its lower edge in lavender, the colour of what the reading by AI marks. For a person who asks for less motion it does not move: the page stays veiled in that light.
+- **Rows in place of the lines.** "Lignes" shows four rows drawn as bars where the badge, the label and the price will be, breathing slowly, without the count of the lines nor their total, until the reading ends and the invoice is read again; for a person who asks for less motion they stand still. Both are hidden from assistive technology, which the subtitle tells. The gap from the mockups is G-rc3-12 (`tickets/29-invoice-reading/gaps.md`).
+
+### The note of the file of an invoice
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-23 and CPT-24), on the inspector of an invoice read: "Ce qui est parti" and its cost were not needed there, nor "Lue, par Anthropic, à ta demande", "juste une note comme quoi ça a été analysé à telle heure".
+
+- **One note under the picture.** The inspector of the file says, under the picture of its page, one discreet line, "Analysée par l'IA aujourd'hui à 11:02, 2 pages" (example): when the AI last read the file, in the words of the checks of the updates, then its pages once the picture is there ("1 page", "2 pages"), then "Ouvrir dans Aperçu". A file never read says its pages alone. The core writes each part (`file.readShown`, `pagesShown` of `read_invoice_preview`), the screen joins them.
+- **No cost nor what left the Mac on the invoice.** `ShownInvoiceFile` loses `readByShown`, `sentShown` and `costShown`; the cost of the readings stays in Réglages, Assistant, "Ce mois-ci", and what leaves the Mac stays on the veil of a drop. This replaces, for the screen of an invoice, decision 16 of "The choices of the tickets of M5" (the cost said in the inspector) and "The last reading" of "An invoice reviewed on the commands" ("Lue", "par Anthropic, à ta demande", "Ce qui est parti"). `read_invoice` of the assistant answers the file as the screen reads it, with nothing left to take out.
+- The gap from the mockups is G-rc3-23 (`tickets/29-invoice-reading/gaps.md`), which closes G-29.7-2.
+
+### The pages of the preview of an invoice
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2: the preview of a file showed its first page alone. Its details are Claude's calls; Bram can reverse each.
+
+- **Under the picture.** A file of several pages shows under its picture "Page précédente", the page shown of its pages, "1/3" (example), and "Page suivante", buttons of the keyboard like any other; a button with no page beyond it says it is unavailable and keeps the focus, and the page shown is said "Page 1 sur 3" to assistive technology when it changes. A file of one page, a photo among them, shows none. The picture is named "Page 2 de FA-001.pdf" (example), where it was "Première page de".
+- **One page at a time, drawn by the core.** `read_invoice_preview` takes the page asked, counted from 1, and answers the page drawn and the pages besides "2 pages" (`page`, `pages`, `pagesShown`); a page beyond the last draws the last. `sips` draws the first page of what it is given, so the core keeps the page asked alone in a PDF of its own (`lopdf`, the version `claude-api` already builds), then draws it as before; a photo is its one page. The screen asks each page once while the invoice is open, the page shown before staying until the next is drawn. This changes "The pages in the preview" and "The preview behind a port" of "An invoice reviewed on the commands" (`InvoiceFirstPage` is `InvoicePages`, `SipsFirstPage` is `SipsPages`). The gap from the mockups is G-rc3-pages (`tickets/29-invoice-reading/gaps.md`).
+
+### The price of an offer, changed in a popover
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-8 reopened): "Changer le prix" opened its form in the card of the offer while "Modifier l'offre" opened a popover.
+
+- **A popover beside the card.** "Changer le prix" of the menu "…" of an offer, and "Saisir un nouveau prix" (⌥⌘P) for the preferred offer, open the form of a new price in a popover on the left of the card of the offer, as "Modifier l'offre" does, named "Changer le prix de l'offre" and the offer for assistive technology; its amount takes the focus. Saved, the popover closes and the card takes the focus; "Annuler", Escape or a press outside close it, the focus back on the card. This replaces "in its card" and the focus going back to the button of the menu in "The price of an offer, changed from its card" of 2026-12-20; the rest of that section stays. The gap is G-rc3-8 (`tickets/25-interface-on-prune-a/gaps.md`).

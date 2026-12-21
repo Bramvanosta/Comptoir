@@ -155,16 +155,16 @@ test("CPT-29.7 AC1: EX-2041 read shows its title, its subtitle, the four fields,
 
   const inspector = inspectorOf(page);
   await expect(inspector.getByRole("heading", { name: "Le fichier EX-2041.pdf" })).toBeVisible();
-  const picture = inspector.getByRole("img", { name: "Première page de EX-2041.pdf" });
+  const picture = inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" });
   await expect(picture).toBeVisible();
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBe(420);
-  await expect(inspector).toContainText("Luepar Anthropic, à ta demandeaujourd'hui à 10:15");
-  await expect(inspector.locator(".ui-line").filter({ hasText: "Pages" })).toHaveText("Pages1");
-  await expect(inspector).toContainText(
-    "Ce qui est partila facture, les noms de tes articles et de tes fournisseursenviron 0,02 $",
+  await expect(inspector.locator(".invoice-file-note")).toHaveText(
+    "Analysée par l'IA aujourd'hui à 10:15, 1 page",
   );
+  await expect(inspector).not.toContainText("Ce qui est parti");
+  await expect(inspector).not.toContainText("$");
   await expect(inspector.getByRole("button", { name: "Ouvrir dans Aperçu" })).toBeVisible();
   await keepScreen(page);
 });
@@ -399,6 +399,43 @@ test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under wa
   await keepScreen(page);
 });
 
+test("Recette 0.3.0-rc.1 CPT-12, reopened: while its reading is under way, a band sweeps down the page and rows stand in for the lines, which come once it is read", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading-animated", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-picture-frame .invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "invoice-sweep");
+  const beingRead = mainOf(page).locator(".invoice-lines-being-read");
+  await expect(beingRead).toHaveAttribute("aria-hidden", "true");
+  await expect(beingRead.locator(".invoice-line-being-read")).toHaveCount(4);
+  await expect(mainOf(page).getByRole("list", { name: "Lignes" })).toHaveCount(0);
+  await expect(totalOf(page)).toHaveCount(0);
+
+  answerTheInvoice(page, EX_2041_READ);
+  await dataChanged(page);
+  await expect(linesOf(page)).toHaveCount(4);
+  await expect(beingRead).toHaveCount(0);
+  await expect(sweep).toHaveCount(0);
+});
+
+test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion, the band and the rows stand still", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTheInvoice(page, "under-reading-still", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "none");
+  await expect(mainOf(page).locator(".invoice-line-being-read").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await keepScreen(page);
+});
+
 test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
   page,
 }) => {
@@ -589,11 +626,11 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   page,
 }) => {
   await openTheInvoice(page, "picture-once");
-  const picture = inspectorOf(page).getByRole("img", { name: "Première page de EX-2041.pdf" });
+  const picture = inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" });
   await expect(picture).toBeVisible();
   const askedAgain = answerCommand(page, {
     command: "readInvoicePreview",
-    arguments: [EX_2041],
+    arguments: [EX_2041, 1],
     answer: PREVIEW_OF_EX_2041,
   });
   await selectLine(page, "Lait entier", LINE.milk);
@@ -601,6 +638,62 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   await rowOf(page, "Lait entier").getByRole("button").first().click();
   await expect(picture).toBeVisible();
   expect(askedAgain).toHaveLength(0);
+});
+
+/** EX-2041 as a file of three pages, the page asked drawn as the first is. */
+function answerThreePages(page: Page): void {
+  for (const shown of [1, 2, 3]) {
+    answerCommand(page, {
+      command: "readInvoicePreview",
+      arguments: [EX_2041, shown],
+      answer: { ...PREVIEW_OF_EX_2041, page: shown, pages: 3, pagesShown: "3 pages" },
+    });
+  }
+}
+
+test("The preview's pages: a file of three pages turns its pages under its picture, 1/3 to 3/3, from the keyboard, a button with no page beyond it keeping the focus", async ({
+  page,
+}) => {
+  answerTheInvoiceScreen(page);
+  answerThreePages(page);
+  await openScreen(page, {
+    screen: Screen.Invoice,
+    state: "three-pages",
+    path: generatePath(Path.Invoice, { id: EX_2041 }),
+  });
+  const inspector = inspectorOf(page);
+  const previous = inspector.getByRole("button", { name: "Page précédente" });
+  const next = inspector.getByRole("button", { name: "Page suivante" });
+  const at = inspector.locator(".invoice-pages-at");
+  await expect(inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
+  await expect(at).toHaveText("1/3Page 1 sur 3");
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await expect(inspector.locator(".invoice-file-note")).toHaveText(
+    "Analysée par l'IA aujourd'hui à 10:15, 3 pages",
+  );
+  await keepScreen(page);
+
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(inspector.getByRole("img", { name: "Page 2 de EX-2041.pdf" })).toBeVisible();
+  await expect(at).toHaveText("2/3Page 2 sur 3");
+  await expect(previous).toHaveAttribute("aria-disabled", "false");
+  await page.keyboard.press("Space");
+  await expect(inspector.getByRole("img", { name: "Page 3 de EX-2041.pdf" })).toBeVisible();
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(at).toHaveText("3/3Page 3 sur 3");
+  await expect(next).toBeFocused();
+
+  await previous.click();
+  await expect(inspector.getByRole("img", { name: "Page 2 de EX-2041.pdf" })).toBeVisible();
+});
+
+test("The preview's pages: a file of one page shows no way to turn its pages", async ({ page }) => {
+  await openTheInvoice(page, "one-page");
+
+  await expect(inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
+  await expect(inspectorOf(page).locator(".invoice-pages")).toHaveCount(0);
 });
 
 // CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" starts from what the reading proposes

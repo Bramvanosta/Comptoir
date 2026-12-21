@@ -218,6 +218,19 @@
   margin-top: var(--space-16);
 }
 
+/* In the popover beside the card of its offer (CPT-8 of the acceptance of 0.3.0-rc.2), on the
+   material of the menu: its labels in the colour of the menu, as the form of an offer writes
+   them, which the translucent ground keeps readable. */
+.ui-popover .article-prices-form {
+  width: 300px;
+  max-width: 100%;
+  margin-top: 0;
+}
+
+.ui-popover .article-prices-form .ui-label {
+  color: var(--menu-fg);
+}
+
 /* The amount, a figure, at the end of its field, as Prune A aligns it. */
 .article-prices-form .ui-field + .ui-field .ui-input {
   text-align: right;
