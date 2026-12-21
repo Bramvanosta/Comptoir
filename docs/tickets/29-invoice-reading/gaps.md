@@ -65,3 +65,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Claude's call, 2026-12-21 (decisions.md, "The article of a line, matched without a supplier"): the offer cannot be added before its supplier is known.
 - Mockup: `Ligne-deja-dans-tes-articles` (docs/design/prune-a/build/proposals-rc3.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-line-existing-without-supplier-light-1280.png
+
+### G-rc3-28
+- Ticket: Recette 0.3.0-rc.2 CPT-28, the supplier an invoice names and the station has not
+- Gap: No mockup draws the pop-up of "Fournisseur" of an invoice whose supplier is not of the station; it offers first "Créer « Fromagerie exemple »" (example), the name read, set apart from the suppliers of the station by a separator, as "Nouveau fournisseur" of the other pop-ups is.
+- Followed: Claude's call, 2026-12-21, on Bram's decision (decisions.md, "The supplier an invoice names").
+- Mockup: none (`M5-lecture` draws the pop-up of a supplier the station has)
+- Built: the CI artifact `component-screenshots`, invoice-supplier-read-light-1280.png

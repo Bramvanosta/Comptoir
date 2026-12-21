@@ -465,6 +465,80 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
 });
 
 /** EX-2041 read without a supplier, the reading having read one as given. */
+function withoutASupplier(written: string): ShownInvoiceRead {
+  return {
+    ...EX_2041_READ,
+    subtitle: "Fournisseur à choisir, 28 nov. 2026, 4 lignes à relier",
+    fields: {
+      ...EX_2041_READ.fields,
+      supplierId: null,
+      supplierShown: null,
+      supplierWritten: written,
+    },
+  };
+}
+
+test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not have proposes first to create the supplier read, which the invoice then takes", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "supplier-read", withoutASupplier("Fromagerie exemple"));
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+  const create = page.getByRole("menuitem", { name: "Créer « Fromagerie exemple »" });
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveAccessibleName(
+    "Créer « Fromagerie exemple »",
+  );
+  await checkScreen(page);
+
+  const created = {
+    id: "10000000-0000-4000-8000-000000000008",
+    name: "Fromagerie exemple",
+    note: null,
+  };
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: "Fromagerie exemple", note: "" }],
+    answer: created,
+  });
+  const given = answerCommand(page, {
+    command: "changeInvoice",
+    arguments: [EX_2041, { supplierId: created.id }],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listSuppliers",
+    arguments: [],
+    answer: {
+      suppliers: [
+        { id: created.id, name: created.name, note: null, offersShown: "", hasOffers: false },
+        ...SUPPLIERS_OF_THE_EXAMPLE,
+      ],
+      countShown: "7 fournisseurs",
+    },
+  });
+  answerTheInvoice(page, {
+    ...EX_2041_READ,
+    subtitle: "Fromagerie exemple, 28 nov. 2026, 4 lignes à relier",
+    fields: { ...EX_2041_READ.fields, supplierId: created.id, supplierShown: created.name },
+  });
+  await create.click();
+
+  await expect(
+    mainOf(page).getByRole("button", { name: "Fournisseur, Fromagerie exemple" }),
+  ).toHaveText("Fromagerie exemple");
+  expect(asked).toHaveLength(1);
+  expect(given).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.2 CPT-28: a supplier read that the station has, whatever the case of its letters, is not proposed to create", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "supplier-read-known", withoutASupplier("LAITERIE EXEMPLE"));
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Laiterie exemple" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Créer/ })).toHaveCount(0);
+});
+
 test("CPT-29.7: Supprimer la facture asks first, then discards the invoice and its file, Factures opening", async ({
   page,
 }) => {

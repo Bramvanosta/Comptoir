@@ -2460,3 +2460,11 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-27), shown a
 - **Its offer once the supplier is chosen.** Without a supplier, the offer it would gain is said "Une offre de plus, une fois le fournisseur choisi : poche de 1 kg, 21,90 € / kg." (example), and "Relier" asks for the supplier first, as every link of a line does (`supplier_missing`). Claude's call.
 - **No duplicate proposed.** The name of that article is not proposed again in "Ou le créer", as before with a supplier.
 - The gap from the mockups is G-rc3-27 (`tickets/29-invoice-reading/gaps.md`).
+
+### The supplier an invoice names
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-28), shown an invoice whose supplier the station did not have yet.
+
+- **The name read is kept.** An invoice whose supplier is not of the station keeps the name the reading wrote, said under "Fournisseur" as before.
+- **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it creates the supplier with that name and no note and sets it on the invoice. It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
+- The gap from the mockups is G-rc3-28 (`tickets/29-invoice-reading/gaps.md`).
