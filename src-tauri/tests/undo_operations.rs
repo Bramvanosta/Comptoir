@@ -196,10 +196,19 @@ async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
         ),
         (Some("600 g"), Some("650 g"))
     );
-    // Its recipes, reached without a figure: the tart, which no recipe holds.
-    assert_eq!(read.recipes_shown, "1 recette");
-    assert_eq!(read.recipes[0].name, "Tartelette citron meringu\u{E9}e");
-    assert_eq!(read.recipes[0].now, None);
+    // Its recipes, reached without a figure: the tart, and the formula that holds it.
+    assert_eq!(read.recipes_shown, "2 recettes");
+    let mut names: Vec<&str> = read
+        .recipes
+        .iter()
+        .map(|recipe| recipe.name.as_str())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        ["Formule brunch", "Tartelette citron meringu\u{E9}e"]
+    );
+    assert!(read.recipes.iter().all(|recipe| recipe.now.is_none()));
     // Undone, it is refused with the same reason.
     let refused = set.undone(first).await.expect_err("refused");
     assert!(

@@ -788,10 +788,10 @@ async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifi
         held.rows.len() - files.len(),
         "an identifier in two tables"
     );
-    assert_eq!(rows_by_table("recipe_step"), 39, "the steps of the set");
+    assert_eq!(rows_by_table("recipe_step"), 40, "the steps of the set");
     assert_eq!(
         rows_by_table("recipe_component"),
-        49,
+        52,
         "the components of the set"
     );
     assert!(
