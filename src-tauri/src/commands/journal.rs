@@ -10,7 +10,7 @@ use chrono::SecondsFormat;
 use comptoir_journal::{
     ActorKey, ChangeAction, ChangeJournalReading, ChangesPage, FieldChange, ListChangesPorts,
     ListChangesRequest, ListedChange, ListedEntry, MAXIMUM_ACTOR_NAME_LENGTH, ObjectName, Source,
-    StationId, UndoneWrites, list_actors, list_changes, read_undone_writes,
+    UndoneWrites, list_actors, list_changes, read_undone_writes,
 };
 use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
@@ -97,7 +97,7 @@ where
         changes: page
             .changes
             .into_iter()
-            .map(|listed| change_of(listed, ports.station, &ports.assistant_names, &undone))
+            .map(|listed| change_of(listed, ports, &undone))
             .collect(),
         next: page.next.map(|next| next.to_string()),
     })
@@ -168,7 +168,7 @@ where
     for listed in page.changes {
         let day = listed.at_the_station.day;
         let line = requests.line_of(&listed, ports.station_time);
-        let change = shown_change_of(listed, ports.station, &ports.assistant_names, &undone, line);
+        let change = shown_change_of(listed, ports, &undone, line);
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -221,7 +221,7 @@ where
         actors: actors
             .iter()
             .map(|counted| CountedActor {
-                actor: actor_of(&counted.actor, ports.station, &ports.assistant_names),
+                actor: actor_of(&counted.actor, ports),
                 count_shown: shown_number(counted.write_count),
                 hue: hue_of(&counted.actor),
             })
@@ -239,44 +239,24 @@ fn hue_of(actor: &ActorKey) -> ActorHue {
     }
 }
 
-/// The person at this station, as a change and its chip say it.
-const THIS_STATION: &str = "Ce poste";
-
-/// The person of another station, said before the end of that station's identifier.
-const ANOTHER_STATION: &str = "Autre poste";
-
-/// How many characters of the end of its identifier tell another station apart.
-const END_OF_A_STATION: usize = 4;
-
-/// The person of a station as the screen says it: `Ce poste` on the station of the application,
-/// `Autre poste 0002` on another, the last four characters of its identifier telling two stations
-/// apart.
-fn person_shown(station: StationId, this_station: StationId) -> String {
-    if station == this_station {
-        return THIS_STATION.to_string();
-    }
-    let identifier = station.uuid().hyphenated().to_string();
-    let end = identifier.len() - END_OF_A_STATION;
-    format!("{ANOTHER_STATION} {}", &identifier[end..])
-}
-
-pub(super) fn actor_of(
-    actor: &ActorKey,
-    this_station: StationId,
-    names: &AssistantNames,
-) -> JournalActor {
+/// An actor as the screens say it: the person of a station `Ce poste` on this station, else by the
+/// import that brought that station (`Import du 20 déc.`), an assistant by the name the person gave
+/// it, the system by its French name.
+pub(super) fn actor_of<J>(actor: &ActorKey, ports: &JournalPorts<'_, J>) -> JournalActor {
     let key = actor.to_string();
     match actor {
         ActorKey::Person { station } => JournalActor::Person {
             key,
             station: station.uuid().hyphenated().to_string(),
-            name_shown: person_shown(*station, this_station),
+            name_shown: ports
+                .imported_stations
+                .person_shown(*station, ports.station),
         },
         ActorKey::Assistant { station, name } => JournalActor::Assistant {
             key,
             name: name.clone(),
             station: station.uuid().hyphenated().to_string(),
-            name_shown: names.shown(name),
+            name_shown: ports.assistant_names.shown(name),
         },
         ActorKey::System { name } => JournalActor::System {
             key,
@@ -302,10 +282,9 @@ pub(super) fn action_of(action: ChangeAction) -> JournalAction {
     }
 }
 
-fn shown_change_of(
+fn shown_change_of<J>(
     listed: ListedChange,
-    this_station: StationId,
-    given: &AssistantNames,
+    ports: &JournalPorts<'_, J>,
     undone: &UndoneWrites,
     request: Option<RequestLine>,
 ) -> ShownJournalChange {
@@ -352,12 +331,12 @@ fn shown_change_of(
             .happened_at()
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station, given),
+        actor: actor_of(&actor, ports),
         action: action_of(entry.action()),
         said: said_of(kind),
         detail_shown: with_its_declared_name(
             &actor,
-            given,
+            &ports.assistant_names,
             with_its_source(entry.source(), with_the_others(detail, &others)),
         ),
         names_shown: names,
@@ -368,10 +347,9 @@ fn shown_change_of(
     }
 }
 
-fn change_of(
+fn change_of<J>(
     listed: ListedChange,
-    this_station: StationId,
-    names: &AssistantNames,
+    ports: &JournalPorts<'_, J>,
     undone: &UndoneWrites,
 ) -> JournalChange {
     let ListedChange {
@@ -391,7 +369,7 @@ fn change_of(
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         day: at_the_station.day.to_string(),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station, names),
+        actor: actor_of(&actor, ports),
         action: action_of(entry.action()),
         object: object_of(entry.object_kind(), entry.object_id(), object_names),
         fields: entry.fields().iter().map(field_of).collect(),

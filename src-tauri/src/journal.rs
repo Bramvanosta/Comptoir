@@ -5,12 +5,13 @@
 //! the station the database keeps at each call, whose person a change is said to be by ("Ce
 //! poste"), so that it follows the station an import gave the database (CPT-21.2).
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use comptoir_journal::StationId;
-use comptoir_kernel::StationTime;
-use comptoir_sqlite::{Database, SqliteReadUnit};
+use comptoir_kernel::{CalendarDay, StationTime, said_day_beside};
+use comptoir_sqlite::{Database, ImportedStation, SqliteReadUnit};
 
 use crate::assistant_names::{AssistantNames, AssistantNamesFile};
 use crate::contract::ErrorDto;
@@ -44,6 +45,62 @@ pub struct JournalPorts<'a, J> {
     pub station: StationId,
     /// The names the person gave the assistants, which the screens say before their own.
     pub assistant_names: AssistantNames,
+    /// The names of the stations the imports brought, by the day of their import.
+    pub imported_stations: ImportedStationNames,
+}
+
+/// The person at this station, as a change and its chip say it.
+const THIS_STATION: &str = "Ce poste";
+
+/// A station brought by an import before its day was recorded (migration 0039), or never recorded.
+const DATA_IMPORTED: &str = "Données importées";
+
+/// The person of each station an import brought, as a change and its chip say it: by the day of its
+/// import, `Import du 20 déc.`, the year written when it is not this year's, `Import du 20 déc.
+/// 2025`; `Données importées` for a station whose day is known nowhere. Two stations of one name
+/// are told apart by their place in the order they were brought, the second `Import du 20 déc.
+/// (2)`.
+#[derive(Debug, Clone, Default)]
+pub struct ImportedStationNames {
+    names: HashMap<StationId, String>,
+}
+
+impl ImportedStationNames {
+    /// The names of the stations `imported` gives in the order they were brought, beside `today`,
+    /// this station left out, which is never named by an import.
+    pub fn of(imported: &[ImportedStation], this_station: StationId, today: CalendarDay) -> Self {
+        let mut taken: HashMap<String, u32> = HashMap::new();
+        let names = imported
+            .iter()
+            .filter(|brought| brought.station != this_station)
+            .map(|brought| {
+                let name = match brought.imported_on {
+                    Some(day) => format!("Import du {}", said_day_beside(&day, &today)),
+                    None => DATA_IMPORTED.to_string(),
+                };
+                let place = taken.entry(name.clone()).or_insert(0);
+                *place += 1;
+                let name = match *place {
+                    1 => name,
+                    place => format!("{name} ({place})"),
+                };
+                (brought.station, name)
+            })
+            .collect();
+        Self { names }
+    }
+
+    /// The person of `station` as the screens say it: `Ce poste` on this station, the name of its
+    /// import on a station an import brought, `Données importées` on any other.
+    pub fn person_shown(&self, station: StationId, this_station: StationId) -> String {
+        if station == this_station {
+            return THIS_STATION.to_string();
+        }
+        self.names
+            .get(&station)
+            .cloned()
+            .unwrap_or_else(|| DATA_IMPORTED.to_string())
+    }
 }
 
 /// The journal of the database of the station.
@@ -77,11 +134,22 @@ impl Journal {
             .kept_station()
             .await
             .map_err(ErrorDto::database)?;
+        let station = kept.unwrap_or(self.opened);
+        let imported = self
+            .reading
+            .imported_stations()
+            .await
+            .map_err(ErrorDto::database)?;
         Ok(JournalPorts {
             journal: &self.reading,
             station_time: self.station_time.as_ref(),
-            station: kept.unwrap_or(self.opened),
+            station,
             assistant_names: AssistantNamesFile::in_folder(&self.folder).read(),
+            imported_stations: ImportedStationNames::of(
+                &imported,
+                station,
+                self.station_time.today(),
+            ),
         })
     }
 }

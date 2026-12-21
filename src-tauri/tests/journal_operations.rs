@@ -10,18 +10,21 @@ mod support;
 
 use std::sync::Arc;
 
+use comptoir_journal::StationId;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::reading_contract::other_station;
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_change_entry};
 use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source, WriteId};
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{CalendarDay, StationTime};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::assistant_names::AssistantNames;
 use comptoir_lib::commands::{
     create_article_inner, list_actors_inner, list_changes_inner, list_shown_changes_inner,
 };
 use comptoir_lib::contract::{ErrorDto, JournalQuery};
-use comptoir_lib::journal::{Journal, JournalPorts};
+use comptoir_lib::journal::{ImportedStationNames, Journal, JournalPorts};
+use comptoir_sqlite::ImportedStation;
 use serde_json::{Value, json};
 use support::{NOW, OnSqlite, arguments, json_of, unreadable};
 use uuid::Uuid;
@@ -36,6 +39,7 @@ struct InMemory {
     journal: InMemoryWriteUnit<()>,
     station_time: FixedStationTime,
     assistant_names: AssistantNames,
+    imported_stations: ImportedStationNames,
 }
 
 impl InMemory {
@@ -49,7 +53,15 @@ impl InMemory {
             journal: InMemoryWriteUnit::new((), recorder).holding_entries(entries),
             station_time: FixedStationTime::at(time(NOW), 1),
             assistant_names: AssistantNames::default(),
+            imported_stations: ImportedStationNames::default(),
         }
+    }
+
+    /// The journal, the stations of `imported` brought by imports in that order.
+    fn with_imported(mut self, imported: &[ImportedStation]) -> Self {
+        self.imported_stations =
+            ImportedStationNames::of(imported, example_station(), self.station_time.today());
+        self
     }
 
     fn ports(&self) -> JournalPorts<'_, InMemoryWriteUnit<()>> {
@@ -58,6 +70,7 @@ impl InMemory {
             station_time: &self.station_time,
             station: example_station(),
             assistant_names: self.assistant_names.clone(),
+            imported_stations: self.imported_stations.clone(),
         }
     }
 
@@ -332,12 +345,12 @@ async fn lists_each_actor_once_with_the_key_that_lists_its_changes_alone() {
     }
 }
 
-/// CPT-09.6 AC2: the person at the station of the application is said `Ce poste`, the person of
-/// another station `Autre poste` and the last four characters of that station's identifier, in
-/// a change as among the actors, one actor per station; an assistant and the system keep their
-/// names.
+/// CPT-09.6 AC2 and CPT-33 of the acceptance of 0.3.0-rc.2: the person at the station of the
+/// application is said `Ce poste`, the person of a station an import brought by the day of that
+/// import, `Import du 20 févr.`, in a change as among the actors, one actor per station; an
+/// assistant and the system keep their names.
 #[tokio::test]
-async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autre_poste_and_the_end_of_its_identifier()
+async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_by_the_day_of_its_import()
  {
     let mut entries = three_changes();
     entries.push(
@@ -353,7 +366,10 @@ async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autr
             )])
             .build(),
     );
-    let journal = InMemory::holding(entries);
+    let journal = InMemory::holding(entries).with_imported(&[ImportedStation {
+        station: other_station(),
+        imported_on: Some(day("2026-02-20")),
+    }]);
     let other = "01930000-0000-7000-8000-000000000002";
 
     let page = journal.page(json!({})).await.expect("the page");
@@ -368,7 +384,7 @@ async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autr
     assert_eq!(
         said,
         [
-            &person_actor(other, "Autre poste 0002"),
+            &person_actor(other, "Import du 20 févr."),
             &system_actor(),
             &assistant_actor(),
             &person_actor(STATION, "Ce poste"),
@@ -377,7 +393,7 @@ async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autr
     assert_eq!(
         actors,
         Ok(json!({ "actors": [
-            counted(person_actor(other, "Autre poste 0002"), "1", "slate"),
+            counted(person_actor(other, "Import du 20 févr."), "1", "slate"),
             counted(system_actor(), "1", "grey"),
             counted(assistant_actor(), "1", "blue"),
             counted(person_actor(STATION, "Ce poste"), "1", "slate"),
@@ -426,7 +442,7 @@ async fn cpt_25_11_ac1_each_actor_has_its_count_written_and_every_station_the_hu
         Ok(json!({ "actors": [
             counted(assistant_actor(), "3", "blue"),
             counted(person_actor(STATION, "Ce poste"), "2", "slate"),
-            counted(person_actor(other, "Autre poste 0002"), "1", "slate"),
+            counted(person_actor(other, "Données importées"), "1", "slate"),
         ], "countShown": "6" }))
     );
 }
@@ -437,6 +453,59 @@ enum Who {
     ThisStation,
     OtherStation,
     Assistant,
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).expect("a day")
+}
+
+/// CPT-33 of the acceptance of 0.3.0-rc.2: each station an import brought is named by the day of
+/// its import, the year written when it is not this year's; two of one day are told apart by the
+/// order they were brought, not by their identifiers, `(2)` for the second; the stations brought
+/// before the day was recorded are said `Données importées`, numbered the same way; this station,
+/// recorded by the import of a file that had imported it, stays `Ce poste` and takes no number.
+#[test]
+fn names_each_station_an_import_brought_by_the_day_of_its_import_then_its_place() {
+    let station = |last: u128| {
+        StationId::new(Uuid::from_u128(
+            0x0193_0000_0000_7000_8000_0000_0000_0000 | last,
+        ))
+    };
+    let brought = |last: u128, on: Option<&str>| ImportedStation {
+        station: station(last),
+        imported_on: on.map(day),
+    };
+    let names = ImportedStationNames::of(
+        &[
+            brought(0xa4, None),
+            brought(0xa3, Some("2026-02-20")),
+            brought(0x01, Some("2026-02-20")),
+            brought(0xa2, Some("2026-02-20")),
+            brought(0xa1, None),
+            brought(0xa5, Some("2025-12-20")),
+            brought(0xa6, Some("2026-03-01")),
+        ],
+        example_station(),
+        day("2026-03-02"),
+    );
+
+    let said: Vec<String> = [0xa4, 0xa3, 0x01, 0xa2, 0xa1, 0xa5, 0xa6]
+        .into_iter()
+        .map(|last| names.person_shown(station(last), example_station()))
+        .collect();
+
+    assert_eq!(
+        said,
+        [
+            "Données importées",
+            "Import du 20 févr.",
+            "Ce poste",
+            "Import du 20 févr. (2)",
+            "Données importées (2)",
+            "Import du 20 déc. 2025",
+            "Import du 1er mars",
+        ]
+    );
 }
 
 /// CPT-09.2 AC1 and the route tests of the key of an actor: a mark that is no recording number as
@@ -595,6 +664,55 @@ async fn lists_on_sqlite_the_change_the_person_at_the_station_just_made() {
             "actors": [counted(person_actor(&station_id, "Ce poste"), "1", "slate")],
             "countShown": "1",
         }))
+    );
+}
+
+/// CPT-33 of the acceptance of 0.3.0-rc.2: on SQLite, the journal names the person of a station
+/// an import brought by the day the database recorded for it, read at each call.
+#[tokio::test]
+async fn names_on_sqlite_a_station_an_import_brought_by_the_day_recorded() {
+    let station = OnSqlite::new().await;
+    let this_station = station
+        .database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let other = "01930000-0000-7000-8000-000000000002";
+    sqlx::query(
+        "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
+         object_kind, object_id, action, fields, write_id) VALUES \
+         ('00000000-0000-4000-8000-0000000000e1', '2026-02-20T08:00:00.000000000Z', ?1, \
+          'person', NULL, 'recipe', 'recette-exemple', 'changed', '[]', \
+          '00000000-0000-4000-8000-0000000000e1')",
+    )
+    .bind(other)
+    .execute(station.database.pool())
+    .await
+    .expect("the entry of the other station");
+    let journal = Journal::on(
+        &station.database,
+        this_station,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let before = as_json(list_actors_inner(&journal.ports().await.expect("the ports")).await);
+    sqlx::query(
+        "INSERT INTO imported_station (id, imported_on, place) VALUES (?1, '2026-02-20', 1)",
+    )
+    .bind(other)
+    .execute(station.database.pool())
+    .await
+    .expect("the station brought");
+
+    let after = as_json(list_actors_inner(&journal.ports().await.expect("the ports")).await);
+
+    let shown = |actors: Result<Value, Value>| actors.expect("the actors")["actors"][0].clone();
+    assert_eq!(
+        shown(before),
+        counted(person_actor(other, "Données importées"), "1", "slate")
+    );
+    assert_eq!(
+        shown(after),
+        counted(person_actor(other, "Import du 20 févr."), "1", "slate")
     );
 }
 

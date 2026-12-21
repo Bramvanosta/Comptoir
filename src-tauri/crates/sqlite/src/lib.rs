@@ -55,6 +55,7 @@ pub use held::{HeldAt, HeldData, HeldRow};
 pub use import::{CheckedExport, HeldCounts, ImportError, Replaced, SchemaObject};
 pub use read_unit::SqliteReadUnit;
 pub use readings::SqliteReadingLedger;
+pub use station::ImportedStation;
 pub use write_unit::{SqliteStores, SqliteWriteUnit};
 
 use std::ffi::OsString;

@@ -35,7 +35,7 @@ const NARROW = "\u202f";
 
 const ASSISTANT = anAssistantActor("Assistant exemple");
 const THIS_PERSON = aPersonActor(THIS_STATION, "Ce poste");
-const OTHER_PERSON = aPersonActor(OTHER_STATION, "Autre poste 00b2");
+const OTHER_PERSON = aPersonActor(OTHER_STATION, "Import du 20 déc.");
 
 const change = (number: number) =>
   aShownChange().withId(`00000000-0000-4000-8000-00000000c${String(number).padStart(3, "0")}`);
@@ -201,9 +201,9 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
       "Crème citron : 550 g devient 600 g.",
       "11:32",
     ],
-    ["Autre poste 00b2 a créé l'article Citron vert", "Ingrédient, se dose en grammes.", "17:45"],
+    ["Import du 20 déc. a créé l'article Citron vert", "Ingrédient, se dose en grammes.", "17:45"],
     [
-      "Autre poste 00b2 a supprimé une étape de Flan vanille",
+      "Import du 20 déc. a supprimé une étape de Flan vanille",
       "Étape 4 : « Laisser tiédir avant de démouler. »",
       "17:20",
     ],
@@ -229,7 +229,7 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
     "Tout",
     "Assistant exemple",
     "Ce poste",
-    "Autre poste 00b2",
+    "Import du 20 déc.",
   ]);
   await expect(page.getByRole("main")).not.toContainText("Pour ");
   await expect(page.getByRole("main")).not.toContainText("@");
@@ -239,7 +239,10 @@ test("CPT-09.3 AC1, CPT-25.22 AC3 and CPT-16.4: the changes of today and of yest
 test("CPT-09.6 AC2: the person at this station, the person of each other station, an assistant and the system each say their name with their badge, one actor of Qui per station", async ({
   page,
 }) => {
-  const thirdStation = aPersonActor("01930000-0000-7000-8000-0000000000b3", "Autre poste 00b3");
+  const thirdStation = aPersonActor(
+    "01930000-0000-7000-8000-0000000000b3",
+    "Import du 20 déc. (2)",
+  );
   const system = aSystemActor("import", "Import");
   const actors = [system, thirdStation, OTHER_PERSON, ASSISTANT, THIS_PERSON];
   const changes = [
@@ -257,8 +260,8 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   expect(await linesSaid(page)).toEqual(
     [
       ["Import", "09:00"],
-      ["Autre poste 00b3", "08:00"],
-      ["Autre poste 00b2", "07:00"],
+      ["Import du 20 déc. (2)", "08:00"],
+      ["Import du 20 déc.", "07:00"],
       ["Assistant exemple", "06:00"],
       ["Ce poste", "05:00"],
     ].map(([name, time]) => [
@@ -274,8 +277,8 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   expect(await whoSaid(page)).toEqual([
     "Tout",
     "Import",
-    "Autre poste 00b3",
-    "Autre poste 00b2",
+    "Import du 20 déc. (2)",
+    "Import du 20 déc.",
     "Assistant exemple",
     "Ce poste",
   ]);
@@ -367,7 +370,7 @@ test("CPT-09.3 AC2: choosing an actor's chip shows only its changes, and a read 
     { actor: OTHER_PERSON.key },
     pageOf([dayOf("Hier", [ARTICLE_CREATED, STEP_DELETED])]),
   );
-  await actorInWho(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Import du 20 déc.").click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Hier"]);
   held.release();
   await held.handedBack();
@@ -375,9 +378,9 @@ test("CPT-09.3 AC2: choosing an actor's chip shows only its changes, and a read 
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
 
   // The other station's changes stay, the assistant's answered after them dropped.
-  await expect(actorInWho(page, "Autre poste 00b2")).toBeChecked();
+  await expect(actorInWho(page, "Import du 20 déc.")).toBeChecked();
   await expect(lines(page)).toHaveCount(2);
-  await expect(lineSaying(page, "Autre poste 00b2")).toHaveCount(2);
+  await expect(lineSaying(page, "Import du 20 déc.")).toHaveCount(2);
   expect(ofTheOtherStation).toHaveLength(1);
   expect(asked).toHaveLength(1);
 });
@@ -437,7 +440,7 @@ test("CPT-09.3 AC3: the next changes asked before another chip is chosen are dro
     pageOf([dayOf("Hier", [ARTICLE_CREATED, STEP_DELETED])]),
   );
 
-  await actorInWho(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Import du 20 déc.").click();
   await expect(lines(page)).toHaveCount(2);
   held.release();
   await held.handedBack();
@@ -447,7 +450,7 @@ test("CPT-09.3 AC3: the next changes asked before another chip is chosen are dro
   // The other station's two changes stay, without the next changes of every actor answered after
   // them.
   await expect(page.getByRole("status")).toHaveText("");
-  await expect(lineSaying(page, "Autre poste 00b2")).toHaveCount(2);
+  await expect(lineSaying(page, "Import du 20 déc.")).toHaveCount(2);
   await expect(lineSaying(page, "Financier noisette")).toHaveCount(0);
 });
 
@@ -460,7 +463,7 @@ test("CPT-09.3 AC3: the next changes of an actor are read for that actor, and a 
     { actor: OTHER_PERSON.key },
     pageOf([dayOf("Hier", [ARTICLE_CREATED])], "77"),
   );
-  await actorInWho(page, "Autre poste 00b2").click();
+  await actorInWho(page, "Import du 20 déc.").click();
   await expect(lines(page)).toHaveCount(1);
   const nextOfTheOtherStation = { actor: OTHER_PERSON.key, after: "77" };
   failToReachCommand(page, { command: "listChanges", arguments: [nextOfTheOtherStation] });
@@ -501,7 +504,7 @@ test("CPT-23.10 AC4: a name no entry gave is shown as the core writes it, and a 
     ["Ce poste a ajouté sans nom à Flan vanille", "Perte : 5,0 %.", "08:00"],
     ["Ce poste a modifié un objet", null, "07:00"],
     [
-      "Autre poste 00b2 a supprimé une étape de Flan vanille",
+      "Import du 20 déc. a supprimé une étape de Flan vanille",
       "Étape 4 : « Laisser tiédir avant de démouler. »",
       "17:20",
     ],

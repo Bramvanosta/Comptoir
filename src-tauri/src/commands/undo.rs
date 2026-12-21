@@ -1102,7 +1102,7 @@ where
         None => said,
     };
     let journal = &ports.journal;
-    let actor = actor_of(&listed.actor, journal.station, &journal.assistant_names);
+    let actor = actor_of(&listed.actor, journal);
     let undoes = listed.entry.undoes();
     let lead_said = said_of(lead.entry.object_kind());
     let names = names_shown(lead.entry.object_kind(), &lead.object_names);

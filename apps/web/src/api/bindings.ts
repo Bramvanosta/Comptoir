@@ -1993,7 +1993,7 @@ export type JournalAction = "created" | "changed" | "deleted";
  *  every station.
  */
 export type JournalActor = 
-/**  The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`. */
+/**  The person at a station, named as a change says it: `Ce poste`, `Import du 20 déc.`. */
 { kind: "person"; key: string; station: string; nameShown: string } | 
 /**  An assistant on a station: the name it declared, as it was then, and the one screens say. */
 { kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 

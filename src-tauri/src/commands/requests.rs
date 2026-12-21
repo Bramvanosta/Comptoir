@@ -378,7 +378,7 @@ where
             let actor = ActorKey::of(entry.entry.actor(), entry.entry.station());
             let at_the_station = journal.station_time.at_the_station(at);
             Ok(Some(RequestDecided {
-                actor: actor_of(&actor, journal.station, &journal.assistant_names),
+                actor: actor_of(&actor, journal),
                 day: at_the_station.day.to_string(),
                 time: at_the_station.time.format("%H:%M").to_string(),
                 decided_at: at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
@@ -562,7 +562,7 @@ fn request_shown<J>(
             Asked::WholeRecipe { .. } => RequestAsks::WholeRecipe,
             Asked::Merge { .. } => RequestAsks::Merge,
         },
-        actor: actor_of(&actor, journal.station, &journal.assistant_names),
+        actor: actor_of(&actor, journal),
         verb_shown: said.asked,
         object_shown: said.object,
         detail_shown: match held {

@@ -177,7 +177,7 @@ async fn imported(
         }
     };
     if held.is_empty() {
-        let station = checked.into_empty(database).await?;
+        let station = checked.into_empty(database, station_time.today()).await?;
         return Ok(Imported::Done(station));
     }
     if !dialogs.confirm_replacing(&replacing_asked(&held)).await {

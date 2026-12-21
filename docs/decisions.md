@@ -400,6 +400,8 @@ Decided by Bram on 2026-12-03, asked whether the default of the open question wa
 - The person at this station is said "Ce poste", with the badge "Poste". No mockup of the actors is made before CPT-09.6: the ticket writes it on the mockup of CPT-09.3, the account replaced by the station.
 - Claude's call, the same day, for the other question of that mockup; Bram can reverse it: the person of another station, met after an import onto a station that has data (CPT-21.3) and later with the synchronisation, is said "Autre poste" followed by the last four characters of that station's identifier ("Autre poste 00b2", an example), with the badge "Poste", one chip per station. The four characters are in the name the line and the chip show, not in the badge: a badge is an icon alone, whose label only assistive technology hears (`aria-label`), and two other stations must show two chips one can tell apart.
 
+Its "Autre poste" was superseded on 2026-12-21 by "A station named by the day of its import": a station an import brought is said by the day of that import.
+
 ### focus-trap 8.2.6 taken before its two weeks
 
 Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go maintenant on bloque rien je veux terminer ce mvp".
@@ -2592,3 +2594,13 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-20), shown l
 - **The reading hesitates.** A line that only resembles an article of the station is said so in orange; the person chooses between that article and a new one before "Relier".
 - **The list says what Relier does.** Before linking, a line says what the reading proposes ("Farine exemple : nouvelle variante T65", example); once linked, its title names the article and its variant, and its tag what linking does: "offre ajoutée", "variante créée", "variantes créées", "créé".
 - The gaps from the mockups are G-rc3-20 (`tickets/29-invoice-reading/gaps.md`).
+
+### A station named by the day of its import
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-33), shown "Autre poste 7556" in Activité after an import: "On peut trouver mieux comme formulation que « Autre poste 7556 » non ? On sait que c'est un import en plus". It supersedes "Autre poste" of "The actors of the Activité page" (2026-12-03).
+
+- **Each import records the stations it brings.** Inside the unit of the import, into an empty station as onto one that has data, each station of the journal the file brings, other than this station and one recorded already, is recorded with the day of the import at the station (table `imported_station`, migration 0039), the stations of one import in the order of their first entry.
+- **Said by the day of its import.** The person of such a station is "Import du 20 déc." (example), the day written short, the year added when it is not this year's ("Import du 20 déc. 2025"), in the line of a change, the chip of "Qui" and the inspector. In the middle of a sentence it takes a lower case as "ce poste" does: "Retirée par import du 20 déc. hier à 11:02". The badge stays "Poste".
+- **Two of one day.** "Import du 20 déc." then "Import du 20 déc. (2)", in the order they were brought, then the order of their first entry within one import.
+- **Brought before the day was recorded.** A station of the journal brought before migration 0039 is recorded by it without a day and said "Données importées", then "Données importées (2)" for another, in the order of their first entry.
+- **An export carries them.** The table travels in an export as every table does, so a file holding an earlier import keeps the names its entries had; the import copies the file's rows, then records only the stations they do not hold, after them. Claude's call: a file that carried no day would turn an import from long ago into one of today. The record names entries of the journal and makes no station hold data by itself.

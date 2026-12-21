@@ -233,7 +233,7 @@ where
     };
     let told = told_of(&asking);
     let said = request_said(&told, &asking.object_names);
-    let actor = actor_of(&asking.actor, journal.station, &journal.assistant_names);
+    let actor = actor_of(&asking.actor, journal);
     let when = when_said(journal.station_time, request.asked_at);
     let name = name_of(&actor);
     let by = format!("par {name} {when}");

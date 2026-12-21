@@ -5,7 +5,7 @@ export const THIS_STATION = "01930000-0000-7000-8000-0000000000b1";
 
 /**
  * The person at a station of the example, named as the core writes it: `Ce poste` on the station
- * of the application, `Autre poste` and the end of its identifier on another, given as written.
+ * of the application, `Import du 20 déc.` on a station an import brought, given as written.
  */
 export const aPersonActor = (station: string, nameShown: string): JournalActor => ({
   kind: "person",
