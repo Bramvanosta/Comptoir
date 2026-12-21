@@ -10,11 +10,12 @@ use comptoir_journal::{ChangeRecorder, OwnedBy, WriteId, WriteToUndo, WriteToUnd
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
 
+use crate::domain::calendar::{proposed_days, proposed_seasons};
 use crate::{
-    AssumptionSource, ChannelId, ContributionBase, Forecast, ForecastAddition, ForecastDescription,
-    ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Month,
+    AssumptionSource, ChannelId, ContributionBase, DaysOfTheMonths, Forecast, ForecastAddition,
+    ForecastDescription, ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Month,
     ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
-    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay,
+    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths,
 };
 
 /// The identifier of the example forecast.
@@ -23,18 +24,23 @@ pub fn a_forecast_id() -> ForecastId {
 }
 
 /// An example forecast, valid as it is, as it starts from January 2027: no contribution rate, on
-/// the turnover, no pay aimed for, no hours, no change of the sales of years 2 and 3.
+/// the turnover, no pay aimed for, no hours, no change of the sales of years 2 and 3, and the
+/// calendar a forecast started proposes, Monday to Friday of each month, winter from October to
+/// April and summer from May to September.
 /// `a_forecast().from(month).contributing(rate, base).aiming_for(pay).build()`.
 pub fn a_forecast() -> ForecastBuilder {
+    let first_month = Month::of(2027, 1).unwrap_or_else(|| panic!("January 2027 is a month"));
     ForecastBuilder(ForecastDescription {
         id: a_forecast_id(),
-        first_month: Month::of(2027, 1).unwrap_or_else(|| panic!("January 2027 is a month")),
+        first_month,
         contribution_rate: None,
         contribution_base: ContributionBase::Turnover,
         net_pay_aimed_for: None,
         hours: None,
         change_of_the_second_year: Ratio::zero(),
         change_of_the_third_year: Ratio::zero(),
+        days_open: proposed_days(first_month),
+        seasons: proposed_seasons(first_month),
     })
 }
 
@@ -46,9 +52,18 @@ impl ForecastBuilder {
         self
     }
 
-    /// From its first month.
+    /// From its first month, with the calendar a forecast started from it proposes.
     pub fn from(mut self, first_month: Month) -> Self {
         self.0.first_month = first_month;
+        self.0.days_open = proposed_days(first_month);
+        self.0.seasons = proposed_seasons(first_month);
+        self
+    }
+
+    /// With the days open and the season of each month of its first year.
+    pub fn open(mut self, days_open: DaysOfTheMonths, seasons: SeasonsOfTheMonths) -> Self {
+        self.0.days_open = days_open;
+        self.0.seasons = seasons;
         self
     }
 

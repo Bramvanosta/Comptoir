@@ -28,8 +28,8 @@ use crate::{
     MarketAmount, MarketPieces, Month, PieceCost, Product, ProductForTheForecast,
     ProductsForTheForecast, RATE_MESSAGE, RecipeCost, RecipeId, SALE_OBJECT_KIND, Sale,
     SaleAddition, SaleChange, SaleId, SaleReading, SaleRepository, SaleRequest, SaleWay,
-    SaleWritePorts, StartForecastPorts, StartForecastRequest, add_sale, change_sale, delete_sale,
-    start_forecast,
+    SaleWritePorts, Season, StartForecastPorts, StartForecastRequest, add_sale, change_sale,
+    delete_sale, start_forecast,
 };
 
 /// What the contract needs of an adapter of the ports of the forecast.
@@ -130,7 +130,54 @@ fn a_forecast_with_every_setting() -> Forecast {
         .aiming_for(Amount::of_cents(180_050))
         .working(hours)
         .changing_the_years_by(Ratio::from(12), Ratio::of(-55, 10))
+        .open(the_days_of_every_setting(), the_seasons_of_every_setting())
         .build()
+}
+
+/// From March 2027: 22,5 days in March, April closed, then Monday to Friday of each month.
+fn the_days_of_every_setting() -> [Ratio; 12] {
+    let mut days = [23, 22, 21, 22, 22, 22, 22, 21, 22, 23, 21, 21].map(Ratio::from);
+    days[0] = Ratio::of(45, 2);
+    days[1] = Ratio::zero();
+    days
+}
+
+/// From March 2027: March in winter, April closed, summer from May to September.
+fn the_seasons_of_every_setting() -> [Option<Season>; 12] {
+    let mut seasons = [Some(Season::Winter); 12];
+    seasons[1] = None;
+    for summer in &mut seasons[2..7] {
+        *summer = Some(Season::Summer);
+    }
+    seasons
+}
+
+/// Days open as the journal keeps them.
+fn days_value(days: &[Ratio]) -> Value {
+    Value::Array(days.iter().map(|d| journaled_ratio(Some(d))).collect())
+}
+
+/// Seasons as the journal keeps them.
+fn seasons_value(seasons: &[Option<Season>]) -> Value {
+    Value::Array(
+        (seasons.iter())
+            .map(|season| season.map_or(Value::Null, |season| json!(season.key())))
+            .collect(),
+    )
+}
+
+/// The days a forecast started in January 2027 proposes open, Monday to Friday.
+fn the_days_proposed_from_january_2027() -> [Ratio; 12] {
+    [21, 20, 23, 22, 21, 22, 22, 22, 22, 21, 22, 23].map(Ratio::from)
+}
+
+/// The seasons a forecast started in January 2027 proposes.
+fn the_seasons_proposed_from_january_2027() -> [Option<Season>; 12] {
+    let mut seasons = [Some(Season::Winter); 12];
+    for summer in &mut seasons[4..9] {
+        *summer = Some(Season::Summer);
+    }
+    seasons
 }
 
 /// The person at the station.
@@ -363,6 +410,14 @@ pub async fn starts_the_forecast_journaled_with_every_setting<H: ForecastHarness
                 FieldChange::created("hours", Value::Null),
                 FieldChange::created("changeOfTheSecondYear", ratio("0", "1")),
                 FieldChange::created("changeOfTheThirdYear", ratio("0", "1")),
+                FieldChange::created(
+                    "daysOpen",
+                    days_value(&the_days_proposed_from_january_2027())
+                ),
+                FieldChange::created(
+                    "seasons",
+                    seasons_value(&the_seasons_proposed_from_january_2027())
+                ),
             ]
         )]
     );
@@ -383,6 +438,8 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
         hours: Some(every.hours().cloned()),
         change_of_the_second_year: Some(every.change_of_the_second_year().clone()),
         change_of_the_third_year: Some(every.change_of_the_third_year().clone()),
+        days_open: Some(every.days_open().clone()),
+        seasons: Some(*every.seasons()),
     };
     let first = changed(&harness, change.clone()).await;
     let again = changed(&harness, change).await;
@@ -423,6 +480,16 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
                 FieldChange::changed("hours", Value::Null, Value::Array(hours)),
                 FieldChange::changed("changeOfTheSecondYear", ratio("0", "1"), ratio("12", "1")),
                 FieldChange::changed("changeOfTheThirdYear", ratio("0", "1"), ratio("-11", "2")),
+                FieldChange::changed(
+                    "daysOpen",
+                    days_value(&the_days_proposed_from_january_2027()),
+                    days_value(&the_days_of_every_setting())
+                ),
+                FieldChange::changed(
+                    "seasons",
+                    seasons_value(&the_seasons_proposed_from_january_2027()),
+                    seasons_value(&the_seasons_of_every_setting())
+                ),
             ]
         ))
     );

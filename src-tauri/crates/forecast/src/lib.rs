@@ -19,8 +19,9 @@ pub mod testing;
 
 pub use application::forecast::{
     ALREADY_STARTED_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest,
-    FORECAST_OBJECT_KIND, JOURNALED_FORECAST, NO_FORECAST_MESSAGE, StartForecastOutcome,
-    StartForecastPorts, StartForecastRequest, change_forecast, read_forecast, start_forecast,
+    ChangeMonthRequest, FORECAST_OBJECT_KIND, JOURNALED_FORECAST, MONTH_NOT_IN_THE_YEAR_MESSAGE,
+    NO_FORECAST_MESSAGE, StartForecastOutcome, StartForecastPorts, StartForecastRequest,
+    change_forecast, change_month, read_forecast, start_forecast,
 };
 pub use application::ports::{
     ForecastAddition, ForecastReading, ForecastRepository, ProductsForTheForecast, SaleAddition,
@@ -39,6 +40,7 @@ pub use application::undo_write::{
     UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
+pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};
 pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,

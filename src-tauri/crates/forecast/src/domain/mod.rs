@@ -27,6 +27,7 @@ macro_rules! identifier {
 }
 
 pub mod assumption;
+pub mod calendar;
 pub mod forecast;
 pub mod month;
 pub mod product;
