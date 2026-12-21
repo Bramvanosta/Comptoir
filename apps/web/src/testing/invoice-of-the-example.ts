@@ -153,10 +153,7 @@ export const EX_2041_READ: ShownInvoiceRead = {
   file: {
     name: "EX-2041.pdf",
     isAPhoto: false,
-    readShown: "aujourd'hui à 10:15",
-    readByShown: "par Anthropic, à ta demande",
-    sentShown: "la facture, les noms de tes articles et de tes fournisseurs",
-    costShown: "environ 0,02 $",
+    readShown: "Analysée par l'IA aujourd'hui à 10:15",
   },
 };
 
@@ -251,7 +248,7 @@ export const EX_2041_UNDER_READING: ShownInvoiceRead = {
   recordShown: "Enregistrer la facture",
   canRecord: false,
   recordHelp: null,
-  file: { ...EX_2041_READ.file, readShown: null, costShown: null },
+  file: { ...EX_2041_READ.file, readShown: null },
 };
 
 /** The identifier the core gives the article "Mascarpone 40 %" its recording creates. */
@@ -313,7 +310,7 @@ export const BUTTER_CHANGE: ShownInvoiceLineChange = {
 export const PREVIEW_OF_EX_2041: InvoicePreview = {
   mediaType: "image/png",
   base64: readFileSync(new URL("./photos/facture-exemple.png", import.meta.url)).toString("base64"),
-  pagesShown: "1",
+  pagesShown: "1 page",
 };
 
 /** No article of the station holds what was searched. */

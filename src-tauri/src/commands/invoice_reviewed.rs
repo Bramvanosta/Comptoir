@@ -37,7 +37,6 @@ use comptoir_purchasing::{
 };
 use uuid::Uuid;
 
-use super::assistant::cost_shown;
 use super::input::{name_refused, typed_quantity};
 use super::invoices::{READING_UNDER_WAY, failure_said};
 use super::moves::{conversion_lacking, dimension_key};
@@ -56,12 +55,8 @@ use crate::contract::{
 };
 use crate::purchasing::PurchasingPorts;
 
-/// Who read the file of an invoice, as "Lue" says it: always the person's asking, a file dropped
-/// or chosen.
-const READ_BY: &str = "par Anthropic, \u{E0} ta demande";
-
-/// What left the Mac with each reading, as "Ce qui est parti" says it.
-const SENT: &str = "la facture, les noms de tes articles et de tes fournisseurs";
+/// What the note of the file says of its last reading, before when it was.
+const READ_BY_AI: &str = "Analys\u{E9}e par l'IA";
 
 // Reading an invoice.
 
@@ -912,10 +907,10 @@ where
         file: ShownInvoiceFile {
             name: invoice.file_name().to_string(),
             is_a_photo: invoice.file_kind() != InvoiceFileKind::Pdf,
-            read_shown: last_read.map(|at| checked_shown(station_time.at_the_station(at), today)),
-            read_by_shown: READ_BY.to_string(),
-            sent_shown: SENT.to_string(),
-            cost_shown: (!invoice.readings().is_empty()).then(|| cost_shown(invoice.cost())),
+            read_shown: last_read.map(|at| {
+                let when = checked_shown(station_time.at_the_station(at), today);
+                format!("{READ_BY_AI} {when}")
+            }),
         },
     };
     Ok(WithExact { shown, exact })
@@ -1011,7 +1006,9 @@ where
     Ok(InvoicePreview {
         media_type: media_type.to_string(),
         base64: BASE64.encode(bytes),
-        pages_shown: pages.map_or_else(String::new, |pages| shown_number(pages as u64)),
+        pages_shown: pages.map_or_else(String::new, |pages| {
+            shown_count(pages as u64, "page", "pages")
+        }),
     })
 }
 

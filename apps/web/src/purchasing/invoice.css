@@ -71,6 +71,14 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 
+/* The note of the last reading and of the pages, under the picture, discreet. */
+.invoice-file-note {
+  margin: 0 0 var(--space-12);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
 .invoice-hint {
   margin: var(--space-8) 0 0;
   color: var(--muted);

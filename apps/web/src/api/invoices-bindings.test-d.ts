@@ -162,7 +162,11 @@ describe("the commands of an invoice reviewed", () => {
     >();
     expectTypeOf<ShownInvoiceLine["said"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownInvoiceTotal["checked"]>().toEqualTypeOf<Toned>();
-    expectTypeOf<ShownInvoiceFile["costShown"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceFile>().toEqualTypeOf<{
+      name: string;
+      isAPhoto: boolean;
+      readShown: string | null;
+    }>();
   });
 
   it("CPT-29.14 AC5: the first page is a picture in base 64, the file opened in Aperçu", () => {

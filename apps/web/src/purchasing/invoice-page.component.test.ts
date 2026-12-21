@@ -157,11 +157,11 @@ test("CPT-29.7 AC1: EX-2041 read shows its title, its subtitle, the four fields,
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBe(420);
-  await expect(inspector).toContainText("Luepar Anthropic, à ta demandeaujourd'hui à 10:15");
-  await expect(inspector.locator(".ui-line").filter({ hasText: "Pages" })).toHaveText("Pages1");
-  await expect(inspector).toContainText(
-    "Ce qui est partila facture, les noms de tes articles et de tes fournisseursenviron 0,02 $",
+  await expect(inspector.locator(".invoice-file-note")).toHaveText(
+    "Analysée par l'IA aujourd'hui à 10:15, 1 page",
   );
+  await expect(inspector).not.toContainText("Ce qui est parti");
+  await expect(inspector).not.toContainText("$");
   await expect(inspector.getByRole("button", { name: "Ouvrir dans Aperçu" })).toBeVisible();
   await keepScreen(page);
 });

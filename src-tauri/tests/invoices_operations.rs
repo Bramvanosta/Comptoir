@@ -523,15 +523,9 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
 
     assert_eq!(read.file.name, example_data().invoice_to_read.file_name);
     assert!(!read.file.is_a_photo);
-    assert_eq!(read.file.read_by_shown, "par Anthropic, \u{E0} ta demande");
-    assert_eq!(
-        read.file.sent_shown,
-        "la facture, les noms de tes articles et de tes fournisseurs"
-    );
-    assert_eq!(read.file.cost_shown.as_deref(), Some("environ 0,02\u{A0}$"));
     assert_eq!(
         read.file.read_shown.as_deref(),
-        Some("aujourd'hui \u{E0} 10:15")
+        Some("Analys\u{E9}e par l'IA aujourd'hui \u{E0} 10:15")
     );
 }
 
@@ -548,7 +542,7 @@ async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_it
     assert_eq!(preview.media_type, "image/png");
     assert_eq!(BASE64.decode(&preview.base64).expect("base 64"), DRAWN);
     // The pages the drawing counted.
-    assert_eq!(preview.pages_shown, "2");
+    assert_eq!(preview.pages_shown, "2 pages");
 
     let unknown = read_invoice_preview_inner(
         ports.unit,

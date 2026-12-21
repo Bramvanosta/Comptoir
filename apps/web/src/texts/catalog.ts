@@ -988,9 +988,8 @@ export const catalog = {
       file: "Le fichier",
       pictureOf: "Première page de {{name}}",
       pictureFailed: "L'aperçu du fichier n'a pas pu être fait.",
-      read: "Lue",
-      pages: "Pages",
-      sent: "Ce qui est parti",
+      // When the AI last read the file, then its pages: "Analysée par l'IA aujourd'hui à 11:02, 2 pages".
+      readAndPages: "{{read}}, {{pages}}",
       line: "Ligne {{number}}",
       quantity: "Quantité",
       unitPrice: "Prix unitaire HT",

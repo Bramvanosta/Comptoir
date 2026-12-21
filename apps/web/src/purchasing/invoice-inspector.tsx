@@ -159,9 +159,32 @@ function Part({
 }
 
 /**
+ * The note under the picture of the file (Recette 0.3.0-rc.2, CPT-23 and CPT-24): when the AI last
+ * read it and its pages once the picture is there, "Analysée par l'IA aujourd'hui à 11:02, 2 pages"
+ * (example), each part the core's; nothing while neither is known.
+ */
+function FileNote({
+  readShown,
+  pagesShown,
+}: {
+  readonly readShown: string | null;
+  readonly pagesShown: string | undefined;
+}): ReactNode {
+  const { t } = useTranslation();
+  const pages = pagesShown === "" ? undefined : pagesShown;
+  if (readShown === null && pages === undefined) {
+    return null;
+  }
+  const said =
+    readShown !== null && pages !== undefined
+      ? t("purchasing.invoice.readAndPages", { read: readShown, pages })
+      : (readShown ?? pages);
+  return <p className="invoice-file-note">{said}</p>;
+}
+
+/**
  * The file of the invoice (`M5-lecture`): its name, the picture of its first page the core made,
- * when it was read and by whom, its pages once the picture is there, what left the Mac and what
- * its readings cost, then "Ouvrir dans Aperçu". Every word but the titles is the core's.
+ * the note of its last reading and its pages, then "Ouvrir dans Aperçu".
  */
 function FileInspector({
   invoiceId,
@@ -194,23 +217,7 @@ function FileInspector({
         ) : null}
       </Part>
       <section className="article-inspector-section">
-        <Lines>
-          {file.readShown === null ? null : (
-            <Line
-              label={t("purchasing.invoice.read")}
-              detail={file.readByShown}
-              value={file.readShown}
-            />
-          )}
-          {picture.preview === undefined ? null : (
-            <Line label={t("purchasing.invoice.pages")} value={picture.preview.pagesShown} />
-          )}
-          <Line
-            label={t("purchasing.invoice.sent")}
-            detail={file.sentShown}
-            {...(file.costShown === null ? {} : { value: file.costShown })}
-          />
-        </Lines>
+        <FileNote readShown={file.readShown} pagesShown={picture.preview?.pagesShown} />
         <div className="article-inspector-actions">
           <Button onClick={() => void desktopApi.openInvoiceFile(invoiceId).catch(() => undefined)}>
             {t("purchasing.invoice.openInPreview")}
