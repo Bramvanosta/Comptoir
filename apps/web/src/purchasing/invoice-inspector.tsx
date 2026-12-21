@@ -308,6 +308,8 @@ function FileInspector({
           <div className="invoice-picture-frame">
             <img
               className="invoice-picture"
+              // A page is paper in both appearances: its ground the white of the light one.
+              data-theme="light"
               src={picture.address}
               alt={t("purchasing.invoice.pictureOf", {
                 page: picture.preview?.page ?? 1,

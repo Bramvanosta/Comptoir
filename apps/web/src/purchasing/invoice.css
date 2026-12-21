@@ -62,12 +62,15 @@
   border-radius: var(--radius-6);
 }
 
+/* The page on the white of paper in both appearances, under a picture whose ground the file leaves
+   transparent, its ink otherwise on the dark of the inspector (acceptance of 0.3.0-rc.2, CPT-30). */
 .invoice-picture {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: auto;
   border-radius: var(--radius-6);
+  background: var(--surface);
   box-shadow: 0 0 0 1px var(--line);
 }
 

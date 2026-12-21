@@ -640,6 +640,19 @@ test("CPT-29.7: the first page is drawn once, the file shown again after a line 
   expect(askedAgain).toHaveLength(0);
 });
 
+test("CPT-30: in the dark appearance, the page of the file is drawn on the white of paper", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTheInvoice(page, "picture-on-paper");
+  const picture = inspectorOf(page).getByRole("img", { name: "Page 1 de EX-2041.pdf" });
+  await expect(picture).toBeVisible();
+
+  await expect(picture).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(inspectorOf(page)).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await keepScreen(page);
+});
+
 /** EX-2041 as a file of three pages, the page asked drawn as the first is. */
 function answerThreePages(page: Page): void {
   for (const shown of [1, 2, 3]) {
