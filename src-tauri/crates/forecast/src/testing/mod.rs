@@ -1,6 +1,7 @@
-//! For tests only (feature `test-support`): the builder of a forecast, valid by default and
-//! changed by one call, its store in memory, written through the in-memory write unit of the
-//! journal, which it reads inside a unit, and the contract suite every adapter of its ports passes.
+//! For tests only (feature `test-support`): the builders of a forecast and of a sale, valid by
+//! default and changed by one call, their store in memory, written through the in-memory write
+//! unit of the journal, which it reads inside a unit, the products of the forecast in memory, and
+//! the contract suite every adapter of its ports passes.
 
 pub mod contract;
 
@@ -10,8 +11,10 @@ use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
 
 use crate::{
-    ContributionBase, Forecast, ForecastAddition, ForecastDescription, ForecastId, ForecastReading,
-    ForecastRepository, HoursOfTheMonths, Month,
+    AssumptionSource, ChannelId, ContributionBase, Forecast, ForecastAddition, ForecastDescription,
+    ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Month,
+    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleDescription,
+    SaleId, SaleWay,
 };
 
 /// The identifier of the example forecast.
@@ -76,6 +79,87 @@ impl ForecastBuilder {
     /// The forecast, or a panic: a builder builds no forecast the domain refuses.
     pub fn build(self) -> Forecast {
         Forecast::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// The identifier of the example sale.
+pub fn a_sale_id() -> SaleId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0d21).into()
+}
+
+/// The identifier of the example channel.
+pub fn a_channel_id() -> ChannelId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0c01).into()
+}
+
+/// The same value each month of the first year.
+pub fn each_month(value: Ratio) -> [Ratio; 12] {
+    std::array::from_fn(|_| value.clone())
+}
+
+/// An example sale, valid as it is, of the example forecast: "Privatisations exemple", an amount
+/// over the year of 1 200 € on the example channel, a twelfth of it each month, 1 h for each 100 €, estimated, without a note nor last year's figure.
+/// `a_sale().named("…").on(channel).sold(way).build()`.
+pub fn a_sale() -> SaleBuilder {
+    let shares = each_month(Ratio::of(25, 3));
+    SaleBuilder(SaleDescription {
+        id: a_sale_id(),
+        forecast_id: a_forecast_id(),
+        name: "Privatisations exemple".to_string(),
+        channel_id: a_channel_id(),
+        way: SaleWay::AmountOverTheYear {
+            amount: Amount::of_euros(Ratio::from(1_200)),
+            shares,
+            hours_per_100_euros: Ratio::one(),
+            last_year_shares: None,
+        },
+        source: AssumptionSource::Estimated,
+        note: None,
+        last_year: None,
+    })
+}
+
+pub struct SaleBuilder(SaleDescription);
+
+impl SaleBuilder {
+    pub fn with_id(mut self, id: SaleId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    pub fn on(mut self, channel_id: ChannelId) -> Self {
+        self.0.channel_id = channel_id;
+        self
+    }
+
+    pub fn sold(mut self, way: SaleWay) -> Self {
+        self.0.way = way;
+        self
+    }
+
+    pub fn from(mut self, source: AssumptionSource) -> Self {
+        self.0.source = source;
+        self
+    }
+
+    pub fn noted(mut self, note: &str) -> Self {
+        self.0.note = Some(note.to_string());
+        self
+    }
+
+    pub fn last_year(mut self, amount: Amount) -> Self {
+        self.0.last_year = Some(amount);
+        self
+    }
+
+    /// The sale, or a panic: a builder builds no sale the domain refuses.
+    pub fn build(self) -> Sale {
+        Sale::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 
@@ -165,5 +249,50 @@ impl ForecastReading for InMemoryWriteUnit<InMemoryForecast> {
 
     async fn find_forecast(&self) -> Result<Option<Forecast>, InMemoryFailure> {
         Ok(self.stores().forecast)
+    }
+}
+
+/// The products of the forecast in memory: the products of each channel given, and the cost of
+/// each recipe given.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InMemoryProducts {
+    channels: Vec<(ChannelId, Vec<ProductForTheForecast>)>,
+    recipes: Vec<RecipeCost>,
+}
+
+impl InMemoryProducts {
+    /// These products too, on the channel, after those it sells already.
+    pub fn selling(mut self, channel_id: ChannelId, products: Vec<ProductForTheForecast>) -> Self {
+        match self.channels.iter_mut().find(|(id, _)| *id == channel_id) {
+            Some((_, sold)) => sold.extend(products),
+            None => self.channels.push((channel_id, products)),
+        }
+        self
+    }
+
+    /// The cost of a piece of a recipe too.
+    pub fn costing(mut self, recipe: RecipeCost) -> Self {
+        self.recipes.push(recipe);
+        self
+    }
+}
+
+impl ProductsForTheForecast for InMemoryProducts {
+    type Error = InMemoryFailure;
+
+    async fn products_of_channel(
+        &self,
+        channel_id: ChannelId,
+    ) -> Result<Option<Vec<ProductForTheForecast>>, InMemoryFailure> {
+        let found = self.channels.iter().find(|(id, _)| *id == channel_id);
+        Ok(found.map(|(_, products)| products.clone()))
+    }
+
+    async fn cost_of_a_recipe(
+        &self,
+        recipe_id: RecipeId,
+    ) -> Result<Option<RecipeCost>, InMemoryFailure> {
+        let found = self.recipes.iter().find(|cost| cost.recipe == recipe_id);
+        Ok(found.cloned())
     }
 }

@@ -5,9 +5,11 @@
 //! for each month; their hours of each month of the first year; and the change of the sales of
 //! years 2 and 3, each on the year before. Every assumption carries its source, measured,
 //! contract, quote, survey, estimated or to estimate, and may carry a note of several lines. Its
-//! application: the use cases that start, read and change the forecast, each write journaled as
-//! `forecast`, and the undo of a write of the forecast, through its ports, the forecast written in
-//! a unit and read outside one.
+//! sales, each the way it is sold: visitors and a basket, by market, a gathering or an amount over
+//! the year, on a channel, and the value and the cost of one unit of each, from the products
+//! Profitability gives. Its application: the use cases that start, read and change the forecast,
+//! each write journaled as `forecast`, and the undo of a write of the forecast, through its ports,
+//! the forecast written in a unit and read outside one.
 
 mod application;
 mod domain;
@@ -19,7 +21,9 @@ pub use application::forecast::{
     FORECAST_OBJECT_KIND, JOURNALED_FORECAST, NO_FORECAST_MESSAGE, StartForecastOutcome,
     StartForecastPorts, StartForecastRequest, change_forecast, read_forecast, start_forecast,
 };
-pub use application::ports::{ForecastAddition, ForecastReading, ForecastRepository};
+pub use application::ports::{
+    ForecastAddition, ForecastReading, ForecastRepository, ProductsForTheForecast,
+};
 pub use application::undo_write::{
     FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
     UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
@@ -31,3 +35,13 @@ pub use domain::forecast::{
     HoursOfTheMonths, PAY_MESSAGE, RATE_MESSAGE,
 };
 pub use domain::month::{MONTHS_IN_A_YEAR, Month};
+pub use domain::product::{PieceCost, ProductForTheForecast, RecipeCost};
+pub use domain::sale::{
+    AMOUNT_MESSAGE, ArticleId, BasketLine, BasketLineId, ChannelId, Helper, MarketAmount,
+    MarketPieces, MarketPiecesId, NAME_TAKEN_MESSAGE, OfTheMonths, PRODUCT_TWICE_MESSAGE, Product,
+    RecipeId, SHARES_MESSAGE, Sale, SaleDescription, SaleField, SaleId, SaleOutcome, SaleWay,
+    WayKind,
+};
+pub use domain::sale_unit::{
+    MissingInAUnit, SaleUnit, SaleUnitKind, UnitLine, mean_cost_rate, unit_of,
+};

@@ -1,6 +1,8 @@
 use std::future::Future;
 
 use crate::domain::forecast::{Forecast, ForecastId};
+use crate::domain::product::{ProductForTheForecast, RecipeCost};
+use crate::domain::sale::{ChannelId, RecipeId};
 
 /// What starting the forecast gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -58,4 +60,24 @@ pub trait ForecastRepository {
         &mut self,
         id: ForecastId,
     ) -> impl Future<Output = Result<bool, Self::Error>>;
+}
+
+/// The products the sales of the forecast sell, read from Profitability (the app crate fulfils it,
+/// CPT-27.20): the products of a channel, each with its price as typed, its VAT rate and what a
+/// piece costs in the forecast with its working time, or what lacks a price; and what one piece of
+/// a recipe of the station costs, the formula of a gathering.
+pub trait ProductsForTheForecast {
+    type Error;
+
+    /// The products sold on the channel; none when no channel has the identifier.
+    fn products_of_channel(
+        &self,
+        channel_id: ChannelId,
+    ) -> impl Future<Output = Result<Option<Vec<ProductForTheForecast>>, Self::Error>>;
+
+    /// What one piece of the recipe costs; none when no recipe of the station has the identifier.
+    fn cost_of_a_recipe(
+        &self,
+        recipe_id: RecipeId,
+    ) -> impl Future<Output = Result<Option<RecipeCost>, Self::Error>>;
 }
