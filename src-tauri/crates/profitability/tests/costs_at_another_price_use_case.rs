@@ -482,7 +482,7 @@ fn recipes_sold_nowhere_are_costed_without_their_margins_and_without_reading_the
         .iter()
         .map(|line| line.recipe.as_str())
         .collect();
-    assert_eq!(names, written, "the six recipes that hold the butter");
+    assert_eq!(names, written, "the seven recipes that hold the butter");
     assert_eq!(costs.margins, [], "sold nowhere");
     assert_eq!(venue_reads.get(), 0, "the venue is not read");
 }

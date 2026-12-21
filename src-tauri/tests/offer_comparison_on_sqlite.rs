@@ -236,11 +236,11 @@ async fn cpt_15_9_ac1_the_butters_offers_compared_with_the_carton_selected() {
     );
     assert_eq!(
         if_chosen.said,
-        "6 recettes moins ch\u{E8}res, aucune ne passe sous son objectif."
+        "7 recettes moins ch\u{E8}res, aucune ne passe sous son objectif."
     );
 }
 
-/// CPT-15.9 AC2: on Salon de thé, the six recipes, the tart at its target, the financier not sold
+/// CPT-15.9 AC2: on Salon de thé, the seven recipes, the tart at its target, the financier not sold
 /// there, the bases said so, each in its category as Recipes keeps it.
 #[tokio::test]
 async fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
@@ -260,7 +260,7 @@ async fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
         .as_ref()
         .expect("what retaining it changes");
     assert_eq!(if_chosen.title, "Si tu retiens Grossiste exemple");
-    assert_eq!(if_chosen.recipes_shown, "6 recettes");
+    assert_eq!(if_chosen.recipes_shown, "7 recettes");
     assert_eq!(
         line_of(&comparison, "Tartelette citron meringu\u{E9}e"),
         (
@@ -316,9 +316,9 @@ async fn cpt_15_9_ac2_on_marche_the_rates_are_those_of_marche() {
     );
 }
 
-/// CPT-15.9 AC3: the butter's last change on SQLite, its six recipes and its four sentences.
+/// CPT-15.9 AC3: the butter's last change on SQLite, its seven recipes and its four sentences.
 #[tokio::test]
-async fn cpt_15_9_ac3_the_butters_last_change_says_its_six_recipes_and_four_margins() {
+async fn cpt_15_9_ac3_the_butters_last_change_says_its_seven_recipes_and_four_margins() {
     let set = LoadedSet::new().await;
 
     let change = set
@@ -328,7 +328,7 @@ async fn cpt_15_9_ac3_the_butters_last_change_says_its_six_recipes_and_four_marg
         .expect("a change");
 
     assert_eq!(change.title, "Ce que la hausse a chang\u{E9}");
-    assert_eq!(change.recipes_shown, "6 recettes");
+    assert_eq!(change.recipes_shown, "7 recettes");
     let line = |name: &str| {
         change
             .recipes
@@ -445,6 +445,7 @@ async fn cpt_15_2_the_butters_last_change_lists_the_pieces_then_the_bases() {
             "Cookie chocolat noisette",
             "Financier noisette",
             "Paris-brest individuel",
+            "Formule brunch",
             "P\u{E2}te sucr\u{E9}e",
             "Cr\u{E8}me citron",
         ]

@@ -5,10 +5,14 @@
 //! charge, 2 an amount of a fixed charge, 3 a target hourly rate, 4 production hours, 5 an
 //! appliance, 6 a price of the kWh, 7 a channel, 8 a sale, 9 a packaging, then, past the decimal
 //! digits, a an invoice, b a line of an invoice and c a label confirmed, which the line that
-//! confirmed it first names: the same count) and the last twelve count, written in decimal
+//! confirmed it first names: the same count, then d an object of the forecast, whose second digit
+//! says which: 1 the forecast, 2 a sale, 3 a line of a basket, 4 the pieces of a product at a
+//! market, 5 a charge, 6 a change of a charge, 7 a person of the staff, 8 an investment, 9 a loan,
+//! a an aid, b a scenario, c a change of a scenario) and the last twelve count, written in decimal
 //! digits: `70000000-0000-4000-8000-000000000105` is the fifth component of the first recipe,
 //! `97000000-0000-4000-8000-000000000002` the second channel, `b0000000-0000-4000-8000-000000000903`
-//! the third line of the ninth invoice.
+//! the third line of the ninth invoice, `d2000000-0000-4000-8000-000000000003` the third sale of
+//! the forecast.
 
 use uuid::Uuid;
 
@@ -24,6 +28,7 @@ const PROFITABILITY: u128 = 9;
 const INVOICE: u128 = 0xa;
 const INVOICE_LINE: u128 = 0xb;
 const LABEL_CONFIRMED: u128 = 0xc;
+const FORECAST: u128 = 0xd;
 const FIXED_CHARGE: u128 = 1;
 const FIXED_CHARGE_AMOUNT: u128 = 2;
 const TARGET_HOURLY_RATE: u128 = 3;
@@ -33,12 +38,25 @@ const KWH_PRICE: u128 = 6;
 const CHANNEL: u128 = 7;
 const SALE: u128 = 8;
 const PACKAGING: u128 = 9;
+const THE_FORECAST: u128 = 1;
+const FORECAST_SALE: u128 = 2;
+const BASKET_LINE: u128 = 3;
+const MARKET_PIECES: u128 = 4;
+const FORECAST_CHARGE: u128 = 5;
+const CHARGE_CHANGE: u128 = 6;
+const STAFF: u128 = 7;
+const INVESTMENT: u128 = 8;
+const LOAN: u128 = 9;
+const AID: u128 = 0xa;
+const SCENARIO: u128 = 0xb;
+const SCENARIO_CHANGE: u128 = 0xc;
 /// A recipe counts its components and its steps from 1 to 99, an invoice its lines.
 const PLACES: u128 = 100;
 
 /// The place of the first digit, the kind, in the 128 bits of a UUID.
 const KIND_AT: u32 = 124;
-/// The place of the second digit, which says what an object of Profitability is.
+/// The place of the second digit, which says what an object of Profitability or of the forecast
+/// is.
 const KIND_OF_PROFITABILITY_AT: u32 = 120;
 /// The version 4 and the variant of RFC 9562, at their places: `-4000-8000-`, as the TypeScript
 /// writes them, so that each identifier is a valid UUID.
@@ -67,6 +85,11 @@ const fn identifier(kind: u128, count: u128) -> Uuid {
 /// The identifier of an object of Profitability: 9, then the digit of its kind.
 const fn of_profitability(kind: u128, count: u128) -> Uuid {
     Uuid::from_u128(identifier(PROFITABILITY, count).as_u128() | (kind << KIND_OF_PROFITABILITY_AT))
+}
+
+/// The identifier of an object of the forecast: d, then the digit of its kind.
+const fn of_the_forecast(kind: u128, count: u128) -> Uuid {
+    Uuid::from_u128(identifier(FORECAST, count).as_u128() | (kind << KIND_OF_PROFITABILITY_AT))
 }
 
 /// The suppliers.
@@ -141,6 +164,7 @@ pub mod category_id {
     pub const ENTREMETS: Uuid = identifier(CATEGORY, 4);
     pub const BASES: Uuid = identifier(CATEGORY, 5);
     pub const BOISSONS: Uuid = identifier(CATEGORY, 6);
+    pub const FORMULES: Uuid = identifier(CATEGORY, 7);
 }
 
 /// The recipes.
@@ -162,6 +186,7 @@ pub mod recipe_id {
     pub const CAFE_CREME: Uuid = identifier(RECIPE, 12);
     pub const CHOCOLAT_CHAUD: Uuid = identifier(RECIPE, 13);
     pub const MATCHA_LATTE: Uuid = identifier(RECIPE, 14);
+    pub const FORMULE_BRUNCH: Uuid = identifier(RECIPE, 15);
 }
 
 /// The identifier of a purchase price, by its count.
@@ -262,4 +287,59 @@ pub const fn sale_id(count: u128) -> Uuid {
 /// The identifier of a packaging, by its count.
 pub const fn packaging_id(count: u128) -> Uuid {
     of_profitability(PACKAGING, count)
+}
+
+/// The forecast and its objects, each by its count in its kind.
+pub mod forecast_id {
+    use super::{
+        AID, BASKET_LINE, CHARGE_CHANGE, FORECAST_CHARGE, FORECAST_SALE, INVESTMENT, LOAN,
+        MARKET_PIECES, SCENARIO, SCENARIO_CHANGE, STAFF, THE_FORECAST, of_the_forecast,
+    };
+    use uuid::Uuid;
+
+    pub const FORECAST: Uuid = of_the_forecast(THE_FORECAST, 1);
+
+    pub const fn sale(count: u128) -> Uuid {
+        of_the_forecast(FORECAST_SALE, count)
+    }
+
+    pub const fn basket_line(count: u128) -> Uuid {
+        of_the_forecast(BASKET_LINE, count)
+    }
+
+    pub const fn market_pieces(count: u128) -> Uuid {
+        of_the_forecast(MARKET_PIECES, count)
+    }
+
+    pub const fn charge(count: u128) -> Uuid {
+        of_the_forecast(FORECAST_CHARGE, count)
+    }
+
+    pub const fn charge_change(count: u128) -> Uuid {
+        of_the_forecast(CHARGE_CHANGE, count)
+    }
+
+    pub const fn staff(count: u128) -> Uuid {
+        of_the_forecast(STAFF, count)
+    }
+
+    pub const fn investment(count: u128) -> Uuid {
+        of_the_forecast(INVESTMENT, count)
+    }
+
+    pub const fn loan(count: u128) -> Uuid {
+        of_the_forecast(LOAN, count)
+    }
+
+    pub const fn aid(count: u128) -> Uuid {
+        of_the_forecast(AID, count)
+    }
+
+    pub const fn scenario(count: u128) -> Uuid {
+        of_the_forecast(SCENARIO, count)
+    }
+
+    pub const fn scenario_change(count: u128) -> Uuid {
+        of_the_forecast(SCENARIO_CHANGE, count)
+    }
 }

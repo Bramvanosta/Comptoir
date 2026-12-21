@@ -2,7 +2,7 @@
 
 Example data, fictional from end to end: the pastry shop of the mockups (`mockups/m1.html` and the Prune A mockups of M2). No name, price or recipe here is real.
 
-The file has three parts: the material cost of each recipe, then the full cost and the margin of the products of M2, then the costs and the margins a price that changes changes, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
+The file has four parts: the material cost of each recipe, then the full cost and the margin of the products of M2, then the costs and the margins a price that changes changes, then the forecast, below. Each case of this first part is the material cost of one recipe of the example data set (`src/recipes.rs` and `src/purchases.rs` of this crate), computed by hand from the figures of the set, on the day of the set, 30 November 2026. A program reads this file too: the cost computation is proven against it (docs/decisions.md, Q-501 and Q-509).
 
 How a line is computed:
 
@@ -227,6 +227,22 @@ Yield: 1 piece
 Total: 0,59 €
 
 Per unit: 0,59 € per piece, rounded to the cent
+
+## Formule brunch
+
+The formula of the brunch of the forecast (the fourth part), what a person is served: three recipes in pieces, each at its own material cost per piece, a tart of 12 pieces at 9,5976 € the batch giving 0,7998 € a piece.
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | 1 piece |  | 1 piece |  | 0,7998 € / piece | 0,7998 € |
+| Café crème | 1 piece |  | 1 piece |  | 0,32 € / piece | 0,32 € |
+| Financier noisette | 2 pieces |  | 2 pieces |  | 0,28 € / piece | 0,56 € |
+
+Total: 1,6798 €
+
+Per unit: 1,68 € per piece, rounded to the cent
 
 # Reference cases of the full cost and the margin
 
@@ -564,10 +580,11 @@ The full cost of each batch on the day of the set, which one side of each case i
 - Cookie chocolat noisette: 9,84 € of material, 27 min of work, so 9 € of labour and 4,05 € of workshop, and the four ventilé 0,72 kWh, 0,18 €: 23,07 €.
 - Financier noisette: 8,40 € of material, 26 min of work, so 26/3 € of labour and 3,90 € of workshop, and the four ventilé 0,9 kWh, 0,225 €: 2543/120 €.
 - Paris-brest individuel: 9,80 € of material, 38 min of work, 33 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 38/3 € of labour and 5,70 € of workshop, and the four ventilé 2,4 kWh, 0,60 €: 863/30 €.
+- Formule brunch: 1,6798 € of material, 161/15 min of work, 2 of its own, 6 of the tart (a twelfth of its 72), 1 of the café crème and 26/15 of the two financiers (two thirtieths of their 26), so 161/45 € of labour and 1,61 € of workshop, and the energy of its three products, 989/9600 €: 5018831/720000 €. It takes 739/12 g of the butter, 339/12 g through the tart and 2 × 500/30 g through the two financiers, and is sold on no channel.
 
 ## The butter at the unit price of Grossiste exemple's carton
 
-Grossiste exemple's carton of 10 kg made the butter's preferred offer, as the mockup `Article-comparer-offres` asks: 89,00 € from 20 October 2026, 8,90 € the kg against 9,40 € at Laiterie exemple. Its price of 1 December 2026 waits. Each of the six recipes gets cheaper, the tart by 0,1695 € the batch, and no margin passes below its target: the four under it before stay under it, higher.
+Grossiste exemple's carton of 10 kg made the butter's preferred offer, as the mockup `Article-comparer-offres` asks: 89,00 € from 20 October 2026, 8,90 € the kg against 9,40 € at Laiterie exemple. Its price of 1 December 2026 waits. Each of the seven recipes gets cheaper, the tart by 0,1695 € the batch, and no margin passes below its target: the four under it before stay under it, higher.
 
 Article: Beurre doux 82 %
 
@@ -584,6 +601,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
 | Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € per piece | 2,85 € per piece |
+| Formule brunch | 1 piece | 739/12 g | -739/24000 € | 5018831/720000 € | 4996661/720000 € | 6,97 € per piece | 6,94 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -597,7 +615,7 @@ Article: Beurre doux 82 %
 
 ## The butter's last change at Laiterie exemple
 
-The last change of the butter's price at Laiterie exemple, as the mockup `Article-hausse` draws it: the plaque of 1 kg from 9,10 € on 2 October 2026 to 9,40 € on 12 November 2026, its current price. Each of the six recipes gets dearer, the tart by 0,1017 € the batch, which its price per piece, 3,74 €, hides. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,4 % to 40,3 %, still at its target.
+The last change of the butter's price at Laiterie exemple, as the mockup `Article-hausse` draws it: the plaque of 1 kg from 9,10 € on 2 October 2026 to 9,40 € on 12 November 2026, its current price. Each of the seven recipes gets dearer, the tart by 0,1017 € the batch, which its price per piece, 3,74 €, hides. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,4 % to 40,3 %, still at its target.
 
 Article: Beurre doux 82 %
 
@@ -614,6 +632,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
 | Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € per piece | 2,88 € per piece |
+| Formule brunch | 1 piece | 739/12 g | 0,018475 € | 5005529/720000 € | 5018831/720000 € | 6,95 € per piece | 6,97 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -627,7 +646,7 @@ Article: Beurre doux 82 %
 
 ## The butter at 9,60 € read on EX-2041
 
-The price of the butter the invoice to read gives, EX-2041 of Laiterie exemple, 28 November 2026: the plaque of 1 kg from 9,40 € on 12 November 2026, its current price, to 9,60 € on the invoice's day, read on its line "BEURRE DX 82% PLQ 1KG", 10 at 9,60 €. Each of the six recipes gets dearer by 0,20 € a kilogram of the butter it takes, the tart by 0,0678 € the batch, which takes its price per piece from 3,74 € to 3,75 €. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,3 % to 40,2 %, still at its target.
+The price of the butter the invoice to read gives, EX-2041 of Laiterie exemple, 28 November 2026: the plaque of 1 kg from 9,40 € on 12 November 2026, its current price, to 9,60 € on the invoice's day, read on its line "BEURRE DX 82% PLQ 1KG", 10 at 9,60 €. Each of the seven recipes gets dearer by 0,20 € a kilogram of the butter it takes, the tart by 0,0678 € the batch, which takes its price per piece from 3,74 € to 3,75 €. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,3 % to 40,2 %, still at its target.
 
 Article: Beurre doux 82 %
 
@@ -644,6 +663,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | 0,066 € | 23,07 € | 23,136 € | 0,96 € per piece | 0,96 € per piece |
 | Financier noisette | 30 pieces | 500 g | 0,10 € | 2543/120 € | 511/24 € | 0,71 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,09 € | 863/30 € | 8657/300 € | 2,88 € per piece | 2,89 € per piece |
+| Formule brunch | 1 piece | 739/12 g | 739/60000 € | 5018831/720000 € | 5027699/720000 € | 6,97 € per piece | 6,98 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -654,3 +674,443 @@ Article: Beurre doux 82 %
 | Financier noisette | Marché | 1,60 € | 5,5 % | 0,15 € | 35 % | 0,86 € | 0,86 € | 43,5 % | 43,3 % | reached | reached |
 | Paris-brest individuel | Salon de thé | 4,60 € | 10 % | 0 € | 40 % | 2,88 € | 2,89 € | 31,2 % | 31,0 % | under it | under it |
 | Paris-brest individuel | Commande | 4,80 € | 5,5 % | 0,28 € | 35 % | 3,16 € | 3,17 € | 30,6 % | 30,4 % | under it | under it |
+
+# Reference cases of the forecast
+
+Each case of this fourth part is a part of the forecast of the example data set over three years from January 2027 (`src/forecast.rs` of this crate), computed by hand from the figures of the set: its products, their recipes and their prices on their channels on the day of the set, 30 November 2026, and the forecast's own settings, calendar, sales, charges, staff, investments, financing and scenarios. The forecast in the core is proven against it (docs/decisions.md, "The forecast, redrawn from a spreadsheet" and "The choices of the tickets of M4").
+
+The cases are computed at the set's venue made not subject to VAT, as the mockups are drawn: a price is the price typed, and a cost the purchase prices as typed.
+
+The forecast of the set, every figure an example:
+
+- Settings: from January 2027; contributions of 13 % on the turnover; 1 800 € net a month aimed for; 115 h a month; the sales of year 2 at + 8 % on year 1, those of year 3 at + 5 % on year 2.
+- Calendar: 0, 20, 22, 21, 24, 25, 26, 26, 24, 22, 20 and 21 days open from January to December, 251 over eleven months; January closed, winter from February to April and from October to December, summer from May to September.
+- Sales: "Salon de thé", visitors and basket on Salon de thé, 12 visitors a day in winter and 18 in summer, a basket of 1 Thé vert sencha and 0,5 Tartelette citron meringuée; "Marché du samedi", by market on Marché, 24 Tartelette citron meringuée, 40 Financier noisette, 30 Thé vert sencha and 20 Limonade 33 cl a market, 30 € of placement, 4 markets each month from February; "Brunch du dimanche", a gathering on Salon de thé, 25 € a person, 14 people in winter and 26 in summer, the formula "Formule brunch", one date each month open, 6 h a date, the helper "Extra du brunch" at 70 € a date; "Goûters d'entreprise", an amount over the year on Salon de thé, 4 000 €, 0, 4, 4, 6, 8, 10, 14, 14, 12, 8, 8 and 12 % from January to December, 1 h for each 100 €.
+- Charges of each month, 1 080 € kept: Loyer 400 € (450 € from January 2029), Électricité et eau 180 €, Assurances 170 €, Comptable, caisse, banque 190 €, Autres charges 140 €. Of each year: CFE 600 € in December, a tax; Contrôle des extincteurs 60 € in March. In a share of sales: Carte bancaire 1,75 % of the salon, the brunch and the goûters; Hygiène et entretien 1 % of every sale. Of the start: Dépôt de garantie 800 € and Stock de départ 600 €, in cash only; Frais de création 250 €, a charge of the first year.
+- Staff: Renfort d'été at 17,50 € an hour, 65 h in July and in August.
+- Investments: nine, 12 500 € kept, depreciated over 10 years (Peinture et électricité 1 800 €, Comptoir et rangements 1 400 €), 5 years (Machine à café, d'occasion 2 400 €, Vitrine réfrigérée, d'occasion 1 800 €, Lave-vaisselle 1 900 €, Vitrine sèche 400 €) and 3 years (Vaisselle et service 1 600 €, Caisse et imprimante 700 €, Ordinateur portable 500 €).
+- Financing: an own contribution of 8 000 €; Emprunt bancaire 10 000 € at 4 % a year over 60 months; Prêt d'honneur 4 000 € without interest over 48 months after 6 months of deferral; Aide à la création 1 500 € in April 2027.
+- Scenarios: "Prudent", every sale at 80 % then the goûters at 3 000 €; "Ambitieux", every sale at 115 %.
+
+How a case is computed:
+
+- The cost of a piece on its channel is its material, the total of its recipe's case in the first part over its yield, its energy, that of its case in the second part over its yield, its bases pro rata, and the costs of its channel, the packaging a piece takes and the flat amount of the channel for each piece. An article resold as it is costs its purchase price for one piece. The working time of a piece counts in hours, never in its cost: the labour and the workshop stay out, the forecast's charges being its own.
+- The visitors of a month are its days open times the visitors a day of its season, none in a month closed; a visitor buys the basket, its value, its cost and its working time those of its products times their quantities.
+- A market sells its pieces at their prices on Marché; its cost is the material, the packaging and the energy of its pieces, and its channel fees are the flat amount of each piece and its placement.
+- A gathering sells its people of the season on each date at its price; the cost of a person is that of one piece of its formula, a recipe of the station, its material and its energy, no channel cost; its hours are its hours a date alone, and its helper is paid at each date, counted in the staff.
+- An amount over the year sells its share of each month; its cost is its turnover at the mean of the cost rates of the products of its channel, each counted once, a cost rate being a product's cost over its price; it takes 1 h for each 100 €.
+- A share of sales is taken on the sales of each month it is on. The variable costs are the material, packaging and energy, then the channel fees: the flat amounts, the placement and the shares of sales.
+- A charge of each month counts its amount kept each month, a dated change from its month; a charge of each year is spread over the twelve months in the result and paid in its month in the cash plan. The start in cash only counts in the cash plan alone; the start that is a charge counts in the result of January of the first year and is paid at the start.
+- The staff is the hours of each month at the hourly cost, and the helper of a gathering at each of its dates. The depreciation of an investment is its amount kept over its years, a twelfth of its year each month from the first month.
+- A loan pays, from the month after the first month or after its deferral, the amount × r ÷ (1 - (1 + r) to the power of minus its months), r being the yearly rate ÷ 12, rounded to the cent, or the amount over its months without interest; the interest of a month is what is left to pay × r, rounded to the cent, the capital the payment less the interest, and the last payment takes what is left. The interest counts in the result, the capital in the cash plan.
+- The result is the turnover less the variable costs, the charges, the staff, the start that is a charge, the depreciation and the interest. The contributions of a month are its turnover at the rate. What is left is the result less the contributions; a month, the year's over 12; an hour, the year's over the person's hours of the year.
+- The break-even is the charges, the staff, the start, the depreciation and the interest of the year, plus twelve times the pay aimed for with the pay, over the margin rate on variable costs less the contribution rate; it is reached in the month the turnover added since January reaches it, or none.
+- The cash plan starts in January with the own contribution and the loans less the investments and the whole start; the aid comes in its month; then each month the sales come in, and go out the variable costs, the staff, the charges paid in their month, the contributions, the loan payments and the drawings, the pay aimed for each month from the first month open, February. The depreciation is not in it. On equal figures, the first month is the lowest or the highest.
+- The financing plan of a year sets its needs, the investments, the deposit and the stock, the capital repaid and the drawings, against its resources, the own contribution, the loans, the aids and the self-financing capacity, what is left and the depreciation; its change is the change of the cash plan over the year.
+- Years 2 and 3 apply each year's change to every sale's units on the year before, keeping the prices, the charges as dated, the staff and the helper's dates.
+- A scenario changes the base with the values its changes set first, a percentage of every sale applying on top of them whatever the order of the changes, as the mockup computes it: "Prudent" sells 2 400 € of goûters, 3 000 € at 80 %. The sensitivity sets every sale at 80, 90, 110 and 120 %.
+
+Every figure is computed exact. The tables of the products and of the units of a sale write them exact, a figure that no decimal writes as a fraction of whole numbers; every other figure is rounded half away from zero to the decimals it writes, an amount to the cent, hours to the hundredth, a rate to the tenth or to the hundredth. A bound of an incomplete cost is `at least` or `at most`.
+
+## The sales of the first year
+
+The four sales of the forecast, month by month over the first year, 2027, then over the year. First the products the sales sell, each with the cost of a piece on its channel, its material, its energy and the costs of its channel, exact, its cost rate on Salon de thé, and its working time; then the unit of each sale, a visitor, a market, a person or 100 € of an amount; then each sale's months, the months together and the year. The salon's basket is worth 4,50 € of tea and half of 6,90 € of tart, 7,95 €, and costs the tea's 421/2400 € and half the tart's 202577/240000 €.
+
+| Product | Channel | Price | Material | Energy | Channel costs | Cost | Cost rate | Working time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | Salon de thé | 6,90 € | 0,7998 € | 17/384 € | 0,00 € | 202577/240000 € | 202577/16560 % | 6 min |
+| Paris-brest individuel | Salon de thé | 4,60 € | 0,98 € | 0,06 € | 0,00 € | 1,04 € | 520/23 % | 3,8 min |
+| Thé vert sencha | Salon de thé | 4,50 € | 0,15875 € | 1/60 € | 0,00 € | 421/2400 € | 421/108 % | 1 min |
+| Café crème | Salon de thé | 3,50 € | 0,32 € | 0,04375 € | 0,00 € | 0,36375 € | 291/28 % | 1 min |
+| Chocolat chaud | Salon de thé | 4,20 € | 0,606 € | 7/120 € | 0,00 € | 1993/3000 € | 1993/126 % | 2 min |
+| Matcha latte | Salon de thé | 5,00 € | 0,59 € | 0,04375 € | 0,00 € | 0,63375 € | 12,675 % | 2 min |
+| Tartelette citron meringuée | Marché | 5,00 € | 0,7998 € | 17/384 € | 0,43 € | 305777/240000 € |  | 6 min |
+| Financier noisette | Marché | 1,60 € | 0,28 € | 0,0075 € | 0,15 € | 0,4375 € |  | 13/15 min |
+| Thé vert sencha | Marché | 3,50 € | 0,15875 € | 1/60 € | 0,27 € | 1069/2400 € |  | 1 min |
+| Limonade 33 cl | Marché | 3,00 € | 1,10 € | 0,00 € | 0,15 € | 1,25 € |  | 0 min |
+| Formule brunch |  |  | 1,6798 € | 989/9600 € | 0 € | 427877/240000 € |  |  |
+
+Cost rate of an amount on Salon de thé: 5398979/417312 %
+
+That is the mean of the cost rates of the six products of Salon de thé, each counted once, 12,94 % rounded to the hundredth.
+
+| Sale unit | Way | Channel | Unit | Value | Cost | Flat amounts | Placement | Working time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Salon de thé | visitors and basket | Salon de thé | visitor | 7,95 € | 286777/480000 € | 0 € | 0 € | 4 min |
+| Marché du samedi | by market | Marché | market | 349,00 € | 69,3402 € | 17,10 € | 30,00 € | 626/3 min |
+| Brunch du dimanche | gathering | Salon de thé | person | 25,00 € | 427877/240000 € | 0 € | 0 € |  |
+| Goûters d'entreprise | amount over the year | Salon de thé | 100 € | 100 € | 5398979/417312 € | 0 € | 0 € | 60 min |
+
+Hours of a date of the brunch: 6 h
+
+Helper of a date of the brunch: 70 €
+
+| Sale | Month | Days | Units | Turnover | Cost | Flat amounts | Placement | Helper | Hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Salon de thé | January 2027 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 h |
+| Salon de thé | February 2027 | 20 | 240 | 1 908,00 € | 143,39 € | 0,00 € | 0,00 € | 0,00 € | 16,00 h |
+| Salon de thé | March 2027 | 22 | 264 | 2 098,80 € | 157,73 € | 0,00 € | 0,00 € | 0,00 € | 17,60 h |
+| Salon de thé | April 2027 | 21 | 252 | 2 003,40 € | 150,56 € | 0,00 € | 0,00 € | 0,00 € | 16,80 h |
+| Salon de thé | May 2027 | 24 | 432 | 3 434,40 € | 258,10 € | 0,00 € | 0,00 € | 0,00 € | 28,80 h |
+| Salon de thé | June 2027 | 25 | 450 | 3 577,50 € | 268,85 € | 0,00 € | 0,00 € | 0,00 € | 30,00 h |
+| Salon de thé | July 2027 | 26 | 468 | 3 720,60 € | 279,61 € | 0,00 € | 0,00 € | 0,00 € | 31,20 h |
+| Salon de thé | August 2027 | 26 | 468 | 3 720,60 € | 279,61 € | 0,00 € | 0,00 € | 0,00 € | 31,20 h |
+| Salon de thé | September 2027 | 24 | 432 | 3 434,40 € | 258,10 € | 0,00 € | 0,00 € | 0,00 € | 28,80 h |
+| Salon de thé | October 2027 | 22 | 264 | 2 098,80 € | 157,73 € | 0,00 € | 0,00 € | 0,00 € | 17,60 h |
+| Salon de thé | November 2027 | 20 | 240 | 1 908,00 € | 143,39 € | 0,00 € | 0,00 € | 0,00 € | 16,00 h |
+| Salon de thé | December 2027 | 21 | 252 | 2 003,40 € | 150,56 € | 0,00 € | 0,00 € | 0,00 € | 16,80 h |
+| Marché du samedi | January 2027 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 h |
+| Marché du samedi | February 2027 | 20 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | March 2027 | 22 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | April 2027 | 21 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | May 2027 | 24 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | June 2027 | 25 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | July 2027 | 26 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | August 2027 | 26 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | September 2027 | 24 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | October 2027 | 22 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | November 2027 | 20 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Marché du samedi | December 2027 | 21 | 4 | 1 396,00 € | 277,36 € | 68,40 € | 120,00 € | 0,00 € | 13,91 h |
+| Brunch du dimanche | January 2027 | 0 | 0 | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 h |
+| Brunch du dimanche | February 2027 | 20 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | March 2027 | 22 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | April 2027 | 21 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | May 2027 | 24 | 26 | 650,00 € | 46,35 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | June 2027 | 25 | 26 | 650,00 € | 46,35 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | July 2027 | 26 | 26 | 650,00 € | 46,35 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | August 2027 | 26 | 26 | 650,00 € | 46,35 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | September 2027 | 24 | 26 | 650,00 € | 46,35 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | October 2027 | 22 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | November 2027 | 20 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Brunch du dimanche | December 2027 | 21 | 14 | 350,00 € | 24,96 € | 0,00 € | 0,00 € | 70,00 € | 6,00 h |
+| Goûters d'entreprise | January 2027 | 0 |  | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 h |
+| Goûters d'entreprise | February 2027 | 20 |  | 160,00 € | 20,70 € | 0,00 € | 0,00 € | 0,00 € | 1,60 h |
+| Goûters d'entreprise | March 2027 | 22 |  | 160,00 € | 20,70 € | 0,00 € | 0,00 € | 0,00 € | 1,60 h |
+| Goûters d'entreprise | April 2027 | 21 |  | 240,00 € | 31,05 € | 0,00 € | 0,00 € | 0,00 € | 2,40 h |
+| Goûters d'entreprise | May 2027 | 24 |  | 320,00 € | 41,40 € | 0,00 € | 0,00 € | 0,00 € | 3,20 h |
+| Goûters d'entreprise | June 2027 | 25 |  | 400,00 € | 51,75 € | 0,00 € | 0,00 € | 0,00 € | 4,00 h |
+| Goûters d'entreprise | July 2027 | 26 |  | 560,00 € | 72,45 € | 0,00 € | 0,00 € | 0,00 € | 5,60 h |
+| Goûters d'entreprise | August 2027 | 26 |  | 560,00 € | 72,45 € | 0,00 € | 0,00 € | 0,00 € | 5,60 h |
+| Goûters d'entreprise | September 2027 | 24 |  | 480,00 € | 62,10 € | 0,00 € | 0,00 € | 0,00 € | 4,80 h |
+| Goûters d'entreprise | October 2027 | 22 |  | 320,00 € | 41,40 € | 0,00 € | 0,00 € | 0,00 € | 3,20 h |
+| Goûters d'entreprise | November 2027 | 20 |  | 320,00 € | 41,40 € | 0,00 € | 0,00 € | 0,00 € | 3,20 h |
+| Goûters d'entreprise | December 2027 | 21 |  | 480,00 € | 62,10 € | 0,00 € | 0,00 € | 0,00 € | 4,80 h |
+
+| Month | Days | Season | Turnover | Hours |
+| --- | --- | --- | --- | --- |
+| January 2027 | 0 | closed | 0,00 € | 0,00 h |
+| February 2027 | 20 | winter | 3 814,00 € | 37,51 h |
+| March 2027 | 22 | winter | 4 004,80 € | 39,11 h |
+| April 2027 | 21 | winter | 3 989,40 € | 39,11 h |
+| May 2027 | 24 | summer | 5 800,40 € | 51,91 h |
+| June 2027 | 25 | summer | 6 023,50 € | 53,91 h |
+| July 2027 | 26 | summer | 6 326,60 € | 56,71 h |
+| August 2027 | 26 | summer | 6 326,60 € | 56,71 h |
+| September 2027 | 24 | summer | 5 960,40 € | 53,51 h |
+| October 2027 | 22 | winter | 4 164,80 € | 40,71 h |
+| November 2027 | 20 | winter | 3 974,00 € | 39,11 h |
+| December 2027 | 21 | winter | 4 229,40 € | 41,51 h |
+
+| Sale over the year | Units | Dates | Turnover | Cost | Flat amounts | Placement | Helper | Hours |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Salon de thé | 3 762 |  | 29 907,90 € | 2 247,61 € | 0,00 € | 0,00 € | 0,00 € | 250,80 h |
+| Marché du samedi | 44 |  | 15 356,00 € | 3 050,97 € | 752,40 € | 1 320,00 € | 0,00 € | 153,02 h |
+| Brunch du dimanche | 214 | 11 | 5 350,00 € | 381,52 € | 0,00 € | 0,00 € | 770,00 € | 66,00 h |
+| Goûters d'entreprise |  |  | 4 000,00 € | 517,50 € | 0,00 € | 0,00 € | 0,00 € | 40,00 h |
+
+Days open: 251
+
+Months open: 11
+
+Turnover: 54 613,90 €
+
+Hours: 509,82 h
+
+Busiest month: July 2027
+
+Hours of the busiest month: 56,71 h
+
+## The result of the first year
+
+The result of each month of the first year and of the year, from the sales of the first case: the variable costs, the charges of each month and those of each year spread over its months (1 080 € and 55 € each month), the staff, the start that is a charge, the depreciation (2 553,33 € a year), the interest of the loans of the third case, the contributions at 13 % of the turnover, and what is left against the 1 800 € aimed for, over 115 h a month; then the break-even without pay and with it.
+
+| Month | Turnover | Material | Channel fees | Margin | Charges | Staff | Start | Depreciation | Interest | Result | Contributions | Left |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| January 2027 | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 1 135,00 € | 0,00 € | 250,00 € | 212,78 € | 0,00 € | -1 597,78 € | 0,00 € | -1 597,78 € |
+| February 2027 | 3 814,00 € | 466,41 € | 268,86 € | 3 078,74 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 33,33 € | 1 627,63 € | 495,82 € | 1 131,81 € |
+| March 2027 | 4 004,80 € | 480,75 € | 274,10 € | 3 249,95 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 32,83 € | 1 799,34 € | 520,62 € | 1 278,72 € |
+| April 2027 | 3 989,40 € | 483,93 € | 273,68 € | 3 231,79 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 32,33 € | 1 781,69 € | 518,62 € | 1 263,06 € |
+| May 2027 | 5 800,40 € | 623,21 € | 323,48 € | 4 853,71 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 31,82 € | 3 404,11 € | 754,05 € | 2 650,06 € |
+| June 2027 | 6 023,50 € | 644,32 € | 329,62 € | 5 049,57 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 31,31 € | 3 600,48 € | 783,06 € | 2 817,42 € |
+| July 2027 | 6 326,60 € | 675,77 € | 337,95 € | 5 312,88 € | 1 135,00 € | 1 207,50 € | 0,00 € | 212,78 € | 30,80 € | 2 726,80 € | 822,46 € | 1 904,34 € |
+| August 2027 | 6 326,60 € | 675,77 € | 337,95 € | 5 312,88 € | 1 135,00 € | 1 207,50 € | 0,00 € | 212,78 € | 30,29 € | 2 727,31 € | 822,46 € | 1 904,85 € |
+| September 2027 | 5 960,40 € | 643,91 € | 327,88 € | 4 988,61 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 29,78 € | 3 541,05 € | 774,85 € | 2 766,20 € |
+| October 2027 | 4 164,80 € | 501,45 € | 278,50 € | 3 384,85 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 29,26 € | 1 937,81 € | 541,42 € | 1 396,39 € |
+| November 2027 | 3 974,00 € | 487,11 € | 273,26 € | 3 213,64 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 28,75 € | 1 767,11 € | 516,62 € | 1 250,49 € |
+| December 2027 | 4 229,40 € | 514,98 € | 280,28 € | 3 434,14 € | 1 135,00 € | 70,00 € | 0,00 € | 212,78 € | 28,23 € | 1 988,14 € | 549,82 € | 1 438,31 € |
+
+| Share | Rate | On | Year |
+| --- | --- | --- | --- |
+| Carte bancaire | 1,75 % | Salon de thé, Brunch du dimanche, Goûters d'entreprise | 687,01 € |
+| Hygiène et entretien | 1 % | every sale | 546,14 € |
+
+Turnover: 54 613,90 €
+
+Material, packaging and energy: 6 197,61 €
+
+Flat amounts: 752,40 €
+
+Placement: 1 320,00 €
+
+Shares of sales: 1 233,15 €
+
+Channel fees: 3 305,55 €
+
+Variable costs: 9 503,16 €
+
+Margin on variable costs: 45 110,74 €
+
+Margin rate: 82,6 %
+
+Charges of each month and each year: 13 620,00 €
+
+Staff: 3 045,00 €
+
+Start: 250,00 €
+
+Depreciation: 2 553,33 €
+
+Interest: 338,73 €
+
+Result: 25 303,68 €
+
+Contributions: 7 099,81 €
+
+Left: 18 203,87 €
+
+Left a month: 1 516,99 €
+
+Under the pay aimed for: 283,01 €
+
+Left an hour: 13,19 €
+
+Break-even without pay: 28 458,68 €
+
+Reached without pay: July 2027
+
+Break-even with pay: 59 493,44 €
+
+Reached with pay: none
+
+Missing to the break-even with pay: 4 879,54 €
+
+## The loans and the cash plan of the first year
+
+The two loans, each payment of their schedules, then the cash plan of the first year month by month and its financing plan, with those of years 2 and 3 from the fourth case. The bank loan pays 10 000 € × 1/300 ÷ (1 - (301/300) to the power of minus 60), 184,17 € rounded to the cent, its first interest 10 000 € × 1/300, 33,33 € rounded; the honour loan pays 4 000 € over 48 months, 83,33 €, the last payment taking the 83,49 € left.
+
+| Loan | Amount | Yearly rate | Months | Deferral | Payment | First payment | Last payment | Interest |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Emprunt bancaire | 10 000 € | 4 % | 60 | 0 | 184,17 € | February 2027 | January 2032 | 1 049,88 € |
+| Prêt d'honneur | 4 000 € | 0 % | 48 | 6 | 83,33 € | August 2027 | July 2031 | 0,00 € |
+
+| Schedule | Month | Payment | Interest | Capital | Left |
+| --- | --- | --- | --- | --- | --- |
+| Emprunt bancaire | February 2027 | 184,17 € | 33,33 € | 150,84 € | 9 849,16 € |
+| Emprunt bancaire | March 2027 | 184,17 € | 32,83 € | 151,34 € | 9 697,82 € |
+| Emprunt bancaire | April 2027 | 184,17 € | 32,33 € | 151,84 € | 9 545,98 € |
+| Emprunt bancaire | May 2027 | 184,17 € | 31,82 € | 152,35 € | 9 393,63 € |
+| Emprunt bancaire | June 2027 | 184,17 € | 31,31 € | 152,86 € | 9 240,77 € |
+| Emprunt bancaire | July 2027 | 184,17 € | 30,80 € | 153,37 € | 9 087,40 € |
+| Emprunt bancaire | August 2027 | 184,17 € | 30,29 € | 153,88 € | 8 933,52 € |
+| Emprunt bancaire | September 2027 | 184,17 € | 29,78 € | 154,39 € | 8 779,13 € |
+| Emprunt bancaire | October 2027 | 184,17 € | 29,26 € | 154,91 € | 8 624,22 € |
+| Emprunt bancaire | November 2027 | 184,17 € | 28,75 € | 155,42 € | 8 468,80 € |
+| Emprunt bancaire | December 2027 | 184,17 € | 28,23 € | 155,94 € | 8 312,86 € |
+| Emprunt bancaire | January 2028 | 184,17 € | 27,71 € | 156,46 € | 8 156,40 € |
+| Emprunt bancaire | February 2028 | 184,17 € | 27,19 € | 156,98 € | 7 999,42 € |
+| Emprunt bancaire | March 2028 | 184,17 € | 26,66 € | 157,51 € | 7 841,91 € |
+| Emprunt bancaire | April 2028 | 184,17 € | 26,14 € | 158,03 € | 7 683,88 € |
+| Emprunt bancaire | May 2028 | 184,17 € | 25,61 € | 158,56 € | 7 525,32 € |
+| Emprunt bancaire | June 2028 | 184,17 € | 25,08 € | 159,09 € | 7 366,23 € |
+| Emprunt bancaire | July 2028 | 184,17 € | 24,55 € | 159,62 € | 7 206,61 € |
+| Emprunt bancaire | August 2028 | 184,17 € | 24,02 € | 160,15 € | 7 046,46 € |
+| Emprunt bancaire | September 2028 | 184,17 € | 23,49 € | 160,68 € | 6 885,78 € |
+| Emprunt bancaire | October 2028 | 184,17 € | 22,95 € | 161,22 € | 6 724,56 € |
+| Emprunt bancaire | November 2028 | 184,17 € | 22,42 € | 161,75 € | 6 562,81 € |
+| Emprunt bancaire | December 2028 | 184,17 € | 21,88 € | 162,29 € | 6 400,52 € |
+| Emprunt bancaire | January 2029 | 184,17 € | 21,34 € | 162,83 € | 6 237,69 € |
+| Emprunt bancaire | February 2029 | 184,17 € | 20,79 € | 163,38 € | 6 074,31 € |
+| Emprunt bancaire | March 2029 | 184,17 € | 20,25 € | 163,92 € | 5 910,39 € |
+| Emprunt bancaire | April 2029 | 184,17 € | 19,70 € | 164,47 € | 5 745,92 € |
+| Emprunt bancaire | May 2029 | 184,17 € | 19,15 € | 165,02 € | 5 580,90 € |
+| Emprunt bancaire | June 2029 | 184,17 € | 18,60 € | 165,57 € | 5 415,33 € |
+| Emprunt bancaire | July 2029 | 184,17 € | 18,05 € | 166,12 € | 5 249,21 € |
+| Emprunt bancaire | August 2029 | 184,17 € | 17,50 € | 166,67 € | 5 082,54 € |
+| Emprunt bancaire | September 2029 | 184,17 € | 16,94 € | 167,23 € | 4 915,31 € |
+| Emprunt bancaire | October 2029 | 184,17 € | 16,38 € | 167,79 € | 4 747,52 € |
+| Emprunt bancaire | November 2029 | 184,17 € | 15,83 € | 168,34 € | 4 579,18 € |
+| Emprunt bancaire | December 2029 | 184,17 € | 15,26 € | 168,91 € | 4 410,27 € |
+| Emprunt bancaire | January 2030 | 184,17 € | 14,70 € | 169,47 € | 4 240,80 € |
+| Emprunt bancaire | February 2030 | 184,17 € | 14,14 € | 170,03 € | 4 070,77 € |
+| Emprunt bancaire | March 2030 | 184,17 € | 13,57 € | 170,60 € | 3 900,17 € |
+| Emprunt bancaire | April 2030 | 184,17 € | 13,00 € | 171,17 € | 3 729,00 € |
+| Emprunt bancaire | May 2030 | 184,17 € | 12,43 € | 171,74 € | 3 557,26 € |
+| Emprunt bancaire | June 2030 | 184,17 € | 11,86 € | 172,31 € | 3 384,95 € |
+| Emprunt bancaire | July 2030 | 184,17 € | 11,28 € | 172,89 € | 3 212,06 € |
+| Emprunt bancaire | August 2030 | 184,17 € | 10,71 € | 173,46 € | 3 038,60 € |
+| Emprunt bancaire | September 2030 | 184,17 € | 10,13 € | 174,04 € | 2 864,56 € |
+| Emprunt bancaire | October 2030 | 184,17 € | 9,55 € | 174,62 € | 2 689,94 € |
+| Emprunt bancaire | November 2030 | 184,17 € | 8,97 € | 175,20 € | 2 514,74 € |
+| Emprunt bancaire | December 2030 | 184,17 € | 8,38 € | 175,79 € | 2 338,95 € |
+| Emprunt bancaire | January 2031 | 184,17 € | 7,80 € | 176,37 € | 2 162,58 € |
+| Emprunt bancaire | February 2031 | 184,17 € | 7,21 € | 176,96 € | 1 985,62 € |
+| Emprunt bancaire | March 2031 | 184,17 € | 6,62 € | 177,55 € | 1 808,07 € |
+| Emprunt bancaire | April 2031 | 184,17 € | 6,03 € | 178,14 € | 1 629,93 € |
+| Emprunt bancaire | May 2031 | 184,17 € | 5,43 € | 178,74 € | 1 451,19 € |
+| Emprunt bancaire | June 2031 | 184,17 € | 4,84 € | 179,33 € | 1 271,86 € |
+| Emprunt bancaire | July 2031 | 184,17 € | 4,24 € | 179,93 € | 1 091,93 € |
+| Emprunt bancaire | August 2031 | 184,17 € | 3,64 € | 180,53 € | 911,40 € |
+| Emprunt bancaire | September 2031 | 184,17 € | 3,04 € | 181,13 € | 730,27 € |
+| Emprunt bancaire | October 2031 | 184,17 € | 2,43 € | 181,74 € | 548,53 € |
+| Emprunt bancaire | November 2031 | 184,17 € | 1,83 € | 182,34 € | 366,19 € |
+| Emprunt bancaire | December 2031 | 184,17 € | 1,22 € | 182,95 € | 183,24 € |
+| Emprunt bancaire | January 2032 | 183,85 € | 0,61 € | 183,24 € | 0,00 € |
+| Prêt d'honneur | August 2027 | 83,33 € | 0,00 € | 83,33 € | 3 916,67 € |
+| Prêt d'honneur | September 2027 | 83,33 € | 0,00 € | 83,33 € | 3 833,34 € |
+| Prêt d'honneur | October 2027 | 83,33 € | 0,00 € | 83,33 € | 3 750,01 € |
+| Prêt d'honneur | November 2027 | 83,33 € | 0,00 € | 83,33 € | 3 666,68 € |
+| Prêt d'honneur | December 2027 | 83,33 € | 0,00 € | 83,33 € | 3 583,35 € |
+| Prêt d'honneur | January 2028 | 83,33 € | 0,00 € | 83,33 € | 3 500,02 € |
+| Prêt d'honneur | February 2028 | 83,33 € | 0,00 € | 83,33 € | 3 416,69 € |
+| Prêt d'honneur | March 2028 | 83,33 € | 0,00 € | 83,33 € | 3 333,36 € |
+| Prêt d'honneur | April 2028 | 83,33 € | 0,00 € | 83,33 € | 3 250,03 € |
+| Prêt d'honneur | May 2028 | 83,33 € | 0,00 € | 83,33 € | 3 166,70 € |
+| Prêt d'honneur | June 2028 | 83,33 € | 0,00 € | 83,33 € | 3 083,37 € |
+| Prêt d'honneur | July 2028 | 83,33 € | 0,00 € | 83,33 € | 3 000,04 € |
+| Prêt d'honneur | August 2028 | 83,33 € | 0,00 € | 83,33 € | 2 916,71 € |
+| Prêt d'honneur | September 2028 | 83,33 € | 0,00 € | 83,33 € | 2 833,38 € |
+| Prêt d'honneur | October 2028 | 83,33 € | 0,00 € | 83,33 € | 2 750,05 € |
+| Prêt d'honneur | November 2028 | 83,33 € | 0,00 € | 83,33 € | 2 666,72 € |
+| Prêt d'honneur | December 2028 | 83,33 € | 0,00 € | 83,33 € | 2 583,39 € |
+| Prêt d'honneur | January 2029 | 83,33 € | 0,00 € | 83,33 € | 2 500,06 € |
+| Prêt d'honneur | February 2029 | 83,33 € | 0,00 € | 83,33 € | 2 416,73 € |
+| Prêt d'honneur | March 2029 | 83,33 € | 0,00 € | 83,33 € | 2 333,40 € |
+| Prêt d'honneur | April 2029 | 83,33 € | 0,00 € | 83,33 € | 2 250,07 € |
+| Prêt d'honneur | May 2029 | 83,33 € | 0,00 € | 83,33 € | 2 166,74 € |
+| Prêt d'honneur | June 2029 | 83,33 € | 0,00 € | 83,33 € | 2 083,41 € |
+| Prêt d'honneur | July 2029 | 83,33 € | 0,00 € | 83,33 € | 2 000,08 € |
+| Prêt d'honneur | August 2029 | 83,33 € | 0,00 € | 83,33 € | 1 916,75 € |
+| Prêt d'honneur | September 2029 | 83,33 € | 0,00 € | 83,33 € | 1 833,42 € |
+| Prêt d'honneur | October 2029 | 83,33 € | 0,00 € | 83,33 € | 1 750,09 € |
+| Prêt d'honneur | November 2029 | 83,33 € | 0,00 € | 83,33 € | 1 666,76 € |
+| Prêt d'honneur | December 2029 | 83,33 € | 0,00 € | 83,33 € | 1 583,43 € |
+| Prêt d'honneur | January 2030 | 83,33 € | 0,00 € | 83,33 € | 1 500,10 € |
+| Prêt d'honneur | February 2030 | 83,33 € | 0,00 € | 83,33 € | 1 416,77 € |
+| Prêt d'honneur | March 2030 | 83,33 € | 0,00 € | 83,33 € | 1 333,44 € |
+| Prêt d'honneur | April 2030 | 83,33 € | 0,00 € | 83,33 € | 1 250,11 € |
+| Prêt d'honneur | May 2030 | 83,33 € | 0,00 € | 83,33 € | 1 166,78 € |
+| Prêt d'honneur | June 2030 | 83,33 € | 0,00 € | 83,33 € | 1 083,45 € |
+| Prêt d'honneur | July 2030 | 83,33 € | 0,00 € | 83,33 € | 1 000,12 € |
+| Prêt d'honneur | August 2030 | 83,33 € | 0,00 € | 83,33 € | 916,79 € |
+| Prêt d'honneur | September 2030 | 83,33 € | 0,00 € | 83,33 € | 833,46 € |
+| Prêt d'honneur | October 2030 | 83,33 € | 0,00 € | 83,33 € | 750,13 € |
+| Prêt d'honneur | November 2030 | 83,33 € | 0,00 € | 83,33 € | 666,80 € |
+| Prêt d'honneur | December 2030 | 83,33 € | 0,00 € | 83,33 € | 583,47 € |
+| Prêt d'honneur | January 2031 | 83,33 € | 0,00 € | 83,33 € | 500,14 € |
+| Prêt d'honneur | February 2031 | 83,33 € | 0,00 € | 83,33 € | 416,81 € |
+| Prêt d'honneur | March 2031 | 83,33 € | 0,00 € | 83,33 € | 333,48 € |
+| Prêt d'honneur | April 2031 | 83,33 € | 0,00 € | 83,33 € | 250,15 € |
+| Prêt d'honneur | May 2031 | 83,33 € | 0,00 € | 83,33 € | 166,82 € |
+| Prêt d'honneur | June 2031 | 83,33 € | 0,00 € | 83,33 € | 83,49 € |
+| Prêt d'honneur | July 2031 | 83,49 € | 0,00 € | 83,49 € | 0,00 € |
+
+| Month | Start | Aid | Sales | Variable costs | Staff | Charges | Contributions | Interest | Capital | Drawings | Flow | End |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| January 2027 | 7 850,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 1 080,00 € | 0,00 € | 0,00 € | 0,00 € | 0,00 € | 6 770,00 € | 6 770,00 € |
+| February 2027 | 0,00 € | 0,00 € | 3 814,00 € | 735,26 € | 70,00 € | 1 080,00 € | 495,82 € | 33,33 € | 150,84 € | 1 800,00 € | -551,25 € | 6 218,75 € |
+| March 2027 | 0,00 € | 0,00 € | 4 004,80 € | 754,85 € | 70,00 € | 1 140,00 € | 520,62 € | 32,83 € | 151,34 € | 1 800,00 € | -464,84 € | 5 753,90 € |
+| April 2027 | 0,00 € | 1 500,00 € | 3 989,40 € | 757,61 € | 70,00 € | 1 080,00 € | 518,62 € | 32,33 € | 151,84 € | 1 800,00 € | 1 079,00 € | 6 832,90 € |
+| May 2027 | 0,00 € | 0,00 € | 5 800,40 € | 946,69 € | 70,00 € | 1 080,00 € | 754,05 € | 31,82 € | 152,35 € | 1 800,00 € | 965,48 € | 7 798,39 € |
+| June 2027 | 0,00 € | 0,00 € | 6 023,50 € | 973,93 € | 70,00 € | 1 080,00 € | 783,06 € | 31,31 € | 152,86 € | 1 800,00 € | 1 132,34 € | 8 930,73 € |
+| July 2027 | 0,00 € | 0,00 € | 6 326,60 € | 1 013,72 € | 1 207,50 € | 1 080,00 € | 822,46 € | 30,80 € | 153,37 € | 1 800,00 € | 218,75 € | 9 149,48 € |
+| August 2027 | 0,00 € | 0,00 € | 6 326,60 € | 1 013,72 € | 1 207,50 € | 1 080,00 € | 822,46 € | 30,29 € | 237,21 € | 1 800,00 € | 135,42 € | 9 284,90 € |
+| September 2027 | 0,00 € | 0,00 € | 5 960,40 € | 971,79 € | 70,00 € | 1 080,00 € | 774,85 € | 29,78 € | 237,72 € | 1 800,00 € | 996,25 € | 10 281,15 € |
+| October 2027 | 0,00 € | 0,00 € | 4 164,80 € | 779,95 € | 70,00 € | 1 080,00 € | 541,42 € | 29,26 € | 238,24 € | 1 800,00 € | -374,07 € | 9 907,08 € |
+| November 2027 | 0,00 € | 0,00 € | 3 974,00 € | 760,36 € | 70,00 € | 1 080,00 € | 516,62 € | 28,75 € | 238,75 € | 1 800,00 € | -520,48 € | 9 386,59 € |
+| December 2027 | 0,00 € | 0,00 € | 4 229,40 € | 795,26 € | 70,00 € | 1 680,00 € | 549,82 € | 28,23 € | 239,27 € | 1 800,00 € | -933,18 € | 8 453,41 € |
+
+Start: 7 850,00 €
+
+Lowest: 5 753,90 €
+
+Lowest month: March 2027
+
+Highest: 10 281,15 €
+
+Highest month: September 2027
+
+End of the year: 8 453,41 €
+
+| Financing plan | Year 1 | Year 2 | Year 3 |
+| --- | --- | --- | --- |
+| Investments | 12 500,00 € | 0,00 € | 0,00 € |
+| Deposit and stock | 1 400,00 € | 0,00 € | 0,00 € |
+| Capital repaid | 2 103,79 € | 2 912,30 € | 2 990,21 € |
+| Drawings | 19 800,00 € | 21 600,00 € | 21 600,00 € |
+| Needs | 35 803,79 € | 24 512,30 € | 24 590,21 € |
+| Own contribution | 8 000,00 € | 0,00 € | 0,00 € |
+| Loans | 14 000,00 € | 0,00 € | 0,00 € |
+| Aids | 1 500,00 € | 0,00 € | 0,00 € |
+| Self-financing capacity | 20 757,20 € | 24 089,11 € | 25 619,61 € |
+| Resources | 44 257,20 € | 24 089,11 € | 25 619,61 € |
+| Change of the cash | 8 453,41 € | -423,19 € | 1 029,40 € |
+
+## Years 2 and 3
+
+The three years side by side: year 2 sells every unit of year 1 at 108 %, year 3 at 108 % × 105 %, each with the charges as dated, the rent at 450 € from January 2029. The cash plan of each year starts from the end of the year before, the CFE paid each December.
+
+| Year | Turnover | Variable costs | Margin | Charges | Staff | Depreciation | Interest | Result | Contributions | Left | Lowest | Lowest month | End |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2027 | 54 613,90 € | 9 503,16 € | 45 110,74 € | 13 620,00 € | 3 045,00 € | 2 553,33 € | 338,73 € | 25 303,68 € | 7 099,81 € | 18 203,87 € | 5 753,90 € | March 2027 | 8 453,41 € |
+| 2028 | 58 983,01 € | 10 263,41 € | 48 719,60 € | 13 620,00 € | 3 045,00 € | 2 553,33 € | 297,70 € | 29 203,57 € | 7 667,79 € | 21 535,77 € | 4 260,86 € | April 2028 | 8 030,22 € |
+| 2029 | 61 932,16 € | 10 776,58 € | 51 155,58 € | 14 220,00 € | 3 045,00 € | 2 553,33 € | 219,79 € | 31 117,46 € | 8 051,18 € | 23 066,27 € | 4 071,04 € | April 2029 | 9 059,62 € |
+
+## Scenarios, the sensitivity and an incomplete cost
+
+The first year of the base, of each scenario of the set and of the sensitivity, then of the base with one sale added, "Commandes de fêtes", 3 600 € over the year on Commande, among the sales the card is taken on, 1 h for each 100 €. Its cost follows the five products of Commande, among them the entremets, whose cost misses the purée de framboise without an offer and the step of an oven the venue does not have: its cost is what it costs at least, so are the variable costs and the break-even, and what is left and the cash are at most.
+
+| Product | Channel | Price | Material | Energy | Channel costs | Cost | Cost rate | Working time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | Commande | 5,50 € | 0,7998 € | 17/384 € | 0,28 € | 269777/240000 € | 269777/13200 % | 6 min |
+| Paris-brest individuel | Commande | 4,80 € | 0,98 € | 0,06 € | 0,28 € | 1,32 € | 27,5 % | 3,8 min |
+| Entremets framboise pistache | Commande | 48,00 € | at least 9,40 € | at least 0,00 € | 0,00 € | at least 9,40 € | at least 235/12 % | 15 min |
+| Flan vanille | Commande | 3,80 € | 0,621625 € | 0,09375 € | 0,00 € | 0,715375 € | 5723/304 % | 2,5 min |
+| Limonade 33 cl | Commande | 3,50 € | 1,10 € | 0,00 € | 0,00 € | 1,10 € | 220/7 % | 0 min |
+
+Cost rate of an amount on Commande: at least 103383083/4389000 %
+
+| Month | Share | Turnover | Cost | Hours |
+| --- | --- | --- | --- | --- |
+| January 2027 | 0 % | 0,00 € | at least 0,00 € | 0,00 h |
+| February 2027 | 4 % | 144,00 € | at least 33,92 € | 1,44 h |
+| March 2027 | 6 % | 216,00 € | at least 50,88 € | 2,16 h |
+| April 2027 | 14 % | 504,00 € | at least 118,72 € | 5,04 h |
+| May 2027 | 14 % | 504,00 € | at least 118,72 € | 5,04 h |
+| June 2027 | 8 % | 288,00 € | at least 67,84 € | 2,88 h |
+| July 2027 | 4 % | 144,00 € | at least 33,92 € | 1,44 h |
+| August 2027 | 2 % | 72,00 € | at least 16,96 € | 0,72 h |
+| September 2027 | 4 % | 144,00 € | at least 33,92 € | 1,44 h |
+| October 2027 | 6 % | 216,00 € | at least 50,88 € | 2,16 h |
+| November 2027 | 8 % | 288,00 € | at least 67,84 € | 2,88 h |
+| December 2027 | 30 % | 1 080,00 € | at least 254,39 € | 10,80 h |
+
+| Scenario | Turnover | Variable costs | Contributions | Left | Left a month | Lowest | Lowest month | Break-even without pay | Break-even with pay |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Base | 54 613,90 € | 9 503,16 € | 7 099,81 € | 18 203,87 € | 1 516,99 € | 5 753,90 € | March 2027 | 28 458,68 € | 59 493,44 € |
+| Prudent | 42 891,12 € | 7 477,03 € | 5 575,85 € | 10 031,18 € | 835,93 € | 280,73 € | December 2027 | 28 471,75 € | 59 520,77 € |
+| Ambitieux | 62 805,99 € | 10 928,63 € | 8 164,78 € | 23 905,51 € | 1 992,13 € | 6 550,74 € | March 2027 | 28 458,68 € | 59 493,44 € |
+| Sales at 80 % | 43 691,12 € | 7 602,53 € | 5 679,85 € | 10 601,68 € | 883,47 € | 851,23 € | December 2027 | 28 458,68 € | 59 493,44 € |
+| Sales at 90 % | 49 152,51 € | 8 552,84 € | 6 389,83 € | 14 402,78 € | 1 200,23 € | 4 652,32 € | December 2027 | 28 458,68 € | 59 493,44 € |
+| Sales at 110 % | 60 075,29 € | 10 453,48 € | 7 809,79 € | 22 004,96 € | 1 833,75 € | 6 285,13 € | March 2027 | 28 458,68 € | 59 493,44 € |
+| Sales at 120 % | 65 536,68 € | 11 403,79 € | 8 519,77 € | 25 806,06 € | 2 150,50 € | 6 735,33 € | February 2027 | 28 458,68 € | 59 493,44 € |
+| With Commandes de fêtes | 58 213,90 € | at least 10 450,14 € | 7 567,81 € | at most 20 388,89 € | at most 1 699,07 € | at most 5 972,40 € | March 2027 | at least 28 685,64 € | at least 59 967,90 € |

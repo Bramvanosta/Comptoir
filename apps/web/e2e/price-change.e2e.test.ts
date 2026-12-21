@@ -158,7 +158,7 @@ test("CPT-15.2 AC2, CPT-15.15 AC1 and AC3: a price of 11,00 € added to the but
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
   await expect(prices(page)).toContainText("Laiterie exemple");
   await expect(prices(page)).toContainText(/plaque de 1 kg à 9,40\s€ HT/u);
-  await expect(whatTheChangeDid(page)).toHaveAccessibleName("Ce que la hausse a changé 6 recettes");
+  await expect(whatTheChangeDid(page)).toHaveAccessibleName("Ce que la hausse a changé 7 recettes");
   await expect(whatTheChangeDid(page).locator(".ui-callout p")).toHaveCount(4);
   await checkAndKeepScreen(page, { screen: "articles", state: "butter-selected-journey" });
 

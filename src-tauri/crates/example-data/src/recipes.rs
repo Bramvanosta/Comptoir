@@ -1,5 +1,6 @@
 //! The recipes of the pastry shop of the mockups (mockups/m1.html, Recettes, and the Prune A
-//! mockups of M2): fourteen recipes in six categories, the four drinks of one cup included. What the mockups show is kept as they show it:
+//! mockups of M2): fifteen recipes in seven categories, the four drinks of one cup included, and the
+//! formula of the brunch of the forecast (M4). What the mockups show is kept as they show it:
 //! the names, the categories, the yields, the components and the steps of the tart, the appliances
 //! of its bases and the steps of the entremets. The rest is an example written so that each cost is
 //! the one the mockups show; reference-cases.md, beside this crate's sources, writes them out.
@@ -56,6 +57,12 @@ pub(crate) fn categories() -> Vec<ExampleCategory> {
             "Bases",
             ExampleCategoryColour::Lavender,
             ExampleCategoryIcon::Layers,
+        ),
+        category(
+            category_id::FORMULES,
+            "Formules",
+            ExampleCategoryColour::Lavender,
+            ExampleCategoryIcon::CakeSlice,
         ),
     ]
 }
@@ -730,6 +737,28 @@ fn matcha_latte() -> ExampleRecipe {
     })
 }
 
+/// The formula of the brunch of the forecast, a recipe sold on no channel: what a person is served,
+/// its cost a person that of its one piece (CPT-27.19).
+fn formule_brunch() -> ExampleRecipe {
+    recipe(RecipeOf {
+        count: 15,
+        id: recipe_id::FORMULE_BRUNCH,
+        name: "Formule brunch",
+        category_id: category_id::FORMULES,
+        r#yield: of_pieces(1, "personne"),
+        components: vec![
+            nested(recipe_id::TARTELETTE, pieces(1)),
+            nested(recipe_id::CAFE_CREME, pieces(1)),
+            nested(recipe_id::FINANCIER, pieces(2)),
+        ],
+        steps: vec![working(
+            "Dresser la tartelette et les deux financiers sur l'assiette, servir le café crème à part.",
+            2,
+        )],
+        icon: Some("egg-fried"),
+    })
+}
+
 pub(crate) fn recipes() -> Vec<ExampleRecipe> {
     vec![
         creme_patissiere(),
@@ -746,5 +775,6 @@ pub(crate) fn recipes() -> Vec<ExampleRecipe> {
         cafe_creme(),
         chocolat_chaud(),
         matcha_latte(),
+        formule_brunch(),
     ]
 }

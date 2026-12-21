@@ -34,7 +34,7 @@ async fn cpt_16_9_ac1_the_costs_announced_are_those_after_the_undo() {
     let set = UndoOnSqlite::new().await;
     let write = set.butter_at_9_70_by_the_assistant().await;
     let read = set.read_to_undo(write).await.expect("the write read");
-    assert_eq!(read.recipes.len(), 6);
+    assert_eq!(read.recipes.len(), 7);
     let mut before = Vec::new();
     for recipe in &read.recipes {
         before.push(set.cost_per_unit_of(&recipe.recipe_id).await);

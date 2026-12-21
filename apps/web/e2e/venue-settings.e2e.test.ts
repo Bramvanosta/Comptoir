@@ -76,7 +76,7 @@ test("CPT-14.10 AC2 and AC3: 21,00 € from the set's today on Établissement ma
 }) => {
   await page.goto(exampleStation.address());
   await expect(
-    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("15 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("list", { name: "Tartes et flans", exact: true }).getByRole("link", {
@@ -105,7 +105,7 @@ test("CPT-14.10 AC2 and AC3: 21,00 € from the set's today on Établissement ma
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
   await expect(
-    page.getByText("14 recettes, 3 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("15 recettes, 3 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
   const tart = toLookAt.getByRole("link", { name: /^Tartelette/u });

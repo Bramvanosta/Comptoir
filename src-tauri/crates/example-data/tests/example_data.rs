@@ -1,13 +1,15 @@
 //! The example data set holds what the TypeScript set held and what the mockups show, those of M2
 //! included, and its reference cases are written from it; every rule of the domain the loading
 //! command meets accepts it. The cases of `example-data.test.ts` and `domain-rules.test.ts`, one
-//! test each, and those of CPT-14.9 AC1.
+//! test each, those of CPT-14.9 AC1 and those of CPT-27.19 AC1, the forecast.
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleArticleType, ExampleChargePeriod, ExampleComponent, ExampleData,
-    ExampleInvoice, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleOffer, ExampleProduct,
-    ExamplePurchasePrice, ExampleRecipe, ReferenceCase, ReferenceLine, example_data,
-    reference_cases,
+    ExampleArticle, ExampleArticleType, ExampleCalendarMonth, ExampleChargeKind,
+    ExampleChargePeriod, ExampleComponent, ExampleData, ExampleEstimate, ExampleForecast,
+    ExampleForecastCharge, ExampleInvoice, ExampleInvoiceLine, ExampleInvoiceLineLink,
+    ExampleMonth, ExampleOffer, ExampleProduct, ExamplePurchasePrice, ExampleRecipe,
+    ExampleSaleWay, ExampleScenarioChange, ExampleSeason, ExampleSharedSales, ReferenceCase,
+    ReferenceLine, example_data, reference_cases,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
@@ -18,7 +20,8 @@ use uuid::Uuid;
 /// (CPT-14.9): the offer of the citron vert, three articles, the appliances of the steps of the
 /// bases and the steps of every recipe sold; and the drinks (CPT-14.14), their five articles, their
 /// category and their four recipes of one cup, an ingredient on demand said so; and the three
-/// earlier prices of the supplier report (CPT-15.5). Written one object a line in the order of the set:
+/// earlier prices of the supplier report (CPT-15.5); and the category Formules and its recipe, the
+/// formula of the brunch of the forecast (CPT-27.19). Written one object a line in the order of the set:
 /// every identifier, name and figure, a ratio as `numerator/denominator`, `-` for none.
 const THE_TYPESCRIPT_SET: &str = r#"
 venue | Pâtisserie exemple | Europe/Paris
@@ -92,6 +95,7 @@ category | 50000000-0000-4000-8000-000000000003 | Choux | copper | croissant
 category | 50000000-0000-4000-8000-000000000004 | Entremets | rose | cake-slice
 category | 50000000-0000-4000-8000-000000000006 | Boissons | green | tasse-the
 category | 50000000-0000-4000-8000-000000000005 | Bases | lavender | layers
+category | 50000000-0000-4000-8000-000000000007 | Formules | lavender | cake-slice
 recipe | 60000000-0000-4000-8000-000000000001 | Crème pâtissière vanille | 50000000-0000-4000-8000-000000000005 | 9/5 kilogram | -
 ingredient | 70000000-0000-4000-8000-000000000101 | 20000000-0000-4000-8000-000000000005 | 1400 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000102 | 20000000-0000-4000-8000-000000000004 | 560 gram | - | -
@@ -194,6 +198,11 @@ ingredient | 70000000-0000-4000-8000-000000001401 | 20000000-0000-4000-8000-0000
 ingredient | 70000000-0000-4000-8000-000000001402 | 20000000-0000-4000-8000-000000000013 | 200 millilitre | - | -
 step | 80000000-0000-4000-8000-000000001401 | Chauffer le lait à 70 °C. | - | Plaque à induction | 3 | -
 step | 80000000-0000-4000-8000-000000001402 | Fouetter le matcha avec un peu d'eau chaude, puis verser le lait et faire mousser. | 2 | - | - | -
+recipe | 60000000-0000-4000-8000-000000000015 | Formule brunch | 50000000-0000-4000-8000-000000000007 | 1 piece | personne
+nested recipe | 70000000-0000-4000-8000-000000001501 | 60000000-0000-4000-8000-000000000005 | 1 piece
+nested recipe | 70000000-0000-4000-8000-000000001502 | 60000000-0000-4000-8000-000000000012 | 1 piece
+nested recipe | 70000000-0000-4000-8000-000000001503 | 60000000-0000-4000-8000-000000000008 | 2 piece
+step | 80000000-0000-4000-8000-000000001501 | Dresser la tartelette et les deux financiers sur l'assiette, servir le café crème à part. | 2 | - | - | -
 "#;
 
 /// The set written as `THE_TYPESCRIPT_SET` writes it.
@@ -558,14 +567,16 @@ const SUPPLIERS_OF_THE_MOCKUP: [(&str, Option<&str>, usize); 6] = [
     ("Emballages exemple", None, 3),
 ];
 
-/// Recettes: the categories in their order, with their colour and their icon.
-const CATEGORIES_OF_THE_MOCKUP: [(&str, &str, &str); 6] = [
+/// Recettes: the categories in their order, with their colour and their icon, Formules last
+/// (CPT-27.19).
+const CATEGORIES_OF_THE_MOCKUP: [(&str, &str, &str); 7] = [
     ("Tartes et flans", "gold", "citrus"),
     ("Biscuits", "amber", "cookie"),
     ("Choux", "copper", "croissant"),
     ("Entremets", "rose", "cake-slice"),
     ("Boissons", "green", "tasse-the"),
     ("Bases", "lavender", "layers"),
+    ("Formules", "lavender", "cake-slice"),
 ];
 
 /// Recettes: name, category, yield, noun of a piece, material cost per unit as a tile shows it, the
@@ -578,7 +589,7 @@ type RecipeOfTheMockup = (
     Option<&'static str>,
     &'static str,
 );
-const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 14] = [
+const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 15] = [
     (
         "Tartelette citron meringuée",
         "Tartes et flans",
@@ -690,6 +701,14 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 14] = [
         Unit::Piece,
         Some("tasse"),
         "0,59 €",
+    ),
+    (
+        "Formule brunch",
+        "Formules",
+        "1",
+        Unit::Piece,
+        Some("personne"),
+        "1,68 €",
     ),
 ];
 
@@ -914,7 +933,7 @@ fn holds_a_price_that_waits_dated_after_the_sets_today_which_no_current_price_ta
 }
 
 #[test]
-fn holds_the_six_categories_in_the_order_of_the_list_of_recipes() {
+fn holds_the_seven_categories_in_the_order_of_the_list_of_recipes() {
     let read: Vec<(&str, &str, &str)> = example_data()
         .categories
         .iter()
@@ -947,7 +966,7 @@ fn holds_each_recipe_of_the_mockup_in_its_category_of_the_yield_and_the_material
 }
 
 #[test]
-fn holds_fourteen_recipes_and_no_other() {
+fn holds_fifteen_recipes_and_no_other() {
     let mut names: Vec<&str> = example_data().recipes.iter().map(|r| r.name).collect();
     let mut expected: Vec<&str> = RECIPES_OF_THE_MOCKUP.iter().map(|r| r.0).collect();
     names.sort_unstable();
@@ -2381,5 +2400,680 @@ fn cpt_29_11_ac1_holds_ex_2041_to_read_as_a_reading_answers_it_its_lines_summing
         data.suppliers
             .iter()
             .any(|supplier| Some(supplier.name) == read.supplier_proposed)
+    );
+}
+
+// CPT-27.19 AC1: the forecast of the set, appended after its other data, as the ticket lists it,
+// and the formula of its brunch.
+
+/// The forecast as the ticket lists it, written one object a line in the order of the set: every
+/// identifier, name, figure, source and note, a ratio as `numerator/denominator`, a list of the
+/// months as its twelve values, `-` for none.
+const THE_FORECAST: &str = r#"
+forecast | d1000000-0000-4000-8000-000000000001
+settings | 2027-1 | 13 % | turnover | 1800 € | 115 115 115 115 115 115 115 115 115 115 115 115 | 8 5
+calendar | 0 20 22 21 24 25 26 26 24 22 20 21 | - winter winter winter summer summer summer summer summer winter winter winter
+sale | d2000000-0000-4000-8000-000000000001 | Salon de thé | 97000000-0000-4000-8000-000000000001 | visitors_and_basket | survey | Hypothèse prudente, d'après un sondage exemple auprès de 80 passants du quartier. L'été compte la terrasse ; à revoir après trois mois d'ouverture | -
+visitors | 12 | 18
+basket line | d3000000-0000-4000-8000-000000000001 | recipe | 60000000-0000-4000-8000-000000000011 | 1
+basket line | d3000000-0000-4000-8000-000000000002 | recipe | 60000000-0000-4000-8000-000000000005 | 1/2
+sale | d2000000-0000-4000-8000-000000000002 | Marché du samedi | 97000000-0000-4000-8000-000000000003 | by_market | estimated | D'après deux marchés d'essai | -
+pieces | d4000000-0000-4000-8000-000000000001 | recipe | 60000000-0000-4000-8000-000000000005 | 24
+pieces | d4000000-0000-4000-8000-000000000002 | recipe | 60000000-0000-4000-8000-000000000008 | 40
+pieces | d4000000-0000-4000-8000-000000000003 | recipe | 60000000-0000-4000-8000-000000000011 | 30
+pieces | d4000000-0000-4000-8000-000000000004 | article | 20000000-0000-4000-8000-000000000012 | 20
+market | 30 € | 0 4 4 4 4 4 4 4 4 4 4 4
+sale | d2000000-0000-4000-8000-000000000003 | Brunch du dimanche | 97000000-0000-4000-8000-000000000001 | gathering | estimated | - | -
+gathering | 25 € | 14 | 26 | 60000000-0000-4000-8000-000000000015 | 0 1 1 1 1 1 1 1 1 1 1 1 | 6 h
+helper | Extra du brunch | une personne en salle, 5 h | 70 €
+sale | d2000000-0000-4000-8000-000000000004 | Goûters d'entreprise | 97000000-0000-4000-8000-000000000001 | amount_over_the_year | measured | Comme l'an passé, à confirmer | 3800 €
+amount | 4000 € | 0 4 4 6 8 10 14 14 12 8 8 12 | 1 h | 0 4 4 5 8 10 15 13 12 9 8 12
+charge | d5000000-0000-4000-8000-000000000001 | Loyer | each_month | contract | Bail exemple
+estimate | 400 € | 400 € | 400 €
+change | d6000000-0000-4000-8000-000000000001 | 2029-1 | 450 €
+charge | d5000000-0000-4000-8000-000000000002 | Électricité et eau | each_month | to_estimate | D'après un local voisin
+estimate | 120 € | 180 € | 240 €
+charge | d5000000-0000-4000-8000-000000000003 | Assurances | each_month | quote | Deux devis exemple
+estimate | 150 € | 170 € | 190 €
+charge | d5000000-0000-4000-8000-000000000004 | Comptable, caisse, banque | each_month | quote | -
+estimate | 160 € | 190 € | 220 €
+charge | d5000000-0000-4000-8000-000000000005 | Autres charges | each_month | to_estimate | -
+estimate | 100 € | 140 € | 180 €
+charge | d5000000-0000-4000-8000-000000000006 | CFE | each_year | estimated | -
+estimate | 600 € | 600 € | 600 €
+paid | 12 | a tax
+charge | d5000000-0000-4000-8000-000000000007 | Contrôle des extincteurs | each_year | quote | -
+estimate | 60 € | 60 € | 60 €
+paid | 3 | not a tax
+charge | d5000000-0000-4000-8000-000000000008 | Carte bancaire | share_of_sales | contract | Contrat exemple
+share | 7/4 % | d2000000-0000-4000-8000-000000000001 d2000000-0000-4000-8000-000000000003 d2000000-0000-4000-8000-000000000004
+charge | d5000000-0000-4000-8000-000000000009 | Hygiène et entretien | share_of_sales | estimated | Estimation
+share | 1 % | every sale
+charge | d5000000-0000-4000-8000-000000000010 | Dépôt de garantie | start | contract | Rendu en fin de bail
+start | 800 € | cash only
+charge | d5000000-0000-4000-8000-000000000011 | Stock de départ | start | estimated | -
+start | 600 € | cash only
+charge | d5000000-0000-4000-8000-000000000012 | Frais de création | start | quote | -
+start | 250 € | a charge of the first year
+staff | d7000000-0000-4000-8000-000000000001 | Renfort d'été | un saisonnier, 15 h par semaine | 35/2 € | 0 0 0 0 0 0 65 65 0 0 0 0 | estimated | Coût horaire exemple, cotisations comprises
+investment | d8000000-0000-4000-8000-000000000001 | Aménagement | Peinture et électricité | 1500 € | 1800 € | 4000 € | quote | - | 10
+investment | d8000000-0000-4000-8000-000000000002 | Aménagement | Comptoir et rangements | 800 € | 1400 € | 2500 € | quote | - | 10
+investment | d8000000-0000-4000-8000-000000000003 | Matériel | Machine à café, d'occasion | 1500 € | 2400 € | 4500 € | quote | Moulin intégré, devis exemple du 12 nov. | 5
+investment | d8000000-0000-4000-8000-000000000004 | Matériel | Vitrine réfrigérée, d'occasion | 1000 € | 1800 € | 3000 € | quote | - | 5
+investment | d8000000-0000-4000-8000-000000000005 | Matériel | Lave-vaisselle | 900 € | 1900 € | 2200 € | quote | - | 5
+investment | d8000000-0000-4000-8000-000000000006 | Matériel | Vitrine sèche | 150 € | 400 € | 600 € | to_estimate | - | 5
+investment | d8000000-0000-4000-8000-000000000007 | Vaisselle | Vaisselle et service | 700 € | 1600 € | 1800 € | quote | - | 3
+investment | d8000000-0000-4000-8000-000000000008 | Informatique | Caisse et imprimante | 300 € | 700 € | 1000 € | quote | - | 3
+investment | d8000000-0000-4000-8000-000000000009 | Informatique | Ordinateur portable | 400 € | 500 € | 1200 € | estimated | - | 3
+own contribution | 8000 €
+loan | d9000000-0000-4000-8000-000000000001 | Emprunt bancaire | 10000 € | 4 % | 60 | 0 | quote | Proposition exemple
+loan | d9000000-0000-4000-8000-000000000002 | Prêt d'honneur | 4000 € | 0 % | 48 | 6 | estimated | Sans intérêt, à ton nom, réseau d'accompagnement exemple
+aid | da000000-0000-4000-8000-000000000001 | Aide à la création | 1500 € | 2027-4 | estimated | Aide régionale exemple
+scenario | db000000-0000-4000-8000-000000000001 | Prudent
+every sale | dc000000-0000-4000-8000-000000000001 | 80 %
+amount of a sale | dc000000-0000-4000-8000-000000000002 | d2000000-0000-4000-8000-000000000004 | 3000 €
+scenario | db000000-0000-4000-8000-000000000002 | Ambitieux
+every sale | dc000000-0000-4000-8000-000000000003 | 115 %
+"#;
+
+/// The values of the twelve months, or of a list, one after the other.
+fn spaced(values: &[Ratio]) -> String {
+    values
+        .iter()
+        .map(Ratio::to_string)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn in_euros(amount: &Amount) -> String {
+    format!("{} €", amount.euros())
+}
+
+fn month_written(month: ExampleMonth) -> String {
+    format!("{}-{}", month.year, month.month)
+}
+
+fn product_written(product: ExampleProduct) -> String {
+    format!("{} | {}", product.kind(), product.id())
+}
+
+fn sale_way_written(way: &ExampleSaleWay) -> Vec<String> {
+    match way {
+        ExampleSaleWay::VisitorsAndBasket {
+            visitors_in_winter,
+            visitors_in_summer,
+            basket,
+        } => std::iter::once(format!(
+            "visitors | {visitors_in_winter} | {visitors_in_summer}"
+        ))
+        .chain(basket.iter().map(|line| {
+            format!(
+                "basket line | {} | {} | {}",
+                line.id,
+                product_written(line.product),
+                line.quantity
+            )
+        }))
+        .collect(),
+        ExampleSaleWay::ByMarket {
+            pieces,
+            placement,
+            markets,
+        } => pieces
+            .iter()
+            .map(|line| {
+                format!(
+                    "pieces | {} | {} | {}",
+                    line.id,
+                    product_written(line.product),
+                    line.pieces
+                )
+            })
+            .chain(std::iter::once(format!(
+                "market | {} | {}",
+                in_euros(placement),
+                spaced(markets)
+            )))
+            .collect(),
+        ExampleSaleWay::Gathering {
+            price_per_person,
+            people_in_winter,
+            people_in_summer,
+            formula,
+            dates,
+            hours_per_date,
+            helper,
+        } => std::iter::once(format!(
+            "gathering | {} | {people_in_winter} | {people_in_summer} | {formula} | {} | {hours_per_date} h",
+            in_euros(price_per_person),
+            spaced(dates)
+        ))
+        .chain(helper.iter().map(|helper| {
+            format!(
+                "helper | {} | {} | {}",
+                helper.name,
+                helper.description,
+                in_euros(&helper.cost_per_date)
+            )
+        }))
+        .collect(),
+        ExampleSaleWay::AmountOverTheYear {
+            amount,
+            shares,
+            hours_per_100_euros,
+            last_year_shares,
+        } => vec![format!(
+            "amount | {} | {} | {hours_per_100_euros} h | {}",
+            in_euros(amount),
+            spaced(shares),
+            last_year_shares
+                .as_deref()
+                .map_or_else(|| "-".to_string(), spaced)
+        )],
+    }
+}
+
+fn estimate_written(estimate: &ExampleEstimate) -> String {
+    format!(
+        "estimate | {} | {} | {}",
+        in_euros(&estimate.low),
+        in_euros(&estimate.kept),
+        in_euros(&estimate.high)
+    )
+}
+
+fn charge_kind_written(kind: &ExampleChargeKind) -> Vec<String> {
+    match kind {
+        ExampleChargeKind::EachMonth { estimate, changes } => {
+            std::iter::once(estimate_written(estimate))
+                .chain(changes.iter().map(|change| {
+                    format!(
+                        "change | {} | {} | {}",
+                        change.id,
+                        month_written(change.from),
+                        in_euros(&change.amount)
+                    )
+                }))
+                .collect()
+        }
+        ExampleChargeKind::EachYear {
+            estimate,
+            month,
+            is_a_tax,
+        } => vec![
+            estimate_written(estimate),
+            format!(
+                "paid | {month} | {}",
+                if *is_a_tax { "a tax" } else { "not a tax" }
+            ),
+        ],
+        ExampleChargeKind::ShareOfSales { rate, sales } => vec![format!(
+            "share | {rate} % | {}",
+            match sales {
+                ExampleSharedSales::Every => "every sale".to_string(),
+                ExampleSharedSales::Named(ids) => ids
+                    .iter()
+                    .map(Uuid::to_string)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            }
+        )],
+        ExampleChargeKind::Start {
+            amount,
+            is_a_charge,
+        } => vec![format!(
+            "start | {} | {}",
+            in_euros(amount),
+            if *is_a_charge {
+                "a charge of the first year"
+            } else {
+                "cash only"
+            }
+        )],
+    }
+}
+
+fn or_none(value: Option<&str>) -> String {
+    value.map_or_else(|| "-".to_string(), str::to_string)
+}
+
+/// The forecast written as `THE_FORECAST` writes it.
+fn forecast_written(forecast: &ExampleForecast) -> Vec<String> {
+    let settings = &forecast.settings;
+    let mut lines = vec![
+        format!("forecast | {}", forecast.id),
+        format!(
+            "settings | {} | {} % | {} | {} | {} | {}",
+            month_written(settings.first_month),
+            settings.contribution_rate,
+            settings.contribution_base.key(),
+            in_euros(&settings.net_pay_aimed_for),
+            spaced(&settings.hours),
+            spaced(&settings.changes_of_the_years)
+        ),
+        format!(
+            "calendar | {} | {}",
+            spaced(
+                &forecast
+                    .calendar
+                    .iter()
+                    .map(|month| month.days_open.clone())
+                    .collect::<Vec<_>>()
+            ),
+            forecast
+                .calendar
+                .iter()
+                .map(|month| month.season.map_or("-", ExampleSeason::key))
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+    ];
+    for sale in &forecast.sales {
+        lines.push(format!(
+            "sale | {} | {} | {} | {} | {} | {} | {}",
+            sale.id,
+            sale.name,
+            sale.channel_id,
+            sale.way.key(),
+            sale.source.key(),
+            or_none(sale.note),
+            sale.last_year
+                .as_ref()
+                .map_or_else(|| "-".to_string(), in_euros)
+        ));
+        lines.extend(sale_way_written(&sale.way));
+    }
+    for charge in &forecast.charges {
+        lines.push(format!(
+            "charge | {} | {} | {} | {} | {}",
+            charge.id,
+            charge.name,
+            charge.kind.key(),
+            charge.source.key(),
+            or_none(charge.note)
+        ));
+        lines.extend(charge_kind_written(&charge.kind));
+    }
+    for person in &forecast.staff {
+        lines.push(format!(
+            "staff | {} | {} | {} | {} | {} | {} | {}",
+            person.id,
+            person.name,
+            person.description,
+            in_euros(&person.hourly_cost),
+            spaced(&person.hours),
+            person.source.key(),
+            or_none(person.note)
+        ));
+    }
+    for investment in &forecast.investments {
+        let estimate = &investment.estimate;
+        lines.push(format!(
+            "investment | {} | {} | {} | {} | {} | {} | {} | {} | {}",
+            investment.id,
+            investment.category,
+            investment.name,
+            in_euros(&estimate.low),
+            in_euros(&estimate.kept),
+            in_euros(&estimate.high),
+            investment.source.key(),
+            or_none(investment.note),
+            investment
+                .depreciation_years
+                .map_or_else(|| "-".to_string(), |years| years.to_string())
+        ));
+    }
+    let financing = &forecast.financing;
+    lines.push(format!(
+        "own contribution | {}",
+        in_euros(&financing.own_contribution)
+    ));
+    for loan in &financing.loans {
+        lines.push(format!(
+            "loan | {} | {} | {} | {} % | {} | {} | {} | {}",
+            loan.id,
+            loan.name,
+            in_euros(&loan.amount),
+            loan.yearly_rate,
+            loan.months,
+            loan.deferral_months,
+            loan.source.key(),
+            or_none(loan.note)
+        ));
+    }
+    for aid in &financing.aids {
+        lines.push(format!(
+            "aid | {} | {} | {} | {} | {} | {}",
+            aid.id,
+            aid.name,
+            in_euros(&aid.amount),
+            month_written(aid.month),
+            aid.source.key(),
+            or_none(aid.note)
+        ));
+    }
+    for scenario in &forecast.scenarios {
+        lines.push(format!("scenario | {} | {}", scenario.id, scenario.name));
+        for change in &scenario.changes {
+            lines.push(match &change.change {
+                ExampleScenarioChange::EverySale { percentage } => {
+                    format!("every sale | {} | {percentage} %", change.id)
+                }
+                ExampleScenarioChange::AmountOfASale { sale_id, amount } => format!(
+                    "amount of a sale | {} | {sale_id} | {}",
+                    change.id,
+                    in_euros(amount)
+                ),
+            });
+        }
+    }
+    lines
+}
+
+#[test]
+fn cpt_27_19_ac1_holds_the_forecast_as_the_ticket_lists_it_every_source_and_note_as_written() {
+    let expected: Vec<&str> = THE_FORECAST.trim().lines().collect();
+
+    assert_eq!(forecast_written(&example_data().forecast), expected);
+}
+
+fn sum_of_ratios<'ratio>(values: impl IntoIterator<Item = &'ratio Ratio>) -> Ratio {
+    values
+        .into_iter()
+        .fold(Ratio::zero(), |sum, value| sum.plus(value))
+}
+
+/// What a charge of each month keeps, none for a charge of another kind.
+fn kept_each_month(charge: &ExampleForecastCharge) -> Option<&Amount> {
+    match &charge.kind {
+        ExampleChargeKind::EachMonth { estimate, .. } => Some(&estimate.kept),
+        ExampleChargeKind::EachYear { .. }
+        | ExampleChargeKind::ShareOfSales { .. }
+        | ExampleChargeKind::Start { .. } => None,
+    }
+}
+
+#[test]
+fn cpt_27_19_ac1_counts_251_days_open_over_11_months_four_sales_1_080_euros_each_month_nine_investments_for_12_500_euros_two_loans_one_aid_two_scenarios()
+ {
+    let forecast = example_data().forecast;
+    let open: Vec<&ExampleCalendarMonth> = forecast
+        .calendar
+        .iter()
+        .filter(|month| !month.days_open.is_zero())
+        .collect();
+    let investments = |of: fn(&ExampleEstimate) -> &Amount| {
+        forecast
+            .investments
+            .iter()
+            .fold(Amount::zero(), |sum, investment| {
+                sum.plus(of(&investment.estimate))
+            })
+    };
+
+    assert_eq!(forecast.calendar.len(), 12);
+    assert_eq!(
+        sum_of_ratios(forecast.calendar.iter().map(|month| &month.days_open)),
+        Ratio::from(251)
+    );
+    assert_eq!(open.len(), 11);
+    assert!(
+        forecast
+            .calendar
+            .iter()
+            .all(|month| month.season.is_some() == !month.days_open.is_zero()),
+        "a month open has a season, a month closed none"
+    );
+    assert_eq!(forecast.sales.len(), 4);
+    assert_eq!(
+        forecast
+            .sales
+            .iter()
+            .map(|sale| sale.way.key())
+            .collect::<Vec<_>>(),
+        [
+            "visitors_and_basket",
+            "by_market",
+            "gathering",
+            "amount_over_the_year"
+        ],
+        "one sale of each way"
+    );
+    assert_eq!(
+        forecast
+            .charges
+            .iter()
+            .filter_map(kept_each_month)
+            .fold(Amount::zero(), |sum, kept| sum.plus(kept)),
+        euros("1080")
+    );
+    assert_eq!(
+        forecast
+            .charges
+            .iter()
+            .map(|charge| charge.kind.key())
+            .collect::<Vec<_>>(),
+        [
+            "each_month",
+            "each_month",
+            "each_month",
+            "each_month",
+            "each_month",
+            "each_year",
+            "each_year",
+            "share_of_sales",
+            "share_of_sales",
+            "start",
+            "start",
+            "start"
+        ],
+        "the charges by kind"
+    );
+    assert_eq!(forecast.investments.len(), 9);
+    assert_eq!(
+        (
+            investments(|estimate| &estimate.low),
+            investments(|estimate| &estimate.kept),
+            investments(|estimate| &estimate.high)
+        ),
+        (euros("7250"), euros("12500"), euros("20800"))
+    );
+    assert_eq!(
+        (
+            forecast.financing.loans.len(),
+            forecast.financing.aids.len(),
+            forecast.scenarios.len()
+        ),
+        (2, 1, 2)
+    );
+}
+
+/// Whether the set sells a product on a channel.
+fn is_sold_on(data: &ExampleData, channel_id: Uuid, product: ExampleProduct) -> bool {
+    data.sales
+        .iter()
+        .any(|sale| sale.channel_id == channel_id && sale.product == product)
+}
+
+#[test]
+fn cpt_27_19_ac1_sells_the_sets_own_products_on_their_channels_each_list_of_the_months_twelve_its_shares_making_100_percent()
+ {
+    let data = example_data();
+    let forecast = &data.forecast;
+    let hundred = Ratio::from(HUNDRED);
+
+    for sale in &forecast.sales {
+        assert!(
+            data.channels
+                .iter()
+                .any(|channel| channel.id == sale.channel_id),
+            "{}",
+            sale.name
+        );
+        let (products, months): (Vec<ExampleProduct>, Vec<&Vec<Ratio>>) = match &sale.way {
+            ExampleSaleWay::VisitorsAndBasket { basket, .. } => {
+                (basket.iter().map(|line| line.product).collect(), Vec::new())
+            }
+            ExampleSaleWay::ByMarket {
+                pieces, markets, ..
+            } => (
+                pieces.iter().map(|line| line.product).collect(),
+                vec![markets],
+            ),
+            ExampleSaleWay::Gathering { formula, dates, .. } => {
+                recipe_of(&data, *formula);
+                (Vec::new(), vec![dates])
+            }
+            ExampleSaleWay::AmountOverTheYear {
+                shares,
+                last_year_shares,
+                ..
+            } => {
+                assert_eq!(sum_of_ratios(shares), hundred, "{}", sale.name);
+                if let Some(last) = last_year_shares {
+                    assert_eq!(sum_of_ratios(last), hundred, "{}", sale.name);
+                }
+                (
+                    Vec::new(),
+                    std::iter::once(shares)
+                        .chain(last_year_shares.iter())
+                        .collect(),
+                )
+            }
+        };
+        for product in products {
+            assert!(
+                is_sold_on(&data, sale.channel_id, product),
+                "{} sells {product:?} off its channel",
+                sale.name
+            );
+        }
+        for values in months {
+            assert_eq!(values.len(), 12, "{}", sale.name);
+        }
+    }
+    for charge in &forecast.charges {
+        if let ExampleChargeKind::ShareOfSales {
+            sales: ExampleSharedSales::Named(ids),
+            ..
+        } = &charge.kind
+        {
+            assert!(
+                ids.iter()
+                    .all(|id| forecast.sales.iter().any(|sale| sale.id == *id)),
+                "{}",
+                charge.name
+            );
+        }
+    }
+    assert_eq!(forecast.settings.hours.len(), 12);
+    assert_eq!(forecast.staff[0].hours.len(), 12);
+}
+
+#[test]
+fn cpt_27_19_ac1_names_each_object_of_the_forecast_once_by_an_identifier_of_its_kind() {
+    let forecast = example_data().forecast;
+    let mut ids: Vec<Uuid> = vec![forecast.id];
+    for sale in &forecast.sales {
+        ids.push(sale.id);
+        match &sale.way {
+            ExampleSaleWay::VisitorsAndBasket { basket, .. } => {
+                ids.extend(basket.iter().map(|line| line.id));
+            }
+            ExampleSaleWay::ByMarket { pieces, .. } => {
+                ids.extend(pieces.iter().map(|line| line.id));
+            }
+            ExampleSaleWay::Gathering { .. } | ExampleSaleWay::AmountOverTheYear { .. } => {}
+        }
+    }
+    for charge in &forecast.charges {
+        ids.push(charge.id);
+        if let ExampleChargeKind::EachMonth { changes, .. } = &charge.kind {
+            ids.extend(changes.iter().map(|change| change.id));
+        }
+    }
+    ids.extend(forecast.staff.iter().map(|person| person.id));
+    ids.extend(forecast.investments.iter().map(|investment| investment.id));
+    ids.extend(forecast.financing.loans.iter().map(|loan| loan.id));
+    ids.extend(forecast.financing.aids.iter().map(|aid| aid.id));
+    for scenario in &forecast.scenarios {
+        ids.push(scenario.id);
+        ids.extend(scenario.changes.iter().map(|change| change.id));
+    }
+    let count = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+
+    assert_eq!(ids.len(), count, "an identifier names two objects");
+    assert!(
+        ids.iter().all(|id| id.to_string().starts_with('d')),
+        "an object of the forecast is of the kind d"
+    );
+}
+
+#[test]
+fn cpt_27_19_ac1_formule_brunch_in_formules_is_one_person_at_1_6798_euros_of_material_and_0_1030208_euros_of_energy()
+ {
+    let data = example_data();
+    let formula = recipe_named(&data, "Formule brunch");
+    let energy = Amount::of_euros(kwh_of(&data, formula)).times(kwh_price_today(&data).euros());
+    let formules = found(
+        data.categories
+            .iter()
+            .find(|category| category.id == formula.category_id),
+        "category of the formula",
+    );
+
+    assert_eq!(
+        (
+            formules.name,
+            formules.colour.key(),
+            formules.icon.key(),
+            formula.icon,
+            &formula.r#yield.quantity,
+            formula.r#yield.noun
+        ),
+        (
+            "Formules",
+            "lavender",
+            "cake-slice",
+            Some("egg-fried"),
+            &Quantity::of(1, Unit::Piece),
+            Some("personne")
+        )
+    );
+    assert_eq!(
+        formula
+            .components
+            .iter()
+            .map(|component| (
+                component_name(&data, component),
+                component.quantity().clone()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("Tartelette citron meringuée", Quantity::of(1, Unit::Piece)),
+            ("Café crème", Quantity::of(1, Unit::Piece)),
+            ("Financier noisette", Quantity::of(2, Unit::Piece)),
+        ]
+    );
+    assert_eq!(
+        case_of(&reference_cases(), formula.name).total,
+        euros("1,6798")
+    );
+    // The tart's 2,125 kWh over its 12 pieces, the café crème's plaque for 3 minutes, and twice the
+    // four of a financier over its 30 pieces: 989/9600 €, 0,1030208 € and a third of a millionth.
+    assert_eq!(energy, Amount::of_euros(Ratio::of(989, 9600)));
+    assert_eq!(
+        energy
+            .minus(&euros("0,1030208"))
+            .compare(&Amount::of_cents(0)),
+        Sign::Positive
+    );
+    assert_eq!(
+        energy
+            .minus(&euros("0,1030209"))
+            .compare(&Amount::of_cents(0)),
+        Sign::Negative
     );
 }
