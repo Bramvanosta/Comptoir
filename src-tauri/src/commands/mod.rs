@@ -187,8 +187,8 @@ pub use sales::{
 };
 pub use search::search_everything_inner;
 pub use settings_window::{
-    MCP_SERVER_BINARY, mcp_server_beside_this_binary, put_on_the_pasteboard,
-    read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
+    MCP_SERVER_BINARY, install_in_claude_inner, mcp_server_beside_this_binary,
+    put_on_the_pasteboard, read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};
@@ -286,6 +286,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             settings_window::tauri_commands::show_data_folder,
             settings_window::tauri_commands::read_assistant_entry,
             settings_window::tauri_commands::copy_assistant_entry,
+            settings_window::tauri_commands::install_in_claude,
             settings_window::tauri_commands::open_settings,
             updates::tauri_commands::read_updates,
             updates::tauri_commands::read_update_ready,

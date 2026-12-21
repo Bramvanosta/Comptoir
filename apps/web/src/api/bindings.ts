@@ -116,6 +116,11 @@ export const commands = {
 	 *  writes itself, never one the page gives.
 	 */
 	copyAssistantEntry: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("copy_assistant_entry", undefined, options)),
+	/**
+	 *  Opens the Desktop Extension of the Resources of the bundle in Claude, which shows its screen
+	 *  to install the local MCP server.
+	 */
+	installInClaude: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("install_in_claude", undefined, options)),
 	/**  Opens the window Réglages, or brings it to the front when it is open. */
 	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
 	/**  Where the updates stand, for the pane Mises à jour and the window of the notes. */

@@ -7,7 +7,7 @@
   "build": {
     "beforeDevCommand": "pnpm --filter @comptoir/web run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build:web",
+    "beforeBuildCommand": "pnpm build:web && pnpm build:mcpb",
     "frontendDist": "../apps/web/dist"
   },
   "app": {
