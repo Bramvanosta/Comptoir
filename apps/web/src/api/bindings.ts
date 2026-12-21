@@ -3921,12 +3921,16 @@ export type ShownInvoice = {
  *  and its name, `null` while none is, and as the invoice writes it (`LAITERIE EXEMPLE`); the
  *  number; the day prices count from (`28 nov. 2026`); the heading of the amount, `Montant HT`, or
  *  `Montant` at a venue not subject to VAT, and that amount (`126,10 €`); each text empty when the
- *  invoice gives none; and whether they can be changed, not once the invoice is recorded.
+ *  invoice gives none; the name as written when no supplier is chosen and none of the station has
+ *  it, whatever the case of its letters, which "Créer « … »" of the pop-up creates (acceptance of
+ *  0.3.0-rc.2, CPT-28), `null` otherwise; and whether they can be changed, not once the invoice is
+ *  recorded.
  */
 export type ShownInvoiceFields = {
 	supplierId: string | null,
 	supplierShown: string | null,
 	supplierWritten: string | null,
+	supplierToCreate: string | null,
 	number: string,
 	dateShown: string,
 	amountHeading: string,

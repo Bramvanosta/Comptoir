@@ -523,7 +523,8 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
 });
 
 /** EX-2041 read without a supplier, the reading having read one as given. */
-function withoutASupplier(written: string): ShownInvoiceRead {
+/** The invoice without a supplier, the name it writes, and the one the core says to create. */
+function withoutASupplier(written: string, toCreate: string | null): ShownInvoiceRead {
   return {
     ...EX_2041_READ,
     subtitle: "Fournisseur à choisir, 28 nov. 2026, 4 lignes à relier",
@@ -532,6 +533,7 @@ function withoutASupplier(written: string): ShownInvoiceRead {
       supplierId: null,
       supplierShown: null,
       supplierWritten: written,
+      supplierToCreate: toCreate,
     },
   };
 }
@@ -539,7 +541,11 @@ function withoutASupplier(written: string): ShownInvoiceRead {
 test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not have proposes first to create the supplier read, which the invoice then takes", async ({
   page,
 }) => {
-  await openTheInvoice(page, "supplier-read", withoutASupplier("Fromagerie exemple"));
+  await openTheInvoice(
+    page,
+    "supplier-read",
+    withoutASupplier("Fromagerie exemple", "Fromagerie exemple"),
+  );
   await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
   const create = page.getByRole("menuitem", { name: "Créer « Fromagerie exemple »" });
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveAccessibleName(
@@ -588,10 +594,10 @@ test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not 
   await checkScreen(page);
 });
 
-test("Recette 0.3.0-rc.2 CPT-28: a supplier read that the station has, whatever the case of its letters, is not proposed to create", async ({
+test("Recette 0.3.0-rc.2 CPT-28: a supplier read the core does not say to create, one the station has whatever the case of its letters, is not proposed", async ({
   page,
 }) => {
-  await openTheInvoice(page, "supplier-read-known", withoutASupplier("LAITERIE EXEMPLE"));
+  await openTheInvoice(page, "supplier-read-known", withoutASupplier("LAITERIE EXEMPLE", null));
   await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
   await expect(page.getByRole("menuitemradio", { name: "Laiterie exemple" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /^Créer/ })).toHaveCount(0);

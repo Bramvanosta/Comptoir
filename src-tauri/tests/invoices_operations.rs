@@ -1766,6 +1766,31 @@ async fn recette_0_3_0_rc_2_cpt_27_without_a_supplier_the_article_of_the_name_pr
 }
 
 #[tokio::test]
+async fn recette_0_3_0_rc_2_cpt_28_the_core_says_the_supplier_written_to_create_while_none_is_chosen_nor_has_that_name()
+ {
+    let loaded = Loaded::new().await;
+    let set = example_data();
+    let unknown = loaded
+        .read_as(InvoiceAsRead {
+            supplier_written: Some("CREMERIE INCONNUE EXEMPLE".to_string()),
+            supplier_proposed: None,
+            ..the_invoice_to_read_as_read(&set)
+        })
+        .await;
+    let chosen = loaded.read_as(the_invoice_to_read_as_read(&set)).await;
+
+    let unknown = loaded.read(unknown).await.expect("the invoice read");
+    let chosen = loaded.read(chosen).await.expect("the invoice read");
+
+    assert_eq!(
+        unknown.fields.supplier_to_create.as_deref(),
+        Some("CREMERIE INCONNUE EXEMPLE")
+    );
+    assert!(chosen.fields.supplier_id.is_some());
+    assert_eq!(chosen.fields.supplier_to_create, None);
+}
+
+#[tokio::test]
 async fn cpt_2_a_line_read_before_proposes_nothing_interpreted() {
     let loaded = Loaded::new().await;
     let mut answer = the_invoice_to_read_as_read(&example_data());

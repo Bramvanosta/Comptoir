@@ -71,9 +71,6 @@ const NEW_SUPPLIER = "";
 /** The entry of the pop-up that creates the supplier the reading read, first. */
 const SUPPLIER_READ = "read";
 
-/** A name as the station compares the names of its suppliers: whatever the case of its letters. */
-const folded = (name: string) => name.trim().toLocaleLowerCase("fr");
-
 /** The tone of a change of price, from a tone of the core. */
 function changeToneOf(tone: Tone): ChangeTone {
   return tone === "bad" ? ChangeTone.Bad : tone === "good" ? ChangeTone.Good : ChangeTone.Plain;
@@ -263,12 +260,9 @@ function SupplierPopUp({
   }
 
   const listed = suppliers.listed?.suppliers;
-  const read = fields.supplierWritten?.trim() ?? "";
-  const canCreateRead =
-    fields.supplierId === null &&
-    read !== "" &&
-    listed !== undefined &&
-    !listed.some((supplier) => folded(supplier.name) === folded(read));
+  // The core says which name read no supplier of the station has (acceptance of 0.3.0-rc.2, CPT-28).
+  const read = fields.supplierToCreate;
+  const canCreateRead = read !== null && listed !== undefined;
   return (
     <div className="ui-field">
       <span className="ui-label" aria-hidden="true">
@@ -299,7 +293,7 @@ function SupplierPopUp({
           { value: NEW_SUPPLIER, label: t("purchasing.invoice.newSupplier"), isSeparated: true },
         ]}
         onChoose={(value) => {
-          if (value === SUPPLIER_READ) {
+          if (value === SUPPLIER_READ && read !== null) {
             void createRead(read);
           } else if (value === NEW_SUPPLIER) {
             setIsCreating(true);

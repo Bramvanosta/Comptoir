@@ -705,6 +705,34 @@ fn exact_line(line: &InvoiceLine, read: &LineRead, recorded: bool) -> ExactInvoi
 
 /// The invoice as `read_invoice_inner` reads it, with its amount, the total of its lines and each
 /// line exact beside it, the price each line wrote or matched among them (CPT-29.10).
+/// The supplier the invoice writes, to create under that name: while none is chosen, a name is
+/// written and no supplier of the station has it, whatever the case of its letters (acceptance of
+/// 0.3.0-rc.2, CPT-28).
+async fn supplier_to_create<U, E>(
+    invoices: &U,
+    chosen: Option<&purchasing::Supplier>,
+    written: Option<&str>,
+) -> Result<Option<String>, ErrorDto>
+where
+    U: SupplierReading<Error = E>,
+    E: Display,
+{
+    let Some(written) = written.map(str::trim).filter(|written| !written.is_empty()) else {
+        return Ok(None);
+    };
+    if chosen.is_some() {
+        return Ok(None);
+    }
+    let Ok(name) = comptoir_kernel::Name::parse(written, "the supplier") else {
+        return Ok(None);
+    };
+    let found = invoices
+        .find_supplier_by_name(&name)
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(found.is_none().then(|| name.value().to_string()))
+}
+
 pub async fn read_invoice_with_exact_inner<U, V, L, E>(
     invoices: &U,
     venue: &V,
@@ -735,6 +763,8 @@ where
     let invoice = &read.invoice;
     let subject_to_vat = read.subject_to_vat;
     let supplier = read.supplier.as_ref();
+    let supplier_to_create =
+        supplier_to_create(invoices, supplier, invoice.supplier_written()).await?;
     let last_read = match invoice.readings().last() {
         Some(reading) => ledger
             .find_reading(reading.id)
@@ -800,6 +830,7 @@ where
             supplier_id: supplier.map(|found| Uuid::from(found.id())),
             supplier_shown: supplier_name.map(str::to_string),
             supplier_written: invoice.supplier_written().map(str::to_string),
+            supplier_to_create,
             number: invoice.number().unwrap_or_default().to_string(),
             date_shown: invoice.date().map_or_else(String::new, shown_day),
             amount_heading: if subject_to_vat {

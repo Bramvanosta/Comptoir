@@ -114,13 +114,17 @@ pub struct ShownInvoiceRead {
 /// and its name, `null` while none is, and as the invoice writes it (`LAITERIE EXEMPLE`); the
 /// number; the day prices count from (`28 nov. 2026`); the heading of the amount, `Montant HT`, or
 /// `Montant` at a venue not subject to VAT, and that amount (`126,10 €`); each text empty when the
-/// invoice gives none; and whether they can be changed, not once the invoice is recorded.
+/// invoice gives none; the name as written when no supplier is chosen and none of the station has
+/// it, whatever the case of its letters, which "Créer « … »" of the pop-up creates (acceptance of
+/// 0.3.0-rc.2, CPT-28), `null` otherwise; and whether they can be changed, not once the invoice is
+/// recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownInvoiceFields {
     pub supplier_id: Option<Uuid>,
     pub supplier_shown: Option<String>,
     pub supplier_written: Option<String>,
+    pub supplier_to_create: Option<String>,
     pub number: String,
     pub date_shown: String,
     pub amount_heading: String,
