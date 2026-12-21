@@ -30,7 +30,7 @@ Prune A is the macOS face of Comptoir, the management tool of a small tea room a
 
 ### Layout
 
-The window is 1280 by 800 points by default: a 232-point sidebar (`size-sidebar`), a 52-point toolbar (`size-toolbar`), the content, and a 352-point inspector (`size-inspector`) when an object is open.
+The window is 1280 by 800 points by default: a 232-point sidebar (`size-sidebar`), a 60-point toolbar (`size-toolbar`), the content, and a 352-point inspector (`size-inspector`) when an object is open.
 
 - One left line: the toolbar's title and the content start `space-24` from the column's edge. A page reached from a list puts back and forward before its title instead, and the content keeps its line.
 - The content is padded `space-24` (`space-48` at its foot); its sections are `space-32` apart; a section's head sits `space-12` above its body.

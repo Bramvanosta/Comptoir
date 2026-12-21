@@ -1,6 +1,6 @@
 # Toolbar
 
-The unified toolbar: 52 points high, its title on the content's left line (`space-24`), the actions at the right, a hairline under it.
+The unified toolbar: 60 points high, its title on the content's left line (`space-24`), the actions at the right, a hairline under it.
 
 - `title`, `subtitle`: the screen or object, in `title-window` and `caption`.
 - `history`: shows back and forward, as the Finder, for a page reached from a list (a recipe, an article). `forward`: forward is enabled.

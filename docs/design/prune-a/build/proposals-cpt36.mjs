@@ -8,12 +8,16 @@
 //      to stay centred (`"trafficLightPosition": { "x": 20, "y": 30 }` in tauri.conf.json, today
 //      26), and everything under the toolbar moves down 8.
 // Each option is a class around the window; the screens are those of the reference. Example data only.
+// B was chosen (docs/decisions.md, "The toolbar at 60 points"): the tokens are now its, so today and A
+// pin the old height and the old place of the lights.
 import { T, scrArt } from "./screens.mjs";
 import { SCREENS_M2 } from "./screens-m2.mjs";
 import { REFERENCE } from "./reference.mjs";
 
 const OPTION_CSS = `
 .cpt36 { width: 100%; height: 100%; }
+.cpt36-now .pa-window, .cpt36-a .pa-window { --size-toolbar: 52px; }
+.cpt36-now .pa-lights, .cpt36-a .pa-lights { top: 20px; }
 .cpt36-a .pa-title b { font-size: 15px; line-height: 18px; font-weight: 800; letter-spacing: -0.01em; }
 .cpt36-a .pa-title span { font-size: 11px; line-height: 14px; }
 .cpt36-b .pa-window { --size-toolbar: 60px; }
