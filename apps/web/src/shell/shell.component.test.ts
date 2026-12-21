@@ -111,6 +111,27 @@ test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen 
   await expect(navigationOf(page).getByRole("link", { name: "Recettes" })).toBeInViewport();
 });
 
+test("CPT-16: neither the window, nor the sidebar, nor the main column bounces at its ends, so the purple of the sidebar never leaves its top", async ({
+  page,
+}) => {
+  await openScreen(page, {
+    screen: Screen.Shell,
+    state: "no-bounce",
+    path: AreaFixturePath.Activity,
+  });
+
+  const bounces = await page.evaluate(() =>
+    ["html", ".ui-sidebar", ".ui-main"].map((selector) => {
+      const element = document.querySelector(selector);
+      return element === null
+        ? `${selector} missing`
+        : `${selector} ${getComputedStyle(element).overscrollBehaviorY}`;
+    }),
+  );
+  expect(bounces).toEqual(["html none", ".ui-sidebar none", ".ui-main none"]);
+  await checkScreen(page);
+});
+
 test("CPT-25.6 AC2: a page reached from a list goes back to the list, and forward to the page again", async ({
   page,
 }) => {
