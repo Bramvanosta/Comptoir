@@ -5,11 +5,13 @@
 //! (M5); its forecast over three years (M4); and the reference cases of its costs, written by hand
 //! in `reference-cases.md` beside this crate's sources, the material cost of each recipe then the
 //! full cost and the margin of the products of M2, then the costs and the margins a price that changes
-//! changes (M3), with their parser. No name, price or recipe in it is real.
+//! changes (M3), then the forecast worked out line by line (M4), with their parser. No name, price
+//! or recipe in it is real.
 //!
 //! Test and development code: no production crate depends on it (tests/dependency_rules.rs).
 
 mod forecast;
+mod forecast_cases;
 mod full_cost_cases;
 mod identifiers;
 mod invoice_files;
@@ -23,6 +25,9 @@ mod shapes;
 
 use comptoir_kernel::CalendarDay;
 
+pub use forecast_cases::{
+    FigureUnit, ForecastCase, ForecastFigure, ForecastTable, ForecastValue, WrittenFigure, rounded,
+};
 pub use full_cost_cases::{
     AmountPer, Bound, Bounded, ChannelCase, ChannelCostLine, CostPart, EnergyLine, FullCostCase,
     Measure, MissingLine, MissingReason, PartLine, ProductKind, TargetState, WorkingTimeLine,
@@ -36,9 +41,9 @@ pub use identifiers::{
 pub use invoice_files::{ExampleInvoiceFile, INVOICES_FOLDER, invoice_files};
 pub use price_change_cases::{MarginChangeLine, PriceChangeCase, RecipeChangeLine, SidePrice};
 pub use reference_cases::{
-    FULL_COST_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit, REFERENCE_CASES_FILE, ReferenceCase,
-    ReferenceFile, ReferenceLine, full_cost_cases, parse_reference_cases, parse_reference_file,
-    price_change_cases, reference_cases,
+    FORECAST_PART, FULL_COST_PART, MalformedCase, PRICE_CHANGE_PART, PerUnit, REFERENCE_CASES_FILE,
+    ReferenceCase, ReferenceFile, ReferenceLine, forecast_cases, full_cost_cases,
+    parse_reference_cases, parse_reference_file, price_change_cases, reference_cases,
 };
 pub use shapes::{
     ExampleAid, ExampleAppliance, ExampleArticle, ExampleArticleType, ExampleBasketLine,

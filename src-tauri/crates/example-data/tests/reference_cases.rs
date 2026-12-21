@@ -2098,3 +2098,1402 @@ fn refuses_a_case_of_a_price_that_changes_without_its_article_a_price_or_a_recip
         );
     }
 }
+
+// CPT-27.19 AC2 to AC5: the part of the forecast, read by the same parser: each case is the
+// forecast of the set worked out from the set alone (`forecast_model`), each figure the file writes
+// rounded from its exact value, and the figures of the ticket as the file writes them.
+
+mod forecast_model;
+
+use comptoir_example_data::{
+    ExampleChargeKind, ExampleMonth, ExampleSaleWay, ExampleSeason, ExampleSharedSales,
+    FORECAST_PART, FigureUnit, ForecastCase, ForecastTable, ForecastValue, WrittenFigure,
+    channel_id, forecast_cases, rounded as rounded_to_decimals,
+};
+use forecast_model::{
+    AddedSale, Changes, Month, Product, Worked, break_even, cost_rate_of_the_channel,
+    first_extreme, month_at, piece_of_recipe, product_on, products_of_the_channel, reached, total,
+    work_out,
+};
+
+const THE_SALES: &str = "The sales of the first year";
+const THE_RESULT: &str = "The result of the first year";
+const THE_CASH: &str = "The loans and the cash plan of the first year";
+const THE_YEARS: &str = "Years 2 and 3";
+const THE_SCENARIOS: &str = "Scenarios, the sensitivity and an incomplete cost";
+const NONE: &str = "none";
+const TWELVE: usize = 12;
+
+/// The sale the fifth case adds to the base, an example: 3 600 € over the year on Commande, taken
+/// by the card, its shares of the twelve months those of the case's table.
+const FETES: &str = "Commandes de fêtes";
+const FETES_AMOUNT: i64 = 3600;
+const FETES_SHARES: [i64; 12] = [0, 4, 6, 14, 14, 8, 4, 2, 4, 6, 8, 30];
+
+fn forecast_case(name: &str) -> ForecastCase {
+    forecast_cases()
+        .into_iter()
+        .find(|case| case.name == name)
+        .unwrap_or_else(|| panic!("no case of the forecast {name}"))
+}
+
+fn table<'case>(case: &'case ForecastCase, first: &str) -> &'case ForecastTable {
+    case.table(first)
+        .unwrap_or_else(|| panic!("no table {first} in {}", case.name))
+}
+
+fn figure<'case>(case: &'case ForecastCase, label: &str) -> &'case ForecastValue {
+    case.figure(label)
+        .unwrap_or_else(|| panic!("no figure {label} in {}", case.name))
+}
+
+fn written<'value>(value: &'value ForecastValue, what: &str) -> &'value WrittenFigure {
+    value
+        .figure()
+        .unwrap_or_else(|| panic!("{what} writes no figure: {value:?}"))
+}
+
+/// A figure written from an exact value, rounded to the decimals it writes, in its unit.
+fn assert_rounded(value: &ForecastValue, unit: FigureUnit, exact: &Ratio, what: &str) {
+    let figure = written(value, what);
+    assert_eq!(figure.unit, unit, "{what}");
+    assert!(
+        figure.is_written_from(exact),
+        "{what}: {} written, {exact} exact",
+        figure.value
+    );
+}
+
+/// A figure written exact, in its unit.
+fn assert_exact(value: &ForecastValue, unit: FigureUnit, exact: &Ratio, what: &str) {
+    let figure = written(value, what);
+    assert_eq!((figure.unit, &figure.value), (unit, exact), "{what}");
+}
+
+fn euro(value: &ForecastValue, exact: &Ratio, what: &str) {
+    assert_rounded(value, FigureUnit::Euro, exact, what);
+}
+
+fn hours(value: &ForecastValue, exact: &Ratio, what: &str) {
+    assert_rounded(value, FigureUnit::Hour, exact, what);
+}
+
+fn text_of<'value>(value: &'value ForecastValue, what: &str) -> &'value str {
+    value
+        .text()
+        .unwrap_or_else(|| panic!("{what} writes no text: {value:?}"))
+}
+
+/// What a figure writes, as the ticket writes it: `29 907,90` read exact.
+fn reads(text: &str) -> Ratio {
+    Ratio::parse(&text.replace(' ', "")).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn value_reads(value: &ForecastValue, text: &str, what: &str) {
+    assert_eq!(written(value, what).value, reads(text), "{what}");
+}
+
+fn the_month(year: i32, month: u32) -> ExampleMonth {
+    ExampleMonth { year, month }
+}
+
+/// The cells of a table's line, by the header of their column.
+struct Line<'table> {
+    table: &'table ForecastTable,
+    cells: &'table [ForecastValue],
+}
+
+impl<'table> Line<'table> {
+    fn at(&self, column: &str) -> &'table ForecastValue {
+        self.table
+            .cell(self.cells, column)
+            .unwrap_or_else(|| panic!("no column {column} in {:?}", self.table.header))
+    }
+}
+
+/// The line of a table whose first cells are those given: texts, or a month after a text.
+fn line_of<'table>(table: &'table ForecastTable, first: &str) -> Line<'table> {
+    let rows = table.rows_of(first);
+    let [cells] = rows.as_slice() else {
+        panic!("one line {first} in {:?}: {}", table.header, rows.len());
+    };
+    Line { table, cells }
+}
+
+fn line_of_the_month<'table>(
+    table: &'table ForecastTable,
+    first: Option<&str>,
+    month: ExampleMonth,
+) -> Line<'table> {
+    let found: Vec<&[ForecastValue]> = table
+        .rows
+        .iter()
+        .filter(|row| match first {
+            Some(text) => row[0].text() == Some(text) && row[1].month() == Some(month),
+            None => row[0].month() == Some(month),
+        })
+        .map(Vec::as_slice)
+        .collect();
+    let [cells] = found.as_slice() else {
+        panic!("one line {first:?} {month:?} in {:?}", table.header);
+    };
+    Line { table, cells }
+}
+
+fn base() -> (ExampleData, Worked) {
+    let data = example_data();
+    let worked = work_out(&data, &Changes::none());
+    (data, worked)
+}
+
+fn of_the_year(months: &[Month], figure: fn(&Month) -> Ratio) -> Ratio {
+    total(months, figure)
+}
+
+/// A product line of a table of products, its cost exact, its bounds those of a cost that misses a
+/// price or an appliance.
+fn assert_product(line: &Line<'_>, product: &Product, with_rate: bool) {
+    let what = format!("{} on {}", product.name, product.channel);
+    let bound = if product.piece.complete {
+        Bound::Equal
+    } else {
+        Bound::AtLeast
+    };
+    assert_eq!(text_of(line.at("Channel"), &what), product.channel);
+    assert_exact(line.at("Price"), FigureUnit::Euro, &product.price, &what);
+    for (column, exact) in [
+        ("Material", &product.piece.material),
+        ("Energy", &product.piece.energy),
+        ("Cost", &product.cost()),
+    ] {
+        assert_exact(
+            line.at(column),
+            FigureUnit::Euro,
+            exact,
+            &format!("{what}, {column}"),
+        );
+        assert_eq!(line.at(column).bound(), bound, "{what}, {column}");
+    }
+    assert_exact(
+        line.at("Channel costs"),
+        FigureUnit::Euro,
+        &product.channel_costs(),
+        &what,
+    );
+    if with_rate {
+        assert_exact(
+            line.at("Cost rate"),
+            FigureUnit::Percent,
+            &product.cost_rate(),
+            &what,
+        );
+        assert_eq!(line.at("Cost rate").bound(), bound, "{what}");
+    } else {
+        assert_eq!(line.at("Cost rate"), &ForecastValue::Empty, "{what}");
+    }
+    assert_exact(
+        line.at("Working time"),
+        FigureUnit::Minute,
+        &product.piece.minutes,
+        &what,
+    );
+}
+
+/// The products a table of products writes, by their name and channel, in its order.
+fn products_written(table: &ForecastTable) -> Vec<(String, String)> {
+    table
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                row[0].text().unwrap_or_default().to_string(),
+                row[1].text().unwrap_or_default().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn cpt_27_19_ac2_the_first_case_writes_each_product_each_unit_and_each_sale_month_by_month_as_the_set_works_them_out()
+ {
+    let (data, worked) = base();
+    let case = forecast_case(THE_SALES);
+    let year = worked.year(0);
+    let forecast = &data.forecast;
+
+    // The products: those of Salon de thé, which the amount's cost rate is the mean of, those of the
+    // market, then the formula of the brunch.
+    let products = table(&case, "Product");
+    let salon = products_of_the_channel(&data, channel_id::SALON_DE_THE);
+    let market: Vec<Product> = match &forecast.sales[1].way {
+        ExampleSaleWay::ByMarket { pieces, .. } => pieces
+            .iter()
+            .map(|line| product_on(&data, line.product, channel_id::MARCHE))
+            .collect(),
+        other => panic!("the second sale is a market: {other:?}"),
+    };
+    let mut expected: Vec<(String, String)> = salon
+        .iter()
+        .chain(&market)
+        .map(|product| (product.name.to_string(), product.channel.to_string()))
+        .collect();
+    expected.push(("Formule brunch".to_string(), String::new()));
+    assert_eq!(products_written(products), expected);
+    for (place, product) in salon.iter().chain(&market).enumerate() {
+        let line = Line {
+            table: products,
+            cells: &products.rows[place],
+        };
+        assert_product(&line, product, place < salon.len());
+    }
+    let formula = piece_of_recipe(&data, recipe_named(&data, "Formule brunch"));
+    let line = line_of(products, "Formule brunch");
+    assert_exact(
+        line.at("Material"),
+        FigureUnit::Euro,
+        &formula.material,
+        "formula",
+    );
+    assert_exact(
+        line.at("Energy"),
+        FigureUnit::Euro,
+        &formula.energy,
+        "formula",
+    );
+    assert_exact(
+        line.at("Cost"),
+        FigureUnit::Euro,
+        &formula.material.plus(&formula.energy),
+        "formula",
+    );
+    let (salon_rate, complete) = cost_rate_of_the_channel(&data, channel_id::SALON_DE_THE);
+    assert!(complete);
+    assert_exact(
+        figure(&case, "Cost rate of an amount on Salon de thé"),
+        FigureUnit::Percent,
+        &salon_rate,
+        "the cost rate of an amount",
+    );
+
+    // The unit of each sale.
+    let units = table(&case, "Sale unit");
+    for sale in &worked.sales {
+        let line = line_of(units, sale.name);
+        let unit = &sale.unit;
+        for (column, exact) in [
+            ("Value", &unit.value),
+            ("Cost", &unit.cost),
+            ("Flat amounts", &unit.flat),
+            ("Placement", &unit.placement),
+        ] {
+            assert_exact(
+                line.at(column),
+                FigureUnit::Euro,
+                exact,
+                &format!("{}, {column}", sale.name),
+            );
+        }
+        match &unit.minutes {
+            Some(minutes) => assert_exact(
+                line.at("Working time"),
+                FigureUnit::Minute,
+                minutes,
+                sale.name,
+            ),
+            None => assert_eq!(
+                line.at("Working time"),
+                &ForecastValue::Empty,
+                "{}",
+                sale.name
+            ),
+        }
+    }
+    let ExampleSaleWay::Gathering {
+        hours_per_date,
+        helper: Some(helper),
+        ..
+    } = &forecast.sales[2].way
+    else {
+        panic!("the third sale is a gathering with a helper");
+    };
+    assert_exact(
+        figure(&case, "Hours of a date of the brunch"),
+        FigureUnit::Hour,
+        hours_per_date,
+        "hours of a date",
+    );
+    assert_exact(
+        figure(&case, "Helper of a date of the brunch"),
+        FigureUnit::Euro,
+        helper.cost_per_date.euros(),
+        "helper of a date",
+    );
+
+    // Each sale month by month, then the months together, then the year.
+    let by_month = table(&case, "Sale");
+    for (place, sale) in worked.sales.iter().enumerate() {
+        for month in year {
+            let what = format!("{} in {:?}", sale.name, month.month);
+            let line = line_of_the_month(by_month, Some(sale.name), month.month);
+            let of = &month.sales[place];
+            let days = &forecast.calendar[usize::try_from(month.month.month).expect("a month") - 1]
+                .days_open;
+            assert_exact(line.at("Days"), FigureUnit::None, days, &what);
+            if sale.unit.value == Ratio::from(100) {
+                assert_eq!(line.at("Units"), &ForecastValue::Empty, "{what}");
+            } else {
+                assert_exact(line.at("Units"), FigureUnit::None, &of.units, &what);
+            }
+            for (column, exact) in [
+                ("Turnover", &of.turnover),
+                ("Cost", &of.cost),
+                ("Flat amounts", &of.flat),
+                ("Placement", &of.placement),
+                ("Helper", &of.helper),
+            ] {
+                euro(line.at(column), exact, &format!("{what}, {column}"));
+            }
+            hours(line.at("Hours"), &of.hours, &what);
+        }
+    }
+    assert_eq!(by_month.rows.len(), worked.sales.len() * TWELVE);
+    let months = table(&case, "Month");
+    assert_eq!(months.rows.len(), TWELVE);
+    for month in year {
+        let what = format!("{:?}", month.month);
+        let line = line_of_the_month(months, None, month.month);
+        let calendar = &forecast.calendar[usize::try_from(month.month.month).expect("a month") - 1];
+        assert_exact(
+            line.at("Days"),
+            FigureUnit::None,
+            &calendar.days_open,
+            &what,
+        );
+        assert_eq!(
+            text_of(line.at("Season"), &what),
+            calendar.season.map_or("closed", ExampleSeason::key)
+        );
+        euro(line.at("Turnover"), &month.turnover, &what);
+        hours(line.at("Hours"), &month.hours, &what);
+    }
+    let years = table(&case, "Sale over the year");
+    for (place, sale) in worked.sales.iter().enumerate() {
+        let line = line_of(years, sale.name);
+        let of = |figure: fn(&forecast_model::SaleMonth) -> &Ratio| {
+            year.iter().fold(Ratio::zero(), |sum, month| {
+                sum.plus(figure(&month.sales[place]))
+            })
+        };
+        let units = of(|month| &month.units);
+        if units.is_zero() {
+            assert_eq!(line.at("Units"), &ForecastValue::Empty, "{}", sale.name);
+        } else {
+            assert_exact(line.at("Units"), FigureUnit::None, &units, sale.name);
+        }
+        let dates = of(|month| &month.dates);
+        if dates.is_zero() {
+            assert_eq!(line.at("Dates"), &ForecastValue::Empty, "{}", sale.name);
+        } else {
+            assert_exact(line.at("Dates"), FigureUnit::None, &dates, sale.name);
+        }
+        for (column, exact) in [
+            ("Turnover", of(|month| &month.turnover)),
+            ("Cost", of(|month| &month.cost)),
+            ("Flat amounts", of(|month| &month.flat)),
+            ("Placement", of(|month| &month.placement)),
+            ("Helper", of(|month| &month.helper)),
+        ] {
+            euro(line.at(column), &exact, &format!("{}, {column}", sale.name));
+        }
+        hours(line.at("Hours"), &of(|month| &month.hours), sale.name);
+    }
+    let busiest = first_extreme(year, |month| month.hours.clone(), true);
+    assert_exact(
+        figure(&case, "Days open"),
+        FigureUnit::None,
+        &forecast
+            .calendar
+            .iter()
+            .fold(Ratio::zero(), |sum, month| sum.plus(&month.days_open)),
+        "days open",
+    );
+    assert_exact(
+        figure(&case, "Months open"),
+        FigureUnit::None,
+        &Ratio::from(
+            i64::try_from(
+                forecast
+                    .calendar
+                    .iter()
+                    .filter(|month| !month.days_open.is_zero())
+                    .count(),
+            )
+            .expect("a count"),
+        ),
+        "months open",
+    );
+    euro(
+        figure(&case, "Turnover"),
+        &of_the_year(year, |month| month.turnover.clone()),
+        "turnover",
+    );
+    hours(
+        figure(&case, "Hours"),
+        &of_the_year(year, |month| month.hours.clone()),
+        "hours",
+    );
+    assert_eq!(figure(&case, "Busiest month").month(), Some(busiest.month));
+    hours(
+        figure(&case, "Hours of the busiest month"),
+        &busiest.hours,
+        "hours of the busiest month",
+    );
+}
+
+#[test]
+fn cpt_27_19_ac2_the_salon_sells_3_762_visitors_29_907_90_euros_the_market_44_markets_the_brunch_214_people_the_gouters_4_000_euros_at_12_94_percent_54_613_90_euros_in_all_july_the_busiest_at_56_71_h()
+ {
+    let case = forecast_case(THE_SALES);
+    let years = table(&case, "Sale over the year");
+    let expected = [
+        (
+            "Salon de thé",
+            vec![
+                ("Units", "3762"),
+                ("Turnover", "29907,90"),
+                ("Cost", "2247,61"),
+                ("Hours", "250,80"),
+            ],
+        ),
+        (
+            "Marché du samedi",
+            vec![
+                ("Units", "44"),
+                ("Turnover", "15356,00"),
+                ("Cost", "3050,97"),
+                ("Flat amounts", "752,40"),
+                ("Placement", "1320,00"),
+            ],
+        ),
+        (
+            "Brunch du dimanche",
+            vec![
+                ("Units", "214"),
+                ("Dates", "11"),
+                ("Turnover", "5350,00"),
+                ("Cost", "381,52"),
+                ("Helper", "770,00"),
+            ],
+        ),
+        (
+            "Goûters d'entreprise",
+            vec![
+                ("Turnover", "4000,00"),
+                ("Cost", "517,50"),
+                ("Hours", "40,00"),
+            ],
+        ),
+    ];
+
+    for (sale, figures) in expected {
+        let line = line_of(years, sale);
+        for (column, text) in figures {
+            value_reads(line.at(column), text, &format!("{sale}, {column}"));
+        }
+    }
+    assert_eq!(
+        rounded_to_decimals(
+            &written(
+                figure(&case, "Cost rate of an amount on Salon de thé"),
+                "rate"
+            )
+            .value,
+            2
+        ),
+        reads("12,94")
+    );
+    value_reads(figure(&case, "Turnover"), "54 613,90", "turnover");
+    assert_eq!(
+        figure(&case, "Busiest month").month(),
+        Some(the_month(2027, 7))
+    );
+    value_reads(figure(&case, "Hours of the busiest month"), "56,71", "July");
+    let months = table(&case, "Month");
+    assert_eq!(
+        line_of_the_month(months, None, the_month(2027, 8)).at("Hours"),
+        line_of_the_month(months, None, the_month(2027, 7)).at("Hours"),
+        "August as busy as July, July first"
+    );
+}
+
+#[test]
+fn cpt_27_19_ac3_the_second_case_writes_the_result_month_by_month_and_over_the_year_as_the_set_works_it_out()
+ {
+    let (data, worked) = base();
+    let case = forecast_case(THE_RESULT);
+    let year = worked.year(0);
+    let forecast = &data.forecast;
+    let months = table(&case, "Month");
+
+    assert_eq!(months.rows.len(), TWELVE);
+    for month in year {
+        let what = format!("{:?}", month.month);
+        let line = line_of_the_month(months, None, month.month);
+        for (column, exact) in [
+            ("Turnover", month.turnover.clone()),
+            ("Material", month.cost.clone()),
+            ("Channel fees", month.channel_fees()),
+            ("Margin", month.margin()),
+            ("Charges", month.charges.clone()),
+            ("Staff", month.staff.clone()),
+            ("Start", month.start.clone()),
+            ("Depreciation", month.depreciation.clone()),
+            ("Interest", month.interest.clone()),
+            ("Result", month.result.clone()),
+            ("Contributions", month.contributions.clone()),
+            ("Left", month.left.clone()),
+        ] {
+            euro(line.at(column), &exact, &format!("{what}, {column}"));
+        }
+    }
+    let shares = table(&case, "Share");
+    let mut place = 0;
+    for charge in &forecast.charges {
+        let ExampleChargeKind::ShareOfSales { rate, sales } = &charge.kind else {
+            continue;
+        };
+        let line = line_of(shares, charge.name);
+        assert_exact(line.at("Rate"), FigureUnit::Percent, rate, charge.name);
+        let on = match sales {
+            ExampleSharedSales::Every => "every sale".to_string(),
+            ExampleSharedSales::Named(ids) => ids
+                .iter()
+                .map(|id| {
+                    forecast
+                        .sales
+                        .iter()
+                        .find(|sale| sale.id == *id)
+                        .expect("a sale")
+                        .name
+                })
+                .collect::<Vec<_>>()
+                .join(", "),
+        };
+        assert_eq!(text_of(line.at("On"), charge.name), on);
+        euro(
+            line.at("Year"),
+            &year
+                .iter()
+                .fold(Ratio::zero(), |sum, month| sum.plus(&month.shares[place])),
+            charge.name,
+        );
+        place += 1;
+    }
+    assert_eq!(shares.rows.len(), place);
+
+    let of = |figure: fn(&Month) -> Ratio| of_the_year(year, figure);
+    let turnover = of(|month| month.turnover.clone());
+    let margin = of(Month::margin);
+    let left = of(|month| month.left.clone());
+    let left_a_month = left.times(&Ratio::of(1, 12));
+    let pay = forecast.settings.net_pay_aimed_for.euros();
+    let hours_of_the_year = forecast
+        .settings
+        .hours
+        .iter()
+        .fold(Ratio::zero(), |sum, hours| sum.plus(hours));
+    let without_pay = break_even(&data, year, false);
+    let with_pay = break_even(&data, year, true);
+    for (label, exact) in [
+        ("Turnover", turnover.clone()),
+        (
+            "Material, packaging and energy",
+            of(|month| month.cost.clone()),
+        ),
+        ("Flat amounts", of(|month| month.flat.clone())),
+        ("Placement", of(|month| month.placement.clone())),
+        (
+            "Shares of sales",
+            of(|month| {
+                month
+                    .shares
+                    .iter()
+                    .fold(Ratio::zero(), |sum, share| sum.plus(share))
+            }),
+        ),
+        ("Channel fees", of(Month::channel_fees)),
+        ("Variable costs", of(|month| month.variable.clone())),
+        ("Margin on variable costs", margin.clone()),
+        (
+            "Charges of each month and each year",
+            of(|month| month.charges.clone()),
+        ),
+        ("Staff", of(|month| month.staff.clone())),
+        ("Start", of(|month| month.start.clone())),
+        ("Depreciation", of(|month| month.depreciation.clone())),
+        ("Interest", of(|month| month.interest.clone())),
+        ("Result", of(|month| month.result.clone())),
+        ("Contributions", of(|month| month.contributions.clone())),
+        ("Left", left.clone()),
+        ("Left a month", left_a_month.clone()),
+        ("Under the pay aimed for", pay.minus(&left_a_month)),
+        (
+            "Left an hour",
+            left.divided_by(&hours_of_the_year).expect("hours"),
+        ),
+        ("Break-even without pay", without_pay.clone()),
+        ("Break-even with pay", with_pay.clone()),
+        (
+            "Missing to the break-even with pay",
+            with_pay.minus(&turnover),
+        ),
+    ] {
+        euro(figure(&case, label), &exact, label);
+    }
+    assert_rounded(
+        figure(&case, "Margin rate"),
+        FigureUnit::Percent,
+        &margin
+            .divided_by(&turnover)
+            .expect("a turnover")
+            .times(&Ratio::from(100)),
+        "margin rate",
+    );
+    for (label, amount) in [
+        ("Reached without pay", &without_pay),
+        ("Reached with pay", &with_pay),
+    ] {
+        match reached(year, amount) {
+            Some(month) => assert_eq!(figure(&case, label).month(), Some(month), "{label}"),
+            None => assert_eq!(figure(&case, label).text(), Some(NONE), "{label}"),
+        }
+    }
+}
+
+#[test]
+fn cpt_27_19_ac3_the_first_year_has_9_503_16_euros_of_variable_costs_a_margin_of_45_110_74_euros_a_result_of_25_303_68_euros_18_203_87_euros_left_and_breaks_even_at_28_458_68_euros_in_july()
+ {
+    let case = forecast_case(THE_RESULT);
+
+    for (label, text) in [
+        ("Variable costs", "9 503,16"),
+        ("Material, packaging and energy", "6 197,61"),
+        ("Channel fees", "3 305,55"),
+        ("Shares of sales", "1 233,15"),
+        ("Margin on variable costs", "45 110,74"),
+        ("Margin rate", "82,6"),
+        ("Charges of each month and each year", "13 620,00"),
+        ("Staff", "3 045,00"),
+        ("Start", "250,00"),
+        ("Depreciation", "2 553,33"),
+        ("Interest", "338,73"),
+        ("Result", "25 303,68"),
+        ("Contributions", "7 099,81"),
+        ("Left", "18 203,87"),
+        ("Left a month", "1 516,99"),
+        ("Under the pay aimed for", "283,01"),
+        ("Left an hour", "13,19"),
+        ("Break-even without pay", "28 458,68"),
+        ("Break-even with pay", "59 493,44"),
+    ] {
+        value_reads(figure(&case, label), text, label);
+    }
+    assert_eq!(
+        figure(&case, "Reached without pay").month(),
+        Some(the_month(2027, 7))
+    );
+    assert_eq!(figure(&case, "Reached with pay").text(), Some(NONE));
+}
+
+/// The financing plan of a year: its needs and its resources, line by line.
+fn financing_plan(data: &ExampleData, worked: &Worked, year: usize) -> Vec<(&'static str, Ratio)> {
+    let forecast = &data.forecast;
+    let months = worked.year(year);
+    let of = |figure: fn(&Month) -> Ratio| total(months, figure);
+    let first = year == 0;
+    let only_first = |value: Ratio| if first { value } else { Ratio::zero() };
+    let investments = only_first(
+        forecast
+            .investments
+            .iter()
+            .fold(Ratio::zero(), |sum, investment| {
+                sum.plus(investment.estimate.kept.euros())
+            }),
+    );
+    let deposit_and_stock = only_first(forecast.charges.iter().fold(
+        Ratio::zero(),
+        |sum, charge| match &charge.kind {
+            ExampleChargeKind::Start {
+                amount,
+                is_a_charge: false,
+            } => sum.plus(amount.euros()),
+            _ => sum,
+        },
+    ));
+    let capital = of(|month| month.capital.clone());
+    let drawings = of(|month| month.drawings.clone());
+    let own = only_first(forecast.financing.own_contribution.euros().clone());
+    let loans = only_first(
+        forecast
+            .financing
+            .loans
+            .iter()
+            .fold(Ratio::zero(), |sum, loan| sum.plus(loan.amount.euros())),
+    );
+    let aids = of(|month| month.aid.clone());
+    let capacity = of(|month| month.left.plus(&month.depreciation));
+    let needs = investments
+        .plus(&deposit_and_stock)
+        .plus(&capital)
+        .plus(&drawings);
+    let resources = own.plus(&loans).plus(&aids).plus(&capacity);
+    vec![
+        ("Investments", investments),
+        ("Deposit and stock", deposit_and_stock),
+        ("Capital repaid", capital),
+        ("Drawings", drawings),
+        ("Needs", needs.clone()),
+        ("Own contribution", own),
+        ("Loans", loans),
+        ("Aids", aids),
+        ("Self-financing capacity", capacity),
+        ("Resources", resources.clone()),
+        ("Change of the cash", resources.minus(&needs)),
+    ]
+}
+
+#[test]
+fn cpt_27_19_ac4_the_third_case_writes_each_loan_each_payment_the_cash_plan_and_the_financing_plans_as_the_set_works_them_out()
+ {
+    let (data, worked) = base();
+    let case = forecast_case(THE_CASH);
+    let forecast = &data.forecast;
+    let first = forecast.settings.first_month;
+    let loans = table(&case, "Loan");
+    let schedules = table(&case, "Schedule");
+
+    assert_eq!(loans.rows.len(), forecast.financing.loans.len());
+    let mut payments_written = 0;
+    for (loan, (payment, payments)) in forecast.financing.loans.iter().zip(&worked.loans) {
+        let line = line_of(loans, loan.name);
+        euro(line.at("Amount"), loan.amount.euros(), loan.name);
+        assert_exact(
+            line.at("Yearly rate"),
+            FigureUnit::Percent,
+            &loan.yearly_rate,
+            loan.name,
+        );
+        assert_exact(
+            line.at("Months"),
+            FigureUnit::None,
+            &Ratio::from(loan.months),
+            loan.name,
+        );
+        assert_exact(
+            line.at("Deferral"),
+            FigureUnit::None,
+            &Ratio::from(loan.deferral_months),
+            loan.name,
+        );
+        euro(line.at("Payment"), payment, loan.name);
+        let (first_payment, last_payment) = (
+            payments.first().expect("a payment"),
+            payments.last().expect("a payment"),
+        );
+        assert_eq!(
+            line.at("First payment").month(),
+            Some(month_at(first, first_payment.month)),
+            "{}",
+            loan.name
+        );
+        assert_eq!(
+            line.at("Last payment").month(),
+            Some(month_at(first, last_payment.month)),
+            "{}",
+            loan.name
+        );
+        euro(
+            line.at("Interest"),
+            &payments
+                .iter()
+                .fold(Ratio::zero(), |sum, paid| sum.plus(&paid.interest)),
+            loan.name,
+        );
+        for paid in payments {
+            let month = month_at(first, paid.month);
+            let what = format!("{} in {month:?}", loan.name);
+            let line = line_of_the_month(schedules, Some(loan.name), month);
+            for (column, exact) in [
+                ("Payment", &paid.payment),
+                ("Interest", &paid.interest),
+                ("Capital", &paid.capital),
+                ("Left", &paid.left),
+            ] {
+                euro(line.at(column), exact, &format!("{what}, {column}"));
+            }
+            payments_written += 1;
+        }
+    }
+    assert_eq!(schedules.rows.len(), payments_written);
+
+    let year = worked.year(0);
+    let cash = table(&case, "Month");
+    assert_eq!(cash.rows.len(), TWELVE);
+    for month in year {
+        let what = format!("{:?}", month.month);
+        let line = line_of_the_month(cash, None, month.month);
+        for (column, exact) in [
+            ("Start", &month.start_flow),
+            ("Aid", &month.aid),
+            ("Sales", &month.turnover),
+            ("Variable costs", &month.variable),
+            ("Staff", &month.staff),
+            ("Charges", &month.charges_paid),
+            ("Contributions", &month.contributions),
+            ("Interest", &month.interest),
+            ("Capital", &month.capital),
+            ("Drawings", &month.drawings),
+            ("Flow", &month.flow),
+            ("End", &month.end),
+        ] {
+            euro(line.at(column), exact, &format!("{what}, {column}"));
+        }
+    }
+    let lowest = first_extreme(year, |month| month.end.clone(), false);
+    let highest = first_extreme(year, |month| month.end.clone(), true);
+    euro(figure(&case, "Start"), &year[0].start_flow, "start");
+    euro(figure(&case, "Lowest"), &lowest.end, "lowest");
+    assert_eq!(figure(&case, "Lowest month").month(), Some(lowest.month));
+    euro(figure(&case, "Highest"), &highest.end, "highest");
+    assert_eq!(figure(&case, "Highest month").month(), Some(highest.month));
+    euro(
+        figure(&case, "End of the year"),
+        &year[TWELVE - 1].end,
+        "end",
+    );
+
+    let plan = table(&case, "Financing plan");
+    for year in 0..3 {
+        let column = format!("Year {}", year + 1);
+        let lines = financing_plan(&data, &worked, year);
+        assert_eq!(plan.rows.len(), lines.len());
+        for (name, exact) in lines {
+            euro(
+                line_of(plan, name).at(&column),
+                &exact,
+                &format!("{name}, {column}"),
+            );
+        }
+        let flows = total(worked.year(year), |month| month.flow.clone());
+        assert_eq!(
+            financing_plan(&data, &worked, year)
+                .last()
+                .map(|(_, change)| change.clone()),
+            Some(flows),
+            "the change of the cash plan over the year {column}"
+        );
+    }
+}
+
+#[test]
+fn cpt_27_19_ac4_the_bank_loan_pays_184_17_euros_from_february_2027_the_honour_loan_83_33_euros_from_august_the_cash_is_lowest_in_march_at_5_753_90_euros_and_ends_the_year_at_8_453_41_euros()
+ {
+    let case = forecast_case(THE_CASH);
+    let loans = table(&case, "Loan");
+    let schedules = table(&case, "Schedule");
+    let bank = line_of(loans, "Emprunt bancaire");
+    let honour = line_of(loans, "Prêt d'honneur");
+    let cash = table(&case, "Month");
+
+    value_reads(bank.at("Payment"), "184,17", "bank");
+    assert_eq!(bank.at("First payment").month(), Some(the_month(2027, 2)));
+    assert_eq!(bank.at("Last payment").month(), Some(the_month(2032, 1)));
+    value_reads(bank.at("Interest"), "1 049,88", "bank");
+    value_reads(
+        line_of_the_month(schedules, Some("Emprunt bancaire"), the_month(2027, 2)).at("Interest"),
+        "33,33",
+        "the first interest",
+    );
+    value_reads(
+        line_of_the_month(schedules, Some("Emprunt bancaire"), the_month(2032, 1)).at("Payment"),
+        "183,85",
+        "the last payment of the bank",
+    );
+    value_reads(honour.at("Payment"), "83,33", "honour");
+    assert_eq!(honour.at("First payment").month(), Some(the_month(2027, 8)));
+    assert_eq!(honour.at("Last payment").month(), Some(the_month(2031, 7)));
+    value_reads(
+        line_of_the_month(schedules, Some("Prêt d'honneur"), the_month(2031, 7)).at("Payment"),
+        "83,49",
+        "the last payment of the honour loan",
+    );
+    value_reads(figure(&case, "Start"), "7 850,00", "start");
+    value_reads(
+        line_of_the_month(cash, None, the_month(2027, 1)).at("End"),
+        "6 770,00",
+        "January",
+    );
+    value_reads(figure(&case, "Lowest"), "5 753,90", "lowest");
+    assert_eq!(
+        figure(&case, "Lowest month").month(),
+        Some(the_month(2027, 3))
+    );
+    value_reads(figure(&case, "Highest"), "10 281,15", "highest");
+    assert_eq!(
+        figure(&case, "Highest month").month(),
+        Some(the_month(2027, 9))
+    );
+    value_reads(
+        line_of_the_month(cash, None, the_month(2027, 11)).at("End"),
+        "9 386,59",
+        "November",
+    );
+    value_reads(figure(&case, "End of the year"), "8 453,41", "end");
+    let plan = table(&case, "Financing plan");
+    value_reads(line_of(plan, "Needs").at("Year 1"), "35 803,79", "needs");
+    value_reads(
+        line_of(plan, "Resources").at("Year 1"),
+        "44 257,20",
+        "resources",
+    );
+}
+
+/// The line of the table of the years of a year, written `2027`.
+fn line_of_the_year<'table>(table: &'table ForecastTable, year: i32) -> Line<'table> {
+    let found: Vec<&[ForecastValue]> = table
+        .rows
+        .iter()
+        .filter(|row| row[0].figure().map(|figure| &figure.value) == Some(&Ratio::from(year)))
+        .map(Vec::as_slice)
+        .collect();
+    let [cells] = found.as_slice() else {
+        panic!("one line of {year}");
+    };
+    Line { table, cells }
+}
+
+#[test]
+fn cpt_27_19_ac5_the_fourth_case_writes_the_three_years_as_the_set_works_them_out_year_2_with_58_983_01_euros_and_year_3_with_61_932_16_euros()
+ {
+    let (data, worked) = base();
+    let case = forecast_case(THE_YEARS);
+    let years = table(&case, "Year");
+    let first = data.forecast.settings.first_month;
+
+    assert_eq!(years.rows.len(), 3);
+    for year in 0..3 {
+        let months = worked.year(year);
+        let number = first.year + i32::try_from(year).expect("a year");
+        let line = line_of_the_year(years, number);
+        let of = |figure: fn(&Month) -> Ratio| total(months, figure);
+        for (column, exact) in [
+            ("Turnover", of(|month| month.turnover.clone())),
+            ("Variable costs", of(|month| month.variable.clone())),
+            ("Margin", of(Month::margin)),
+            ("Charges", of(|month| month.charges.clone())),
+            ("Staff", of(|month| month.staff.clone())),
+            ("Depreciation", of(|month| month.depreciation.clone())),
+            ("Interest", of(|month| month.interest.clone())),
+            ("Result", of(|month| month.result.clone())),
+            ("Contributions", of(|month| month.contributions.clone())),
+            ("Left", of(|month| month.left.clone())),
+            ("End", months[TWELVE - 1].end.clone()),
+        ] {
+            euro(line.at(column), &exact, &format!("{number}, {column}"));
+        }
+        let lowest = first_extreme(months, |month| month.end.clone(), false);
+        euro(line.at("Lowest"), &lowest.end, &format!("{number}, lowest"));
+        assert_eq!(
+            line.at("Lowest month").month(),
+            Some(lowest.month),
+            "{number}"
+        );
+    }
+    for (year, figures) in [
+        (2028, ["58 983,01", "21 535,77", "8 030,22"]),
+        (2029, ["61 932,16", "23 066,27", "9 059,62"]),
+    ] {
+        let line = line_of_the_year(years, year);
+        for (column, text) in ["Turnover", "Left", "End"].into_iter().zip(figures) {
+            value_reads(line.at(column), text, &format!("{year}, {column}"));
+        }
+    }
+}
+
+/// The base with "Commandes de fêtes" added.
+fn with_fetes() -> Changes {
+    Changes {
+        added: Some(AddedSale {
+            name: FETES,
+            channel_id: channel_id::COMMANDE,
+            amount: Ratio::from(FETES_AMOUNT),
+            shares: FETES_SHARES
+                .iter()
+                .map(|share| Ratio::from(*share))
+                .collect(),
+            hours_per_100_euros: Ratio::one(),
+            in_the_named_shares: true,
+        }),
+        ..Changes::none()
+    }
+}
+
+#[test]
+fn cpt_27_19_ac5_the_fifth_case_writes_each_scenario_the_sensitivity_and_the_sale_whose_cost_is_incomplete_as_the_set_works_them_out()
+ {
+    let data = example_data();
+    let case = forecast_case(THE_SCENARIOS);
+
+    let products = table(&case, "Product");
+    let commande = products_of_the_channel(&data, channel_id::COMMANDE);
+    assert_eq!(
+        products_written(products),
+        commande
+            .iter()
+            .map(|product| (product.name.to_string(), product.channel.to_string()))
+            .collect::<Vec<_>>()
+    );
+    for (place, product) in commande.iter().enumerate() {
+        assert_product(
+            &Line {
+                table: products,
+                cells: &products.rows[place],
+            },
+            product,
+            true,
+        );
+    }
+    let (rate, complete) = cost_rate_of_the_channel(&data, channel_id::COMMANDE);
+    assert!(!complete, "the entremets misses a price and an appliance");
+    let written_rate = figure(&case, "Cost rate of an amount on Commande");
+    assert_exact(
+        written_rate,
+        FigureUnit::Percent,
+        &rate,
+        "the cost rate on Commande",
+    );
+    assert_eq!(written_rate.bound(), Bound::AtLeast);
+
+    let fetes = work_out(&data, &with_fetes());
+    let added = fetes.sales.last().expect("the sale added");
+    let months = table(&case, "Month");
+    assert_eq!(months.rows.len(), TWELVE);
+    for (place, month) in fetes.year(0).iter().enumerate() {
+        let what = format!("{:?}", month.month);
+        let line = line_of_the_month(months, None, month.month);
+        assert_exact(
+            line.at("Share"),
+            FigureUnit::Percent,
+            &Ratio::from(FETES_SHARES[place]),
+            &what,
+        );
+        let of = &added.months[place];
+        euro(line.at("Turnover"), &of.turnover, &what);
+        euro(line.at("Cost"), &of.cost, &what);
+        assert_eq!(line.at("Cost").bound(), Bound::AtLeast, "{what}");
+        hours(line.at("Hours"), &of.hours, &what);
+    }
+
+    let scenarios = table(&case, "Scenario");
+    let mut expected: Vec<(String, Changes)> = vec![("Base".to_string(), Changes::none())];
+    expected.extend(
+        data.forecast
+            .scenarios
+            .iter()
+            .map(|scenario| (scenario.name.to_string(), Changes::of(scenario))),
+    );
+    expected.extend(
+        [80, 90, 110, 120]
+            .into_iter()
+            .map(|percentage| (format!("Sales at {percentage} %"), Changes::at(percentage))),
+    );
+    expected.push((format!("With {FETES}"), with_fetes()));
+    assert_eq!(
+        scenarios
+            .rows
+            .iter()
+            .map(|row| row[0].text().unwrap_or_default().to_string())
+            .collect::<Vec<_>>(),
+        expected
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
+    );
+    for (name, changes) in &expected {
+        let worked = work_out(&data, changes);
+        let year = worked.year(0);
+        let line = line_of(scenarios, name);
+        let left = total(year, |month| month.left.clone());
+        let lowest = first_extreme(year, |month| month.end.clone(), false);
+        let (at_least, at_most) = if worked.complete {
+            (Bound::Equal, Bound::Equal)
+        } else {
+            (Bound::AtLeast, Bound::AtMost)
+        };
+        for (column, exact, bound) in [
+            (
+                "Turnover",
+                total(year, |month| month.turnover.clone()),
+                Bound::Equal,
+            ),
+            (
+                "Variable costs",
+                total(year, |month| month.variable.clone()),
+                at_least,
+            ),
+            (
+                "Contributions",
+                total(year, |month| month.contributions.clone()),
+                Bound::Equal,
+            ),
+            ("Left", left.clone(), at_most),
+            ("Left a month", left.times(&Ratio::of(1, 12)), at_most),
+            ("Lowest", lowest.end.clone(), at_most),
+            (
+                "Break-even without pay",
+                break_even(&data, year, false),
+                at_least,
+            ),
+            (
+                "Break-even with pay",
+                break_even(&data, year, true),
+                at_least,
+            ),
+        ] {
+            let what = format!("{name}, {column}");
+            euro(line.at(column), &exact, &what);
+            assert_eq!(line.at(column).bound(), bound, "{what}");
+        }
+        assert_eq!(
+            line.at("Lowest month").month(),
+            Some(lowest.month),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn cpt_27_19_ac5_prudent_sells_42_891_12_euros_and_leaves_835_93_euros_a_month_the_sensitivity_883_47_to_2_150_50_euros_and_commandes_de_fetes_costs_at_least_10_450_14_euros()
+ {
+    let case = forecast_case(THE_SCENARIOS);
+    let scenarios = table(&case, "Scenario");
+
+    let prudent = line_of(scenarios, "Prudent");
+    value_reads(prudent.at("Turnover"), "42 891,12", "Prudent");
+    value_reads(prudent.at("Left a month"), "835,93", "Prudent");
+    value_reads(prudent.at("Lowest"), "280,73", "Prudent");
+    assert_eq!(
+        prudent.at("Lowest month").month(),
+        Some(the_month(2027, 12))
+    );
+    for (percentage, text) in [
+        (80, "883,47"),
+        (90, "1 200,23"),
+        (110, "1 833,75"),
+        (120, "2 150,50"),
+    ] {
+        value_reads(
+            line_of(scenarios, &format!("Sales at {percentage} %")).at("Left a month"),
+            text,
+            &format!("{percentage} %"),
+        );
+    }
+    let fetes = line_of(scenarios, &format!("With {FETES}"));
+    for (column, text, bound) in [
+        ("Variable costs", "10 450,14", Bound::AtLeast),
+        ("Left", "20 388,89", Bound::AtMost),
+        ("Break-even without pay", "28 685,64", Bound::AtLeast),
+        ("Break-even with pay", "59 967,90", Bound::AtLeast),
+    ] {
+        value_reads(fetes.at(column), text, column);
+        assert_eq!(fetes.at(column).bound(), bound, "{column}");
+    }
+}
+
+#[test]
+fn cpt_27_19_the_fourth_part_writes_its_five_cases_in_their_order() {
+    assert_eq!(
+        forecast_cases()
+            .into_iter()
+            .map(|case| case.name)
+            .collect::<Vec<_>>(),
+        [THE_SALES, THE_RESULT, THE_CASH, THE_YEARS, THE_SCENARIOS]
+    );
+}
+
+// CPT-27.19: the parser of the fourth part: a case's figures and its tables, every cell read for
+// what it writes, and a refusal naming its line for each line it cannot read.
+
+fn a_forecast_case() -> Vec<&'static str> {
+    vec![
+        FORECAST_PART,
+        "",
+        "## Une vente exemple",
+        "",
+        "Prose for the person who reads the file: it is not a figure.",
+        "",
+        "| Sale | Month | Turnover | Cost | Hours | Share |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| Vente exemple | July 2027 | 1 908,00 € | at least 7/120 € | 16,5 h | 4 % |",
+        "| Vente exemple | August 2027 |  | at most -3,10 € | 6 min | 12 |",
+        "",
+        "Turnover: 54 613,90 €",
+        "Busiest month: July 2027",
+        "Reached with pay: none",
+    ]
+}
+
+const FORECAST_HEADING: usize = 3;
+const FORECAST_ROW: usize = 9;
+const FORECAST_FIGURE: usize = 12;
+
+fn forecast_with_line(number: usize, text: Option<&'static str>) -> String {
+    let mut lines = a_forecast_case();
+    match text {
+        Some(text) => lines[number - 1] = text,
+        None => {
+            lines.remove(number - 1);
+        }
+    }
+    lines.join("\n")
+}
+
+fn a_figure(value: Ratio, unit: FigureUnit, decimals: Option<u32>, bound: Bound) -> ForecastValue {
+    ForecastValue::Figure(Bounded {
+        value: WrittenFigure {
+            value,
+            unit,
+            decimals,
+        },
+        bound,
+    })
+}
+
+#[test]
+fn reads_a_case_of_the_forecast_its_figures_and_its_tables_each_cell_for_what_it_writes() {
+    let read = parse_reference_file(&a_forecast_case().join("\n")).expect("the case is read");
+
+    let [case] = read.forecasts.as_slice() else {
+        panic!("one case: {read:?}");
+    };
+    assert_eq!(case.name, "Une vente exemple");
+    let sales = case.table("Sale").expect("its table");
+    assert_eq!(
+        sales.header,
+        ["Sale", "Month", "Turnover", "Cost", "Hours", "Share"]
+    );
+    assert_eq!(
+        sales.rows,
+        [
+            vec![
+                ForecastValue::Text("Vente exemple".to_string()),
+                ForecastValue::Month(the_month(2027, 7)),
+                a_figure(reads("1908"), FigureUnit::Euro, Some(2), Bound::Equal),
+                a_figure(Ratio::of(7, 120), FigureUnit::Euro, None, Bound::AtLeast),
+                a_figure(reads("16,5"), FigureUnit::Hour, Some(1), Bound::Equal),
+                a_figure(Ratio::from(4), FigureUnit::Percent, Some(0), Bound::Equal),
+            ],
+            vec![
+                ForecastValue::Text("Vente exemple".to_string()),
+                ForecastValue::Month(the_month(2027, 8)),
+                ForecastValue::Empty,
+                a_figure(reads("-3,1"), FigureUnit::Euro, Some(2), Bound::AtMost),
+                a_figure(Ratio::from(6), FigureUnit::Minute, Some(0), Bound::Equal),
+                a_figure(Ratio::from(12), FigureUnit::None, Some(0), Bound::Equal),
+            ],
+        ]
+    );
+    assert_eq!(
+        case.figures
+            .iter()
+            .map(|figure| figure.label.as_str())
+            .collect::<Vec<_>>(),
+        ["Turnover", "Busiest month", "Reached with pay"]
+    );
+    assert_eq!(
+        case.figure("Turnover"),
+        Some(&a_figure(
+            reads("54613,9"),
+            FigureUnit::Euro,
+            Some(2),
+            Bound::Equal
+        ))
+    );
+    assert_eq!(
+        case.figure("Busiest month").and_then(ForecastValue::month),
+        Some(the_month(2027, 7))
+    );
+    assert_eq!(
+        case.figure("Reached with pay")
+            .and_then(ForecastValue::text),
+        Some(NONE)
+    );
+}
+
+#[test]
+fn a_figure_rounded_to_its_decimals_is_written_from_the_exact_values_that_round_to_it_half_away_from_zero()
+ {
+    let written = |text: &str, decimals: u32| WrittenFigure {
+        value: reads(text),
+        unit: FigureUnit::Euro,
+        decimals: Some(decimals),
+    };
+
+    assert!(written("0,10", 2).is_written_from(&Ratio::of(1, 10)));
+    assert!(written("0,13", 2).is_written_from(&Ratio::of(1, 8)));
+    assert!(written("-0,13", 2).is_written_from(&Ratio::of(-1, 8)));
+    assert!(written("0,33", 2).is_written_from(&Ratio::of(1, 3)));
+    assert!(!written("0,34", 2).is_written_from(&Ratio::of(1, 3)));
+    assert!(written("82,6", 1).is_written_from(&Ratio::of(826, 10)));
+    assert_eq!(rounded_to_decimals(&Ratio::of(5, 2), 0), Ratio::from(3));
+    assert_eq!(rounded_to_decimals(&Ratio::of(-5, 2), 0), Ratio::from(-3));
+    let exact = WrittenFigure {
+        value: Ratio::of(7, 120),
+        unit: FigureUnit::Euro,
+        decimals: None,
+    };
+    assert!(exact.is_written_from(&Ratio::of(7, 120)));
+    assert!(!exact.is_written_from(&reads("0,06")));
+}
+
+#[test]
+fn refuses_each_malformed_line_of_the_forecast_naming_its_line() {
+    let cases = [
+        (
+            FORECAST_ROW,
+            "| Vente exemple | July 2027 | 1 908,00 € | 7/0 € | 16,5 h | 4 % |",
+        ),
+        (
+            FORECAST_ROW,
+            "| Vente exemple | July 2027 | 1 908,0,0 € | 7 € | 16,5 h | 4 % |",
+        ),
+        (
+            FORECAST_ROW,
+            "| Vente exemple | July 2027 | at least beaucoup | 7 € | 16,5 h | 4 % |",
+        ),
+        (FORECAST_ROW, "| Vente exemple | July 2027 | 1 908,00 € |"),
+        (FORECAST_FIGURE, "Turnover: 54 613,90 kg"),
+        (FORECAST_FIGURE, "Busiest month: at most none"),
+        (FORECAST_FIGURE + 1, "Turnover: 1 €"),
+    ];
+
+    for (line, text) in cases {
+        let refusal = refusal_of(&forecast_with_line(line, Some(text)));
+        assert!(
+            refusal.starts_with(&format!("reference-cases.md, line {line}: ")),
+            "{text}: {refusal}"
+        );
+    }
+}
+
+#[test]
+fn refuses_a_case_of_the_forecast_without_a_figure_or_a_line_of_a_table_naming_its_heading() {
+    let text = [FORECAST_PART, "", "## Une vente exemple", "", "Prose only."].join("\n");
+
+    assert_eq!(
+        refusal_of(&text),
+        format!(
+            "reference-cases.md, line {FORECAST_HEADING}: the case Une vente exemple needs a figure or a table of lines"
+        )
+    );
+}

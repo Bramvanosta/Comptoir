@@ -289,7 +289,16 @@ invoice to read (`invoice_to_read`), as a reading answers it, each figure as wri
 writes the PDF of each (`invoice_files()`, one page in PDF 1.4, an uncompressed stream, Helvetica
 in WinAnsiEncoding, nothing embedded, no date), committed in `invoices/` and checked equal to what
 it writes, written again by `COMPTOIR_UPDATE_SNAPSHOTS=1`; the third part holds the case of the
-price that invoice gives. The crate is a test crate (`TEST_CRATES` of
+price that invoice gives. Since CPT-27.19 the set holds the recipe "Formule brunch" (in the
+category "Formules"), the formula of its brunch, and, appended after its other data, its forecast
+(`forecast`): settings, calendar, four sales, one of each way, charges, staff, investments,
+financing and scenarios, every object with an identifier of the kind `d` and a second digit for
+its sub-kind (`forecast_id`); the fourth part of `reference-cases.md` works it out line by line,
+its five cases read by `forecast_cases()` as figures, `Label: value`, and tables known by the
+first cell of their header, each cell read for what it writes (a figure with its unit and the
+decimals it is rounded to, a bound, a month, a text); its tests work the forecast out again from
+the set (`tests/forecast_model`) and hold each figure to the exact value rounded as it is written.
+The crate is a test crate (`TEST_CRATES` of
 `tests/dependency_rules.rs`): it lists only what a context may list, and is listed only among
 `dev-dependencies`, or by the app crate as an optional dependency behind the feature
 `example-data` that no feature of the release turns on. Its tests hold the set, one object a

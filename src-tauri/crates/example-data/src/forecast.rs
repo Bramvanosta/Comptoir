@@ -167,11 +167,11 @@ fn brunch() -> ExampleForecastSale {
             formula: recipe_id::FORMULE_BRUNCH,
             dates: from_february(1),
             hours_per_date: Ratio::from(6),
-            helper: Some(ExampleHelper {
+            helper: Some(Box::new(ExampleHelper {
                 name: "Extra du brunch",
                 description: "une personne en salle, 5 h",
                 cost_per_date: euros(70),
-            }),
+            })),
         },
         source: ExampleSource::Estimated,
         note: None,

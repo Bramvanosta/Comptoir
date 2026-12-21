@@ -696,7 +696,7 @@ pub enum ExampleSaleWay {
         formula: Uuid,
         dates: Vec<Ratio>,
         hours_per_date: Ratio,
-        helper: Option<ExampleHelper>,
+        helper: Option<Box<ExampleHelper>>,
     },
     /// An amount over the year spread by month, its cost following the products of its channel.
     AmountOverTheYear {

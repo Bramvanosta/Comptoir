@@ -1,12 +1,14 @@
 //! The reference cases of the costs: for each recipe of the set, the lines and the total of its
 //! material cost, then for each product of M2 its full cost and its margin
 //! (`full_cost_cases`), then for a price that changes the costs and the margins it changes
-//! (`price_change_cases`), written by hand in `reference-cases.md`, and their parser.
+//! (`price_change_cases`), then the forecast of the set (`forecast_cases`), written by hand in
+//! `reference-cases.md`, and their parser.
 
 use std::fmt;
 
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit, UnitPrice};
 
+use crate::forecast_cases::{ForecastCase, ForecastInReading};
 use crate::full_cost_cases::{FullCostCase, FullCostInReading};
 use crate::price_change_cases::{PriceChangeCase, PriceChangeInReading};
 
@@ -449,14 +451,15 @@ fn finished(reading: CaseInReading) -> Result<ReferenceCase, MalformedCase> {
     }
 }
 
-/// The three parts of a file of reference cases: the material cost of each recipe, the full cost
-/// and the margin of each product of M2, and the costs and the margins a price that changes
-/// changes.
+/// The four parts of a file of reference cases: the material cost of each recipe, the full cost
+/// and the margin of each product of M2, the costs and the margins a price that changes changes,
+/// and the forecast.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReferenceFile {
     pub material_costs: Vec<ReferenceCase>,
     pub full_costs: Vec<FullCostCase>,
     pub price_changes: Vec<PriceChangeCase>,
+    pub forecasts: Vec<ForecastCase>,
 }
 
 /// The heading of the part of the full cost and the margin, at the first level: every case after it
@@ -467,12 +470,17 @@ pub const FULL_COST_PART: &str = "# Reference cases of the full cost and the mar
 /// of a price that changes.
 pub const PRICE_CHANGE_PART: &str = "# Reference cases of a price that changes";
 
+/// The heading of the part of the forecast, at the first level: every case after it is one of the
+/// forecast.
+pub const FORECAST_PART: &str = "# Reference cases of the forecast";
+
 /// The part of the file a case is read in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Part {
     MaterialCost,
     FullCost,
     PriceChange,
+    Forecast,
 }
 
 impl Part {
@@ -481,6 +489,7 @@ impl Part {
         match heading {
             FULL_COST_PART => Self::FullCost,
             PRICE_CHANGE_PART => Self::PriceChange,
+            FORECAST_PART => Self::Forecast,
             _ => Self::MaterialCost,
         }
     }
@@ -489,11 +498,13 @@ impl Part {
 const PART_HEADING: &str = "# ";
 const CHANNEL_HEADING: &str = "### On ";
 
-/// The case being read: one of the material cost, of the full cost or of a price that changes.
+/// The case being read: one of the material cost, of the full cost, of a price that changes or of
+/// the forecast.
 enum InReading {
     Material(Box<CaseInReading>),
     FullCost(Box<FullCostInReading>),
     PriceChange(Box<PriceChangeInReading>),
+    Forecast(Box<ForecastInReading>),
 }
 
 fn close(reading: Option<InReading>, file: &mut ReferenceFile) -> Result<(), MalformedCase> {
@@ -501,12 +512,13 @@ fn close(reading: Option<InReading>, file: &mut ReferenceFile) -> Result<(), Mal
         Some(InReading::Material(case)) => file.material_costs.push(finished(*case)?),
         Some(InReading::FullCost(case)) => file.full_costs.push(case.finished()?),
         Some(InReading::PriceChange(case)) => file.price_changes.push(case.finished()?),
+        Some(InReading::Forecast(case)) => file.forecasts.push(case.finished()?),
         None => {}
     }
     Ok(())
 }
 
-/// The reference cases a file of reference cases writes, in its three parts. In the first, each case
+/// The reference cases a file of reference cases writes, in its four parts. In the first, each case
 /// under a heading of the second level that names its recipe, with its yield, a table of its lines,
 /// its total and its cost per unit of the yield. In the second, after the heading
 /// `FULL_COST_PART`, each case under a heading of the second level that names its product, with
@@ -516,13 +528,16 @@ fn close(reading: Option<InReading>, file: &mut ReferenceFile) -> Result<(), Mal
 /// margin, its rate, its target and its minimum price. In the third, after the heading
 /// `PRICE_CHANGE_PART`, each case under a heading of the second level that names the change, with
 /// its article, a table of its prices before and after, a table of the recipes that hold the
-/// article and one of the margins of their products. Any other line is prose for the person who
-/// reads the file. Refuses a case it cannot read whole, with the number of the line.
+/// article and one of the margins of their products. In the fourth, after the heading
+/// `FORECAST_PART`, each case under a heading of the second level that names it, with its figures,
+/// a label and a value on a line, and its tables, each known by the first cell of its header (see
+/// `forecast_cases`). Any other line is prose for the person who reads the file. Refuses a case it cannot read whole, with the number of the line.
 pub fn parse_reference_file(text: &str) -> Result<ReferenceFile, MalformedCase> {
     let mut file = ReferenceFile {
         material_costs: Vec::new(),
         full_costs: Vec::new(),
         price_changes: Vec::new(),
+        forecasts: Vec::new(),
     };
     let mut part = Part::MaterialCost;
     let mut reading: Option<InReading> = None;
@@ -540,6 +555,7 @@ pub fn parse_reference_file(text: &str) -> Result<ReferenceFile, MalformedCase> 
                 Part::PriceChange => {
                     InReading::PriceChange(Box::new(PriceChangeInReading::of(named, line)))
                 }
+                Part::Forecast => InReading::Forecast(Box::new(ForecastInReading::of(named, line))),
                 Part::MaterialCost => InReading::Material(Box::new(CaseInReading {
                     recipe: named.to_string(),
                     heading_line: line,
@@ -560,6 +576,7 @@ pub fn parse_reference_file(text: &str) -> Result<ReferenceFile, MalformedCase> 
                 Some(InReading::Material(case)) => read_line(case, written, line)?,
                 Some(InReading::FullCost(case)) => case.read_line(written, line)?,
                 Some(InReading::PriceChange(case)) => case.read_line(written, line)?,
+                Some(InReading::Forecast(case)) => case.read_line(written, line)?,
                 None => {}
             }
         }
@@ -594,4 +611,9 @@ pub fn full_cost_cases() -> Vec<FullCostCase> {
 /// part.
 pub fn price_change_cases() -> Vec<PriceChangeCase> {
     the_file().price_changes
+}
+
+/// The reference cases of the forecast, as `reference-cases.md` writes them, its fourth part.
+pub fn forecast_cases() -> Vec<ForecastCase> {
+    the_file().forecasts
 }
