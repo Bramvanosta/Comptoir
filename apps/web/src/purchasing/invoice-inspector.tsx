@@ -50,6 +50,7 @@ import { ComparisonParameter, Path } from "../routes/paths.ts";
 import { InterpretedMark } from "../photo/draft-step.tsx";
 import { LONGEST_NAME, LONGEST_OFFER_NOTE, LONGEST_PACK_NAME } from "../typed-lengths.ts";
 import { ARTICLE_TYPES, badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
+import { useCreationBanner } from "./creation-banner.ts";
 import { invoiceRefusalOf } from "./invoice-refusals.ts";
 import { InvoiceSentField, useRefusalSaid, useSending } from "./invoice-sent-field.tsx";
 import { PackFormat } from "./pack-fields.tsx";
@@ -651,7 +652,9 @@ function ChargeSaid({ invoiceId, line, onChanged }: LineActions): ReactElement {
  * article, seeded from what the reading of the line proposed (CPT-2 of the acceptance of
  * 0.3.0-rc.1): a name, a type and what it is dosed in, its first offer at the invoice's supplier
  * in a format and a container, its note; each value the reading interpreted is marked until it is
- * changed. A type and a unit not proposed are chosen before "Créer et relier", which asks them.
+ * changed. A type and a unit not proposed are chosen before "Créer et relier", which asks them;
+ * it alone marks the line, never Return nor ⌘↵ in a field, and its banner offers "Annuler" (CPT-22
+ * of the acceptance of 0.3.0-rc.2).
  * "Première offre" says the pack and the price the core gives it. "Laisser la ligne" leaves a line
  * that is no article. A refusal is said on its field.
  */
@@ -664,6 +667,7 @@ function LineToLink({
   const { t } = useTranslation();
   const said = useRefusalSaid();
   const sending = useSending();
+  const showCreated = useCreationBanner();
   const [start] = useState(() => seeded(line));
   const [search, setSearch] = useState("");
   const [name, setName] = useState(start.name);
@@ -701,7 +705,11 @@ function LineToLink({
   const typeAsked = type === null && (isAsked || start.interpreted.size > 0);
   const unitAsked = unit === null && isAsked;
 
-  async function send(call: () => Promise<null>, where: "search" | "form"): Promise<void> {
+  async function send(
+    call: () => Promise<null>,
+    where: "search" | "form",
+    taken?: () => void,
+  ): Promise<void> {
     if (isSending) {
       return;
     }
@@ -710,6 +718,7 @@ function LineToLink({
     const answer = await sending(() => sent(() => answerOrError(call())));
     setIsSending(false);
     if ("data" in answer) {
+      taken?.();
       onChanged();
       return;
     }
@@ -752,6 +761,26 @@ function LineToLink({
     }
   };
 
+  const create = () => {
+    if (type === null || unit === null) {
+      setIsAsked(true);
+      return;
+    }
+    void send(
+      () =>
+        desktopApi.createArticleForInvoiceLine(invoiceId, line.id, {
+          name,
+          type,
+          unit,
+          packSize,
+          packName,
+          note,
+        }),
+      "form",
+      () => showCreated(invoiceId, line.id, name),
+    );
+  };
+
   return (
     <>
       <Part title={t("purchasing.invoice.linkTo")}>
@@ -785,29 +814,9 @@ function LineToLink({
         </div>
       </Part>
       <Part title={t("purchasing.invoice.orCreate")}>
-        <form
-          noValidate
-          className="invoice-creation"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (type === null || unit === null) {
-              setIsAsked(true);
-              return;
-            }
-            void send(
-              () =>
-                desktopApi.createArticleForInvoiceLine(invoiceId, line.id, {
-                  name,
-                  type,
-                  unit,
-                  packSize,
-                  packName,
-                  note,
-                }),
-              "form",
-            );
-          }}
-        >
+        {/* No form: neither Return nor ⌘↵ in a field creates the article, "Créer et relier"
+            alone does, and its banner offers "Annuler" (CPT-22 of the acceptance of 0.3.0-rc.2). */}
+        <div className="invoice-creation">
           {start.interpreted.size === 0 ? null : (
             <p className="invoice-interpreted">
               <InterpretedMark />
@@ -930,11 +939,11 @@ function LineToLink({
                 {t("purchasing.invoice.leave")}
               </Button>
             )}
-            <Button variant={ButtonVariant.Primary} type="submit" disabled={isSending}>
+            <Button variant={ButtonVariant.Primary} disabled={isSending} onClick={create}>
               {t("purchasing.invoice.createAndLink")}
             </Button>
           </div>
-        </form>
+        </div>
       </Part>
     </>
   );

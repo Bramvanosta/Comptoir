@@ -581,6 +581,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"create_article_for_invoice_line\", { invoiceId, lineId, article }, options))",
         "readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE(\"read_invoice_line_first_offer\", { invoiceId, lineId, offer }, options))",
         "leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"leave_invoice_line\", { invoiceId, lineId }, options))",
+        "unlinkInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"unlink_invoice_line\", { invoiceId, lineId }, options))",
         "discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"discard_invoice\", { invoiceId }, options))",
         "{ kind: \"unknown_invoice_line\"; message: string }",
         "{ kind: \"invoice_recorded\"; message: string }",

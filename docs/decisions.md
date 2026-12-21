@@ -2476,3 +2476,12 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a
 - **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
 - **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
 - The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).
+
+### Créer et relier, undone
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-22), shown ⌘↵ in "Ou le créer" creating the article with nothing to undo it.
+
+- **No shortcut.** Neither ⌘↵ nor Return in a field of "Ou le créer" creates the article: "Créer et relier" alone does. This supersedes the form submitted from the keyboard of "The article a line proposes".
+- **Annuler after Créer et relier.** "Créer et relier" shows the banner of the app's undo, "Mascarpone exemple sera créé à l'enregistrement, la ligne y est reliée." (example) with "Annuler" and ⌘Z, which puts the line back to link, its form as the reading proposed it.
+- **Outside the journal.** A line marked to create its article is not in the journal until the invoice is recorded, the article being created at the recording; "Annuler" undoes the mark through `unlink_invoice_line`, journaling nothing, as linking and leaving a line do. Claude's call.
+- The gap from the mockups is G-rc3-22 (`tickets/29-invoice-reading/gaps.md`).

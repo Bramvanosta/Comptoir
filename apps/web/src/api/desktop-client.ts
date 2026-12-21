@@ -539,6 +539,8 @@ export const desktopApi = {
   /** A line left: no article, counted in the totals alone. */
   leaveInvoiceLine: (invoiceId: string, lineId: string): Promise<null> =>
     answered(() => commands.leaveInvoiceLine(invoiceId, lineId)),
+  unlinkInvoiceLine: (invoiceId: string, lineId: string): Promise<null> =>
+    answered(() => commands.unlinkInvoiceLine(invoiceId, lineId)),
   /** An invoice not recorded discarded with its file. */
   discardInvoice: (invoiceId: string): Promise<null> =>
     answered(() => commands.discardInvoice(invoiceId)),

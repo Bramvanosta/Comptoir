@@ -474,6 +474,8 @@ export const commands = {
 	readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE("read_invoice_line_first_offer", { invoiceId, lineId, offer }, options)),
 	/**  A line of an invoice left: `leave_invoice_line_inner`. */
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
+	/**  A line marked to create its article put back to link: `unlink_invoice_line_inner`. */
+	unlinkInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("unlink_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
 	discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("discard_invoice", { invoiceId }, options)),
 	/**

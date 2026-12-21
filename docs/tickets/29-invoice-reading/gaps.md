@@ -79,3 +79,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Bram's decision, 2026-12-21 (decisions.md, "The note of an offer on several lines").
 - Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-line-note-wraps-light-1280.png; the gallery view field-wrapping
+
+### G-rc3-22
+- Ticket: Recette 0.3.0-rc.2 CPT-22, Créer et relier undone
+- Gap: No mockup draws the banner after "Créer et relier"; it is the banner of the app's undo, a check, "Mascarpone sera créé à l'enregistrement, la ligne y est reliée." (example) and "Annuler" with ⌘Z, as after a recording.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "Créer et relier, undone").
+- Mockup: none (`M5-prix-enregistres` draws the banner of a recording)
+- Built: the CI artifact `component-screenshots`, invoice-line-created-undo-light-1280.png

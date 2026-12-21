@@ -166,6 +166,7 @@
     "allow-read-invoice-line-first-offer",
     "allow-create-article-for-invoice-line",
     "allow-leave-invoice-line",
+    "allow-unlink-invoice-line",
     "allow-discard-invoice",
     "allow-read-invoice-line-change",
     "allow-record-invoice",

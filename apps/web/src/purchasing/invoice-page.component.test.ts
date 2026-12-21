@@ -731,6 +731,56 @@ test("CPT-2: the mascarpone's form starts from what its reading proposes, each v
   expect(created).toHaveLength(1);
 });
 
+test("Recette 0.3.0-rc.2 CPT-22: neither Return nor ⌘↵ in a field creates the article; Créer et relier does, and its banner's Annuler puts the line back to link", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-created-undo");
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+  const inspector = inspectorOf(page);
+  const created = answerCommand(page, {
+    command: "createArticleForInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      {
+        name: "Mascarpone",
+        type: "ingredient",
+        unit: "gram",
+        packSize: { value: "500", unit: "gram" },
+        packName: "pot",
+        note: "",
+      },
+    ],
+    answer: null,
+  });
+
+  const name = inspector.getByRole("textbox", { name: "Nom" });
+  await name.press("Enter");
+  await name.press("ControlOrMeta+Enter");
+  await inspector.getByRole("textbox", { name: "Contenant" }).press("ControlOrMeta+Enter");
+  expect(created).toHaveLength(0);
+
+  answerTheInvoice(page, EX_2041_MASCARPONE_CREATED);
+  await inspector.getByRole("button", { name: "Créer et relier" }).click();
+  const banner = page.getByRole("status").filter({ hasText: "Annuler" });
+  await expect(banner).toContainText(
+    "Mascarpone sera créé à l'enregistrement, la ligne y est reliée.",
+  );
+  expect(created).toHaveLength(1);
+  await keepScreen(page);
+
+  const unlinked = answerCommand(page, {
+    command: "unlinkInvoiceLine",
+    arguments: [EX_2041, LINE.mascarpone],
+    answer: null,
+  });
+  answerTheInvoice(page, EX_2041_READ);
+  await banner.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect.poll(() => unlinked.length).toBe(1);
+  await expect(banner).toHaveCount(0);
+});
+
 test("Recette 0.3.0-rc.2 CPT-19: every field of the line has its label at one gap above its input, and Contenant stands on the line of Format", async ({
   page,
 }) => {

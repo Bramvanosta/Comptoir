@@ -21,12 +21,14 @@ use comptoir_purchasing::{
     CorrectInvoiceLineRequest, CorrectInvoiceOutcome, CorrectInvoicePorts, CorrectedField,
     DiscardInvoiceOutcome, DiscardInvoicePorts, DiscardInvoiceRequest, Invoice, InvoiceAsRead,
     InvoiceChange, InvoiceCorrectionOutcome, InvoiceField, InvoiceFile, InvoiceFileKind, InvoiceId,
-    InvoiceLineCorrection, InvoiceListing, InvoiceRead, InvoiceReadingFailure, InvoiceState,
-    KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest, LineProposed,
-    LinkInvoiceLinePorts, ListedInvoice, MarkInvoiceLineToCreateRequest, PriceOfAFirstOfferPorts,
-    ReadInvoicePorts, ReadingByAi, add_invoice_to_read, change_invoice, correct_invoice_line,
-    discard_invoice, keep_invoice_reading, list_invoices, mark_invoice_line_to_create,
-    price_of_a_first_offer, read_invoice, read_invoice_file,
+    InvoiceLineCorrection, InvoiceLineId, InvoiceLineLink, InvoiceListing, InvoiceRead,
+    InvoiceReadingFailure, InvoiceState, KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts,
+    KeepInvoiceReadingRequest, LineProposed, LinkInvoiceLineOutcome, LinkInvoiceLinePorts,
+    ListedInvoice, MarkInvoiceLineToCreateRequest, PriceOfAFirstOfferPorts, ReadInvoicePorts,
+    ReadingByAi, UnlinkInvoiceLineRequest, add_invoice_to_read, change_invoice,
+    correct_invoice_line, discard_invoice, keep_invoice_reading, list_invoices,
+    mark_invoice_line_to_create, price_of_a_first_offer, read_invoice, read_invoice_file,
+    unlink_invoice_line,
 };
 use invoices_support::{the_answer_for_ex_2041, the_file_of_ex_2041, with_the_invoices_recorded};
 use support::the_example_data;
@@ -724,6 +726,54 @@ fn recette_0_3_0_rc_2_cpt_27_a_line_of_an_invoice_without_a_supplier_proposes_th
         pack.as_ref().map(|pack| pack.size().clone()),
         Some(Quantity::of(500, Unit::Gram))
     );
+}
+
+#[test]
+fn recette_0_3_0_rc_2_cpt_22_a_line_marked_to_create_is_put_back_to_link_and_nothing_is_journaled()
+{
+    let given = Given::the_example_data();
+    let read = given.ex_2041_to_review();
+    let mascarpone = read.lines()[2].id();
+    let ports = || LinkInvoiceLinePorts {
+        writes: &given.unit,
+    };
+    let request = MarkInvoiceLineToCreateRequest {
+        invoice_id: read.id(),
+        line_id: mascarpone,
+        name: "Mascarpone 40 %".to_string(),
+        article_type: ArticleType::Ingredient,
+        unit: Unit::Gram,
+        pack_size: Quantity::of(500, Unit::Gram),
+        pack_name: None,
+        note: None,
+        actor: the_person(),
+    };
+    at_once(mark_invoice_line_to_create(ports(), request))
+        .unwrap_or_else(|e| panic!("the unit: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let unlink = |line_id| UnlinkInvoiceLineRequest {
+        invoice_id: read.id(),
+        line_id,
+        actor: the_person(),
+    };
+    let unlinked = at_once(unlink_invoice_line(ports(), unlink(mascarpone)))
+        .unwrap_or_else(|e| panic!("the unit: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let line = unlinked.line(mascarpone).expect("the mascarpone");
+    assert_eq!(line.link(), &InvoiceLineLink::ToLink);
+    assert_eq!(given.found(read.id()), Some(unlinked));
+    let unknown = at_once(unlink_invoice_line(
+        ports(),
+        unlink(InvoiceLineId::from(Uuid::nil())),
+    ))
+    .unwrap_or_else(|e| panic!("the unit: {e}"));
+    let Err(refused) = unknown else {
+        panic!("a line the invoice lacks is refused");
+    };
+    assert_eq!(refused.outcome, LinkInvoiceLineOutcome::UnknownInvoiceLine);
+    given.assert_nothing_journaled();
 }
 
 #[test]

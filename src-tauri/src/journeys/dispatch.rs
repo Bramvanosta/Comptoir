@@ -75,6 +75,7 @@ use crate::commands::{
     discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner,
     open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
     read_invoice_line_first_offer_inner, read_invoice_preview_inner, record_invoice_inner,
+    unlink_invoice_line_inner,
 };
 use crate::commands::{
     check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
@@ -838,6 +839,10 @@ routes! { shell;
     "leave_invoice_line" (invoice_id, line_id) => {
         let ports = shell.purchasing.ports().await;
         answer(leave_invoice_line_inner(&ports, invoice_id, line_id).await)
+    };
+    "unlink_invoice_line" (invoice_id, line_id) => {
+        let ports = shell.purchasing.ports().await;
+        answer(unlink_invoice_line_inner(&ports, invoice_id, line_id).await)
     };
     "discard_invoice" (invoice_id) => {
         let ports = shell.purchasing.ports().await;
