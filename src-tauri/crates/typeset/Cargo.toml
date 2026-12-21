@@ -1,0 +1,28 @@
+# The PDF engine of the core: a Typst source and the data given to it compiled into the bytes of a
+# PDF, with the fonts it embeds and the images given beside the source. It names nothing of
+# Comptoir, so that another project can take it: no file read, no network, no clock. A package of
+# its own (see tests/dependency_rules.rs): it lists no crate of the workspace.
+[package]
+name = "comptoir-typeset"
+description = "A Typst source and its data compiled into the bytes of a PDF, with embedded fonts, no file read and no network"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Typst as a library (Apache-2.0): its compiler, its standard library and the `World` this crate
+# gives it, its latest release (0.15.1, 2026-07-17, Rust 1.92 at least). Without `typst-kit`,
+# which reads the fonts of the system and fetches packages: this crate does neither.
+typst = { version = "=0.15.1" }
+# The document Typst lays out in pages (`PagedDocument`), which `typst` does not re-export.
+typst-layout = { version = "=0.15.1" }
+# The PDF written from that document.
+typst-pdf = { version = "=0.15.1" }
+# The data given to the source, read by it as `sys.inputs`.
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The reader of PDF the tests read back the pages, the fonts, the text and the date with: the
+# version the workspace already builds for `claude-api`.
+lopdf = { version = "=0.48.0", default-features = false }
