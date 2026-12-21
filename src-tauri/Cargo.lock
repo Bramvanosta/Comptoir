@@ -940,6 +940,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "comptoir-forecast"
+version = "0.0.0"
+dependencies = [
+ "comptoir-example-data",
+ "comptoir-forecast",
+ "comptoir-journal",
+ "comptoir-kernel",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "comptoir-icons"
 version = "0.0.0"
 dependencies = [
