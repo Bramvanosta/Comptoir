@@ -107,3 +107,16 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Bram's decision, 2026-12-21 (decisions.md, "Créer et relier, undone").
 - Mockup: none (`M5-prix-enregistres` draws the banner of a recording)
 - Built: the CI artifact `component-screenshots`, invoice-line-created-undo-light-1280.png
+
+### G-rc3-20
+- Ticket: Recette 0.3.0-rc.2 CPT-20, the reading fills the article, its variant and the offer
+- Gap: The screens are drawn on EX-2041 of the stage (Laiterie exemple, its mascarpone line carrying each proposal of the mockups), not on the invoice GR-55210 of Grossiste exemple the mockups draw; the cards, the form and the list are as drawn.
+- Gap: "Prix de la première offre" says the pack alone under it (`paquet de 50`), not the pack and the quantity times the unit price (`paquet de 50, 1 × 11,50 €`): the quantity and the unit price stand in the part of the line above.
+- Gap: The hint of "Variante" says "Ce qui change l'usage : une taille, un pourcentage, un type." then what the core says of the other lines, "Les lignes 7 à 10 ajoutent les autres variantes." (example), not "les autres tailles"; without a variant it says "Rien sur la ligne ne change l'usage.", also for a bag whose size goes into the note ("Aucune : la taille d'un sac ne change pas son usage, elle va dans la note." in `Lecture-liste`): the core does not know why the reading gave no variant.
+- Gap: Under the card of an article another line creates, the later lines are said with their variants whole, "Les lignes 8 à 10 ajoutent de même 22 x 8 cm, 24 x 8 cm et 26 x 8 cm." (example), not "22, 24 et 26 x 8 cm".
+- Gap: The menu of the variant of an article another line creates offers its new variant alone; another variant is chosen by "Créer un autre article".
+- Gap: "nouvelle" is a `Tag` on the tone of what is settled (`good`), as the tags of the app, the mockups' green hue being the same intent.
+- Gap: The first offer's "Format" keeps the field of every pack (`PackFormat`), wider than the mockups' 64 points.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "The reading fills the article, its variant and the offer"), and Claude's call on the details above.
+- Mockup: `Lecture-offre-en-plus`, `Lecture-nouvelle-variante`, `Lecture-premieres-variantes`, `Lecture-nouvel-article`, `Lecture-variantes-d-une-facture`, `Lecture-hesite`, `Lecture-formulaire`, `Lecture-liste` (docs/design/prune-a/build/proposals-cpt20.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-cpt20-offre-en-plus, -nouvelle-variante, -premieres-variantes, -nouvel-article, -variantes-d-une-facture, -hesite, -formulaire and -liste, light-1280.png

@@ -16,20 +16,28 @@ use super::invoices::{
     KeepInvoiceReadingOutcome, KeepInvoiceReadingPorts, KeepInvoiceReadingRequest,
     keep_invoice_reading, unknown_invoice_message,
 };
-use super::offer_ports::OfferRepository;
+use super::offer_ports::{OfferReading, OfferRepository};
 use super::read_articles::list_articles;
 use super::read_suppliers::list_suppliers;
 use super::supplier_ports::SupplierReading;
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceState, ReadingByAi};
 use crate::domain::invoice_as_read::{InvoiceAsRead, InvoiceReadingFailure};
 use crate::domain::invoice_file::InvoiceFile;
+use crate::domain::variant::in_the_order_shown;
 
 /// The names the reading is given, so that it proposes a supplier and an article as the station
-/// names them: their names alone, never a price, a cost nor a margin.
+/// names them: their names alone, never a price, a cost nor a margin; and, so that it proposes the
+/// variant of a line as the station names it (CPT-20 of the acceptance of 0.3.0-rc.2), the
+/// variants of each article that has some, and the ranges and the notes of the offers of each
+/// article without variants, which name the variant its offers would go into.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct InvoiceNamesKnown {
     pub suppliers: Vec<String>,
     pub articles: Vec<String>,
+    /// The names of the variants of each article that has some, by the article's name.
+    pub variants: Vec<(String, Vec<String>)>,
+    /// The ranges and the notes of the offers of each article without variants, by its name.
+    pub offer_details: Vec<(String, Vec<String>)>,
 }
 
 /// What the reading of the file of an invoice gave: what it answered, or why it failed, and the
@@ -85,7 +93,8 @@ pub async fn read_invoice_through<L, U, R>(
 where
     L: InvoiceListing<Error = U::Error>
         + SupplierReading<Error = U::Error>
-        + ArticleReading<Error = U::Error>,
+        + ArticleReading<Error = U::Error>
+        + OfferReading<Error = U::Error>,
     U: WriteUnit,
     U::Stores: InvoiceRepository<Error = U::Error>
         + InvoiceLineMatching<Error = U::Error>
@@ -123,6 +132,49 @@ where
     };
     let suppliers = list_suppliers(stored).await.map_err(WriteFailure::Failed)?;
     let articles = list_articles(stored).await.map_err(WriteFailure::Failed)?;
+    let every_variant = stored.every_variant().await.map_err(WriteFailure::Failed)?;
+    let every_offer = stored
+        .every_offer(&ports.station_time.today())
+        .await
+        .map_err(WriteFailure::Failed)?;
+    let mut variants = Vec::new();
+    let mut offer_details = Vec::new();
+    for article in &articles {
+        let name = article.name().value().to_string();
+        let of_the_article: Vec<String> = in_the_order_shown(
+            every_variant
+                .iter()
+                .filter(|variant| variant.article_id() == article.id())
+                .cloned()
+                .collect(),
+            None,
+        )
+        .iter()
+        .map(|variant| variant.name().value().to_string())
+        .collect();
+        if !of_the_article.is_empty() {
+            variants.push((name, of_the_article));
+            continue;
+        }
+        let mut details: Vec<String> = Vec::new();
+        for offer in every_offer
+            .iter()
+            .map(|kept| &kept.offer)
+            .filter(|offer| offer.article_id() == article.id())
+        {
+            for detail in [&offer.details().range, &offer.details().note]
+                .into_iter()
+                .flatten()
+            {
+                if !details.contains(detail) {
+                    details.push(detail.clone());
+                }
+            }
+        }
+        if !details.is_empty() {
+            offer_details.push((name, details));
+        }
+    }
     let names = InvoiceNamesKnown {
         suppliers: suppliers
             .iter()
@@ -132,6 +184,8 @@ where
             .iter()
             .map(|article| article.name().value().to_string())
             .collect(),
+        variants,
+        offer_details,
     };
     let InvoiceFileRead { answer, reading } = ports.reading.read_invoice_file(&file, &names).await;
     let keep = KeepInvoiceReadingPorts {

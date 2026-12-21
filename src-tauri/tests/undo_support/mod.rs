@@ -284,6 +284,10 @@ impl UndoOnSqlite {
             },
             pack_name: None,
             note: None,
+            variant: None,
+            brand: None,
+            range: None,
+            label: None,
         };
         create_article_for_invoice_line_inner(&ports, id, mascarpone, article)
             .await

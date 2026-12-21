@@ -746,6 +746,10 @@ fn recette_0_3_0_rc_2_cpt_22_a_line_marked_to_create_is_put_back_to_link_and_not
         pack_size: Quantity::of(500, Unit::Gram),
         pack_name: None,
         note: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
         actor: the_person(),
     };
     at_once(mark_invoice_line_to_create(ports(), request))
@@ -800,6 +804,10 @@ fn cpt_2_a_line_whose_proposal_names_the_article_another_line_creates_proposes_t
         pack_size: Quantity::of(500, Unit::Gram),
         pack_name: None,
         note: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
         actor: the_person(),
     };
     let ports = LinkInvoiceLinePorts {

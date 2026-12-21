@@ -25,10 +25,11 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{InMemoryPurchasing, InMemoryVenueVat, a_purchase_price, day};
 use comptoir_purchasing::{
     Article, ArticlePriced, ArticleReading, ArticleType, Invoice, InvoiceAsRead, InvoiceId,
-    InvoiceLineCorrection, InvoiceLineLink, InvoiceState, LinkInvoiceLineOutcome,
-    LinkInvoiceLinePorts, LinkedBy, MarkInvoiceLineToCreateRequest, Offer, OfferId, OfferReading,
-    PurchasePrice, PurchasePriceReading, ReadUnitPricePorts, RecordInvoiceOutcome,
-    mark_invoice_line_to_create, read_unit_price_of_article,
+    InvoiceLineCorrection, InvoiceLineLink, InvoiceLineProposalAsRead, InvoiceState, LineLinkedTo,
+    LinkInvoiceLineOutcome, LinkInvoiceLinePorts, LinkInvoiceLineRequest, LinkedBy,
+    MarkInvoiceLineToCreateRequest, Offer, OfferId, OfferReading, PurchasePrice,
+    PurchasePriceReading, ReadUnitPricePorts, RecordInvoiceOutcome, VariantGiven,
+    link_invoice_line, mark_invoice_line_to_create, read_unit_price_of_article,
 };
 use invoices_support::{the_answer_for_ex_2041, with_the_invoices_recorded};
 use recording_support::{Desk, MASCARPONE, Recorded};
@@ -758,6 +759,10 @@ fn mark_mascarpone(
         pack_size,
         pack_name: None,
         note: note.map(str::to_string),
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
         actor: Actor::Person,
     };
     at_once(mark_invoice_line_to_create(ports, request)).unwrap_or_else(|e| panic!("the unit: {e}"))
@@ -889,4 +894,226 @@ fn cpt_2_a_note_of_two_lines_is_refused_invalid_note() {
     .expect_err("a note of two lines");
 
     assert_eq!(refused.outcome, LinkInvoiceLineOutcome::InvalidNote);
+}
+
+// CPT-20 of the acceptance of 0.3.0-rc.2 (decisions.md, "The reading fills the article, its
+// variant and the offer"): a line links to the variant its offer goes into, and the recording
+// creates it and fills the details of the offer.
+
+/// An invoice of Grossiste exemple whose one line of semi-skimmed milk in bricks of 1 l is read
+/// as given.
+fn semi_skimmed_milk_of_grossiste_exemple(
+    given: &Given,
+    proposal: Option<InvoiceLineProposalAsRead>,
+) -> Invoice {
+    let mut answer = InvoiceAsRead {
+        supplier_written: Some("GROSSISTE EXEMPLE".to_string()),
+        supplier_proposed: Some("Grossiste exemple".to_string()),
+        number: Some("GR-9001".to_string()),
+        date: Some("27/11/2026".to_string()),
+        amount_excluding_vat: None,
+        vat: None,
+        amount_including_vat: None,
+        ..the_answer_for_ex_2041()
+    };
+    let mut milk = answer.lines[1].clone();
+    milk.label = "LAIT DEMI-ECREME UHT 1L REF LD-1".to_string();
+    milk.unit_price = Some("0,95".to_string());
+    milk.amount = None;
+    milk.proposal = proposal;
+    answer.lines = vec![milk];
+    given.desk().read_as(answer)
+}
+
+/// The line of semi-skimmed milk linked to Lait entier, which has no variant and offers of
+/// Laiterie exemple, with the variant given.
+fn milk_linked_with(
+    given: &Given,
+    variant: Option<VariantGiven>,
+) -> Result<Invoice, Refusal<LinkInvoiceLineOutcome>> {
+    let invoice = semi_skimmed_milk_of_grossiste_exemple(given, None);
+    let ports = LinkInvoiceLinePorts {
+        writes: &given.unit,
+    };
+    let request = LinkInvoiceLineRequest {
+        invoice_id: invoice.id(),
+        line_id: invoice.lines()[0].id(),
+        to: LineLinkedTo::Article {
+            article_id: article_id::LAIT_ENTIER.into(),
+            pack_size: None,
+            variant,
+        },
+        actor: Actor::Person,
+    };
+    at_once(link_invoice_line(ports, request)).unwrap_or_else(|e| panic!("the unit: {e}"))
+}
+
+/// The variants of an article, by their names, sorted.
+fn variant_names(given: &Given, article: comptoir_purchasing::ArticleId) -> Vec<String> {
+    let mut names: Vec<String> = at_once(given.unit.variants_of_article(article))
+        .expect("the variants")
+        .iter()
+        .map(|variant| variant.name().value().to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+const SEMI_SKIMMED: &str = "Demi-\u{E9}cr\u{E9}m\u{E9}";
+
+#[test]
+fn cpt_20_a_new_variant_for_an_article_with_offers_and_no_variant_is_refused_variant_required() {
+    let given = Given::the_example_data();
+
+    let refused = milk_linked_with(&given, Some(VariantGiven::New(SEMI_SKIMMED.to_string())))
+        .expect_err("its offers name no variant");
+
+    assert_eq!(refused.outcome, LinkInvoiceLineOutcome::VariantRequired);
+}
+
+#[test]
+fn cpt_20_the_first_variants_put_the_offers_of_the_article_in_one_and_the_line_in_the_other() {
+    let given = Given::the_example_data();
+    let milk: comptoir_purchasing::ArticleId = article_id::LAIT_ENTIER.into();
+    let before: Vec<OfferId> = given.offers_of(milk).iter().map(Offer::id).collect();
+    let linked = milk_linked_with(
+        &given,
+        Some(VariantGiven::FirstVariants {
+            of_its_offers: "Entier".to_string(),
+            of_the_line: SEMI_SKIMMED.to_string(),
+        }),
+    )
+    .expect("the line linked to the first variants");
+
+    given.recorded(linked.id());
+
+    assert_eq!(variant_names(&given, milk), [SEMI_SKIMMED, "Entier"]);
+    let variants = at_once(given.unit.variants_of_article(milk)).expect("the variants");
+    let id_of = |name: &str| {
+        variants
+            .iter()
+            .find(|variant| variant.name().value() == name)
+            .map(|variant| variant.id())
+    };
+    let offers = given.offers_of(milk);
+    for offer in &offers {
+        let expected = if before.contains(&offer.id()) {
+            id_of("Entier")
+        } else {
+            id_of(SEMI_SKIMMED)
+        };
+        assert_eq!(offer.variant_id(), expected, "{offer:?}");
+    }
+    let gained = offers
+        .iter()
+        .find(|offer| !before.contains(&offer.id()))
+        .expect("the offer of Grossiste exemple");
+    assert!(gained.is_preferred_in_variant(), "the one of its variant");
+}
+
+#[test]
+fn cpt_20_keeping_the_article_without_variants_adds_an_offer_the_variant_read_in_its_range() {
+    let given = Given::the_example_data();
+    let milk: comptoir_purchasing::ArticleId = article_id::LAIT_ENTIER.into();
+    let invoice = semi_skimmed_milk_of_grossiste_exemple(
+        &given,
+        Some(InvoiceLineProposalAsRead {
+            kind: Some("article".to_string()),
+            name: Some("Lait entier".to_string()),
+            variant: Some(SEMI_SKIMMED.to_string()),
+            brand: Some("Marque exemple".to_string()),
+            reference: Some("LD-1".to_string()),
+            ..InvoiceLineProposalAsRead::default()
+        }),
+    );
+    let linked = given
+        .desk()
+        .link_to_article(&invoice, invoice.lines()[0].id(), milk);
+
+    given.recorded(linked.id());
+
+    assert!(variant_names(&given, milk).is_empty(), "no variant");
+    let grossiste: comptoir_purchasing::SupplierId = supplier_id::GROSSISTE.into();
+    let gained = given
+        .offers_of(milk)
+        .into_iter()
+        .find(|offer| offer.supplier_id() == grossiste)
+        .expect("the offer of Grossiste exemple");
+    assert_eq!(gained.details().brand.as_deref(), Some("Marque exemple"));
+    assert_eq!(gained.details().range.as_deref(), Some(SEMI_SKIMMED));
+    assert_eq!(gained.details().note.as_deref(), Some("R\u{E9}f. LD-1"));
+}
+
+/// The line given marked to create "Boîte gâteau carrée" in the variant given, a packaging counted
+/// in pieces in packs of 50, its brand given.
+fn mark_box(
+    given: &Given,
+    invoice: &Invoice,
+    line: usize,
+    variant: &str,
+) -> Result<Invoice, Refusal<LinkInvoiceLineOutcome>> {
+    let ports = LinkInvoiceLinePorts {
+        writes: &given.unit,
+    };
+    let request = MarkInvoiceLineToCreateRequest {
+        invoice_id: invoice.id(),
+        line_id: invoice.lines()[line].id(),
+        name: "Bo\u{EE}te g\u{E2}teau carr\u{E9}e".to_string(),
+        article_type: ArticleType::Packaging,
+        unit: Unit::Piece,
+        pack_size: Quantity::of(50, Unit::Piece),
+        pack_name: Some("paquet".to_string()),
+        note: Some(format!("Blanche, r\u{E9}f. {variant}")),
+        variant: Some(variant.to_string()),
+        brand: Some("Marque exemple".to_string()),
+        range: None,
+        label: None,
+        actor: Actor::Person,
+    };
+    at_once(mark_invoice_line_to_create(ports, request)).unwrap_or_else(|e| panic!("the unit: {e}"))
+}
+
+#[test]
+fn cpt_20_two_lines_that_create_one_article_in_two_variants_record_a_variant_and_an_offer_each() {
+    let given = Given::the_example_data();
+    let invoice = ex_2041_with_a_second_mascarpone(&given);
+    mark_box(&given, &invoice, 2, "18 x 8 cm").expect("the first line creates the box");
+    let marked = mark_box(&given, &invoice, 4, "20 x 8 cm")
+        .expect("the second line, the same pack in another variant");
+
+    given.recorded(marked.id());
+
+    let created = given
+        .the_article_named("Bo\u{EE}te g\u{E2}teau carr\u{E9}e")
+        .expect("the box created once");
+    assert_eq!(
+        variant_names(&given, created.id()),
+        ["18 x 8 cm", "20 x 8 cm"]
+    );
+    let offers = given.offers_of(created.id());
+    assert_eq!(offers.len(), 2, "{offers:?}");
+    let variants = at_once(given.unit.variants_of_article(created.id())).expect("the variants");
+    for offer in &offers {
+        let variant = variants
+            .iter()
+            .find(|variant| Some(variant.id()) == offer.variant_id())
+            .expect("an offer in a variant");
+        assert_eq!(
+            offer.details().note.as_deref(),
+            Some(format!("Blanche, r\u{E9}f. {}", variant.name().value()).as_str())
+        );
+        assert_eq!(offer.details().brand.as_deref(), Some("Marque exemple"));
+        assert!(offer.is_preferred_in_variant(), "the one of its variant");
+    }
+}
+
+#[test]
+fn cpt_20_a_second_line_of_the_same_variant_and_pack_is_refused_name_already_used() {
+    let given = Given::the_example_data();
+    let invoice = ex_2041_with_a_second_mascarpone(&given);
+    mark_box(&given, &invoice, 2, "18 x 8 cm").expect("the first line creates the box");
+
+    let refused = mark_box(&given, &invoice, 4, "18 X 8 CM").expect_err("the same variant");
+
+    assert_eq!(refused.outcome, LinkInvoiceLineOutcome::NameAlreadyUsed);
 }

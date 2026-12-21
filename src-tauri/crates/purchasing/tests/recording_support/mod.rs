@@ -97,6 +97,10 @@ impl Desk<'_> {
             pack_size: Quantity::of(500, Unit::Gram),
             pack_name: None,
             note: None,
+            variant: None,
+            brand: None,
+            range: None,
+            label: None,
             actor: Actor::Person,
         };
         at_once(mark_invoice_line_to_create(ports, request))
@@ -118,6 +122,7 @@ impl Desk<'_> {
             to: LineLinkedTo::Article {
                 article_id,
                 pack_size: None,
+                variant: None,
             },
             actor: Actor::Person,
         };

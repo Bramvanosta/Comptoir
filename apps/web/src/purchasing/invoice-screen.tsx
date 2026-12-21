@@ -179,7 +179,11 @@ function InvoiceLines({
               badge={{ ...badgeOfLine(line), size: BadgeSize.Line }}
               title={line.title}
               subtitle={line.said === null ? line.subtitle : `${line.subtitle}\n${line.said}`}
-              subtitleTone={line.flagged ? RowTone.Warn : RowTone.Plain}
+              subtitleTone={
+                line.subtitleWarns || (line.flagged && !line.proposed)
+                  ? RowTone.Warn
+                  : RowTone.Plain
+              }
               isWrapped
               isFlagged={line.flagged && line.id !== selected}
               isSelected={line.id === selected}

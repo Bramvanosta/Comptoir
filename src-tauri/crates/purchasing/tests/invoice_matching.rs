@@ -223,6 +223,10 @@ impl Given {
             pack_size,
             pack_name: None,
             note: None,
+            variant: None,
+            brand: None,
+            range: None,
+            label: None,
             actor: Actor::Person,
         };
         at_once(mark_invoice_line_to_create(ports, request))
@@ -453,11 +457,15 @@ fn ac2_the_milk_linked_to_its_article_gains_an_offer_of_grossiste_exemple_in_its
         LineLinkedTo::Article {
             article_id: article_id::LAIT_ENTIER.into(),
             pack_size: None,
+            variant: None,
         },
     );
 
     let linked = linked.unwrap_or_else(|refusal| panic!("{}", refusal.message));
-    let InvoiceLineLink::Article { article_id, pack } = linked.lines()[0].link() else {
+    let InvoiceLineLink::Article {
+        article_id, pack, ..
+    } = linked.lines()[0].link()
+    else {
         panic!("the milk gains an offer: {:?}", linked.lines()[0].link());
     };
     assert_eq!(*article_id, article_id::LAIT_ENTIER.into());
@@ -876,6 +884,7 @@ fn a_line_in_kilograms_linked_to_an_article_in_a_pack_of_5_kg_is_17_00_euros_the
         LineLinkedTo::Article {
             article_id: article_id::CITRON_JAUNE.into(),
             pack_size: Some(Quantity::of(5, Unit::Kilogram)),
+            variant: None,
         },
     );
 
@@ -930,6 +939,7 @@ fn two_lines_gaining_an_offer_of_one_article_in_one_pack_are_said_on_both_lines(
         let to = LineLinkedTo::Article {
             article_id: article_id::LAIT_ENTIER.into(),
             pack_size: None,
+            variant: None,
         };
         given
             .link(&invoice, line, to)

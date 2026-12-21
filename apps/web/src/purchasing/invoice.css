@@ -212,11 +212,6 @@
   align-items: start;
 }
 
-/* The article the reading proposes on top of "Relier à un article", the offer it gains under it. */
-.invoice-proposed {
-  margin-bottom: var(--space-12);
-}
-
 /* A line taken for a charge: what is said, then "Laisser la ligne" at its end. */
 .invoice-charge {
   display: flex;
@@ -372,4 +367,320 @@
   .invoice-line-being-read {
     animation: none;
   }
+}
+
+/* CPT-20 of the acceptance of 0.3.0-rc.2: the card of what the reading proposes, the article on
+   top, then its variant, its offer and its details, each on a line under a rule, then "Relier" at
+   its end. Gaps are margins: Safari 13.1 has no gap in a flex container. */
+.invoice-card {
+  padding: var(--space-12) 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+.invoice-card-head {
+  display: flex;
+  align-items: center;
+  padding-bottom: var(--space-10);
+}
+
+.invoice-card-head > div {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-10);
+}
+
+.invoice-card-head b,
+.invoice-card-head small {
+  display: block;
+}
+
+.invoice-card-head small {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.invoice-card-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  grid-column-gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--line);
+}
+
+.invoice-card-key {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-weight: 600;
+}
+
+.invoice-card-key > * + * {
+  margin-left: var(--space-4);
+}
+
+.invoice-card-value {
+  min-width: 0;
+}
+
+.invoice-card-first,
+.invoice-card-more {
+  display: block;
+}
+
+.invoice-card-more {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.invoice-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin: calc(-1 * var(--space-2));
+}
+
+.invoice-card-tag {
+  margin: var(--space-2);
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The variant: its label and what Relier does of it on a line, its menu under them. */
+.invoice-card-variant {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--line);
+}
+
+.invoice-card-variant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-6);
+}
+
+.invoice-card-variant-menu,
+.invoice-option-field {
+  display: flex;
+  align-items: center;
+}
+
+.invoice-card-variant-menu > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.invoice-card-variant-menu > * + *,
+.invoice-option-field > * + * {
+  margin-left: var(--space-6);
+}
+
+.invoice-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--line);
+}
+
+/* The choices of the card, or of a hesitation: each an option, its radio, its title and what it
+   says, the chosen one on the selection's tone. */
+.invoice-card-choices {
+  display: grid;
+  grid-row-gap: var(--space-8);
+  padding: var(--space-10) 0;
+  border-top: 1px solid var(--line);
+}
+
+.invoice-hesitation .invoice-card-choices {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.invoice-option {
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  font-size: var(--caption-size);
+  line-height: 17px;
+}
+
+.invoice-option[data-chosen] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.invoice-option-choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  cursor: default;
+}
+
+/* The radio is drawn as the mockup draws it, a ring that thickens once chosen: the input stays for
+   the keyboard and the reader. */
+.invoice-option-choice > input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.invoice-radio {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.invoice-option-choice > input:checked + .invoice-radio {
+  border: 5px solid var(--accent);
+}
+
+.invoice-option-choice > input:focus + .invoice-radio {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.invoice-option-choice > * + * {
+  margin-left: var(--space-10);
+}
+
+.invoice-option-choice > input + .invoice-radio {
+  margin-left: 0;
+}
+
+.invoice-option-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.invoice-option-body > b {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: 13px;
+}
+
+.invoice-option-said {
+  display: block;
+  color: var(--muted);
+}
+
+.invoice-option-more {
+  margin-left: 26px;
+}
+
+.invoice-option-more > * {
+  margin-top: var(--space-6);
+}
+
+.invoice-option-field > :first-child {
+  width: 96px;
+}
+
+.invoice-hesitation > .invoice-interpreted {
+  margin-bottom: var(--space-10);
+}
+
+.invoice-hesitation .article-inspector-actions {
+  margin-top: var(--space-12);
+}
+
+.invoice-card + .invoice-hint,
+.invoice-hesitation,
+.invoice-nothing {
+  margin-bottom: var(--space-12);
+}
+
+/* "Ou le créer" folded while an article is found: "Créer un autre article", the hint under it. */
+.invoice-folded {
+  display: grid;
+  justify-items: start;
+}
+
+/* The first offer under the article: its heading on a rule. */
+.invoice-subhead {
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-10);
+  border-top: 1px solid var(--line);
+  font-size: var(--caption-size);
+  font-weight: 700;
+}
+
+/* "Détails de l'offre": closed, a well with what the reading read in a line; open, its fields. */
+.invoice-details-closed,
+.invoice-details-head {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.invoice-details-closed {
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-6);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.invoice-details-closed > svg,
+.invoice-details-head > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+
+.invoice-details-closed > * + *,
+.invoice-details-head > * + * {
+  margin-left: var(--space-6);
+}
+
+.invoice-details-closed b {
+  display: flex;
+  align-items: center;
+}
+
+.invoice-details-closed b > * + * {
+  margin-left: var(--space-6);
+}
+
+.invoice-details-summary {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.invoice-details {
+  display: grid;
+  grid-row-gap: var(--space-10);
+}
+
+.invoice-details-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column-gap: var(--space-12);
+  grid-row-gap: var(--space-10);
 }

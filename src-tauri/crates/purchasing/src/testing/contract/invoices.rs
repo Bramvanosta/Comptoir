@@ -19,6 +19,7 @@ use crate::{
     InvoiceId, InvoiceLineLink, InvoiceLineMatching, InvoiceLineProposal, InvoiceListing,
     InvoiceRepository, InvoiceState, LabelConfirmed, LabelLink, LeftBy, LinkedBy, ListedInvoice,
     OfferRepository, Pack, PackDescription, ProposedKind, ReadingByAi, SupplierRepository,
+    VariantOfALine,
 };
 
 /// What the contract of the invoices needs of an adapter.
@@ -213,16 +214,22 @@ pub async fn lists_the_lines_still_to_link_those_whose_offer_or_article_is_gone_
         InvoiceLineLink::Article {
             article_id: article.id(),
             pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+            variant: None,
         },
         InvoiceLineLink::Article {
             article_id: example_id(0x2ff).into(),
             pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+            variant: Some(VariantOfALine::Existing(example_id(0x4ff).into())),
         },
         InvoiceLineLink::ToCreate(ArticleToCreate {
             name: mascarpone,
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
+            variant: None,
             pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+            brand: None,
+            range: None,
+            label: None,
             note: None,
         }),
         InvoiceLineLink::Left {
@@ -483,6 +490,11 @@ pub async fn keeps_neither_the_invoice_nor_its_file_when_the_unit_fails_after_th
 
 // The matching of the lines (CPT-29.3).
 
+fn a_variant_name(name: &str) -> Name {
+    Name::parse(name, "the name of a variant")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
 fn a_pack(size: Quantity, name: &str) -> Pack {
     Pack::define(PackDescription {
         size,
@@ -530,13 +542,50 @@ pub async fn replaces_an_invoice_with_what_each_of_its_lines_is_linked_to<H: Inv
         InvoiceLineLink::Article {
             article_id: article.id(),
             pack: a_pack(Quantity::of(1, Unit::Litre), "brique"),
+            variant: None,
         },
+        // CPT-20 of the acceptance of 0.3.0-rc.2: the variant of a line linked to an article, one
+        // it has, a new one or its first variants, and the variant and the details of the offer of
+        // an article to create, are kept.
+        InvoiceLineLink::Article {
+            article_id: article.id(),
+            pack: a_pack(Quantity::of(2, Unit::Litre), "brique"),
+            variant: Some(VariantOfALine::Existing(example_id(0x4ff).into())),
+        },
+        InvoiceLineLink::Article {
+            article_id: article.id(),
+            pack: a_pack(Quantity::of(3, Unit::Litre), "brique"),
+            variant: Some(VariantOfALine::New(a_variant_name("T65"))),
+        },
+        InvoiceLineLink::Article {
+            article_id: article.id(),
+            pack: a_pack(Quantity::of(4, Unit::Litre), "brique"),
+            variant: Some(VariantOfALine::FirstVariants {
+                of_its_offers: a_variant_name("64 %"),
+                of_the_line: a_variant_name("70 %"),
+            }),
+        },
+        InvoiceLineLink::ToCreate(ArticleToCreate {
+            name: mascarpone.clone(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            variant: None,
+            pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
+            brand: None,
+            range: None,
+            label: None,
+            note: Some("R\u{E9}f. EX-500".to_string()),
+        }),
         InvoiceLineLink::ToCreate(ArticleToCreate {
             name: mascarpone,
             article_type: ArticleType::Ingredient,
             unit: Unit::Gram,
-            pack: a_pack(Quantity::of(500, Unit::Gram), "pot"),
-            note: Some("R\u{E9}f. EX-500".to_string()),
+            variant: Some(a_variant_name("18 x 8 cm")),
+            pack: a_pack(Quantity::of(250, Unit::Gram), "pot"),
+            brand: Some("Marque exemple".to_string()),
+            range: Some("Gamme exemple".to_string()),
+            label: Some("bio".to_string()),
+            note: None,
         }),
         InvoiceLineLink::Left {
             by: LeftBy::Discount,
@@ -875,6 +924,18 @@ pub async fn keeps_what_the_reading_proposed_of_each_line<H: InvoicesHarness>() 
             Name::parse("Bo\u{EE}te exemple 20x20x8 cm", "the name of an article")
                 .unwrap_or_else(|refusal| panic!("{}", refusal.message)),
         ),
+        // CPT-20 of the acceptance of 0.3.0-rc.2: the variant, the details of the offer, the
+        // variant of the offers of an article without variants and the article it resembles.
+        variant: Some(a_variant_name("20 x 20 x 8 cm")),
+        brand: Some("Marque exemple".to_string()),
+        range: Some("Gamme exemple".to_string()),
+        label: Some("bio".to_string()),
+        details: Some("blanche".to_string()),
+        variant_of_its_offers: Some(a_variant_name("18 x 18 x 8 cm")),
+        resembles: Some(
+            Name::parse("Bo\u{EE}te carr\u{E9}e exemple", "the name of an article")
+                .unwrap_or_else(|refusal| panic!("{}", refusal.message)),
+        ),
         article_type: Some(ArticleType::Packaging),
         unit: Some(Unit::Piece),
         pack_size: Some(Quantity::of(Ratio::of(101, 2), Unit::Piece)),
@@ -884,6 +945,13 @@ pub async fn keeps_what_the_reading_proposed_of_each_line<H: InvoicesHarness>() 
     let charge = InvoiceLineProposal {
         kind: ProposedKind::Charge,
         name: None,
+        variant: None,
+        brand: None,
+        range: None,
+        label: None,
+        details: None,
+        variant_of_its_offers: None,
+        resembles: None,
         article_type: None,
         unit: None,
         pack_size: None,

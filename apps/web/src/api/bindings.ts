@@ -708,6 +708,14 @@ export type ArticleOfAnInvoiceLine = {
 	packSize: TypedQuantity,
 	packName?: string,
 	note?: string,
+	/**
+	 *  The variant of its offer, its brand, its range and its label, each as typed, empty or left
+	 *  out for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant?: string,
+	brand?: string,
+	range?: string,
+	label?: string,
 };
 
 /**
@@ -1951,7 +1959,7 @@ export type InvoiceLineCorrectionGiven = {
  *  station, with the size of the pack of the offer it gains when it has none of that supplier and
  *  the line says no size (`null` otherwise).
  */
-export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null };
+export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null; variant?: VariantOfALinkGiven | null };
 
 /**
  *  The picture of a page of the file of an invoice: a PNG for a PDF, the photo as it was made
@@ -2650,6 +2658,10 @@ export type ProposalInterpreted = {
 	packSize: boolean,
 	packName: boolean,
 	note: boolean,
+	variant: boolean,
+	brand: boolean,
+	range: boolean,
+	label: boolean,
 };
 
 /**
@@ -2664,6 +2676,35 @@ export type ProposedArticle = {
 	icon: string,
 	packSize: TypedQuantity | null,
 	said: string,
+	/**
+	 *  Under its name (`Dans tes articles, 3 variantes`, `Dans tes articles, sans variante, 2
+	 *  offres`), CPT-20 of the acceptance of 0.3.0-rc.2.
+	 */
+	subtitle: string,
+	/**
+	 *  Whether the reading is sure it is the line's article; else it resembles it, and the person
+	 *  chooses between it and a new article.
+	 */
+	isSure: boolean,
+	/**  Its variants, in the order shown, for the menu of the variant. */
+	variants: VariantChoice[],
+	variant: ProposedVariantShown,
+	offer: ProposedOfferShown,
+	/**
+	 *  The details of the offer read from the line, each a tag (`Marque exemple`, `Note : blanche,
+	 *  réf. BX-2008`).
+	 */
+	details: string[],
+	/**
+	 *  Said in an option when the reading hesitates (`Dans tes articles, sans variante. Le même
+	 *  produit : une offre de plus, sac de 1 kg, 21,00 € / kg.`).
+	 */
+	optionSaid: string,
+	/**
+	 *  Said in the other option, a new article (`Cerneaux de pécan, prérempli ci-dessous depuis la
+	 *  ligne, gamme « extra » dans les détails.`).
+	 */
+	newSaid: string,
 };
 
 /**
@@ -2681,10 +2722,43 @@ export type ProposedCreation = {
 	packName: string | null,
 	note: string | null,
 	said: string,
+	/**
+	 *  The variant this line's offer goes into, the brand, the range and the label of that offer,
+	 *  each `null` for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant: string | null,
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	/**  Under its name (`Créé par la ligne 6, avec 18 x 8 cm`). */
+	subtitle: string,
+	offer: ProposedOfferShown,
+	details: string[],
 };
 
 /**  What a line is, as its reading proposes it: an article, a charge or a discount. */
 export type ProposedKind = "article" | "charge" | "discount";
+
+/**
+ *  The offer a line gives an article, as the card of the proposal shows it: its supplier, `null`
+ *  without one, its pack (`sac de 25 kg`) and the price the line gives it (`0,86 € / kg`), `null`
+ *  without one.
+ */
+export type ProposedOfferShown = {
+	supplier: string | null,
+	pack: string | null,
+	price: string | null,
+};
+
+/**
+ *  The variant the offer of a line goes into, as the proposal shows it (CPT-20 of the acceptance
+ *  of 0.3.0-rc.2): none; one the article has; a new one, `null` while it is to name; or the first
+ *  variants of an article without variants, the line's and the one its offers go into, with what
+ *  is said of them (`La ligne dit 70 %, qui change l'usage.`, `Cette offre va dans 70 %. Tes 2
+ *  offres vont dans :`, `Lu dans leurs détails : Dessert 64 %. Les recettes gardent leur prix.`,
+ *  and of keeping the article without variants, `Une offre de plus ; 70 % va dans sa gamme.`).
+ */
+export type ProposedVariantShown = { kind: "none" } | { kind: "existing"; variantId: string; name: string } | { kind: "new"; name: string | null } | { kind: "first_variants"; ofTheLine: string; ofItsOffers: string; lineSaid: string; offersSaid: string; readSaid: string; keptSaid: string };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
 export type PurchasePrice = {
@@ -3879,6 +3953,13 @@ export type ShownInvoiceLine = {
 	icon: string | null,
 	title: string,
 	subtitle: string,
+	/**
+	 *  Whether its subtitle is a warning: a line the reading hesitates on (CPT-20 of the
+	 *  acceptance of 0.3.0-rc.2).
+	 */
+	subtitleWarns: boolean,
+	/**  Whether the reading proposes what the line is, which its badge marks with the sparkles. */
+	proposed: boolean,
 	flagged: boolean,
 	quantityShown: string,
 	price: ShownInvoiceLinePrice,
@@ -3942,6 +4023,26 @@ export type ShownInvoiceLineProposal = {
 	packSize: TypedQuantity | null,
 	packName: string | null,
 	note: string | null,
+	/**
+	 *  The variant, the brand, the range and the label of the article and its first offer, each
+	 *  `null` when none is proposed (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant: string | null,
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	/**
+	 *  What "Détails de l'offre" says closed, of what the reading read (`Gamme : kraft ; note : 12
+	 *  x 25 cm, réf. SC-1225`), `null` for nothing.
+	 */
+	detailsShown: string | null,
+	/**
+	 *  What is said under the variant of the form of the other lines that give the article a
+	 *  variant (`Les lignes 7 à 10 ajoutent les autres variantes.`), `null` for none.
+	 */
+	variantSaid: string | null,
+	/**  The supplier of the first offer, as "Première offre, chez Grossiste exemple" names it. */
+	supplier: string | null,
 	interpreted: ProposalInterpreted,
 	existingArticle: ProposedArticle | null,
 	createdByLine: ProposedCreation | null,
@@ -5283,6 +5384,19 @@ export type VariantChange = {
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
 };
+
+/**  A variant of an article as the menu of the proposal offers it: its identifier and its name. */
+export type VariantChoice = {
+	variantId: string,
+	name: string,
+};
+
+/**
+ *  The variant of an article a line is linked to (CPT-20 of the acceptance of 0.3.0-rc.2): one it
+ *  has, a new one by its name as typed, or the first variants of an article without variants, the
+ *  one its offers go into and the line's, as typed.
+ */
+export type VariantOfALinkGiven = { kind: "existing"; variantId: string } | { kind: "new"; name: string } | { kind: "first_variants"; ofItsOffers: string; ofTheLine: string };
 
 /**
  *  What creates the first variants of an article that has none: the name of the variant every

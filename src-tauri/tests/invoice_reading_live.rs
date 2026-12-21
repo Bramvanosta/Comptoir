@@ -30,6 +30,7 @@ async fn ac5_the_pdf_of_ex_2041_is_read_with_its_supplier_number_date_totals_and
     let names = InvoiceNamesKnown {
         suppliers: set.suppliers.iter().map(|s| s.name.to_string()).collect(),
         articles: set.articles.iter().map(|a| a.name.to_string()).collect(),
+        ..InvoiceNamesKnown::default()
     };
     let ledger = Arc::new(InMemoryReadingLedger::default());
     let reading = ClaudeInvoiceReading::on(

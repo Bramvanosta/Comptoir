@@ -21,7 +21,7 @@ use comptoir_purchasing::{
     InvoiceFileKind, InvoiceId, InvoiceLineDescription, InvoiceLineLink, InvoiceLineMatching,
     InvoiceLineProposal, InvoiceListing, InvoiceReadingFailure, InvoiceRepository, InvoiceState,
     LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy, ListedInvoice, Pack,
-    PackDescription, ProposedKind, ReadingByAi, Supplier, SupplierId,
+    PackDescription, ProposedKind, ReadingByAi, Supplier, SupplierId, VariantOfALine,
 };
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
@@ -70,7 +70,11 @@ macro_rules! invoices_where {
                 "l.link_note, l.proposed_kind, l.proposed_name, l.proposed_type, ",
                 "l.proposed_unit, l.proposed_pack_size_numerator, ",
                 "l.proposed_pack_size_denominator, l.proposed_pack_size_unit, ",
-                "l.proposed_pack_name, l.proposed_reference ",
+                "l.proposed_pack_name, l.proposed_reference, l.link_variant_id, ",
+                "l.link_variant_name, l.link_variant_of_its_offers, l.link_brand, ",
+                "l.link_range, l.link_label, l.proposed_variant, l.proposed_brand, ",
+                "l.proposed_range, l.proposed_label, l.proposed_details, ",
+                "l.proposed_variant_of_its_offers, l.proposed_resembles ",
                 "FROM invoice_line AS l JOIN invoice AS i ON i.id = l.invoice_id WHERE ",
                 $condition,
                 " ORDER BY l.invoice_id, l.position"
@@ -316,6 +320,7 @@ fn link_of(columns: &Columns<'_>) -> Result<InvoiceLineLink, sqlx::Error> {
         "article" => Ok(InvoiceLineLink::Article {
             article_id: columns.uuid("article_id")?.ok_or_else(missing)?.into(),
             pack: link_pack_of(columns)?,
+            variant: link_variant_of(columns)?,
         }),
         "to_create" => {
             let name = Name::parse(&columns.required("article_name")?, "the name of an article")
@@ -334,7 +339,11 @@ fn link_of(columns: &Columns<'_>) -> Result<InvoiceLineLink, sqlx::Error> {
                 name,
                 article_type,
                 unit,
+                variant: variant_name_of(columns, "link_variant_name")?,
                 pack: link_pack_of(columns)?,
+                brand: columns.text("link_brand")?,
+                range: columns.text("link_range")?,
+                label: columns.text("link_label")?,
                 note: columns.text("link_note")?,
             }))
         }
@@ -349,6 +358,35 @@ fn link_of(columns: &Columns<'_>) -> Result<InvoiceLineLink, sqlx::Error> {
         }
         _ => Err(columns.said("what it is linked to is none of the product")),
     }
+}
+
+/// The name of a variant a column holds, none when it is empty.
+fn variant_name_of(columns: &Columns<'_>, column: &str) -> Result<Option<Name>, sqlx::Error> {
+    columns
+        .text(column)?
+        .map(|name| Name::parse(&name, "the name of a variant"))
+        .transpose()
+        .map_err(|refusal| columns.said(&refusal.message))
+}
+
+/// The variant of an article a line is linked to, from its columns (CPT-20 of the acceptance of
+/// 0.3.0-rc.2): one the article has, a new one, or its first variants; none for a row kept before.
+fn link_variant_of(columns: &Columns<'_>) -> Result<Option<VariantOfALine>, sqlx::Error> {
+    if let Some(id) = columns.uuid("link_variant_id")? {
+        return Ok(Some(VariantOfALine::Existing(id.into())));
+    }
+    let Some(of_the_line) = variant_name_of(columns, "link_variant_name")? else {
+        return Ok(None);
+    };
+    Ok(Some(
+        match variant_name_of(columns, "link_variant_of_its_offers")? {
+            Some(of_its_offers) => VariantOfALine::FirstVariants {
+                of_its_offers,
+                of_the_line,
+            },
+            None => VariantOfALine::New(of_the_line),
+        },
+    ))
 }
 
 /// What the reading proposed of a line, from its columns: none when it has no kind.
@@ -389,6 +427,17 @@ fn proposal_of(columns: &Columns<'_>) -> Result<Option<InvoiceLineProposal>, sql
         pack_size: size_of(columns, "proposed_pack_size")?,
         pack_name: columns.text("proposed_pack_name")?,
         reference: columns.text("proposed_reference")?,
+        variant: variant_name_of(columns, "proposed_variant")?,
+        brand: columns.text("proposed_brand")?,
+        range: columns.text("proposed_range")?,
+        label: columns.text("proposed_label")?,
+        details: columns.text("proposed_details")?,
+        variant_of_its_offers: variant_name_of(columns, "proposed_variant_of_its_offers")?,
+        resembles: columns
+            .text("proposed_resembles")?
+            .map(|name| Name::parse(&name, "the name of an article"))
+            .transpose()
+            .map_err(|refusal| columns.said(&refusal.message))?,
     }))
 }
 
@@ -657,7 +706,9 @@ fn link_values(link: &InvoiceLineLink) -> [Option<String>; 13] {
             values[1] = Some(by.word().to_string());
             values[3] = Some(offer_id.to_string());
         }
-        InvoiceLineLink::Article { article_id, pack } => {
+        InvoiceLineLink::Article {
+            article_id, pack, ..
+        } => {
             values[4] = Some(article_id.to_string());
             pack_values(&mut values, pack);
         }
@@ -683,9 +734,69 @@ const INSERT_LINE: &str = "INSERT INTO invoice_line (id, invoice_id, position, l
      link_pack_size_denominator, link_pack_size_unit, link_pack_name, link_note, proposed_kind, \
      proposed_name, proposed_type, proposed_unit, proposed_pack_size_numerator, \
      proposed_pack_size_denominator, proposed_pack_size_unit, proposed_pack_name, \
-     proposed_reference) \
+     proposed_reference, link_variant_id, link_variant_name, link_variant_of_its_offers, \
+     link_brand, link_range, link_label, proposed_variant, proposed_brand, proposed_range, \
+     proposed_label, proposed_details, proposed_variant_of_its_offers, proposed_resembles) \
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \
-     ?, ?, ?, ?, ?, ?, ?)";
+     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+/// The values of the columns of the variant and the details of what a line is linked to, in the
+/// order of `INSERT_LINE` (CPT-20 of the acceptance of 0.3.0-rc.2).
+fn link_variant_values(link: &InvoiceLineLink) -> [Option<String>; 6] {
+    let name = |name: &Name| Some(name.value().to_string());
+    match link {
+        InvoiceLineLink::Article {
+            variant: Some(VariantOfALine::Existing(id)),
+            ..
+        } => [Some(id.to_string()), None, None, None, None, None],
+        InvoiceLineLink::Article {
+            variant: Some(VariantOfALine::New(of_the_line)),
+            ..
+        } => [None, name(of_the_line), None, None, None, None],
+        InvoiceLineLink::Article {
+            variant:
+                Some(VariantOfALine::FirstVariants {
+                    of_its_offers,
+                    of_the_line,
+                }),
+            ..
+        } => [
+            None,
+            name(of_the_line),
+            name(of_its_offers),
+            None,
+            None,
+            None,
+        ],
+        InvoiceLineLink::ToCreate(to_create) => [
+            None,
+            to_create.variant.as_ref().and_then(name),
+            None,
+            to_create.brand.clone(),
+            to_create.range.clone(),
+            to_create.label.clone(),
+        ],
+        _ => Default::default(),
+    }
+}
+
+/// The values of the columns of the variant and the details the reading proposed of a line, in
+/// the order of `INSERT_LINE`, all none when it proposed nothing.
+fn proposal_variant_values(proposal: Option<&InvoiceLineProposal>) -> [Option<String>; 7] {
+    let Some(proposal) = proposal else {
+        return Default::default();
+    };
+    let name = |name: &Option<Name>| name.as_ref().map(|name| name.value().to_string());
+    [
+        name(&proposal.variant),
+        proposal.brand.clone(),
+        proposal.range.clone(),
+        proposal.label.clone(),
+        proposal.details.clone(),
+        name(&proposal.variant_of_its_offers),
+        name(&proposal.resembles),
+    ]
+}
 
 /// The values of the columns of what the reading proposed of a line, in the order of
 /// `INSERT_LINE`, all none when it proposed nothing.
@@ -751,6 +862,8 @@ impl SqliteStores {
             let query = link_values(line.link())
                 .into_iter()
                 .chain(proposal_values(line.proposal()))
+                .chain(link_variant_values(line.link()))
+                .chain(proposal_variant_values(line.proposal()))
                 .fold(query, |query, value| query.bind(value));
             self.invoice_written(query).await?;
         }
