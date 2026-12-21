@@ -501,7 +501,7 @@ async fn cpt_29_14_ac1_ex_2041_read_is_said_with_its_lines_its_total_its_button_
         mascarpone.title,
         "\u{AB}\u{202F}MASCARPONE 500G\u{202F}\u{BB}"
     );
-    assert_eq!(mascarpone.subtitle, "Aucun article reconnu");
+    assert_eq!(mascarpone.subtitle, "Nouvel article\u{202F}: Mascarpone");
     assert_eq!(mascarpone.quantity_shown, "4 \u{D7} 3,40\u{A0}\u{20AC}");
     assert_eq!(mascarpone.price, ShownInvoiceLinePrice::ToLink);
     assert!(mascarpone.flagged);
