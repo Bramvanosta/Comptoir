@@ -874,6 +874,9 @@ pub fn detail_shown(
     })
 }
 
+/// The label of the quantity of a component, as the inspector of a write shows it.
+pub const QUANTITY_LABEL: &str = "Quantit\u{E9}";
+
 /// The label of a field the detail says by its value alone, as the inspector of a write shows it
 /// beside its values (CPT-16.9).
 fn label_in_the_inspector(said: JournalSaid, field: &str) -> &'static str {
@@ -886,7 +889,7 @@ fn label_in_the_inspector(said: JournalSaid, field: &str) -> &'static str {
         (_, PERIOD) => "P\u{E9}riode",
         (_, "type") => "Type",
         (_, "unit") => "Dosage",
-        (_, "quantity") => "Quantit\u{E9}",
+        (_, "quantity") => QUANTITY_LABEL,
         (_, "text") => "Texte",
         (_, "hoursPerWeek") => "Heures par semaine",
         (_, "weeksPerYear") => "Semaines par an",

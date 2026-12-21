@@ -18,9 +18,12 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-/** The columns of the frame that scroll on their own, the window never scrolling under them. */
+/**
+ * The columns of the frame that scroll on their own, the window never scrolling under them: the
+ * main column, and beside an inspector the content, which scrolls in its place.
+ */
 function scrollingColumnsOf(document: Document): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>(".ui-main"));
+  return Array.from(document.querySelectorAll<HTMLElement>(".ui-main, .ui-split > .ui-content"));
 }
 
 /**

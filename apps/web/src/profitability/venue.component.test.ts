@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { ShownHours, ShownVenue, ShownWorkSettings } from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import { scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
   answerTheVenueScreen,
@@ -230,4 +231,14 @@ test("CPT-12.4 AC4: production hours of 32 hours a week and 46 weeks saved from 
     "30 h par semaine, 46 semaines par andu 1er sept. au 30 nov.",
   ]);
   await keepScreen(page);
+});
+
+test("CPT-32: the content and the inspector each scroll on their own under the toolbar, and neither the window nor the column that holds both scrolls", async ({
+  page,
+}) => {
+  answerTheVenueScreen(page);
+  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "columns" });
+  await expect(nameField(page)).toHaveValue(VENUE_NAME);
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
 });

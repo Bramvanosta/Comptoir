@@ -78,7 +78,7 @@ import {
   THE_FULL_TART,
   THE_TART_PRICED,
 } from "../testing/tart-of-the-mockup.ts";
-import { boxOf, roomAcross } from "../testing/geometry.ts";
+import { boxOf, roomAcross, scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import {
   CUP_COUNTED,
   CUP_ID,
@@ -2290,12 +2290,13 @@ test("Recette rc.6: a long recipe, scrolled to its end, never stretches the docu
     ...THE_FULL_TART,
     recipe: { ...FULL_TART, components, componentsShown: "25" },
   });
-  const main = page.locator(".ui-main");
+  // The content scrolls on its own beside the inspector (CPT-32).
+  const content = page.locator(".ui-content");
   await expect(lines(page)).toHaveCount(25);
-  await main.evaluate((column) => {
+  await content.evaluate((column) => {
     column.scrollTop = column.scrollHeight;
   });
-  await main.hover();
+  await content.hover();
   await page.mouse.wheel(0, 3000);
 
   const document_ = await page.evaluate(() => {
@@ -2303,6 +2304,8 @@ test("Recette rc.6: a long recipe, scrolled to its end, never stretches the docu
     return { height: root.scrollHeight, scrolled: root.scrollTop };
   });
   expect(document_).toEqual({ height: page.viewportSize()?.height, scrolled: 0 });
+  expect(await content.evaluate((column) => column.scrollTop)).toBeGreaterThan(0);
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
 });
 
 test("CPT-14.3, G-rc5-8: a variant asked on the recipe without an offer is said in the panel, the line of its component saying manque", async ({

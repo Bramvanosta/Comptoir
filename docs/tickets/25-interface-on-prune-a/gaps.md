@@ -1377,3 +1377,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The window of an update as an alert"). The stage keeps the window at the size of `tauri.conf.json`: its screenshot shows the page above the size it asks, which the test reads.
 - Mockup: assets/25.29/mockup-update-offer-light-1280.png
 - Built: the CI artifact `component-screenshots`, update-notes-up-to-date-alert-light-540.png
+
+### G-rc3-34
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-34, "Le changement" in the inspector of Activité
+- Gap: A component added to a recipe or removed from it is one row of "Le changement", what it is with its quantity ("bicarbonate alimentaire, 4 g", example), struck through and muted when removed, "Ajouté" or "Retiré" under it, with no value at its end; any other row keeps its title whole, its change beside it while both hold on one line, else under it at the end of the row. `Activite-annuler` draws a row per value, its change beside its title on the same line.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The change of a component, in one row"): the change took the room of the title, cut after a few letters, and a component removed was said twice, by its article and by its quantity.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undo-ask-light-1280.png
+- Built: the CI artifact `component-screenshots`, activity-undo-component-removed-light-1280.png, activity-undo-component-changed-light-1280.png

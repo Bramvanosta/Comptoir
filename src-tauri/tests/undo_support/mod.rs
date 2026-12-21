@@ -14,7 +14,7 @@ use comptoir_lib::commands::{
     UndoReadPorts, add_purchase_price_inner, change_component_inner, change_invoice_inner,
     correct_purchase_price_inner, create_article_for_invoice_line_inner, list_shown_changes_inner,
     read_full_cost_inner, read_invoice_inner, read_write_to_undo_inner, record_invoice_inner,
-    remove_purchase_price_inner, undo_write_inner,
+    remove_component_inner, remove_purchase_price_inner, undo_write_inner,
 };
 use comptoir_lib::contract::{
     ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, InvoiceChangeGiven,
@@ -214,6 +214,18 @@ impl UndoOnSqlite {
         )
         .await
         .expect("the component changed");
+        self.latest_write().await
+    }
+
+    /// The person at the station removes Crème citron from the tart: the write.
+    pub async fn creme_citron_removed_from_the_tart(&self) -> Uuid {
+        remove_component_inner(
+            &self.recipes.ports(),
+            recipe_id::TARTELETTE,
+            component_id(5, 1),
+        )
+        .await
+        .expect("the component removed");
         self.latest_write().await
     }
 

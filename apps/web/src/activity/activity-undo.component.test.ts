@@ -13,6 +13,7 @@ import {
   answerCommandOnceReleased,
   failCommand,
 } from "../testing/command-answers.ts";
+import { boxOf, scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import {
   anAssistantActor,
   aPersonActor,
@@ -120,6 +121,7 @@ const priceObject = (before: string, after: string): ShownWriteToUndo["objects"]
       detail: "Laiterie exemple",
       before: euros(before),
       after: euros(after),
+      whole: null,
     },
   ],
 });
@@ -167,6 +169,7 @@ const TART_READ: ShownWriteToUndo = {
           detail: "quantité",
           before: "550 g",
           after: "600 g",
+          whole: null,
         },
       ],
     },
@@ -310,6 +313,30 @@ async function undoTheButter(page: Page, state: string): Promise<readonly unknow
   await expect(dayLines(page).first()).toContainText("Ce poste a annulé un changement de");
   return undone;
 }
+
+test("CPT-32: a change selected, the journal and the inspector each scroll on their own under the toolbar, and neither the window nor the column that holds both scrolls", async ({
+  page,
+}) => {
+  const financiers = Array.from({ length: 12 }, (_, at) =>
+    change(10 + at)
+      .by(ASSISTANT)
+      .at("14:10")
+      .saying("recipe", "created", { name: "Financier noisette" })
+      .withDetail(`Rendement${NARROW}: 24 financiers.`)
+      .build(),
+  );
+  await openWith(page, "columns", [BUTTER, ...financiers]);
+  answerTheWrite(page, BUTTER_READ);
+  await select(page, "Beurre doux 82 %");
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Beurre doux 82 %");
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
+  const content = page.locator(".ui-content");
+  await content.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => content.evaluate((column) => column.scrollTop)).toBeGreaterThan(0);
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toBeInViewport();
+});
 
 test("CPT-16.13 AC1: the assistant's price of the butter selected, the inspector shows Prix, Laiterie exemple, 9,40 € before and 9,70 € after, Ce que ça change with 6 recipes, and Annuler ce changement", async ({
   page,
@@ -694,4 +721,96 @@ test("CPT-16.13: a change and a request are never both selected: the request ope
   await expect(page.getByRole("region", { name: "Inspecteur de la demande" })).toHaveCount(0);
   await expect(inspector(page)).toHaveCount(1);
   await expect(request).not.toHaveAttribute("aria-current", "true");
+});
+
+// A component removed from a recipe, and one whose quantity changed, its name longer than the
+// room beside its change in the inspector (acceptance of 0.3.0-rc.2, CPT-34).
+const COOKIE_NAMES = { recipe: "Cookie chocolat noisette", component: "bicarbonate alimentaire" };
+const REMOVAL = change(30)
+  .by(THIS_PERSON)
+  .at("11:02")
+  .saying("component", "deleted", COOKIE_NAMES)
+  .withDetail("4 g.")
+  .build();
+const DOSE = change(31)
+  .by(THIS_PERSON)
+  .at("11:04")
+  .saying("component", "changed", COOKIE_NAMES)
+  .withDetail(`bicarbonate alimentaire${NARROW}: 4 g devient 5 g.`)
+  .build();
+type ValueOfAWrite = ShownWriteToUndo["objects"][number]["values"][number];
+const cookieRead = (
+  write: ShownJournalChange,
+  action: "deleted" | "changed",
+  value: ValueOfAWrite,
+): ShownWriteToUndo => ({
+  ...TART_READ,
+  write: write.write,
+  icon: null,
+  title: "Cookie chocolat noisette",
+  subtitle: `${action === "deleted" ? "Retirée" : "Modifiée"} par ce poste aujourd'hui à ${write.time}`,
+  objects: [
+    { icon: null, said: "component", action, namesShown: { ...write.namesShown }, values: [value] },
+  ],
+  notUndone: null,
+  said: "bicarbonate alimentaire revient dans Cookie chocolat noisette.",
+  recipes: TART_READ.recipes.map((recipe) => ({ ...recipe, name: "Cookie chocolat noisette" })),
+});
+const REMOVAL_READ = cookieRead(REMOVAL, "deleted", {
+  label: "Composant",
+  title: "bicarbonate alimentaire, 4 g",
+  detail: "Retiré",
+  before: null,
+  after: null,
+  whole: "removed",
+});
+const DOSE_READ = cookieRead(DOSE, "changed", {
+  label: "Quantité",
+  title: "bicarbonate alimentaire",
+  detail: "quantité",
+  before: "4 g",
+  after: "5 g",
+  whole: null,
+});
+
+test("CPT-34: a component removed is one row, what it is with its quantity struck through, Retiré under it", async ({
+  page,
+}) => {
+  await openWith(page, "undo-component-removed", [REMOVAL]);
+  answerTheWrite(page, REMOVAL_READ);
+
+  await select(page, "Cookie chocolat noisette");
+
+  expect(await rowsOfTheChange(page)).toEqual([
+    ["bicarbonate alimentaire, 4 g", "Retiré", null, null],
+  ]);
+  await expect(inspector(page).locator(".ui-row-text > b > s")).toHaveText(
+    "bicarbonate alimentaire, 4 g",
+  );
+  await keepScreen(page);
+});
+
+test("CPT-34: a name longer than the room beside its change is shown whole, its change under it at the end of the row", async ({
+  page,
+}) => {
+  await openWith(page, "undo-component-changed", [DOSE]);
+  answerTheWrite(page, DOSE_READ);
+
+  await select(page, "Cookie chocolat noisette");
+
+  expect(await rowsOfTheChange(page)).toEqual([
+    ["bicarbonate alimentaire", "quantité", "4 g", "5 g"],
+  ]);
+  const row = inspector(page).getByRole("list", { name: "Le changement" }).getByRole("listitem");
+  const name = row.locator(".ui-row-text > b");
+  expect(await name.evaluate((shown) => shown.scrollWidth <= shown.clientWidth)).toBe(true);
+  const [text, value, whole] = await Promise.all([
+    boxOf(row.locator(".ui-row-text")),
+    boxOf(row.locator(".ui-change")),
+    boxOf(row),
+  ]);
+  expect(value.y).toBeGreaterThanOrEqual(text.y + text.height);
+  // At the end of the row, inside its padding of 16.
+  expect(Math.round(whole.x + whole.width - (value.x + value.width))).toBe(16);
+  await keepScreen(page);
 });

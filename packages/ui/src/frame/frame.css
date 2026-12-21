@@ -1,7 +1,9 @@
 /* Prune A's frame: the window, its sidebar, its main column with the toolbar on top, the content
    and the inspector. The main column scrolls on its own under its toolbar, which stays at its
    top; the window never scrolls, so the sidebar never moves with the page (decided by Bram,
-   2026-12-05). Neither the sidebar, nor the main column, nor the inspector bounces at its ends,
+   2026-12-05). Beside an inspector, the content and the inspector each scroll on their own under
+   the toolbar, each with its bar, and the main column that holds both does not: its bar along the
+   edge of the window beside the inspector's was a second bar (acceptance of 0.3.0-rc.2, CPT-32). Neither the sidebar, nor the main column, nor the inspector bounces at its ends,
    which would show the page beside the purple of the sidebar (`overscroll-behavior`, decided by
    Bram on 2026-12-21; the WebKit of High Sierra, which lacks it, keeps the bounce). The height of
    the window is `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes. */
@@ -375,20 +377,19 @@
 
 .ui-split {
   display: flex;
-  align-items: flex-start;
+  height: calc(100vh - var(--size-toolbar));
 }
 
 .ui-split > .ui-content {
   flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior: none;
 }
 
 .ui-inspector {
-  position: sticky;
-  top: var(--size-toolbar);
   box-sizing: border-box;
   flex: none;
   width: var(--size-inspector);
-  height: calc(100vh - var(--size-toolbar));
   overflow: hidden auto;
   overscroll-behavior: none;
   padding: var(--space-24);
@@ -416,7 +417,9 @@
     display: none;
   }
 
-  .ui-main {
+  .ui-main,
+  .ui-split,
+  .ui-split > .ui-content {
     height: auto;
     overflow: visible;
   }
