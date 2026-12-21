@@ -310,6 +310,8 @@ export const BUTTER_CHANGE: ShownInvoiceLineChange = {
 export const PREVIEW_OF_EX_2041: InvoicePreview = {
   mediaType: "image/png",
   base64: readFileSync(new URL("./photos/facture-exemple.png", import.meta.url)).toString("base64"),
+  page: 1,
+  pages: 1,
   pagesShown: "1 page",
 };
 
@@ -337,7 +339,7 @@ export function answerTheInvoiceScreen(page: Page, invoice: ShownInvoiceRead = E
   answerTheInvoice(page, invoice);
   answerCommand(page, {
     command: "readInvoicePreview",
-    arguments: [invoice.id],
+    arguments: [invoice.id, 1],
     answer: PREVIEW_OF_EX_2041,
   });
   answerCommand(page, {

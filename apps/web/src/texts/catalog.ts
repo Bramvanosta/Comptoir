@@ -986,7 +986,12 @@ export const catalog = {
       toLink: "Relier",
       inspector: "Inspecteur de la facture",
       file: "Le fichier",
-      pictureOf: "Première page de {{name}}",
+      pictureOf: "Page {{page}} de {{name}}",
+      previousPage: "Page précédente",
+      nextPage: "Page suivante",
+      // The page shown of the file's pages, under its picture: "1/3".
+      pageAt: "{{page}}/{{pages}}",
+      pageAtSaid: "Page {{page}} sur {{pages}}",
       pictureFailed: "L'aperçu du fichier n'a pas pu être fait.",
       // When the AI last read the file, then its pages: "Analysée par l'IA aujourd'hui à 11:02, 2 pages".
       readAndPages: "{{read}}, {{pages}}",

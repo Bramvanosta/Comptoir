@@ -23,14 +23,14 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{StationTime, TimeZone};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    FirstPage, InvoiceFileOpening, InvoiceFirstPage, add_purchase_price_inner,
-    change_invoice_inner, correct_invoice_line_inner, create_article_for_invoice_line_inner,
-    create_supplier_inner, discard_invoice_inner, leave_invoice_line_inner,
-    link_invoice_line_inner, list_changes_inner, list_invoices_inner, list_shown_articles_inner,
-    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
-    open_invoice_file_inner, read_invoice_inner, read_invoice_line_change_inner,
-    read_invoice_line_first_offer_inner, read_invoice_preview_inner,
-    read_last_price_change_of_article_inner, record_invoice_inner, undo_write_inner,
+    DrawnPage, InvoiceFileOpening, InvoicePages, add_purchase_price_inner, change_invoice_inner,
+    correct_invoice_line_inner, create_article_for_invoice_line_inner, create_supplier_inner,
+    discard_invoice_inner, leave_invoice_line_inner, link_invoice_line_inner, list_changes_inner,
+    list_invoices_inner, list_shown_articles_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, open_invoice_file_inner, read_invoice_inner,
+    read_invoice_line_change_inner, read_invoice_line_first_offer_inner,
+    read_invoice_preview_inner, read_last_price_change_of_article_inner, record_invoice_inner,
+    undo_write_inner,
 };
 use comptoir_lib::contract::{
     ArticleFilter, ArticleOfAnInvoiceLine, ArticleType, CountedParts, ErrorDto, FirstOfferGiven,
@@ -77,17 +77,18 @@ impl VenueVat for NotSubjectToVat {
     }
 }
 
-/// A fictional picture the double draws every first page as.
+/// A fictional picture the double draws every page as.
 const DRAWN: &[u8] = b"\x89PNG\r\n\x1a\npage-exemple";
 
-/// The first page drawn by the test, the same picture for every PDF, of two pages as the double
-/// counts them.
+/// The page drawn by the test, the same picture for every PDF, of two pages as the double counts
+/// them: the page asked, the second for any after it.
 struct TestDrawing;
 
-impl InvoiceFirstPage for TestDrawing {
-    async fn first_page_of(&self, _pdf: &[u8]) -> Option<FirstPage> {
-        Some(FirstPage {
+impl InvoicePages for TestDrawing {
+    async fn page_of(&self, _pdf: &[u8], page: usize) -> Option<DrawnPage> {
+        Some(DrawnPage {
             png: DRAWN.to_vec(),
+            page: page.min(2),
             pages: Some(2),
         })
     }
@@ -535,20 +536,26 @@ async fn cpt_29_14_ac1_the_preview_of_ex_2041_is_a_png_of_its_first_page_with_it
     let id = loaded.ex_2041().await;
     let ports = loaded.purchasing.ports().await;
 
-    let preview = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id)
+    let preview = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id, 1)
         .await
         .expect("the preview");
+    let second = read_invoice_preview_inner(ports.unit, &TestDrawing, &NoPhotoPreparation, id, 2)
+        .await
+        .expect("the second page");
 
     assert_eq!(preview.media_type, "image/png");
     assert_eq!(BASE64.decode(&preview.base64).expect("base 64"), DRAWN);
-    // The pages the drawing counted.
+    // The page drawn and the pages the drawing counted.
+    assert_eq!((preview.page, preview.pages), (1, 2));
     assert_eq!(preview.pages_shown, "2 pages");
+    assert_eq!((second.page, second.pages), (2, 2));
 
     let unknown = read_invoice_preview_inner(
         ports.unit,
         &TestDrawing,
         &NoPhotoPreparation,
         Uuid::now_v7(),
+        1,
     )
     .await;
     assert!(matches!(unknown, Err(ErrorDto::UnknownInvoice { .. })));

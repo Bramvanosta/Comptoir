@@ -804,10 +804,10 @@ routes! { shell;
         answer(read_invoice_inner(ports.unit, &venue, ledger, ports.station_time, invoice_id).await)
     };
     // No `sips` and no Aperçu in the journeys: a white page, and a file as if opened.
-    "read_invoice_preview" (invoice_id) => {
+    "read_invoice_preview" (invoice_id, page) => {
         let ports = shell.purchasing.ports().await;
-        let (page, photos) = (&super::JourneysFirstPage, &super::JourneysPreparation);
-        answer(read_invoice_preview_inner(ports.unit, page, photos, invoice_id).await)
+        let (pages, photos) = (&super::JourneysPages, &super::JourneysPreparation);
+        answer(read_invoice_preview_inner(ports.unit, pages, photos, invoice_id, page).await)
     };
     "open_invoice_file" (invoice_id) => {
         let ports = shell.purchasing.ports().await;

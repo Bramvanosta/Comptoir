@@ -70,3 +70,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "The note of the file of an invoice"): the cost stays in Réglages, Assistant, "Ce mois-ci".
 - Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-read-light-1280.png
+
+### G-rc3-pages
+- Ticket: Recette 0.3.0-rc.2, the pages of the preview of an invoice (asked by Bram beside CPT-23 and CPT-24)
+- Gap: Under the picture of a file of several pages, "Page précédente", "1/3" (example) and "Page suivante", which no mockup draws; `M5-lecture` draws the invoice as a card of its text, of one page.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "The pages of the preview of an invoice"): the preview showed the first page alone.
+- Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-three-pages-light-1280.png

@@ -918,19 +918,21 @@ where
 
 // The file of an invoice.
 
-/// The first page of a PDF drawn as a PNG, and the pages of the PDF, none when they cannot be
-/// counted.
+/// A page of a PDF drawn as a PNG, the page it is, counted from 1, and the pages of the PDF, none
+/// when they cannot be counted.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FirstPage {
+pub struct DrawnPage {
     pub png: Vec<u8>,
+    pub page: usize,
     pub pages: Option<usize>,
 }
 
-/// The first page of a PDF drawn as a picture, with its pages counted: by `sips` on macOS, WebKit
-/// on High Sierra showing no PDF in a page.
-pub trait InvoiceFirstPage {
-    /// The first page of the PDF and its pages, none when it cannot be drawn.
-    fn first_page_of(&self, pdf: &[u8]) -> impl Future<Output = Option<FirstPage>> + Send;
+/// A page of a PDF drawn as a picture, with its pages counted: by `sips` on macOS, WebKit on High
+/// Sierra showing no PDF in a page.
+pub trait InvoicePages {
+    /// The page asked of the PDF, counted from 1, the last when it has fewer, the first when they
+    /// cannot be counted, and its pages; none when it cannot be drawn.
+    fn page_of(&self, pdf: &[u8], page: usize) -> impl Future<Output = Option<DrawnPage>> + Send;
 }
 
 /// Opens the file of an invoice in Aperçu, from a copy of its own.
@@ -962,51 +964,63 @@ where
         })
 }
 
-/// The refusal of a file whose first page is not drawn.
+/// The refusal of a file whose page is not drawn.
 fn not_drawn(name: &str) -> ErrorDto {
     ErrorDto::FileUnreadable {
-        message: sentence_of("the first page of the file cannot be drawn"),
+        message: sentence_of("the page of the file cannot be drawn"),
         data: RefusedFile {
             name: name.to_string(),
         },
     }
 }
 
-/// The picture of the first page of the file of an invoice: for a PDF, a PNG its first page is
-/// drawn as, with its pages; for a photo, the photo as it was made ready to be read, a JPEG, one
-/// page. Refused `unknown_invoice`, and `file_unreadable` when no picture is made of it.
+/// The picture of a page of the file of an invoice, counted from 1 (the preview's pages, an
+/// addition of the acceptance of 0.3.0-rc.2): for a PDF, a PNG that page is drawn as, the last
+/// when it has fewer, with its pages; for a photo, the photo as it was made ready to be read, a
+/// JPEG, its one page whatever the page asked. Refused `unknown_invoice`, and `file_unreadable`
+/// when no picture is made of it.
 pub async fn read_invoice_preview_inner<U, D, P, E>(
     invoices: &U,
     drawing: &D,
     photos: &P,
     invoice_id: Uuid,
+    page: u32,
 ) -> Result<InvoicePreview, ErrorDto>
 where
     U: InvoiceListing<Error = E>,
-    D: InvoiceFirstPage,
+    D: InvoicePages,
     P: PhotoPreparation,
     E: Display,
 {
     let file = file_of(invoices, invoice_id).await?;
-    let (media_type, bytes, pages) = match file.kind() {
+    let (media_type, drawn) = match file.kind() {
         InvoiceFileKind::Pdf => {
-            let page = drawing
-                .first_page_of(file.bytes())
+            let asked = usize::try_from(page.max(1)).unwrap_or(usize::MAX);
+            let drawn = drawing
+                .page_of(file.bytes(), asked)
                 .await
                 .ok_or_else(|| not_drawn(file.name()))?;
-            ("image/png", page.png, page.pages)
+            ("image/png", drawn)
         }
         _ => {
             let prepared = prepare_photo(photos, file.bytes())
                 .await
                 .map_err(|_| not_drawn(file.name()))?;
-            ("image/jpeg", prepared.jpeg().to_vec(), Some(1))
+            let drawn = DrawnPage {
+                png: prepared.jpeg().to_vec(),
+                page: 1,
+                pages: Some(1),
+            };
+            ("image/jpeg", drawn)
         }
     };
+    let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
     Ok(InvoicePreview {
         media_type: media_type.to_string(),
-        base64: BASE64.encode(bytes),
-        pages_shown: pages.map_or_else(String::new, |pages| {
+        base64: BASE64.encode(drawn.png),
+        page: counted(drawn.page),
+        pages: counted(drawn.pages.unwrap_or(1)),
+        pages_shown: drawn.pages.map_or_else(String::new, |pages| {
             shown_count(pages as u64, "page", "pages")
         }),
     })
@@ -1452,7 +1466,7 @@ pub mod tauri_commands {
     use tauri::State;
     use uuid::Uuid;
 
-    use crate::assistant::{PreviewOpening, SipsFirstPage, SipsPreparation};
+    use crate::assistant::{PreviewOpening, SipsPages, SipsPreparation};
     use crate::commands::ReadingsOfTheStation;
     use crate::contract::{
         ArticleOfAnInvoiceLine, ErrorDto, FirstOfferGiven, FirstOfferPriced, InvoiceChangeGiven,
@@ -1481,17 +1495,18 @@ pub mod tauri_commands {
         .await
     }
 
-    /// The picture of the first page of the file of an invoice, by `sips`:
-    /// `read_invoice_preview_inner`.
+    /// The picture of a page of the file of an invoice, by `sips`: `read_invoice_preview_inner`.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_invoice_preview(
         purchasing: State<'_, Purchasing>,
         invoice_id: Uuid,
+        page: u32,
     ) -> Result<InvoicePreview, ErrorDto> {
         let ports = purchasing.ports().await;
-        let drawing = SipsFirstPage::default();
-        super::read_invoice_preview_inner(ports.unit, &drawing, &SipsPreparation, invoice_id).await
+        let drawing = SipsPages::default();
+        super::read_invoice_preview_inner(ports.unit, &drawing, &SipsPreparation, invoice_id, page)
+            .await
     }
 
     /// The file of an invoice opened in Aperçu: `open_invoice_file_inner`.

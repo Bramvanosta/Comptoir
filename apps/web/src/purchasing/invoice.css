@@ -71,6 +71,27 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 
+/* The pages of a file of several, under its picture, centred: the previous page, the page shown
+   of its pages, the next page. */
+.invoice-pages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--space-8);
+}
+
+.invoice-pages > * + * {
+  margin-left: var(--space-8);
+}
+
+.invoice-pages-at {
+  min-width: 3em;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 /* The note of the last reading and of the pages, under the picture, discreet. */
 .invoice-file-note {
   margin: 0 0 var(--space-12);

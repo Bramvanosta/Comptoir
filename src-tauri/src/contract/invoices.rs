@@ -314,13 +314,17 @@ pub struct ShownInvoiceFile {
     pub read_shown: Option<String>,
 }
 
-/// The picture of the first page of the file of an invoice: a PNG for a PDF, the photo as it was
-/// made ready, a JPEG, for an image; its type, its bytes in base 64, and its pages (`2 pages`).
+/// The picture of a page of the file of an invoice: a PNG for a PDF, the photo as it was made
+/// ready, a JPEG, for an image; its type, its bytes in base 64, the page drawn, counted from 1, its
+/// pages (`1` when they cannot be counted), and its pages as said (`2 pages`, empty when they
+/// cannot be counted).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InvoicePreview {
     pub media_type: String,
     pub base64: String,
+    pub page: u32,
+    pub pages: u32,
     pub pages_shown: String,
 }
 

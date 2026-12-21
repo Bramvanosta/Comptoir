@@ -452,11 +452,8 @@ export const commands = {
 	 *  database.
 	 */
 	readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE("read_invoice", { invoiceId }, options)),
-	/**
-	 *  The picture of the first page of the file of an invoice, by `sips`:
-	 *  `read_invoice_preview_inner`.
-	 */
-	readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId }, options)),
+	/**  The picture of a page of the file of an invoice, by `sips`: `read_invoice_preview_inner`. */
+	readInvoicePreview: (invoiceId: string, page: number, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId, page }, options)),
 	/**  The file of an invoice opened in Aperçu: `open_invoice_file_inner`. */
 	openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_invoice_file", { invoiceId }, options)),
 	/**  The supplier, number, date and amount of an invoice changed: `change_invoice_inner`. */
@@ -1950,12 +1947,16 @@ export type InvoiceLineCorrectionGiven = {
 export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null };
 
 /**
- *  The picture of the first page of the file of an invoice: a PNG for a PDF, the photo as it was
- *  made ready, a JPEG, for an image; its type, its bytes in base 64, and its pages (`2 pages`).
+ *  The picture of a page of the file of an invoice: a PNG for a PDF, the photo as it was made
+ *  ready, a JPEG, for an image; its type, its bytes in base 64, the page drawn, counted from 1, its
+ *  pages (`1` when they cannot be counted), and its pages as said (`2 pages`, empty when they
+ *  cannot be counted).
  */
 export type InvoicePreview = {
 	mediaType: string,
 	base64: string,
+	page: number,
+	pages: number,
 	pagesShown: string,
 };
 

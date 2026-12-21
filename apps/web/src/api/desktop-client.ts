@@ -504,9 +504,9 @@ export const desktopApi = {
   /** An invoice as its screen shows it, every word written by the core (CPT-29.14). */
   readInvoice: (invoiceId: string): Promise<ShownInvoiceRead> =>
     answered(() => commands.readInvoice(invoiceId)),
-  /** The picture of the first page of the file of an invoice, with its pages counted. */
-  readInvoicePreview: (invoiceId: string): Promise<InvoicePreview> =>
-    answered(() => commands.readInvoicePreview(invoiceId)),
+  /** The picture of a page of the file of an invoice, counted from 1, with its pages counted. */
+  readInvoicePreview: (invoiceId: string, page: number): Promise<InvoicePreview> =>
+    answered(() => commands.readInvoicePreview(invoiceId, page)),
   /** The file of an invoice opened in Aperçu. */
   openInvoiceFile: (invoiceId: string): Promise<null> =>
     answered(() => commands.openInvoiceFile(invoiceId)),
