@@ -12,6 +12,8 @@
 //!   and a test crate reach one through ports alone; no context lists another. The app crate
 //!   composes them. Every member is a context but those named in `NOT_CONTEXTS`, so a context
 //!   added later is held to the rule;
+//! - a package that serves any project (`PACKAGES`: the client of Claude's API, the PDF engine)
+//!   lists no crate of the workspace, so no context and no store: another project takes it as it is;
 //! - a test crate (`TEST_CRATES`, the example data) is listed only among dev-dependencies, or by
 //!   the app crate as an optional dependency that no feature of the release turns on, so that no
 //!   production build holds it; it lists no store and no context itself.
@@ -32,6 +34,9 @@
 //!   every binary the release builds and every file of `src/bin/`: a binary under `src/bin/` is one
 //!   the release builds and ships (the MCP server), declared with its path, and requires no
 //!   feature the release leaves off.
+//!
+//! - every font of the repository sits beside its licence (`OFL.txt` or a `LICENSE` file in its
+//!   folder).
 //!
 //! A test fails here naming each manifest and each entry that breaks the rule.
 
@@ -70,8 +75,13 @@ const NOT_CONTEXTS: &[&str] = &[
     "icons",
     "sqlite",
     "claude-api",
+    "typeset",
     "example-data",
 ];
+
+/// The members that are packages serving any project: they name nothing of Comptoir, so they list
+/// no crate of the workspace, no context and no store.
+const PACKAGES: &[&str] = &["claude-api", "typeset"];
 
 /// The members that are test and development code: the example data. No production build holds
 /// one, and one lists no store and no context, as a context does not.
@@ -505,6 +515,13 @@ fn is_a_store(krate: &str) -> bool {
     member_of(krate).is_some_and(|member| IO_ADAPTERS.contains(&member))
 }
 
+/// Whether a crate is one of the workspace other than `member` itself: `comptoir-<member>`, or a
+/// package named by its folder (`claude-api`).
+fn is_another_crate_of_the_workspace(krate: &str, member: &str) -> bool {
+    let named = member_of(krate).or(PACKAGES.contains(&krate).then_some(krate));
+    named.is_some_and(|other| other != member)
+}
+
 /// Whether a crate is a context of the workspace other than `member`.
 fn is_another_context(krate: &str, member: &str) -> bool {
     member_of(krate).is_some_and(|other| other != member && !NOT_CONTEXTS.contains(&other))
@@ -516,6 +533,7 @@ fn is_another_context(krate: &str, member: &str) -> bool {
 fn breaches(member: &str, shown: &str, manifest: &str, root: &str) -> Vec<String> {
     let pure = !IO_ADAPTERS.contains(&member);
     let context = !NOT_CONTEXTS.contains(&member) || TEST_CRATES.contains(&member);
+    let package = PACKAGES.contains(&member);
     let mut found: Vec<String> = resolved(manifest, root)
         .into_iter()
         .filter_map(|dependency| {
@@ -527,6 +545,8 @@ fn breaches(member: &str, shown: &str, manifest: &str, root: &str) -> Vec<String
                 "a store, which only the app crate composes"
             } else if context && is_another_context(&dependency.krate, member) {
                 "another context, which only the app crate composes"
+            } else if package && is_another_crate_of_the_workspace(&dependency.krate, member) {
+                "a crate of the workspace, which a package serving any project does not list"
             } else {
                 return None;
             };
@@ -1264,6 +1284,126 @@ fn a_context_added_later_is_held_to_the_rule_of_the_contexts() {
         [
             "crates/forecast/Cargo.toml: `[dependencies] comptoir-recipes = { workspace = true }` lists `comptoir-recipes`, another context, which only the app crate composes"
         ]
+    );
+}
+
+/// CPT-27.26: the PDF engine is a package serving any project: its manifest lists no context, no
+/// store and no other crate of the workspace, nor a crate of I/O.
+#[test]
+fn the_pdf_engine_is_a_package_that_lists_no_context_and_no_store() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/typeset/Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
+    let root = "[workspace.dependencies]\nstore = { path = \"crates/sqlite\", package = \"comptoir-sqlite\" }\n";
+    // The real manifest, then the same listing a context, a store, the kernel, another package
+    // and a crate of I/O, written for the test.
+    let listing = format!(
+        "{manifest}\n[target.'cfg(unix)'.dependencies]\ncomptoir-recipes = {{ workspace = true }}\nstore.workspace = true\ncomptoir-kernel = {{ workspace = true }}\nclaude-api = {{ workspace = true }}\ntokio = {{ workspace = true }}\n"
+    );
+
+    assert!(PACKAGES.contains(&"typeset"));
+    assert_eq!(
+        breaches("typeset", "crates/typeset/Cargo.toml", &manifest, ""),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches("typeset", "crates/typeset/Cargo.toml", &listing, root),
+        [
+            "crates/typeset/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-recipes = { workspace = true }` lists `comptoir-recipes`, a crate of the workspace, which a package serving any project does not list",
+            "crates/typeset/Cargo.toml: `[target.'cfg(unix)'.dependencies] store.workspace = true` lists `comptoir-sqlite`, a store, which only the app crate composes",
+            "crates/typeset/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-kernel = { workspace = true }` lists `comptoir-kernel`, a crate of the workspace, which a package serving any project does not list",
+            "crates/typeset/Cargo.toml: `[target.'cfg(unix)'.dependencies] claude-api = { workspace = true }` lists `claude-api`, a crate of the workspace, which a package serving any project does not list",
+            "crates/typeset/Cargo.toml: `[target.'cfg(unix)'.dependencies] tokio = { workspace = true }` lists `tokio`, a crate of I/O, which only an adapter lists",
+        ]
+    );
+    // A package may list itself, for its tests.
+    let itself = "[package]\nname = \"comptoir-typeset\"\n\n[dev-dependencies]\ncomptoir-typeset = { path = \".\" }\n";
+    assert!(breaches("typeset", "crates/typeset/Cargo.toml", itself, "").is_empty());
+}
+
+/// The extensions of a font file.
+const FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2"];
+
+/// The folders the scan of the fonts does not enter: what is built, installed or kept by git.
+const FOLDERS_NOT_SCANNED: &[&str] = &["node_modules", "target", ".git", "dist", ".claude"];
+
+/// Whether a folder holds the licence of its fonts: `OFL.txt`, or a file whose name starts with
+/// `LICENSE`.
+fn holds_a_licence(folder: &Path) -> bool {
+    std::fs::read_dir(folder)
+        .unwrap_or_else(|e| panic!("{}: {e}", folder.display()))
+        .map(|entry| entry.expect("an entry of a folder").file_name())
+        .any(|name| {
+            let name = name.to_string_lossy();
+            name == "OFL.txt" || name.starts_with("LICENSE")
+        })
+}
+
+/// The fonts under `folder` and how many there are, those without a licence beside them named
+/// from `folder`.
+fn fonts_without_licence(folder: &Path, shown: &str) -> (usize, Vec<String>) {
+    let mut entries: Vec<_> = std::fs::read_dir(folder)
+        .unwrap_or_else(|e| panic!("{}: {e}", folder.display()))
+        .map(|entry| entry.expect("an entry of a folder").path())
+        .collect();
+    entries.sort();
+    let (mut fonts, mut found) = (0, Vec::new());
+    for path in entries {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        if path.is_dir() {
+            if !FOLDERS_NOT_SCANNED.contains(&name.as_str()) {
+                let (more, without) = fonts_without_licence(&path, &format!("{shown}{name}/"));
+                fonts += more;
+                found.extend(without);
+            }
+        } else if path.extension().is_some_and(|extension| {
+            FONT_EXTENSIONS.contains(&&*extension.to_string_lossy().to_lowercase())
+        }) {
+            fonts += 1;
+            if !holds_a_licence(folder) {
+                found.push(format!(
+                    "{shown}{name}: no licence beside it (OFL.txt or LICENSE)"
+                ));
+            }
+        }
+    }
+    (fonts, found)
+}
+
+/// CPT-27.26: every font of the repository sits beside its licence.
+#[test]
+fn every_font_of_the_repository_sits_beside_its_licence() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let (fonts, found) = fonts_without_licence(&repository, "");
+    assert!(
+        fonts >= 5,
+        "the scan finds {fonts} fonts, fewer than the PDF engine embeds"
+    );
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn a_font_without_its_licence_fails_naming_it() {
+    // Example folders, written for the test: a face beside its licence, one alone.
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let with = folder.path().join("with");
+    let alone = folder.path().join("alone");
+    std::fs::create_dir_all(&with).expect("a folder");
+    std::fs::create_dir_all(&alone).expect("a folder");
+    std::fs::write(with.join("Example-Regular.ttf"), b"").expect("a file");
+    std::fs::write(with.join("OFL.txt"), b"").expect("a file");
+    std::fs::write(alone.join("Example-Bold.OTF"), b"").expect("a file");
+
+    assert_eq!(
+        fonts_without_licence(folder.path(), ""),
+        (
+            2,
+            vec!["alone/Example-Bold.OTF: no licence beside it (OFL.txt or LICENSE)".to_string()]
+        )
     );
 }
 
