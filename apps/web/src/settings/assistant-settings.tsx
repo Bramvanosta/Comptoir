@@ -196,7 +196,10 @@ function AssistantNames({
   );
 }
 
-/** The entry to paste into an assistant, and the button that puts it on the pasteboard. */
+/**
+ * The entry to paste into another assistant's configuration, and the button that puts it on the
+ * pasteboard.
+ */
 function AssistantEntry({ entry }: { readonly entry: string }): ReactElement {
   const { t } = useTranslation();
   const asked = useAsked();
@@ -210,23 +213,73 @@ function AssistantEntry({ entry }: { readonly entry: string }): ReactElement {
   }
 
   return (
-    <SettingsSection
-      label={t("settings.assistant.connect")}
-      end={
+    <div className="settings-other-entry">
+      <div className="settings-section-head">
+        <p role="status" className="settings-hint">
+          {copied ? t("settings.assistant.copied") : t("settings.assistant.entryWhere")}
+        </p>
         <Button size={ButtonSize.Small} onClick={() => void copy()}>
           {t("settings.assistant.copy")}
         </Button>
-      }
-    >
+      </div>
       <pre className="settings-entry">{entry}</pre>
-      <p role="status" className="settings-hint">
-        {copied ? t("settings.assistant.copied") : t("settings.assistant.entryWhere")}
-      </p>
       {failure === undefined ? null : (
         <p role="alert" className="settings-failure">
           {failure}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Brancher un assistant: "Installer dans Claude", which hands the Desktop Extension of the local
+ * MCP server to Claude, whose own screen then installs it; under "Autre assistant", closed until
+ * asked, the entry another assistant is given.
+ */
+function ConnectAssistant({ entry }: { readonly entry: string }): ReactElement {
+  const { t } = useTranslation();
+  const asked = useAsked();
+  const [isOpened, setIsOpened] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [isOtherShown, setIsOtherShown] = useState(false);
+  const otherId = useId();
+
+  async function install(): Promise<void> {
+    const failed = await asked(desktopApi.installInClaude);
+    setIsOpened(failed === undefined);
+    setHasFailed(failed !== undefined);
+  }
+
+  return (
+    <SettingsSection
+      label={t("settings.assistant.connect")}
+      end={
+        <Button size={ButtonSize.Small} onClick={() => void install()}>
+          {t("settings.assistant.install")}
+        </Button>
+      }
+    >
+      <p role="status" className="settings-hint">
+        {isOpened ? t("settings.assistant.installOpened") : t("settings.assistant.installSaid")}
+      </p>
+      {hasFailed ? (
+        <p role="alert" className="settings-failure">
+          {t("settings.assistant.installFailed")}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        className="settings-other"
+        aria-expanded={isOtherShown}
+        aria-controls={otherId}
+        onClick={() => setIsOtherShown(!isOtherShown)}
+      >
+        {t("settings.assistant.other")}
+      </button>
+      <div id={otherId} hidden={!isOtherShown}>
+        <AssistantEntry entry={entry} />
+      </div>
     </SettingsSection>
   );
 }
@@ -432,9 +485,9 @@ function ReadingByAi({ read }: { readonly read: ReadingRead }): ReactElement {
 
 /**
  * The pane Assistant: the last change an assistant made, read from the journal, and the name of
- * each assistant there, which the person may change; the entry to
- * paste into an assistant, with Copier; then the reading by AI of IA1, moved here from the page
- * Réglages of the main window.
+ * each assistant there, which the person may change; "Installer dans Claude", with the entry to
+ * paste into another assistant under "Autre assistant"; then the reading by AI of IA1, moved here
+ * from the page Réglages of the main window.
  */
 export function AssistantPane(): ReactElement {
   const { t } = useTranslation();
@@ -448,7 +501,7 @@ export function AssistantPane(): ReactElement {
         {(assistants) => <AssistantNames assistants={assistants} />}
       </Reading>
       <Reading ask={askForEntry} failure={failure}>
-        {(entry) => <AssistantEntry entry={entry} />}
+        {(entry) => <ConnectAssistant entry={entry} />}
       </Reading>
       <Reading ask={askForSettings} failure={failure}>
         {(read) => <ReadingByAi read={read} />}

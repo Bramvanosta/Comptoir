@@ -54,6 +54,7 @@ const COMMANDS: &[&str] = &[
     "show_data_folder",
     "read_assistant_entry",
     "copy_assistant_entry",
+    "install_in_claude",
     "open_settings",
     "read_updates",
     "read_update_ready",

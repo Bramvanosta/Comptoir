@@ -858,6 +858,8 @@ export const desktopApi = {
   readAssistantEntry: (): Promise<string> => answered(() => commands.readAssistantEntry()),
   /** Puts that entry on the pasteboard of the Mac. */
   copyAssistantEntry: (): Promise<null> => answered(() => commands.copyAssistantEntry()),
+  /** Opens the Desktop Extension of the local MCP server in Claude, which shows its install. */
+  installInClaude: (): Promise<null> => answered(() => commands.installInClaude()),
   /** Opens the window Réglages, or brings it to the front. */
   openSettings: (): Promise<null> => answered(() => commands.openSettings()),
   /** Where the updates of the application stand: the version, the last check, its outcome. */

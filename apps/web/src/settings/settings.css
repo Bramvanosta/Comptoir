@@ -113,7 +113,30 @@
   line-height: 16px;
 }
 
-/* The entry to paste into an assistant, in the font of code. */
+/* "Autre assistant": discreet, in the size of a hint, it shows or hides the entry under it. */
+.settings-other {
+  display: block;
+  margin: 0;
+  padding: var(--space-4) 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--caption-size);
+  font-weight: 500;
+  line-height: var(--caption-leading);
+}
+
+.ui-keys-focus .settings-other:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+.settings-other-entry > * + * {
+  margin-top: var(--space-8);
+}
+
+/* The entry to paste into another assistant, in the font of code. */
 .settings-entry {
   margin-bottom: 0;
   padding: var(--space-12) 14px;

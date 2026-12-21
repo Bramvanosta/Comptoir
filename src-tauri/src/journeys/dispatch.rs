@@ -303,6 +303,7 @@ routes! { shell;
         Err(error) => Err(error),
     });
     "copy_assistant_entry" () => answer(Ok::<(), ErrorDto>(()));
+    "install_in_claude" () => answer(Ok::<(), ErrorDto>(()));
     "open_settings" () => answer(Ok::<(), ErrorDto>(()));
     // The page of the journeys reads no feed and installs nothing: the updates stand as before any
     // check, "Rechercher automatiquement" kept in the folder of the journey's data.
