@@ -626,6 +626,11 @@ export const catalog = {
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
       channel: "Canal",
       newChannel: "Nouveau canal",
+      // A station without a channel (acceptance of 0.3.0-rc.2, CPT-14).
+      empty: {
+        title: "Pas encore de canal de vente",
+        text: "Un canal est un endroit où tu vends, comme le salon de thé, la vente à emporter ou un marché\u202f: chaque recette y prend son prix et sa marge.",
+      },
       // The menu "…" of the channel shown (CPT-16.22), its deletion behind its banner, and the
       // sheet of a deletion the core refused, under its sentence.
       actions: "Autres actions, le canal {{name}}",

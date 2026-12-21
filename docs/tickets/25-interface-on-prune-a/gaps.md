@@ -1356,3 +1356,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2: in the inspector, beside the two costs, a name was cut to a word a line and ran over the cost before, as "Enregistré par" ran under who recorded the price.
 - Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
 - Built: the CI artifact `component-screenshots`, article-price-rise-names-on-their-line-light-1280.png
+
+### G-rc3-14
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-14, Canaux without a channel
+- Gap: Canaux without a channel shows, under its toolbar, three badges (a cup, a bag, a shop), "Pas encore de canal de vente", one sentence on what a channel is and "Nouveau canal", which opens the sheet of the toolbar; no mockup draws Canaux without a channel. `Rentabilite-canal-vide` draws a channel without a product.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"), built as the empty states of `Recettes-vide` and `Fournisseurs-vide`.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, profitability-channels-no-channel-light-1280.png

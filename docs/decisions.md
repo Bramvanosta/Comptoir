@@ -2444,3 +2444,11 @@ Decided by Bram on 2026-12-21 ("ok, je te fais confiance"), on the recommendatio
 24. The scenarios chosen in the export sheet are one choice for the workbook and the dossier (CPT-27.15, CPT-27.16).
 25. The assistant exports the forecast into Téléchargements and answers the path (CPT-27.34).
 26. The screens not drawn (the basket's sheet, the scenarios' sheets, the VAT fields, "Premier mois", the row "TVA reversée") are built as their neighbours and logged as gaps; the project's fields and the logo's row are drawn first.
+
+### A list that holds nothing says so
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-14 and CPT-29): Canaux without a channel showed an empty page, and Factures without an invoice in the month showed the head of its table alone.
+
+- **A screen that holds nothing** shows Prune A's `EmptyState`, as Recettes, Articles and Fournisseurs did: the badges of what it will hold, a title, one sentence on where to begin, and its main action centred under them (`EmptyList` of `apps/web/src/listing/`), the same action as the one of its toolbar. Canaux says "Pas encore de canal de vente", and its "Nouveau canal" opens the sheet of the toolbar.
+- **A section that holds nothing** says it in one muted sentence where its list would be, as "Aucune offre pour l'instant." does, its action kept where the list would put it.
+- **Every list is looked at.** The screens and the sections of the inspectors that have no such state gain one; the gaps from the mockups that do not draw them are in `tickets/25-interface-on-prune-a/gaps.md` (G-rc3-14).
