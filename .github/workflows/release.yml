@@ -192,7 +192,9 @@ jobs:
       # with lipo, then the bundle. Neither command reads the default features of the crate when
       # it picks the main binary: without `--features desktop`, which `comptoir` requires, the
       # build takes `comptoir-mcp` as the main binary, merges it and renames it `comptoir`. So
-      # both are given `desktop`. `-- --locked`: cargo builds exactly Cargo.lock, as CI did.
+      # both are given `desktop`. `-- --locked`: cargo builds exactly Cargo.lock, as CI did. The
+      # build's `beforeBuildCommand` packs comptoir.mcpb, which the bundle alone takes into the
+      # Resources (tauri.bundle.conf.json), so that no build of the crate needs it (CPT-31).
       - name: Build the application
         run: |
           set -eu
@@ -201,7 +203,18 @@ jobs:
           lipo -create -output "$T/universal-apple-darwin/release/comptoir-mcp" \
             "$T/aarch64-apple-darwin/release/comptoir-mcp" \
             "$T/x86_64-apple-darwin/release/comptoir-mcp"
-          pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app
+          pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app --config src-tauri/tauri.bundle.conf.json
+      # The Desktop Extension Réglages opens to install the assistant in Claude, with its manifest.
+      - name: Check that it carries comptoir.mcpb
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          MCPB="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app/Contents/Resources/comptoir.mcpb"
+          if ! unzip -l "$MCPB" manifest.json server/comptoir-mcp icon.png; then
+            echo "::error::the bundle holds no comptoir.mcpb with its manifest, its launcher and its icon"
+            exit 1
+          fi
       # Every binary the bundle holds, the main one and any other, for both architectures, in
       # whatever order lipo lists them.
       - name: Check that it is universal
