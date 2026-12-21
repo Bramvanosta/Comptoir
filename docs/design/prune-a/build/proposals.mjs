@@ -4,5 +4,6 @@
 import { RC5_PROPOSALS } from "./proposals-rc5.mjs";
 import { RC3_PROPOSALS } from "./proposals-rc3.mjs";
 import { CPT20_PROPOSALS } from "./proposals-cpt20.mjs";
+import { CPT36_PROPOSALS } from "./proposals-cpt36.mjs";
 
-export const PROPOSALS = [...CPT20_PROPOSALS, ...RC5_PROPOSALS, ...RC3_PROPOSALS];
+export const PROPOSALS = [...CPT36_PROPOSALS, ...CPT20_PROPOSALS, ...RC5_PROPOSALS, ...RC3_PROPOSALS];
