@@ -114,7 +114,7 @@ The words of the Mac application around the domain, from milestone UI (the redes
 
 | Code | Interface | Definition | Is not |
 |---|---|---|---|
-| Settings | Réglages | The window of the station's settings, apart from the main window, opened by "Réglages" (⌘,) or from "Aller à", one at most: its panes Général, Données, Assistant and Mises à jour | A page of the main window, as the Assistant settings of IA1 were |
+| Settings | Réglages | The window of the station's settings, apart from the main window, opened by "Réglages" (⌘,), from "Aller à" or by "Modifier dans les Réglages", one at most: its panes Général, Établissement (the name, the time zone, the VAT, the target hourly rate, the production hours and the price of the kWh), Données, Assistant and Mises à jour | A page of the main window, as the Assistant settings of IA1 were |
 | Appearance | apparence | Light or dark, chosen in Réglages as Automatique (following the system), Clair or Sombre; a preference of the station kept beside its data, never journaled nor exported. A Mac on High Sierra stays light, the setting not offered | A theme of the printed sheet, which stays light |
 | Data folder | dossier des données | The folder of the station that holds its database and its preferences (the appearance, the check of updates), shown in Réglages with "Afficher dans le Finder" | An export |
 | Go to | Aller à | The palette opened by ⌘K over the content: a search of the core over the recipes, the categories, the articles and the commands, which opens or runs the result chosen | Rechercher (⌘F), the search field of a list |

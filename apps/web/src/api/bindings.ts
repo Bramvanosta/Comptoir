@@ -121,8 +121,11 @@ export const commands = {
 	 *  to install the local MCP server.
 	 */
 	installInClaude: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("install_in_claude", undefined, options)),
-	/**  Opens the window Réglages, or brings it to the front when it is open. */
-	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
+	/**
+	 *  Opens the window Réglages, or brings it to the front when it is open; on `pane` when one is
+	 *  given, else on Général or the pane it shows.
+	 */
+	openSettings: (pane: SettingsPane | null, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", { pane }, options)),
 	/**  Where the updates stand, for the pane Mises à jour and the window of the notes. */
 	readUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("read_updates", undefined, options)),
 	/**  The update downloaded, for the card at the foot of the sidebar. */
@@ -3419,6 +3422,12 @@ export type SearchResults = {
 export type SellingPriceChange = {
 	price: string,
 };
+
+/**
+ *  A pane of the window Réglages, which the main window may open it on: Établissement from the
+ *  summary of the settings of the venue.
+ */
+export type SettingsPane = "general" | "venue" | "data" | "assistant" | "updates";
 
 /**
  *  What a line weighs in the cost of its recipe: its share in whole percent written (`67 %`), and

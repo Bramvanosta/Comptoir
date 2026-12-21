@@ -37,6 +37,7 @@ mod recipe_list;
 mod recipes;
 mod requests;
 mod search;
+mod settings_window;
 mod sheet;
 mod sidebar;
 mod spending;
@@ -183,6 +184,7 @@ pub use requests::{
     RequestWithItsDecision, ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
+pub use settings_window::SettingsPane;
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{
     ActivityInTheSidebar, ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar,

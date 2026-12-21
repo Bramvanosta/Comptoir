@@ -7,19 +7,10 @@ import {
   IconButton,
   Line,
   Lines,
-  ListFormRow,
   PencilIcon,
   Trash2Icon,
 } from "@comptoir/ui";
-import {
-  type ReactElement,
-  type RefObject,
-  type SubmitEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type ReactElement, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ChargePeriod,
@@ -31,17 +22,18 @@ import { desktopApi } from "../api/desktop-client.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { AmountAndPeriod, DateWithTheMonth } from "./charge-amount-fields.tsx";
 import { ChargeFormRefusal } from "./fixed-charge-creation.tsx";
+import { chargeHeld } from "./fixed-charge-shown.ts";
 import {
   type ChargeField,
   type ChargeRefusal,
   firstRefused,
   refusalOf,
-  showAndFocus,
   type TypedAmount,
   useChargeWrite,
 } from "./fixed-charge-writes.ts";
+import { ChargeHeader, InspectorSection } from "./venue-inspector-parts.tsx";
 
-/** What a part of an opened charge does with the charges the core answered a write with. */
+/** What a part of the charge selected does with the charges the core answered a write with. */
 type Answered = (charges: ShownFixedCharges) => void;
 
 /**
@@ -52,11 +44,9 @@ type Answered = (charges: ShownFixedCharges) => void;
 function ChargeName({
   charge,
   onAnswered,
-  nameRef,
 }: {
   readonly charge: ShownFixedCharge;
   readonly onAnswered: Answered;
-  readonly nameRef: RefObject<HTMLElement | null>;
 }): ReactElement {
   const { t } = useTranslation();
   const [name, setName] = useState(charge.name);
@@ -95,7 +85,6 @@ function ChargeName({
         maxLength={LONGEST_NAME}
         onValueChange={setName}
         onBlur={() => void rename()}
-        ref={nameRef}
         {...(error === undefined ? {} : { error })}
       />
     </form>
@@ -184,10 +173,41 @@ function AmountCorrection({
   );
 }
 
+/** A line of the amounts, with its buttons: "Corriger" and "Retirer", named with the line. */
+function AmountLine({
+  amount,
+  onCorrect,
+  onRemove,
+}: {
+  readonly amount: ShownFixedChargeAmount;
+  readonly onCorrect: () => void;
+  readonly onRemove: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Line label={amount.label} detail={amount.held}>
+      <span className="charge-line-actions">
+        <IconButton
+          icon={PencilIcon}
+          label={t("profitability.venue.charges.correct", { line: amount.label })}
+          size={ButtonSize.Small}
+          onClick={onCorrect}
+        />
+        <IconButton
+          icon={Trash2Icon}
+          label={t("profitability.venue.charges.remove", { line: amount.label })}
+          size={ButtonSize.Small}
+          onClick={onRemove}
+        />
+      </span>
+    </Line>
+  );
+}
+
 /**
- * The amounts of the charge, from the latest, each with its period and the days it holds:
- * "Corriger" opens it in place, "Retirer" removes it at once, the charge following what the core
- * answers; the only amount of a charge is kept, the core saying why.
+ * "Montants": the amounts of the charge, from the latest, each with its period and the days it
+ * holds: "Corriger" opens it in place, "Retirer" removes it at once, the charge following what the
+ * core answers; the only amount of a charge is kept, the core saying why.
  */
 function ChargeAmounts({
   charge,
@@ -197,7 +217,6 @@ function ChargeAmounts({
   readonly onAnswered: Answered;
 }): ReactElement {
   const { t } = useTranslation();
-  const headingId = useId();
   const [correcting, setCorrecting] = useState<string | undefined>(undefined);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const { send } = useChargeWrite();
@@ -217,51 +236,40 @@ function ChargeAmounts({
   }
 
   return (
-    <fieldset className="charge-set" aria-labelledby={headingId}>
-      <div className="charge-part">
-        <p id={headingId} className="ui-label">
-          {t("profitability.venue.charges.amounts")}
-        </p>
-        <Lines>
-          {charge.amounts.map((amount) =>
-            amount.id === correcting ? (
-              <AmountCorrection
-                key={amount.id}
-                charge={charge}
-                amount={amount}
-                onAnswered={onAnswered}
-                onClosed={() => setCorrecting(undefined)}
-              />
-            ) : (
-              <Line key={amount.id} label={amount.label} detail={amount.held}>
-                <span className="charge-line-actions">
-                  <IconButton
-                    icon={PencilIcon}
-                    label={t("profitability.venue.charges.correct", { line: amount.label })}
-                    size={ButtonSize.Small}
-                    onClick={() => setCorrecting(amount.id)}
-                  />
-                  <IconButton
-                    icon={Trash2Icon}
-                    label={t("profitability.venue.charges.remove", { line: amount.label })}
-                    size={ButtonSize.Small}
-                    onClick={() => void remove(amount)}
-                  />
-                </span>
-              </Line>
-            ),
-          )}
-        </Lines>
-        <ChargeFormRefusal refusal={refusal} />
-      </div>
-    </fieldset>
+    <InspectorSection
+      title={t("profitability.venue.charges.amounts")}
+      meta={String(charge.amounts.length)}
+    >
+      <Lines>
+        {charge.amounts.map((amount) =>
+          amount.id === correcting ? (
+            <AmountCorrection
+              key={amount.id}
+              charge={charge}
+              amount={amount}
+              onAnswered={onAnswered}
+              onClosed={() => setCorrecting(undefined)}
+            />
+          ) : (
+            <AmountLine
+              key={amount.id}
+              amount={amount}
+              onCorrect={() => setCorrecting(amount.id)}
+              onRemove={() => void remove(amount)}
+            />
+          ),
+        )}
+      </Lines>
+      <ChargeFormRefusal refusal={refusal} />
+    </InspectorSection>
   );
 }
 
 /**
- * A new amount of the charge from a day: its amount, "par mois" or "par an", and the day, today at
- * the venue at first, with the amount per month the core writes as it is typed. Added, the fields
- * are emptied for the next; a value the core refuses is said on its field, which takes the focus.
+ * "Changer à partir d'une date": a new amount of the charge from a day, its amount, "par mois" or
+ * "par an", and the day, today at the venue at first, with what the days before keep said under
+ * it until the core writes the amount per month as it is typed. Added, the fields are emptied for
+ * the next; a value the core refuses is said on its field, which takes the focus.
  */
 function NewAmount({
   charge,
@@ -273,7 +281,6 @@ function NewAmount({
   readonly onAnswered: Answered;
 }): ReactElement {
   const { t } = useTranslation();
-  const headingId = useId();
   const empty: TypedAmount = { amount: "", period: "month", date: today };
   const [typed, setTyped] = useState<TypedAmount>(empty);
   const [refusal, setRefusal] = useState<ChargeRefusal>({});
@@ -307,90 +314,79 @@ function NewAmount({
   }
 
   return (
-    <form className="charge-part" noValidate onSubmit={add} aria-labelledby={headingId}>
-      <p id={headingId} className="ui-label">
-        {t("profitability.venue.charges.newAmount")}
-      </p>
-      <AmountAndPeriod
-        amount={typed.amount}
-        period={typed.period}
-        onAmount={(amount) => setTyped({ ...typed, amount })}
-        onPeriod={(period) => setTyped({ ...typed, period })}
-        refusal={refusal}
-        amountRef={amountField}
-      />
-      <DateWithTheMonth
-        date={typed.date}
-        onDate={(date) => setTyped({ ...typed, date })}
-        amount={typed.amount}
-        period={typed.period}
-        refusal={refusal}
-        dateRef={dateField}
-      />
-      <ChargeFormRefusal refusal={refusal.form} />
-      <div className="charge-actions">
-        <Button
-          type={ButtonType.Submit}
-          size={ButtonSize.Small}
-          busy={isSending ? t("profitability.venue.charges.addingAmount") : undefined}
-        >
-          {t("profitability.venue.charges.addAmount")}
-        </Button>
-      </div>
-    </form>
+    <InspectorSection title={t("profitability.venue.charges.newAmount")}>
+      <form
+        className="charge-part"
+        noValidate
+        onSubmit={add}
+        aria-label={t("profitability.venue.charges.newAmount")}
+      >
+        <AmountAndPeriod
+          amount={typed.amount}
+          period={typed.period}
+          onAmount={(amount) => setTyped({ ...typed, amount })}
+          onPeriod={(period) => setTyped({ ...typed, period })}
+          refusal={refusal}
+          amountRef={amountField}
+        />
+        <DateWithTheMonth
+          date={typed.date}
+          onDate={(date) => setTyped({ ...typed, date })}
+          amount={typed.amount}
+          period={typed.period}
+          refusal={refusal}
+          dateRef={dateField}
+          said={t("profitability.venue.charges.fromSaid")}
+        />
+        <ChargeFormRefusal refusal={refusal.form} />
+        <div className="charge-actions">
+          <Button
+            type={ButtonType.Submit}
+            size={ButtonSize.Small}
+            busy={isSending ? t("profitability.venue.charges.addingAmount") : undefined}
+          >
+            {t("profitability.venue.charges.addAmount")}
+          </Button>
+        </div>
+      </form>
+    </InspectorSection>
   );
 }
 
 /**
- * A charge opened in place of its row, in the same form row as a new one: its name, saved once
- * left; its amounts, each corrected or removed; a new amount from a day; "Supprimer la charge",
- * which hides it behind the banner, and "Fermer". Every figure and sentence is the core's.
+ * The charge selected in the inspector of Établissement (`Etablissement-charges`): its head, its
+ * name, saved once left; its amounts, each corrected or removed; an amount from a day; and
+ * "Supprimer la charge", which hides it behind the banner. Every figure and sentence is the core's.
  */
-export function FixedChargeOpened({
+export function FixedChargeInspector({
   charge,
   today,
   onAnswered,
   onDelete,
-  onClosed,
 }: {
   readonly charge: ShownFixedCharge;
   /** Today at the venue, as a field of a day holds it ("1er déc. 2026"). */
   readonly today: string;
   readonly onAnswered: Answered;
   readonly onDelete: () => void;
-  readonly onClosed: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const nameField = useRef<HTMLElement>(null);
-
-  const group = useRef<HTMLFieldSetElement>(null);
-
-  useEffect(() => {
-    showAndFocus(group.current, nameField.current);
-  }, []);
-
   return (
-    <ListFormRow>
-      <fieldset
-        ref={group}
-        className="charge-set"
-        aria-label={t("profitability.venue.charges.opened", { name: charge.name })}
-      >
-        <div className="charge-form">
-          <ChargeName charge={charge} onAnswered={onAnswered} nameRef={nameField} />
-          <ChargeAmounts charge={charge} onAnswered={onAnswered} />
-          <NewAmount charge={charge} today={today} onAnswered={onAnswered} />
-          <div className="charge-actions" data-apart="">
-            <Button size={ButtonSize.Small} onClick={onDelete}>
-              <Trash2Icon aria-hidden />
-              {t("profitability.venue.charges.delete")}
-            </Button>
-            <Button size={ButtonSize.Small} variant={ButtonVariant.Primary} onClick={onClosed}>
-              {t("profitability.venue.charges.close")}
-            </Button>
-          </div>
+    <div className="venue-inspector">
+      <ChargeHeader title={charge.name} subtitle={chargeHeld(t, charge)} />
+      <InspectorSection title={t("profitability.venue.charges.theCharge")}>
+        <ChargeName charge={charge} onAnswered={onAnswered} />
+      </InspectorSection>
+      <ChargeAmounts charge={charge} onAnswered={onAnswered} />
+      <NewAmount charge={charge} today={today} onAnswered={onAnswered} />
+      <div className="venue-inspector-section">
+        <div>
+          <Button size={ButtonSize.Small} onClick={onDelete}>
+            <Trash2Icon aria-hidden />
+            {t("profitability.venue.charges.delete")}
+          </Button>
         </div>
-      </fieldset>
-    </ListFormRow>
+      </div>
+    </div>
   );
 }

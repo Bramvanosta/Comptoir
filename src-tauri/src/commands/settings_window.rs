@@ -181,10 +181,14 @@ pub mod tauri_commands {
         super::install_in_claude_inner(&extension, super::open_in_claude)
     }
 
-    /// Opens the window Réglages, or brings it to the front when it is open.
+    /// Opens the window Réglages, or brings it to the front when it is open; on `pane` when one is
+    /// given, else on Général or the pane it shows.
     #[tauri::command]
     #[specta::specta]
-    pub async fn open_settings(app: AppHandle) -> Result<(), ErrorDto> {
-        crate::desktop::open_settings_window(&app).map_err(ErrorDto::system_refused)
+    pub async fn open_settings(
+        app: AppHandle,
+        pane: Option<crate::contract::SettingsPane>,
+    ) -> Result<(), ErrorDto> {
+        crate::desktop::open_settings_window(&app, pane).map_err(ErrorDto::system_refused)
     }
 }

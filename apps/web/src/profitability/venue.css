@@ -1,103 +1,97 @@
-/* Établissement on Prune A (CPT-12.4): the venue, the work and the production hours, and the sheet
-   of a setting changed from a date. */
+/* Établissement on Prune A (CPT-12.4, CPT-12.9, acceptance of 0.3.0-rc.2, CPT-35): the hourly cost
+   of the workshop with the settings summed up, the table of the fixed charges, and the charge
+   selected in the inspector. */
 
-/* The VAT under its label, the segmented control as wide as its two ways. */
-.venue-vat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.venue-vat > .ui-label {
-  margin-bottom: var(--space-6);
-}
-
-/* The head of a setting: its label and its figure, 6 points apart, and its badge at the end. */
-.venue-figure-head {
-  display: flex;
-  align-items: flex-start;
-}
-
-.venue-figure {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  margin-right: var(--space-16);
-}
-
-.venue-figure > .ui-label {
-  margin-bottom: var(--space-6);
-}
-
-.venue-history,
-.venue-explanation {
-  margin-top: var(--space-16);
-}
-
-.venue-said {
-  margin-top: var(--space-12);
-}
-
-/* A figure typed, at the end of its field, as Prune A aligns it. */
-.work-setting-figure .ui-input {
-  text-align: right;
-}
-
-/* The buttons of a line of the history, at its end, 4 points apart, on the line's baseline as
-   Prune A sets them. */
-.work-setting-line-actions {
-  display: flex;
-  flex: none;
-}
-
-.work-setting-line-actions > * + * {
-  margin-left: var(--space-4);
-}
-
-/* A line of the history corrected in place: its fields, then its buttons at the end. */
-.work-setting-correction {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-column-gap: var(--space-10);
-  align-items: start;
-  padding: var(--space-6) 0;
-}
-
-.work-setting-correction-fields {
+/* The head: the label of the cost and its day on one line, its figure, its sentence; then, under
+   a hairline, the settings in one line with what comes next under it, and the button at the end.
+   A column is a grid of one column, whose gap Safari 13.1 has. */
+.venue-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-column-gap: var(--space-10);
+  grid-row-gap: var(--space-6);
+  min-width: 0;
 }
 
-.work-setting-correction-fields[data-fields="2"] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.work-setting-correction-actions {
+.venue-cost-title {
   display: flex;
+  align-items: baseline;
 }
 
-.work-setting-correction-actions > * + * {
-  margin-left: var(--space-6);
+.venue-cost-title > .ui-label {
+  margin: 0;
 }
 
-.work-setting-correction > .work-setting-refusal {
-  grid-column: 1 / -1;
+.venue-cost-day {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-size: var(--caption-size);
 }
 
-/* What the core refused for the whole form, or did not answer. */
-.work-setting-refusal {
-  margin: var(--space-10) 0 0;
-  color: var(--bad);
+.venue-cost-said {
+  margin: 0;
+  font-size: var(--caption-size);
+  line-height: 18px;
+}
+
+.venue-cost-said[data-muted] {
+  color: var(--muted);
+}
+
+.venue-summary {
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-8);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--line);
+}
+
+.venue-summary-text {
+  flex: 1;
+  min-width: 0;
+  margin-right: var(--space-12);
+}
+
+.venue-summary-line {
+  margin: 0;
+  font-size: var(--caption-size);
+  font-weight: 600;
+  line-height: var(--caption-leading);
+}
+
+/* A setting left to give, in the warning colour. */
+.venue-summary-line[data-missing] {
+  color: var(--warn);
+}
+
+.venue-summary-coming {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
 }
 
-/* The inspector of Établissement (CPT-12.9): "Coût horaire de l'atelier", then "Charges fixes", as
-   Prune A's `InspectorSection`s, 24 points apart, a hairline between them. A column is a grid of
-   one column, whose gap Safari 13.1 has. */
+/* "Modifier dans les Réglages", and what is said under it when Réglages did not open. */
+.to-venue-settings {
+  flex: none;
+  text-align: right;
+}
+
+.to-venue-settings-failure {
+  max-width: 240px;
+  margin: var(--space-6) 0 0;
+  color: var(--warn);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* "Ajouter une charge" under the sentence of the empty state. */
+.venue-empty-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* The inspector: the head of the charge, then Prune A's `InspectorSection`s, 24 points apart, a
+   hairline above each. */
 .venue-inspector {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -105,24 +99,71 @@
   min-width: 0;
 }
 
-.venue-inspector-section {
+/* Prune A's `.pa-ihead`: the badge, then the name and what is said under it. */
+.venue-inspector-head {
+  display: flex;
+  align-items: center;
   min-width: 0;
 }
 
-.venue-inspector-section + .venue-inspector-section {
+.venue-inspector-head > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.venue-inspector-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.venue-inspector-title {
+  margin: 0;
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
+  word-break: break-word;
+}
+
+.venue-inspector-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+/* Prune A's `.pa-isec`: a hairline above it, 24 points over its content, which follows its title
+   12 points under it. */
+.venue-inspector-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  min-width: 0;
   padding-top: var(--space-24);
   border-top: 1px solid var(--line);
 }
 
-/* Prune A's `.pa-isec-text`. */
-.venue-inspector-text {
-  margin: var(--space-8) 0 0;
-  color: var(--muted);
-  font-size: var(--caption-size);
-  line-height: 19px;
+.venue-inspector-heading {
+  margin: 0;
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
 }
 
-/* A form of a charge in its row: one part under the other, 12 points apart. */
+.venue-inspector-heading small {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: var(--caption-size);
+  letter-spacing: 0;
+}
+
+/* A form of a charge in the inspector: one part under the other, 12 points apart. */
 .charge-form,
 .charge-part,
 .charge-correction {
@@ -133,18 +174,12 @@
   min-width: 0;
 }
 
-.charge-form > .ui-label,
-.charge-part > .ui-label {
-  margin: 0;
-}
-
 /* An amount typed at the end of its field, as Prune A aligns a figure. */
 .charge-amount .ui-input {
   text-align: right;
 }
 
-/* Prune A's `Actions`: the buttons at the end, 8 points apart; the deletion of a charge at the
-   start, its closing at the end. */
+/* Prune A's `Actions`: the buttons at the end, 8 points apart. */
 .charge-actions {
   display: flex;
   justify-content: flex-end;
@@ -153,10 +188,6 @@
 
 .charge-actions > :not(:first-child) {
   margin-left: var(--space-8);
-}
-
-.charge-actions[data-apart] {
-  justify-content: space-between;
 }
 
 .charge-correction > .charge-actions {
@@ -179,13 +210,4 @@
   color: var(--bad);
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
-}
-
-/* A group of a charge opened, drawn as what it holds. */
-.charge-set {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }

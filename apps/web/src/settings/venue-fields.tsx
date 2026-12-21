@@ -1,4 +1,11 @@
-import { Field, FieldGrid, GlobeIcon, Segmented, Select, type SelectOption } from "@comptoir/ui";
+import {
+  Field,
+  GlobeIcon,
+  Segmented,
+  SegmentedSize,
+  Select,
+  type SelectOption,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +14,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { type Listing, ListingStatus, useListing } from "../listing/listing.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import { SettingsGroup, SettingsRow } from "./settings-parts.tsx";
 
 type NotDone = Exclude<Sent<ShownVenue, ErrorDto>, { data: ShownVenue }>;
 
@@ -16,19 +24,17 @@ const Vat = { Subject: "subject", NotSubject: "not-subject" } as const;
 /** What is said beside a change of the venue the core refused, or did not answer. */
 function refusalOf(t: TFunction, failed: NotDone): string {
   if ("isUnreachable" in failed) {
-    return t("profitability.venue.unreachable");
+    return t("settings.venue.unreachable");
   }
   const { failure } = failed;
   if (failure.kind !== "invalid_input") {
-    return t("profitability.venue.changeFailed");
+    return t("settings.venue.changeFailed");
   }
   if (failure.data.field === "timeZone") {
-    return t("profitability.venue.timeZoneRefused");
+    return t("settings.venue.timeZoneRefused");
   }
   return t(
-    failure.data.reason === "empty"
-      ? "profitability.venue.nameMissing"
-      : "profitability.venue.nameRefused",
+    failure.data.reason === "empty" ? "settings.venue.nameMissing" : "settings.venue.nameRefused",
   );
 }
 
@@ -99,9 +105,10 @@ function VenueName({
       }}
     >
       <Field
-        label={t("profitability.venue.name")}
+        label={t("settings.venue.name")}
+        isLabelHidden
         value={typed.text}
-        placeholder={t("profitability.venue.namePlaceholder")}
+        placeholder={t("settings.venue.namePlaceholder")}
         maxLength={LONGEST_NAME}
         onValueChange={(text) => setTyped({ given: typed.given, text })}
         onBlur={() => void rename()}
@@ -112,9 +119,10 @@ function VenueName({
 }
 
 /**
- * The venue as Établissement shows it (`Etablissement`): its name in a text field, its time zone in
- * a pop-up button as wide as its value with what it changes said under it, and its VAT in a
- * segmented control, each sent when it changes, the venue the core answers shown from then on.
+ * The venue as the tab Établissement of Réglages shows it (`Reglages-etablissement`), a row each:
+ * its name in a text field, its time zone in a pop-up button as wide as its value, and its VAT in a
+ * segmented control, each with what it changes said under its name, each sent when it changes,
+ * the venue the core answers shown from then on.
  */
 export function VenueFields({
   venue,
@@ -138,30 +146,36 @@ export function VenueFields({
   }
 
   return (
-    <FieldGrid>
-      <VenueName venue={venue} onChanged={onChanged} />
-      <Select
-        label={t("profitability.venue.timeZone")}
-        options={zonesOf(zones, venue)}
-        value={venue.timeZone}
-        icon={GlobeIcon}
-        isFitted
-        hint={t("profitability.venue.timeZoneHint")}
-        onValueChange={(timeZone) => void change({ timeZone })}
-        {...(refusal === undefined ? {} : { error: refusal })}
-      />
-      <div className="venue-vat">
-        <p className="ui-label">{t("profitability.venue.vat")}</p>
+    <SettingsGroup>
+      <SettingsRow name={t("settings.venue.name")} said={t("settings.venue.nameSaid")}>
+        <div className="venue-name">
+          <VenueName venue={venue} onChanged={onChanged} />
+        </div>
+      </SettingsRow>
+      <SettingsRow name={t("settings.venue.timeZone")} said={t("settings.venue.timeZoneHint")}>
+        <Select
+          label={t("settings.venue.timeZone")}
+          isLabelHidden
+          options={zonesOf(zones, venue)}
+          value={venue.timeZone}
+          icon={GlobeIcon}
+          isFitted
+          onValueChange={(timeZone) => void change({ timeZone })}
+          {...(refusal === undefined ? {} : { error: refusal })}
+        />
+      </SettingsRow>
+      <SettingsRow name={t("settings.venue.vat")}>
         <Segmented
-          label={t("profitability.venue.vat")}
+          label={t("settings.venue.vat")}
+          size={SegmentedSize.Small}
           options={[
-            { value: Vat.Subject, label: t("profitability.venue.subjectToVat") },
-            { value: Vat.NotSubject, label: t("profitability.venue.notSubjectToVat") },
+            { value: Vat.Subject, label: t("settings.venue.subjectToVat") },
+            { value: Vat.NotSubject, label: t("settings.venue.notSubjectToVat") },
           ]}
           value={venue.subjectToVat ? Vat.Subject : Vat.NotSubject}
           onValueChange={(chosen) => void change({ subjectToVat: chosen === Vat.Subject })}
         />
-      </div>
-    </FieldGrid>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }

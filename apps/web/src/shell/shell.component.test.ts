@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { Sidebar } from "../api/bindings.ts";
 import { THE_APPLIANCES } from "../testing/appliances-of-the-example.ts";
+import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
-import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
@@ -362,7 +362,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
   await checkScreen(page);
 
   for (const [name, path, said] of [
-    ["Établissement", "etablissement", "L'établissement"],
+    ["Établissement", "etablissement", "Coût horaire de l'atelier"],
     ["Appareils", "appareils", "Nommés dans des étapes, sans appareil"],
   ] as const) {
     await entryOf(page, name).click();

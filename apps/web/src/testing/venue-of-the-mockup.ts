@@ -6,6 +6,7 @@ import type {
   ShownFixedChargeAmount,
   ShownFixedCharges,
   ShownHours,
+  ShownKwhPrice,
   ShownRate,
   ShownTimeZone,
   ShownVenue,
@@ -15,9 +16,10 @@ import type {
 } from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
 
-// Examples: the fictional venue of the mockups `Etablissement`, `Rentabilite-taux-date` and
-// `Rentabilite-charge-nouvelle`, its work, its hours and its fixed charges on 1 December 2026, as
-// the core writes them (CPT-12.8), and a few time zones.
+// Examples: the fictional venue of the mockups `Etablissement`, `Rentabilite-taux-date`,
+// `Rentabilite-charge-nouvelle` and `Reglages-etablissement`, its work, its hours, its price of the
+// kWh and its fixed charges on 1 December 2026, as the core writes them (CPT-12.8), and a few time
+// zones.
 
 export const VENUE_NAME = "Pâtisserie exemple";
 
@@ -99,6 +101,30 @@ export const THE_WORK: ShownWorkSettings = {
     explanation: "1\u202f035\u00a0€ de charges fixes par mois ÷ 115 h de production",
     missing: null,
   },
+};
+
+/** The price of the kWh of the mockup `Reglages-etablissement`: 0,25 € since 1 August 2026. */
+export const THE_KWH: ShownKwhPrice = {
+  day: "2026-12-01",
+  amount: "0,25\u00a0€",
+  values: [
+    {
+      id: "00000000-0000-4000-8000-000000011701",
+      date: "2026-08-01",
+      amount: "0,25\u00a0€",
+      value: "0,25",
+      held: "depuis le 1er août 2026",
+      standing: "current",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000011702",
+      date: "2026-01-01",
+      amount: "0,22\u00a0€",
+      value: "0,22",
+      held: "du 1er janv. au 31 juil.",
+      standing: "past",
+    },
+  ],
 };
 
 /** The hourly cost of the workshop of the mockup, 1 035 € of charges a month over 115 h. */
@@ -240,7 +266,7 @@ export const THE_CHARGES: ShownFixedCharges = {
 
 /**
  * Answers what Établissement reads as it opens, from now on: the venue, its work, its fixed
- * charges, the time zones and the sidebar with the venue's name.
+ * charges and the sidebar with the venue's name.
  */
 export function answerTheVenueScreen(
   page: Page,
@@ -261,5 +287,22 @@ export function answerTheVenueScreen(
   answerCommand(page, { command: "readVenue", arguments: [], answer: venue });
   answerCommand(page, { command: "readWorkSettings", arguments: [], answer: work });
   answerCommand(page, { command: "listFixedCharges", arguments: [], answer: charges });
+}
+
+/**
+ * Answers what the pane Établissement of Réglages reads as it opens, from now on: the venue, its
+ * work, the price of the kWh and the time zones.
+ */
+export function answerTheVenuePane(
+  page: Page,
+  {
+    venue = THE_VENUE,
+    work = THE_WORK,
+    kwh = THE_KWH,
+  }: { venue?: ShownVenue; work?: ShownWorkSettings; kwh?: ShownKwhPrice } = {},
+): void {
+  answerCommand(page, { command: "readVenue", arguments: [], answer: venue });
+  answerCommand(page, { command: "readWorkSettings", arguments: [], answer: work });
+  answerCommand(page, { command: "readKwhPrice", arguments: [], answer: kwh });
   answerCommand(page, { command: "listTimeZones", arguments: [], answer: [...TIME_ZONES] });
 }

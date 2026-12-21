@@ -11,7 +11,7 @@ import {
   sidebarCounting,
   THE_APPLIANCES,
 } from "../testing/appliances-of-the-example.ts";
-import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional example data of M2 read on 1 December 2026, the day of the mockups
@@ -21,8 +21,9 @@ const NBSP = " ";
 
 const mainOf = (page: Page) => page.getByRole("main");
 const contentOf = (page: Page) => mainOf(page).locator(".ui-content");
-const inspectorOf = (page: Page) =>
-  page.getByRole("region", { name: "Prix du kWh et énergie d'une étape" });
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Énergie d'une étape" });
+/** The price of the kWh summed up in the head of the content. */
+const kwhSummaryOf = (page: Page) => contentOf(page).locator(".kwh-summary");
 const appliancesOf = (page: Page) => contentOf(page).getByRole("list", { name: "Appareils" });
 const rowOf = (page: Page, name: string): Locator =>
   appliancesOf(page)
@@ -106,21 +107,21 @@ test("CPT-11.6 AC1: on the example data of 1 December 2026, Appareils shows the 
   await expect(form.getByRole("textbox", { name: "Utilisation" })).toHaveValue(`100${NBSP}%`);
   await expect(form.getByRole("button", { name: "Ajouter" })).toBeVisible();
 
+  const kwh = kwhSummaryOf(page);
+  await expect(kwh.locator(".kwh-summary-line")).toHaveText(
+    `Prix du kWh\u202f: 0,25${NBSP}€, hors taxes`,
+  );
+  await expect(kwh.locator(".kwh-summary-line")).not.toHaveAttribute("data-missing");
+  await expect(kwh.locator(".kwh-summary-held")).toHaveText(
+    "depuis le 1er août 2026, dans Réglages, Établissement",
+  );
+  await expect(kwh.getByRole("button", { name: "Modifier dans les Réglages" })).toBeVisible();
+
   const inspector = inspectorOf(page);
   await expect(inspector.getByRole("heading", { level: 2 })).toHaveText([
-    "Prix du kWh",
     "Comment se compte l'énergie d'une étape",
   ]);
-  await expect(inspector).toContainText("depuis le 1er août 2026");
-  await expect(inspector.locator(".ui-figure")).toHaveText(`0,25${NBSP}€ le kWh, hors taxes`);
-  await expect(inspector.getByRole("textbox", { name: "À partir du" })).toHaveValue(
-    "1er déc. 2026",
-  );
-  await expect(inspector.getByRole("textbox", { name: "Nouveau prix" })).toHaveAttribute(
-    "placeholder",
-    `0,00${NBSP}€`,
-  );
-  await expect(inspector.getByRole("button", { name: "Enregistrer" })).toBeVisible();
+  await expect(inspector.getByRole("textbox")).toHaveCount(0);
   await expect(inspector).toContainText(
     "Puissance × durée de l'étape × utilisation × prix du kWh.",
   );
@@ -129,7 +130,7 @@ test("CPT-11.6 AC1: on the example data of 1 December 2026, Appareils shows the 
   await keepScreen(page);
 });
 
-test("CPT-11.6 AC1: without a name left nor a price of the kWh, the section on top is absent and the inspector says the price missing, with no computation", async ({
+test("CPT-11.6 AC1, CPT-35: without a name left nor a price of the kWh, the section on top is absent, the head says the price left to give in Réglages, and the inspector has no computation", async ({
   page,
 }) => {
   answerTheAppliancesScreen(
@@ -144,11 +145,15 @@ test("CPT-11.6 AC1: without a name left nor a price of the kWh, the section on t
   await openScreen(page, { screen: Screen.ProfitabilityAppliances, state: "without-price" });
 
   await expect(contentOf(page).getByRole("heading", { level: 2 })).toHaveText(["Appareils"]);
-  const inspector = inspectorOf(page);
-  await expect(inspector).toContainText("Saisis le prix du kWh pour compter l'énergie des étapes.");
-  await expect(inspector.locator(".ui-figure")).toHaveCount(0);
-  await expect(inspector.getByRole("note")).toHaveCount(0);
-  await expect(inspector.getByRole("textbox", { name: "Nouveau prix" })).toBeVisible();
+  const kwh = kwhSummaryOf(page);
+  await expect(kwh.locator(".kwh-summary-line")).toHaveText(
+    "Prix du kWh à donner, dans Réglages, Établissement",
+  );
+  await expect(kwh.locator(".kwh-summary-line")).toHaveAttribute("data-missing", "");
+  await expect(kwh.locator(".kwh-summary-held")).toHaveText(
+    "Sans lui, l'énergie des étapes n'est pas comptée.",
+  );
+  await expect(inspectorOf(page).getByRole("note")).toHaveCount(0);
   await keepScreen(page);
 });
 
@@ -370,68 +375,26 @@ test("CPT-11.6 AC4: Nouvel appareil gives the focus to the form row; an applianc
   await checkScreen(page);
 });
 
-test("CPT-11.6 AC5: a new price saved from today at the venue changes the figure, its day and the computation; a day the core cannot read is refused on its field", async ({
+test("CPT-35: the price of the kWh is given in Réglages: « Modifier dans les Réglages » opens them on Établissement, and a window that does not open is said", async ({
   page,
 }) => {
   answerTheAppliancesScreen(page);
-  await openScreen(page, { screen: Screen.ProfitabilityAppliances, state: "price" });
-  const inspector = inspectorOf(page);
-  const from = inspector.getByRole("textbox", { name: "À partir du" });
-  const price = inspector.getByRole("textbox", { name: "Nouveau prix" });
+  await openScreen(page, { screen: Screen.ProfitabilityAppliances, state: "kwh-to-settings" });
+  const kwh = kwhSummaryOf(page);
 
-  const unread = failCommand(page, {
-    command: "setKwhPrice",
-    arguments: [{ date: "31 févr. 2026", amount: "0,27 €" }],
-    refusal: {
-      kind: "invalid_input",
-      message: "date: not_a_day",
-      data: { field: "date", reason: "not_a_day" },
-    },
+  const opened = answerCommand(page, {
+    command: "openSettings",
+    arguments: ["venue"],
+    answer: null,
   });
-  await from.fill("31 févr. 2026");
-  await price.fill("0,27 €");
-  await inspector.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(from).toHaveAccessibleDescription(
-    "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+  await kwh.getByRole("button", { name: "Modifier dans les Réglages" }).click();
+  await expect.poll(() => opened.length).toBe(1);
+  await expect(kwh.getByRole("alert")).toHaveCount(0);
+
+  failToReachCommand(page, { command: "openSettings", arguments: ["venue"] });
+  await kwh.getByRole("button", { name: "Modifier dans les Réglages" }).click();
+  await expect(kwh.getByRole("alert")).toHaveText(
+    "Réglages n'a pas pu s'ouvrir. Réessaie dans un instant.",
   );
-  await expect(from).toBeFocused();
-  expect(unread).toHaveLength(1);
   await keepScreen(page);
-
-  const saved = answerCommand(page, {
-    command: "setKwhPrice",
-    arguments: [{ date: "1er déc. 2026", amount: "0,27 €" }],
-    answer: {
-      day: "2026-12-01",
-      amount: `0,27${NBSP}€`,
-      values: [
-        {
-          id: "00000000-0000-4000-8000-000000011621",
-          date: "2026-12-01",
-          amount: `0,27${NBSP}€`,
-          value: "0,27",
-          held: "depuis le 1er déc. 2026",
-          standing: "current",
-        },
-      ],
-    },
-  });
-  const computed = `Étape 2 de Flan vanille : 6${NBSP}kW × 50 min × 60${NBSP}% × 0,27${NBSP}€ = 0,81${NBSP}€ pour la fournée`;
-  answerCommand(page, {
-    command: "readAppliancesPage",
-    arguments: [],
-    answer: pageWith({
-      kwhPrice: { amount: `0,27${NBSP}€`, held: "depuis le 1er déc. 2026" },
-      exampleStep: computed,
-    }),
-  });
-  await from.fill("1er déc. 2026");
-  await inspector.getByRole("button", { name: "Enregistrer" }).click();
-
-  await expect(inspector.locator(".ui-figure")).toHaveText(`0,27${NBSP}€ le kWh, hors taxes`);
-  expect(saved).toHaveLength(1);
-  await expect(inspector).toContainText("depuis le 1er déc. 2026");
-  await expect(inspector.getByRole("note")).toHaveText(computed);
-  await expect(price).toHaveValue("");
-  await checkScreen(page);
 });

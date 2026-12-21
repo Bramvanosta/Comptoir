@@ -11,6 +11,7 @@ import {
   type Article,
   type ArticleChange,
   type ArticleCreation,
+  type ArticleDoseTyped,
   type ArticleFilter,
   type ArticleOfAnInvoiceLine,
   type ArticleOnItsPage,
@@ -51,6 +52,7 @@ import {
   type InvoicePreview,
   type JournalActors,
   type JournalQuery,
+  type KwhPriceCorrection,
   type KwhPriceSetting,
   type LastExportShown,
   type NameLinking,
@@ -94,12 +96,12 @@ import {
   type ScreenAction,
   type SearchResults,
   type SellingPriceChange,
+  type SettingsPane,
   type ShownAppliance,
   type ShownApplianceEnergy,
-  type ShownArticleMerge,
   type ShownArticleDose,
   type ShownArticleDosed,
-  type ArticleDoseTyped,
+  type ShownArticleMerge,
   type ShownArticles,
   type ShownChannel,
   type ShownChannels,
@@ -841,9 +843,17 @@ export const desktopApi = {
   /** Links every step of a name without an appliance to an appliance; answers the steps linked. */
   linkNameToAppliance: (linking: NameLinking): Promise<StepsLinked> =>
     answered(() => commands.linkNameToAppliance(linking)),
+  /** The price of the kWh today at the venue, with its history. */
+  readKwhPrice: (): Promise<ShownKwhPrice> => answered(() => commands.readKwhPrice()),
   /** Sets the price of the kWh from a day, as typed; answers the price read again. */
   setKwhPrice: (setting: KwhPriceSetting): Promise<ShownKwhPrice> =>
     answered(() => commands.setKwhPrice(setting)),
+  /** Corrects the amount of a dated price of the kWh, as typed; answers the price read again. */
+  correctKwhPrice: (id: string, correction: KwhPriceCorrection): Promise<ShownKwhPrice> =>
+    answered(() => commands.correctKwhPrice(id, correction)),
+  /** Removes a dated price of the kWh; answers the price read again. */
+  removeKwhPrice: (id: string): Promise<ShownKwhPrice> =>
+    answered(() => commands.removeKwhPrice(id)),
   /** The number of days after which a purchase price is old, 90 before any is set. */
   readOldPriceSetting: (): Promise<OldPriceSetting> =>
     answered(() => commands.readOldPriceSetting()),
@@ -862,8 +872,9 @@ export const desktopApi = {
   copyAssistantEntry: (): Promise<null> => answered(() => commands.copyAssistantEntry()),
   /** Opens the Desktop Extension of the local MCP server in Claude, which shows its install. */
   installInClaude: (): Promise<null> => answered(() => commands.installInClaude()),
-  /** Opens the window Réglages, or brings it to the front. */
-  openSettings: (): Promise<null> => answered(() => commands.openSettings()),
+  /** Opens the window Réglages, or brings it to the front, on the pane given when there is one. */
+  openSettings: (pane: SettingsPane | null = null): Promise<null> =>
+    answered(() => commands.openSettings(pane)),
   /** Where the updates of the application stand: the version, the last check, its outcome. */
   readUpdates: (): Promise<UpdatesShown> => answered(() => commands.readUpdates()),
   /** The update downloaded, which installs when the application quits; none before it is. */

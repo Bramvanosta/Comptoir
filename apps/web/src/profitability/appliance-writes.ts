@@ -7,9 +7,6 @@ import { type Sent, sent } from "../api/sent.ts";
 /** The fields of an appliance, named as the core names them in a refusal. */
 export type ApplianceField = "name" | "power" | "utilisation";
 
-/** The fields of a new price of the kWh, named as the core names them in a refusal. */
-export type KwhPriceField = "date" | "amount";
-
 /** Why the core refused a write, said on the field it names, or for the form. */
 export type Refusal<Field extends string> = Partial<Record<Field | "form", string>>;
 
@@ -18,9 +15,6 @@ export type NotDone = { readonly failure: ErrorDto } | { readonly isUnreachable:
 
 /** The order of the fields of an appliance's form, for the focus of the first one refused. */
 export const APPLIANCE_FIELDS: readonly ApplianceField[] = ["name", "power", "utilisation"];
-
-/** The order of the fields of a new price, for the focus of the first one refused. */
-export const KWH_PRICE_FIELDS: readonly KwhPriceField[] = ["date", "amount"];
 
 /** Why a name, a power or a utilisation typed was refused, on its field. */
 function refusalOfAnApplianceInput(
@@ -77,44 +71,6 @@ export function applianceRefusalOf(t: TFunction, failed: NotDone): Refusal<Appli
     default:
       return { form: t("profitability.appliances.changeFailed") };
   }
-}
-
-/** Why the core refused a new price of the kWh, on the field it names, or for the form. */
-export function kwhPriceRefusalOf(t: TFunction, failed: NotDone): Refusal<KwhPriceField> {
-  if ("isUnreachable" in failed) {
-    return { form: t("profitability.appliances.unreachable") };
-  }
-  const { failure } = failed;
-  if (failure.kind === "date_already_has_a_value") {
-    return { date: t("profitability.appliances.dateTaken", { day: failure.data.day }) };
-  }
-  if (failure.kind !== "invalid_input") {
-    return { form: t("profitability.appliances.changeFailed") };
-  }
-  const field = refusedArgument(failure.data);
-  const { reason } = failure.data;
-  if (field === "date") {
-    return {
-      date: t(
-        reason === "empty"
-          ? "profitability.appliances.dateMissing"
-          : "profitability.appliances.dateUnread",
-      ),
-    };
-  }
-  if (field === "amount") {
-    if (reason === "empty") {
-      return { amount: t("profitability.appliances.priceMissing") };
-    }
-    return {
-      amount: t(
-        reason === "ambiguous"
-          ? "profitability.appliances.priceAmbiguous"
-          : "profitability.appliances.priceRefused",
-      ),
-    };
-  }
-  return { form: t("profitability.appliances.changeFailed") };
 }
 
 /** The first field a refusal names, in the order of its form, for the focus. */

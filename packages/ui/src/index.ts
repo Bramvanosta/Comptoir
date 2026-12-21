@@ -150,6 +150,7 @@ export {
   UserIcon,
   WheatIcon,
   XIcon,
+  ZapIcon,
 } from "./icons.tsx";
 export {
   InlineField,
