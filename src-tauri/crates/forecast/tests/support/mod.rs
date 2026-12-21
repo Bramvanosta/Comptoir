@@ -1,0 +1,273 @@
+//! The sales of the forecast of the example data and the products they sell, as the forecast reads
+//! them: the four sales of `comptoir-example-data`, and the products in memory answering from the
+//! example data, each product of the table of the products of the fourth part of
+//! `reference-cases.md` on its channel at its price, with its VAT rate there, its material, its
+//! energy, its packaging and the flat amount of its channel, and its working time, and the cost of
+//! a piece of "Formule brunch". The venue is made not subject to VAT, as the reference cases are: a
+//! price is the price typed. Every figure is an example of a fictional tea room.
+
+#![allow(dead_code)]
+
+use comptoir_example_data::{
+    ExampleData, ExampleForecastSale, ExampleProduct, ExampleSaleWay, ExampleSource, ForecastValue,
+    example_data, forecast_cases, forecast_id,
+};
+use comptoir_forecast::testing::InMemoryProducts;
+use comptoir_forecast::{
+    AssumptionSource, BasketLine, ChannelId, ForecastId, Helper, MarketPieces, OfTheMonths,
+    PieceCost, Product, ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay,
+};
+use comptoir_kernel::{Amount, Ratio};
+use uuid::Uuid;
+
+/// The identifier of the forecast of the set.
+pub fn the_forecast_id() -> ForecastId {
+    forecast_id::FORECAST.into()
+}
+
+/// The identifier of the sale of the set at its place, from 1.
+pub fn sale_of_the_set(count: u128) -> SaleId {
+    forecast_id::sale(count).into()
+}
+
+pub fn salon() -> SaleId {
+    sale_of_the_set(1)
+}
+
+pub fn marche() -> SaleId {
+    sale_of_the_set(2)
+}
+
+pub fn brunch() -> SaleId {
+    sale_of_the_set(3)
+}
+
+pub fn gouters() -> SaleId {
+    sale_of_the_set(4)
+}
+
+/// The channel of the set of this name.
+pub fn channel(name: &str) -> ChannelId {
+    let data = example_data();
+    let found = data.channels.iter().find(|channel| channel.name == name);
+    found
+        .unwrap_or_else(|| panic!("the set has the channel {name}"))
+        .id
+        .into()
+}
+
+/// The recipe or the article of the set of this name, a recipe first.
+pub fn product(name: &str) -> Product {
+    let data = example_data();
+    if let Some(recipe) = data.recipes.iter().find(|recipe| recipe.name == name) {
+        return Product::Recipe(recipe.id.into());
+    }
+    let article = data.articles.iter().find(|article| article.name == name);
+    Product::Article(
+        article
+            .unwrap_or_else(|| panic!("the set has the product {name}"))
+            .id
+            .into(),
+    )
+}
+
+fn product_of(product: ExampleProduct) -> Product {
+    match product {
+        ExampleProduct::Recipe(id) => Product::Recipe(id.into()),
+        ExampleProduct::Article(id) => Product::Article(id.into()),
+    }
+}
+
+/// Twelve months as the set writes them.
+pub fn months(values: &[Ratio]) -> OfTheMonths {
+    values
+        .to_vec()
+        .try_into()
+        .unwrap_or_else(|_| panic!("the set writes twelve months"))
+}
+
+fn source_of(source: ExampleSource) -> AssumptionSource {
+    AssumptionSource::of_key(source.key()).unwrap_or_else(|| panic!("a source of the set"))
+}
+
+fn way_of(way: &ExampleSaleWay) -> SaleWay {
+    match way {
+        ExampleSaleWay::VisitorsAndBasket {
+            visitors_in_winter,
+            visitors_in_summer,
+            basket,
+        } => SaleWay::VisitorsAndBasket {
+            visitors_in_winter: visitors_in_winter.clone(),
+            visitors_in_summer: visitors_in_summer.clone(),
+            basket: basket
+                .iter()
+                .map(|line| BasketLine {
+                    id: line.id.into(),
+                    product: product_of(line.product),
+                    quantity: line.quantity.clone(),
+                })
+                .collect(),
+        },
+        ExampleSaleWay::ByMarket {
+            pieces,
+            placement,
+            markets,
+        } => SaleWay::ByMarket {
+            pieces: pieces
+                .iter()
+                .map(|piece| MarketPieces {
+                    id: piece.id.into(),
+                    product: product_of(piece.product),
+                    pieces: piece.pieces.clone(),
+                })
+                .collect(),
+            placement: placement.clone(),
+            one_amount: None,
+            markets: months(markets),
+        },
+        ExampleSaleWay::Gathering {
+            price_per_person,
+            people_in_winter,
+            people_in_summer,
+            formula,
+            dates,
+            hours_per_date,
+            helper,
+        } => SaleWay::Gathering {
+            price_per_person: price_per_person.clone(),
+            people_in_winter: people_in_winter.clone(),
+            people_in_summer: people_in_summer.clone(),
+            formula: (*formula).into(),
+            dates: months(dates),
+            hours_per_date: hours_per_date.clone(),
+            helper: helper.as_ref().map(|helper| {
+                Box::new(Helper {
+                    name: helper.name.to_string(),
+                    description: Some(helper.description.to_string()),
+                    cost_per_date: helper.cost_per_date.clone(),
+                })
+            }),
+        },
+        ExampleSaleWay::AmountOverTheYear {
+            amount,
+            shares,
+            hours_per_100_euros,
+            last_year_shares,
+        } => SaleWay::AmountOverTheYear {
+            amount: amount.clone(),
+            shares: months(shares),
+            hours_per_100_euros: hours_per_100_euros.clone(),
+            last_year_shares: last_year_shares
+                .as_deref()
+                .map(|shares| Box::new(months(shares))),
+        },
+    }
+}
+
+fn sale_of(sale: &ExampleForecastSale) -> Sale {
+    Sale::define(SaleDescription {
+        id: sale.id.into(),
+        forecast_id: the_forecast_id(),
+        name: sale.name.to_string(),
+        channel_id: sale.channel_id.into(),
+        way: way_of(&sale.way),
+        source: source_of(sale.source),
+        note: sale.note.map(str::to_string),
+        last_year: sale.last_year.clone(),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The four sales of the forecast of the set, in their order.
+pub fn the_sales_of_the_set() -> Vec<Sale> {
+    example_data().forecast.sales.iter().map(sale_of).collect()
+}
+
+fn euros(value: &ForecastValue) -> Amount {
+    Amount::of_euros(figure(value))
+}
+
+fn figure(value: &ForecastValue) -> Ratio {
+    value
+        .figure()
+        .unwrap_or_else(|| panic!("the table writes a figure: {value:?}"))
+        .value
+        .clone()
+}
+
+/// The VAT rate of a product on a channel: its own there, or else the channel's.
+fn vat_rate_of(data: &ExampleData, product: Product, channel_id: Uuid) -> Ratio {
+    let own = data
+        .sales
+        .iter()
+        .find(|sale| sale.channel_id == channel_id && product_of(sale.product) == product);
+    let of_the_channel = data.channels.iter().find(|c| c.id == channel_id);
+    own.and_then(|sale| sale.vat_rate.clone())
+        .or_else(|| of_the_channel.and_then(|c| c.default_vat_rate.clone()))
+        .unwrap_or_else(Ratio::zero)
+}
+
+/// The products of the set in memory, from the table of the products of the reference cases of
+/// the forecast: each on its channel, and "Formule brunch", written on no channel, as a recipe.
+pub fn the_products_of_the_set() -> InMemoryProducts {
+    let data = example_data();
+    let cases = forecast_cases();
+    let case = cases
+        .iter()
+        .find(|case| case.name == "The sales of the first year")
+        .unwrap_or_else(|| panic!("the reference cases hold the sales of the first year"));
+    let table = case
+        .table("Product")
+        .unwrap_or_else(|| panic!("the case holds the table of the products"));
+    let cell = |row: &[ForecastValue], name: &str| {
+        table
+            .cell(row, name)
+            .unwrap_or_else(|| panic!("the table has the column {name}"))
+            .clone()
+    };
+    let mut products = InMemoryProducts::default();
+    for row in &table.rows {
+        let name = cell(row, "Product").text().unwrap_or_default().to_string();
+        let found = product(&name);
+        let (material, energy) = (euros(&cell(row, "Material")), euros(&cell(row, "Energy")));
+        let Some(channel_name) = cell(row, "Channel").text().map(str::to_string) else {
+            let Product::Recipe(recipe) = found else {
+                panic!("a product on no channel is a recipe");
+            };
+            products = products.costing(RecipeCost {
+                recipe,
+                name,
+                material,
+                energy,
+                missing: Vec::new(),
+            });
+            continue;
+        };
+        let channel_of_the_set = data
+            .channels
+            .iter()
+            .find(|channel| channel.name == channel_name)
+            .unwrap_or_else(|| panic!("the set has the channel {channel_name}"));
+        let flat_amount = channel_of_the_set
+            .flat_amount_per_piece
+            .clone()
+            .unwrap_or_else(Amount::zero);
+        let packaging = euros(&cell(row, "Channel costs")).minus(&flat_amount);
+        let on_the_channel = ProductForTheForecast {
+            product: found,
+            name,
+            price: euros(&cell(row, "Price")),
+            vat_rate: vat_rate_of(&data, found, channel_of_the_set.id),
+            cost: PieceCost {
+                material,
+                energy,
+                packaging,
+                flat_amount,
+                working_time: figure(&cell(row, "Working time")),
+                missing: Vec::new(),
+            },
+        };
+        products = products.selling(channel_of_the_set.id.into(), vec![on_the_channel]);
+    }
+    products
+}

@@ -19,12 +19,17 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{InMemoryForecast, a_forecast, a_forecast_id};
+use super::{InMemoryForecast, InMemoryProducts, a_channel_id, a_forecast, a_forecast_id, a_sale};
 use crate::{
-    ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest, ContributionBase,
-    FORECAST_OBJECT_KIND, Forecast, ForecastAddition, ForecastChange, ForecastChanging,
-    ForecastField, ForecastId, ForecastReading, ForecastRepository, Month, RATE_MESSAGE,
-    StartForecastPorts, StartForecastRequest, start_forecast,
+    AddSalePorts, AddSaleRequest, AssumptionSource, BasketLine, ChangeForecastOutcome,
+    ChangeForecastPorts, ChangeForecastRequest, ChangeSalePorts, ChangeSaleRequest,
+    ContributionBase, FORECAST_OBJECT_KIND, Forecast, ForecastAddition, ForecastChange,
+    ForecastChanging, ForecastField, ForecastId, ForecastReading, ForecastRepository, Helper,
+    MarketAmount, MarketPieces, Month, PieceCost, Product, ProductForTheForecast,
+    ProductsForTheForecast, RATE_MESSAGE, RecipeCost, RecipeId, SALE_OBJECT_KIND, Sale,
+    SaleAddition, SaleChange, SaleId, SaleReading, SaleRepository, SaleRequest, SaleWay,
+    SaleWritePorts, StartForecastPorts, StartForecastRequest, add_sale, change_sale, delete_sale,
+    start_forecast,
 };
 
 /// What the contract needs of an adapter of the ports of the forecast.
@@ -33,10 +38,11 @@ use crate::{
 pub trait ForecastHarness: Sized {
     type Error: std::error::Error + Send + Sync + 'static;
     /// The stores of a unit.
-    type Stores: ForecastRepository<Error = Self::Error>;
+    type Stores: ForecastRepository<Error = Self::Error> + SaleRepository<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
-        + ForecastReading<Error = Self::Error>;
+        + ForecastReading<Error = Self::Error>
+        + SaleReading<Error = Self::Error>;
 
     /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
     async fn new(recorder: ChangeRecorder) -> Self;
@@ -45,6 +51,9 @@ pub trait ForecastHarness: Sized {
     fn a_failure(&self) -> Self::Error;
     /// The entries kept, in the order of their recording numbers, read back from the store.
     async fn recorded(&self) -> Vec<RecordedEntry>;
+    /// The products of the forecast a case gives, as the adapter answers them.
+    fn products(&self, given: InMemoryProducts)
+    -> impl ProductsForTheForecast<Error = Self::Error>;
 }
 
 /// The harness of the forecast in memory, written through the in-memory write unit of the
@@ -74,6 +83,13 @@ impl ForecastHarness for InMemory {
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
         self.unit.recorded()
+    }
+
+    fn products(
+        &self,
+        given: InMemoryProducts,
+    ) -> impl ProductsForTheForecast<Error = InMemoryFailure> {
+        given
     }
 }
 
@@ -431,6 +447,384 @@ pub async fn refuses_a_change_before_the_forecast_is_started<H: ForecastHarness>
     assert!(harness.recorded().await.is_empty());
 }
 
+// The sales of the forecast.
+
+fn id(count: u128) -> Uuid {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0d00 + count)
+}
+
+fn the_tart() -> Product {
+    Product::Recipe(id(0x31).into())
+}
+
+fn the_tea() -> Product {
+    Product::Recipe(id(0x32).into())
+}
+
+fn the_formula() -> RecipeId {
+    id(0x33).into()
+}
+
+/// Twelve months that differ from one to the next, so that an adapter that mixes them up fails.
+fn months_from(first: i64) -> [Ratio; 12] {
+    std::array::from_fn(|at| Ratio::from(first + i64::try_from(at).unwrap_or_default()))
+}
+
+/// A sale of each way, every value of its way given and each that may be none given too, so that
+/// an adapter that loses one fails.
+fn a_sale_of_each_way() -> Vec<Sale> {
+    let visitors = a_sale()
+        .with_id(id(1).into())
+        .named("Salon exemple")
+        .from(AssumptionSource::Survey)
+        .noted("Sondage exemple\nsur deux lignes")
+        .last_year(Amount::of_cents(1_234_567))
+        .sold(SaleWay::VisitorsAndBasket {
+            visitors_in_winter: Ratio::of(25, 2),
+            visitors_in_summer: Ratio::from(18),
+            basket: vec![
+                BasketLine {
+                    id: id(0x11).into(),
+                    product: the_tea(),
+                    quantity: Ratio::one(),
+                },
+                BasketLine {
+                    id: id(0x12).into(),
+                    product: the_tart(),
+                    quantity: Ratio::of(1, 2),
+                },
+            ],
+        })
+        .build();
+    let market = a_sale()
+        .with_id(id(2).into())
+        .named("Marché exemple")
+        .sold(SaleWay::ByMarket {
+            pieces: vec![MarketPieces {
+                id: id(0x21).into(),
+                product: the_tart(),
+                pieces: Ratio::from(24),
+            }],
+            placement: Amount::of_cents(3_050),
+            one_amount: Some(MarketAmount {
+                amount: Amount::of_cents(34_900),
+                cost_rate: Ratio::of(864_402, 34_900),
+            }),
+            markets: months_from(1),
+        })
+        .build();
+    let gathering = a_sale()
+        .with_id(id(3).into())
+        .named("Brunch exemple")
+        .sold(SaleWay::Gathering {
+            price_per_person: Amount::of_cents(2_550),
+            people_in_winter: Ratio::from(14),
+            people_in_summer: Ratio::from(26),
+            formula: the_formula(),
+            dates: months_from(20),
+            hours_per_date: Ratio::of(11, 2),
+            helper: Some(Box::new(Helper {
+                name: "Extra exemple".to_string(),
+                description: Some("une personne en salle".to_string()),
+                cost_per_date: Amount::of_cents(7_050),
+            })),
+        })
+        .build();
+    let mut shares = months_from(0).map(|_| Ratio::of(25, 3));
+    shares[0] = Ratio::zero();
+    shares[1] = Ratio::of(50, 3);
+    let amount = a_sale()
+        .with_id(id(4).into())
+        .named("Goûters exemple")
+        .sold(SaleWay::AmountOverTheYear {
+            amount: Amount::of_cents(400_050),
+            shares: shares.clone(),
+            hours_per_100_euros: Ratio::of(3, 2),
+            last_year_shares: Some(Box::new(shares.map(|_| Ratio::of(25, 3)))),
+        })
+        .build();
+    vec![visitors, market, gathering, amount]
+}
+
+async fn sales<H: ForecastHarness>(harness: &H) -> Vec<Sale> {
+    harness
+        .unit()
+        .list_sales()
+        .await
+        .unwrap_or_else(|e| panic!("the sales: {e}"))
+}
+
+/// The forecast has no sale before one is added, read outside a unit as for a change.
+pub async fn reads_no_sale_before_one_is_added<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+
+    assert!(sales(&harness).await.is_empty());
+    let for_a_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.find_sales_for_change().await
+    })
+    .await;
+    assert!(for_a_change.is_empty());
+}
+
+/// Keeps a sale of each way and reads each back as it was added, in the order they were added,
+/// outside a unit and for a change.
+pub async fn keeps_a_sale_of_each_way_as_it_was_added_in_their_order<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let each_way = a_sale_of_each_way();
+
+    let additions = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let mut additions = Vec::new();
+        for sale in each_way.iter().rev() {
+            additions.push(stores.add_sale(sale).await?);
+        }
+        Ok(additions)
+    })
+    .await;
+    let for_a_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.find_sales_for_change().await
+    })
+    .await;
+
+    assert_eq!(additions, vec![SaleAddition::Added; 4]);
+    let in_their_order: Vec<Sale> = each_way.into_iter().rev().collect();
+    assert_eq!(sales(&harness).await, in_their_order);
+    assert_eq!(for_a_change, in_their_order);
+}
+
+/// A sale whose name another has, whatever the case of its letters, is refused as a value, the
+/// first kept.
+pub async fn refuses_a_sale_whose_name_another_has<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let first = a_sale().build();
+    let second = a_sale()
+        .with_id(id(9).into())
+        .named("PRIVATISATIONS exemple")
+        .build();
+
+    let additions = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let first = stores.add_sale(&first).await?;
+        let second = stores.add_sale(&second).await?;
+        Ok((first, second))
+    })
+    .await;
+
+    assert_eq!(additions, (SaleAddition::Added, SaleAddition::NameTaken));
+    assert_eq!(sales(&harness).await, [first]);
+}
+
+/// A replacement or a removal of a sale none has says so and changes nothing; one of a sale kept
+/// replaces it in its place, its way changed too, or removes it alone.
+pub async fn replaces_and_removes_only_the_sale_that_has_its_identifier<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let [visitors, market, ..] = <[Sale; 4]>::try_from(a_sale_of_each_way())
+        .unwrap_or_else(|_| panic!("a sale of each way"));
+    let changed = visitors
+        .redefined(crate::SaleDescription {
+            way: a_sale().build().way().clone(),
+            ..visitors.description()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let none: SaleId = id(8).into();
+
+    let (before, replaced) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let other = a_sale().with_id(none).build();
+        let before = (
+            stores.replace_sale(&other).await?,
+            stores.remove_sale(none).await?,
+        );
+        stores.add_sale(&visitors).await?;
+        stores.add_sale(&market).await?;
+        let replaced = stores.replace_sale(&changed).await?;
+        Ok((before, replaced))
+    })
+    .await;
+    let kept = sales(&harness).await;
+    let removed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.remove_sale(changed.id()).await
+    })
+    .await;
+
+    assert_eq!((before, replaced), ((false, false), true));
+    assert_eq!(kept, [changed, market.clone()]);
+    assert!(removed);
+    assert_eq!(sales(&harness).await, [market]);
+}
+
+/// The products of the example channel: the tart and the tea, and the formula.
+fn the_products() -> InMemoryProducts {
+    let euros = |cents: i64| Amount::of_cents(cents);
+    let piece = |cents: i64| PieceCost {
+        material: euros(cents),
+        energy: euros(1),
+        packaging: Amount::zero(),
+        flat_amount: Amount::zero(),
+        working_time: Ratio::one(),
+        missing: Vec::new(),
+    };
+    InMemoryProducts::default()
+        .selling(
+            a_channel_id(),
+            vec![
+                ProductForTheForecast {
+                    product: the_tart(),
+                    name: "Tartelette exemple".to_string(),
+                    price: euros(690),
+                    vat_rate: Ratio::from(10),
+                    cost: piece(80),
+                },
+                ProductForTheForecast {
+                    product: the_tea(),
+                    name: "Thé exemple".to_string(),
+                    price: euros(450),
+                    vat_rate: Ratio::from(10),
+                    cost: piece(16),
+                },
+            ],
+        )
+        .costing(RecipeCost {
+            recipe: the_formula(),
+            name: "Formule exemple".to_string(),
+            material: euros(168),
+            energy: euros(10),
+            missing: Vec::new(),
+        })
+}
+
+/// Each entry kept of a sale: its action and the names of its fields, in the order of their
+/// recording.
+async fn journaled_sales<H: ForecastHarness>(harness: &H) -> Vec<(ChangeAction, Vec<String>)> {
+    let recorded = harness.recorded().await;
+    recorded
+        .into_iter()
+        .filter(|r| r.entry.object_kind() == SALE_OBJECT_KIND)
+        .map(|r| {
+            assert_eq!(r.entry.object_id(), id(1).to_string());
+            let names = r.entry.fields().iter().map(|f| f.name().to_string());
+            (r.entry.action(), names.collect())
+        })
+        .collect()
+}
+
+/// A sale added, changed and deleted through its use cases is kept as each says, its entries
+/// holding the fields of its way: every one when added and deleted, those that differ when changed.
+pub async fn adds_changes_and_deletes_a_sale_journaled<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    started(&harness).await;
+    let products = harness.products(the_products());
+    let visitors = a_sale_of_each_way().remove(0);
+    let description = visitors.description();
+    let request = AddSaleRequest {
+        id: description.id,
+        name: description.name,
+        channel_id: description.channel_id,
+        way: description.way,
+        source: description.source,
+        note: description.note,
+        last_year: description.last_year,
+        actor: the_person(),
+    };
+
+    let added = add_sale(
+        AddSalePorts {
+            writes: harness.unit(),
+            products: &products,
+        },
+        request,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the addition: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let change = SaleChange {
+        name: Some("Salon et terrasse exemple".to_string()),
+        note: Some(None),
+        ..SaleChange::default()
+    };
+    let changed = change_sale(
+        ChangeSalePorts {
+            writes: harness.unit(),
+            sales: harness.unit(),
+            products: &products,
+        },
+        ChangeSaleRequest {
+            id: added.id(),
+            change,
+            actor: the_person(),
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the change: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let kept = sales(&harness).await;
+    let deleted = delete_sale(
+        SaleWritePorts {
+            writes: harness.unit(),
+        },
+        SaleRequest {
+            id: added.id(),
+            actor: the_person(),
+        },
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the deletion: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(added, visitors);
+    assert_eq!(kept, std::slice::from_ref(&changed.sale));
+    assert_eq!(deleted, changed.sale);
+    assert!(sales(&harness).await.is_empty());
+    let every_field: Vec<String> = [
+        "forecastId",
+        "name",
+        "channelId",
+        "way",
+        "source",
+        "note",
+        "lastYear",
+        "visitorsInWinter",
+        "visitorsInSummer",
+        "basket",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    assert_eq!(
+        journaled_sales(&harness).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (
+                ChangeAction::Changed,
+                vec!["name".to_string(), "note".to_string()]
+            ),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+    let recorded = harness.recorded().await;
+    let basket = recorded
+        .iter()
+        .find(|r| r.entry.object_kind() == SALE_OBJECT_KIND)
+        .and_then(|r| r.entry.fields().iter().find(|f| f.name() == "basket"))
+        .and_then(|f| f.after().cloned());
+    assert_eq!(
+        basket,
+        Some(json!([
+            {
+                "id": id(0x11).to_string(),
+                "productKind": "recipe",
+                "productId": id(0x32).to_string(),
+                "quantity": ratio("1", "1"),
+            },
+            {
+                "id": id(0x12).to_string(),
+                "productKind": "recipe",
+                "productId": id(0x31).to_string(),
+                "quantity": ratio("1", "2"),
+            },
+        ]))
+    );
+}
+
 /// The tests of every case of this suite for a harness: `forecast_contract!(Harness, #[test] with
 /// at_once)` or `forecast_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -445,6 +839,11 @@ macro_rules! forecast_contract {
             starts_the_forecast_journaled_with_every_setting,
             changes_the_settings_journaled_before_and_after,
             refuses_a_change_before_the_forecast_is_started,
+            reads_no_sale_before_one_is_added,
+            keeps_a_sale_of_each_way_as_it_was_added_in_their_order,
+            refuses_a_sale_whose_name_another_has,
+            replaces_and_removes_only_the_sale_that_has_its_identifier,
+            adds_changes_and_deletes_a_sale_journaled,
         );
     };
 }

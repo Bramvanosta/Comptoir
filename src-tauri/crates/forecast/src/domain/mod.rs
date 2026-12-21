@@ -29,3 +29,6 @@ macro_rules! identifier {
 pub mod assumption;
 pub mod forecast;
 pub mod month;
+pub mod product;
+pub mod sale;
+pub mod sale_unit;
