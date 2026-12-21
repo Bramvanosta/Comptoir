@@ -6,11 +6,16 @@
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
 };
-use comptoir_kernel::{Ratio, Refusal, StationTime};
+use comptoir_kernel::{IdGenerator, Ratio, Refusal, StationTime};
 use serde_json::{Value, json};
 
-use super::ports::{ForecastAddition, ForecastReading, ForecastRepository};
+use super::charge_journal::JOURNALED_CHARGE;
+use super::ports::{
+    ChargeRepository, FixedChargesOfTheVenue, ForecastAddition, ForecastReading,
+    ForecastRepository, NamedAddition,
+};
 use crate::domain::calendar::Season;
+use crate::domain::charge::{Charge, ChargeField};
 use crate::domain::forecast::{
     Forecast, ForecastChange, ForecastChanging, ForecastField, ForecastId, ForecastOutcome,
 };
@@ -88,11 +93,14 @@ pub enum StartForecastOutcome {
     ForecastAlreadyStarted,
 }
 
-/// What starting the forecast goes through: the write unit, and the time at the venue, whose
-/// today tells the first month proposed.
-pub struct StartForecastPorts<'a, U> {
+/// What starting the forecast goes through: the write unit, the time at the venue, whose today
+/// tells the first month proposed, the identifiers of the charges it proposes, and the fixed
+/// charges of the venue.
+pub struct StartForecastPorts<'a, U, V> {
     pub writes: &'a U,
     pub station_time: &'a dyn StationTime,
+    pub ids: &'a dyn IdGenerator,
+    pub venue: &'a V,
 }
 
 /// The forecast started, under the identifier the core made, from its first month, January after
@@ -106,15 +114,20 @@ pub struct StartForecastRequest {
 
 /// Starts the forecast of a station that has none, from the month given or January after today at
 /// the venue, without a contribution rate nor a pay aimed for, and records its creation in the
-/// change journal as the lead of the write, both as one unit. A station keeps one forecast: a
-/// second start is refused, nothing written.
-pub async fn start_forecast<U>(
-    ports: StartForecastPorts<'_, U>,
+/// change journal as the lead of the write, both as one unit. It proposes one charge of each
+/// month for each fixed charge of the venue, at what it counts for a month on the first day of
+/// the forecast, estimated (`Charge::proposed`; decisions.md, "The choices of the tickets of M4",
+/// 7), each added and recorded in the same write, so that its undo removes them with the
+/// forecast; a fixed charge whose name another proposed has is left out. A station keeps one
+/// forecast: a second start is refused, nothing written.
+pub async fn start_forecast<U, V>(
+    ports: StartForecastPorts<'_, U, V>,
     request: StartForecastRequest,
 ) -> Result<Result<Forecast, Refusal<StartForecastOutcome>>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: ForecastRepository<Error = U::Error>,
+    U::Stores: ForecastRepository<Error = U::Error> + ChargeRepository<Error = U::Error>,
+    V: FixedChargesOfTheVenue<Error = U::Error>,
 {
     let StartForecastRequest {
         id,
@@ -123,6 +136,13 @@ where
     } = request;
     let first_month =
         first_month.unwrap_or_else(|| Month::january_after(ports.station_time.today()));
+    let fixed = match first_month.first_day() {
+        Some(day) => (ports.venue.fixed_charges_on(day).await).map_err(WriteFailure::Failed)?,
+        None => Vec::new(),
+    };
+    let proposed: Vec<Charge> = (fixed.iter())
+        .filter_map(|fixed| Charge::proposed(ports.ids.new_id().into(), id, fixed).ok())
+        .collect();
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let forecast = Forecast::started(id, first_month);
         if stores.find_forecast_for_change().await?.is_some()
@@ -132,6 +152,13 @@ where
         }
         let fields = &ForecastField::ALL;
         entries.record_lead(JOURNALED_FORECAST.created(id.to_string(), fields, &forecast));
+        for charge in &proposed {
+            if stores.add_charge(charge).await? == NamedAddition::Added {
+                let fields = ChargeField::of_the_kind(charge.kind().key());
+                let charge_id = charge.id().to_string();
+                entries.record(JOURNALED_CHARGE.created(charge_id, &fields, charge));
+            }
+        }
         Ok(Outcome::Commit(Ok(forecast)))
     };
     ports.writes.run(&actor, work).await

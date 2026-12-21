@@ -1,8 +1,12 @@
 use std::future::Future;
 
+use comptoir_kernel::CalendarDay;
+
+use crate::domain::charge::{Charge, ChargeId, VenueFixedCharge};
 use crate::domain::forecast::{Forecast, ForecastId};
 use crate::domain::product::{ProductForTheForecast, RecipeCost};
 use crate::domain::sale::{ChannelId, RecipeId, Sale, SaleId};
+use crate::domain::staff::{StaffMember, StaffMemberId};
 
 /// What starting the forecast gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -117,4 +121,106 @@ pub trait ProductsForTheForecast {
         &self,
         recipe_id: RecipeId,
     ) -> impl Future<Output = Result<Option<RecipeCost>, Self::Error>>;
+}
+
+/// What adding a charge or a person of the staff gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NamedAddition {
+    Added,
+    /// Another charge, or another person of the staff, has its name, whatever the case of its
+    /// letters.
+    NameTaken,
+}
+
+/// The charges of the forecast as a use case reads them outside any write unit.
+pub trait ChargeReading {
+    type Error;
+
+    /// The charges of the forecast, in the order they were added; a charge brought back by an undo
+    /// comes after those kept.
+    fn list_charges(&self) -> impl Future<Output = Result<Vec<Charge>, Self::Error>>;
+}
+
+/// The charges of the forecast as a use case writes them, a port of the stores of a write unit.
+pub trait ChargeRepository {
+    type Error;
+
+    /// The charges as they are now, in the order they were added, kept from any other change
+    /// until the unit ends.
+    fn find_charges_for_change(&mut self)
+    -> impl Future<Output = Result<Vec<Charge>, Self::Error>>;
+
+    /// Keeps the charge after the others, with its dated changes, unless another has its name,
+    /// whatever the case of its letters.
+    fn add_charge(
+        &mut self,
+        charge: &Charge,
+    ) -> impl Future<Output = Result<NamedAddition, Self::Error>>;
+
+    /// Keeps the charge in the place of the one that has its identifier, its dated changes those
+    /// it holds, and says whether it did: `false` when none has it.
+    fn replace_charge(
+        &mut self,
+        charge: &Charge,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the charge that has the identifier with its dated changes, and says whether it did:
+    /// `false` when none has it.
+    fn remove_charge(&mut self, id: ChargeId) -> impl Future<Output = Result<bool, Self::Error>>;
+}
+
+/// The staff of the forecast as a use case reads it outside any write unit.
+pub trait StaffReading {
+    type Error;
+
+    /// The people of the staff, in the order they were added; one brought back by an undo comes
+    /// after those kept.
+    fn list_staff(&self) -> impl Future<Output = Result<Vec<StaffMember>, Self::Error>>;
+}
+
+/// The staff of the forecast as a use case writes it, a port of the stores of a write unit.
+pub trait StaffRepository {
+    type Error;
+
+    /// The people of the staff as they are now, in the order they were added, kept from any other
+    /// change until the unit ends.
+    fn find_staff_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<StaffMember>, Self::Error>>;
+
+    /// Keeps the person after the others, unless another has their name, whatever the case of its
+    /// letters.
+    fn add_staff_member(
+        &mut self,
+        member: &StaffMember,
+    ) -> impl Future<Output = Result<NamedAddition, Self::Error>>;
+
+    /// Keeps the person in the place of the one that has their identifier, and says whether it
+    /// did: `false` when none has it.
+    fn replace_staff_member(
+        &mut self,
+        member: &StaffMember,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the person that has the identifier, and says whether it did: `false` when none has
+    /// it.
+    fn remove_staff_member(
+        &mut self,
+        id: StaffMemberId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+}
+
+/// The fixed charges of the venue, read from Profitability (the app crate fulfils it, CPT-27.20),
+/// which starting the forecast proposes as charges of each month (decisions.md, "The choices of
+/// the tickets of M4", 7).
+pub trait FixedChargesOfTheVenue {
+    type Error;
+
+    /// Each fixed charge of the venue with what it counts for a month on the day, a yearly amount
+    /// a twelfth, in the order Profitability lists them; those without an amount on that day are
+    /// left out.
+    fn fixed_charges_on(
+        &self,
+        day: CalendarDay,
+    ) -> impl Future<Output = Result<Vec<VenueFixedCharge>, Self::Error>>;
 }

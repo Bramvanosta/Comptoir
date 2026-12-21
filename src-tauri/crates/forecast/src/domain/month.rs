@@ -90,10 +90,14 @@ impl Month {
         }
     }
 
+    /// The first day of the month: 1 January 2027 for January 2027.
+    pub fn first_day(&self) -> Option<CalendarDay> {
+        CalendarDay::parse(&format!("{self}-01")).ok()
+    }
+
     /// The days of the month from Monday to Friday: 21 in January 2027, 20 in February 2027.
     pub fn working_days(&self) -> Ratio {
-        let first = format!("{self}-01");
-        let Ok(first) = CalendarDay::parse(&first) else {
+        let Some(first) = self.first_day() else {
             return Ratio::zero();
         };
         let monday_is_0 =
