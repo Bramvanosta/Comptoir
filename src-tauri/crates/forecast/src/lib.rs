@@ -7,10 +7,12 @@
 //! contract, quote, survey, estimated or to estimate, and may carry a note of several lines. Its
 //! sales, each the way it is sold: visitors and a basket, by market, a gathering or an amount over
 //! the year, on a channel, and the value and the cost of one unit of each, from the products
-//! Profitability gives. Its application: the use cases that start, read and change the forecast,
-//! each write journaled as `forecast`, those of its sales, journaled as `forecast-sale`, and the
-//! undo of a write of the forecast, through its ports, the forecast written in a unit and read
-//! outside one.
+//! Profitability gives. Its calendar, the days open and the season of each month of the first
+//! year, proposed when it starts; and each sale month by month over the first year under it, the
+//! months together, their hours and the busiest month. Its application: the use cases that start,
+//! read and change the forecast and a month of its calendar, each write journaled as `forecast`,
+//! those of its sales, journaled as `forecast-sale`, the sales of the year read, and the undo of a
+//! write of the forecast, through its ports, the forecast written in a unit and read outside one.
 
 mod application;
 mod domain;
@@ -35,6 +37,7 @@ pub use application::sales::{
     UNKNOWN_CHANNEL_MESSAGE, UNKNOWN_FORMULA_MESSAGE, UNKNOWN_SALE_MESSAGE, add_sale, change_sale,
     delete_sale, list_sales, read_sale_unit, switch_market, take_last_year_spread,
 };
+pub use application::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
 pub use application::undo_write::{
     FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
     UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
@@ -57,3 +60,4 @@ pub use domain::sale::{
 pub use domain::sale_unit::{
     MissingInAUnit, SaleUnit, SaleUnitKind, UnitLine, mean_cost_rate, unit_of,
 };
+pub use domain::sales_of_the_year::{MonthOfTheSales, SaleFigures, SaleOfTheYear, SalesOfTheYear};

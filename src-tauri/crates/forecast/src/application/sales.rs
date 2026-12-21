@@ -583,14 +583,22 @@ where
     let Some(sale) = sale_read(ports.sales, id).await? else {
         return Ok(Err(unknown_sale()));
     };
-    let products = ports
-        .products
+    Ok(Ok(unit_read(ports.products, &sale).await?))
+}
+
+/// The unit of a sale, from the products of its channel as they are now and the cost of its
+/// formula.
+pub(super) async fn unit_read<P: ProductsForTheForecast>(
+    products: &P,
+    sale: &Sale,
+) -> Result<SaleUnit, P::Error> {
+    let of_the_channel = products
         .products_of_channel(sale.channel_id())
         .await?
         .unwrap_or_default();
     let formula = match sale.way() {
-        SaleWay::Gathering { formula, .. } => ports.products.cost_of_a_recipe(*formula).await?,
+        SaleWay::Gathering { formula, .. } => products.cost_of_a_recipe(*formula).await?,
         _ => None,
     };
-    Ok(Ok(unit_of(&sale, &products, formula.as_ref())))
+    Ok(unit_of(sale, &of_the_channel, formula.as_ref()))
 }

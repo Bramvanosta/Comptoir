@@ -11,8 +11,9 @@ use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, a_forecast}
 use comptoir_forecast::{
     ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest, ChangeMonthRequest,
     DAYS_MESSAGE, Forecast, ForecastChange, ForecastChanging, ForecastField,
-    MONTH_NOT_IN_THE_YEAR_MESSAGE, Month, Season, StartForecastPorts, StartForecastRequest,
-    UndoForecastWritePorts, UndoForecastWriteRequest, change_forecast, change_month, read_forecast,
+    MONTH_NOT_IN_THE_YEAR_MESSAGE, Month, SaleFigures, SaleId, SalesOfTheYear, SalesOfTheYearPorts,
+    Season, StartForecastPorts, StartForecastRequest, UndoForecastWritePorts,
+    UndoForecastWriteRequest, change_forecast, change_month, read_forecast, read_sales_of_the_year,
     start_forecast, undo_forecast_write,
 };
 use comptoir_journal::testing::contract::{example_station, time};
@@ -21,7 +22,8 @@ use comptoir_journal::{Actor, ChangeRecorder, WriteId};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Ratio, Refusal};
 use support::{
-    the_forecast_id, the_forecast_of_the_set, the_products_of_the_set, the_sales_of_the_set,
+    brunch, gouters, marche, salon, the_forecast_id, the_forecast_of_the_set,
+    the_products_of_the_set, the_sales_of_the_set,
 };
 
 /// The venue's today in these cases, 21 December 2026, at 10:00 in Paris.
@@ -68,6 +70,23 @@ impl Given {
         at_once(read_forecast(&self.unit))
             .unwrap_or_else(|e| panic!("the forecast: {e}"))
             .unwrap_or_else(|| panic!("a forecast"))
+    }
+
+    fn the_year(&self) -> SalesOfTheYear {
+        let ports = SalesOfTheYearPorts {
+            forecast: &self.unit,
+            products: &self.products,
+        };
+        at_once(read_sales_of_the_year(ports))
+            .unwrap_or_else(|e| panic!("the year: {e}"))
+            .unwrap_or_else(|| panic!("a forecast"))
+    }
+
+    /// The figures of a sale in August 2027.
+    fn in_august(&self, sale: SaleId) -> SaleFigures {
+        let year = self.the_year();
+        let found = year.sale(sale).unwrap_or_else(|| panic!("the sale {sale}"));
+        found.months[7].1.clone()
     }
 
     fn start(&self) -> Forecast {
@@ -203,7 +222,9 @@ fn proposes_monday_to_friday_of_each_month_winter_and_summer_when_it_starts() {
 // AC4: a month changed, refused and undone.
 
 /// AC4: August changed to 0 days and no season is kept, journaled as the days open and the seasons
-/// before and after; its undo brings August back as it was.
+/// before and after: August then sells nothing of the salon nor the brunch, no date, no helper and
+/// no hour, and still its 4 markets and 14 % of the goûters, 560 €. Its undo brings August back as
+/// it was.
 #[test]
 fn closes_august_and_undoes_it() {
     let given = Given::the_set();
@@ -221,13 +242,30 @@ fn closes_august_and_undoes_it() {
     assert_eq!(august, &(Ratio::zero(), None));
     assert_eq!(given.forecast().months_open(), 10);
     assert_eq!(given.forecast().days_open_in_the_year(), Ratio::from(225));
+    let (salon, brunch) = (given.in_august(salon()), given.in_august(brunch()));
+    assert!(salon.turnover.is_zero() && brunch.turnover.is_zero());
+    assert_eq!(
+        (salon.units, brunch.dates, brunch.helper.is_zero()),
+        (Some(Ratio::zero()), Some(Ratio::zero()), true)
+    );
+    assert!(salon.hours.is_zero() && brunch.hours.is_zero());
+    let markets = given.in_august(marche());
+    assert_eq!(
+        (markets.units, markets.turnover.euros().clone()),
+        (Some(Ratio::from(4)), Ratio::from(1_396))
+    );
+    assert_eq!(
+        given.in_august(gouters()).turnover.euros(),
+        &Ratio::from(560)
+    );
 
     given.undo(given.latest_write());
 
     assert_eq!(given.forecast(), before);
 }
 
-/// AC4: 22,5 days in August are kept, the season unchanged writing only the days open.
+/// AC4: 22,5 days in August are kept, the season unchanged writing only the days open, and count
+/// 22,5 days of visitors: 405 at the salon, 18 a day in summer, 3 219,75 €.
 #[test]
 fn keeps_half_a_day() {
     let given = Given::the_set();
@@ -239,6 +277,9 @@ fn keeps_half_a_day() {
     assert_eq!(changing.changed_fields, [ForecastField::DaysOpen]);
     assert_eq!(given.forecast().days_open()[7], Ratio::of(45, 2));
     assert_eq!(given.entries(), 1);
+    let salon = given.in_august(salon());
+    assert_eq!(salon.units, Some(Ratio::from(405)));
+    assert_eq!(salon.turnover.euros(), &Ratio::of(321_975, 100));
 }
 
 /// AC4: 32 days, 29 days in February 2027, −1 day and 22,3 days are refused `invalid_days`, and

@@ -33,3 +33,4 @@ pub mod month;
 pub mod product;
 pub mod sale;
 pub mod sale_unit;
+pub mod sales_of_the_year;
