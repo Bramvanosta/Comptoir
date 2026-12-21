@@ -892,7 +892,10 @@ the label shows after its text between parentheses in its own case, as "Note (fa
 field being never both (Q-904); a ref to the input
 or to the button of the select, for a screen that brings the focus to its first refused
 field), and their error sits in a region that is always there and announces it politely
-when it appears, without saying the same error twice; a Select with no option is
+when it appears, without saying the same error twice. A Field also takes what follows its label
+on its line outside its name (`labelAfter`, the mark of a value a reading by AI proposed), so that
+a screen never lays out a label of its own beside a field whose label is hidden: every field keeps
+the one gap of its label (CPT-19 of the acceptance of 0.3.0-rc.2). A Select with no option is
 disabled. The border of a field, of a select and of a secondary button (`--line-strong`) stands out
 at 3 to 1 from the white of its surface and from the background of the page (Q-905), which a
 component test holds. Each component is shown in each of its states

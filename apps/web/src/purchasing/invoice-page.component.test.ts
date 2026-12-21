@@ -105,8 +105,20 @@ function withTheMascarpone(
 }
 
 /** The marks of the reading after the labels of "Ou le créer". */
-const marksOf = (page: Page) =>
-  inspectorOf(page).locator(".invoice-marked-label .draft-interpreted");
+const marksOf = (page: Page) => inspectorOf(page).locator(".ui-label .draft-interpreted");
+
+/** The mascarpone's proposal with the reference of its supplier, every value interpreted. */
+const WITH_ITS_NOTE: Partial<ShownInvoiceLineProposal> = {
+  note: "Réf. EX-500",
+  interpreted: {
+    name: true,
+    type: true,
+    unit: true,
+    packSize: true,
+    packName: true,
+    note: true,
+  },
+};
 
 /** The database changed, as the window is told by the core. */
 async function dataChanged(page: Page): Promise<void> {
@@ -452,6 +464,7 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
   await checkScreen(page);
 });
 
+/** EX-2041 read without a supplier, the reading having read one as given. */
 test("CPT-29.7: Supprimer la facture asks first, then discards the invoice and its file, Factures opening", async ({
   page,
 }) => {
@@ -642,6 +655,40 @@ test("CPT-2: the mascarpone's form starts from what its reading proposes, each v
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
   await expect(rowOf(page, "Mascarpone 40 %")).toContainText("créé");
   expect(created).toHaveLength(1);
+});
+
+test("Recette 0.3.0-rc.2 CPT-19: every field of the line has its label at one gap above its input, and Contenant stands on the line of Format", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-fields-aligned", withTheMascarpone(WITH_ITS_NOTE));
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  await expect(marksOf(page)).toHaveCount(6);
+  /** The space between the label of a field and its input, and the top of its input. */
+  const gapOf = async (name: string) => {
+    const input = inspector.getByRole("textbox", { name, exact: true });
+    return input.evaluate((element) => {
+      // The nearest box that holds a label of its own: the field, or the format of the pack.
+      let label: Element | null = null;
+      for (let box = element.parentElement; box !== null && label === null; ) {
+        label = box.querySelector(":scope > .ui-label");
+        box = box.parentElement;
+      }
+      if (label === null) {
+        throw new Error("The field has no label.");
+      }
+      const top = element.getBoundingClientRect().top;
+      return { gap: top - label.getBoundingClientRect().bottom, top };
+    });
+  };
+  const quantity = await gapOf("Quantité");
+  for (const name of ["Nom", "Format", "Contenant", "Note de l'offre"]) {
+    expect((await gapOf(name)).gap, name).toBe(quantity.gap);
+  }
+  expect((await gapOf("Contenant")).top).toBe((await gapOf("Format")).top);
+  await keepScreen(page);
 });
 
 test("CPT-2: a type the reading is not sure of is none chosen, and asked before Créer et relier", async ({

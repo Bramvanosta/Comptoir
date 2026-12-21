@@ -51,7 +51,7 @@ export function PackFormat({
             {t("purchasing.article.packSize")}
           </span>
         ) : (
-          <span className="ui-label invoice-marked-label">
+          <span className="ui-label ui-label-with-after">
             <span id={labelId}>{t("purchasing.article.packSize")}</span>
             {labelAfter}
           </span>

@@ -503,7 +503,10 @@ function seeded(line: ShownInvoiceLine) {
   };
 }
 
-/** A label of "Ou le créer", the mark of the reading after it while the value is the reading's. */
+/**
+ * The label of a choice of "Ou le créer", the mark of the reading after it while the value is the
+ * reading's, laid out as the label of every field (`labelAfter` of `Field`).
+ */
 function MarkedLabel({
   label,
   isMarked,
@@ -512,16 +515,19 @@ function MarkedLabel({
   readonly isMarked: boolean;
 }): ReactElement {
   return (
-    <span className="ui-label invoice-marked-label">
+    <span className="ui-label ui-label-with-after">
       <span aria-hidden="true">{label}</span>
       {isMarked ? <InterpretedMark /> : null}
     </span>
   );
 }
 
-/** A text field of "Ou le créer" under its label, marked while the value is the reading's. */
+/**
+ * A text field of "Ou le créer": the field of every form, at its one gap under its label, the mark
+ * of the reading after the label while the value is the reading's (CPT-19 of the acceptance of
+ * 0.3.0-rc.2).
+ */
 function MarkedField({
-  label,
   isMarked,
   ...field
 }: {
@@ -533,12 +539,7 @@ function MarkedField({
   readonly placeholder?: string;
   readonly error?: string;
 }): ReactElement {
-  return (
-    <div className="invoice-marked">
-      <MarkedLabel label={label} isMarked={isMarked} />
-      <Field label={label} isLabelHidden {...field} />
-    </div>
-  );
+  return <Field {...field} {...(isMarked ? { labelAfter: <InterpretedMark /> } : {})} />;
 }
 
 /**

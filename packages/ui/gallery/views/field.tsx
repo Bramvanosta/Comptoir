@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Field, type FieldProps, FieldType } from "../../src/index.ts";
+import { Field, type FieldProps, FieldType, SparklesIcon } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
@@ -88,6 +88,21 @@ export const FIELD_VIEWS: readonly View[] = [
       label: "Chercher un article",
       isLabelHidden: true,
       placeholder: "Chercher un article",
+    }),
+  },
+  // A label followed by the mark of a value a reading by AI proposed, at the gap of every field
+  // (CPT-19 of the acceptance of 0.3.0-rc.2).
+  {
+    ...FIELD,
+    state: "label-after",
+    render: supplierName({
+      label: "Contenant",
+      defaultValue: "sac",
+      labelAfter: (
+        <span className="gallery-mark" role="img" aria-label="Interprété par l'IA">
+          <SparklesIcon />
+        </span>
+      ),
     }),
   },
   // A text of a few lines, the note of a supplier (CPT-29.9).

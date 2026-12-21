@@ -2444,3 +2444,10 @@ Decided by Bram on 2026-12-21 ("ok, je te fais confiance"), on the recommendatio
 24. The scenarios chosen in the export sheet are one choice for the workbook and the dossier (CPT-27.15, CPT-27.16).
 25. The assistant exports the forecast into Téléchargements and answers the path (CPT-27.34).
 26. The screens not drawn (the basket's sheet, the scenarios' sheets, the VAT fields, "Premier mois", the row "TVA reversée") are built as their neighbours and logged as gaps; the project's fields and the logo's row are drawn first.
+
+### One gap between a label and its field
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-19), shown "Ou le créer" whose "Nom" and "Note de l'offre" stood closer to their label than "Format", and "Contenant" lower than "Format" beside it.
+
+- **One field component, one gap.** Every field takes its label from `Field` of `@comptoir/ui`, at its one gap; a mark after the label, such as the mark of a value the reading by AI interpreted, is given to `Field` (`labelAfter`) and never makes a label of its own.
+- **Contenant on the line of Format.** The two fields of a pack stand on one line, their labels and their inputs at the same height.

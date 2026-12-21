@@ -143,24 +143,9 @@
   white-space: nowrap;
 }
 
-/* CPT-2: "Ou le créer" seeded from the reading of the line. The mark of the reading after a label,
-   6 after it, as the mockup draws the sparkles of the draft of a recipe; the line that says the
-   form was interpreted, its sparkles before it; what a choice none made asks, in the warning's
-   tone. */
-.invoice-marked-label {
-  display: flex;
-  align-items: center;
-}
-
-.invoice-marked-label > * + * {
-  margin-left: var(--space-6);
-}
-
-.invoice-marked {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
+/* CPT-2: "Ou le créer" seeded from the reading of the line. The mark of the reading follows a label
+   as every field lays it out (`.ui-label-with-after`); the line that says the form was
+   interpreted, its sparkles before it; what a choice none made asks, in the warning's tone. */
 .invoice-interpreted {
   display: flex;
   align-items: center;

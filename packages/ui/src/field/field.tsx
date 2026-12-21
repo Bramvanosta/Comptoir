@@ -21,6 +21,11 @@ export type FieldProps = Requirement & {
   readonly label: string;
   /** A field named for assistive technology alone, where the screen shows what it is for. */
   readonly isLabelHidden?: boolean;
+  /**
+   * What follows the label on its line, outside its name: the mark of a value a reading by AI
+   * proposed. The label keeps its gap to the input.
+   */
+  readonly labelAfter?: ReactNode;
   readonly type?: FieldType;
   /** What is said under the input: a text, or a text with a mark before it. */
   readonly hint?: ReactNode;
@@ -55,13 +60,15 @@ export type FieldProps = Requirement & {
 };
 
 /**
- * A text input under its label, with a hint and an error under it, both tied to the input for
+ * A text input under its label, at the one gap of every field (CPT-19 of the acceptance of
+ * 0.3.0-rc.2), with a hint and an error under it, both tied to the input for
  * assistive technology; the error is announced when it appears. A text of several lines is a text
  * area.
  */
 export function Field({
   label,
   isLabelHidden = false,
+  labelAfter,
   type = FieldType.Text,
   hint,
   error,
@@ -115,10 +122,17 @@ export function Field({
   );
   return (
     <div className="ui-field">
-      {isLabelHidden ? null : (
+      {isLabelHidden ? null : labelAfter === undefined ? (
         <label htmlFor={id} className="ui-label">
           <LabelText label={label} optional={optional} />
         </label>
+      ) : (
+        <span className="ui-label ui-label-with-after">
+          <label htmlFor={id}>
+            <LabelText label={label} optional={optional} />
+          </label>
+          {labelAfter}
+        </span>
       )}
       {after === undefined ? (
         control
