@@ -81,6 +81,11 @@ h1 {
   max-width: 100%;
 }
 
+/* The width of what the inspector holds: 352 points, less its padding of 24 on each side. */
+.as-wide-as-an-inspector {
+  width: 304px;
+}
+
 /* The room an open list takes under its select. */
 .room-below {
   padding-bottom: 190px;

@@ -207,8 +207,8 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use undo::{
-    RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WriteNotUndoneShown,
-    WriteUndone,
+    RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WholeObjectChange,
+    WriteNotUndoneShown, WriteUndone,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
 pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};

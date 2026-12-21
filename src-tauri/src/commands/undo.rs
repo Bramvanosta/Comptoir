@@ -36,13 +36,15 @@ use uuid::Uuid;
 
 use super::full_costs::costs_at_another_price;
 use super::journal::{action_of, actor_of};
-use super::journal_said::{named_in_a_sentence, names_shown, ratio_of, said_of, values_shown};
+use super::journal_said::{
+    QUANTITY_LABEL, named_in_a_sentence, names_shown, ratio_of, said_of, values_shown,
+};
 use super::offer_comparison::{changed, detail_of, per_unit_shown, recipes_counted};
 use super::recipe_draft::with_its_first_letter;
 use crate::contract::{
     CountedParts, ErrorDto, JournalActor, JournalNamesShown, JournalSaid, RecipeOfAnUndo,
-    ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, UndoReason, WriteNotUndone,
-    WriteNotUndoneShown, WriteUndone, sentence_of,
+    ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, UndoReason, WholeObjectChange,
+    WriteNotUndone, WriteNotUndoneShown, WriteUndone, sentence_of,
 };
 use crate::journal::JournalPorts;
 use crate::journal_to_read::OBJECT_NAMINGS;
@@ -247,23 +249,67 @@ where
 }
 
 /// An object of the write as the inspector shows it, its values written as the detail writes them,
-/// each with its row (`row_of`), and the icon of what a component is made of.
+/// each with its row (`row_of`), and the icon of what a component is made of. A component added
+/// or removed is one row (`whole_component`).
 fn object_shown(listed: &ListedEntry, icon: Option<String>) -> ShownObjectOfAWrite {
     let entry = &listed.entry;
     let kind = entry.object_kind();
     let names = names_shown(kind, &listed.object_names);
     let said = said_of(kind);
+    let values = values_shown(kind, entry.action(), entry.fields(), &listed.object_names);
+    let whole = match entry.action() {
+        ChangeAction::Created => Some(WholeObjectChange::Added),
+        ChangeAction::Deleted => Some(WholeObjectChange::Removed),
+        ChangeAction::Changed => None,
+    };
     ShownObjectOfAWrite {
         icon,
         said,
         action: action_of(entry.action()),
-        values: values_shown(kind, entry.action(), entry.fields(), &listed.object_names)
-            .into_iter()
-            .map(|(label, before, after)| row_of(said, &names, label, before, after))
-            .collect(),
+        values: match (said, whole) {
+            (JournalSaid::Component, Some(whole)) => vec![whole_component(&names, &values, whole)],
+            _ => values
+                .into_iter()
+                .map(|(label, before, after)| row_of(said, &names, label, before, after))
+                .collect(),
+        },
         names_shown: names,
     }
 }
+
+/// The one row of a component added to a recipe or removed from it, rather than a row for its
+/// article and one for its quantity, which goes with it: what it is with its quantity
+/// (`bicarbonate alimentaire, 4 g`), and what the write did to it under it (acceptance of
+/// 0.3.0-rc.2, CPT-34).
+fn whole_component(
+    names: &JournalNamesShown,
+    values: &[(String, Option<String>, Option<String>)],
+    whole: WholeObjectChange,
+) -> ShownValueOfAWrite {
+    let quantity = values
+        .iter()
+        .find(|(label, _, _)| label == QUANTITY_LABEL)
+        .and_then(|(_, before, after)| before.as_ref().or(after.as_ref()));
+    let title = quantity.map_or_else(
+        || names.component.clone(),
+        |quantity| format!("{}, {quantity}", names.component),
+    );
+    let detail = match whole {
+        WholeObjectChange::Added => "Ajout\u{E9}",
+        WholeObjectChange::Removed => "Retir\u{E9}",
+    };
+    ShownValueOfAWrite {
+        label: COMPONENT_LABEL.to_string(),
+        title,
+        detail: Some(detail.to_string()),
+        before: None,
+        after: None,
+        whole: Some(whole),
+    }
+}
+
+/// The label of the row of a component added or removed whole.
+const COMPONENT_LABEL: &str = "Composant";
 
 /// A value of an object with its row in the inspector: a component titled by what it is, the value
 /// under it in lower case; a price or an offer titled by the value, its supplier under it; any
@@ -291,6 +337,7 @@ fn row_of(
         detail,
         before,
         after,
+        whole: None,
     }
 }
 
@@ -717,6 +764,7 @@ fn price_said(
         detail: None,
         before: after.map(|price| shown_amount(price.amount())),
         after: now.map(|price| shown_amount(price.amount())),
+        whole: None,
     };
     (said, value)
 }

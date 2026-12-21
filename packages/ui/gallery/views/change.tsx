@@ -67,4 +67,36 @@ export const CHANGE_VIEWS: readonly View[] = [
       </div>
     ),
   },
+  // In the width of the inspector, each title keeps the width it needs: a change beside its title
+  // while both hold on one line, else under it at the end of the row (acceptance of 0.3.0-rc.2,
+  // CPT-34).
+  {
+    ...CHANGE,
+    state: "wrapping",
+    render: () => (
+      <div className="as-wide-as-an-inspector">
+        <List label="Le changement">
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon, size: BadgeSize.Line }}
+            title="Prix"
+            subtitle="Laiterie exemple"
+            isEndWrapping
+          >
+            <Change before="9,40 €" after="9,70 €" />
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Lavender, icon: LeafIcon, size: BadgeSize.Line }}
+            title="bicarbonate alimentaire"
+            subtitle="quantité"
+            isEndWrapping
+          >
+            <Change before="4 g" after="5 g" />
+          </ListRow>
+          <ListRow title="Nom" isEndWrapping>
+            <Change before="Tarte citron" after="Tartelette citron" />
+          </ListRow>
+        </List>
+      </div>
+    ),
+  },
 ];

@@ -4750,7 +4750,10 @@ daysOld: number; sinceShown: string }) & { reason?: never } |
  *  on the side where it has none (an object created has nothing before). Its row in the inspector
  *  (CPT-16.13): a component titled by what it is (`Crème citron`), the value under it in lower
  *  case (`quantité`); a price or an offer titled by the value (`Prix`), its supplier under it
- *  (`Laiterie exemple`); any other object titled by the value alone.
+ *  (`Laiterie exemple`); any other object titled by the value alone. A component added to a
+ *  recipe or removed from it is one row, `whole`, which no value before or after follows: titled
+ *  by what it is with its quantity (`bicarbonate alimentaire, 4 g`), `Ajouté` or `Retiré` under it
+ *  (acceptance of 0.3.0-rc.2, CPT-34); `null` for a value.
  */
 export type ShownValueOfAWrite = {
 	label: string,
@@ -4758,6 +4761,7 @@ export type ShownValueOfAWrite = {
 	detail: string | null,
 	before: string | null,
 	after: string | null,
+	whole: WholeObjectChange | null,
 };
 
 /**
@@ -5321,6 +5325,12 @@ export type VenueChange = {
 
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */
 export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
+
+/**
+ *  What the write did to an object its row shows whole: added it, or removed it, which the row
+ *  strikes through.
+ */
+export type WholeObjectChange = "added" | "removed";
 
 /**
  *  The reason of a refused undo of a write, and its sentence as the core writes it, which the

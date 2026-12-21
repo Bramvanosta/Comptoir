@@ -2572,3 +2572,11 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-32), shown t
 
 - **The window never scrolls, only the columns do, each with its own bar.** The second bar was the main column's, which held the list and the inspector side by side, the inspector kept in place over it (`sticky`): the list scrolled the column, and the column's bar ran along the edge of the window beside the inspector's.
 - **Beside an inspector, the content scrolls itself.** The content and the inspector are as high as the window under the toolbar and each scrolls on its own, as `.pa-content` and the inspector of Prune A do; the main column that holds them no longer scrolls. A screen without an inspector keeps its main column scrolling under the toolbar, as decided on 2026-12-05. A modal popup holds the scroll of the content as it held the main column's.
+
+### The change of a component, in one row
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-34), shown "Le changement" of a component removed in the inspector of Activité: its name cut after a few letters by the value beside it, and two rows, its article and its quantity, where removing the article removes its quantity.
+
+- **One row for a component added or removed.** What it is with its quantity ("bicarbonate alimentaire, 4 g", example), struck through when removed, "Retiré" or "Ajouté" under it. The core writes the row (`whole` of `ShownValueOfAWrite`), as it writes every row of the inspector.
+- **A title is never cut for its value.** Any other row keeps its title at the width it needs, its change beside it while both hold on one line, else under it at the end of the row (`isEndWrapping` of `ListRow`).
+- The gap from the mockups is G-rc3-34 (`tickets/25-interface-on-prune-a/gaps.md`).
