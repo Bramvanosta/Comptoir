@@ -30,7 +30,8 @@ const componentLineOf = (page: Page, name: string) =>
 const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
 /**
  * Opens the form of a new price of the plaque of the dairy, the preferred offer of the butter, from
- * "Changer le prix" of its menu "…", once its prices are read; gives the form, in its card.
+ * "Changer le prix" of its menu "…", once its prices are read; gives the form, in a popover beside
+ * its card.
  */
 async function openThePriceForm(page: Page) {
   await expect(prices(page).locator(".article-prices-since").first()).toBeVisible();
@@ -38,9 +39,8 @@ async function openThePriceForm(page: Page) {
     .getByRole("button", { name: "Autres actions, l'offre Laiterie exemple, plaque de 1 kg" })
     .click();
   await page.getByRole("menuitem", { name: "Changer le prix" }).click();
-  return page.getByRole("form", {
-    name: "Changer le prix de l'offre Laiterie exemple, plaque de 1 kg",
-  });
+  const name = "Changer le prix de l'offre Laiterie exemple, plaque de 1 kg";
+  return page.getByRole("dialog", { name }).getByRole("form", { name });
 }
 /** The cell of the price of an article in the table of Articles. */
 const priceCellOf = (page: Page, name: string) =>
@@ -78,8 +78,8 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   await expect(priceCellOf(page, BUTTER)).toHaveText(
     /^9,40\s€\s\/ kg\s*depuis le 12 nov\., facture EX-2026$/u,
   );
-  // The form of a new price in the card of the plaque, from its menu (CPT-8 of the acceptance of
-  // 0.3.0-rc.1).
+  // The form of a new price in a popover beside the card of the plaque, from its menu (CPT-8 of the
+  // acceptances of 0.3.0-rc.1 and 0.3.0-rc.2).
   const form = await openThePriceForm(page);
   const day = form.getByLabel("À partir du", { exact: true });
   await expect(day).toHaveValue("30 nov. 2026");

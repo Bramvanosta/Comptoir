@@ -252,7 +252,10 @@ const AMOUNT_REFUSED =
 const AMOUNT_AMBIGUOUS = "Une virgule avant les centimes, comme 9,40.";
 const UNREACHABLE = "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.";
 
-/** The form of a new price, in the card of the plaque (CPT-8 of the acceptance of 0.3.0-rc.1). */
+/**
+ * The form of a new price of the plaque, in a popover beside its card (CPT-8 of the acceptances of
+ * 0.3.0-rc.1 and 0.3.0-rc.2).
+ */
 const priceForm = (page: Page) =>
   page.getByRole("form", { name: "Changer le prix de l'offre Laiterie exemple" });
 const dateField = (page: Page) => priceForm(page).getByLabel("À partir du", { exact: true });
@@ -1024,7 +1027,7 @@ const WITH_THE_CARTON: ArticleHeld = { ...OF_THE_MOCKUP, offers: [DAIRY, CARTON]
 // The price of the carton from 3 November, as the core writes it, and one saved today.
 const CARTON_PRICE = "00000000-0000-4000-8000-0000000007d1";
 
-test("Acceptance CPT-8: Prix de l'offre retenue keeps its figure and its offer, without the form of a new price, which opens in the card of the plaque from Changer le prix of its menu", async ({
+test("Acceptance CPT-8: Prix de l'offre retenue keeps its figure and its offer, without the form of a new price, which opens in a popover beside the card of the plaque from Changer le prix of its menu", async ({
   page,
 }) => {
   await openThePrices(page, "price-change-in-the-card", WITH_THE_CARTON);
@@ -1038,20 +1041,32 @@ test("Acceptance CPT-8: Prix de l'offre retenue keeps its figure and its offer, 
   await expect(page.getByRole("menuitem").first()).toHaveText("Changer le prix");
   await page.getByRole("menuitem", { name: "Changer le prix" }).click();
   const card = page.locator(".offer-card").filter({ hasText: "Laiterie exemple" });
-  await expect(card.getByRole("form")).toBeVisible();
+  const popover = page.getByRole("dialog", { name: "Changer le prix de l'offre Laiterie exemple" });
+  await expect(popover.getByRole("form")).toBeVisible();
+  await expect(card.getByRole("form")).toHaveCount(0);
   await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await expect(amountField(page)).toBeFocused();
   await expect(priceForm(page).getByRole("button")).toHaveText(["Annuler", "Enregistrer"]);
   await keepScreen(page);
 
   await priceForm(page).getByRole("button", { name: "Annuler" }).click();
-  await expect(priceForm(page)).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Autres actions, l'offre Laiterie exemple" }),
-  ).toBeFocused();
+  await expect(popover).toHaveCount(0);
+  await expect(card).toBeFocused();
 });
 
-test("Acceptance CPT-8: Changer le prix of an offer that is not the preferred one saves a price of that offer from its card, and the offers are read again", async ({
+test("Acceptance CPT-8, reopened: Escape closes the popover of a new price, the focus back on the card of its offer", async ({
+  page,
+}) => {
+  await openThePrices(page, "price-change-escaped", WITH_THE_CARTON);
+  await openThePriceForm(page);
+
+  await page.keyboard.press("Escape");
+
+  await expect(priceForm(page)).toHaveCount(0);
+  await expect(page.locator(".offer-card").filter({ hasText: "Laiterie exemple" })).toBeFocused();
+});
+
+test("Acceptance CPT-8: Changer le prix of an offer that is not the preferred one saves a price of that offer from its popover, and the offers are read again", async ({
   page,
 }) => {
   await openThePrices(page, "price-change-of-another-offer", WITH_THE_CARTON);
@@ -1091,7 +1106,9 @@ test("Acceptance CPT-8: Changer le prix of an offer that is not the preferred on
 
   await page.getByRole("button", { name: "Autres actions, l'offre Grossiste exemple" }).click();
   await page.getByRole("menuitem", { name: "Changer le prix" }).click();
-  await expect(cartonCard(page).getByRole("form")).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Changer le prix de l'offre Grossiste exemple" }),
+  ).toBeVisible();
   await expect(cartonForm(page).getByLabel("À partir du", { exact: true })).toHaveValue(
     "30 nov. 2026",
   );

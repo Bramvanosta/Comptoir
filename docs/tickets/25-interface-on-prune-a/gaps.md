@@ -1312,11 +1312,11 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Built: evidence/0.3.0-rc.1/article-additions-menu-light-1280.png
 
 ### G-rc3-8
-- Ticket: Acceptance of 0.3.0-rc.1, CPT-8
-- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in its card, under its pack and its unit price, with "Annuler" before "Enregistrer". The mockups draw no form in a card, and no menu item "Changer le prix".
-- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price. The screenshot is taken natively, the form open in the card of the plaque.
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-8, reopened at the acceptance of 0.3.0-rc.2
+- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in a popover on the left of its card, as "Modifier l'offre" opens its own (`Offre-modifier`), with "Annuler" before "Enregistrer". The mockups draw no form of a price in a popover, and no menu item "Changer le prix".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price; then, at that of 0.3.0-rc.2, the form in a popover rather than in the card (decisions.md, "The price of an offer, changed in a popover"). The screenshot of 0.3.0-rc.1 shows the form in the card; the popover is in the CI artifact.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
-- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png (rc.1); the CI artifact `component-screenshots`, article-prices-price-change-in-the-card-light-1280.png (rc.2, the popover)
 
 ### G-rc3-10
 - Ticket: Acceptance of 0.3.0-rc.1, CPT-10, an article deleted with its offers
