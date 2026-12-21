@@ -257,7 +257,7 @@ test("CPT-15.13 AC5: Beurre doux merged into Beurre doux 82 % leaves Articles be
   await entry(page, "Recettes").click();
   // The list read, so that the sheet of the creation is not opened again under what is typed.
   await expect(
-    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("15 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
   await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Recette exemple");

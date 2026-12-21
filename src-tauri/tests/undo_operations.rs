@@ -20,7 +20,7 @@ fn euros(figure: &str) -> String {
 }
 
 /// CPT-16.9 AC1: the assistant's price of the butter read to undo, the sentence of the sheet, the
-/// price before and after it, and the six recipes that hold the butter with their cost per unit
+/// price before and after it, and the seven recipes that hold the butter with their cost per unit
 /// now and after, as the reads of the full cost answer them.
 #[tokio::test]
 async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_changes() {
@@ -36,7 +36,7 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
         read.said.as_deref(),
         Some(
             format!(
-                "Le prix de {} du 30 nov. est retir\u{E9} : {} redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                "Le prix de {} du 30 nov. est retir\u{E9} : {} redevient le prix actuel de Beurre doux 82 %. 7 recettes changent de co\u{FB}t.",
                 euros("9,70"),
                 euros("9,40")
             )
@@ -80,7 +80,7 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
         read.undone_shown,
         "Changement de Assistant exemple annul\u{E9}"
     );
-    assert_eq!(read.recipes_shown, "6 recettes");
+    assert_eq!(read.recipes_shown, "7 recettes");
     let mut names: Vec<&str> = read
         .recipes
         .iter()
@@ -93,6 +93,7 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
             "Cookie chocolat noisette",
             "Cr\u{E8}me citron",
             "Financier noisette",
+            "Formule brunch",
             "Paris-brest individuel",
             "P\u{E2}te sucr\u{E9}e",
             "Tartelette citron meringu\u{E9}e",
@@ -242,7 +243,7 @@ async fn an_unknown_write_is_refused() {
 }
 
 /// CPT-16.9: a price corrected, which journals its amount alone, read to undo: its amount comes
-/// back, and the six recipes are costed.
+/// back, and the seven recipes are costed.
 #[tokio::test]
 async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipes_costed() {
     let set = UndoOnSqlite::new().await;
@@ -254,13 +255,13 @@ async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipe
         read.said.as_deref(),
         Some(
             format!(
-                "Le prix du 12 nov. revient \u{E0} {}. 6 recettes changent de co\u{FB}t.",
+                "Le prix du 12 nov. revient \u{E0} {}. 7 recettes changent de co\u{FB}t.",
                 euros("9,40")
             )
             .as_str()
         )
     );
-    assert_eq!(read.recipes.len(), 6);
+    assert_eq!(read.recipes.len(), 7);
     assert!(
         read.recipes
             .iter()
@@ -283,7 +284,7 @@ async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipe
     );
 }
 
-/// CPT-16.9: a price removed read to undo comes back as the current price, the six recipes costed.
+/// CPT-16.9: a price removed read to undo comes back as the current price, the seven recipes costed.
 #[tokio::test]
 async fn a_price_removed_read_to_undo_comes_back_as_the_current_price() {
     let set = UndoOnSqlite::new().await;
@@ -295,7 +296,7 @@ async fn a_price_removed_read_to_undo_comes_back_as_the_current_price() {
         read.said.as_deref(),
         Some(
             format!(
-                "Le prix de {} du 12 nov. revient : il redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de co\u{FB}t.",
+                "Le prix de {} du 12 nov. revient : il redevient le prix actuel de Beurre doux 82 %. 7 recettes changent de co\u{FB}t.",
                 euros("9,40")
             )
             .as_str()

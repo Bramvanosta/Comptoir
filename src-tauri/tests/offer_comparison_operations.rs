@@ -153,7 +153,7 @@ fn cpt_15_9_ac1_the_butters_offers_compared_with_the_carton_selected() {
     );
     assert_eq!(
         if_chosen.said,
-        "6 recettes moins ch\u{E8}res, aucune ne passe sous son objectif."
+        "7 recettes moins ch\u{E8}res, aucune ne passe sous son objectif."
     );
 }
 
@@ -171,7 +171,7 @@ fn line_of<'a>(comparison: &'a ShownOfferComparison, name: &str) -> (&'a str, &'
     (&recipe.cost_shown, &recipe.before_shown, &recipe.rate)
 }
 
-/// CPT-15.9 AC2: on Salon de thé, the six recipes whose cost changes, the tart at its target, the
+/// CPT-15.9 AC2: on Salon de thé, the seven recipes whose cost changes, the tart at its target, the
 /// financier not sold there, the two bases said so.
 #[test]
 fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
@@ -184,7 +184,7 @@ fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
         .as_ref()
         .expect("what retaining it changes");
     assert_eq!(if_chosen.title, "Si tu retiens Grossiste exemple");
-    assert_eq!(if_chosen.recipes_shown, "6 recettes");
+    assert_eq!(if_chosen.recipes_shown, "7 recettes");
     assert_eq!(if_chosen.channel_name.as_deref(), Some("Salon de th\u{E9}"));
     let names: Vec<&str> = if_chosen
         .recipes
@@ -198,6 +198,7 @@ fn cpt_15_9_ac2_the_recipes_if_the_carton_is_retained_on_salon_de_the() {
             "Cookie chocolat noisette",
             "Financier noisette",
             "Paris-brest individuel",
+            "Formule brunch",
             "P\u{E2}te sucr\u{E9}e",
             "Cr\u{E8}me citron",
         ],
@@ -267,7 +268,7 @@ fn cpt_15_9_ac2_on_marche_the_rates_are_those_of_marche() {
 }
 
 /// CPT-15.9: an offer at the unit price of the preferred one changes no recipe: Profitability
-/// answers the six recipes that reach the butter, none of whose cost changes, and none is counted.
+/// answers the seven recipes that reach the butter, none of whose cost changes, and none is counted.
 #[test]
 fn cpt_15_9_an_offer_at_the_same_unit_price_changes_no_recipe() {
     let seau = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0b51);
@@ -695,7 +696,7 @@ fn cpt_15_9_an_offer_without_a_price_selected_says_the_recipes_change_without_a_
         (if_chosen.figure, if_chosen.said.as_str()),
         (
             None,
-            "6 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
+            "7 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
         )
     );
 }
@@ -734,9 +735,9 @@ fn cpt_15_9_what_passes_below_its_target_is_counted_on_the_channel_shown() {
             said(&at_thirty, on_marche),
         ],
         [
-            "6 recettes plus ch\u{E8}res, 1 passe sous son objectif.",
-            "6 recettes plus ch\u{E8}res, aucune ne passe sous son objectif.",
-            "6 recettes plus ch\u{E8}res, 2 passent sous leur objectif.",
+            "7 recettes plus ch\u{E8}res, 1 passe sous son objectif.",
+            "7 recettes plus ch\u{E8}res, aucune ne passe sous son objectif.",
+            "7 recettes plus ch\u{E8}res, 2 passent sous leur objectif.",
         ]
     );
 }
@@ -811,7 +812,7 @@ fn cpt_15_9_a_free_sample_selected_is_not_said_cheaper() {
         (if_chosen.figure, if_chosen.said.as_str()),
         (
             None,
-            "6 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
+            "7 recettes changent de co\u{FB}t, aucune ne passe sous son objectif."
         )
     );
 }
@@ -1015,16 +1016,16 @@ fn lines_of(change: &ShownPriceChange) -> Vec<(&str, &str, &str, &str)> {
         .collect()
 }
 
-/// CPT-15.9 AC3: the butter's last change, from 9,10 € to 9,40 € the plaque: its six recipes, and
+/// CPT-15.9 AC3: the butter's last change, from 9,10 € to 9,40 € the plaque: its seven recipes, and
 /// the four margins it lowered under their target, none for the tart on Salon de thé.
 #[test]
-fn cpt_15_9_ac3_the_butters_last_change_says_its_six_recipes_and_four_margins() {
+fn cpt_15_9_ac3_the_butters_last_change_says_its_seven_recipes_and_four_margins() {
     let station = the_example_station();
 
     let change = the_butters_last_change(&station).expect("a change");
 
     assert_eq!(change.title, "Ce que la hausse a chang\u{E9}");
-    assert_eq!(change.recipes_shown, "6 recettes");
+    assert_eq!(change.recipes_shown, "7 recettes");
     let lines = lines_of(&change);
     assert!(
         lines.contains(&(

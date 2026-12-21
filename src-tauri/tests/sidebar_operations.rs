@@ -222,6 +222,7 @@ async fn cpt_25_10_ac1_the_sidebar_of_the_example_data_counts_each_category_the_
             ("Entremets", "rose", "cake-slice", "1"),
             ("Boissons", "green", "tasse-the", "4"),
             ("Bases", "lavender", "layers", "4"),
+            ("Formules", "lavender", "cake-slice", "1"),
         ])
     );
     // On Salon de thé, the first channel: the paris-brest under its target and the entremets,

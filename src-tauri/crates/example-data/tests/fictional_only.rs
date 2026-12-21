@@ -1,9 +1,9 @@
 //! The set is fictional: every e-mail it and its reference cases write is in `exemple.test`, the
 //! venue and every supplier are named as examples, and every channel, appliance and fixed charge
 //! bears a common name, no brand nor business. The cases of `fictional-only.test.ts`, and CPT-14.9
-//! AC5.
+//! AC5, and those of the forecast (CPT-27.19 AC1).
 
-use comptoir_example_data::{REFERENCE_CASES_FILE, example_data, invoice_files};
+use comptoir_example_data::{ExampleSaleWay, REFERENCE_CASES_FILE, example_data, invoice_files};
 
 const EXAMPLE_DOMAIN: &str = "exemple.test";
 const EXAMPLE_NAME: &str = " exemple";
@@ -188,4 +188,90 @@ fn tells_a_common_name_from_a_brand_a_business_or_a_model() {
     assert!(!is_a_common_name("Cabinet Nom exemple"));
     assert!(!is_a_common_name("Batteur X200"));
     assert!(!is_a_common_name(""));
+}
+
+/// The words of a note that cite where a figure comes from, a document or a body a real one would
+/// name: such a note names it as an example.
+const WORDS_OF_A_SOURCE: [&str; 6] = [
+    "contrat",
+    "devis",
+    "sondage",
+    "proposition",
+    "aide",
+    "réseau",
+];
+
+/// The tax the forecast names by its initials, as everyone writes it, no business nor person.
+const A_TAX_BY_ITS_INITIALS: &str = "CFE";
+
+/// CPT-27.19 AC1: the forecast names no person, business or place: every sale, charge, person of
+/// the staff, investment, loan, aid, helper and scenario bears a common name, the one tax by its
+/// initials, and every note that cites a document or a body names it as an example.
+#[test]
+fn cpt_27_19_ac1_the_forecast_bears_common_names_and_each_note_citing_a_source_names_it_as_an_example()
+ {
+    let data = example_data();
+    let forecast = &data.forecast;
+    let mut names: Vec<&str> = forecast.sales.iter().map(|sale| sale.name).collect();
+    let mut notes: Vec<&str> = forecast.sales.iter().filter_map(|sale| sale.note).collect();
+    for sale in &forecast.sales {
+        if let ExampleSaleWay::Gathering {
+            helper: Some(helper),
+            ..
+        } = &sale.way
+        {
+            names.push(helper.name);
+        }
+    }
+    names.extend(forecast.charges.iter().map(|charge| charge.name));
+    notes.extend(forecast.charges.iter().filter_map(|charge| charge.note));
+    names.extend(forecast.staff.iter().map(|person| person.name));
+    notes.extend(forecast.staff.iter().filter_map(|person| person.note));
+    names.extend(
+        forecast
+            .investments
+            .iter()
+            .map(|investment| investment.name),
+    );
+    names.extend(
+        forecast
+            .investments
+            .iter()
+            .map(|investment| investment.category),
+    );
+    notes.extend(
+        forecast
+            .investments
+            .iter()
+            .filter_map(|investment| investment.note),
+    );
+    names.extend(forecast.financing.loans.iter().map(|loan| loan.name));
+    notes.extend(forecast.financing.loans.iter().filter_map(|loan| loan.note));
+    names.extend(forecast.financing.aids.iter().map(|aid| aid.name));
+    notes.extend(forecast.financing.aids.iter().filter_map(|aid| aid.note));
+    names.extend(forecast.scenarios.iter().map(|scenario| scenario.name));
+    names.extend(data.categories.iter().map(|category| category.name));
+
+    assert_eq!(
+        names
+            .iter()
+            .filter(|name| !is_a_common_name(name) && **name != A_TAX_BY_ITS_INITIALS)
+            .collect::<Vec<_>>(),
+        Vec::<&&str>::new()
+    );
+    let citing: Vec<&&str> = notes
+        .iter()
+        .filter(|note| {
+            let lower = note.to_lowercase();
+            WORDS_OF_A_SOURCE.iter().any(|word| lower.contains(word))
+        })
+        .collect();
+    assert_eq!(citing.len(), 7, "{citing:?}");
+    assert_eq!(
+        citing
+            .into_iter()
+            .filter(|note| !note.contains(EXAMPLE_NAME))
+            .collect::<Vec<_>>(),
+        Vec::<&&str>::new()
+    );
 }

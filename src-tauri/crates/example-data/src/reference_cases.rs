@@ -133,16 +133,24 @@ pub(crate) fn unit_of(text: &str, line: usize) -> Result<Unit, MalformedCase> {
     }
 }
 
-/// A number and a unit after its last space: `1 400 g`.
+/// A figure or a fraction of two: `1 400` or `739/12`.
+fn is_a_figure_or_a_fraction(text: &str) -> bool {
+    text.split_once('/').map_or_else(
+        || is_a_figure(text),
+        |(numerator, denominator)| is_a_figure(numerator) && is_a_figure(denominator),
+    )
+}
+
+/// A number, or a fraction of two, and a unit after its last space: `1 400 g`, `739/12 g`.
 pub(crate) fn quantity_of(text: &str, line: usize) -> Result<Quantity, MalformedCase> {
     let Some((number, unit)) = text
         .trim()
         .rsplit_once(' ')
-        .filter(|(number, unit)| is_a_figure(number) && is_a_word(unit))
+        .filter(|(number, unit)| is_a_figure_or_a_fraction(number) && is_a_word(unit))
     else {
         return Err(shape_refused(text, A_QUANTITY, line));
     };
-    Ok(Quantity::of(number_of(number, line)?, unit_of(unit, line)?))
+    Ok(Quantity::of(figure_of(number, line)?, unit_of(unit, line)?))
 }
 
 /// A figure the file writes: a decimal number, `2,125`, or a fraction of two, `7/30`.

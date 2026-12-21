@@ -2843,7 +2843,7 @@ async fn cpt_16_9_ac5_the_commands_of_the_undo_asked_over_the_loopback_answer_as
     let read_by_the_operation = read_write_to_undo_inner(&ports, write_id).await;
     assert_eq!(read.status, 200, "{}", read.body);
     assert_eq!(read.json(), as_json(read_by_the_operation));
-    assert_eq!(read.json()["recipesShown"], "6 recettes");
+    assert_eq!(read.json()["recipesShown"], "7 recettes");
 
     let undone = invoke(address, "undo_write", &json!({ "write": write })).await;
     let again = invoke(address, "undo_write", &json!({ "write": write })).await;
@@ -3473,7 +3473,7 @@ async fn cpt_29_17_ac5_what_a_line_changes_and_the_recording_asked_over_the_loop
     }
     let butter = json!({ "invoiceId": id, "lineId": line_of("BEURRE DX 82% PLQ 1KG") });
     let changed = invoke(address, "read_invoice_line_change", &butter).await;
-    assert_eq!(changed.json()["recipesShown"], json!("6 recettes"));
+    assert_eq!(changed.json()["recipesShown"], json!("7 recettes"));
 
     let of_the_invoice = json!({ "invoiceId": id });
     let refused = invoke(address, "record_invoice", &of_the_invoice).await;

@@ -228,6 +228,22 @@ Total: 0,59 €
 
 Per unit: 0,59 € per piece, rounded to the cent
 
+## Formule brunch
+
+The formula of the brunch of the forecast (the fourth part), what a person is served: three recipes in pieces, each at its own material cost per piece, a tart of 12 pieces at 9,5976 € the batch giving 0,7998 € a piece.
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tartelette citron meringuée | 1 piece |  | 1 piece |  | 0,7998 € / piece | 0,7998 € |
+| Café crème | 1 piece |  | 1 piece |  | 0,32 € / piece | 0,32 € |
+| Financier noisette | 2 pieces |  | 2 pieces |  | 0,28 € / piece | 0,56 € |
+
+Total: 1,6798 €
+
+Per unit: 1,68 € per piece, rounded to the cent
+
 # Reference cases of the full cost and the margin
 
 Each case of this second part is a product of the example data set sold on a channel (`src/profitability.rs` of this crate): its full cost before the costs of a channel, part by part, then its margin on each channel it is sold on, computed by hand from the figures of the set on the day of the set, 30 November 2026. The full cost of a recipe is proven against it (docs/decisions.md, Q-105, Q-405, Q-1002, Q-1003), as its margin is (Q-311, Q-312).
@@ -564,10 +580,11 @@ The full cost of each batch on the day of the set, which one side of each case i
 - Cookie chocolat noisette: 9,84 € of material, 27 min of work, so 9 € of labour and 4,05 € of workshop, and the four ventilé 0,72 kWh, 0,18 €: 23,07 €.
 - Financier noisette: 8,40 € of material, 26 min of work, so 26/3 € of labour and 3,90 € of workshop, and the four ventilé 0,9 kWh, 0,225 €: 2543/120 €.
 - Paris-brest individuel: 9,80 € of material, 38 min of work, 33 of its own and 5 of the crème pâtissière vanille (360 g of its 1,8 kg), so 38/3 € of labour and 5,70 € of workshop, and the four ventilé 2,4 kWh, 0,60 €: 863/30 €.
+- Formule brunch: 1,6798 € of material, 161/15 min of work, 2 of its own, 6 of the tart (a twelfth of its 72), 1 of the café crème and 26/15 of the two financiers (two thirtieths of their 26), so 161/45 € of labour and 1,61 € of workshop, and the energy of its three products, 989/9600 €: 5018831/720000 €. It takes 739/12 g of the butter, 339/12 g through the tart and 2 × 500/30 g through the two financiers, and is sold on no channel.
 
 ## The butter at the unit price of Grossiste exemple's carton
 
-Grossiste exemple's carton of 10 kg made the butter's preferred offer, as the mockup `Article-comparer-offres` asks: 89,00 € from 20 October 2026, 8,90 € the kg against 9,40 € at Laiterie exemple. Its price of 1 December 2026 waits. Each of the six recipes gets cheaper, the tart by 0,1695 € the batch, and no margin passes below its target: the four under it before stay under it, higher.
+Grossiste exemple's carton of 10 kg made the butter's preferred offer, as the mockup `Article-comparer-offres` asks: 89,00 € from 20 October 2026, 8,90 € the kg against 9,40 € at Laiterie exemple. Its price of 1 December 2026 waits. Each of the seven recipes gets cheaper, the tart by 0,1695 € the batch, and no margin passes below its target: the four under it before stay under it, higher.
 
 Article: Beurre doux 82 %
 
@@ -584,6 +601,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | -0,165 € | 23,07 € | 22,905 € | 0,96 € per piece | 0,95 € per piece |
 | Financier noisette | 30 pieces | 500 g | -0,25 € | 2543/120 € | 2513/120 € | 0,71 € per piece | 0,70 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | -0,225 € | 863/30 € | 685/24 € | 2,88 € per piece | 2,85 € per piece |
+| Formule brunch | 1 piece | 739/12 g | -739/24000 € | 5018831/720000 € | 4996661/720000 € | 6,97 € per piece | 6,94 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -597,7 +615,7 @@ Article: Beurre doux 82 %
 
 ## The butter's last change at Laiterie exemple
 
-The last change of the butter's price at Laiterie exemple, as the mockup `Article-hausse` draws it: the plaque of 1 kg from 9,10 € on 2 October 2026 to 9,40 € on 12 November 2026, its current price. Each of the six recipes gets dearer, the tart by 0,1017 € the batch, which its price per piece, 3,74 €, hides. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,4 % to 40,3 %, still at its target.
+The last change of the butter's price at Laiterie exemple, as the mockup `Article-hausse` draws it: the plaque of 1 kg from 9,10 € on 2 October 2026 to 9,40 € on 12 November 2026, its current price. Each of the seven recipes gets dearer, the tart by 0,1017 € the batch, which its price per piece, 3,74 €, hides. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,4 % to 40,3 %, still at its target.
 
 Article: Beurre doux 82 %
 
@@ -614,6 +632,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | 0,099 € | 22,971 € | 23,07 € | 0,96 € per piece | 0,96 € per piece |
 | Financier noisette | 30 pieces | 500 g | 0,15 € | 505/24 € | 2543/120 € | 0,70 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,135 € | 17179/600 € | 863/30 € | 2,86 € per piece | 2,88 € per piece |
+| Formule brunch | 1 piece | 739/12 g | 0,018475 € | 5005529/720000 € | 5018831/720000 € | 6,95 € per piece | 6,97 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -627,7 +646,7 @@ Article: Beurre doux 82 %
 
 ## The butter at 9,60 € read on EX-2041
 
-The price of the butter the invoice to read gives, EX-2041 of Laiterie exemple, 28 November 2026: the plaque of 1 kg from 9,40 € on 12 November 2026, its current price, to 9,60 € on the invoice's day, read on its line "BEURRE DX 82% PLQ 1KG", 10 at 9,60 €. Each of the six recipes gets dearer by 0,20 € a kilogram of the butter it takes, the tart by 0,0678 € the batch, which takes its price per piece from 3,74 € to 3,75 €. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,3 % to 40,2 %, still at its target.
+The price of the butter the invoice to read gives, EX-2041 of Laiterie exemple, 28 November 2026: the plaque of 1 kg from 9,40 € on 12 November 2026, its current price, to 9,60 € on the invoice's day, read on its line "BEURRE DX 82% PLQ 1KG", 10 at 9,60 €. Each of the seven recipes gets dearer by 0,20 € a kilogram of the butter it takes, the tart by 0,0678 € the batch, which takes its price per piece from 3,74 € to 3,75 €. No margin falls below its target; the four already under it go lower, and the tart on Salon de thé goes from 40,3 % to 40,2 %, still at its target.
 
 Article: Beurre doux 82 %
 
@@ -644,6 +663,7 @@ Article: Beurre doux 82 %
 | Cookie chocolat noisette | 24 pieces | 330 g | 0,066 € | 23,07 € | 23,136 € | 0,96 € per piece | 0,96 € per piece |
 | Financier noisette | 30 pieces | 500 g | 0,10 € | 2543/120 € | 511/24 € | 0,71 € per piece | 0,71 € per piece |
 | Paris-brest individuel | 10 pieces | 450 g | 0,09 € | 863/30 € | 8657/300 € | 2,88 € per piece | 2,89 € per piece |
+| Formule brunch | 1 piece | 739/12 g | 739/60000 € | 5018831/720000 € | 5027699/720000 € | 6,97 € per piece | 6,98 € per piece |
 
 | Product | Channel | Price including tax | VAT rate | Channel costs | Target | Full cost before | Full cost after | Rate before | Rate after | State before | State after |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

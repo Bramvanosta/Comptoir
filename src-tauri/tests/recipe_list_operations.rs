@@ -295,6 +295,6 @@ async fn cpt_14_14_ac3_a_category_whose_recipes_do_not_all_yield_one_cup_has_no_
     assert!(line_names(&every).contains(&"Thé vert sencha"));
     assert_eq!(
         every.summary_shown,
-        "14 recettes, 2 \u{E0} regarder sur Salon de th\u{E9}"
+        "15 recettes, 2 \u{E0} regarder sur Salon de th\u{E9}"
     );
 }

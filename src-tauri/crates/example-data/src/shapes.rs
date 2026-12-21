@@ -513,6 +513,8 @@ pub struct ExampleData {
     pub invoices: Vec<ExampleInvoice>,
     /// The invoice to read, which no loader records: a person or a journey drops its file.
     pub invoice_to_read: ExampleInvoiceToRead,
+    /// The forecast of the venue over three years, built on the products of the set (M4).
+    pub forecast: ExampleForecast,
 }
 
 /// A label a recording of the set confirms for its supplier: the first line of that supplier
@@ -550,4 +552,352 @@ impl ExampleData {
         }
         confirmed
     }
+}
+
+/// A month of the calendar: its year and its number, 1 for January.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ExampleMonth {
+    pub year: i32,
+    pub month: u32,
+}
+
+/// Where an assumption of the forecast comes from: the keys of the assumption sources of Forecast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleSource {
+    Measured,
+    Contract,
+    Quote,
+    Survey,
+    Estimated,
+    ToEstimate,
+}
+
+impl ExampleSource {
+    /// The key Forecast gives the source: `measured`, `contract`, `quote`, `survey`, `estimated`
+    /// or `to_estimate`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::Contract => "contract",
+            Self::Quote => "quote",
+            Self::Survey => "survey",
+            Self::Estimated => "estimated",
+            Self::ToEstimate => "to_estimate",
+        }
+    }
+}
+
+/// What the contributions are worked out on: the keys of the contribution bases of Forecast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleContributionBase {
+    /// The turnover: the contributions of a month are its turnover at the rate.
+    Turnover,
+    /// The result before contributions, worked out on the year.
+    Result,
+}
+
+impl ExampleContributionBase {
+    /// The key Forecast gives the base: `turnover` or `result`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Turnover => "turnover",
+            Self::Result => "result",
+        }
+    }
+}
+
+/// The settings of the forecast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleForecastSettings {
+    pub first_month: ExampleMonth,
+    /// In percent: 13 for 13 %.
+    pub contribution_rate: Ratio,
+    pub contribution_base: ExampleContributionBase,
+    /// The net pay aimed for, each month.
+    pub net_pay_aimed_for: Amount,
+    /// The person's hours of each month of the first year, typed month by month.
+    pub hours: Vec<Ratio>,
+    /// The change of the sales of years 2 and 3, each on the year before, in percent: 8 for + 8 %.
+    pub changes_of_the_years: Vec<Ratio>,
+}
+
+/// The season of a month: the keys of the seasons of Forecast.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleSeason {
+    Winter,
+    Summer,
+}
+
+impl ExampleSeason {
+    /// The key Forecast gives the season: `winter` or `summer`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Winter => "winter",
+            Self::Summer => "summer",
+        }
+    }
+}
+
+/// A month of the calendar of the first year: its days open, half days counted, and its season,
+/// none for a month closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleCalendarMonth {
+    pub days_open: Ratio,
+    pub season: Option<ExampleSeason>,
+}
+
+/// A product of the channel in the basket of a visitor, and the quantity of it a visitor takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleBasketLine {
+    pub id: Uuid,
+    pub product: ExampleProduct,
+    pub quantity: Ratio,
+}
+
+/// A product of the channel sold at a market, and the pieces of it a market sells.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleMarketPieces {
+    pub id: Uuid,
+    pub product: ExampleProduct,
+    pub pieces: Ratio,
+}
+
+/// The person paid at each date of a gathering.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleHelper {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub cost_per_date: Amount,
+}
+
+/// How a sale is forecast: the keys of the ways of Forecast, each with what it holds. Each list of
+/// the months holds the twelve months of the first year.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExampleSaleWay {
+    /// Visitors a day in each season, times a basket of products of the channel.
+    VisitorsAndBasket {
+        visitors_in_winter: Ratio,
+        visitors_in_summer: Ratio,
+        basket: Vec<ExampleBasketLine>,
+    },
+    /// The pieces of each product a market sells and the placement of a market, times the markets
+    /// of each month.
+    ByMarket {
+        pieces: Vec<ExampleMarketPieces>,
+        placement: Amount,
+        markets: Vec<Ratio>,
+    },
+    /// Dates times participants times a price, a recipe of the station as the formula that gives
+    /// its cost a person.
+    Gathering {
+        price_per_person: Amount,
+        people_in_winter: Ratio,
+        people_in_summer: Ratio,
+        formula: Uuid,
+        dates: Vec<Ratio>,
+        hours_per_date: Ratio,
+        helper: Option<ExampleHelper>,
+    },
+    /// An amount over the year spread by month, its cost following the products of its channel.
+    AmountOverTheYear {
+        amount: Amount,
+        /// In percent, making 100.
+        shares: Vec<Ratio>,
+        /// The hours of work for each 100 € sold.
+        hours_per_100_euros: Ratio,
+        /// Last year's spread, in percent, which the shares may take.
+        last_year_shares: Option<Vec<Ratio>>,
+    },
+}
+
+impl ExampleSaleWay {
+    /// The key Forecast gives the way: `visitors_and_basket`, `by_market`, `gathering` or
+    /// `amount_over_the_year`.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::VisitorsAndBasket { .. } => "visitors_and_basket",
+            Self::ByMarket { .. } => "by_market",
+            Self::Gathering { .. } => "gathering",
+            Self::AmountOverTheYear { .. } => "amount_over_the_year",
+        }
+    }
+}
+
+/// A sale forecast, on a channel, the way it is sold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleForecastSale {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub channel_id: Uuid,
+    pub way: ExampleSaleWay,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+    /// Last year's turnover of the sale, for reference.
+    pub last_year: Option<Amount>,
+}
+
+/// A low and a high estimate, and the amount kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleEstimate {
+    pub low: Amount,
+    pub kept: Amount,
+    pub high: Amount,
+}
+
+/// Another amount of a charge of each month, from a month on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleChargeChange {
+    pub id: Uuid,
+    pub from: ExampleMonth,
+    pub amount: Amount,
+}
+
+/// What the sales a share of sales is taken on are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExampleSharedSales {
+    Every,
+    /// The sales named, by their identifiers, in the order of the forecast.
+    Named(Vec<Uuid>),
+}
+
+/// A charge of the forecast, by its kind: the keys of the kinds of charge of Forecast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExampleChargeKind {
+    EachMonth {
+        estimate: ExampleEstimate,
+        changes: Vec<ExampleChargeChange>,
+    },
+    /// Paid in its month, 1 for January.
+    EachYear {
+        estimate: ExampleEstimate,
+        month: u32,
+        is_a_tax: bool,
+    },
+    /// A rate in percent, 1,75 for 1,75 %, of the sales it is taken on.
+    ShareOfSales {
+        rate: Ratio,
+        sales: ExampleSharedSales,
+    },
+    /// Paid at the start: a charge of the first year, or in cash only.
+    Start { amount: Amount, is_a_charge: bool },
+}
+
+impl ExampleChargeKind {
+    /// The key Forecast gives the kind: `each_month`, `each_year`, `share_of_sales` or `start`.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::EachMonth { .. } => "each_month",
+            Self::EachYear { .. } => "each_year",
+            Self::ShareOfSales { .. } => "share_of_sales",
+            Self::Start { .. } => "start",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleForecastCharge {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub kind: ExampleChargeKind,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+}
+
+/// A person paid by the hour: an hourly cost with its contributions and the hours of each month of
+/// the first year.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleStaff {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub hourly_cost: Amount,
+    pub hours: Vec<Ratio>,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleInvestment {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub category: &'static str,
+    pub estimate: ExampleEstimate,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+    /// The years it is depreciated over, none for an investment not depreciated.
+    pub depreciation_years: Option<u32>,
+}
+
+/// A loan: its payments start the month after the first month, or after its deferral.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleLoan {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub amount: Amount,
+    /// In percent a year: 4 for 4 %.
+    pub yearly_rate: Ratio,
+    pub months: u32,
+    pub deferral_months: u32,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+}
+
+/// An aid, paid in its month.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleAid {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub amount: Amount,
+    pub month: ExampleMonth,
+    pub source: ExampleSource,
+    pub note: Option<&'static str>,
+}
+
+/// What pays the start: the person's own contribution, the loans and the aids.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleFinancing {
+    pub own_contribution: Amount,
+    pub loans: Vec<ExampleLoan>,
+    pub aids: Vec<ExampleAid>,
+}
+
+/// What a change of a scenario changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExampleScenarioChange {
+    /// Every sale's units, at a percentage: 80 for 80 %.
+    EverySale { percentage: Ratio },
+    /// The amount over the year of a sale.
+    AmountOfASale { sale_id: Uuid, amount: Amount },
+}
+
+/// A change of a scenario, in its order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleChangeOfAScenario {
+    pub id: Uuid,
+    pub change: ExampleScenarioChange,
+}
+
+/// A copy of the base with what it changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleScenario {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub changes: Vec<ExampleChangeOfAScenario>,
+}
+
+/// The forecast of the venue over three years.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleForecast {
+    pub id: Uuid,
+    pub settings: ExampleForecastSettings,
+    /// The twelve months of the first year, from its first month.
+    pub calendar: Vec<ExampleCalendarMonth>,
+    /// In the order they were added.
+    pub sales: Vec<ExampleForecastSale>,
+    /// By kind: each month, each year, in a share of sales, of the start.
+    pub charges: Vec<ExampleForecastCharge>,
+    pub staff: Vec<ExampleStaff>,
+    pub investments: Vec<ExampleInvestment>,
+    pub financing: ExampleFinancing,
+    pub scenarios: Vec<ExampleScenario>,
 }

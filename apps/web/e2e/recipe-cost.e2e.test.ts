@@ -60,7 +60,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
   await page.goto(exampleStation.address());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
   await expect(
-    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("15 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
@@ -114,7 +114,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
   // The sablé, without a step, has no working time: its full cost is incomplete, so it is to look
   // at too (CPT-14.4).
   await expect(
-    page.getByText("15 recettes, 3 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("16 recettes, 3 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   const tile = tileOf(page, "Sablé exemple");
   await expect(tile.getByText("10 pièces", { exact: true })).toBeVisible();
@@ -178,7 +178,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
   // Its full cost complete and its rate at the channel's target, the sablé is no longer to look at.
   await expect(
-    page.getByText("15 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("16 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   const priced = tileOf(page, "Sablé exemple");
   await expect(priced).toHaveText(

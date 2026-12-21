@@ -1092,7 +1092,7 @@ async fn cpt_29_14_the_creation_of_the_supplier_undone_leaves_the_invoice_its_su
 
 /// CPT-29.17 AC1: the butter's line of EX-2041 changes its price as the third case of the third
 /// part of `reference-cases.md` holds it: 9,40 € from 12 November 2026 to 9,60 € from 28 November
-/// 2026, six recipes dearer, the tart from 3,74 € to 3,75 € per piece, the four margins under their
+/// 2026, seven recipes dearer, the tart from 3,74 € to 3,75 € per piece, the four margins under their
 /// target lower, and Grossiste exemple's carton cheaper.
 #[tokio::test]
 async fn cpt_29_17_ac1_the_butters_line_says_what_its_price_changes_as_the_reference_case() {
@@ -1119,7 +1119,7 @@ async fn cpt_29_17_ac1_the_butters_line_says_what_its_price_changes_as_the_refer
             tone: Tone::Bad,
         }
     );
-    assert_eq!(change.recipes_shown, "6 recettes");
+    assert_eq!(change.recipes_shown, "7 recettes");
     let tart = change
         .recipes
         .iter()

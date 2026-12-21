@@ -197,7 +197,7 @@ async fn a_lines_change_asks_as_many_statements_beside_100_other_invoices_as_bes
     let (beside_a_hundred, for_a_hundred) = read().await;
 
     assert_eq!(beside_ten, beside_a_hundred);
-    assert_eq!(beside_ten.recipes_shown, "6 recettes");
+    assert_eq!(beside_ten.recipes_shown, "7 recettes");
     assert_eq!(for_a_hundred, for_ten, "as many statements");
     assert_eq!(for_ten, 43, "the statements of the read");
 }

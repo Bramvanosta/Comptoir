@@ -2,13 +2,14 @@
 //! mockups, the journeys and development (docs/decisions.md, Q-509), as plain data with the
 //! kernel's values: its purchases, its recipes, the settings of its venue, its appliances, its
 //! channels and its sales; its supplier invoices, ten recorded and one to read, with their files
-//! (M5); and the reference cases of its costs, written by hand in
-//! `reference-cases.md` beside this crate's sources, the material cost of each recipe then the full
-//! cost and the margin of the products of M2, then the costs and the margins a price that changes
+//! (M5); its forecast over three years (M4); and the reference cases of its costs, written by hand
+//! in `reference-cases.md` beside this crate's sources, the material cost of each recipe then the
+//! full cost and the margin of the products of M2, then the costs and the margins a price that changes
 //! changes (M3), with their parser. No name, price or recipe in it is real.
 //!
 //! Test and development code: no production crate depends on it (tests/dependency_rules.rs).
 
+mod forecast;
 mod full_cost_cases;
 mod identifiers;
 mod invoice_files;
@@ -28,9 +29,9 @@ pub use full_cost_cases::{
 };
 pub use identifiers::{
     appliance_id, article_id, category_id, channel_id, component_id, fixed_charge_amount_id,
-    fixed_charge_id, invoice_id, invoice_line_id, kwh_price_id, label_confirmed_id, offer_id,
-    packaging_id, production_hours_id, purchase_price_id, recipe_id, sale_id, step_id, supplier_id,
-    target_hourly_rate_id,
+    fixed_charge_id, forecast_id, invoice_id, invoice_line_id, kwh_price_id, label_confirmed_id,
+    offer_id, packaging_id, production_hours_id, purchase_price_id, recipe_id, sale_id, step_id,
+    supplier_id, target_hourly_rate_id,
 };
 pub use invoice_files::{ExampleInvoiceFile, INVOICES_FOLDER, invoice_files};
 pub use price_change_cases::{MarginChangeLine, PriceChangeCase, RecipeChangeLine, SidePrice};
@@ -40,14 +41,20 @@ pub use reference_cases::{
     price_change_cases, reference_cases,
 };
 pub use shapes::{
-    ExampleAppliance, ExampleArticle, ExampleArticleType, ExampleCategory, ExampleCategoryColour,
-    ExampleCategoryIcon, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
-    ExampleFixedCharge, ExampleFixedChargeAmount, ExampleIngredient, ExampleInvoice,
-    ExampleInvoiceAsRead, ExampleInvoiceLine, ExampleInvoiceLineLink, ExampleInvoiceToRead,
-    ExampleKwhPrice, ExampleLabelConfirmed, ExampleLineAsRead, ExampleNestedRecipe, ExampleOffer,
-    ExamplePackaging, ExampleProduct, ExampleProductionHours, ExampleProposal,
-    ExamplePurchasePrice, ExampleRecipe, ExampleSale, ExampleStep, ExampleSupplier,
-    ExampleTargetHourlyRate, ExampleVatAtRate, ExampleVenue, ExampleYield,
+    ExampleAid, ExampleAppliance, ExampleArticle, ExampleArticleType, ExampleBasketLine,
+    ExampleCalendarMonth, ExampleCategory, ExampleCategoryColour, ExampleCategoryIcon,
+    ExampleChangeOfAScenario, ExampleChannel, ExampleChargeChange, ExampleChargeKind,
+    ExampleChargePeriod, ExampleComponent, ExampleContributionBase, ExampleData, ExampleEstimate,
+    ExampleFinancing, ExampleFixedCharge, ExampleFixedChargeAmount, ExampleForecast,
+    ExampleForecastCharge, ExampleForecastSale, ExampleForecastSettings, ExampleHelper,
+    ExampleIngredient, ExampleInvestment, ExampleInvoice, ExampleInvoiceAsRead, ExampleInvoiceLine,
+    ExampleInvoiceLineLink, ExampleInvoiceToRead, ExampleKwhPrice, ExampleLabelConfirmed,
+    ExampleLineAsRead, ExampleLoan, ExampleMarketPieces, ExampleMonth, ExampleNestedRecipe,
+    ExampleOffer, ExamplePackaging, ExampleProduct, ExampleProductionHours, ExampleProposal,
+    ExamplePurchasePrice, ExampleRecipe, ExampleSale, ExampleSaleWay, ExampleScenario,
+    ExampleScenarioChange, ExampleSeason, ExampleSharedSales, ExampleSource, ExampleStaff,
+    ExampleStep, ExampleSupplier, ExampleTargetHourlyRate, ExampleVatAtRate, ExampleVenue,
+    ExampleYield,
 };
 
 /// A day the set writes, which is one: a day of the calendar written by hand.
@@ -79,5 +86,6 @@ pub fn example_data() -> ExampleData {
         sales: profitability::sales(),
         invoices: invoices::invoices(),
         invoice_to_read: invoices::invoice_to_read(),
+        forecast: forecast::forecast(),
     }
 }

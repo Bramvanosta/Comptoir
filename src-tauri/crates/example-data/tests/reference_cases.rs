@@ -1169,13 +1169,14 @@ const LAST_CHANGE: &str = "The butter's last change at Laiterie exemple";
 const READ_ON_EX_2041: &str = "The butter at 9,60 € read on EX-2041";
 const THE_TART: &str = "Tartelette citron meringuée";
 const THE_PARIS_BREST: &str = "Paris-brest individuel";
-const THE_SIX_RECIPES: [&str; 6] = [
+const THE_SEVEN_RECIPES: [&str; 7] = [
     "Pâte sucrée",
     "Crème citron",
     THE_TART,
     "Cookie chocolat noisette",
     "Financier noisette",
     THE_PARIS_BREST,
+    "Formule brunch",
 ];
 
 fn price_change_case(name: &str) -> PriceChangeCase {
@@ -1253,7 +1254,7 @@ fn fell_below_the_target(case: &PriceChangeCase) -> Vec<&MarginChangeLine> {
 }
 
 #[test]
-fn cpt_15_5_ac3_the_case_of_grossiste_exemples_carton_holds_six_recipes_each_cheaper_the_tart_at_44_75935_euros_3_73_a_piece_after_44_92885_and_3_74_and_40_5_percent_on_salon_de_the_after_40_3()
+fn cpt_15_5_ac3_the_case_of_grossiste_exemples_carton_holds_seven_recipes_each_cheaper_the_tart_at_44_75935_euros_3_73_a_piece_after_44_92885_and_3_74_and_40_5_percent_on_salon_de_the_after_40_3()
  {
     let case = price_change_case(GROSSISTE_CARTON);
     let tart = recipe_line(&case, THE_TART);
@@ -1269,7 +1270,7 @@ fn cpt_15_5_ac3_the_case_of_grossiste_exemples_carton_holds_six_recipes_each_che
         UnitPrice::of(&Amount::of_cents(890), &Quantity::of(1, Unit::Kilogram))
             .expect("a unit price")
     );
-    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    assert_eq!(recipes_of(&case), THE_SEVEN_RECIPES);
     for line in &case.recipes {
         assert_eq!(
             line.batch_after.compare(&line.batch_before),
@@ -1324,7 +1325,7 @@ fn cpt_15_5_ac4_the_butters_last_change_takes_no_margin_below_its_target_and_low
             Amount::of_cents(cents)
         ))
     );
-    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    assert_eq!(recipes_of(&case), THE_SEVEN_RECIPES);
     assert_eq!(per_unit(THE_TART), (per_piece(374), per_piece(374)));
     assert_eq!(per_unit(THE_PARIS_BREST), (per_piece(286), per_piece(288)));
     assert_eq!(
@@ -1358,7 +1359,7 @@ fn cpt_15_5_ac4_the_butters_last_change_takes_no_margin_below_its_target_and_low
 
 /// CPT-29.11 AC3: the butter at 9,60 € the plaque from 28 November 2026, the price EX-2041 gives.
 #[test]
-fn cpt_29_11_ac3_the_butter_at_9_60_euros_read_on_ex_2041_makes_six_recipes_dearer_the_tart_at_3_75_a_piece_and_no_margin_below_its_target()
+fn cpt_29_11_ac3_the_butter_at_9_60_euros_read_on_ex_2041_makes_seven_recipes_dearer_the_tart_at_3_75_a_piece_and_no_margin_below_its_target()
  {
     let case = price_change_case(READ_ON_EX_2041);
     let per_unit = |recipe: &str| {
@@ -1389,7 +1390,7 @@ fn cpt_29_11_ac3_the_butter_at_9_60_euros_read_on_ex_2041_makes_six_recipes_dear
             Amount::of_cents(cents)
         ))
     );
-    assert_eq!(recipes_of(&case), THE_SIX_RECIPES);
+    assert_eq!(recipes_of(&case), THE_SEVEN_RECIPES);
     for line in &case.recipes {
         assert_eq!(
             line.change,
