@@ -188,8 +188,9 @@ pub use sales::{
 };
 pub use search::search_everything_inner;
 pub use settings_window::{
-    MCP_SERVER_BINARY, install_in_claude_inner, mcp_server_beside_this_binary,
-    put_on_the_pasteboard, read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
+    CLAUDE_EXTENSION, MCP_SERVER_BINARY, install_in_claude_inner, mcp_server_beside_this_binary,
+    open_in_claude, put_on_the_pasteboard, read_assistant_entry_inner, read_data_folder_inner,
+    show_in_the_finder,
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};

@@ -147,6 +147,7 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             // Assistant
             "allow-read-assistant-entry",
             "allow-copy-assistant-entry",
+            "allow-install-in-claude",
             "allow-list-actors",
             "allow-list-changes",
             "allow-name-assistant",
@@ -177,6 +178,7 @@ fn cpt_25_28_ac4_the_main_window_keeps_none_of_the_settings_alone_and_opens_regl
         "allow-read-last-export",
         "allow-read-assistant-entry",
         "allow-copy-assistant-entry",
+        "allow-install-in-claude",
         "allow-save-assistant-key",
         "allow-remove-assistant-key",
     ] {
