@@ -323,7 +323,7 @@ async fn cpt_15_8_ac3_the_prices_changed_the_largest_rise_first_with_the_recipes
     assert_eq!(citron.per.as_deref(), Some("/ kg"));
     assert_eq!(citron.before, "2,80\u{A0}\u{20AC} avant le 17 nov.");
     assert_eq!(citron.change, plain("+14,3\u{A0}%"));
-    assert_eq!(citron.recipes, plain("2"));
+    assert_eq!(citron.recipes, plain("3"));
     let butter = changed
         .iter()
         .find(|one| one.name == "Beurre doux 82 %")
@@ -333,7 +333,7 @@ async fn cpt_15_8_ac3_the_prices_changed_the_largest_rise_first_with_the_recipes
     assert_eq!(
         butter.recipes,
         Toned {
-            shown: "6, dont 1 sous l'objectif".to_string(),
+            shown: "7, dont 1 sous l'objectif".to_string(),
             tone: Tone::Bad,
         }
     );
@@ -393,7 +393,7 @@ async fn cpt_15_8_ac4_laiterie_has_the_butter_with_its_curve_and_the_milk_unchan
     assert_eq!(butter.price.as_deref(), Some("9,40\u{A0}\u{20AC}"));
     assert_eq!(butter.price_since.as_deref(), Some("depuis le 12 nov."));
     assert_eq!(butter.change, plain("+5,0\u{A0}%"));
-    assert_eq!(butter.recipes_shown, "6");
+    assert_eq!(butter.recipes_shown, "7");
     let milk = &laiterie.offers[1];
     assert_eq!(milk.name, "Lait entier");
     assert_eq!(milk.change, muted("inchang\u{E9}"));
@@ -697,31 +697,31 @@ async fn cpt_15_8_ac3_the_recipes_under_their_target_are_counted_on_the_channel_
     assert_eq!(
         salon,
         [
+            "3",
             "2",
-            "2",
-            "6, dont 1 sous l'objectif",
-            "11, dont 1 sous l'objectif"
+            "7, dont 1 sous l'objectif",
+            "12, dont 1 sous l'objectif"
         ]
     );
     assert_eq!(
         commande,
         [
-            "2, dont 1 sous l'objectif",
+            "3, dont 1 sous l'objectif",
             "2",
-            "6, dont 2 sous l'objectif",
-            "11, dont 2 sous l'objectif"
+            "7, dont 2 sous l'objectif",
+            "12, dont 2 sous l'objectif"
         ]
     );
     assert_eq!(
         marche,
         [
-            "2, dont 1 sous l'objectif",
+            "3, dont 1 sous l'objectif",
             "2",
-            "6, dont 1 sous l'objectif",
-            "11, dont 1 sous l'objectif"
+            "7, dont 1 sous l'objectif",
+            "12, dont 1 sous l'objectif"
         ]
     );
-    assert_eq!(without_labour, ["2", "2", "6", "11"]);
+    assert_eq!(without_labour, ["3", "2", "7", "12"]);
 }
 
 /// CPT-15.8, the words of none: a supplier with an offer of the flour and no price says "aucun

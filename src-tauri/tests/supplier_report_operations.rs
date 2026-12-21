@@ -101,9 +101,9 @@ fn cpt_15_8_ac1_to_ac3_the_report_of_the_example_data_in_the_words_of_the_mockup
     );
     assert_eq!(
         report.changed_prices[2].recipes,
-        toned("6, dont 1 sous l'objectif", Tone::Bad)
+        toned("7, dont 1 sous l'objectif", Tone::Bad)
     );
-    assert_eq!(report.changed_prices[0].recipes, toned("2", Tone::Plain));
+    assert_eq!(report.changed_prices[0].recipes, toned("3", Tone::Plain));
 }
 
 /// CPT-15.8 AC3: a station without a channel counts the recipes alone, none under a target.
@@ -122,7 +122,7 @@ fn cpt_15_8_ac3_a_station_without_a_channel_counts_the_recipes_alone() {
     .expect("the report");
 
     assert_eq!(report.changed_prices.len(), 1);
-    assert_eq!(report.changed_prices[0].recipes, toned("6", Tone::Plain));
+    assert_eq!(report.changed_prices[0].recipes, toned("7", Tone::Plain));
 }
 
 /// CPT-15.8 AC4: the purchases of Laiterie exemple and of Emballages exemple, and an unknown
@@ -158,7 +158,7 @@ fn cpt_15_8_ac4_the_purchases_of_laiterie_and_emballages_and_an_unknown_supplier
         laiterie.offers[0].detail,
         "retenue, plaque de 1 kg \u{E0} 9,40\u{A0}\u{20AC}"
     );
-    assert_eq!(laiterie.offers[0].recipes_shown, "6");
+    assert_eq!(laiterie.offers[0].recipes_shown, "7");
     assert_eq!(
         laiterie.offers[1].change,
         toned("inchang\u{E9}", Tone::Muted)
