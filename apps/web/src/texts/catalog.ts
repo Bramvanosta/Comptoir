@@ -926,6 +926,13 @@ export const catalog = {
       notReadYet: "Pas encore lue",
       retry: "Réessayer",
       retryNamed: "Réessayer la lecture de {{title}}",
+      // A station without an invoice, and a supplier or a search that keeps none (acceptance of
+      // 0.3.0-rc.2, CPT-29).
+      empty: {
+        title: "Pas encore de facture",
+        text: "Lis une facture en PDF ou en photo, ou dépose-la sur cette fenêtre\u202f: ses prix vont sur tes articles.",
+      },
+      noMatch: "Aucune facture ne correspond.",
       // The veil of files dragged over the screen (`M5-deposer`), without the cost the mockup
       // estimates (decided by Bram on 2026-12-18, "The choices of the tickets of M5", 16).
       drop: {
@@ -987,6 +994,8 @@ export const catalog = {
       number: "Numéro",
       date: "Prix valables à partir du",
       lines: "Lignes",
+      // An invoice whose reading gave no line (acceptance of 0.3.0-rc.2, CPT-29).
+      noLine: "Aucune ligne n'a été lue sur ce fichier.",
       // The control of a row to link, which selects it: what links it is in the inspector.
       toLink: "Relier",
       inspector: "Inspecteur de la facture",
@@ -1033,6 +1042,12 @@ export const catalog = {
       sinceNamed: "Depuis {{day}}",
       search: "Chercher un article",
       loadFailed: "Le rapport n'a pas pu être chargé.",
+      // A station without a supplier (acceptance of 0.3.0-rc.2, CPT-29).
+      empty: {
+        title: "Pas encore de fournisseur",
+        text: "Le rapport dit ce que tu achètes chez chaque fournisseur, ses prix et ce qui est moins cher ailleurs.",
+        suppliers: "Voir les fournisseurs",
+      },
       bought: {
         title: "Ce qui s'achète chez chaque fournisseur",
         supplier: "Fournisseur",
@@ -1060,6 +1075,7 @@ export const catalog = {
         change: "Modifier",
         bought: {
           title: "Ce qui s'achète ici",
+          none: "Aucune offre chez ce fournisseur pour l'instant.",
           article: "Article",
           offer: "Offre",
           price: "Prix",
@@ -1079,6 +1095,7 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       offers: {
         title: "Offres",
+        none: "Aucune offre pour l'instant.",
         supplier: "Fournisseur",
         offer: "Offre",
         price: "Prix",

@@ -1363,3 +1363,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"), built as the empty states of `Recettes-vide` and `Fournisseurs-vide`.
 - Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
 - Built: the CI artifact `component-screenshots`, profitability-channels-no-channel-light-1280.png
+
+### G-rc3-29
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-29, the lists that hold nothing
+- Gap: Factures without an invoice shows two badges (a receipt, a camera), "Pas encore de facture", one sentence on reading or dropping a file and "Lire une facture", which opens the open panel as the toolbar's does; a supplier or a search that keeps no invoice says "Aucune facture ne correspond." in place of the table. Rapport without a supplier shows the badge of a supplier, "Pas encore de fournisseur", one sentence and "Voir les fournisseurs" in place of its sections. "Lignes" of an invoice read without a line says "Aucune ligne n'a été lue sur ce fichier.", "Ce qui s'achète ici" of a supplier without an offer "Aucune offre chez ce fournisseur pour l'instant.", "Offres" of a comparison without an offer "Aucune offre pour l'instant.". `M5-factures`, `Rapport-fournisseur`, `Rapport-un-fournisseur` and `Article-comparer-offres` draw these screens full; no mockup draws them empty.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"): Factures showed the head of its table alone. The screens take the empty state of `Recettes-vide`, the sections the muted sentence of the inspector of an article.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, invoices-no-invoice-light-1280.png, supplier-report-no-supplier-light-1280.png, invoice-no-line-light-1280.png, supplier-report-supplier-without-offer-light-1280.png, article-no-offer-light-1280.png

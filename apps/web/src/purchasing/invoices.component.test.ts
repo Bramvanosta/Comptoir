@@ -455,3 +455,35 @@ test("CPT-29.6 AC5: at a venue not subject to VAT the column reads Montant, its 
   ]);
   await keepScreen(page);
 });
+
+test("CPT-29: a station without an invoice shows the empty state of Factures, whose Lire une facture opens the open panel; a supplier without an invoice says that none is kept", async ({
+  page,
+}) => {
+  const none = { ...INVOICES_OF_THE_EXAMPLE, subtitle: "Novembre, aucune facture", invoices: [] };
+  answerTheInvoices(page, none);
+  await openScreen(page, { screen: Screen.Invoices, state: "no-invoice" });
+
+  const empty = mainOf(page).locator(".ui-empty");
+  await expect(empty.getByRole("heading", { level: 2 })).toHaveText("Pas encore de facture");
+  await expect(empty.locator(".ui-empty-text")).toHaveText(
+    "Lis une facture en PDF ou en photo, ou dépose-la sur cette fenêtre : ses prix vont sur tes articles.",
+  );
+  await expect(tableOf(page)).toHaveCount(0);
+  await keepScreen(page);
+
+  answerCommand(page, { command: "chooseInvoiceFiles", arguments: [], answer: null });
+  await empty.getByRole("button", { name: "Lire une facture" }).click();
+  await expect.poll(() => callsHandedBackTo(page, "choose_invoice_files")).toBe(1);
+
+  answerCommand(page, {
+    command: "listInvoices",
+    arguments: [{ supplierId: PRIMEUR_ID, search: "" }],
+    answer: none,
+  });
+  await mainOf(page).getByRole("button", { name: "Factures de tous les fournisseurs" }).click();
+  await page.getByRole("menuitemradio", { name: "Primeur exemple" }).click();
+  await expect(mainOf(page).getByText("Aucune facture ne correspond.")).toBeVisible();
+  await expect(empty).toHaveCount(0);
+  await expect(tableOf(page)).toHaveCount(0);
+  await checkScreen(page);
+});
