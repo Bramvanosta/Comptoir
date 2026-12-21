@@ -56,3 +56,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): what the line prints is not an interpretation.
 - Mockup: none
 - Built: no screen; `cpt_2_a_line_read_before_proposes_nothing_interpreted` (src-tauri/tests/invoices_operations.rs)
+
+### G-rc3-12
+- Ticket: Recette 0.3.0-rc.2 CPT-12 reopened, a reading under way shown on the page
+- Gap: While its reading is under way, the screen of an invoice draws a band of light sweeping down the picture of its page, its edge in lavender, and four rows of bars in place of its lines, without the count of the lines nor their total; no mockup draws an invoice under reading, `M5-lecture` drawing one read. For a person who asks for less motion, the page stays veiled and the rows stand still.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "A reading under way, shown on the page"): the subtitle alone did not show that the invoice was being read.
+- Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png and invoice-under-reading-still-light-1280.png

@@ -394,6 +394,43 @@ test("Recette 0.3.0-rc.1 CPT-12: an invoice opened while its reading is under wa
   await keepScreen(page);
 });
 
+test("Recette 0.3.0-rc.1 CPT-12, reopened: while its reading is under way, a band sweeps down the page and rows stand in for the lines, which come once it is read", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading-animated", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-picture-frame .invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "invoice-sweep");
+  const beingRead = mainOf(page).locator(".invoice-lines-being-read");
+  await expect(beingRead).toHaveAttribute("aria-hidden", "true");
+  await expect(beingRead.locator(".invoice-line-being-read")).toHaveCount(4);
+  await expect(mainOf(page).getByRole("list", { name: "Lignes" })).toHaveCount(0);
+  await expect(totalOf(page)).toHaveCount(0);
+
+  answerTheInvoice(page, EX_2041_READ);
+  await dataChanged(page);
+  await expect(linesOf(page)).toHaveCount(4);
+  await expect(beingRead).toHaveCount(0);
+  await expect(sweep).toHaveCount(0);
+});
+
+test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion, the band and the rows stand still", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTheInvoice(page, "under-reading-still", EX_2041_UNDER_READING);
+
+  const sweep = inspectorOf(page).locator(".invoice-reading-sweep");
+  await expect(sweep).toBeVisible();
+  await expect(sweep).toHaveCSS("animation-name", "none");
+  await expect(mainOf(page).locator(".invoice-line-being-read").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await keepScreen(page);
+});
+
 test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and the invoice takes the supplier created", async ({
   page,
 }) => {

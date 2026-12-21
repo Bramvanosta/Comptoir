@@ -2444,3 +2444,10 @@ Decided by Bram on 2026-12-21 ("ok, je te fais confiance"), on the recommendatio
 24. The scenarios chosen in the export sheet are one choice for the workbook and the dossier (CPT-27.15, CPT-27.16).
 25. The assistant exports the forecast into Téléchargements and answers the path (CPT-27.34).
 26. The screens not drawn (the basket's sheet, the scenarios' sheets, the VAT fields, "Premier mois", the row "TVA reversée") are built as their neighbours and logged as gaps; the project's fields and the logo's row are drawn first.
+
+### A reading under way, shown on the page
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-12 reopened): the subtitle "Lecture en cours" with its spinner was not enough, the content of the invoice staying still while it was read. This adds to "A reading under way" of 2026-12-20.
+
+- **A band over the page.** While the invoice is to read and its reading never failed, a band of light sweeps down the picture of its page in the inspector, from top to bottom and again, its lower edge in lavender, the colour of what the reading by AI marks. For a person who asks for less motion it does not move: the page stays veiled in that light.
+- **Rows in place of the lines.** "Lignes" shows four rows drawn as bars where the badge, the label and the price will be, breathing slowly, without the count of the lines nor their total, until the reading ends and the invoice is read again; for a person who asks for less motion they stand still. Both are hidden from assistive technology, which the subtitle tells. The gap from the mockups is G-rc3-12 (`tickets/29-invoice-reading/gaps.md`).

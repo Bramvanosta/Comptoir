@@ -167,21 +167,27 @@ function FileInspector({
   invoiceId,
   file,
   picture,
+  isReading,
 }: {
   readonly invoiceId: string;
   readonly file: ShownInvoiceFile;
   readonly picture: Picture;
+  /** Its reading is under way: a band of light sweeps down the page (CPT-12). */
+  readonly isReading: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <div className="article-inspector invoice-inspector">
       <Part title={t("purchasing.invoice.file")} meta={file.name}>
         {picture.address === undefined ? null : (
-          <img
-            className="invoice-picture"
-            src={picture.address}
-            alt={t("purchasing.invoice.pictureOf", { name: file.name })}
-          />
+          <div className="invoice-picture-frame">
+            <img
+              className="invoice-picture"
+              src={picture.address}
+              alt={t("purchasing.invoice.pictureOf", { name: file.name })}
+            />
+            {isReading ? <span className="invoice-reading-sweep" aria-hidden="true" /> : null}
+          </div>
         )}
         {picture.hasFailed ? (
           <p className="invoice-hint">{t("purchasing.invoice.pictureFailed")}</p>
@@ -1013,7 +1019,12 @@ export function InvoiceInspector({
   return (
     <Inspector label={t("purchasing.invoice.inspector")} isFocusable>
       {selected === undefined ? (
-        <FileInspector invoiceId={invoice.id} file={invoice.file} picture={picture} />
+        <FileInspector
+          invoiceId={invoice.id}
+          file={invoice.file}
+          picture={picture}
+          isReading={invoice.state === "to_read"}
+        />
       ) : (
         <LineInspector key={selected.id} invoice={invoice} line={selected} onChanged={onChanged} />
       )}

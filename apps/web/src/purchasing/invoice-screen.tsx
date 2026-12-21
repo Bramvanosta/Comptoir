@@ -104,10 +104,36 @@ function PriceOfALine({ price }: { readonly price: ShownInvoiceLinePrice }): Rea
   );
 }
 
+/** The rows that stand in for the lines of an invoice while its reading is under way, by key. */
+const LINES_WHILE_READING = ["first", "second", "third", "fourth"] as const;
+
+/**
+ * The lines of an invoice whose reading is under way (Recette 0.3.0-rc.1, CPT-12): rows drawn as
+ * bars where the badge, the label and the price will be, hidden from assistive technology, which
+ * the subtitle tells that the reading is under way.
+ */
+function LinesBeingRead(): ReactElement {
+  return (
+    <div className="invoice-lines-being-read" aria-hidden="true">
+      {LINES_WHILE_READING.map((key) => (
+        <div key={key} className="invoice-line-being-read">
+          <span className="invoice-bar-badge" />
+          <span className="invoice-bars">
+            <span className="invoice-bar" />
+            <span className="invoice-bar" />
+          </span>
+          <span className="invoice-bar invoice-bar-price" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The lines of the invoice in its order, each as the core says it, a line to link or refused
  * flagged with what the core says on it; a row selects its line in the inspector, and selected
- * again gives the inspector back to the file. Then the total of the lines and its check.
+ * again gives the inspector back to the file. Then the total of the lines and its check. While the
+ * reading is under way, rows that stand in for the lines, and no total.
  */
 function InvoiceLines({
   invoice,
@@ -121,6 +147,14 @@ function InvoiceLines({
   const { t } = useTranslation();
   const title = t("purchasing.invoice.lines");
   const { total } = invoice;
+  if (invoice.state === "to_read") {
+    return (
+      <Section>
+        <SectionHeader title={title} />
+        <LinesBeingRead />
+      </Section>
+    );
+  }
   return (
     <Section>
       <SectionHeader title={title} meta={invoice.linesMeta} />
