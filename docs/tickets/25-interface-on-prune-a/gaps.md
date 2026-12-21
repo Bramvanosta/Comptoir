@@ -1370,3 +1370,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"): Factures showed the head of its table alone. The screens take the empty state of `Recettes-vide`, the sections the muted sentence of the inspector of an article.
 - Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
 - Built: the CI artifact `component-screenshots`, invoices-no-invoice-light-1280.png, supplier-report-no-supplier-light-1280.png, invoice-no-line-light-1280.png, supplier-report-supplier-without-offer-light-1280.png, article-no-offer-light-1280.png
+
+### G-rc3-18
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-18, the window that says Comptoir is up to date
+- Gap: The window of an update is as high as what it says, its width kept at 540: up to date, it is the icon, the title, the text and "OK" alone, 110 wide, under the text at its right end, as an alert of macOS lays them out, with no blank under them; it grows with the notes of an update found. `Mise-a-jour-proposee` draws the window 540 wide with its notes and its two buttons; no mockup draws it up to date, and the window was 262 high whatever it said, "OK" 180 wide as "Installer et redémarrer".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The window of an update as an alert"). The stage keeps the window at the size of `tauri.conf.json`: its screenshot shows the page above the size it asks, which the test reads.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: the CI artifact `component-screenshots`, update-notes-up-to-date-alert-light-540.png

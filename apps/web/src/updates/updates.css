@@ -69,7 +69,9 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* The window of the notes: its top under the lights, then the icon beside what it says. */
+/* The window of the notes: its top under the lights, then the icon beside what it says, as an
+   alert of macOS lays them out, the window as high as they are (acceptance of 0.3.0-rc.2,
+   CPT-18). */
 #root > main.update-window {
   min-height: 100vh;
   padding: 0;
@@ -176,6 +178,11 @@
   width: 180px;
   background: var(--menu-highlight);
   color: var(--on-accent-fixed);
+}
+
+/* "OK" alone takes the width of "Plus tard", as the button of an alert of macOS. */
+.update-window-button:only-child {
+  width: 110px;
 }
 
 .ui-keys-focus .update-window-button:focus {

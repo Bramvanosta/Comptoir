@@ -2459,3 +2459,10 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-16): scrolle
 
 - **`overscroll-behavior: none`** on the document (`page.css`), on the sidebar, on the main column and on the inspector (`frame.css`): the WebKit of the recent Mac (Safari 16 and later) bounces none of them, so the purple never leaves the top of the window.
 - **The WebKit of High Sierra keeps the bounce.** Safari 13.1 lacks the property and ignores it, as it bounced before; the check of the stylesheets takes that lack with its reason (`LACKS_TAKEN` of `packages/tooling/src/browser-support/compat-data.ts`). This amends, for the window and its scrolling areas, the property dropped in "The interface on the WebKit of Safari 13.1"; the list of a proposal field still bounces at its ends.
+
+### The window of an update as an alert
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-18): the window that says "Comptoir est à jour" was 262 high whatever it said, a blank under its text and "OK" as wide as "Installer et redémarrer".
+
+- **Laid out as an alert of macOS**: the icon of the application on the left, the title and the text beside it, the buttons under the text at its right end; "OK" alone takes the width of "Plus tard".
+- **As high as what it says**: the page sets the height of its window to the foot of what it says, at once and each time it changes (an update found, with its notes, makes it grow), its width kept. The capability of the window grants it `core:window:allow-set-size` for that, and nothing more of the window's API; the size `tauri.conf.json` gives it is the one it opens at.

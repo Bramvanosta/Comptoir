@@ -216,6 +216,7 @@ fn cpt_25_29_each_window_is_granted_what_it_does_of_the_updates_alone() {
             "allow-restart-to-update",
             "allow-close-update-notes",
             "core:window:allow-start-dragging",
+            "core:window:allow-set-size",
         ]
     );
     let main = permissions_of(&read("capabilities/default.json")).join(" ");

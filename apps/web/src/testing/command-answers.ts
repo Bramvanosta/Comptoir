@@ -108,7 +108,8 @@ type Invocation = { readonly command: string; readonly args: unknown };
 type Given = {
   readonly invocation: Invocation;
   readonly isForEveryCall?: true;
-  readonly handBack: () => Promise<HandedBack>;
+  /** Hands back the answer to a call, given its arguments as the IPC carries them. */
+  readonly handBack: (args: unknown) => Promise<HandedBack>;
 };
 
 const THE_IPC = "__TAURI_INTERNALS__";
@@ -194,7 +195,7 @@ export async function keepTheCommandsForTypedAnswers(
           notAnswered: `The test gave no answer to the command of the core ${call}.`,
         });
       }
-      return answering.handBack();
+      return answering.handBack(called.args);
     },
   );
 }
@@ -209,6 +210,12 @@ export async function standInForTheIpc(page: Page): Promise<void> {
   await page.addInitScript((ipc) => {
     Object.defineProperty(window, ipc, {
       value: {
+        // The window and the webview the page is in, as Tauri's own script names them: the
+        // window's own API reads them.
+        metadata: {
+          currentWindow: { label: "stage" },
+          currentWebview: { windowLabel: "stage", label: "stage" },
+        },
         invoke: async (command: string, args: unknown) => {
           const handOver = window.comptoirStageInvoke;
           if (handOver === undefined) {
@@ -327,6 +334,37 @@ export function answerEveryCallUnlessAnswered(
     isForEveryCall: true,
     handBack: () => Promise.resolve({ answer }),
   });
+}
+
+/** The commands of Tauri's own window that a page calls, by their name on the IPC. */
+export const WindowCommand = {
+  /** `setSize` of the window the page is in. */
+  SetSize: "plugin:window|set_size",
+} as const;
+
+export type WindowCommand = (typeof WindowCommand)[keyof typeof WindowCommand];
+
+/**
+ * Answers every call of a command of Tauri's own window with nothing, from now on, whatever its
+ * arguments; returns the arguments of each call answered, as the IPC carries them.
+ */
+export function answerTheWindow(page: Page, command: WindowCommand): readonly unknown[] {
+  const given = answersOf.get(page);
+  if (given === undefined) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts, whose page keeps the commands for the typed answers.",
+    );
+  }
+  const received: unknown[] = [];
+  given.push({
+    invocation: { command, args: {} },
+    isForEveryCall: true,
+    handBack: (args) => {
+      received.push(args);
+      return Promise.resolve({ answer: null });
+    },
+  });
+  return received;
 }
 
 /** Answers the calls of a command with these arguments from now on; returns the arguments of each call answered. */
