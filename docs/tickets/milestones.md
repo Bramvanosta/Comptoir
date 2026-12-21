@@ -127,14 +127,14 @@ M4 runs in this order, written on 2026-12-21 for the Rust core and on the Prune 
 1. The example data and the reference cases of M4: CPT-27.19.
 2. The core on in-memory adapters: CPT-27.1, CPT-27.2, CPT-27.3, CPT-27.4, CPT-27.5, CPT-27.6, CPT-27.7, CPT-27.8, CPT-27.9.
 3. SQLite: CPT-27.20.
-4. The operations and the commands: CPT-27.21, CPT-27.22, CPT-27.23, CPT-27.24.
+4. The operations and the commands: CPT-27.21, CPT-27.22, CPT-27.32, CPT-27.23, CPT-27.24.
 5. Beside them, at any time: CPT-27.25 (the logo and the colour of the venue, once its row on Établissement is drawn and validated) and CPT-27.26 (the PDF engine).
 6. The screens: CPT-27.10, CPT-27.11, CPT-27.27, CPT-27.12, CPT-27.28, CPT-27.13, CPT-27.29, CPT-27.14.
-7. The exports: CPT-27.15, CPT-27.16, CPT-27.30.
-8. The tools of the local MCP server and the export of the data: CPT-27.17.
+7. The exports: CPT-27.15, CPT-27.16, CPT-27.33, CPT-27.30.
+8. The tools of the local MCP server and the export of the data: CPT-27.17, CPT-27.34, CPT-27.35.
 9. The journeys: CPT-27.31.
 
-CPT-27.18, the AI in the forecast, goes with IA. The points of the tickets of M4 that are a choice wait for Bram's answer; each ticket says Claude's recommendation until then.
+Every criterion that reads the forecast's figures first makes the set's venue not subject to VAT. CPT-27.18, the AI in the forecast, goes with IA. The points of the tickets of M4 that are a choice wait for Bram's answer; each ticket says Claude's recommendation until then.
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
@@ -196,6 +196,8 @@ M5:
 M4:
 
 - CPT-27.19: read the fourth part of the file of reference cases and redo with a calculator the turnover of the salon in the year, the first payment of the bank loan, and the cash at the end of March.
-- CPT-27.15: export the workbook of the example data, open it in Excel and in Numbers, find each sheet readable as it opens and each total the same in both and on the screens, and change an input to see a total recalculated.
-- CPT-27.16: export the dossier of the example data, open it in Aperçu, print it in black and white, find every page legible (a figure of trouble by its minus sign, the scenarios apart by their dashes, nothing cut or running past a page), and check one figure of the income statement with a calculator.
-- CPT-27.17: with Claude Desktop configured as CPT-20.2 says, ask the assistant what is left each month in the base and in "Prudent", find the same figures on Synthèse and Scénarios, have it add a sale and undo it from Activité, have it write the dossier and open it; then export the data, import it into an empty station and find the forecast there.
+- CPT-27.15: export the workbook of the example data, its venue made not subject to VAT, open it in Excel and in Numbers, find each sheet readable as it opens and each total the same in both and on the screens, and change an input to see a total recalculated.
+- CPT-27.33: export the dossier of the example data, open it in Aperçu, print it in black and white, find every page legible (a figure of trouble by its minus sign, the scenarios apart by their dashes, nothing cut or running past a page), and check one figure of the income statement with a calculator.
+- CPT-27.17: with Claude Desktop configured as CPT-20.2 says, ask the assistant what is left each month in the base and in "Prudent", and find the same figures on Synthèse and Scénarios.
+- CPT-27.34: have the assistant add a sale and undo it from Activité, ask it to delete a scenario and refuse the request, then have it write the dossier and open it from Téléchargements.
+- CPT-27.35: export the data of a station with the forecast, import it into an empty station and find the forecast there, Synthèse giving the same figures.
