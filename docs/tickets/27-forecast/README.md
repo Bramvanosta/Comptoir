@@ -27,7 +27,7 @@ The order inside the epic:
 
 The titled list of 2026-12-04 was split by layer, as M2, M3 and M5 were: CPT-27.1 to CPT-27.9 kept the core on in-memory adapters, and gave SQLite to CPT-27.20 and the commands to CPT-27.21 to CPT-27.24 and CPT-27.32; CPT-27.10 to CPT-27.14 kept their screens, the market and the gatherings going to CPT-27.27, the charges to CPT-27.28 and the cash plan and the three years to CPT-27.29, so that each screen ticket stays one or two screens; CPT-27.15 and CPT-27.16 kept the exports, the dossier's last six pages going to CPT-27.33 and a part that does not fit to CPT-27.30; CPT-27.17 kept the reading tools, the writing tools going to CPT-27.34 and the export of the data to CPT-27.35. CPT-27.19 is new for the example data, as CPT-29.11 was in M5, CPT-27.25 for the logo and the colour the dossier needs and the venue does not hold, CPT-27.26 for the PDF engine no crate holds yet, and CPT-27.31 for the journeys. No ticket was canceled.
 
-The points that are a choice for Bram are said in each ticket as Claude's recommendation, until he decides; none is in [`../../decisions.md`](../../decisions.md) yet.
+The points that were a choice were decided by Bram on 2026-12-21 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M4"); each ticket says what applies to it.
 
 CPT-27.18 stays titled until milestone IA approaches (Q-603):
 

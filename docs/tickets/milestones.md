@@ -134,7 +134,7 @@ M4 runs in this order, written on 2026-12-21 for the Rust core and on the Prune 
 8. The tools of the local MCP server and the export of the data: CPT-27.17, CPT-27.34, CPT-27.35.
 9. The journeys: CPT-27.31.
 
-Every criterion that reads the forecast's figures first makes the set's venue not subject to VAT. CPT-27.18, the AI in the forecast, goes with IA. The points of the tickets of M4 that are a choice wait for Bram's answer; each ticket says Claude's recommendation until then.
+Every criterion that reads the forecast's figures first makes the set's venue not subject to VAT. CPT-27.18, the AI in the forecast, goes with IA. The tickets of M4 were read by an independent agent on 2026-12-21 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M4").
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
