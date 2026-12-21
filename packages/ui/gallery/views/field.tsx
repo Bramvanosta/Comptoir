@@ -115,4 +115,15 @@ export const FIELD_VIEWS: readonly View[] = [
       defaultValue: "Minimum de commande : 60 €\nLivraison le mardi",
     }),
   },
+  // A text of one line that wraps and grows with it, the note of an offer (Recette 0.3.0-rc.2
+  // CPT-21).
+  {
+    ...FIELD,
+    state: "wrapping",
+    render: supplierName({
+      label: "Note de l'offre",
+      isWrapping: true,
+      defaultValue: "Réf. EX-500, à commander le lundi pour une livraison le jeudi suivant",
+    }),
+  },
 ];

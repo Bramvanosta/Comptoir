@@ -72,3 +72,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Claude's call, 2026-12-21, on Bram's decision (decisions.md, "The supplier an invoice names").
 - Mockup: none (`M5-lecture` draws the pop-up of a supplier the station has)
 - Built: the CI artifact `component-screenshots`, invoice-supplier-read-light-1280.png
+
+### G-rc3-21
+- Ticket: Recette 0.3.0-rc.2 CPT-21, the note of an offer on several lines
+- Gap: The mockups draw "Note de l'offre" one line high; it grows with its text, a line at a time, and keeps its width.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "The note of an offer on several lines").
+- Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-note-wraps-light-1280.png; the gallery view field-wrapping

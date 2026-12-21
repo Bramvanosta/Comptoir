@@ -538,6 +538,7 @@ function MarkedField({
   readonly maxLength: number;
   readonly placeholder?: string;
   readonly error?: string;
+  readonly isWrapping?: boolean;
 }): ReactElement {
   return <Field {...field} {...(isMarked ? { labelAfter: <InterpretedMark /> } : {})} />;
 }
@@ -891,6 +892,7 @@ function LineToLink({
               isMarked={isMarked("note")}
               value={note}
               maxLength={LONGEST_OFFER_NOTE}
+              isWrapping
               onValueChange={(typed) => {
                 setNote(typed);
                 changed("note");

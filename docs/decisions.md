@@ -2468,3 +2468,11 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-28), shown a
 - **The name read is kept.** An invoice whose supplier is not of the station keeps the name the reading wrote, said under "Fournisseur" as before.
 - **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it creates the supplier with that name and no note and sets it on the invoice. It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
 - The gap from the mockups is G-rc3-28 (`tickets/29-invoice-reading/gaps.md`).
+
+### The note of an offer on several lines
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a note of an offer cut at the width of its field.
+
+- **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
+- **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
+- The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).

@@ -765,6 +765,26 @@ test("Recette 0.3.0-rc.2 CPT-19: every field of the line has its label at one ga
   await keepScreen(page);
 });
 
+test("Recette 0.3.0-rc.2 CPT-21: the note of the offer wraps on as many lines as it takes, and Return writes no line break in it", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "line-note-wraps", withTheMascarpone(WITH_ITS_NOTE));
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const note = inspectorOf(page).getByRole("textbox", { name: "Note de l'offre" });
+  const oneLine = (await note.boundingBox())?.height ?? 0;
+  // Typed again, so that what follows is typed at its end.
+  await note.fill("Réf. EX-500");
+  await note.press("Enter");
+  await page.keyboard.type(", à commander le lundi pour une livraison le jeudi suivant");
+  await expect(note).toHaveValue(
+    "Réf. EX-500, à commander le lundi pour une livraison le jeudi suivant",
+  );
+  expect((await note.boundingBox())?.height ?? 0).toBeGreaterThan(oneLine);
+  await keepScreen(page);
+});
+
 test("CPT-2: a type the reading is not sure of is none chosen, and asked before Créer et relier", async ({
   page,
 }) => {

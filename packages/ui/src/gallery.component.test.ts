@@ -245,6 +245,10 @@ function criterionOf(view: View): string {
   if (view.component === "field" && view.state === "label-after") {
     return "Recette 0.3.0-rc.2 CPT-19";
   }
+  // A text of one line that wraps and grows with it (Recette 0.3.0-rc.2 CPT-21).
+  if (view.component === "field" && view.state === "wrapping") {
+    return "Recette 0.3.0-rc.2 CPT-21";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

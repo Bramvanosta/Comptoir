@@ -143,3 +143,25 @@ test("CPT-12.4: a select fitted to its value is as wide as the option it shows, 
   expect(select.x).toBe(field.x);
   expect(icon.width).toBe(15);
 });
+
+test("Recette 0.3.0-rc.2 CPT-21: a field that wraps is one line as high as every control, grows with its text, and Return writes no line break", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "field", state: "wrapping" });
+  const note = shown.getByRole("textbox", { name: "Note de l'offre" });
+  await note.fill("Réf. EX-500");
+  const oneLine = (await note.boundingBox())?.height ?? 0;
+  expect(oneLine).toBe(28);
+
+  await note.press("Enter");
+  await page.keyboard.type(
+    ", à commander le lundi pour une livraison le jeudi suivant, sans faute",
+  );
+  await expect(note).toHaveValue(
+    "Réf. EX-500, à commander le lundi pour une livraison le jeudi suivant, sans faute",
+  );
+  expect((await note.boundingBox())?.height ?? 0).toBeGreaterThan(oneLine);
+
+  await note.fill("Réf. EX-500");
+  expect((await note.boundingBox())?.height ?? 0).toBe(oneLine);
+});
