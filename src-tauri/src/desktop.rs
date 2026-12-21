@@ -89,7 +89,7 @@ pub fn run() {
         .menu(menu)
         .on_menu_event(|app, event| {
             if event.id() == SETTINGS_MENU_ITEM {
-                let _ = open_settings_window(app);
+                let _ = open_settings_window(app, None);
             } else if event.id() == CHECK_FOR_UPDATES_MENU_ITEM {
                 crate::updates::check_for_updates_from_the_menu(app);
             } else if event.id() == EXPORT_MENU_ITEM {
@@ -329,11 +329,34 @@ pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
     }
 }
 
+/// The event the window Réglages gets when the main window asks it to show a pane while it is open:
+/// its `detail` is the key of the pane (`SettingsPane::key`).
+pub const SETTINGS_PANE_EVENT: &str = "comptoir:settings-pane";
+
+/// The parameter of the address of Réglages that names the pane it opens on.
+const SETTINGS_PANE_PARAMETER: &str = "onglet";
+
 /// Opens the window Réglages from its description in `tauri.conf.json` (`create: false`), shown
 /// once its page has loaded; when it is open, brings it to the front instead, so that there is
-/// never more than one.
-pub(crate) fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
-    open_one_window(app, SETTINGS_WINDOW)
+/// never more than one. Asked for a pane, the window opens on it, its address naming it, or, when
+/// it is open, is told to show it (`SETTINGS_PANE_EVENT`); else it opens on Général, or keeps the
+/// pane it shows.
+pub(crate) fn open_settings_window(
+    app: &AppHandle,
+    pane: Option<crate::contract::SettingsPane>,
+) -> tauri::Result<()> {
+    if let (Some(pane), Some(window)) = (pane, app.get_webview_window(SETTINGS_WINDOW)) {
+        let _ = window.eval(format!(
+            "window.dispatchEvent(new CustomEvent({SETTINGS_PANE_EVENT:?}, {{ detail: {:?} }}))",
+            pane.key()
+        ));
+    }
+    match pane {
+        Some(pane) => open_one_window_at(app, SETTINGS_WINDOW, |url| {
+            format!("{url}?{SETTINGS_PANE_PARAMETER}={}", pane.key())
+        }),
+        None => open_one_window(app, SETTINGS_WINDOW),
+    }
 }
 
 /// Opens the window of the notes of an update as Réglages opens: one at most.
@@ -352,6 +375,16 @@ pub(crate) fn close_update_window(app: &AppHandle) -> tauri::Result<()> {
 /// Opens the window of `label` from its description in `tauri.conf.json` (`create: false`), or
 /// brings it to the front when it is open.
 fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    open_one_window_at(app, label, |url| url.to_string())
+}
+
+/// Opens the window of `label` as `open_one_window` does, at the address `at` writes from the one
+/// of its description when it is made.
+fn open_one_window_at(
+    app: &AppHandle,
+    label: &str,
+    at: impl FnOnce(&str) -> String,
+) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(label) {
         window.unminimize()?;
         window.show()?;
@@ -365,6 +398,9 @@ fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
         .find(|window| window.label == label)
         .ok_or_else(|| tauri::Error::WindowNotFound)?
         .clone();
+    if let tauri::WebviewUrl::App(path) = &window.url {
+        window.url = tauri::WebviewUrl::App(at(&path.to_string_lossy()).into());
+    }
     without_a_ground_where_it_fails(&mut window);
     let built = WebviewWindowBuilder::from_config(app, &window)?.build()?;
     follow_the_ground(&built);

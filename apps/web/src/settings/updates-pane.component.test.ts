@@ -97,6 +97,7 @@ test("CPT-25.29 AC3: the pane says the version, that it is up to date and when i
 
   await expect(toolbar(page).getByRole("tab")).toHaveText([
     "Général",
+    "Établissement",
     "Données",
     "Assistant",
     "Mises à jour",

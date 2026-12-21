@@ -1,5 +1,5 @@
-import { Button, ButtonSize, ButtonType, ButtonVariant, Field, ListFormRow } from "@comptoir/ui";
-import { type ReactElement, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { Button, ButtonSize, ButtonType, ButtonVariant, Field } from "@comptoir/ui";
+import { type ReactElement, type SubmitEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownFixedCharges } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
@@ -14,6 +14,7 @@ import {
   type TypedAmount,
   useChargeWrite,
 } from "./fixed-charge-writes.ts";
+import { ChargeHeader } from "./venue-inspector-parts.tsx";
 
 /** The refusal of a form as a whole, under its fields, said at once. */
 export function ChargeFormRefusal({
@@ -29,7 +30,7 @@ export function ChargeFormRefusal({
 }
 
 /**
- * "Nouvelle charge", the last row of the charges (`Rentabilite-charge-nouvelle`): its name, its
+ * "Nouvelle charge" in the inspector of Établissement (`Rentabilite-charge-nouvelle`): its name, its
  * amount "par mois" or "par an", and the day it counts from, today at the venue as the core writes
  * it, with the amount per month the core writes as it is typed; "Annuler" and "Ajouter la charge".
  * Sent as typed; a value the core refuses is said on its field, which takes the focus, and the
@@ -46,7 +47,6 @@ export function FixedChargeCreation({
   readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const headingId = useId();
   const [name, setName] = useState("");
   const [typed, setTyped] = useState<TypedAmount>({ amount: "", period: "month", date: today });
   const [refusal, setRefusal] = useState<ChargeRefusal>({});
@@ -84,17 +84,15 @@ export function FixedChargeCreation({
   }
 
   return (
-    <ListFormRow>
+    <div className="venue-inspector">
+      <ChargeHeader title={t("profitability.venue.charges.newCharge")} />
       <form
         ref={form}
-        className="charge-form"
+        className="charge-form venue-inspector-section"
         noValidate
         onSubmit={create}
-        aria-labelledby={headingId}
+        aria-label={t("profitability.venue.charges.newCharge")}
       >
-        <p id={headingId} className="ui-label">
-          {t("profitability.venue.charges.newCharge")}
-        </p>
         <Field
           label={t("profitability.venue.charges.name")}
           value={name}
@@ -134,6 +132,6 @@ export function FixedChargeCreation({
           </Button>
         </div>
       </form>
-    </ListFormRow>
+    </div>
   );
 }

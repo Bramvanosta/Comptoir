@@ -37,8 +37,9 @@ function marksOf(sidebar: RecipesInTheSidebar | undefined) {
 /**
  * The list with no recipe at all: the badges of the categories, where to begin, "Nouvelle recette"
  * and "Importer des données", which starts the import of the menu Fichier, its dialogs the
- * shell's; then the one step of M1, the articles and their prices, whose "Commencer" opens
- * Articles. While the reading of a photo is on, "Nouvelle recette" offers its ways, as the one of the
+ * shell's; then where to begin: the name of the venue, whose button opens Réglages on its tab
+ * Établissement (acceptance of 0.3.0-rc.2, CPT-35), and the articles and their prices, whose
+ * "Commencer" opens Articles. While the reading of a photo is on, "Nouvelle recette" offers its ways, as the one of the
  * toolbar does. An import that does not start is said under the buttons.
  */
 export function RecipesEmpty({
@@ -52,6 +53,13 @@ export function RecipesEmpty({
   const navigate = useNavigate();
   const [hasImportFailed, setHasImportFailed] = useState(false);
   const isReadingOn = useReadingIsOn();
+
+  const [haveSettingsFailed, setHaveSettingsFailed] = useState(false);
+
+  function openTheVenueSettings(): void {
+    setHaveSettingsFailed(false);
+    desktopApi.openSettings("venue").catch(() => setHaveSettingsFailed(true));
+  }
 
   function startImport(): void {
     setHasImportFailed(false);
@@ -86,6 +94,15 @@ export function RecipesEmpty({
       <List label={t("recipes.list.empty.steps")}>
         <ListRow
           number="1"
+          title={t("recipes.list.empty.venue")}
+          subtitle={t("recipes.list.empty.venueWhere")}
+        >
+          <Button size={ButtonSize.Small} onClick={openTheVenueSettings}>
+            {t("recipes.list.empty.openSettings")}
+          </Button>
+        </ListRow>
+        <ListRow
+          number="2"
           title={t("recipes.list.empty.articles")}
           subtitle={t("recipes.list.empty.articlesWhere")}
         >
@@ -94,6 +111,11 @@ export function RecipesEmpty({
           </Button>
         </ListRow>
       </List>
+      {haveSettingsFailed ? (
+        <p className="recipes-empty-failure" role="alert">
+          {t("recipes.list.empty.settingsNotOpened")}
+        </p>
+      ) : null}
     </EmptyState>
   );
 }

@@ -1,0 +1,127 @@
+/* The pane Établissement of Réglages (acceptance of 0.3.0-rc.2, CPT-35): the venue, then the
+   settings changed from a date with their histories, and the sheet of such a setting. */
+
+/* The name of the venue at the end of its row, 220 points wide as the mockup draws it. */
+.venue-name {
+  width: 220px;
+}
+
+/* The value of today at the end of the row of its setting, in the display face, its unit muted. */
+.venue-today {
+  white-space: nowrap;
+}
+
+.venue-today > b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: var(--font-display-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-today > span {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+/* The history under the row of its setting: a line a value, tighter than a row, a hairline above
+   each, the past muted. */
+.venue-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-history-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: var(--space-4) 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.venue-history-value {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-history-line[data-standing="past"] > .venue-history-value {
+  color: var(--muted);
+}
+
+.venue-history-line > .ui-tag {
+  margin-left: var(--space-8);
+}
+
+.venue-history-held {
+  margin-left: var(--space-8);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* The sheet of a setting opens from the top of the window Réglages, whose toolbar is its own. */
+.settings-window .ui-sheet-viewport {
+  top: 0;
+}
+
+.settings-window .ui-sheet {
+  max-height: calc(100vh - var(--space-16));
+}
+
+/* A figure typed, at the end of its field, as Prune A aligns it. */
+.work-setting-figure .ui-input {
+  text-align: right;
+}
+
+/* The buttons of a line of the history, at its end, 4 points apart, on the line's baseline as
+   Prune A sets them. */
+.work-setting-line-actions {
+  display: flex;
+  flex: none;
+}
+
+.work-setting-line-actions > * + * {
+  margin-left: var(--space-4);
+}
+
+/* A line of the history corrected in place: its fields, then its buttons at the end. */
+.work-setting-correction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column-gap: var(--space-10);
+  align-items: start;
+  padding: var(--space-6) 0;
+}
+
+.work-setting-correction-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column-gap: var(--space-10);
+}
+
+.work-setting-correction-fields[data-fields="2"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.work-setting-correction-actions {
+  display: flex;
+}
+
+.work-setting-correction-actions > * + * {
+  margin-left: var(--space-6);
+}
+
+.work-setting-correction > .work-setting-refusal {
+  grid-column: 1 / -1;
+}
+
+/* What the core refused for the whole form, or did not answer. */
+.work-setting-refusal {
+  margin: var(--space-10) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}

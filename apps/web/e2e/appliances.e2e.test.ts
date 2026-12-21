@@ -27,8 +27,9 @@ const rowOf = (page: Page, name: string): Locator =>
   appliancesOf(page)
     .getByRole("listitem")
     .filter({ has: page.locator(".ui-row-text > b", { hasText: new RegExp(`^${name}$`, "u") }) });
-const inspectorOf = (page: Page) =>
-  page.getByRole("region", { name: "Prix du kWh et énergie d'une étape" });
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Énergie d'une étape" });
+/** The price of the kWh summed up in the head of the content, given in Réglages (CPT-35). */
+const kwhSummaryOf = (page: Page) => contentOf(page).locator(".kwh-summary");
 const appliancesEntry = (page: Page) =>
   page
     .getByRole("navigation", { name: "Navigation" })
@@ -60,12 +61,10 @@ test.describe("on 1 December 2026", () => {
     await expect(rowOf(page, "Four ventilé").locator(".appliance-utilisation")).toHaveText(
       /^60\s%$/u,
     );
-    const inspector = inspectorOf(page);
-    await expect(inspector.locator(".ui-figure")).toHaveText(/^0,25\s€ le kWh, hors taxes$/u);
-    await expect(inspector).toContainText("depuis le 1er août 2026");
-    await expect(inspector.getByRole("textbox", { name: "À partir du" })).toHaveValue(
-      "1er déc. 2026",
+    await expect(kwhSummaryOf(page)).toHaveText(
+      /^Prix du kWh\s?:\s0,25\s€, hors taxes\s*depuis le 1er août 2026, dans Réglages, Établissement\s*Modifier dans les Réglages$/u,
     );
+    const inspector = inspectorOf(page);
     await expect(inspector.getByRole("note")).toHaveText(
       /^Étape 2 de Flan vanille : 6\skW × 50 min × 60\s% × 0,25\s€ = 0,75\s€ pour la fournée$/u,
     );

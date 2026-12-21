@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { AppearanceSetting, LastExportShown } from "../api/bindings.ts";
 import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { answerTheVenuePane } from "../testing/venue-of-the-mockup.ts";
 
 // Examples: the folder of the data of a fictional station, and its last export, as the core
 // writes them.
@@ -54,6 +55,7 @@ test("CPT-25.28 AC1: the window shows its panes as the tabs of its toolbar, Gén
 
   await expect(toolbar(page).getByRole("tab")).toHaveText([
     "Général",
+    "Établissement",
     "Données",
     "Assistant",
     "Mises à jour",
@@ -63,12 +65,12 @@ test("CPT-25.28 AC1: the window shows its panes as the tabs of its toolbar, Gén
   // The window has no frame of the application: no sidebar.
   await expect(page.getByRole("navigation")).toHaveCount(0);
 
-  answerTheData(page, LAST_EXPORT);
+  answerTheVenuePane(page);
   await page.keyboard.press("Tab");
   await expect(tab(page, "Général")).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(tab(page, "Données")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Données");
+  await expect(tab(page, "Établissement")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Établissement");
   await checkScreen(page);
 });
 

@@ -20,11 +20,23 @@ import {
   type RefusalOf,
 } from "../testing/command-answers.ts";
 import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
-import { scrollingBeyondTheColumns } from "../testing/geometry.ts";
+import { DRINKS_ON_THE_TEA_ROOM, SIDEBAR_OF_THE_DRINKS } from "../testing/drinks-of-the-example.ts";
+import { written } from "../testing/full-costs-of-the-mockup.ts";
+import { roomAcross, scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
+import {
+  SIDEBAR_ON_NO_CHANNEL,
+  SIDEBAR_ON_THE_MARKET,
+  SIDEBAR_ON_THE_TEA_ROOM,
+  SIDEBAR_WITHOUT_LABOUR,
+  TILES_ON_NO_CHANNEL,
+  TILES_ON_THE_MARKET,
+  TILES_ON_THE_TEA_ROOM,
+  TILES_WITHOUT_LABOUR,
+} from "../testing/recipe-tiles-of-the-example.ts";
 import {
   answerNoRecipe,
   answerTheReadingOff,
@@ -54,19 +66,6 @@ import {
   TART,
   TARTS,
 } from "../testing/recipes-of-the-mockup.ts";
-import { DRINKS_ON_THE_TEA_ROOM, SIDEBAR_OF_THE_DRINKS } from "../testing/drinks-of-the-example.ts";
-import { written } from "../testing/full-costs-of-the-mockup.ts";
-import { roomAcross } from "../testing/geometry.ts";
-import {
-  SIDEBAR_ON_NO_CHANNEL,
-  SIDEBAR_ON_THE_MARKET,
-  SIDEBAR_ON_THE_TEA_ROOM,
-  SIDEBAR_WITHOUT_LABOUR,
-  TILES_ON_NO_CHANNEL,
-  TILES_ON_THE_MARKET,
-  TILES_ON_THE_TEA_ROOM,
-  TILES_WITHOUT_LABOUR,
-} from "../testing/recipe-tiles-of-the-example.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes): the
@@ -1062,7 +1061,7 @@ async function chooseUnit(page: Page, unit: string): Promise<void> {
   await page.getByRole("option", { name: unit, exact: true }).click();
 }
 
-test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the categories, offers Nouvelle recette, Importer des données, which starts the import, and Commencer toward Articles", async ({
+test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the categories, offers Nouvelle recette, Importer des données, which starts the import, Réglages on Établissement for the name, and Commencer toward Articles", async ({
   page,
 }) => {
   answerNoRecipe(page);
@@ -1080,9 +1079,18 @@ test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the cat
   await expect(entry(page, "À regarder")).toHaveCount(0);
   await expect(entry(page, "Bases")).toHaveText("Bases0");
   await expect(page.getByRole("list", { name: "Par où commencer" })).toHaveText(
-    "1Les articles et leurs prixAchats, ArticlesCommencer",
+    "1Le nom de ton établissementRéglages, ÉtablissementOuvrir les Réglages2Les articles et leurs prixAchats, ArticlesCommencer",
   );
   await keepScreen(page);
+
+  // The name of the venue is given in Réglages, on its pane Établissement (CPT-35).
+  const opened = answerCommand(page, {
+    command: "openSettings",
+    arguments: ["venue"],
+    answer: null,
+  });
+  await page.getByRole("button", { name: "Ouvrir les Réglages" }).click();
+  await expect.poll(() => opened.length).toBe(1);
 
   await page.getByRole("button", { name: "Importer des données" }).click();
   await expect.poll(() => started.length).toBe(1);

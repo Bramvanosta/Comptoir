@@ -138,6 +138,21 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-set-old-price-after",
             "allow-read-station-preferences",
             "allow-choose-counted-parts",
+            // Établissement
+            "allow-read-venue",
+            "allow-change-venue",
+            "allow-list-time-zones",
+            "allow-read-work-settings",
+            "allow-set-target-hourly-rate",
+            "allow-correct-target-hourly-rate",
+            "allow-remove-target-hourly-rate",
+            "allow-set-production-hours",
+            "allow-correct-production-hours",
+            "allow-remove-production-hours",
+            "allow-read-kwh-price",
+            "allow-set-kwh-price",
+            "allow-correct-kwh-price",
+            "allow-remove-kwh-price",
             // Données
             "allow-read-data-folder",
             "allow-show-data-folder",
@@ -238,24 +253,55 @@ fn cpt_25_29_each_window_is_granted_what_it_does_of_the_updates_alone() {
     }
 }
 
-/// CPT-12.8 AC5: the commands of the venue and its settings are granted to the main window, which
+/// Acceptance of 0.3.0-rc.2, CPT-35: the settings of the venue are written in Réglages alone, its
+/// tab Établissement, which reads them too; the main window reads the venue and its work, which
+/// Établissement sums up, and no longer writes them, nor reads or writes the price of the kWh.
+#[test]
+fn cpt_35_the_settings_of_the_venue_are_written_in_reglages_alone() {
+    let main = read("capabilities/default.json");
+    let settings = read("capabilities/settings.json");
+    let update = read("capabilities/update.json");
+    for (command, read_by_the_main_window) in [
+        ("read-venue", true),
+        ("read-work-settings", true),
+        ("change-venue", false),
+        ("list-time-zones", false),
+        ("set-target-hourly-rate", false),
+        ("correct-target-hourly-rate", false),
+        ("remove-target-hourly-rate", false),
+        ("set-production-hours", false),
+        ("correct-production-hours", false),
+        ("remove-production-hours", false),
+        ("read-kwh-price", false),
+        ("set-kwh-price", false),
+        ("correct-kwh-price", false),
+        ("remove-kwh-price", false),
+    ] {
+        let permission = format!("allow-{command}");
+        assert!(
+            permissions_of(&settings).contains(&permission.as_str()),
+            "Réglages does not grant {permission}"
+        );
+        assert_eq!(
+            permissions_of(&main).contains(&permission.as_str()),
+            read_by_the_main_window,
+            "the main window and {permission}"
+        );
+        assert!(
+            !permissions_of(&update).contains(&permission.as_str()),
+            "the window of the notes grants {permission}"
+        );
+    }
+}
+
+/// CPT-12.8 AC5: the commands of the fixed charges are granted to the main window, which
 /// Établissement is a page of, and to no other.
 #[test]
-fn cpt_12_8_ac5_the_commands_of_the_venue_are_granted_to_the_main_window_alone() {
+fn cpt_12_8_ac5_the_commands_of_the_fixed_charges_are_granted_to_the_main_window_alone() {
     let main = read("capabilities/default.json");
     let settings = read("capabilities/settings.json");
     let update = read("capabilities/update.json");
     for command in [
-        "read-venue",
-        "change-venue",
-        "list-time-zones",
-        "read-work-settings",
-        "set-target-hourly-rate",
-        "correct-target-hourly-rate",
-        "remove-target-hourly-rate",
-        "set-production-hours",
-        "correct-production-hours",
-        "remove-production-hours",
         "list-fixed-charges",
         "create-fixed-charge",
         "rename-fixed-charge",
@@ -280,10 +326,10 @@ fn cpt_12_8_ac5_the_commands_of_the_venue_are_granted_to_the_main_window_alone()
     }
 }
 
-/// CPT-11.8: the commands of the appliances and of the price of the kWh are granted to the main
-/// window, which Appareils is a page of, and to no other.
+/// CPT-11.8: the commands of the appliances are granted to the main window, which Appareils is a
+/// page of, and to no other; the price of the kWh is Réglages' since CPT-35.
 #[test]
-fn cpt_11_8_the_commands_of_the_appliances_and_of_the_kwh_are_granted_to_the_main_window_alone() {
+fn cpt_11_8_the_commands_of_the_appliances_are_granted_to_the_main_window_alone() {
     let main = read("capabilities/default.json");
     let settings = read("capabilities/settings.json");
     let update = read("capabilities/update.json");
@@ -292,10 +338,6 @@ fn cpt_11_8_the_commands_of_the_appliances_and_of_the_kwh_are_granted_to_the_mai
         "create-appliance",
         "rename-appliance",
         "change-appliance",
-        "read-kwh-price",
-        "set-kwh-price",
-        "correct-kwh-price",
-        "remove-kwh-price",
     ] {
         let permission = format!("allow-{command}");
         assert!(
