@@ -56,3 +56,12 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): what the line prints is not an interpretation.
 - Mockup: none
 - Built: no screen; `cpt_2_a_line_read_before_proposes_nothing_interpreted` (src-tauri/tests/invoices_operations.rs)
+
+## Acceptance of 0.3.0-rc.2
+
+### G-rc3-27
+- Ticket: Recette 0.3.0-rc.2 CPT-27, the article of a line on an invoice without a supplier
+- Gap: `Ligne-deja-dans-tes-articles` draws the article proposed on an invoice whose supplier is chosen, "Une offre de plus : plaque de 1 kg, 9,20 € / kg." under it; without a supplier the hint says "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg." and "Relier" says "Choisis d'abord le fournisseur de la facture." under the search.
+- Followed: Claude's call, 2026-12-21 (decisions.md, "The article of a line, matched without a supplier"): the offer cannot be added before its supplier is known.
+- Mockup: `Ligne-deja-dans-tes-articles` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-existing-without-supplier-light-1280.png

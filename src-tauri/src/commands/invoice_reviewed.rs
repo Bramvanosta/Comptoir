@@ -266,15 +266,24 @@ fn shown_proposal(
             pack,
             priced,
         }) => {
-            let said = pack.as_ref().map_or_else(
-                || "Une offre de plus chez ce fournisseur.".to_string(),
-                |pack| {
-                    format!(
-                        "Une offre de plus{BEFORE_A_COLON} {}.",
-                        offer_said(pack, priced.as_ref())
-                    )
-                },
+            // Without a supplier, the offer is added once it is chosen (CPT-27 of the acceptance
+            // of 0.3.0-rc.2).
+            let supplier_to_choose = matches!(
+                read.matched,
+                LineMatched::ToLink(LineToLink::SupplierToChoose)
             );
+            let said = match (pack, supplier_to_choose) {
+                (None, false) => "Une offre de plus chez ce fournisseur.".to_string(),
+                (None, true) => "Une offre de plus, une fois le fournisseur choisi.".to_string(),
+                (Some(pack), false) => format!(
+                    "Une offre de plus{BEFORE_A_COLON} {}.",
+                    offer_said(pack, priced.as_ref())
+                ),
+                (Some(pack), true) => format!(
+                    "Une offre de plus, une fois le fournisseur choisi{BEFORE_A_COLON} {}.",
+                    offer_said(pack, priced.as_ref())
+                ),
+            };
             let found = ProposedArticle {
                 article_id: article.id().into(),
                 name: article.name().value().to_string(),

@@ -2451,3 +2451,12 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-19), shown "
 
 - **One field component, one gap.** Every field takes its label from `Field` of `@comptoir/ui`, at its one gap; a mark after the label, such as the mark of a value the reading by AI interpreted, is given to `Field` (`labelAfter`) and never makes a label of its own.
 - **Contenant on the line of Format.** The two fields of a pack stand on one line, their labels and their inputs at the same height.
+
+### The article of a line, matched without a supplier
+
+Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-27), shown a line "Noix de pécan" (example) proposed as a new article while the station has the article of that name, on an invoice whose supplier was still to choose.
+
+- **Matched whatever the supplier.** The article of the station whose name a line proposes, whatever the case of its letters, comes first in "Relier à un article" ("Déjà dans tes articles") also on an invoice without a supplier; the supplier decides only whether the line gains an offer or is matched to one it has. This supersedes "when an article of the station bears the name proposed and has no offer of the supplier" of "The article a line proposes", which read it only once the supplier was chosen.
+- **Its offer once the supplier is chosen.** Without a supplier, the offer it would gain is said "Une offre de plus, une fois le fournisseur choisi : poche de 1 kg, 21,90 € / kg." (example), and "Relier" asks for the supplier first, as every link of a line does (`supplier_missing`). Claude's call.
+- **No duplicate proposed.** The name of that article is not proposed again in "Ou le créer", as before with a supplier.
+- The gap from the mockups is G-rc3-27 (`tickets/29-invoice-reading/gaps.md`).

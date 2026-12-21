@@ -699,6 +699,34 @@ fn cpt_2_a_line_whose_proposal_names_an_article_without_an_offer_of_the_supplier
 }
 
 #[test]
+fn recette_0_3_0_rc_2_cpt_27_a_line_of_an_invoice_without_a_supplier_proposes_the_article_of_its_name_whatever_its_case()
+ {
+    let given = Given::the_example_data();
+    let added = given.ex_2041_added();
+    let name = an_article_without_an_offer_of_laiterie();
+    let mut answer = the_answer_for_ex_2041();
+    answer.supplier_proposed = None;
+    answer.supplier_written = Some("CREMERIE INCONNUE EXEMPLE".to_string());
+    let proposal = answer.lines[2].proposal.as_mut().expect("its proposal");
+    proposal.name = Some(name.to_lowercase());
+    let read = given
+        .keep(added.id(), Ok(answer), Some(ANSWERED))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(read.supplier_id(), None, "no supplier of the station");
+
+    let read = given.read(read.id());
+
+    let Some(LineProposed::Existing { article, pack, .. }) = &read.lines[2].proposed else {
+        panic!("the article of the station: {:?}", read.lines[2].proposed);
+    };
+    assert_eq!(article.name().value(), name);
+    assert_eq!(
+        pack.as_ref().map(|pack| pack.size().clone()),
+        Some(Quantity::of(500, Unit::Gram))
+    );
+}
+
+#[test]
 fn cpt_2_a_line_whose_proposal_names_the_article_another_line_creates_proposes_that_line() {
     let given = Given::the_example_data();
     let added = given.ex_2041_added();

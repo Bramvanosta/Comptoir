@@ -820,6 +820,61 @@ test("CPT-2: an article of the station of the name proposed comes first in Relie
   await expect.poll(() => linked.length).toBe(1);
 });
 
+test("Recette 0.3.0-rc.2 CPT-27: without a supplier, the article of the station of the name proposed comes first, its name not proposed again, and Relier asks the supplier first", async ({
+  page,
+}) => {
+  const articleId = "20000000-0000-4000-8000-0000000000e1";
+  const proposing = withTheMascarpone({
+    name: null,
+    interpreted: {
+      name: false,
+      type: true,
+      unit: true,
+      packSize: true,
+      packName: true,
+      note: false,
+    },
+    existingArticle: {
+      articleId,
+      name: "Mascarpone exemple",
+      icon: "wheat",
+      packSize: { value: "500", unit: "gram" },
+      said: "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg.",
+    },
+  });
+  await openTheInvoice(page, "line-existing-without-supplier", {
+    ...proposing,
+    fields: { ...proposing.fields, supplierId: null, supplierShown: null },
+  });
+  answerTheFirstOffer(page);
+  await selectLine(page, "MASCARPONE 500G", LINE.mascarpone);
+
+  const inspector = inspectorOf(page);
+  const proposed = inspector.locator(".invoice-proposed");
+  await expect(proposed).toContainText("Mascarpone exempleDéjà dans tes articles");
+  await expect(proposed).toContainText(
+    "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg.",
+  );
+  await expect(inspector.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  await keepScreen(page);
+
+  failCommand(page, {
+    command: "linkInvoiceLine",
+    arguments: [
+      EX_2041,
+      LINE.mascarpone,
+      { kind: "article", articleId, packSize: { value: "500", unit: "gram" } },
+    ],
+    refusal: {
+      kind: "supplier_missing",
+      message: "The invoice has no supplier: choose it before its lines are linked.",
+      data: { field: "supplierId" },
+    },
+  });
+  await proposed.getByRole("button", { name: "Relier à Mascarpone exemple" }).click();
+  await expect(inspector).toContainText("Choisis d'abord le fournisseur de la facture.");
+});
+
 test("CPT-2: the article another line creates comes first, and Relier gives it a second offer", async ({
   page,
 }) => {
