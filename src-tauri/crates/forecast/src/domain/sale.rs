@@ -452,6 +452,14 @@ impl Sale {
         })
     }
 
+    /// This sale in a forecast.
+    pub(crate) fn in_the_forecast(self, forecast_id: ForecastId) -> Self {
+        Self {
+            forecast_id,
+            ..self
+        }
+    }
+
     /// The fields whose value differs from another sale's, in the order of the fields of both
     /// ways, those every sale has first.
     pub fn fields_that_differ(&self, other: &Self) -> Vec<SaleField> {

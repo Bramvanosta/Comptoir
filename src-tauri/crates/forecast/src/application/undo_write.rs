@@ -5,17 +5,21 @@ use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, Entries, Outcome, OwnedBy, UndoOutcome, ValuesBefore,
     WriteFailure, WriteId, WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
 };
-use comptoir_kernel::{Amount, Ratio, RatioWireForm, Refusal};
+use comptoir_kernel::{Amount, Refusal};
 use serde_json::Value;
 
 use super::forecast::{
     ChangeForecastOutcome, FORECAST_OBJECT_KIND, JOURNALED_FORECAST, change_with_its_entry,
 };
-use super::ports::{ForecastAddition, ForecastRepository};
+use super::ports::{ForecastAddition, ForecastRepository, SaleAddition, SaleRepository};
+use super::sale_journal::{
+    ALL_FIELDS, FlatSale, JOURNALED_SALE, SALE_OBJECT_KIND, months_of, name_of as sale_field_name,
+};
 use crate::domain::forecast::{
     ContributionBase, Forecast, ForecastChange, ForecastField, HoursOfTheMonths,
 };
-use crate::domain::month::{MONTHS_IN_A_YEAR, Month};
+use crate::domain::month::Month;
+use crate::domain::sale::{Sale, SaleField, SaleOutcome};
 
 /// Why the undo of a write of the forecast is refused: a refusal of the undo, or the refusal of
 /// the change back of what it changed, by the rules of the forecast.
@@ -26,6 +30,8 @@ pub enum UndoForecastWriteOutcome {
     Undo(UndoOutcome),
     /// The forecast the write changed is refused its change back.
     ForecastNotChanged(ChangeForecastOutcome),
+    /// The sale the write changed or deleted is refused its change back, by the rules of a sale.
+    SaleNotChanged(SaleOutcome),
 }
 
 /// What undoing a write of the forecast goes through: the write unit.
@@ -43,13 +49,18 @@ pub struct UndoForecastWriteRequest {
 
 type Undone = Result<(), Refusal<UndoForecastWriteOutcome>>;
 
-/// What the deletion of an object of the forecast deletes with it: nothing yet, each later ticket
-/// adding the objects the forecast holds.
-pub const FORECAST_OWNED: [OwnedBy; 0] = [];
+/// What belongs to an object of the forecast, each later ticket adding the objects the forecast
+/// holds: a sale names its forecast by `forecastId`, so that a sale added since the forecast was
+/// started is a later change of that start.
+pub const FORECAST_OWNED: [OwnedBy; 1] = [OwnedBy {
+    object_kind: SALE_OBJECT_KIND,
+    field: "forecastId",
+    or_changing: None,
+}];
 
 /// The kinds of the objects of the forecast. A write that holds an object of another kind is a
 /// write across contexts.
-pub const FORECAST_KINDS: [&str; 1] = [FORECAST_OBJECT_KIND];
+pub const FORECAST_KINDS: [&str; 2] = [FORECAST_OBJECT_KIND, SALE_OBJECT_KIND];
 
 /// Undoes a write of the forecast from the change journal (CPT-16.1), in one unit journaled as the
 /// undo of that write, so that undoing the undo brings it back. The write is read inside the unit:
@@ -59,7 +70,12 @@ pub const FORECAST_KINDS: [&str; 1] = [FORECAST_OBJECT_KIND];
 ///
 /// Each entry of the write is undone, the latest first: the forecast it started is removed, the
 /// settings it changed take the value each had before, and the forecast it removed comes back
-/// under its identifier, refused `place_taken` when the station has started another since. A write
+/// under its identifier, refused `place_taken` when the station has started another since. A sale
+/// it added is deleted; a sale it changed takes back the value each field had before, through the
+/// rules of a sale; a sale it deleted comes back after the others with its basket, its pieces or
+/// its shares under their identifiers, refused `name_taken` when another sale has its name since
+/// and `gone` when the forecast is. Whether the products of a sale are still sold on its channel
+/// is not read: its unit says those that are not. A write
 /// that holds an object of another context is not undone here (`across_contexts`): its undo goes
 /// across the contexts (CPT-16.18).
 pub async fn undo_forecast_write<U>(
@@ -68,7 +84,9 @@ pub async fn undo_forecast_write<U>(
 ) -> Result<Undone, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: ForecastRepository<Error = U::Error> + WriteToUndoReading<Error = U::Error>,
+    U::Stores: ForecastRepository<Error = U::Error>
+        + SaleRepository<Error = U::Error>
+        + WriteToUndoReading<Error = U::Error>,
 {
     let UndoForecastWriteRequest { write, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
@@ -106,7 +124,7 @@ async fn undo_with_their_entries<S, E>(
     write: WriteId,
 ) -> Result<Outcome<Undone>, E>
 where
-    S: ForecastRepository<Error = E> + WriteToUndoReading<Error = E>,
+    S: ForecastRepository<Error = E> + SaleRepository<Error = E> + WriteToUndoReading<Error = E>,
 {
     let Some(to_undo) = stores.write_to_undo(write, &FORECAST_OWNED).await? else {
         let message = format!("no write has the identifier {write}");
@@ -145,13 +163,19 @@ pub async fn undo_forecast_entries<S, E>(
     written: &[ChangeEntry],
 ) -> Result<Outcome<Undone>, E>
 where
-    S: ForecastRepository<Error = E>,
+    S: ForecastRepository<Error = E> + SaleRepository<Error = E>,
 {
     for entry in written.iter().rev() {
-        let undone = match entry.action() {
-            ChangeAction::Created => remove_what_it_started(stores, entries, entry).await?,
-            ChangeAction::Changed => change_back(stores, entries, entry).await?,
-            ChangeAction::Deleted => bring_back(stores, entries, entry).await?,
+        let of_a_sale = entry.object_kind() == SALE_OBJECT_KIND;
+        let undone = match (of_a_sale, entry.action()) {
+            (false, ChangeAction::Created) => {
+                remove_what_it_started(stores, entries, entry).await?
+            }
+            (false, ChangeAction::Changed) => change_back(stores, entries, entry).await?,
+            (false, ChangeAction::Deleted) => bring_back(stores, entries, entry).await?,
+            (true, ChangeAction::Created) => remove_the_sale(stores, entries, entry).await?,
+            (true, ChangeAction::Changed) => change_the_sale_back(stores, entries, entry).await?,
+            (true, ChangeAction::Deleted) => bring_the_sale_back(stores, entries, entry).await?,
         };
         if let Outcome::Undo(refusal) = undone {
             return Ok(Outcome::Undo(refusal));
@@ -311,19 +335,160 @@ fn change_of(entry: &ChangeEntry) -> Result<ForecastChange, Refusal<UndoOutcome>
 /// none for `null`; nothing when they are of another shape.
 fn hours_before(entry: &ChangeEntry, name: &str) -> Option<Option<HoursOfTheMonths>> {
     let told = entry.fields().iter().find(|told| told.name() == name)?;
-    let months = match told.before()? {
-        Value::Null => return Some(None),
-        Value::Array(months) if months.len() == MONTHS_IN_A_YEAR => months,
-        _ => return None,
-    };
-    let hours: Option<Vec<Ratio>> = months.iter().map(ratio_of).collect();
-    hours?.try_into().ok().map(Some)
+    match told.before()? {
+        Value::Null => Some(None),
+        months => months_of(months).map(Some),
+    }
 }
 
-fn ratio_of(value: &Value) -> Option<Ratio> {
-    let wire = RatioWireForm {
-        numerator: value.get("numerator")?.as_str()?.to_string(),
-        denominator: value.get("denominator")?.as_str()?.to_string(),
+// The sales of the forecast.
+
+fn sale_not_changed(refusal: Refusal<SaleOutcome>) -> Outcome<Undone> {
+    Outcome::Undo(Err(Refusal {
+        outcome: UndoForecastWriteOutcome::SaleNotChanged(refusal.outcome),
+        message: refusal.message,
+    }))
+}
+
+fn sale_gone() -> Outcome<Undone> {
+    undone_with(undo_refused(UndoOutcome::Gone, "the sale is gone since"))
+}
+
+fn sale_name_taken() -> Outcome<Undone> {
+    undone_with(undo_refused(
+        UndoOutcome::NameTaken,
+        "another sale of the forecast has its name since",
+    ))
+}
+
+/// The sale an entry is about, as the stores hold it now.
+async fn the_sale<S: SaleRepository>(
+    stores: &mut S,
+    entry: &ChangeEntry,
+) -> Result<Option<Sale>, S::Error> {
+    let sales = stores.find_sales_for_change().await?;
+    Ok(sales
+        .into_iter()
+        .find(|sale| sale.id().to_string() == entry.object_id()))
+}
+
+/// The fields of a sale, as they are, with the values an entry holds before it set on them.
+fn with_the_values_before(
+    mut flat: FlatSale,
+    entry: &ChangeEntry,
+) -> Result<FlatSale, Refusal<UndoOutcome>> {
+    for told in entry.fields() {
+        let Some(field) = ALL_FIELDS
+            .into_iter()
+            .find(|&field| sale_field_name(field) == told.name())
+        else {
+            return Err(unreadable(entry, told.name()));
+        };
+        let before = told.before().unwrap_or(&Value::Null);
+        flat.set(field, before)
+            .ok_or_else(|| unreadable(entry, told.name()))?;
+    }
+    Ok(flat)
+}
+
+/// The sale the fields hold under the identifier of the entry, by the rules of a sale.
+fn sale_of(
+    flat: FlatSale,
+    entry: &ChangeEntry,
+) -> Result<Result<Sale, Outcome<Undone>>, Refusal<UndoOutcome>> {
+    let id = ValuesBefore::of_the_entry(entry).id()?;
+    let Some(description) = flat.description(id.into()) else {
+        return Err(unreadable(entry, sale_field_name(SaleField::Way)));
     };
-    wire.read().ok()
+    Ok(Sale::define(description).map_err(sale_not_changed))
+}
+
+/// Deletes the sale the write added, with its entry.
+async fn remove_the_sale<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    entry: &ChangeEntry,
+) -> Result<Outcome<Undone>, E>
+where
+    S: SaleRepository<Error = E>,
+{
+    let Some(sale) = the_sale(stores, entry).await? else {
+        return Ok(sale_gone());
+    };
+    if !stores.remove_sale(sale.id()).await? {
+        return Ok(sale_gone());
+    }
+    let fields = SaleField::of_the_way(sale.way().kind());
+    entries.record_lead(JOURNALED_SALE.deleted(sale.id().to_string(), &fields, &sale));
+    Ok(Outcome::Commit(Ok(())))
+}
+
+/// Gives the fields of the sale the write changed the value each had before, with its entry.
+async fn change_the_sale_back<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    entry: &ChangeEntry,
+) -> Result<Outcome<Undone>, E>
+where
+    S: SaleRepository<Error = E>,
+{
+    let Some(now) = the_sale(stores, entry).await? else {
+        return Ok(sale_gone());
+    };
+    let flat = read_or_refuse!(with_the_values_before(FlatSale::of(&now), entry));
+    let before = match read_or_refuse!(sale_of(flat, entry)) {
+        Ok(sale) => sale,
+        Err(refused) => return Ok(refused),
+    };
+    let sales = stores.find_sales_for_change().await?;
+    if sales
+        .iter()
+        .any(|other| other.id() != before.id() && other.name() == before.name())
+    {
+        return Ok(sale_name_taken());
+    }
+    let fields = now.fields_that_differ(&before);
+    if fields.is_empty() {
+        return Ok(Outcome::Commit(Ok(())));
+    }
+    if !stores.replace_sale(&before).await? {
+        return Ok(sale_gone());
+    }
+    let id = before.id().to_string();
+    entries.record_lead(JOURNALED_SALE.changed(id, &fields, &now, &before));
+    Ok(Outcome::Commit(Ok(())))
+}
+
+/// Brings back the sale the write deleted, under its identifier and with every field it had, its
+/// lines under theirs, with its entry.
+async fn bring_the_sale_back<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    entry: &ChangeEntry,
+) -> Result<Outcome<Undone>, E>
+where
+    S: ForecastRepository<Error = E> + SaleRepository<Error = E>,
+{
+    let flat = read_or_refuse!(with_the_values_before(FlatSale::default(), entry));
+    let sale = match read_or_refuse!(sale_of(flat, entry)) {
+        Ok(sale) => sale,
+        Err(refused) => return Ok(refused),
+    };
+    let forecast = stores.find_forecast_for_change().await?;
+    if forecast.is_none_or(|forecast| forecast.id() != sale.forecast_id()) {
+        return Ok(sale_gone());
+    }
+    let sales = stores.find_sales_for_change().await?;
+    if sales.iter().any(|other| other.id() == sale.id()) {
+        let message = "a sale of this identifier is back already";
+        return Ok(undone_with(undo_refused(UndoOutcome::PlaceTaken, message)));
+    }
+    if sales.iter().any(|other| other.name() == sale.name())
+        || stores.add_sale(&sale).await? == SaleAddition::NameTaken
+    {
+        return Ok(sale_name_taken());
+    }
+    let fields = SaleField::of_the_way(sale.way().kind());
+    entries.record_lead(JOURNALED_SALE.created(sale.id().to_string(), &fields, &sale));
+    Ok(Outcome::Commit(Ok(())))
 }

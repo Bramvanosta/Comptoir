@@ -8,8 +8,9 @@
 //! sales, each the way it is sold: visitors and a basket, by market, a gathering or an amount over
 //! the year, on a channel, and the value and the cost of one unit of each, from the products
 //! Profitability gives. Its application: the use cases that start, read and change the forecast,
-//! each write journaled as `forecast`, and the undo of a write of the forecast, through its ports,
-//! the forecast written in a unit and read outside one.
+//! each write journaled as `forecast`, those of its sales, journaled as `forecast-sale`, and the
+//! undo of a write of the forecast, through its ports, the forecast written in a unit and read
+//! outside one.
 
 mod application;
 mod domain;
@@ -22,7 +23,16 @@ pub use application::forecast::{
     StartForecastPorts, StartForecastRequest, change_forecast, read_forecast, start_forecast,
 };
 pub use application::ports::{
-    ForecastAddition, ForecastReading, ForecastRepository, ProductsForTheForecast,
+    ForecastAddition, ForecastReading, ForecastRepository, ProductsForTheForecast, SaleAddition,
+    SaleReading, SaleRepository,
+};
+pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
+pub use application::sales::{
+    AddSalePorts, AddSaleRequest, ChangeSalePorts, ChangeSaleRequest, MarketForecast,
+    NO_LAST_YEAR_SPREAD_MESSAGE, NOT_A_MARKET_MESSAGE, NOT_ON_THE_CHANNEL_MESSAGE, SaleChange,
+    SaleChanging, SaleRequest, SaleUnitPorts, SaleWritePorts, SwitchMarketRequest,
+    UNKNOWN_CHANNEL_MESSAGE, UNKNOWN_FORMULA_MESSAGE, UNKNOWN_SALE_MESSAGE, add_sale, change_sale,
+    delete_sale, list_sales, read_sale_unit, switch_market, take_last_year_spread,
 };
 pub use application::undo_write::{
     FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,

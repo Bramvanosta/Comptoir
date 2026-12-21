@@ -13,8 +13,8 @@ use uuid::Uuid;
 use crate::{
     AssumptionSource, ChannelId, ContributionBase, Forecast, ForecastAddition, ForecastDescription,
     ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Month,
-    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleDescription,
-    SaleId, SaleWay,
+    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
+    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay,
 };
 
 /// The identifier of the example forecast.
@@ -163,12 +163,13 @@ impl SaleBuilder {
     }
 }
 
-/// The forecast kept in memory, as the units committed it: none until one is started; and the
-/// journal of the unit, read inside a unit by the undo of a write, empty unless the store reads the
-/// journal of its unit (`unit`).
+/// The forecast kept in memory, as the units committed it: none until one is started, and its
+/// sales in the order they were added; and the journal of the unit, read inside a unit by the undo
+/// of a write, empty unless the store reads the journal of its unit (`unit`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryForecast {
     forecast: Option<Forecast>,
+    sales: Vec<Sale>,
     journal: InMemoryJournal,
 }
 
@@ -179,6 +180,11 @@ impl InMemoryForecast {
             forecast: Some(forecast),
             ..Self::default()
         }
+    }
+
+    /// The store with these sales too, in their order, as if units had added them.
+    pub fn with_sales(self, sales: Vec<Sale>) -> Self {
+        Self { sales, ..self }
     }
 
     /// The unit that writes into this store, which reads the journal the unit records into, and
@@ -249,6 +255,47 @@ impl ForecastReading for InMemoryWriteUnit<InMemoryForecast> {
 
     async fn find_forecast(&self) -> Result<Option<Forecast>, InMemoryFailure> {
         Ok(self.stores().forecast)
+    }
+}
+
+impl SaleRepository for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn find_sales_for_change(&mut self) -> Result<Vec<Sale>, InMemoryFailure> {
+        Ok(self.sales.clone())
+    }
+
+    async fn add_sale(&mut self, sale: &Sale) -> Result<SaleAddition, InMemoryFailure> {
+        if self.sales.iter().any(|kept| kept.name() == sale.name()) {
+            return Ok(SaleAddition::NameTaken);
+        }
+        self.sales.push(sale.clone());
+        Ok(SaleAddition::Added)
+    }
+
+    async fn replace_sale(&mut self, sale: &Sale) -> Result<bool, InMemoryFailure> {
+        match self.sales.iter_mut().find(|kept| kept.id() == sale.id()) {
+            Some(kept) => {
+                *kept = sale.clone();
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn remove_sale(&mut self, id: SaleId) -> Result<bool, InMemoryFailure> {
+        let before = self.sales.len();
+        self.sales.retain(|kept| kept.id() != id);
+        Ok(self.sales.len() < before)
+    }
+}
+
+/// The sales as the units committed them, read outside any unit.
+impl SaleReading for InMemoryWriteUnit<InMemoryForecast> {
+    type Error = InMemoryFailure;
+
+    async fn list_sales(&self) -> Result<Vec<Sale>, InMemoryFailure> {
+        Ok(self.stores().sales)
     }
 }
 

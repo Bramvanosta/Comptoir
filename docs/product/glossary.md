@@ -117,6 +117,8 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Formula | formule | The recipe of the station whose cost is what one person at a gathering costs | A category of recipes |
 | Helper | extra | A person paid at each date of a gathering, a cost a date, counted in the staff | Staff paid by the hour; an aid |
 | Amount over the year | montant sur l'année | A sale without a fixed product (private events), an amount over the year spread by month in shares, its cost the mean cost rate of the products of its channel | A gathering |
+| Cost rate | coûts variables (en %) | What a piece or an amount costs over what it brings: for a product, its cost a piece in the forecast over its price; for an amount over the year, the mean of those of the products of its channel; for a market as one amount, that of its pieces, their flat amounts included, when it was switched | The target margin rate |
+| Unit of a sale | unité ("par client", "par marché", "par personne", "pour 100 €") | One visitor, one market, one person at a gathering or 100 € of an amount over the year: what it brings, what it costs, the fees of its channel and its working time, from which the sale is computed | |
 | Calendar | calendrier | The days open and the season of each month of the first year; a forecast started proposes Monday to Friday of each month | The share of a typical month, which it replaces |
 | Day open | jour ouvert | A day the venue sells, half days counted; a month without one is closed ("fermé") | |
 | Season | saison | Winter ("hiver") or summer ("été"), the season of a month, which sets the visitors and the participants a day | |
