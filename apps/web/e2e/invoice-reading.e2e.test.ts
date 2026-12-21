@@ -188,15 +188,15 @@ test("CPT-29.7 AC2: the mascarpone of EX-2041 searched says Aucun article de ce 
   const inspector = inspectorOf(page);
   await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
 
-  await inspector.getByRole("searchbox", { name: "Chercher un article" }).fill("mascarpone");
+  await inspector.getByRole("searchbox", { name: "Chercher un autre article" }).fill("mascarpone");
   await expect(inspector).toContainText("Aucun article de ce nom.");
-  const name = inspector.getByRole("textbox", { name: "Nom" });
+  const name = inspector.getByRole("textbox", { name: "Nom de l'article" });
   await name.fill("Beurre doux 82 %");
   await inspector.getByRole("radio", { name: "Ingrédient" }).click();
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");
   await inspector.getByRole("button", { name: "Créer et relier" }).click();
-  await expect(name).toHaveAccessibleDescription("Ce nom est déjà celui d'un autre article.");
+  await expect(name).toHaveAccessibleDescription(/Ce nom est déjà celui d'un autre article\./);
   await checkAndKeepScreen(page, { screen: "invoice", state: "journey-line-unknown" });
 
   await name.fill("Mascarpone 40 %");
@@ -219,15 +219,16 @@ test("CPT-2 of the acceptance of 0.3.0-rc.1: the mascarpone of EX-2041 opens Ou 
   await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
 
   await expect(inspector).toContainText("Interprété par l'IA depuis la ligne, à relire");
-  const name = inspector.getByRole("textbox", { name: "Nom" });
+  const name = inspector.getByRole("textbox", { name: "Nom de l'article" });
   await expect(name).toHaveValue("Mascarpone");
   await expect(inspector.getByRole("radio", { name: "Ingrédient" })).toBeChecked();
   await expect(inspector.getByRole("radio", { name: "Grammes" })).toBeChecked();
   await expect(inspector.getByRole("textbox", { name: "Format" })).toHaveValue("500");
   await expect(inspector.getByRole("textbox", { name: "Contenant" })).toHaveValue("pot");
-  const marks = inspector.locator(".invoice-marked-label .draft-interpreted");
+  const marks = inspector.locator(".ui-label .draft-interpreted");
   await expect(marks).toHaveCount(5);
-  await expect(inspector).toContainText("Laiterie exemple, pot de 500 g");
+  await expect(inspector).toContainText("Première offre, chez Laiterie exemple");
+  await expect(inspector).toContainText("pot de 500 g");
   await expect(inspector).toContainText("6,80 € / kg");
   await checkAndKeepScreen(page, { screen: "invoice", state: "journey-line-proposed" });
 
@@ -291,7 +292,7 @@ test("CPT-29.8 AC1 and AC3: EX-2041 recorded with its mascarpone created opens A
   await openEx2041(page, exampleStation.address("/achats/factures"));
   await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
   const inspector = inspectorOf(page);
-  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("textbox", { name: "Nom de l'article" }).fill("Mascarpone 40 %");
   await inspector.getByRole("radio", { name: "Ingrédient" }).click();
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");
@@ -388,7 +389,7 @@ test("CPT-29.16 AC1 to AC4: the PDF of EX-2041 dropped on Factures is read to re
   await lineOf(page, "MASCARPONE 500G").getByRole("button").first().click();
   const inspector = inspectorOf(page);
   await expect(inspector.getByRole("heading", { name: "Ligne 3" })).toBeVisible();
-  await inspector.getByRole("textbox", { name: "Nom" }).fill("Mascarpone 40 %");
+  await inspector.getByRole("textbox", { name: "Nom de l'article" }).fill("Mascarpone 40 %");
   await inspector.getByRole("radio", { name: "Ingrédient" }).click();
   await inspector.getByRole("radio", { name: "Grammes" }).click();
   await inspector.getByRole("textbox", { name: "Format" }).fill("500");

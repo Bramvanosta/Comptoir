@@ -51,7 +51,7 @@ rustc-wrapper = "/opt/homebrew/bin/sccache"
 The application asks macOS 10.13 at least (`bundle.macOS.minimumSystemVersion` of `src-tauri/tauri.conf.json`, written as `LSMinimumSystemVersion` in its `Info.plist`). No runner has macOS 10.13, so at each release that changes the interface Bram checks it on the Intel Mac on High Sierra:
 
 1. Safari, About Safari: 13.1.2.
-2. Install the universal build (the DMG of the release, or until it exists the `Comptoir.app` of `pnpm tauri build --target universal-apple-darwin --bundles app`, copied over).
+2. Install the universal build (the DMG of the release, or until it exists the `Comptoir.app` of `pnpm tauri build --target universal-apple-darwin --bundles app --config src-tauri/tauri.bundle.conf.json`, copied over; the configuration adds `comptoir.mcpb` to its Resources, as the release does).
 3. Once, in a build made with `pnpm tauri build --debug`, read the user agent of the webview in the inspector: the WebKit of Safari 13.1.2.
 4. Walk the screens of M1: the articles, an article's page and its prices, the suppliers, the recipes, a recipe's page with its components and steps, the creation of an article and of a recipe, the Activité page, and the export of the data, which writes its file. A long word on the suppliers and on the Activité page breaks inside its column, and the title of a recipe's page (`.recipe-page-heading`) shows its focus outline when reached with Tab.
 

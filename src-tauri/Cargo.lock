@@ -892,6 +892,7 @@ dependencies = [
  "comptoir-sqlite",
  "iana-time-zone",
  "libc",
+ "lopdf",
  "minisign-verify",
  "objc2-foundation",
  "reqwest",

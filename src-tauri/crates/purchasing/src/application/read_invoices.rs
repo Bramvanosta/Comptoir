@@ -13,7 +13,8 @@ use crate::domain::article::Article;
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId, LinePriceOutcome};
 use crate::domain::invoice_file::InvoiceFile;
 use crate::domain::invoice_line_link::{
-    ArticleToCreate, InvoiceLineLink, LeftBy, LinkedBy, offer_converting, offers_of_the_supplier,
+    ArticleToCreate, InvoiceLineLink, LeftBy, LinkedBy, VariantOfALine, offer_converting,
+    offers_of_the_supplier, variant_named,
 };
 use crate::domain::invoice_line_price::{
     PriceInThePack, line_pack_for, line_pack_named, line_packs_in_one, pack_of_a_unit,
@@ -26,6 +27,7 @@ use crate::domain::offer_price::{PackDoesNotConvert, pack_in_the_unit_of};
 use crate::domain::pack::{Pack, PackDescription};
 use crate::domain::purchase_price::PurchasePrice;
 use crate::domain::supplier::{Supplier, SupplierId};
+use crate::domain::variant::{Variant, VariantId, in_the_order_shown};
 
 /// Why reading an invoice is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -203,22 +205,29 @@ pub enum LineNotPriced {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LineMatched {
     ToLink(LineToLink),
-    /// An offer of the invoice's supplier, of its article.
+    /// An offer of the invoice's supplier, of its article, and the variant it belongs to.
     Offer {
         offer: Offer,
         article: Article,
+        variant: Option<VariantNamed>,
         by: LinkedBy,
         priced: Result<LinePriced, LineNotPriced>,
     },
-    /// An article without an offer of the invoice's supplier, to gain one in the line's pack.
+    /// An article without an offer of the invoice's supplier, to gain one in the line's pack, in
+    /// the variant of the line and the name of that variant (CPT-20 of the acceptance of
+    /// 0.3.0-rc.2).
     ArticleToGainAnOffer {
         article: Article,
         pack: Pack,
+        variant: Option<VariantOfALine>,
+        variant_name: Option<Name>,
         priced: Result<LinePriced, LineNotPriced>,
     },
-    /// An article to create with its first offer.
+    /// An article to create with its first offer, and the earlier line that creates it already,
+    /// to which this one gives another offer, none for the line that creates it.
     ToCreate {
         article: ArticleToCreate,
+        created_by: Option<InvoiceLineId>,
         priced: Result<LinePriced, LineNotPriced>,
     },
     Left(LeftBy),
@@ -248,9 +257,19 @@ pub struct LineRead {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LineProposed {
     /// The article of the station of the name the line proposes, the article proposed or else the
-    /// name of its proposal, with the pack its offer would have.
+    /// name of its proposal, with the pack its offer would have; or the article the reading says
+    /// the line resembles, which it is not sure of (`is_sure`, CPT-20 of the acceptance of
+    /// 0.3.0-rc.2). With its variants, the variant the offer goes into, the count of its offers,
+    /// its preferred offer, which stays it, and the details of its offers, which name the variant
+    /// they go into when the line gives the article its first variants.
     Existing {
         article: Article,
+        is_sure: bool,
+        variants: Vec<Variant>,
+        variant: ProposedVariant,
+        offers: usize,
+        preferred: Option<PreferredKept>,
+        details_of_its_offers: Vec<String>,
         pack: Option<Pack>,
         priced: Option<Result<LinePriced, LineNotPriced>>,
     },
@@ -262,6 +281,58 @@ pub enum LineProposed {
         pack: Option<Pack>,
         priced: Option<Result<LinePriced, LineNotPriced>>,
     },
+}
+
+/// The variant of an article of the station the offer of a line goes into, as its reading
+/// proposes it (CPT-20 of the acceptance of 0.3.0-rc.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProposedVariant {
+    /// None: the article has no variants and the line names none.
+    None,
+    /// One the article has, of the name the line gives.
+    Existing(VariantNamed),
+    /// One to add to the article's variants, of the name the line gives; none named when the line
+    /// names no variant of an article that has variants, to choose.
+    New(Option<Name>),
+    /// The first variants of an article without variants that has offers: the line's, and the one
+    /// its offers would go into, as the reading read it in their details, none when it did not.
+    FirstVariants {
+        of_the_line: Name,
+        of_its_offers: Option<Name>,
+    },
+}
+
+/// A variant of an article by its identifier and its name, as a line read names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VariantNamed {
+    id: VariantId,
+    name: Name,
+}
+
+impl VariantNamed {
+    /// The identifier and the name of the variant.
+    pub fn of(variant: &Variant) -> Self {
+        Self {
+            id: variant.id(),
+            name: variant.name().clone(),
+        }
+    }
+
+    pub fn id(&self) -> VariantId {
+        self.id
+    }
+
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+}
+
+/// The preferred offer of an article, or of the variant a line's offer goes into: its supplier and
+/// its price for the reference quantity, exact, none without a price or a pack that converts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreferredKept {
+    pub supplier: Name,
+    pub unit_price: Option<Amount>,
 }
 
 impl LineRead {
@@ -371,22 +442,23 @@ where
         matched.push(line_matched);
     }
     let mut lines = lines_read(&invoice, matched);
-    if let Some(supplier_id) = the_day.supplier_id {
-        for (at, line) in invoice.lines().iter().enumerate() {
-            if !matches!(lines[at].matched, LineMatched::ToLink(_)) {
-                continue;
-            }
-            let price = prices_given[at].as_ref().map_err(|refused| refused.outcome);
-            lines[at].proposed = line_proposed(
-                ports.invoices,
-                &invoice,
-                line,
-                price,
-                supplier_id,
-                &the_day.day,
-            )
-            .await?;
+    // The article a line proposes is matched whether or not the invoice has a supplier: the
+    // supplier decides only whether it has an offer of it already (CPT-27 of the acceptance of
+    // 0.3.0-rc.2).
+    for (at, line) in invoice.lines().iter().enumerate() {
+        if !matches!(lines[at].matched, LineMatched::ToLink(_)) {
+            continue;
         }
+        let price = prices_given[at].as_ref().map_err(|refused| refused.outcome);
+        lines[at].proposed = line_proposed(
+            ports.invoices,
+            &invoice,
+            line,
+            price,
+            the_day.supplier_id,
+            &the_day.day,
+        )
+        .await?;
     }
     let totals = totals_checked(&invoice, subject_to_vat);
     Ok(Ok(InvoiceRead {
@@ -572,16 +644,41 @@ where
                     packs: in_the_pack.packs,
                 })
             });
+            let variant = match offer.variant_id() {
+                Some(id) => stored
+                    .variants_of_article(article.id())
+                    .await?
+                    .iter()
+                    .find(|variant| variant.id() == id)
+                    .map(VariantNamed::of),
+                None => None,
+            };
             LineMatched::Offer {
                 offer,
                 article,
+                variant,
                 by: *by,
                 priced,
             }
         }
-        InvoiceLineLink::Article { article_id, pack } => {
+        InvoiceLineLink::Article {
+            article_id,
+            pack,
+            variant,
+        } => {
             let Some(article) = stored.find_article(*article_id).await? else {
                 return Ok(LineMatched::ToLink(LineToLink::LinkGone));
+            };
+            let variant_name = match variant {
+                Some(VariantOfALine::Existing(id)) => {
+                    let variants = stored.variants_of_article(article.id()).await?;
+                    match variants.into_iter().find(|kept| kept.id() == *id) {
+                        Some(kept) => Some(kept.name().clone()),
+                        None => return Ok(LineMatched::ToLink(LineToLink::LinkGone)),
+                    }
+                }
+                Some(new) => new.new_name().cloned(),
+                None => None,
             };
             let all = offers_in(&stored.offers_of_article(article.id(), day).await?);
             let named = line_pack_named(line.pack_name(), &all);
@@ -598,10 +695,21 @@ where
             LineMatched::ArticleToGainAnOffer {
                 article,
                 pack: pack.clone(),
+                variant: variant.clone(),
+                variant_name,
                 priced,
             }
         }
         InvoiceLineLink::ToCreate(to_create) => {
+            let created_by = invoice
+                .lines()
+                .iter()
+                .take_while(|other| other.id() != line.id())
+                .find(|other| match other.link() {
+                    InvoiceLineLink::ToCreate(earlier) => earlier.name.is_same_as(&to_create.name),
+                    _ => false,
+                })
+                .map(InvoiceLine::id);
             let per = to_create.unit.reference_quantity();
             let pack = to_create.pack.size().in_unit(per.unit(), None).ok();
             let in_the_pack = |unit: Option<&Quantity>, price: &Amount| {
@@ -610,6 +718,7 @@ where
             LineMatched::ToCreate {
                 priced: priced_in_its_own_pack(price, line, in_the_pack, pack, per),
                 article: to_create.clone(),
+                created_by,
             }
         }
     })
@@ -630,13 +739,15 @@ fn pack_proposed(line: &InvoiceLine) -> Option<Pack> {
 
 /// What links a line to link at once to the article its reading proposed (`LineProposed`): none
 /// for a charge or a discount, and none when no article of the station has its name, or one has
-/// it with an offer of the supplier, and no other line creates it.
+/// it with an offer of the supplier, and no other line creates it. An invoice without a supplier
+/// proposes the article of the station of that name all the same, its offer to add once the
+/// supplier is chosen.
 async fn line_proposed<L>(
     stored: &L,
     invoice: &Invoice,
     line: &InvoiceLine,
     price: Result<&Amount, LinePriceOutcome>,
-    supplier_id: SupplierId,
+    supplier_id: Option<SupplierId>,
     day: &CalendarDay,
 ) -> Result<Option<LineProposed>, <L as InvoiceListing>::Error>
 where
@@ -649,17 +760,72 @@ where
     }
     let pack = pack_proposed(line);
     let names = [
-        line.article_proposed()
-            .and_then(|name| Name::parse(name, named::OF_AN_ARTICLE).ok()),
-        proposal.and_then(|proposal| proposal.name.clone()),
+        (
+            line.article_proposed()
+                .and_then(|name| Name::parse(name, named::OF_AN_ARTICLE).ok()),
+            true,
+        ),
+        (proposal.and_then(|proposal| proposal.name.clone()), true),
+        (
+            proposal.and_then(|proposal| proposal.resembles.clone()),
+            false,
+        ),
     ];
-    for name in names.iter().flatten() {
+    for (name, is_sure) in &names {
+        let Some(name) = name else {
+            continue;
+        };
         let Some(article) = stored.find_article_by_name(name).await? else {
             continue;
         };
-        let all = offers_in(&stored.offers_of_article(article.id(), day).await?);
-        if !offers_of_the_supplier(&all, supplier_id).is_empty() {
+        let of_the_day = stored.offers_of_article(article.id(), day).await?;
+        let all = offers_in(&of_the_day);
+        let variants = in_the_order_shown(stored.variants_of_article(article.id()).await?, None);
+        let variant = proposed_variant(proposal, &variants, !all.is_empty());
+        // The offers of the variant the line's offer goes into, none of a variant to add.
+        let considered: Vec<Offer> = match &variant {
+            ProposedVariant::None => all.clone(),
+            ProposedVariant::Existing(kept) => all
+                .iter()
+                .filter(|offer| offer.variant_id() == Some(kept.id()))
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        };
+        if supplier_id
+            .is_some_and(|supplier_id| !offers_of_the_supplier(&considered, supplier_id).is_empty())
+        {
             return Ok(None);
+        }
+        let preferred = of_the_day
+            .iter()
+            .find(|kept| {
+                considered.iter().any(|offer| offer.id() == kept.offer.id())
+                    && match &variant {
+                        ProposedVariant::Existing(_) => kept.offer.is_preferred_in_variant(),
+                        _ => kept.offer.is_preferred(),
+                    }
+            })
+            .map(|kept| PreferredKept {
+                supplier: kept.supplier_name.clone(),
+                unit_price: kept.current_price.as_ref().and_then(|price| {
+                    per_reference(
+                        price.amount(),
+                        pack_in_the_unit_of(&article, kept.offer.pack().size()).ok(),
+                    )
+                }),
+            });
+        let mut details_of_its_offers: Vec<String> = Vec::new();
+        if matches!(variant, ProposedVariant::FirstVariants { .. }) {
+            for offer in &all {
+                let details = offer.details();
+                let said = details.range.clone().or_else(|| details.note.clone());
+                if let Some(said) = said
+                    && !details_of_its_offers.contains(&said)
+                {
+                    details_of_its_offers.push(said);
+                }
+            }
         }
         let priced = pack.as_ref().map(|pack| {
             let named = line_pack_named(line.pack_name(), &all);
@@ -676,6 +842,12 @@ where
         });
         return Ok(Some(LineProposed::Existing {
             article,
+            is_sure: *is_sure,
+            variants,
+            variant,
+            offers: all.len(),
+            preferred,
+            details_of_its_offers,
             pack,
             priced,
         }));
@@ -708,6 +880,35 @@ where
         pack,
         priced,
     }))
+}
+
+/// The variant of an article of the station the offer of a line goes into, by the variant its
+/// reading proposed: the one of that name the article has, else a new one; for an article without
+/// variants, none without a variant proposed, else its first variants, a single one when it has no
+/// offer.
+fn proposed_variant(
+    proposal: Option<&crate::domain::invoice_line_proposal::InvoiceLineProposal>,
+    variants: &[Variant],
+    has_offers: bool,
+) -> ProposedVariant {
+    let read = proposal.and_then(|proposal| proposal.variant.clone());
+    if !variants.is_empty() {
+        return match read {
+            Some(name) => match variant_named(variants, &name) {
+                Some(kept) => ProposedVariant::Existing(VariantNamed::of(kept)),
+                None => ProposedVariant::New(Some(name)),
+            },
+            None => ProposedVariant::New(None),
+        };
+    }
+    match read {
+        None => ProposedVariant::None,
+        Some(name) if !has_offers => ProposedVariant::New(Some(name)),
+        Some(of_the_line) => ProposedVariant::FirstVariants {
+            of_the_line,
+            of_its_offers: proposal.and_then(|proposal| proposal.variant_of_its_offers.clone()),
+        },
+    }
 }
 
 /// What reading the price of a first offer goes through, outside any unit: the invoices, and
@@ -804,7 +1005,11 @@ where
 #[derive(PartialEq)]
 enum GivenTo {
     Offer(OfferId),
-    Article(crate::domain::article::ArticleId, Pack),
+    Article(
+        crate::domain::article::ArticleId,
+        Pack,
+        Option<VariantOfALine>,
+    ),
 }
 
 /// Each line read, with the other lines linked to its offer, or gaining the same offer: one
@@ -813,9 +1018,16 @@ fn lines_read(invoice: &Invoice, matched: Vec<LineMatched>) -> Vec<LineRead> {
     let offer_of = |matched: &LineMatched| -> Option<GivenTo> {
         match matched {
             LineMatched::Offer { offer, .. } => Some(GivenTo::Offer(offer.id())),
-            LineMatched::ArticleToGainAnOffer { article, pack, .. } => {
-                Some(GivenTo::Article(article.id(), pack.clone()))
-            }
+            LineMatched::ArticleToGainAnOffer {
+                article,
+                pack,
+                variant,
+                ..
+            } => Some(GivenTo::Article(
+                article.id(),
+                pack.clone(),
+                variant.clone(),
+            )),
             _ => None,
         }
     };

@@ -7,7 +7,7 @@
   "build": {
     "beforeDevCommand": "pnpm --filter @comptoir/web run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build:web",
+    "beforeBuildCommand": "pnpm build:web && pnpm build:mcpb",
     "frontendDist": "../apps/web/dist"
   },
   "app": {
@@ -21,7 +21,7 @@
         "minHeight": 720,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 20, "y": 26 },
+        "trafficLightPosition": { "x": 20, "y": 30 },
         "backgroundColor": "#fbf4f1",
         "center": true,
         "visible": false,

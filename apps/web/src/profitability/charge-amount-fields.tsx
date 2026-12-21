@@ -80,7 +80,10 @@ export function DateWithTheMonth({
   period,
   refusal,
   dateRef,
+  said,
 }: {
+  /** What is said under the day until an amount is typed: what the days before keep. */
+  readonly said?: string;
   readonly date: string;
   readonly onDate: (date: string) => void;
   readonly amount: string;
@@ -90,12 +93,13 @@ export function DateWithTheMonth({
 }): ReactElement {
   const { t } = useTranslation();
   const perMonth = useCheckedAmount(amount, period);
+  const hint = perMonth ?? said;
   return (
     <Field
       label={t("profitability.venue.charges.from")}
       value={date}
       onValueChange={onDate}
-      {...(perMonth === undefined ? {} : { hint: perMonth })}
+      {...(hint === undefined ? {} : { hint })}
       {...(dateRef === undefined ? {} : { ref: dateRef })}
       {...(refusal.date === undefined ? {} : { error: refusal.date })}
     />

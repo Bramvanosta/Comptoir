@@ -83,42 +83,44 @@
   line-height: var(--caption-leading);
 }
 
-/* The inspector: "Prix du kWh", then "Comment se compte l'énergie d'une étape", as Prune A's
-   `InspectorSection`s, 24 points apart, a hairline between them. A column is a grid of one column,
-   whose gap Safari 13.1 has. */
-.appliances-inspector {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-row-gap: var(--space-24);
+/* The price of the kWh in the head: its badge, its line and the day it counts from, then the
+   button at the end, 12 points apart; its line in the warning colour while it is left to give. */
+.kwh-summary {
+  display: flex;
+  align-items: center;
+}
+
+.kwh-summary > .ui-badge {
+  flex: none;
+}
+
+.kwh-summary-text {
+  flex: 1;
   min-width: 0;
+  margin: 0 var(--space-12);
 }
 
-.appliances-inspector-section {
-  min-width: 0;
+.kwh-summary-line {
+  margin: 0;
+  font-size: var(--caption-size);
+  font-weight: 600;
+  line-height: var(--caption-leading);
 }
 
-.appliances-inspector-section + .appliances-inspector-section {
-  padding-top: var(--space-24);
-  border-top: 1px solid var(--line);
+.kwh-summary-line[data-missing] {
+  color: var(--warn);
 }
 
-/* Prune A's `.pa-isec-text`. */
-.appliances-inspector-text {
-  margin: var(--space-8) 0 0;
+.kwh-summary-held {
+  margin: var(--space-2) 0 0;
   color: var(--muted);
   font-size: var(--caption-size);
-  line-height: 19px;
+  line-height: var(--caption-leading);
 }
 
-/* The new price 16 points under the figure, "Enregistrer" at its end, as Prune A's `Actions`. */
-.kwh-price-form {
-  margin-top: var(--space-16);
-}
-
-.kwh-price-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-12);
+/* The inspector: "Comment se compte l'énergie d'une étape", as Prune A's `InspectorSection`. */
+.appliances-inspector-section {
+  min-width: 0;
 }
 
 /* The computation of a step, 12 points from the texts around it. */

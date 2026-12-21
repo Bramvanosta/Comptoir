@@ -103,9 +103,10 @@ export type OfferLineProps = {
  * An offer as a card of Prune A's `List` (mockup Offre-menu): on the line of its name, the pill
  * "Retenue" for the preferred offer, selected, and for the preferred offer of a variant, or the
  * button that makes another the preferred one, of its variant for an article with variants, then
- * its menu "…": "Changer le prix", which opens the form of a new price in the card, under what it
- * says (CPT-8 of the acceptance of 0.3.0-rc.1), as "Saisir un nouveau prix" (⌥⌘P) does for the
- * preferred offer, "Modifier l'offre", which opens its form in a popover beside the card, "Ouvrir la
+ * its menu "…": "Changer le prix", which opens the form of a new price in a popover beside the
+ * card (CPT-8 of the acceptance of 0.3.0-rc.1, reopened at that of 0.3.0-rc.2), as "Saisir un
+ * nouveau prix" (⌥⌘P) does for the preferred offer, "Modifier l'offre", which opens its form in a
+ * popover beside the card too, "Ouvrir la
  * page du produit" when it has a link, "Déplacer vers un autre article" for an offer that is not
  * the preferred one, which opens its sheet (CPT-15.13), and "Supprimer l'offre", behind the banner
  * that brings it back. Below, on the whole width of the card: its pack and its current price, its
@@ -148,7 +149,6 @@ export function OfferLine({
   // Whether the form of a new price is open, and how many times its amount was asked for.
   const [isChangingThePrice, setIsChangingThePrice] = useState(false);
   const [amountAsked, setAmountAsked] = useState(0);
-  const menuTrigger = useRef<HTMLElement | null>(null);
   const changeThePrice = (): void => {
     setIsChangingThePrice(true);
     setAmountAsked((count) => count + 1);
@@ -211,7 +211,6 @@ export function OfferLine({
             variant: ButtonVariant.Plain,
             size: ButtonSize.Small,
           }}
-          triggerRef={menuTrigger}
           items={items}
           onChoose={(value) => {
             if (value === Action.ChangePrice) {
@@ -227,6 +226,26 @@ export function OfferLine({
             }
           }}
         />
+        <Popover
+          anchor={card}
+          label={t("purchasing.article.prices.changeThePriceOf", { offer: named })}
+          open={isChangingThePrice}
+          onOpenChange={setIsChangingThePrice}
+        >
+          <OfferPriceChange
+            offerId={offer.id}
+            label={t("purchasing.article.prices.changeThePriceOf", { offer: named })}
+            preferred={preferredPrices}
+            focusAsked={amountAsked}
+            onPricesChanged={onPricesChanged}
+            onSaid={onSaid}
+            onSaved={() => {
+              setIsChangingThePrice(false);
+              card.current?.focus();
+            }}
+            onCancel={() => setIsChangingThePrice(false)}
+          />
+        </Popover>
         <Popover
           anchor={card}
           label={t("purchasing.article.offerEdit.title", { supplier: offer.supplier.name })}
@@ -278,24 +297,6 @@ export function OfferLine({
           </p>
         )}
       </div>
-      {isChangingThePrice ? (
-        <OfferPriceChange
-          offerId={offer.id}
-          label={t("purchasing.article.prices.changeThePriceOf", { offer: named })}
-          preferred={preferredPrices}
-          focusAsked={amountAsked}
-          onPricesChanged={onPricesChanged}
-          onSaid={onSaid}
-          onSaved={() => {
-            setIsChangingThePrice(false);
-            card.current?.focus();
-          }}
-          onCancel={() => {
-            setIsChangingThePrice(false);
-            menuTrigger.current?.focus();
-          }}
-        />
-      ) : null}
     </li>
   );
 }

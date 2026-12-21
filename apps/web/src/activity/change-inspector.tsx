@@ -25,7 +25,7 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownObjectOfAWrite, ShownWriteToUndo } from "../api/bindings.ts";
+import type { ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -85,9 +85,46 @@ function InspectorSection({
 }
 
 /**
- * "Le changement": each value of each object of the write, a row titled and detailed as the core
- * writes it, its value before and after in a `Change`.
+ * A row of "Le changement": a value titled and detailed as the core writes it, its value before
+ * and after in a `Change` beside the title while both hold on one line, else under it; or an
+ * object added or removed whole, one row the core titles with its quantity, struck through when
+ * removed, with no value after it (acceptance of 0.3.0-rc.2, CPT-34).
  */
+function ValueRow({
+  object,
+  value,
+}: {
+  readonly object: ShownObjectOfAWrite;
+  readonly value: ShownValueOfAWrite;
+}): ReactElement {
+  const subtitle = value.detail === null ? {} : { subtitle: value.detail };
+  if (value.whole !== null) {
+    return (
+      <ListRow
+        badge={badgeOfAnObject(object)}
+        title={
+          value.whole === "removed" ? (
+            <s className="request-inspector-removed">{value.title}</s>
+          ) : (
+            value.title
+          )
+        }
+        isWrapped
+        {...subtitle}
+      />
+    );
+  }
+  return (
+    <ListRow badge={badgeOfAnObject(object)} title={value.title} isEndWrapping {...subtitle}>
+      <Change
+        {...(value.before === null ? {} : { before: value.before })}
+        {...(value.after === null ? {} : { after: value.after })}
+      />
+    </ListRow>
+  );
+}
+
+/** "Le changement": each value of each object of the write, a row each. */
 function TheChange({ read }: { readonly read: ShownWriteToUndo }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -95,18 +132,8 @@ function TheChange({ read }: { readonly read: ShownWriteToUndo }): ReactElement 
       <List label={t("activity.change.theChange")}>
         {read.objects.flatMap((object, at) =>
           object.values.map((value, place) => (
-            <ListRow
-              // An object and its values never move in a write read.
-              key={`${String(at)} ${String(place)}`}
-              badge={badgeOfAnObject(object)}
-              title={value.title}
-              {...(value.detail === null ? {} : { subtitle: value.detail })}
-            >
-              <Change
-                {...(value.before === null ? {} : { before: value.before })}
-                {...(value.after === null ? {} : { after: value.after })}
-              />
-            </ListRow>
+            // An object and its values never move in a write read.
+            <ValueRow key={`${String(at)} ${String(place)}`} object={object} value={value} />
           )),
         )}
       </List>

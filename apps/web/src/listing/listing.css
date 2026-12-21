@@ -22,3 +22,9 @@
 .list-invitation p {
   margin: 0;
 }
+
+/* The main action of a list that holds nothing yet, centred under its sentence. */
+.empty-list-action {
+  display: flex;
+  justify-content: center;
+}

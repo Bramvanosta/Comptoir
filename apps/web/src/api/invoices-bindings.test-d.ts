@@ -39,6 +39,7 @@ import type {
   Toned,
   TypedQuantity,
   Unit,
+  VariantOfALinkGiven,
 } from "./bindings.ts";
 
 // CPT-29.13 AC5: the reading of the invoices, generated from the core. The window opens the panel
@@ -162,15 +163,22 @@ describe("the commands of an invoice reviewed", () => {
     >();
     expectTypeOf<ShownInvoiceLine["said"]>().toEqualTypeOf<string | null>();
     expectTypeOf<ShownInvoiceTotal["checked"]>().toEqualTypeOf<Toned>();
-    expectTypeOf<ShownInvoiceFile["costShown"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ShownInvoiceFile>().toEqualTypeOf<{
+      name: string;
+      isAPhoto: boolean;
+      readShown: string | null;
+    }>();
   });
 
-  it("CPT-29.14 AC5: the first page is a picture in base 64, the file opened in Aperçu", () => {
+  it("CPT-29.14 AC5: a page is a picture in base 64, the file opened in Aperçu", () => {
     expectTypeOf<Parameters<typeof commands.readInvoicePreview>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Parameters<typeof commands.readInvoicePreview>[1]>().toEqualTypeOf<number>();
     expectTypeOf<Answer<typeof commands.readInvoicePreview>>().toEqualTypeOf<InvoicePreview>();
     expectTypeOf<InvoicePreview>().toEqualTypeOf<{
       mediaType: string;
       base64: string;
+      page: number;
+      pages: number;
       pagesShown: string;
     }>();
     expectTypeOf<Parameters<typeof commands.openInvoiceFile>[0]>().toEqualTypeOf<string>();
@@ -205,7 +213,18 @@ describe("the commands of an invoice reviewed", () => {
     >().toEqualTypeOf<InvoiceLineLinkGiven>();
     expectTypeOf<InvoiceLineLinkGiven>().toEqualTypeOf<
       | { kind: "offer"; offerId: string }
-      | { kind: "article"; articleId: string; packSize: TypedQuantity | null }
+      | {
+          kind: "article";
+          articleId: string;
+          packSize: TypedQuantity | null;
+          variant?: VariantOfALinkGiven | null;
+        }
+    >();
+    // The variant of the line (Recette 0.3.0-rc.2 CPT-20).
+    expectTypeOf<VariantOfALinkGiven>().toEqualTypeOf<
+      | { kind: "existing"; variantId: string }
+      | { kind: "new"; name: string }
+      | { kind: "first_variants"; ofItsOffers: string; ofTheLine: string }
     >();
     expectTypeOf<
       Parameters<typeof commands.createArticleForInvoiceLine>[2]
@@ -217,11 +236,24 @@ describe("the commands of an invoice reviewed", () => {
       packSize: TypedQuantity;
       packName?: string;
       note?: string;
+      variant?: string;
+      brand?: string;
+      range?: string;
+      label?: string;
     }>();
     expectTypeOf<Parameters<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<
       [invoiceId: string, lineId: string, options?: Parameters<typeof commands.leaveInvoiceLine>[2]]
     >();
     expectTypeOf<Answer<typeof commands.leaveInvoiceLine>>().toEqualTypeOf<null>();
+    // The mark to create put back, "Annuler" after "Créer et relier" (Recette 0.3.0-rc.2 CPT-22).
+    expectTypeOf<Parameters<typeof commands.unlinkInvoiceLine>>().toEqualTypeOf<
+      [
+        invoiceId: string,
+        lineId: string,
+        options?: Parameters<typeof commands.unlinkInvoiceLine>[2],
+      ]
+    >();
+    expectTypeOf<Answer<typeof commands.unlinkInvoiceLine>>().toEqualTypeOf<null>();
     expectTypeOf<Parameters<typeof commands.discardInvoice>[0]>().toEqualTypeOf<string>();
     expectTypeOf<Answer<typeof commands.discardInvoice>>().toEqualTypeOf<null>();
   });
@@ -330,6 +362,10 @@ describe("the commands of an invoice reviewed", () => {
       packSize: boolean;
       packName: boolean;
       note: boolean;
+      variant: boolean;
+      brand: boolean;
+      range: boolean;
+      label: boolean;
     }>();
     expectTypeOf<
       Parameters<typeof commands.readInvoiceLineFirstOffer>[2]

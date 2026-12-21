@@ -86,6 +86,12 @@ export type ListRowProps = {
    */
   readonly isEndUnderTitle?: boolean;
   /**
+   * The controls after the title while the row holds both on one line, else under the title at
+   * the end of the row: a title that keeps the width it needs beside a value that may be long, a
+   * change of a write (acceptance of 0.3.0-rc.2, CPT-34). Not with `isEndUnderTitle`.
+   */
+  readonly isEndWrapping?: boolean;
+  /**
    * What chooses the object of the row, to open it in the inspector: the whole row is then a
    * button, `aria-current` on the one selected, and holds no control of its own.
    */
@@ -121,6 +127,7 @@ export function ListRow({
   isTop = false,
   isWrapped = false,
   isEndUnderTitle = false,
+  isEndWrapping = false,
   onSelect,
   selectRef,
   children,
@@ -132,14 +139,19 @@ export function ListRow({
     <>
       {number === undefined ? null : <span className="ui-row-number">{number}</span>}
       {badge === undefined ? null : <RowBadgeShown badge={badge} />}
-      <RowText
-        title={title}
-        subtitle={subtitle}
-        subtitleTone={subtitleTone}
-        isWrapped={isWrapped}
-        {...(isEndUnderTitle ? { end } : {})}
+      <TextAndEnd
+        text={
+          <RowText
+            title={title}
+            subtitle={subtitle}
+            subtitleTone={subtitleTone}
+            isWrapped={isWrapped}
+            {...(isEndUnderTitle ? { end } : {})}
+          />
+        }
+        end={isEndUnderTitle ? null : end}
+        isWrapping={isEndWrapping}
       />
-      {isEndUnderTitle ? null : end}
       {value === undefined ? null : (
         <span className={isFigure ? "ui-row-figure" : "ui-row-value"} data-tone={toneOf(valueTone)}>
           {value}
@@ -175,6 +187,32 @@ export function ListRow({
         </button>
       )}
     </li>
+  );
+}
+
+/**
+ * The text of a row and its controls after it, side by side; or, wrapping, in a box where the
+ * controls go under the text at the end of the row once both no longer hold on one line.
+ */
+function TextAndEnd({
+  text,
+  end,
+  isWrapping,
+}: {
+  readonly text: ReactElement;
+  readonly end: ReactNode;
+  readonly isWrapping: boolean;
+}): ReactElement {
+  return isWrapping ? (
+    <span className="ui-row-wrapping">
+      {text}
+      {end}
+    </span>
+  ) : (
+    <>
+      {text}
+      {end}
+    </>
   );
 }
 

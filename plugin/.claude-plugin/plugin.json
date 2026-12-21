@@ -1,0 +1,12 @@
+{
+  "name": "comptoir",
+  "version": "0.1.0",
+  "description": "Comptoir's local MCP server, started from the application installed on this Mac.",
+  "author": {
+    "name": "Bram van Osta"
+  },
+  "homepage": "https://github.com/Bramvanosta/Comptoir",
+  "repository": "https://github.com/Bramvanosta/Comptoir",
+  "license": "MIT",
+  "keywords": ["tea room", "recipes", "costs", "margins", "mcp"]
+}

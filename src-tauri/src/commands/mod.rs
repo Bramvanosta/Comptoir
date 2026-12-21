@@ -20,6 +20,7 @@ mod fixed_charges;
 mod full_costs;
 mod icons;
 mod input;
+mod invoice_proposal;
 mod invoice_recorded;
 mod invoice_reviewed;
 mod invoices;
@@ -116,10 +117,11 @@ pub use full_costs::{
 pub use icons::search_icons_inner;
 pub use invoice_recorded::{read_invoice_line_change_inner, record_invoice_inner};
 pub use invoice_reviewed::{
-    FirstPage, InvoiceFileOpening, InvoiceFirstPage, InvoiceStores, change_invoice_inner,
+    DrawnPage, InvoiceFileOpening, InvoicePages, InvoiceStores, change_invoice_inner,
     correct_invoice_line_inner, create_article_for_invoice_line_inner, discard_invoice_inner,
     leave_invoice_line_inner, link_invoice_line_inner, open_invoice_file_inner, read_invoice_inner,
     read_invoice_line_first_offer_inner, read_invoice_preview_inner, read_invoice_with_exact_inner,
+    unlink_invoice_line_inner,
 };
 #[cfg(feature = "desktop")]
 pub use invoices::tauri_commands as invoices_commands;
@@ -187,8 +189,9 @@ pub use sales::{
 };
 pub use search::search_everything_inner;
 pub use settings_window::{
-    MCP_SERVER_BINARY, mcp_server_beside_this_binary, put_on_the_pasteboard,
-    read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
+    CLAUDE_EXTENSION, MCP_SERVER_BINARY, install_in_claude_inner, mcp_server_beside_this_binary,
+    open_in_claude, put_on_the_pasteboard, read_assistant_entry_inner, read_data_folder_inner,
+    show_in_the_finder,
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::{ShownOn, read_sidebar_inner};
@@ -286,6 +289,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             settings_window::tauri_commands::show_data_folder,
             settings_window::tauri_commands::read_assistant_entry,
             settings_window::tauri_commands::copy_assistant_entry,
+            settings_window::tauri_commands::install_in_claude,
             settings_window::tauri_commands::open_settings,
             updates::tauri_commands::read_updates,
             updates::tauri_commands::read_update_ready,
@@ -422,6 +426,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_reviewed::tauri_commands::create_article_for_invoice_line,
             invoice_reviewed::tauri_commands::read_invoice_line_first_offer,
             invoice_reviewed::tauri_commands::leave_invoice_line,
+            invoice_reviewed::tauri_commands::unlink_invoice_line,
             invoice_reviewed::tauri_commands::discard_invoice,
             invoice_recorded::tauri_commands::read_invoice_line_change,
             invoice_recorded::tauri_commands::record_invoice,

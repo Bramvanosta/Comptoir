@@ -20,7 +20,9 @@ import {
   SectionHeader,
   Split,
   Table,
+  Text,
   TextCell,
+  TextTone,
   TruckIcon,
 } from "@comptoir/ui";
 import { type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -93,38 +95,43 @@ function Offers({
   return (
     <Section>
       <SectionHeader title={title} meta={comparison.offersShown} />
-      <Table
-        label={title}
-        {...(selected === undefined ? {} : { selected: selected.offerId })}
-        onSelect={onSelect}
-        columns={[
-          { label: t("purchasing.comparison.offers.supplier") },
-          { label: t("purchasing.comparison.offers.offer") },
-          { label: t("purchasing.comparison.offers.price"), align: end },
-          { label: t("purchasing.comparison.offers.difference"), align: end },
-        ]}
-        rows={comparison.offers.map((offer) => ({
-          id: offer.offerId,
-          cells: [
-            <NameCell
-              key="supplier"
-              badge={SUPPLIER_BADGE}
-              title={offer.supplierName}
-              subtitle={offer.supplierSaid}
-            />,
-            <OfferCell key="offer" offer={offer.pack} detail={offer.detail} />,
-            offer.price === null ? null : (
-              <PriceCell
-                key="price"
-                price={offer.price}
-                {...(offer.per === null ? {} : { per: offer.per })}
-                {...(offer.priceSince === null ? {} : { since: offer.priceSince })}
-              />
-            ),
-            differenceOf(offer),
-          ],
-        }))}
-      />
+      {comparison.offers.length === 0 ? (
+        // An article whose offers all went (acceptance of 0.3.0-rc.2, CPT-29).
+        <Text tone={TextTone.Muted}>{t("purchasing.comparison.offers.none")}</Text>
+      ) : (
+        <Table
+          label={title}
+          {...(selected === undefined ? {} : { selected: selected.offerId })}
+          onSelect={onSelect}
+          columns={[
+            { label: t("purchasing.comparison.offers.supplier") },
+            { label: t("purchasing.comparison.offers.offer") },
+            { label: t("purchasing.comparison.offers.price"), align: end },
+            { label: t("purchasing.comparison.offers.difference"), align: end },
+          ]}
+          rows={comparison.offers.map((offer) => ({
+            id: offer.offerId,
+            cells: [
+              <NameCell
+                key="supplier"
+                badge={SUPPLIER_BADGE}
+                title={offer.supplierName}
+                subtitle={offer.supplierSaid}
+              />,
+              <OfferCell key="offer" offer={offer.pack} detail={offer.detail} />,
+              offer.price === null ? null : (
+                <PriceCell
+                  key="price"
+                  price={offer.price}
+                  {...(offer.per === null ? {} : { per: offer.per })}
+                  {...(offer.priceSince === null ? {} : { since: offer.priceSince })}
+                />
+              ),
+              differenceOf(offer),
+            ],
+          }))}
+        />
+      )}
     </Section>
   );
 }

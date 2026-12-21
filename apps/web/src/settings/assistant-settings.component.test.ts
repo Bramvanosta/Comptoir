@@ -106,7 +106,7 @@ async function openWith(
   await expect(theSwitch(page)).toBeVisible();
 }
 
-test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant made, the entry to paste, and the reading by AI", async ({
+test("CPT-25.28 AC2, CPT-31: Assistant matches its mockup: the last change an assistant made, Installer dans Claude, and the reading by AI", async ({
   page,
 }) => {
   await openWith(page, KEPT, "default");
@@ -116,7 +116,11 @@ test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant 
     page.locator(".settings-row").filter({ hasText: "Dernière modification" }),
   ).toContainText("Assistant exemple");
   await expect(page.getByText("Dernière modification : Aujourd'hui, 14:12")).toBeVisible();
-  await expect(page.locator("pre")).toHaveText(ENTRY);
+  await expect(page.getByRole("button", { name: "Installer dans Claude" })).toBeVisible();
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Claude affiche alors son écran d'installation : clique sur Installer.",
+  );
+  await expect(page.locator("pre")).toBeHidden();
   await expect(theSwitch(page)).toHaveAttribute("aria-checked", "true");
   await expect(
     page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
@@ -183,7 +187,48 @@ test("CPT-25.28 AC2: before any assistant has changed anything, the pane says so
   await keepScreen(page);
 });
 
-test("CPT-25.28 AC2: Copier puts the entry on the pasteboard through the shell, and says it is copied", async ({
+test("CPT-31: Installer dans Claude asks the shell to open the extension in Claude, and says Claude is open on its install", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "install-opened");
+  const opened = answerCommand(page, {
+    command: "installInClaude",
+    arguments: [],
+    answer: null,
+  });
+
+  await page.getByRole("button", { name: "Installer dans Claude" }).click();
+
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Claude est ouvert sur l'installation de Comptoir : clique sur Installer.",
+  );
+  expect(opened).toHaveLength(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("CPT-31: when Claude cannot open, the pane says to install Claude and try again", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "install-failed");
+  failCommand(page, {
+    command: "installInClaude",
+    arguments: [],
+    refusal: { kind: "system_refused", message: "macOS n'a pas pu le faire. Réessaie." },
+  });
+
+  await page.getByRole("button", { name: "Installer dans Claude" }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "Claude n'a pas pu s'ouvrir. Installe Claude pour Mac, puis réessaie.",
+  );
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Claude affiche alors son écran d'installation : clique sur Installer.",
+  );
+  await keepScreen(page);
+});
+
+test("CPT-31: Autre assistant shows the entry to paste, and Copier puts it on the pasteboard through the shell", async ({
   page,
 }) => {
   await openWith(page, OFF, "copied");
@@ -192,14 +237,22 @@ test("CPT-25.28 AC2: Copier puts the entry on the pasteboard through the shell, 
     arguments: [],
     answer: null,
   });
+  const other = page.getByRole("button", { name: "Autre assistant" });
+  await expect(other).toHaveAttribute("aria-expanded", "false");
 
+  await other.click();
+
+  await expect(other).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("pre")).toHaveText(ENTRY);
+  await expect(
+    page.getByText("Dans la configuration de l'assistant, sous mcpServers."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Copier" }).click();
-
-  await expect(page.getByRole("status")).toHaveText(
-    "Copiée. Colle-la dans la configuration de l'assistant, sous mcpServers.",
-  );
+  await expect(
+    page.getByText("Copiée. Colle-la dans la configuration de l'assistant, sous mcpServers."),
+  ).toBeVisible();
   expect(copied).toHaveLength(1);
-  await checkScreen(page);
+  await keepScreen(page);
 });
 
 test("CPT-24.2 AC1, CPT-25.28 AC3: without a key the switch is off, no field shows, and what leaves the Mac is said", async ({
@@ -334,6 +387,7 @@ test("CPT-24.2, CPT-25.28 AC3: Remplacer shows the field of the key again, the k
 
 test("Recette rc.5, entry 1: Copier stands apart from the entry it copies", async ({ page }) => {
   await openWith(page, KEPT, "copy-apart");
+  await page.getByRole("button", { name: "Autre assistant" }).click();
 
   const copy = page.getByRole("button", { name: "Copier" });
   const entry = page.getByText('"comptoir": {', { exact: false });

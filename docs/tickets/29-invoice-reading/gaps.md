@@ -6,7 +6,7 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - **G-29.6-2. The cost on the veil.** The mockup `M5-deposer` ends what leaves the Mac with "Environ 2 centimes la facture."; the veil says what leaves and no cost. Decided by Bram on 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5", 16). CPT-29.6.
 - **G-29.6-3. The width of "Chercher une facture".** The mockup `M5-factures` draws the search field 200 points wide; the screen keeps the width of every search field of a toolbar, 220, as Rapport and Fournisseurs do, the controls of the toolbar standing 20 points further left. Claude's call, 2026-12-19 ([`../../decisions.md`](../../decisions.md), "The screens of the invoices and their reading"); the orchestrator can reverse it by giving `SearchField` a width of 200. CPT-29.6.
 - **G-29.7-1. The button with a line to link.** The mockups `M5-lecture`, `M5-ligne-inconnue` and `M5-hausse` draw "Enregistrer 2 prix" available while the mascarpone is to link; the button is unavailable while a line is to link, its count the core's ("Enregistrer 1 prix" for EX-2041 read), its help "1 ligne à relier avant d'enregistrer." under the pointer and for assistive technology. Decided by Bram on 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5", 5). CPT-29.7.
-- **G-29.7-2. The cost of the reading.** `M5-lecture` ends "Ce qui est parti" with "2 centimes"; the inspector says the core's "environ 0,02 $", in the words of Réglages. Decided by Bram on 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5", 16). CPT-29.14, CPT-29.7.
+- **G-29.7-2. The cost of the reading. Closed on 2026-12-21 by G-rc3-23: the inspector says no cost.** `M5-lecture` ends "Ce qui est parti" with "2 centimes"; the inspector says the core's "environ 0,02 $", in the words of Réglages. Decided by Bram on 2026-12-18 ([`../../decisions.md`](../../decisions.md), "The choices of the tickets of M5", 16). CPT-29.14, CPT-29.7.
 - **G-29.7-3. The size of the pack of a line to create.** `M5-ligne-inconnue` gives "Ou le créer" a name, a type and what it is dosed in, then "Première offre" "Laiterie exemple, pot de 500 g" "6,80 € / kg", and "Quantité" "4 pots de 500 g" in the part of the line. The reading keeps the name of a line's pack ("pot") and no size, the core answers neither before the article is created, and `create_article_for_invoice_line` takes the size: "Ou le créer" adds "Format" (the size and its unit, as every offer types it) under "Première offre", which says the invoice's supplier and no price, the price per unit being the core's once the line is marked ("créé", "6,80 € / kg" on its row). The size typed also goes with a link to an article without an offer of that supplier, which the core would otherwise refuse `pack_size_missing`. Claude's call, 2026-12-19 ([`../../decisions.md`](../../decisions.md), "The screen of an invoice read"); the orchestrator can reverse it by having the reading or the core answer the size of a line's pack. CPT-29.7.
 - **G-29.7-4. The part of a line.** `M5-ligne-inconnue` reads "Quantité" and "Prix unitaire HT" with "soit 6,80 € le kg" in "Ligne 4"; the part of every line selected holds its label as printed and its "Quantité", "Prix unitaire HT" and "TVA" to correct, as the ticket asks and no mockup draws, the price per kilogram left to the line once linked or created. A line is numbered in the core's order of the lines, the mascarpone "Ligne 3" of the four of EX-2041. Claude's call, 2026-12-19. CPT-29.7.
 - **G-29.7-5. The head and the margins of a price that rises.** `M5-hausse` heads the butter "Laiterie exemple, plaque de 1 kg, l'offre retenue" and writes a margin as a line, "Tartelette au Marché" "objectif 35 %" "11,9 %" → "11,7 %"; the core answers no words for the head of a line nor a margin as figures: the head says the line's subtitle as the core writes it ("« BEURRE DX 82% PLQ 1KG », plaque de 1 kg") and the margins are the core's sentences in a compact callout under the recipes, as the inspector of an article says them (`Article-hausse`). Claude's call, 2026-12-19; the orchestrator can reverse it by giving `ShownInvoiceLineChange` a subtitle and the margins as lines. CPT-29.7.
@@ -56,3 +56,67 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 - Followed: Claude's call, 2026-12-20 (decisions.md, "The article a line proposes"): what the line prints is not an interpretation.
 - Mockup: none
 - Built: no screen; `cpt_2_a_line_read_before_proposes_nothing_interpreted` (src-tauri/tests/invoices_operations.rs)
+
+### G-rc3-12
+- Ticket: Recette 0.3.0-rc.2 CPT-12 reopened, a reading under way shown on the page
+- Gap: While its reading is under way, the screen of an invoice draws a band of light sweeping down the picture of its page, its edge in lavender, and four rows of bars in place of its lines, without the count of the lines nor their total; no mockup draws an invoice under reading, `M5-lecture` drawing one read. For a person who asks for less motion, the page stays veiled and the rows stand still.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "A reading under way, shown on the page"): the subtitle alone did not show that the invoice was being read.
+- Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png and invoice-under-reading-still-light-1280.png
+
+### G-rc3-23
+- Ticket: Recette 0.3.0-rc.2 CPT-23 and CPT-24, the note of the file of an invoice
+- Gap: `M5-lecture` draws, under the picture of the file, "Lue" "par Anthropic, à ta demande" with its time, "Pages" and "Ce qui est parti" with its cost; the inspector says one muted line, "Analysée par l'IA aujourd'hui à 10:15, 1 page" (example), then "Ouvrir dans Aperçu", and no cost nor what left the Mac.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "The note of the file of an invoice"): the cost stays in Réglages, Assistant, "Ce mois-ci".
+- Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-read-light-1280.png
+
+### G-rc3-pages
+- Ticket: Recette 0.3.0-rc.2, the pages of the preview of an invoice (asked by Bram beside CPT-23 and CPT-24)
+- Gap: Under the picture of a file of several pages, "Page précédente", "1/3" (example) and "Page suivante", which no mockup draws; `M5-lecture` draws the invoice as a card of its text, of one page.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "The pages of the preview of an invoice"): the preview showed the first page alone.
+- Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-three-pages-light-1280.png
+
+## Acceptance of 0.3.0-rc.2
+
+### G-rc3-27
+- Ticket: Recette 0.3.0-rc.2 CPT-27, the article of a line on an invoice without a supplier
+- Gap: `Ligne-deja-dans-tes-articles` draws the article proposed on an invoice whose supplier is chosen, "Une offre de plus : plaque de 1 kg, 9,20 € / kg." under it; without a supplier the hint says "Une offre de plus, une fois le fournisseur choisi : pot de 500 g, 6,80 € / kg." and "Relier" says "Choisis d'abord le fournisseur de la facture." under the search.
+- Followed: Claude's call, 2026-12-21 (decisions.md, "The article of a line, matched without a supplier"): the offer cannot be added before its supplier is known.
+- Mockup: `Ligne-deja-dans-tes-articles` (docs/design/prune-a/build/proposals-rc3.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-existing-without-supplier-light-1280.png
+
+### G-rc3-28
+- Ticket: Recette 0.3.0-rc.2 CPT-28, the supplier an invoice names and the station has not
+- Gap: No mockup draws the pop-up of "Fournisseur" of an invoice whose supplier is not of the station; it offers first "Créer « Fromagerie exemple »" (example), the name read, set apart from the suppliers of the station by a separator, as "Nouveau fournisseur" of the other pop-ups is.
+- Followed: Claude's call, 2026-12-21, on Bram's decision (decisions.md, "The supplier an invoice names").
+- Mockup: none (`M5-lecture` draws the pop-up of a supplier the station has)
+- Built: the CI artifact `component-screenshots`, invoice-supplier-read-light-1280.png
+
+### G-rc3-21
+- Ticket: Recette 0.3.0-rc.2 CPT-21, the note of an offer on several lines
+- Gap: The mockups draw "Note de l'offre" one line high; it grows with its text, a line at a time, and keeps its width.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "The note of an offer on several lines").
+- Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-line-note-wraps-light-1280.png; the gallery view field-wrapping
+
+### G-rc3-22
+- Ticket: Recette 0.3.0-rc.2 CPT-22, Créer et relier undone
+- Gap: No mockup draws the banner after "Créer et relier"; it is the banner of the app's undo, a check, "Mascarpone sera créé à l'enregistrement, la ligne y est reliée." (example) and "Annuler" with ⌘Z, as after a recording.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "Créer et relier, undone").
+- Mockup: none (`M5-prix-enregistres` draws the banner of a recording)
+- Built: the CI artifact `component-screenshots`, invoice-line-created-undo-light-1280.png
+
+### G-rc3-20
+- Ticket: Recette 0.3.0-rc.2 CPT-20, the reading fills the article, its variant and the offer
+- Gap: The screens are drawn on EX-2041 of the stage (Laiterie exemple, its mascarpone line carrying each proposal of the mockups), not on the invoice GR-55210 of Grossiste exemple the mockups draw; the cards, the form and the list are as drawn.
+- Gap: "Prix de la première offre" says the pack alone under it (`paquet de 50`), not the pack and the quantity times the unit price (`paquet de 50, 1 × 11,50 €`): the quantity and the unit price stand in the part of the line above.
+- Gap: The hint of "Variante" says "Ce qui change l'usage : une taille, un pourcentage, un type." then what the core says of the other lines, "Les lignes 7 à 10 ajoutent les autres variantes." (example), not "les autres tailles"; without a variant it says "Rien sur la ligne ne change l'usage.", also for a bag whose size goes into the note ("Aucune : la taille d'un sac ne change pas son usage, elle va dans la note." in `Lecture-liste`): the core does not know why the reading gave no variant.
+- Gap: Under the card of an article another line creates, the later lines are said with their variants whole, "Les lignes 8 à 10 ajoutent de même 22 x 8 cm, 24 x 8 cm et 26 x 8 cm." (example), not "22, 24 et 26 x 8 cm".
+- Gap: The menu of the variant of an article another line creates offers its new variant alone; another variant is chosen by "Créer un autre article".
+- Gap: "nouvelle" is a `Tag` on the tone of what is settled (`good`), as the tags of the app, the mockups' green hue being the same intent.
+- Gap: The first offer's "Format" keeps the field of every pack (`PackFormat`), wider than the mockups' 64 points.
+- Followed: Bram's decision, 2026-12-21 (decisions.md, "The reading fills the article, its variant and the offer"), and Claude's call on the details above.
+- Mockup: `Lecture-offre-en-plus`, `Lecture-nouvelle-variante`, `Lecture-premieres-variantes`, `Lecture-nouvel-article`, `Lecture-variantes-d-une-facture`, `Lecture-hesite`, `Lecture-formulaire`, `Lecture-liste` (docs/design/prune-a/build/proposals-cpt20.mjs)
+- Built: the CI artifact `component-screenshots`, invoice-cpt20-offre-en-plus, -nouvelle-variante, -premieres-variantes, -nouvel-article, -variantes-d-une-facture, -hesite, -formulaire and -liste, light-1280.png

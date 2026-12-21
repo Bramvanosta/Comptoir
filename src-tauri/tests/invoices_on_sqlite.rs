@@ -370,7 +370,6 @@ async fn cpt_29_14_ac1_ex_2041_read_on_sqlite_goes_on_the_wire_with_its_words() 
     assert_eq!(read["recordHelp"], json!(null));
     assert_eq!(read["file"]["isAPhoto"], json!(false));
     assert_eq!(read["file"]["readShown"], json!(null));
-    assert_eq!(read["file"]["costShown"], json!(null));
 }
 
 #[tokio::test]

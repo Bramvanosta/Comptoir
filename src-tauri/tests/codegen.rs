@@ -48,9 +48,11 @@ fn the_permission_of_a_command_is_named_as_tauri_build_names_it() {
 
 /// The permissions of the core the window has beyond the commands of the bindings: the print of
 /// its page, which the technical sheet goes to paper through (CPT-07.7), and the start of a drag of
-/// the window, which its toolbar moves it by (CPT-25.6).
+/// the window, which its toolbar moves it by (CPT-25.6), and the size of the window of the notes of
+/// an update, which its page sets to what it says (CPT-18 of the acceptance of 0.3.0-rc.2).
 const PRINT: &str = "core:webview:allow-print";
 const START_DRAGGING: &str = "core:window:allow-start-dragging";
+const SET_SIZE: &str = "core:window:allow-set-size";
 
 /// Every command of the bindings is allowed to a window, the main one, Réglages or the notes of an
 /// update, and the print of
@@ -71,6 +73,7 @@ fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_a
         .collect();
     commands.push(PRINT.to_string());
     commands.push(START_DRAGGING.to_string());
+    commands.push(SET_SIZE.to_string());
     commands.sort();
 
     let mut permissions: Vec<String> = [
@@ -573,7 +576,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
 
     for carried in [
         "readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE(\"read_invoice\", { invoiceId }, options))",
-        "readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE(\"read_invoice_preview\", { invoiceId }, options))",
+        "readInvoicePreview: (invoiceId: string, page: number, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE(\"read_invoice_preview\", { invoiceId, page }, options))",
         "openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"open_invoice_file\", { invoiceId }, options))",
         "changeInvoice: (invoiceId: string, change: InvoiceChangeGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"change_invoice\", { invoiceId, change }, options))",
         "correctInvoiceLine: (invoiceId: string, lineId: string, correction: InvoiceLineCorrectionGiven, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"correct_invoice_line\", { invoiceId, lineId, correction }, options))",
@@ -581,6 +584,7 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "createArticleForInvoiceLine: (invoiceId: string, lineId: string, article: ArticleOfAnInvoiceLine, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"create_article_for_invoice_line\", { invoiceId, lineId, article }, options))",
         "readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE(\"read_invoice_line_first_offer\", { invoiceId, lineId, offer }, options))",
         "leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"leave_invoice_line\", { invoiceId, lineId }, options))",
+        "unlinkInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"unlink_invoice_line\", { invoiceId, lineId }, options))",
         "discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE(\"discard_invoice\", { invoiceId }, options))",
         "{ kind: \"unknown_invoice_line\"; message: string }",
         "{ kind: \"invoice_recorded\"; message: string }",
@@ -592,13 +596,14 @@ fn cpt_29_14_ac5_the_bindings_carry_an_invoice_reviewed_and_its_refusals() {
         "export type PackNotConverting = {\n\tfield: string,\n\tofferId: string | null,\n\tlineId?: string,\n\tfrom: string,\n\tto: string,\n};",
         "export type InvoiceChangeGiven = {\n\tsupplierId?: string,\n\tnumber?: string,\n\tdate?: string,\n\tamount?: string,\n};",
         "export type InvoiceLineCorrectionGiven = {\n\tquantity?: string,\n\tunitPrice?: string,\n\tvatRate?: string,\n};",
-        "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null };",
-        "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n\tpackName?: string,\n\tnote?: string,\n};",
-        "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpagesShown: string,\n};",
+        "export type InvoiceLineLinkGiven = { kind: \"offer\"; offerId: string } | { kind: \"article\"; articleId: string; packSize: TypedQuantity | null; variant?: VariantOfALinkGiven | null };",
+        "export type ArticleOfAnInvoiceLine = {\n\tname: string,\n\ttype: ArticleType,\n\tunit: Unit,\n\tpackSize: TypedQuantity,\n\tpackName?: string,\n\tnote?: string,\n",
+        "\tvariant?: string,\n\tbrand?: string,\n\trange?: string,\n\tlabel?: string,\n};",
+        "export type InvoicePreview = {\n\tmediaType: string,\n\tbase64: string,\n\tpage: number,\n\tpages: number,\n\tpagesShown: string,\n};",
         "export type ShownInvoiceLineState = \"linked\" | \"to_gain_an_offer\" | \"to_create\" | \"to_link\" | \"left\";",
         "export type ShownInvoiceLinePrice = { kind: \"change\"; before: string; after: string; tone: Tone } | { kind: \"rate\"; shown: string; tone: Tone } | { kind: \"tagged\"; tag: string; shown: string } | { kind: \"to_link\" };",
         "export type ShownInvoiceTotal = {\n\theading: string,\n\tshown: string | null,\n\tchecked: Toned,\n};",
-        "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n\treadByShown: string,\n\tsentShown: string,\n\tcostShown: string | null,\n};",
+        "export type ShownInvoiceFile = {\n\tname: string,\n\tisAPhoto: boolean,\n\treadShown: string | null,\n};",
         "\tlines: ShownInvoiceLine[],\n\ttotal: ShownInvoiceTotal,\n\trecordShown: string,\n\tcanRecord: boolean,\n\trecordHelp: string | null,\n\tfile: ShownInvoiceFile,\n",
     ] {
         assert!(

@@ -1,0 +1,14 @@
+{
+  "name": "comptoir",
+  "description": "Comptoir, the management tool of a tea room: its local MCP server for Claude Code.",
+  "owner": {
+    "name": "Bram van Osta"
+  },
+  "plugins": [
+    {
+      "name": "comptoir",
+      "source": "./plugin",
+      "description": "Comptoir's local MCP server, started from the application installed on this Mac."
+    }
+  ]
+}

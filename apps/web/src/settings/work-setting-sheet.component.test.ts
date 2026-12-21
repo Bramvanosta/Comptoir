@@ -3,21 +3,33 @@ import type { ShownRate, ShownWorkSettings } from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
-  answerTheVenueScreen,
+  answerTheVenuePane,
   RATE_OF_NOVEMBER,
   RATE_OF_SEPTEMBER,
   THE_WORK,
 } from "../testing/venue-of-the-mockup.ts";
 
-// Examples, on the fictional venue of the mockup `Rentabilite-taux-date` on 1 December 2026: the
-// core is the test's, in the stage.
+// Examples, on the fictional venue of the mockups `Rentabilite-taux-date` and
+// `Reglages-etablissement` on 1 December 2026: the core is the test's, in the stage. The sheets
+// open from the pane Établissement of Réglages (acceptance of 0.3.0-rc.2, CPT-35).
+
+/** Réglages opened on its pane Établissement, the core answering what it reads. */
+async function openTheVenuePane(page: Page, state: string): Promise<void> {
+  answerTheVenuePane(page);
+  await openScreen(page, { screen: Screen.SettingsVenue, state, path: "/reglages?onglet=venue" });
+}
 
 const sectionOf = (page: Page, title: string): Locator =>
   page
     .getByRole("main")
-    .locator(".ui-section")
-    // By its title as drawn: the page under a sheet is hidden from assistive technology.
-    .filter({ has: page.locator(".ui-section-title", { hasText: new RegExp(`^${title}$`, "u") }) });
+    .locator(".settings-section")
+    // By its label as drawn: the pane under a sheet is hidden from assistive technology.
+    .filter({ has: page.locator(".settings-label", { hasText: new RegExp(`^${title}$`, "u") }) });
+
+/** The value of today at the end of the row of a setting. */
+const todayOf = (section: Locator) => section.locator(".venue-today");
+/** The lines of the history under a setting. */
+const historyOf = (section: Locator) => section.locator(".venue-history-line");
 
 const rateSheet = (page: Page) =>
   page.getByRole("dialog", { name: "Changer le taux horaire cible" });
@@ -63,8 +75,7 @@ function withJanuary(amount: string): ShownWorkSettings {
 test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 closes the sheet, the figure keeps today's 20,00 € and the history gains its line; a line corrected then removed is followed by the figure and the history", async ({
   page,
 }) => {
-  answerTheVenueScreen(page);
-  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "rate-from-a-date" });
+  await openTheVenuePane(page, "rate-from-a-date");
   const work = sectionOf(page, "Le travail");
 
   const sheet = await openTheRateSheet(page);
@@ -92,9 +103,10 @@ test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 closes the sheet, the fi
 
   await expect(sheet).toHaveCount(0);
   expect(set).toHaveLength(1);
-  await expect(work.locator(".ui-figure")).toHaveText("20,00 € de l'heure");
-  await expect(work.locator(".ui-line")).toHaveText([
-    "21,00 € de l'heureà partir du 1er janv. 2027",
+  await expect(todayOf(work)).toHaveText("20,00 € de l'heure");
+  // The value to come is marked.
+  await expect(historyOf(work)).toHaveText([
+    "21,00 € de l'heureà venirà partir du 1er janv. 2027",
     "20,00 € de l'heuredu 1er nov. au 31 déc.",
     "18,00 € de l'heuredu 1er sept. au 31 oct.",
   ]);
@@ -118,8 +130,8 @@ test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 closes the sheet, the fi
   await expect(reopened.locator(".ui-line").first()).toHaveText(
     "22,00 € de l'heureà partir du 1er janv. 2027",
   );
-  await expect(work.locator(".ui-line").first()).toHaveText(
-    "22,00 € de l'heureà partir du 1er janv. 2027",
+  await expect(historyOf(work).first()).toHaveText(
+    "22,00 € de l'heureà venirà partir du 1er janv. 2027",
   );
   await checkScreen(page);
 
@@ -135,8 +147,8 @@ test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 closes the sheet, the fi
     "20,00 € de l'heuredepuis le 1er nov. 2026",
     "18,00 € de l'heuredu 1er sept. au 31 oct.",
   ]);
-  await expect(work.locator(".ui-figure")).toHaveText("20,00 € de l'heure");
-  await expect(work.locator(".ui-line")).toHaveCount(2);
+  await expect(todayOf(work)).toHaveText("20,00 € de l'heure");
+  await expect(historyOf(work)).toHaveCount(2);
   await checkScreen(page);
 
   await reopened.getByRole("button", { name: "Annuler" }).click();
@@ -147,8 +159,7 @@ test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 closes the sheet, the fi
 test("CPT-12.4 AC5: a rate of 0, 170 hours a week and a day 31 nov. are each said on their field, the sheet stays open and nothing is written", async ({
   page,
 }) => {
-  answerTheVenueScreen(page);
-  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "refused" });
+  await openTheVenuePane(page, "refused");
   const work = sectionOf(page, "Le travail");
 
   const zero = failCommand(page, {
@@ -221,9 +232,7 @@ test("CPT-12.4 AC5: a rate of 0, 170 hours a week and a day 31 nov. are each sai
   expect(tooMany).toHaveLength(1);
   await expect(hoursSheet).toBeVisible();
   // Nothing written: the figures stay those the core read.
-  await expect(work.locator(".ui-figure")).toHaveText("20,00 € de l'heure");
-  await expect(sectionOf(page, "Les heures de production").locator(".ui-figure")).toHaveText(
-    "115 h par mois en moyenne",
-  );
+  await expect(todayOf(work)).toHaveText("20,00 € de l'heure");
+  await expect(todayOf(sectionOf(page, "Les heures de production"))).toHaveText("115 h par mois");
   await checkScreen(page);
 });

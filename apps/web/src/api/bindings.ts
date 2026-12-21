@@ -116,8 +116,16 @@ export const commands = {
 	 *  writes itself, never one the page gives.
 	 */
 	copyAssistantEntry: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("copy_assistant_entry", undefined, options)),
-	/**  Opens the window Réglages, or brings it to the front when it is open. */
-	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
+	/**
+	 *  Opens the Desktop Extension of the Resources of the bundle in Claude, which shows its screen
+	 *  to install the local MCP server.
+	 */
+	installInClaude: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("install_in_claude", undefined, options)),
+	/**
+	 *  Opens the window Réglages, or brings it to the front when it is open; on `pane` when one is
+	 *  given, else on Général or the pane it shows.
+	 */
+	openSettings: (pane: SettingsPane | null, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", { pane }, options)),
 	/**  Where the updates stand, for the pane Mises à jour and the window of the notes. */
 	readUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("read_updates", undefined, options)),
 	/**  The update downloaded, for the card at the foot of the sidebar. */
@@ -452,11 +460,8 @@ export const commands = {
 	 *  database.
 	 */
 	readInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<ShownInvoiceRead, ErrorDto>(__TAURI_INVOKE("read_invoice", { invoiceId }, options)),
-	/**
-	 *  The picture of the first page of the file of an invoice, by `sips`:
-	 *  `read_invoice_preview_inner`.
-	 */
-	readInvoicePreview: (invoiceId: string, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId }, options)),
+	/**  The picture of a page of the file of an invoice, by `sips`: `read_invoice_preview_inner`. */
+	readInvoicePreview: (invoiceId: string, page: number, options?: InvokeOptions) => typedError<InvoicePreview, ErrorDto>(__TAURI_INVOKE("read_invoice_preview", { invoiceId, page }, options)),
 	/**  The file of an invoice opened in Aperçu: `open_invoice_file_inner`. */
 	openInvoiceFile: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_invoice_file", { invoiceId }, options)),
 	/**  The supplier, number, date and amount of an invoice changed: `change_invoice_inner`. */
@@ -474,6 +479,8 @@ export const commands = {
 	readInvoiceLineFirstOffer: (invoiceId: string, lineId: string, offer: FirstOfferGiven, options?: InvokeOptions) => typedError<FirstOfferPriced, ErrorDto>(__TAURI_INVOKE("read_invoice_line_first_offer", { invoiceId, lineId, offer }, options)),
 	/**  A line of an invoice left: `leave_invoice_line_inner`. */
 	leaveInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("leave_invoice_line", { invoiceId, lineId }, options)),
+	/**  A line marked to create its article put back to link: `unlink_invoice_line_inner`. */
+	unlinkInvoiceLine: (invoiceId: string, lineId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("unlink_invoice_line", { invoiceId, lineId }, options)),
 	/**  An invoice not recorded discarded with its file: `discard_invoice_inner`. */
 	discardInvoice: (invoiceId: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("discard_invoice", { invoiceId }, options)),
 	/**
@@ -704,6 +711,14 @@ export type ArticleOfAnInvoiceLine = {
 	packSize: TypedQuantity,
 	packName?: string,
 	note?: string,
+	/**
+	 *  The variant of its offer, its brand, its range and its label, each as typed, empty or left
+	 *  out for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant?: string,
+	brand?: string,
+	range?: string,
+	label?: string,
 };
 
 /**
@@ -1947,15 +1962,19 @@ export type InvoiceLineCorrectionGiven = {
  *  station, with the size of the pack of the offer it gains when it has none of that supplier and
  *  the line says no size (`null` otherwise).
  */
-export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null };
+export type InvoiceLineLinkGiven = { kind: "offer"; offerId: string } | { kind: "article"; articleId: string; packSize: TypedQuantity | null; variant?: VariantOfALinkGiven | null };
 
 /**
- *  The picture of the first page of the file of an invoice: a PNG for a PDF, the photo as it was
- *  made ready, a JPEG, for an image; its type, its bytes in base 64, and its pages (`1`).
+ *  The picture of a page of the file of an invoice: a PNG for a PDF, the photo as it was made
+ *  ready, a JPEG, for an image; its type, its bytes in base 64, the page drawn, counted from 1, its
+ *  pages (`1` when they cannot be counted), and its pages as said (`2 pages`, empty when they
+ *  cannot be counted).
  */
 export type InvoicePreview = {
 	mediaType: string,
 	base64: string,
+	page: number,
+	pages: number,
 	pagesShown: string,
 };
 
@@ -1977,7 +1996,7 @@ export type JournalAction = "created" | "changed" | "deleted";
  *  every station.
  */
 export type JournalActor = 
-/**  The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`. */
+/**  The person at a station, named as a change says it: `Ce poste`, `Import du 20 déc.`. */
 { kind: "person"; key: string; station: string; nameShown: string } | 
 /**  An assistant on a station: the name it declared, as it was then, and the one screens say. */
 { kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 
@@ -2642,6 +2661,10 @@ export type ProposalInterpreted = {
 	packSize: boolean,
 	packName: boolean,
 	note: boolean,
+	variant: boolean,
+	brand: boolean,
+	range: boolean,
+	label: boolean,
 };
 
 /**
@@ -2656,6 +2679,35 @@ export type ProposedArticle = {
 	icon: string,
 	packSize: TypedQuantity | null,
 	said: string,
+	/**
+	 *  Under its name (`Dans tes articles, 3 variantes`, `Dans tes articles, sans variante, 2
+	 *  offres`), CPT-20 of the acceptance of 0.3.0-rc.2.
+	 */
+	subtitle: string,
+	/**
+	 *  Whether the reading is sure it is the line's article; else it resembles it, and the person
+	 *  chooses between it and a new article.
+	 */
+	isSure: boolean,
+	/**  Its variants, in the order shown, for the menu of the variant. */
+	variants: VariantChoice[],
+	variant: ProposedVariantShown,
+	offer: ProposedOfferShown,
+	/**
+	 *  The details of the offer read from the line, each a tag (`Marque exemple`, `Note : blanche,
+	 *  réf. BX-2008`).
+	 */
+	details: string[],
+	/**
+	 *  Said in an option when the reading hesitates (`Dans tes articles, sans variante. Le même
+	 *  produit : une offre de plus, sac de 1 kg, 21,00 € / kg.`).
+	 */
+	optionSaid: string,
+	/**
+	 *  Said in the other option, a new article (`Cerneaux de pécan, prérempli ci-dessous depuis la
+	 *  ligne, gamme « extra » dans les détails.`).
+	 */
+	newSaid: string,
 };
 
 /**
@@ -2673,10 +2725,43 @@ export type ProposedCreation = {
 	packName: string | null,
 	note: string | null,
 	said: string,
+	/**
+	 *  The variant this line's offer goes into, the brand, the range and the label of that offer,
+	 *  each `null` for none (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant: string | null,
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	/**  Under its name (`Créé par la ligne 6, avec 18 x 8 cm`). */
+	subtitle: string,
+	offer: ProposedOfferShown,
+	details: string[],
 };
 
 /**  What a line is, as its reading proposes it: an article, a charge or a discount. */
 export type ProposedKind = "article" | "charge" | "discount";
+
+/**
+ *  The offer a line gives an article, as the card of the proposal shows it: its supplier, `null`
+ *  without one, its pack (`sac de 25 kg`) and the price the line gives it (`0,86 € / kg`), `null`
+ *  without one.
+ */
+export type ProposedOfferShown = {
+	supplier: string | null,
+	pack: string | null,
+	price: string | null,
+};
+
+/**
+ *  The variant the offer of a line goes into, as the proposal shows it (CPT-20 of the acceptance
+ *  of 0.3.0-rc.2): none; one the article has; a new one, `null` while it is to name; or the first
+ *  variants of an article without variants, the line's and the one its offers go into, with what
+ *  is said of them (`La ligne dit 70 %, qui change l'usage.`, `Cette offre va dans 70 %. Tes 2
+ *  offres vont dans :`, `Lu dans leurs détails : Dessert 64 %. Les recettes gardent leur prix.`,
+ *  and of keeping the article without variants, `Une offre de plus ; 70 % va dans sa gamme.`).
+ */
+export type ProposedVariantShown = { kind: "none" } | { kind: "existing"; variantId: string; name: string } | { kind: "new"; name: string | null } | { kind: "first_variants"; ofTheLine: string; ofItsOffers: string; lineSaid: string; offersSaid: string; readSaid: string; keptSaid: string };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
 export type PurchasePrice = {
@@ -3339,6 +3424,12 @@ export type SellingPriceChange = {
 };
 
 /**
+ *  A pane of the window Réglages, which the main window may open it on: Établissement from the
+ *  summary of the settings of the venue.
+ */
+export type SettingsPane = "general" | "venue" | "data" | "assistant" | "updates";
+
+/**
  *  What a line weighs in the cost of its recipe: its share in whole percent written (`67 %`), and
  *  where its part of the bar is drawn on a bar of 100, as numbers of SVG (`drawnStart`,
  *  `drawnWidth`, `66.85`): each part starts where the one before ends, so that the parts meet.
@@ -3830,12 +3921,16 @@ export type ShownInvoice = {
  *  and its name, `null` while none is, and as the invoice writes it (`LAITERIE EXEMPLE`); the
  *  number; the day prices count from (`28 nov. 2026`); the heading of the amount, `Montant HT`, or
  *  `Montant` at a venue not subject to VAT, and that amount (`126,10 €`); each text empty when the
- *  invoice gives none; and whether they can be changed, not once the invoice is recorded.
+ *  invoice gives none; the name as written when no supplier is chosen and none of the station has
+ *  it, whatever the case of its letters, which "Créer « … »" of the pop-up creates (acceptance of
+ *  0.3.0-rc.2, CPT-28), `null` otherwise; and whether they can be changed, not once the invoice is
+ *  recorded.
  */
 export type ShownInvoiceFields = {
 	supplierId: string | null,
 	supplierShown: string | null,
 	supplierWritten: string | null,
+	supplierToCreate: string | null,
 	number: string,
 	dateShown: string,
 	amountHeading: string,
@@ -3844,18 +3939,15 @@ export type ShownInvoiceFields = {
 };
 
 /**
- *  The file of an invoice as its inspector shows it: its name, whether it is a photo, when it was
- *  last read (`aujourd'hui à 14:38`) and by whom (`par Anthropic, à ta demande`), what left the
- *  Mac (`la facture, les noms de tes articles et de tes fournisseurs`) and what its readings cost
- *  (`environ 0,02 $`), the time and the cost `null` while it was never read.
+ *  The file of an invoice as its inspector shows it: its name, whether it is a photo, and the note
+ *  of its last reading (`Analysée par l'IA aujourd'hui à 14:38`), `null` while it was never read
+ *  (Recette 0.3.0-rc.2, CPT-23 and CPT-24: what left the Mac and what the readings cost are said
+ *  in Réglages alone).
  */
 export type ShownInvoiceFile = {
 	name: string,
 	isAPhoto: boolean,
 	readShown: string | null,
-	readByShown: string,
-	sentShown: string,
-	costShown: string | null,
 };
 
 /**
@@ -3874,6 +3966,13 @@ export type ShownInvoiceLine = {
 	icon: string | null,
 	title: string,
 	subtitle: string,
+	/**
+	 *  Whether its subtitle is a warning: a line the reading hesitates on (CPT-20 of the
+	 *  acceptance of 0.3.0-rc.2).
+	 */
+	subtitleWarns: boolean,
+	/**  Whether the reading proposes what the line is, which its badge marks with the sparkles. */
+	proposed: boolean,
 	flagged: boolean,
 	quantityShown: string,
 	price: ShownInvoiceLinePrice,
@@ -3937,6 +4036,26 @@ export type ShownInvoiceLineProposal = {
 	packSize: TypedQuantity | null,
 	packName: string | null,
 	note: string | null,
+	/**
+	 *  The variant, the brand, the range and the label of the article and its first offer, each
+	 *  `null` when none is proposed (CPT-20 of the acceptance of 0.3.0-rc.2).
+	 */
+	variant: string | null,
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	/**
+	 *  What "Détails de l'offre" says closed, of what the reading read (`Gamme : kraft ; note : 12
+	 *  x 25 cm, réf. SC-1225`), `null` for nothing.
+	 */
+	detailsShown: string | null,
+	/**
+	 *  What is said under the variant of the form of the other lines that give the article a
+	 *  variant (`Les lignes 7 à 10 ajoutent les autres variantes.`), `null` for none.
+	 */
+	variantSaid: string | null,
+	/**  The supplier of the first offer, as "Première offre, chez Grossiste exemple" names it. */
+	supplier: string | null,
 	interpreted: ProposalInterpreted,
 	existingArticle: ProposedArticle | null,
 	createdByLine: ProposedCreation | null,
@@ -4745,7 +4864,10 @@ daysOld: number; sinceShown: string }) & { reason?: never } |
  *  on the side where it has none (an object created has nothing before). Its row in the inspector
  *  (CPT-16.13): a component titled by what it is (`Crème citron`), the value under it in lower
  *  case (`quantité`); a price or an offer titled by the value (`Prix`), its supplier under it
- *  (`Laiterie exemple`); any other object titled by the value alone.
+ *  (`Laiterie exemple`); any other object titled by the value alone. A component added to a
+ *  recipe or removed from it is one row, `whole`, which no value before or after follows: titled
+ *  by what it is with its quantity (`bicarbonate alimentaire, 4 g`), `Ajouté` or `Retiré` under it
+ *  (acceptance of 0.3.0-rc.2, CPT-34); `null` for a value.
  */
 export type ShownValueOfAWrite = {
 	label: string,
@@ -4753,6 +4875,7 @@ export type ShownValueOfAWrite = {
 	detail: string | null,
 	before: string | null,
 	after: string | null,
+	whole: WholeObjectChange | null,
 };
 
 /**
@@ -5279,6 +5402,19 @@ export type VariantChange = {
 	litreWeight?: TypedQuantity | null,
 };
 
+/**  A variant of an article as the menu of the proposal offers it: its identifier and its name. */
+export type VariantChoice = {
+	variantId: string,
+	name: string,
+};
+
+/**
+ *  The variant of an article a line is linked to (CPT-20 of the acceptance of 0.3.0-rc.2): one it
+ *  has, a new one by its name as typed, or the first variants of an article without variants, the
+ *  one its offers go into and the line's, as typed.
+ */
+export type VariantOfALinkGiven = { kind: "existing"; variantId: string } | { kind: "new"; name: string } | { kind: "first_variants"; ofItsOffers: string; ofTheLine: string };
+
 /**
  *  What creates the first variants of an article that has none: the name of the variant every
  *  current offer of the article goes into, and the name of a new variant, without offer yet, with
@@ -5316,6 +5452,12 @@ export type VenueChange = {
 
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */
 export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
+
+/**
+ *  What the write did to an object its row shows whole: added it, or removed it, which the row
+ *  strikes through.
+ */
+export type WholeObjectChange = "added" | "removed";
 
 /**
  *  The reason of a refused undo of a write, and its sentence as the core writes it, which the

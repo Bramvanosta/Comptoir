@@ -16,6 +16,7 @@ import {
   Table,
   TextCell,
   TriggerLook,
+  TruckIcon,
 } from "@comptoir/ui";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ import type {
 } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
+import { EmptyList } from "../listing/empty-list.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { ComparisonParameter, Path, ReportParameter } from "../routes/paths.ts";
 import { ScreenSearchField } from "../shell/screen-search-field.tsx";
@@ -232,7 +234,11 @@ function ChangedPrices({
   );
 }
 
-/** The report as the core answered it: its three sections, those the core answers empty left out. */
+/**
+ * The report as the core answered it: its three sections, those the core answers empty left out;
+ * at a station without a supplier, whatever the search, which keeps articles and not suppliers, the
+ * empty state, whose "Voir les fournisseurs" opens Fournisseurs (acceptance of 0.3.0-rc.2, CPT-29).
+ */
 function ReportShown({
   report,
   opened,
@@ -242,6 +248,22 @@ function ReportShown({
   readonly opened: string | undefined;
   readonly onOpen: (id: string) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  if (report.suppliers.length === 0) {
+    return (
+      <EmptyList
+        marks={[SUPPLIER_BADGE]}
+        title={t("purchasing.report.empty.title")}
+        text={t("purchasing.report.empty.text")}
+        action={{
+          label: t("purchasing.report.empty.suppliers"),
+          icon: TruckIcon,
+          onAct: () => void navigate(Path.Suppliers),
+        }}
+      />
+    );
+  }
   return (
     <>
       <SuppliersBought

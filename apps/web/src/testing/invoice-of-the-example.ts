@@ -41,6 +41,8 @@ const BUTTER: ShownInvoiceLine = {
   icon: "beurre",
   title: "Beurre doux 82 %",
   subtitle: "« BEURRE DX 82% PLQ 1KG », plaque de 1 kg",
+  subtitleWarns: false,
+  proposed: false,
   flagged: false,
   quantityShown: "10 plaques",
   price: { kind: "change", before: "9,40 €", after: "9,60 €", tone: "bad" },
@@ -59,6 +61,8 @@ const MILK: ShownInvoiceLine = {
   icon: "milk",
   title: "Lait entier",
   subtitle: "« LAIT ENTIER 1L », brique de 1 l",
+  subtitleWarns: false,
+  proposed: false,
   flagged: false,
   quantityShown: "12 briques",
   price: { kind: "rate", shown: "inchangé, 1,00 €", tone: "plain" },
@@ -76,7 +80,9 @@ const MASCARPONE: ShownInvoiceLine = {
   articleId: null,
   icon: null,
   title: "« MASCARPONE 500G »",
-  subtitle: "Aucun article reconnu",
+  subtitle: "Nouvel article\u202f: Mascarpone",
+  subtitleWarns: false,
+  proposed: true,
   flagged: true,
   quantityShown: "4 × 3,40 €",
   price: { kind: "to_link" },
@@ -93,6 +99,13 @@ const MASCARPONE: ShownInvoiceLine = {
     packSize: { value: "500", unit: "gram" },
     packName: "pot",
     note: null,
+    variant: null,
+    brand: null,
+    range: null,
+    label: null,
+    detailsShown: null,
+    variantSaid: null,
+    supplier: "Laiterie exemple",
     interpreted: {
       name: true,
       type: true,
@@ -100,6 +113,10 @@ const MASCARPONE: ShownInvoiceLine = {
       packSize: true,
       packName: true,
       note: false,
+      variant: false,
+      brand: false,
+      range: false,
+      label: false,
     },
     existingArticle: null,
     createdByLine: null,
@@ -113,6 +130,8 @@ const DELIVERY: ShownInvoiceLine = {
   icon: null,
   title: "Participation livraison",
   subtitle: "Pas un article",
+  subtitleWarns: false,
+  proposed: false,
   flagged: false,
   quantityShown: "4,50 €",
   price: { kind: "rate", shown: "laissée", tone: "plain" },
@@ -134,6 +153,7 @@ export const EX_2041_READ: ShownInvoiceRead = {
     supplierId: LAITERIE_ID,
     supplierShown: "Laiterie exemple",
     supplierWritten: "LAITERIE EXEMPLE",
+    supplierToCreate: null,
     number: "EX-2041",
     dateShown: "28 nov. 2026",
     amountHeading: "Montant HT",
@@ -153,10 +173,7 @@ export const EX_2041_READ: ShownInvoiceRead = {
   file: {
     name: "EX-2041.pdf",
     isAPhoto: false,
-    readShown: "aujourd'hui à 10:15",
-    readByShown: "par Anthropic, à ta demande",
-    sentShown: "la facture, les noms de tes articles et de tes fournisseurs",
-    costShown: "environ 0,02 $",
+    readShown: "Analysée par l'IA aujourd'hui à 10:15",
   },
 };
 
@@ -235,6 +252,7 @@ export const EX_2041_UNDER_READING: ShownInvoiceRead = {
     supplierId: null,
     supplierShown: null,
     supplierWritten: null,
+    supplierToCreate: null,
     number: "",
     dateShown: "",
     amountHeading: "Montant HT",
@@ -251,7 +269,7 @@ export const EX_2041_UNDER_READING: ShownInvoiceRead = {
   recordShown: "Enregistrer la facture",
   canRecord: false,
   recordHelp: null,
-  file: { ...EX_2041_READ.file, readShown: null, costShown: null },
+  file: { ...EX_2041_READ.file, readShown: null },
 };
 
 /** The identifier the core gives the article "Mascarpone 40 %" its recording creates. */
@@ -313,7 +331,9 @@ export const BUTTER_CHANGE: ShownInvoiceLineChange = {
 export const PREVIEW_OF_EX_2041: InvoicePreview = {
   mediaType: "image/png",
   base64: readFileSync(new URL("./photos/facture-exemple.png", import.meta.url)).toString("base64"),
-  pagesShown: "1",
+  page: 1,
+  pages: 1,
+  pagesShown: "1 page",
 };
 
 /** No article of the station holds what was searched. */
@@ -340,7 +360,7 @@ export function answerTheInvoiceScreen(page: Page, invoice: ShownInvoiceRead = E
   answerTheInvoice(page, invoice);
   answerCommand(page, {
     command: "readInvoicePreview",
-    arguments: [invoice.id],
+    arguments: [invoice.id, 1],
     answer: PREVIEW_OF_EX_2041,
   });
   answerCommand(page, {

@@ -3,5 +3,14 @@
 // The last ones, where a recipe's allergens and values live, went into milestone AL on 2026-12-04 (screens-al.mjs).
 import { RC5_PROPOSALS } from "./proposals-rc5.mjs";
 import { RC3_PROPOSALS } from "./proposals-rc3.mjs";
+import { CPT20_PROPOSALS } from "./proposals-cpt20.mjs";
+import { CPT35_PROPOSALS } from "./proposals-cpt35.mjs";
+import { CPT36_PROPOSALS } from "./proposals-cpt36.mjs";
 
-export const PROPOSALS = [...RC5_PROPOSALS, ...RC3_PROPOSALS];
+export const PROPOSALS = [
+  ...CPT36_PROPOSALS,
+  ...CPT35_PROPOSALS,
+  ...CPT20_PROPOSALS,
+  ...RC5_PROPOSALS,
+  ...RC3_PROPOSALS,
+];

@@ -8,8 +8,8 @@ import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
-import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
 import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
+import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { MenuItem } from "./menu-items.ts";
 
@@ -300,14 +300,14 @@ test("CPT-25.28 AC1: Réglages opens the window Réglages through the shell and 
   page,
 }) => {
   await openThePalette(page, "palette-settings");
-  failToReachCommand(page, { command: "openSettings", arguments: [] });
+  failToReachCommand(page, { command: "openSettings", arguments: [null] });
 
   await results(page).filter({ hasText: "Réglages" }).click();
   await expect(
     palette(page).getByText("Les réglages n'ont pas pu s'ouvrir.", { exact: false }),
   ).toBeVisible();
 
-  const opened = answerCommand(page, { command: "openSettings", arguments: [], answer: null });
+  const opened = answerCommand(page, { command: "openSettings", arguments: [null], answer: null });
   await results(page).filter({ hasText: "Réglages" }).click();
   await expect(palette(page)).toHaveCount(0);
   expect(opened).toHaveLength(1);

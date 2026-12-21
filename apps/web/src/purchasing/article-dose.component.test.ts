@@ -288,6 +288,58 @@ test("CPT-6: without a weight, the rows that stop converting take a value in pie
   await expect.poll(() => typed.length).toBe(1);
 });
 
+test("CPT-25: in a row that takes a value, the unit stands as far after its field as soit before it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "dose-value-spaced", { article: EGGS });
+  answerCommand(page, {
+    command: "previewArticleDose",
+    arguments: [EGGS.id, { unit: "piece", values: [] }],
+    answer: WITHOUT_A_WEIGHT,
+  });
+
+  await doseIn(page, "En grammes", "Pièces");
+
+  const value = sheetOf(page).locator(".article-dose-value").first();
+  const so = await value.getByText("soit", { exact: true }).boundingBox();
+  const field = await value.getByRole("textbox").boundingBox();
+  const unit = await value.getByText("pièces", { exact: true }).boundingBox();
+  if (so === null || field === null || unit === null) {
+    throw new Error("The row shows no soit, field and unit.");
+  }
+  const before = field.x - (so.x + so.width);
+  expect(before).toBeGreaterThan(0);
+  expect(unit.x - (field.x + field.width)).toBeCloseTo(before, 0);
+});
+
+test("CPT-26: a sheet higher than the window stops at its foot, its title kept at its top, what it holds scrolling under it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "dose-in-a-low-window", { article: EGGS });
+  answerCommand(page, {
+    command: "previewArticleDose",
+    arguments: [EGGS.id, { unit: "piece", values: [] }],
+    answer: WITHOUT_A_WEIGHT,
+  });
+  await page.setViewportSize({ width: 1280, height: 420 });
+
+  await doseIn(page, "En grammes", "Pièces");
+
+  const sheet = await sheetOf(page).boundingBox();
+  expect((sheet?.y ?? 0) + (sheet?.height ?? 0)).toBeLessThanOrEqual(420);
+  const title = sheetOf(page).getByRole("heading", { name: "Doser Œufs exemple en pièces" });
+  const before = await title.boundingBox();
+  const body = sheetOf(page).locator(".ui-sheet-body");
+  expect(await body.evaluate((shown) => shown.scrollHeight - shown.clientHeight)).toBeGreaterThan(
+    0,
+  );
+
+  await body.evaluate((shown) => shown.scrollTo(0, shown.scrollHeight));
+  await expect(primaryOf(page, "Doser en pièces")).toBeInViewport();
+  expect(await title.boundingBox()).toEqual(before);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("CPT-6: an article sold on a channel is blocked: the sheet names the channel with its button, and the action is disabled", async ({
   page,
 }) => {

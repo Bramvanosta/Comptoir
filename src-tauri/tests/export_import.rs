@@ -118,7 +118,10 @@ async fn cpt_14_13_ac4_a_component_on_demand_exported_and_imported_is_still_on_d
     let folder = TempDir::new().expect("a data folder");
     let empty = Database::open(folder.path()).await.expect("the database");
 
-    empty.import_into_empty(&file).await.expect("the import");
+    empty
+        .import_into_empty(&file, import_day())
+        .await
+        .expect("the import");
 
     let imported = recipes_on(&empty).await;
     assert_eq!(
@@ -286,7 +289,10 @@ async fn cpt_29_10_ac4_the_invoices_their_lines_their_files_and_the_labels_are_e
     let folder = TempDir::new().expect("a data folder");
     let empty = Database::open(folder.path()).await.expect("the database");
 
-    empty.import_into_empty(&file).await.expect("the import");
+    empty
+        .import_into_empty(&file, import_day())
+        .await
+        .expect("the import");
 
     for table in TABLES_OF_THE_INVOICES {
         assert_eq!(
@@ -357,4 +363,9 @@ async fn cpt_29_10_ac4_the_invoices_their_lines_their_files_and_the_labels_are_e
     drop((purchasing, imported));
     exported.close().await;
     empty.close().await;
+}
+
+/// The day of the imports of these tests, at the station.
+fn import_day() -> comptoir_kernel::CalendarDay {
+    comptoir_kernel::CalendarDay::parse("2026-03-02").expect("a day")
 }

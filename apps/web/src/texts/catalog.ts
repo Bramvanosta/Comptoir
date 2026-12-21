@@ -122,6 +122,10 @@ export const catalog = {
         import: "Importer des données",
         importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
         steps: "Par où commencer",
+        venue: "Le nom de ton établissement",
+        venueWhere: "Réglages, Établissement",
+        openSettings: "Ouvrir les Réglages",
+        settingsNotOpened: "Réglages n'a pas pu s'ouvrir. Réessaie dans un instant.",
         articles: "Les articles et leurs prix",
         articlesWhere: "Achats, Articles",
         start: "Commencer",
@@ -626,6 +630,11 @@ export const catalog = {
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
       channel: "Canal",
       newChannel: "Nouveau canal",
+      // A station without a channel (acceptance of 0.3.0-rc.2, CPT-14).
+      empty: {
+        title: "Pas encore de canal de vente",
+        text: "Un canal est un endroit où tu vends, comme le salon de thé, la vente à emporter ou un marché\u202f: chaque recette y prend son prix et sa marge.",
+      },
       // The menu "…" of the channel shown (CPT-16.22), its deletion behind its banner, and the
       // sheet of a deletion the core refused, under its sentence.
       actions: "Autres actions, le canal {{name}}",
@@ -695,69 +704,40 @@ export const catalog = {
         sending: "Mise en vente",
       },
     },
-    // Établissement: the venue and the work (CPT-12.4).
+    // Établissement: the hourly cost of the workshop with the settings summed up, and the fixed
+    // charges (CPT-12.4, CPT-12.9, acceptance of 0.3.0-rc.2, CPT-35).
     venue: {
       subtitle: "Ce que coûtent une heure de travail et une heure d'atelier",
+      // With charges: their count and their total, as the core writes it.
+      chargesSubtitle_one: "{{count}} charge fixe, {{total}}",
+      chargesSubtitle_other: "{{count}} charges fixes, {{total}}",
       loadFailed: "L'établissement n'a pas pu être chargé.",
       unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
       changeFailed:
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
-      theVenue: "L'établissement",
-      name: "Nom",
-      namePlaceholder: "Le nom de ton établissement",
-      nameMissing: "Écris le nom de l'établissement.",
-      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
-      timeZone: "Fuseau horaire",
-      timeZoneHint: "Il dit quel jour on est : un prix daté de demain attend minuit pour compter.",
-      timeZoneRefused: "Choisis un fuseau horaire de la liste.",
-      vat: "TVA",
-      subjectToVat: "Assujettie à la TVA",
-      notSubjectToVat: "Sans TVA",
-      changeFromADate: "Changer à partir d'une date",
-      // The work: the target hourly rate.
-      work: "Le travail",
-      rate: "Taux horaire cible",
       perHour: "de l'heure",
-      rateSaid:
-        "Ce que vaut une heure de ton travail. Ce n'est pas un salaire : c'est ce que chaque minute de travail d'une étape coûte à la recette.",
-      // The production hours.
-      productionHours: "Les heures de production",
-      hours: "Heures de production",
-      perMonth: "par mois en moyenne",
-      // The sheet of a setting changed from a date, and its history.
-      sheet: {
-        rateTitle: "Changer le taux horaire cible",
-        rateText: "Les jours d'avant gardent leur taux.",
-        hoursTitle: "Changer les heures de production",
-        hoursText: "Les jours d'avant gardent leurs heures.",
-        from: "À partir du",
-        amount: "Taux horaire",
-        hoursPerWeek: "Heures par semaine",
-        weeksPerYear: "Semaines par an",
-        history: "Historique",
-        // The buttons of a line of the history, named with the line: `Corriger 20,00 € de l'heure`.
-        correct: "Corriger {{line}}",
-        remove: "Retirer {{line}}",
-        correction: "Correction de {{line}}",
-        cancel: "Annuler",
-        save: "Enregistrer",
-        saving: "Enregistrement en cours",
-        saveCorrection: "Corriger",
-        correcting: "Correction en cours",
-        dateMissing: "Choisis le jour à partir duquel la valeur compte.",
-        dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
-        dateTaken: "Le {{day}} a déjà une valeur : corrige-la dans l'historique.",
-        amountMissing: "Écris le taux horaire, comme 20,00 €.",
-        amountAmbiguous: "Une virgule avant les centimes, comme 20,00 €.",
-        amountRefused: "Écris un taux au-dessus de zéro, comme 20,00 €.",
-        hoursPerWeekMissing: "Écris les heures par semaine, comme 30.",
-        hoursPerWeekRefused: "Écris des heures au-dessus de zéro, 168 au plus, comme 30.",
-        weeksPerYearMissing: "Écris les semaines par an, comme 46.",
-        weeksPerYearRefused: "Écris un nombre entier de semaines, de 1 à 52, comme 46.",
-        gone: "Cette valeur n'est plus dans l'historique.",
+      // The settings summed up in one line under the cost, and the button that opens Réglages.
+      summary: {
+        line: "{{rate}}, {{hours}}, {{vat}}",
+        // Neither the rate nor the hours given: what is missing, then the VAT.
+        lineMissing: "{{missing}}, {{vat}}",
+        rate: "{{amount}} de l'heure",
+        hours: "{{hours}} par mois",
+        subjectToVat: "assujettie à la TVA",
+        notSubjectToVat: "sans TVA",
+        // What is left to give, in the warning colour.
+        rateMissing: "Taux horaire cible à donner",
+        hoursMissing: "heures de production à donner",
+        bothMissing: "Taux horaire cible et heures de production à donner",
+        // The nearest value to come, its days as the core writes them.
+        rateComing: "Le taux horaire passe à {{amount}} {{held}}.",
+        hoursComing: "Les heures de production passent à {{hours}} {{held}}.",
+        toSettings: "Modifier dans les Réglages",
+        notOpened: "Réglages n'a pas pu s'ouvrir. Réessaie dans un instant.",
       },
-      // The inspector: the hourly cost of the workshop and the fixed charges (CPT-12.9).
-      inspector: "Coût de l'atelier et charges fixes",
+      // The inspector: the charge selected, or the new one.
+      inspector: "Charge fixe",
+      // The head: the hourly cost of the workshop.
       workshop: "Coût horaire de l'atelier",
       // The day the cost holds on, as the core writes it: `au 1er déc. 2026`.
       workshopOn: "au {{day}}",
@@ -767,6 +747,19 @@ export const catalog = {
         title: "Charges fixes",
         add: "Ajouter une charge",
         newCharge: "Nouvelle charge",
+        // The columns of the table, and what a row says under the name of its charge.
+        charge: "Charge",
+        amountColumn: "Montant",
+        perMonthColumn: "Part par mois",
+        since: "Depuis le",
+        before: "{{line}} avant",
+        // A station without a charge.
+        empty: "Pas encore de charge fixe",
+        emptyText:
+          "Le loyer, l'assurance, l'expert-comptable : ce que tu paies chaque mois ou chaque année, que tu produises ou non. Chaque recette en porte sa part pour son temps de travail.",
+        // The charge selected in the inspector: its amount of today and its days.
+        held: "{{line}} {{held}}",
+        theCharge: "La charge",
         name: "Nom",
         amount: "Montant",
         period: "Période",
@@ -776,10 +769,9 @@ export const catalog = {
         cancel: "Annuler",
         create: "Ajouter la charge",
         creating: "Ajout en cours",
-        // A charge opened in place.
-        opened: "Charge fixe {{name}}",
         amounts: "Montants",
-        newAmount: "Nouveau montant",
+        newAmount: "Changer à partir d'une date",
+        fromSaid: "Les mois d'avant gardent leur montant.",
         addAmount: "Ajouter le montant",
         addingAmount: "Ajout en cours",
         // The buttons of a line of the amounts, named with the line: `Corriger 576,00 € par an`.
@@ -789,7 +781,6 @@ export const catalog = {
         saveCorrection: "Corriger",
         correcting: "Correction en cours",
         delete: "Supprimer la charge",
-        close: "Fermer",
         removed: "Charge fixe supprimée\u202f: {{name}}.",
         notDeleted: "La charge fixe «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",
         nameMissing: "Écris le nom de la charge.",
@@ -855,20 +846,13 @@ export const catalog = {
       utilisationAmbiguous: "Une virgule avant les décimales, comme 62,5 %.",
       utilisationRefused: "Écris une utilisation au-dessus de 0 et de 100 % au plus, comme 60 %.",
       gone: "Cet appareil n'est plus dans la liste.",
-      // The inspector: the price of the kWh and how the energy of a step is counted.
-      inspector: "Prix du kWh et énergie d'une étape",
-      kwhPrice: "Prix du kWh",
-      kwhUnit: "le kWh, hors taxes",
-      kwhMissing: "Saisis le prix du kWh pour compter l'énergie des étapes.",
-      from: "À partir du",
-      newPrice: "Nouveau prix",
-      pricePlaceholder: "0,00\u00a0€",
-      dateMissing: "Choisis le jour à partir duquel le prix compte.",
-      dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
-      dateTaken: "Le {{day}} a déjà un prix.",
-      priceMissing: "Écris le prix du kWh, comme 0,25 €.",
-      priceAmbiguous: "Une virgule avant les centimes, comme 0,25 €.",
-      priceRefused: "Écris un prix au-dessus de zéro, comme 0,25 €.",
+      // The head: the price of the kWh of today summed up, set in Réglages (CPT-35).
+      kwhPrice: "Prix du kWh\u202f: {{amount}}, hors taxes",
+      kwhHeld: "{{held}}, dans Réglages, Établissement",
+      kwhMissing: "Prix du kWh à donner, dans Réglages, Établissement",
+      kwhMissingSaid: "Sans lui, l'énergie des étapes n'est pas comptée.",
+      // The inspector: how the energy of a step is counted.
+      inspector: "Énergie d'une étape",
       howCounted: "Comment se compte l'énergie d'une étape",
       formula: "Puissance × durée de l'étape × utilisation × prix du kWh.",
       utilisationSaid:
@@ -921,6 +905,13 @@ export const catalog = {
       notReadYet: "Pas encore lue",
       retry: "Réessayer",
       retryNamed: "Réessayer la lecture de {{title}}",
+      // A station without an invoice, and a supplier or a search that keeps none (acceptance of
+      // 0.3.0-rc.2, CPT-29).
+      empty: {
+        title: "Pas encore de facture",
+        text: "Lis une facture en PDF ou en photo, ou dépose-la sur cette fenêtre\u202f: ses prix vont sur tes articles.",
+      },
+      noMatch: "Aucune facture ne correspond.",
       // The veil of files dragged over the screen (`M5-deposer`), without the cost the mockup
       // estimates (decided by Bram on 2026-12-18, "The choices of the tickets of M5", 16).
       drop: {
@@ -978,19 +969,27 @@ export const catalog = {
       supplierNamed: "Fournisseur, {{supplier}}",
       // The pop-up of an invoice whose supplier is still to choose: the core's own words for it.
       chooseSupplier: "Fournisseur à choisir",
+      // The supplier the reading read, which the station does not have, created from the pop-up.
+      createSupplierRead: "Créer « {{supplier}} »",
       newSupplier: "Nouveau fournisseur",
       number: "Numéro",
       date: "Prix valables à partir du",
       lines: "Lignes",
+      // An invoice whose reading gave no line (acceptance of 0.3.0-rc.2, CPT-29).
+      noLine: "Aucune ligne n'a été lue sur ce fichier.",
       // The control of a row to link, which selects it: what links it is in the inspector.
       toLink: "Relier",
       inspector: "Inspecteur de la facture",
       file: "Le fichier",
-      pictureOf: "Première page de {{name}}",
+      pictureOf: "Page {{page}} de {{name}}",
+      previousPage: "Page précédente",
+      nextPage: "Page suivante",
+      // The page shown of the file's pages, under its picture: "1/3".
+      pageAt: "{{page}}/{{pages}}",
+      pageAtSaid: "Page {{page}} sur {{pages}}",
       pictureFailed: "L'aperçu du fichier n'a pas pu être fait.",
-      read: "Lue",
-      pages: "Pages",
-      sent: "Ce qui est parti",
+      // When the AI last read the file, then its pages: "Analysée par l'IA aujourd'hui à 11:02, 2 pages".
+      readAndPages: "{{read}}, {{pages}}",
       line: "Ligne {{number}}",
       quantity: "Quantité",
       unitPrice: "Prix unitaire HT",
@@ -1001,6 +1000,7 @@ export const catalog = {
       orCreate: "Ou le créer",
       firstOffer: "Première offre",
       createAndLink: "Créer et relier",
+      createdAndLinked: "{{name}} sera créé à l'enregistrement, la ligne y est reliée.",
       leave: "Laisser la ligne",
       // CPT-2 of the acceptance of 0.3.0-rc.1: "Ou le créer" seeded from the reading of the line.
       interpretedFromTheLine: "Interprété par l'IA depuis la ligne, à relire",
@@ -1011,6 +1011,44 @@ export const catalog = {
       looksLikeCharges: "Ressemble à des frais : laisse la ligne.",
       alreadyAnArticle: "Déjà dans tes articles",
       createdByLine: "Créé par la ligne {{number}}",
+      // CPT-20 of the acceptance of 0.3.0-rc.2: the card of what the reading proposes, its
+      // variant, its offer and its details; "Ou le créer" folded while an article is found.
+      proposal: "Ce que la lecture propose",
+      variant: "Variante",
+      chooseVariant: "Choisir une variante",
+      newVariant: "Nouvelle variante : {{name}}",
+      variantExists: "existe",
+      isNew: "nouvelle",
+      offer: "Offre",
+      supplierToChoose: "Fournisseur à choisir",
+      details: "Détails",
+      createVariants: "Créer des variantes",
+      keepWithoutVariant: "Garder sans variante",
+      variantOfItsOffers: "Variante de tes offres",
+      createVariantsAndLink: "Créer les variantes et relier",
+      hesitates: "La lecture hésite. Choisis ce que dit la ligne.",
+      aNewArticle: "Un nouvel article",
+      linkWaits: "Relier attend ton choix.",
+      createAnother: "Créer un autre article",
+      formOpensSeeded: "Le formulaire s'ouvre prérempli depuis la ligne.",
+      nothingResembles: "Aucun de tes articles ne ressemble à cette ligne.",
+      searchAnother: "Chercher un autre article",
+      articleName: "Nom de l'article",
+      articleNameHint: "Le produit, sans marque ni taille.",
+      variantNone: "aucune",
+      variantHint: "Ce qui change l'usage : une taille, un pourcentage, un type.",
+      variantHintNone: "Rien sur la ligne ne change l'usage.",
+      firstOfferAt: "Première offre, chez {{supplier}}",
+      offerDetails: "Détails de l'offre",
+      brand: "Marque",
+      range: "Gamme",
+      label: "Label",
+      note: "Note",
+      optional: "facultatif",
+      labelPlaceholder: "bio, AOP",
+      // The details as "Détails de l'offre" sums them up closed: "Gamme : kraft ; note : 12 x 25 cm".
+      detailSaid: "{{what}} : {{value}}",
+      firstOfferPrice: "Prix de la première offre",
       link: "Relier",
       linkNamed: "Relier à {{article}}",
       newPrice: "Le nouveau prix",
@@ -1028,6 +1066,12 @@ export const catalog = {
       sinceNamed: "Depuis {{day}}",
       search: "Chercher un article",
       loadFailed: "Le rapport n'a pas pu être chargé.",
+      // A station without a supplier (acceptance of 0.3.0-rc.2, CPT-29).
+      empty: {
+        title: "Pas encore de fournisseur",
+        text: "Le rapport dit ce que tu achètes chez chaque fournisseur, ses prix et ce qui est moins cher ailleurs.",
+        suppliers: "Voir les fournisseurs",
+      },
       bought: {
         title: "Ce qui s'achète chez chaque fournisseur",
         supplier: "Fournisseur",
@@ -1055,6 +1099,7 @@ export const catalog = {
         change: "Modifier",
         bought: {
           title: "Ce qui s'achète ici",
+          none: "Aucune offre chez ce fournisseur pour l'instant.",
           article: "Article",
           offer: "Offre",
           price: "Prix",
@@ -1074,6 +1119,7 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       offers: {
         title: "Offres",
+        none: "Aucune offre pour l'instant.",
         supplier: "Fournisseur",
         offer: "Offre",
         price: "Prix",
@@ -1636,6 +1682,85 @@ export const catalog = {
   // The window Réglages (CPT-25.28): its panes as the tabs of its toolbar.
   settings: {
     panes: "Réglages",
+    // The pane Établissement: the venue, its work and its energy (acceptance of 0.3.0-rc.2, CPT-35).
+    venue: {
+      tab: "Établissement",
+      loadFailed: "Les réglages de l'établissement n'ont pas pu être lus.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      name: "Nom",
+      nameSaid: "Dans la barre latérale et en tête des fiches imprimées.",
+      namePlaceholder: "Le nom de ton établissement",
+      nameMissing: "Écris le nom de l'établissement.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      timeZone: "Fuseau horaire",
+      timeZoneHint: "Il dit quel jour on est : un prix daté de demain attend minuit pour compter.",
+      timeZoneRefused: "Choisis un fuseau horaire de la liste.",
+      vat: "TVA",
+      subjectToVat: "Assujettie à la TVA",
+      notSubjectToVat: "Sans TVA",
+      changeFromADate: "Changer à partir d'une date",
+      // The history under a setting, named with it, and a value that waits for its day.
+      history: "Historique : {{name}}",
+      coming: "à venir",
+      // The work: the target hourly rate.
+      work: "Le travail",
+      rate: "Taux horaire cible",
+      perHour: "de l'heure",
+      rateSaid:
+        "Ce que vaut une heure de ton travail : chaque minute d'une étape le coûte à la recette.",
+      // The production hours.
+      productionHours: "Les heures de production",
+      hours: "Heures de production",
+      perMonth: "par mois",
+      // The energy: the price of the kWh.
+      energy: "L'énergie",
+      kwhPrice: "Prix du kWh",
+      kwh: "le kWh",
+      kwhSaid: "Hors taxes, celui de ton contrat. L'énergie de chaque étape le compte.",
+      kwhMissing: "Saisis le prix du kWh pour compter l'énergie des étapes.",
+      // A line of the history of the price: `0,25 € le kWh`.
+      kwhLine: "{{amount}} le kWh",
+      // The sheet of a setting changed from a date, and its history.
+      sheet: {
+        rateTitle: "Changer le taux horaire cible",
+        rateText: "Les jours d'avant gardent leur taux.",
+        hoursTitle: "Changer les heures de production",
+        hoursText: "Les jours d'avant gardent leurs heures.",
+        kwhTitle: "Changer le prix du kWh",
+        kwhText: "Les jours d'avant gardent leur prix.",
+        from: "À partir du",
+        amount: "Taux horaire",
+        kwhPrice: "Prix du kWh",
+        hoursPerWeek: "Heures par semaine",
+        weeksPerYear: "Semaines par an",
+        history: "Historique",
+        // The buttons of a line of the history, named with the line: `Corriger 20,00 € de l'heure`.
+        correct: "Corriger {{line}}",
+        remove: "Retirer {{line}}",
+        correction: "Correction de {{line}}",
+        cancel: "Annuler",
+        save: "Enregistrer",
+        saving: "Enregistrement en cours",
+        saveCorrection: "Corriger",
+        correcting: "Correction en cours",
+        dateMissing: "Choisis le jour à partir duquel la valeur compte.",
+        dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+        dateTaken: "Le {{day}} a déjà une valeur : corrige-la dans l'historique.",
+        amountMissing: "Écris le taux horaire, comme 20,00 €.",
+        amountAmbiguous: "Une virgule avant les centimes, comme 20,00 €.",
+        amountRefused: "Écris un taux au-dessus de zéro, comme 20,00 €.",
+        kwhPriceMissing: "Écris le prix du kWh, comme 0,25 €.",
+        kwhPriceAmbiguous: "Une virgule avant les centimes, comme 0,25 €.",
+        kwhPriceRefused: "Écris un prix au-dessus de zéro, comme 0,25 €.",
+        hoursPerWeekMissing: "Écris les heures par semaine, comme 30.",
+        hoursPerWeekRefused: "Écris des heures au-dessus de zéro, 168 au plus, comme 30.",
+        weeksPerYearMissing: "Écris les semaines par an, comme 46.",
+        weeksPerYearRefused: "Écris un nombre entier de semaines, de 1 à 52, comme 46.",
+        gone: "Cette valeur n'est plus dans l'historique.",
+      },
+    },
     general: {
       tab: "Général",
       appearance: "Apparence",
@@ -1692,6 +1817,11 @@ export const catalog = {
       namesHint: `Le nom que ${PRODUCT_NAME} dit de chaque assistant. Vide, il reprend son nom par défaut.`,
       noChange: `Aucun assistant n'a encore modifié les données de ${PRODUCT_NAME}.`,
       connect: "Brancher un assistant",
+      install: "Installer dans Claude",
+      installSaid: "Claude affiche alors son écran d'installation : clique sur Installer.",
+      installOpened: `Claude est ouvert sur l'installation de ${PRODUCT_NAME} : clique sur Installer.`,
+      installFailed: "Claude n'a pas pu s'ouvrir. Installe Claude pour Mac, puis réessaie.",
+      other: "Autre assistant",
       copy: "Copier",
       entryWhere: "Dans la configuration de l'assistant, sous mcpServers.",
       copied: "Copiée. Colle-la dans la configuration de l'assistant, sous mcpServers.",

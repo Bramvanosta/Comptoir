@@ -1312,11 +1312,11 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Built: evidence/0.3.0-rc.1/article-additions-menu-light-1280.png
 
 ### G-rc3-8
-- Ticket: Acceptance of 0.3.0-rc.1, CPT-8
-- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in its card, under its pack and its unit price, with "Annuler" before "Enregistrer". The mockups draw no form in a card, and no menu item "Changer le prix".
-- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price. The screenshot is taken natively, the form open in the card of the plaque.
+- Ticket: Acceptance of 0.3.0-rc.1, CPT-8, reopened at the acceptance of 0.3.0-rc.2
+- Gap: "Prix de l'offre retenue" shows its figure, the line of its offer, how it moved and its curve without "À partir du", "Nouveau prix HT" and "Enregistrer", which `Articles` draws under the curve; each offer has "Changer le prix" first in its menu "…", which opens that form in a popover on the left of its card, as "Modifier l'offre" opens its own (`Offre-modifier`), with "Annuler" before "Enregistrer". The mockups draw no form of a price in a popover, and no menu item "Changer le prix".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.1 (decisions.md, "The price of an offer, changed from its card"): the price change belongs to the offer, whose supplier the card names, and any offer can now take a price; then, at that of 0.3.0-rc.2, the form in a popover rather than in the card (decisions.md, "The price of an offer, changed in a popover"). The screenshot of 0.3.0-rc.1 shows the form in the card; the popover is in the CI artifact.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
-- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png
+- Built: evidence/0.3.0-rc.1/article-prices-price-change-in-the-card-light-1280.png (rc.1); the CI artifact `component-screenshots`, article-prices-price-change-in-the-card-light-1280.png (rc.2, the popover)
 
 ### G-rc3-10
 - Ticket: Acceptance of 0.3.0-rc.1, CPT-10, an article deleted with its offers
@@ -1345,3 +1345,49 @@ Asked by Bram at the acceptance of 0.3.0-rc.1 (remarks CPT-7 and CPT-8 of Retouc
 - Followed: The arrow of the plan Bram accepted ("Dosage de X : grammes → pièces"), which reads as the other changes of a value in Activité.
 - Mockup: assets/rc3/mockup-dosage-convertit-light-1280.png
 - Built: the CI artifact `component-screenshots`, article-offers-dose-done-light-1280.png
+
+## Acceptance of 0.3.0-rc.2
+
+Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry compares the screen with the mockup it was built from.
+
+### G-rc3-13
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-13, what a rise changed in the inspector of an article
+- Gap: Each line of "Ce que la hausse a changé" shows the name of the recipe on a line of its own, as wide as the inspector, and under it its detail at the start and its cost before, struck through, then its cost after at the end; `Article-hausse` draws the name and its detail at the start and the two costs beside them, on the same line. "Enregistré par", in "D'où vient ce prix", keeps its width, who recorded the price wrapping beside it.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2: in the inspector, beside the two costs, a name was cut to a word a line and ran over the cost before, as "Enregistré par" ran under who recorded the price.
+- Mockup: ../15-supplier-report/assets/15.2/mockup-articles-price-rise-light-1280.png
+- Built: the CI artifact `component-screenshots`, article-price-rise-names-on-their-line-light-1280.png
+
+### G-rc3-14
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-14, Canaux without a channel
+- Gap: Canaux without a channel shows, under its toolbar, three badges (a cup, a bag, a shop), "Pas encore de canal de vente", one sentence on what a channel is and "Nouveau canal", which opens the sheet of the toolbar; no mockup draws Canaux without a channel. `Rentabilite-canal-vide` draws a channel without a product.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"), built as the empty states of `Recettes-vide` and `Fournisseurs-vide`.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, profitability-channels-no-channel-light-1280.png
+
+### G-rc3-29
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-29, the lists that hold nothing
+- Gap: Factures without an invoice shows two badges (a receipt, a camera), "Pas encore de facture", one sentence on reading or dropping a file and "Lire une facture", which opens the open panel as the toolbar's does; a supplier or a search that keeps no invoice says "Aucune facture ne correspond." in place of the table. Rapport without a supplier shows the badge of a supplier, "Pas encore de fournisseur", one sentence and "Voir les fournisseurs" in place of its sections. "Lignes" of an invoice read without a line says "Aucune ligne n'a été lue sur ce fichier.", "Ce qui s'achète ici" of a supplier without an offer "Aucune offre chez ce fournisseur pour l'instant.", "Offres" of a comparison without an offer "Aucune offre pour l'instant.". `M5-factures`, `Rapport-fournisseur`, `Rapport-un-fournisseur` and `Article-comparer-offres` draw these screens full; no mockup draws them empty.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "A list that holds nothing says so"): Factures showed the head of its table alone. The screens take the empty state of `Recettes-vide`, the sections the muted sentence of the inspector of an article.
+- Mockup: assets/25.22/mockup-suppliers-list-empty-light-1280.png
+- Built: the CI artifact `component-screenshots`, invoices-no-invoice-light-1280.png, supplier-report-no-supplier-light-1280.png, invoice-no-line-light-1280.png, supplier-report-supplier-without-offer-light-1280.png, article-no-offer-light-1280.png
+
+### G-rc3-18
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-18, the window that says Comptoir is up to date
+- Gap: The window of an update is as high as what it says, its width kept at 540: up to date, it is the icon, the title, the text and "OK" alone, 110 wide, under the text at its right end, as an alert of macOS lays them out, with no blank under them; it grows with the notes of an update found. `Mise-a-jour-proposee` draws the window 540 wide with its notes and its two buttons; no mockup draws it up to date, and the window was 262 high whatever it said, "OK" 180 wide as "Installer et redémarrer".
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The window of an update as an alert"). The stage keeps the window at the size of `tauri.conf.json`: its screenshot shows the page above the size it asks, which the test reads.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: the CI artifact `component-screenshots`, update-notes-up-to-date-alert-light-540.png
+
+### G-rc3-34
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-34, "Le changement" in the inspector of Activité
+- Gap: A component added to a recipe or removed from it is one row of "Le changement", what it is with its quantity ("bicarbonate alimentaire, 4 g", example), struck through and muted when removed, "Ajouté" or "Retiré" under it, with no value at its end; any other row keeps its title whole, its change beside it while both hold on one line, else under it at the end of the row. `Activite-annuler` draws a row per value, its change beside its title on the same line.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The change of a component, in one row"): the change took the room of the title, cut after a few letters, and a component removed was said twice, by its article and by its quantity.
+- Mockup: ../16-activity/assets/16.13/mockup-activity-undo-ask-light-1280.png
+- Built: the CI artifact `component-screenshots`, activity-undo-component-removed-light-1280.png, activity-undo-component-changed-light-1280.png
+
+### G-rc3-35
+- Ticket: Acceptance of 0.3.0-rc.2, CPT-35, the settings of the venue in Réglages
+- Gap: Built on the proposals of CPT-35, with these differences. On Établissement: the sentence of a value to come says its days as the core writes them for the history ("Le taux horaire passe à 22,00 € à partir du 1er janv. 2027.", example) where the proposal writes "le 1er janv. 2027"; every charge carries the badge of a house, Électricité too, a charge having no icon of its own, and a row says under its name only the amount to come or the amount before, the notes of the proposal ("hors appareils : éclairage, froid", "téléphone, logiciels") being no data of a charge; the amount of "Changer à partir d'une date" has no label "Période" over the switch nor the placeholder "0,00 €", as the form of a charge had them before; "Nouvelle charge" opens its form in the inspector, which no proposal draws; after a deletion the selection goes back to the first charge; ⌘, opens Réglages on the pane it shows, only "Modifier dans les Réglages" opens it on Établissement. In Réglages: the row of "Heures de production" says the core's sentence of the hours, longer than the proposal's; the window keeps the size of `tauri.conf.json`, 600 by 520, so its pane scrolls under the tabs where the proposal draws a window as high as the pane, and a sheet opens from the top of the window, there being no toolbar of the main window above it; the hint of the time zone is said in its row and not to assistive technology as the description of its pop-up.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The settings of the venue in Réglages"), with the five recommendations he accepted. The data and the writes are the core's as before: no command was added but the pane of `open_settings`.
+- Mockup: ../../design/prune-a/proposals-cpt35/Etablissement-charges-light-1280.png, ../../design/prune-a/proposals-cpt35/Etablissement-vide-light-1280.png, ../../design/prune-a/proposals-cpt35/Appareils-kwh-resume-light-1280.png, ../../design/prune-a/proposals-cpt35/Reglages-etablissement-light-1280.png
+- Built: the CI artifact `component-screenshots`, profitability-venue-default-light-1280.png, profitability-venue-empty-light-1280.png, profitability-appliances-default-light-1280.png, settings-venue-default-light-600.png

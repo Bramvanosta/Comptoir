@@ -230,6 +230,11 @@ function criterionOf(view: View): string {
   if (view.component === "request-row") {
     return "CPT-16.4 AC1";
   }
+  // A change beside its title, or under it once both no longer hold on one line (Recette 0.3.0-rc.2
+  // CPT-34).
+  if (view.component === "change" && view.state === "wrapping") {
+    return "Recette 0.3.0-rc.2 CPT-34";
+  }
   // The change of a write, before and after, in the inspector of Activité (CPT-16.13).
   if (view.component === "change") {
     return "CPT-16.13 AC1";
@@ -240,6 +245,14 @@ function criterionOf(view: View): string {
   }
   if (view.component === "field" && view.state === "multiline") {
     return "CPT-29.9 AC3";
+  }
+  // The mark after the label of a field, at the gap of every field (Recette 0.3.0-rc.2 CPT-19).
+  if (view.component === "field" && view.state === "label-after") {
+    return "Recette 0.3.0-rc.2 CPT-19";
+  }
+  // A text of one line that wraps and grows with it (Recette 0.3.0-rc.2 CPT-21).
+  if (view.component === "field" && view.state === "wrapping") {
+    return "Recette 0.3.0-rc.2 CPT-21";
   }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {

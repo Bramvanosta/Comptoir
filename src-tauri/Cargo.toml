@@ -170,6 +170,10 @@ comptoir-assistant = { workspace = true }
 comptoir-requests = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
+# A page of the PDF of an invoice kept alone, which `sips` then draws (the preview's pages, an
+# addition of the acceptance of 0.3.0-rc.2): the version `claude-api` already builds, so that one
+# is built.
+lopdf = { version = "=0.48.0", default-features = false }
 # The bytes of a photo dropped or pasted in the window, sent by the interface in base 64: the
 # version `claude-api` already builds, so that one is built.
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }

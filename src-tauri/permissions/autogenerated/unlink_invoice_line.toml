@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unlink-invoice-line"
+description = "Enables the unlink_invoice_line command without any pre-configured scope."
+commands.allow = ["unlink_invoice_line"]
+
+[[permission]]
+identifier = "deny-unlink-invoice-line"
+description = "Denies the unlink_invoice_line command without any pre-configured scope."
+commands.deny = ["unlink_invoice_line"]

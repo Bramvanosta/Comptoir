@@ -37,6 +37,7 @@ mod recipe_list;
 mod recipes;
 mod requests;
 mod search;
+mod settings_window;
 mod sheet;
 mod sidebar;
 mod spending;
@@ -115,10 +116,11 @@ pub use invoices::{
     ArticleOfAnInvoiceLine, FirstOfferGiven, FirstOfferPriced, InvoiceChangeGiven,
     InvoiceFileGiven, InvoiceFilter, InvoiceLineCorrectionGiven, InvoiceLineLinkGiven,
     InvoicePreview, InvoiceRecordedAlready, LinePricedByAnInvoice, LinesRefused,
-    ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind, RefusedFile,
-    ShownCheaperOffer, ShownInvoice, ShownInvoiceFields, ShownInvoiceFile, ShownInvoiceLine,
-    ShownInvoiceLineChange, ShownInvoiceLinePrice, ShownInvoiceLineProposal, ShownInvoiceLineState,
-    ShownInvoiceRead, ShownInvoiceRecording, ShownInvoiceState, ShownInvoiceTotal, ShownInvoices,
+    ProposalInterpreted, ProposedArticle, ProposedCreation, ProposedKind, ProposedOfferShown,
+    ProposedVariantShown, RefusedFile, ShownCheaperOffer, ShownInvoice, ShownInvoiceFields,
+    ShownInvoiceFile, ShownInvoiceLine, ShownInvoiceLineChange, ShownInvoiceLinePrice,
+    ShownInvoiceLineProposal, ShownInvoiceLineState, ShownInvoiceRead, ShownInvoiceRecording,
+    ShownInvoiceState, ShownInvoiceTotal, ShownInvoices, VariantChoice, VariantOfALinkGiven,
 };
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
@@ -182,6 +184,7 @@ pub use requests::{
     RequestWithItsDecision, ShownRequest, ShownRequestToDecide, ShownRequests,
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
+pub use settings_window::SettingsPane;
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{
     ActivityInTheSidebar, ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar,
@@ -207,8 +210,8 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use undo::{
-    RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WriteNotUndoneShown,
-    WriteUndone,
+    RecipeOfAnUndo, ShownObjectOfAWrite, ShownValueOfAWrite, ShownWriteToUndo, WholeObjectChange,
+    WriteNotUndoneShown, WriteUndone,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
 pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};

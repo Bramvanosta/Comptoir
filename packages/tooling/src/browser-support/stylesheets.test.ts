@@ -95,11 +95,11 @@ describe("a stylesheet read against Safari 13.1", () => {
       "css.properties.scrollbar-width",
     ],
     [
-      "overscroll-behavior",
-      ".menu {\n  overscroll-behavior: contain;\n}",
-      ".menu {\n  overflow-y: auto;\n}",
+      "aspect-ratio",
+      ".menu {\n  aspect-ratio: 1;\n}",
+      ".menu {\n  height: 1rem;\n}",
       2,
-      "css.properties.overscroll-behavior",
+      "css.properties.aspect-ratio",
     ],
     [
       "a logical border width",
@@ -235,6 +235,8 @@ describe("a stylesheet read against Safari 13.1", () => {
       "    -moz-osx-font-smoothing: grayscale;",
       "    outline: 2px solid var(--focus);",
       "    scroll-padding-bottom: 4rem;",
+      // A lack taken: the WebKit of High Sierra keeps the bounce (CPT-16).
+      "    overscroll-behavior: none;",
       "    align-items: flex-start;",
       "    --space: 4px;",
       "    background: url(inset.png);",

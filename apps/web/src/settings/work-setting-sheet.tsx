@@ -30,7 +30,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { ErrorDto, ShownWorkSettings, TypedRefusal } from "../api/bindings.ts";
+import type { ErrorDto, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import {
@@ -40,54 +40,59 @@ import {
   type ValueField,
   type WorkSettingOf,
 } from "./work-settings.ts";
-import "./venue.css";
+import "./venue-pane.css";
 
 /** Why the core refused a value, said on the field it names, or under the form. */
 type Refusal = Partial<Record<"date" | ValueField | "form", string>>;
 
-type NotDone = Exclude<Sent<ShownWorkSettings, ErrorDto>, { data: ShownWorkSettings }>;
+type NotDone = Exclude<Sent<unknown, ErrorDto>, { data: unknown }>;
 
-/** The texts said beside a value the core refused, by its field: left empty, or not taken. */
-const VALUE_REFUSALS = {
-  amount: {
-    missing: "profitability.venue.sheet.amountMissing",
-    refused: "profitability.venue.sheet.amountRefused",
-  },
+/** The texts said beside hours the core refused, by their field: left empty, or not taken. */
+const HOURS_REFUSALS = {
   hoursPerWeek: {
-    missing: "profitability.venue.sheet.hoursPerWeekMissing",
-    refused: "profitability.venue.sheet.hoursPerWeekRefused",
+    missing: "settings.venue.sheet.hoursPerWeekMissing",
+    refused: "settings.venue.sheet.hoursPerWeekRefused",
   },
   weeksPerYear: {
-    missing: "profitability.venue.sheet.weeksPerYearMissing",
-    refused: "profitability.venue.sheet.weeksPerYearRefused",
+    missing: "settings.venue.sheet.weeksPerYearMissing",
+    refused: "settings.venue.sheet.weeksPerYearRefused",
   },
-} as const satisfies Record<ValueField, { readonly missing: string; readonly refused: string }>;
+} as const;
 
-/** What is said beside a value refused: left empty, written with an ambiguous point, or not taken. */
-function valueRefusal(t: TFunction, field: ValueField, reason: TypedRefusal | undefined): string {
-  if (reason === "empty") {
-    return t(VALUE_REFUSALS[field].missing);
+/**
+ * What is said beside a value refused: left empty, written with an ambiguous point, or not taken;
+ * an amount in the words of its setting, a rate or a price.
+ */
+function valueRefusal<Read>(
+  t: TFunction,
+  setting: WorkSettingOf<Read>,
+  field: ValueField,
+  reason: TypedRefusal | undefined,
+): string {
+  if (field === "amount") {
+    const texts = setting.amountRefusals;
+    if (reason === "empty") {
+      return t(texts.missing);
+    }
+    return t(reason === "ambiguous" ? texts.ambiguous : texts.refused);
   }
-  if (field === "amount" && reason === "ambiguous") {
-    return t("profitability.venue.sheet.amountAmbiguous");
-  }
-  return t(VALUE_REFUSALS[field].refused);
+  return t(reason === "empty" ? HOURS_REFUSALS[field].missing : HOURS_REFUSALS[field].refused);
 }
 
 const isValueField = (field: string): field is ValueField =>
   VALUE_FIELDS.some((one) => one === field);
 
 /** Why the core refused a value of a setting, on its field, or for the form. */
-function refusalOf(t: TFunction, failed: NotDone): Refusal {
+function refusalOf<Read>(t: TFunction, setting: WorkSettingOf<Read>, failed: NotDone): Refusal {
   if ("isUnreachable" in failed) {
-    return { form: t("profitability.venue.unreachable") };
+    return { form: t("settings.venue.unreachable") };
   }
   const { failure } = failed;
   if (failure.kind === "date_already_has_a_value") {
-    return { date: t("profitability.venue.sheet.dateTaken", { day: failure.data.day }) };
+    return { date: t("settings.venue.sheet.dateTaken", { day: failure.data.day }) };
   }
   if (failure.kind === "unknown_dated_value") {
-    return { form: t("profitability.venue.sheet.gone") };
+    return { form: t("settings.venue.sheet.gone") };
   }
   if (failure.kind === "invalid_input") {
     const field = refusedArgument(failure.data);
@@ -95,16 +100,16 @@ function refusalOf(t: TFunction, failed: NotDone): Refusal {
       return {
         date: t(
           failure.data.reason === "empty"
-            ? "profitability.venue.sheet.dateMissing"
-            : "profitability.venue.sheet.dateUnread",
+            ? "settings.venue.sheet.dateMissing"
+            : "settings.venue.sheet.dateUnread",
         ),
       };
     }
     if (isValueField(field)) {
-      return { [field]: valueRefusal(t, field, failure.data.reason) };
+      return { [field]: valueRefusal(t, setting, field, failure.data.reason) };
     }
   }
-  return { form: t("profitability.venue.changeFailed") };
+  return { form: t("settings.venue.changeFailed") };
 }
 
 /** The first field a refusal names, in the order of the form, for the focus. */
@@ -129,7 +134,7 @@ function FormRefusal({ refusal }: { readonly refusal: string | undefined }): Rea
  * hours per week and the weeks per year. A figure is typed at the end of its field, as Prune A
  * aligns it.
  */
-function ValueFields({
+function ValueFields<Read>({
   setting,
   typed,
   onTyped,
@@ -138,7 +143,7 @@ function ValueFields({
   first,
   isLabelHidden = false,
 }: {
-  readonly setting: WorkSettingOf;
+  readonly setting: WorkSettingOf<Read>;
   readonly typed: TypedValue;
   readonly onTyped: (typed: TypedValue) => void;
   readonly refusal: Refusal;
@@ -184,15 +189,15 @@ function ValueFields({
  * "Corriger" sends it, "Annuler" gives the line back. A value the core refuses is said on its
  * field, which takes the focus.
  */
-function CorrectionForm({
+function CorrectionForm<Read>({
   setting,
   value,
   onAnswered,
   onClosed,
 }: {
-  readonly setting: WorkSettingOf;
+  readonly setting: WorkSettingOf<Read>;
   readonly value: SettingValue;
-  readonly onAnswered: (work: ShownWorkSettings) => void;
+  readonly onAnswered: (read: Read) => void;
   readonly onClosed: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -224,7 +229,7 @@ function CorrectionForm({
       onClosed();
       return;
     }
-    const refused = refusalOf(t, corrected);
+    const refused = refusalOf(t, setting, corrected);
     setRefusal(refused);
     const toFocus = firstRefused(refused, setting.fields);
     if (toFocus !== null && toFocus !== "date") {
@@ -235,7 +240,7 @@ function CorrectionForm({
   return (
     <form
       className="work-setting-correction"
-      aria-label={t("profitability.venue.sheet.correction", { line: value.label })}
+      aria-label={t("settings.venue.sheet.correction", { line: value.label })}
       noValidate
       onSubmit={correct}
     >
@@ -251,15 +256,15 @@ function CorrectionForm({
       </div>
       <div className="work-setting-correction-actions">
         <Button size={ButtonSize.Small} onClick={onClosed}>
-          {t("profitability.venue.sheet.cancel")}
+          {t("settings.venue.sheet.cancel")}
         </Button>
         <Button
           size={ButtonSize.Small}
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}
-          busy={isSending ? t("profitability.venue.sheet.correcting") : undefined}
+          busy={isSending ? t("settings.venue.sheet.correcting") : undefined}
         >
-          {t("profitability.venue.sheet.saveCorrection")}
+          {t("settings.venue.sheet.saveCorrection")}
         </Button>
       </div>
       <FormRefusal refusal={refusal.form} />
@@ -272,21 +277,21 @@ function CorrectionForm({
  * "Corriger" opens its value in place, "Retirer" removes it at once, the figure and the history
  * following what the core answers.
  */
-function History({
+function History<Read>({
   setting,
-  work,
+  read,
   onAnswered,
   onFocusLost,
 }: {
-  readonly setting: WorkSettingOf;
-  readonly work: ShownWorkSettings;
-  readonly onAnswered: (work: ShownWorkSettings) => void;
+  readonly setting: WorkSettingOf<Read>;
+  readonly read: Read;
+  readonly onAnswered: (read: Read) => void;
   readonly onFocusLost: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const [correcting, setCorrecting] = useState<string | undefined>(undefined);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
-  const values = setting.valuesOf(work);
+  const values = setting.valuesOf(read, t);
   if (values.length === 0) {
     return null;
   }
@@ -299,11 +304,11 @@ function History({
       onFocusLost();
       return;
     }
-    setRefusal(refusalOf(t, removed).form ?? t("profitability.venue.changeFailed"));
+    setRefusal(refusalOf(t, setting, removed).form ?? t("settings.venue.changeFailed"));
   }
 
   return (
-    <SheetPart label={t("profitability.venue.sheet.history")} isDivided>
+    <SheetPart label={t("settings.venue.sheet.history")} isDivided>
       <Lines>
         {values.map((value) =>
           value.id === correcting ? (
@@ -322,13 +327,13 @@ function History({
               <span className="work-setting-line-actions">
                 <IconButton
                   icon={PencilIcon}
-                  label={t("profitability.venue.sheet.correct", { line: value.label })}
+                  label={t("settings.venue.sheet.correct", { line: value.label })}
                   size={ButtonSize.Small}
                   onClick={() => setCorrecting(value.id)}
                 />
                 <IconButton
                   icon={Trash2Icon}
-                  label={t("profitability.venue.sheet.remove", { line: value.label })}
+                  label={t("settings.venue.sheet.remove", { line: value.label })}
                   size={ButtonSize.Small}
                   onClick={() => void remove(value)}
                 />
@@ -348,25 +353,28 @@ function History({
  * typed. Saved, the sheet closes on what the core answers; a value refused is said on its field,
  * which takes the focus, and the sheet stays open.
  */
-function SettingForm({
+function SettingForm<Read>({
   setting,
-  work,
+  read,
+  today,
   firstField,
   onAnswered,
   onSaved,
   onCancel,
 }: {
-  readonly setting: WorkSettingOf;
-  readonly work: ShownWorkSettings;
+  readonly setting: WorkSettingOf<Read>;
+  readonly read: Read;
+  /** Today at the venue, as a field of a day holds it (`1er déc. 2026`). */
+  readonly today: string;
   readonly firstField: RefObject<HTMLElement | null>;
-  readonly onAnswered: (work: ShownWorkSettings) => void;
-  readonly onSaved: (work: ShownWorkSettings) => void;
+  readonly onAnswered: (read: Read) => void;
+  readonly onSaved: (read: Read) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const formId = useId();
-  const [date, setDate] = useState(work.dayShown);
-  const [typed, setTyped] = useState<TypedValue>(() => setting.todayOf(work));
+  const [date, setDate] = useState(today);
+  const [typed, setTyped] = useState<TypedValue>(() => setting.todayOf(read, t));
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isSaving, setIsSaving] = useState(false);
   const isUnderWay = useRef(false);
@@ -387,7 +395,7 @@ function SettingForm({
       onSaved(saved.data);
       return;
     }
-    const refused = refusalOf(t, saved);
+    const refused = refusalOf(t, setting, saved);
     setRefusal(refused);
     const toFocus = firstRefused(refused, setting.fields);
     if (toFocus === "date") {
@@ -405,7 +413,7 @@ function SettingForm({
             columns={setting.fields.length > 1 ? FieldGridColumns.Three : FieldGridColumns.Two}
           >
             <Field
-              label={t("profitability.venue.sheet.from")}
+              label={t("settings.venue.sheet.from")}
               value={date}
               onValueChange={setDate}
               ref={dateField}
@@ -425,50 +433,54 @@ function SettingForm({
       </form>
       <History
         setting={setting}
-        work={work}
+        read={read}
         onAnswered={onAnswered}
         onFocusLost={() => firstField.current?.focus()}
       />
       <SheetActions>
-        <Button onClick={onCancel}>{t("profitability.venue.sheet.cancel")}</Button>
+        <Button onClick={onCancel}>{t("settings.venue.sheet.cancel")}</Button>
         <Button
           type={ButtonType.Submit}
           form={formId}
           variant={ButtonVariant.Primary}
-          busy={isSaving ? t("profitability.venue.sheet.saving") : undefined}
+          busy={isSaving ? t("settings.venue.sheet.saving") : undefined}
         >
-          {t("profitability.venue.sheet.save")}
+          {t("settings.venue.sheet.save")}
         </Button>
       </SheetActions>
     </>
   );
 }
 
-export type WorkSettingSheetProps = {
-  readonly setting: WorkSettingOf;
+export type WorkSettingSheetProps<Read> = {
+  readonly setting: WorkSettingOf<Read>;
   readonly badge: { readonly colour: BadgeColour; readonly icon: Icon };
-  readonly work: ShownWorkSettings;
-  /** The settings as the core answered a write, which the screen shows from then on. */
-  readonly onAnswered: (work: ShownWorkSettings) => void;
+  /** The setting as the core read it, with its history. */
+  readonly read: Read;
+  /** Today at the venue, as a field of a day holds it (`1er déc. 2026`). */
+  readonly today: string;
+  /** The setting as the core answered a write, which the pane shows from then on. */
+  readonly onAnswered: (read: Read) => void;
 };
 
 /**
- * "Changer à partir d'une date", and the sheet it opens under the toolbar (`Rentabilite-taux-date`):
- * the setting from a day, its value focused, its history whose lines are corrected or removed in
- * place, "Annuler" and "Enregistrer". The days before keep their value.
+ * "Changer à partir d'une date", and the sheet it opens (`Rentabilite-taux-date`,
+ * `Reglages-etablissement`): the setting from a day, its value focused, its history whose lines are
+ * corrected or removed in place, "Annuler" and "Enregistrer". The days before keep their value.
  */
-export function WorkSettingSheet({
+export function WorkSettingSheet<Read>({
   setting,
   badge,
-  work,
+  read,
+  today,
   onAnswered,
-}: WorkSettingSheetProps): ReactElement {
+}: WorkSettingSheetProps<Read>): ReactElement {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const valueField = useRef<HTMLElement>(null);
   return (
     <Sheet
-      trigger={{ label: t("profitability.venue.changeFromADate"), size: ButtonSize.Small }}
+      trigger={{ label: t("settings.venue.changeFromADate"), size: ButtonSize.Small }}
       title={t(setting.title)}
       text={t(setting.text)}
       badge={badge}
@@ -479,7 +491,8 @@ export function WorkSettingSheet({
     >
       <SettingForm
         setting={setting}
-        work={work}
+        read={read}
+        today={today}
         firstField={valueField}
         onAnswered={onAnswered}
         onSaved={(saved) => {

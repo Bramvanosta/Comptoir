@@ -122,7 +122,8 @@ pub use application::delete_variant::{
 pub use application::invoice_lines::{
     InvoiceLineMatching, LeaveInvoiceLineRequest, LineLinkedTo, LinkInvoiceLineOutcome,
     LinkInvoiceLinePorts, LinkInvoiceLineRequest, MarkInvoiceLineToCreateRequest,
-    leave_invoice_line, link_invoice_line, mark_invoice_line_to_create,
+    UnlinkInvoiceLineRequest, VariantGiven, leave_invoice_line, link_invoice_line,
+    mark_invoice_line_to_create, unlink_invoice_line,
 };
 pub use application::invoice_ports::{
     InvoiceListing, InvoiceRepository, ListedInvoice, VenueVat, in_the_order_listed,
@@ -170,9 +171,9 @@ pub use application::read_articles::{
 };
 pub use application::read_invoices::{
     InvoiceRead, LineMatched, LineNotPriced, LinePriced, LineProposed, LineRead, LineToLink,
-    PriceCompared, PriceOfAFirstOfferPorts, PriceOnTheDay, ReadInvoiceOutcome, ReadInvoicePorts,
-    SameDayPrice, SameDayPriceBy, TotalsChecked, list_invoices, price_of_a_first_offer,
-    price_on_the_day, read_invoice, read_invoice_file,
+    PreferredKept, PriceCompared, PriceOfAFirstOfferPorts, PriceOnTheDay, ProposedVariant,
+    ReadInvoiceOutcome, ReadInvoicePorts, SameDayPrice, SameDayPriceBy, TotalsChecked,
+    list_invoices, price_of_a_first_offer, price_on_the_day, read_invoice, read_invoice_file,
 };
 pub use application::read_offers::{
     ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, ListedVariant, OffersAndVariants,
@@ -254,7 +255,8 @@ pub use domain::invoice_file::{
     MAXIMUM_INVOICE_FILE_BYTES, invoice_file_too_large, invoice_file_unreadable,
 };
 pub use domain::invoice_line_link::{
-    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy, LinkedBy,
+    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelConfirmedId, LabelLink, LeftBy,
+    LinkedBy, VariantOfALine,
 };
 pub use domain::invoice_line_price::pack_of_a_unit;
 pub use domain::invoice_line_proposal::{

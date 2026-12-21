@@ -10,7 +10,8 @@ mod support;
 mod undo_support;
 
 use comptoir_lib::contract::{
-    ErrorDto, JournalAction, JournalSaid, ShownValueOfAWrite, UndoReason, WriteNotUndone,
+    ErrorDto, JournalAction, JournalSaid, ShownValueOfAWrite, UndoReason, WholeObjectChange,
+    WriteNotUndone,
 };
 use undo_support::UndoOnSqlite;
 
@@ -63,6 +64,7 @@ async fn cpt_16_9_ac1_the_assistants_price_read_to_undo_with_the_recipes_it_chan
             detail: Some("Laiterie exemple".to_string()),
             before: Some(euros("9,40")),
             after: Some(euros("9,70")),
+            whole: None,
         }]
     );
     // CPT-16.13: its header and its row, as `Activite-annuler` draws them.
@@ -226,6 +228,42 @@ async fn cpt_16_9_ac3_a_change_changed_since_does_not_undo() {
     );
 }
 
+/// Acceptance of 0.3.0-rc.2, CPT-34: Crème citron removed from the tart is one row, what it is with
+/// its quantity, `Retiré` under it, rather than a row for its article and one for its quantity;
+/// the undo that brings it back is one row too, `Ajouté`.
+#[tokio::test]
+async fn cpt_34_a_component_removed_or_added_is_one_row_with_its_quantity() {
+    let set = UndoOnSqlite::new().await;
+    let removal = set.creme_citron_removed_from_the_tart().await;
+
+    let removed = set.read_to_undo(removal).await.expect("the removal read");
+    set.undone(removal).await.expect("the removal undone");
+    let undo = set.changes().await[0]
+        .write
+        .parse()
+        .expect("the undo's write");
+    let added = set.read_to_undo(undo).await.expect("the undo read");
+
+    let row = |whole: WholeObjectChange, detail: &str| ShownValueOfAWrite {
+        label: "Composant".to_string(),
+        title: "Cr\u{E8}me citron, 600 g".to_string(),
+        detail: Some(detail.to_string()),
+        before: None,
+        after: None,
+        whole: Some(whole),
+    };
+    assert_eq!(
+        (
+            removed.objects[0].values.clone(),
+            added.objects[0].values.clone()
+        ),
+        (
+            vec![row(WholeObjectChange::Removed, "Retir\u{E9}")],
+            vec![row(WholeObjectChange::Added, "Ajout\u{E9}")]
+        )
+    );
+}
+
 /// A write no journal holds is refused, `nothing_to_undo`.
 #[tokio::test]
 async fn an_unknown_write_is_refused() {
@@ -284,6 +322,7 @@ async fn a_price_corrected_read_to_undo_comes_back_to_its_amount_with_the_recipe
             detail: Some("Laiterie exemple".to_string()),
             before: Some(euros("9,40")),
             after: Some(euros("9,60")),
+            whole: None,
         }]
     );
     assert!(

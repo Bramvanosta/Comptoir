@@ -1221,6 +1221,29 @@ impl ArticleOffers {
         if first.name().is_same_as(second.name()) {
             return Err(name_already_used(first));
         }
+        Ok(self.offers_into_the_first(first, &[first, second]))
+    }
+
+    /// The first variant of an article that has none, alone: every offer it has goes into it, its
+    /// preferred offer the preferred offer of the variant, which becomes the variant for the
+    /// article; the first variant of an article created by the recording of an invoice, before its
+    /// first offer (CPT-20 of the acceptance of 0.3.0-rc.2). Refused for an article that has
+    /// variants.
+    pub fn first_variant(
+        &self,
+        first: &Variant,
+    ) -> Result<VariantsToWrite, Refusal<VariantsOutcome>> {
+        if !self.variants.is_empty() {
+            return Err(refused(
+                VariantsOutcome::ArticleHasVariants,
+                "the article has variants already: a variant is added to them",
+            ));
+        }
+        Ok(self.offers_into_the_first(first, &[first]))
+    }
+
+    /// The variants added to an article without variants, every offer it has going into the first.
+    fn offers_into_the_first(&self, first: &Variant, added: &[&Variant]) -> VariantsToWrite {
         let to_replace = self
             .offers
             .iter()
@@ -1244,14 +1267,14 @@ impl ArticleOffers {
                 }
             })
             .collect();
-        Ok(VariantsToWrite {
-            to_add: vec![first.clone(), second.clone()],
+        VariantsToWrite {
+            to_add: added.iter().map(|variant| (*variant).clone()).collect(),
             offers: OffersToWrite {
                 to_replace,
                 ..OffersToWrite::default()
             },
             ..VariantsToWrite::default()
-        })
+        }
     }
 
     /// Adds a variant to an article that has variants, without offer yet. Refused for an article

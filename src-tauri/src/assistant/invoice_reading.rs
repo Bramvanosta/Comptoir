@@ -121,16 +121,24 @@ pub fn schema_of_an_invoice() -> serde_json::Value {
         "properties": {
             "kind": { "type": "string", "enum": ["article", "charge", "discount"] },
             "name": text,
+            "variant": text,
             "type": text,
             "dosedIn": text,
             "packCount": text,
             "packSize": text,
             "packUnit": text,
             "packName": text,
+            "brand": text,
+            "range": text,
+            "label": text,
+            "details": text,
+            "variantOfItsOffers": text,
+            "resembles": text,
             "reference": text,
         },
         "required": [
-            "kind", "name", "type", "dosedIn", "packCount", "packSize", "packUnit", "packName",
+            "kind", "name", "variant", "type", "dosedIn", "packCount", "packSize", "packUnit",
+            "packName", "brand", "range", "label", "details", "variantOfItsOffers", "resembles",
             "reference"
         ],
         "additionalProperties": false,
@@ -186,8 +194,11 @@ pub fn schema_of_an_invoice() -> serde_json::Value {
 /// the names of the station, never to compute nor to convert; and, for each line, what to create
 /// of it, copied from the line. The forms are described in words, with no figure nor pack as an
 /// example, so that no figure of an invoice of the example set, nor of any other, leads the
-/// reading; the name proposed keeps what tells a product from another, its size included, and
-/// leaves its packaging and its count.
+/// reading. The name proposed is the product alone, a known article when it is the same product;
+/// what changes its use is its variant; its brand, its range and its label are details of its
+/// offer, and what else is printed goes to the note with the reference (CPT-20 of the acceptance
+/// of 0.3.0-rc.2; decisions.md, "The reading fills the article, its variant and the offer"). The
+/// page of the product is never asked: the reading leaves it empty.
 pub fn question_of(names: &InvoiceNamesKnown) -> String {
     format!(
         "The file is a document of a supplier of a pastry shop, in French, read for the prices of \
@@ -217,10 +228,20 @@ pub fn question_of(names: &InvoiceNamesKnown) -> String {
          copied from it, never computed nor converted. kind: \"article\" for a product bought, \
          \"charge\" for a delivery, a transport, a fee or a deposit, \"discount\" for a \
          discount or a credit; for a charge or a discount, every other part of the proposal is \
-         empty. name: the name of the product in French, in sentence case, keeping all that \
-         tells it from another product, such as its variety, its percentage of fat or of cocoa, \
-         its dimensions, its colour and its brand, since another size is another product; \
-         without its packaging, its container nor its count of items. type: \"ingredient\" for \
+         empty. name: the product alone, generic, in French, in sentence case, as a recipe asks \
+         for it: without its brand, its range, its label, its size, its packaging, its \
+         container nor its count of items; when it is the same product as one of the known \
+         articles below, whatever its brand, that known name as it is. variant: what tells it \
+         from the other products of that name and changes its use in a recipe, such as a type \
+         of flour, a percentage of cocoa or of fat, or the dimensions of a box, in French as \
+         printed, one of the known variants of that article below when it is that one, empty \
+         when nothing printed changes its use; never its colour nor its material, never a size \
+         that changes nothing of its use, such as the size of a bag. variantOfItsOffers: when \
+         name is a known article without variants and variant is given, the variant its known \
+         offers are, read in their details below, such as another percentage, else empty. \
+         resembles: when the line may be one of the known articles below but you are not sure, \
+         that known name as it is, and name is then the product the line prints; else empty. \
+         type: \"ingredient\" for \
          what goes into a recipe, \"packaging\" for what holds or wraps what is sold, such as a \
          box, a bag or a cup, \"resold_as_it_is\" for a product sold as it is bought; empty \
          when the line could be more than one. dosedIn: \"gram\" for what is weighed, \
@@ -233,17 +254,40 @@ pub fn question_of(names: &InvoiceNamesKnown) -> String {
          the items are counted: one of \"g\", \"kg\", \"ml\", \"cl\", \"dl\", \"l\", \
          \"piece\"; empty when the line prints none. packName: the French word for the \
          container of one pack, in lower case and singular, empty when the line prints none. \
-         reference: the reference or the code of the product at the supplier as printed, empty \
+         brand: the brand of the product as printed. range: the range of the product at its \
+         brand as printed, such as the name of a line of products. label: a label of quality \
+         as printed, such as organic or a protected origin, in French and in lower case. \
+         details: what else the line prints of the product that changes nothing of its use, \
+         such as its colour, its material or the size of a bag, in French and in lower case, \
+         empty when it prints nothing more. reference: the reference or the code of the product at the supplier as printed, empty \
          when it prints none.\n\
          Write an empty text for any part the document does not give. Never invent a figure.\n\
-         Known suppliers: {}\nKnown articles: {}",
+         Known suppliers: {}\nKnown articles: {}\nKnown variants of the known articles: {}\n\
+         Details of the offers of the known articles without variants: {}",
         listed(&names.suppliers),
         listed(&names.articles),
+        listed_of(&names.variants),
+        listed_of(&names.offer_details),
     )
+}
+
+/// The texts of each article as the question lists them, `Farine exemple: T45, T55`, `none` when
+/// no article has any.
+fn listed_of(of_the_articles: &[(String, Vec<String>)]) -> String {
+    let listed: Vec<String> = of_the_articles
+        .iter()
+        .filter(|(_, texts)| !texts.is_empty())
+        .map(|(article, texts)| format!("{article}: {}", texts.join(", ")))
+        .collect();
+    listed_texts(&listed)
 }
 
 /// The names of a kind as the question lists them, `none` when there is none.
 fn listed(names: &[String]) -> String {
+    listed_texts(names)
+}
+
+fn listed_texts(names: &[String]) -> String {
     if names.is_empty() {
         "none".to_string()
     } else {
@@ -298,6 +342,22 @@ struct AnswerOfAProposal {
     pack_size: String,
     pack_unit: String,
     pack_name: String,
+    /// Empty from an answer before the variant and the details of the offer (CPT-20 of the
+    /// acceptance of 0.3.0-rc.2).
+    #[serde(default)]
+    variant: String,
+    #[serde(default)]
+    brand: String,
+    #[serde(default)]
+    range: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    details: String,
+    #[serde(default)]
+    variant_of_its_offers: String,
+    #[serde(default)]
+    resembles: String,
     reference: String,
 }
 
@@ -307,6 +367,13 @@ impl AnswerOfAProposal {
         InvoiceLineProposalAsRead {
             kind: given(self.kind),
             name: given(self.name),
+            variant: given(self.variant),
+            brand: given(self.brand),
+            range: given(self.range),
+            label: given(self.label),
+            details: given(self.details),
+            variant_of_its_offers: given(self.variant_of_its_offers),
+            resembles: given(self.resembles),
             article_type: given(self.article_type),
             dosed_in: given(self.dosed_in),
             pack_count: given(self.pack_count),

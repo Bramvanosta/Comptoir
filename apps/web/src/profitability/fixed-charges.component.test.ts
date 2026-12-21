@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import type { ShownFixedCharge, ShownFixedCharges } from "../api/bindings.ts";
+import { MenuItem } from "../shell/menu-items.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import {
   ACCOUNTANT,
@@ -15,29 +17,25 @@ import {
 // Examples, on the fictional venue of the mockups `Etablissement` and `Rentabilite-charge-nouvelle`
 // on 1 December 2026: the core is the test's, in the stage.
 
-const inspectorOf = (page: Page) =>
-  page.getByRole("region", { name: "Coût de l'atelier et charges fixes" });
+const mainOf = (page: Page) => page.getByRole("main");
+const inspectorOf = (page: Page) => page.getByRole("region", { name: "Charge fixe" });
 
-/** The section of the charges in the inspector. */
+/** The section of the charges in the content. */
 const chargesOf = (page: Page) =>
-  inspectorOf(page)
-    .locator(".venue-inspector-section")
-    .filter({ has: page.getByRole("heading", { name: "Charges fixes" }) });
+  mainOf(page)
+    .locator(".ui-section")
+    .filter({ has: page.getByRole("heading", { level: 2, name: "Charges fixes", exact: true }) });
 
-/** The figure of the workshop in the inspector. */
-const workshopFigure = (page: Page) =>
-  inspectorOf(page)
-    .locator(".venue-inspector-section")
-    .filter({ has: page.getByRole("heading", { name: "Coût horaire de l'atelier" }) })
-    .locator(".ui-figure");
+const tableOf = (page: Page) => mainOf(page).getByRole("table", { name: "Charges fixes" });
 
-/** The row of a charge, the button that opens it, by its name. */
+/** The figure of the hourly cost of the workshop, in the head of the content. */
+const workshopFigure = (page: Page) => mainOf(page).locator(".venue-head .ui-figure");
+
+/** The row of a charge in the table, by its name. */
 const rowOf = (page: Page, name: string): Locator =>
-  chargesOf(page).getByRole("button", { name: new RegExp(`^${name}\\b`, "u") });
-
-/** A charge opened in place, by its name. */
-const openedOf = (page: Page, name: string): Locator =>
-  chargesOf(page).getByRole("group", { name: `Charge fixe ${name}` });
+  tableOf(page)
+    .locator("tbody tr")
+    .filter({ has: page.locator(".ui-row-text > b", { hasText: new RegExp(`^${name}$`, "u") }) });
 
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
@@ -86,7 +84,7 @@ function answerTheCheck(page: Page, amount: string, period: "month" | "year", pe
   });
 }
 
-test("CPT-12.9 AC1: on the example data of 1 December 2026, the inspector lists the seven charges, each with what the core writes under it and its amount per month, their total, 1 035 € a month, and Ajouter une charge", async ({
+test("CPT-12.9 AC1, CPT-35: on the example data of 1 December 2026, the table lists the seven charges, each its name, its amount and its period, its share per month and its day, their total, 1 035 € a month, and Ajouter une charge", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
@@ -94,20 +92,24 @@ test("CPT-12.9 AC1: on the example data of 1 December 2026, the inspector lists 
 
   const charges = chargesOf(page);
   await expect(charges.locator(".ui-section-meta")).toHaveText("1 035 € par mois");
-  await expect(
-    charges.getByRole("list", { name: "Charges fixes" }).getByRole("listitem"),
-  ).toHaveText([
-    "Abonnementsdepuis le 1er sept. 202635,00 €",
-    "Assurance576,00 € par an48,00 €",
-    "Banque et terminaldepuis le 1er nov., 90 € avant100,00 €",
-    "Eaudepuis le 1er sept. 202622,00 €",
-    "Électricitédepuis le 1er sept. 202655,00 €",
-    "Expert-comptable1 140,00 € par an95,00 €",
-    "Loyer du laboratoiredepuis le 1er sept. 2026680,00 €",
-    "Ajouter une charge",
+  await expect(tableOf(page).locator("thead th")).toHaveText([
+    "Charge",
+    "Montant",
+    "Part par mois",
+    "Depuis le",
   ]);
+  await expect(tableOf(page).locator("tbody tr")).toHaveText([
+    "Abonnements35,00 €par mois35,00 €1er sept. 2026",
+    "Assurance576,00 €par an48,00 €1er sept. 2026",
+    "Banque et terminal90,00 € par mois avant100,00 €par mois100,00 €1er nov. 2026",
+    "Eau22,00 €par mois22,00 €1er sept. 2026",
+    "Électricité55,00 €par mois55,00 €1er sept. 2026",
+    "Expert-comptable1 140,00 €par an95,00 €1er sept. 2026",
+    "Loyer du laboratoire680,00 €par mois680,00 €1er sept. 2026",
+  ]);
+  await expect(charges.getByRole("button", { name: "Ajouter une charge" })).toBeVisible();
   // Every charge carries the same badge: a charge has no icon of its own.
-  await expect(charges.locator(".ui-row .ui-badge")).toHaveCount(7);
+  await expect(tableOf(page).locator(".ui-badge")).toHaveCount(7);
   await expect(workshopFigure(page)).toHaveText("9,00 € de l'heure");
   await checkScreen(page);
 });
@@ -119,8 +121,8 @@ test("CPT-12.9 AC2: Entretien des machines, 420,00 € par an from 1er déc. 202
   await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "new-charge" });
   const charges = chargesOf(page);
 
-  await charges.getByRole("button", { name: "Ajouter une charge" }).click();
-  const form = charges.getByRole("form", { name: "Nouvelle charge" });
+  await mainOf(page).getByRole("button", { name: "Nouvelle charge" }).click();
+  const form = inspectorOf(page).getByRole("form", { name: "Nouvelle charge" });
   const name = form.getByRole("textbox", { name: "Nom" });
   const amount = form.getByRole("textbox", { name: "Montant" });
   const date = form.getByRole("textbox", { name: "À partir du" });
@@ -156,15 +158,21 @@ test("CPT-12.9 AC2: Entretien des machines, 420,00 € par an from 1er déc. 202
   await expect(form).toHaveCount(0);
   expect(created).toHaveLength(1);
   await expect(rowOf(page, "Entretien des machines")).toHaveText(
-    "Entretien des machines420,00 € par an35,00 €",
+    "Entretien des machines420,00 €par an35,00 €1er déc. 2026",
+  );
+  // The charge created is the one selected, in the inspector.
+  await expect(rowOf(page, "Entretien des machines")).toHaveAttribute("aria-current", "true");
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Entretien des machines",
   );
   await expect(charges.locator(".ui-section-meta")).toHaveText("1 070 € par mois");
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Établissement");
+  await expect(mainOf(page)).toContainText("8 charges fixes, 1 070 € par mois");
   await expect(workshopFigure(page)).toHaveText("9,30 € de l'heure");
-  await expect(charges.getByRole("button", { name: "Ajouter une charge" })).toBeFocused();
   await checkScreen(page);
 });
 
-test("CPT-12.9 AC3: a charge opened in place takes an amount from a day, has it corrected then removed, its lines, the total and the workshop showing what the core answers", async ({
+test("CPT-12.9 AC3, CPT-35: the charge selected takes an amount from a day in the inspector, has it corrected then removed, its lines, the total and the workshop showing what the core answers", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
@@ -172,9 +180,17 @@ test("CPT-12.9 AC3: a charge opened in place takes an amount from a day, has it 
   const charges = chargesOf(page);
 
   await rowOf(page, "Assurance").click();
-  const opened = openedOf(page, "Assurance");
+  const opened = inspectorOf(page);
+  await expect(opened.getByRole("heading", { level: 2 })).toHaveText("Assurance");
+  await expect(opened.locator(".venue-inspector-subtitle")).toHaveText(
+    "576,00 € par an depuis le 1er sept. 2026",
+  );
+  await expect(opened.getByRole("heading", { level: 3 })).toHaveText([
+    "La charge",
+    "Montants1",
+    "Changer à partir d'une date",
+  ]);
   const name = opened.getByRole("textbox", { name: "Nom" });
-  await expect(name).toBeFocused();
   await expect(name).toHaveValue("Assurance");
   await expect(opened.locator(".ui-line")).toHaveText(["576,00 € par andepuis le 1er sept. 2026"]);
 
@@ -208,7 +224,10 @@ test("CPT-12.9 AC3: a charge opened in place takes an amount from a day, has it 
     arguments: [INSURANCE.id, { amount: "600,00 €", period: "year", date: "1er déc. 2026" }],
     answer: chargesWith(replacing(raised("600,00", "50,00")), "1 037", "9,02"),
   });
-  const newAmount = opened.getByRole("form", { name: "Nouveau montant" });
+  const newAmount = opened.getByRole("form", { name: "Changer à partir d'une date" });
+  await expect(newAmount.getByRole("textbox", { name: "À partir du" })).toHaveAccessibleDescription(
+    "Les mois d'avant gardent leur montant.",
+  );
   await newAmount.getByRole("textbox", { name: "Montant" }).fill("600,00 €");
   await newAmount.getByRole("radio", { name: "par an" }).click();
   await expect(newAmount.getByRole("textbox", { name: "À partir du" })).toHaveAccessibleDescription(
@@ -264,15 +283,14 @@ test("CPT-12.9 AC3: a charge opened in place takes an amount from a day, has it 
   await checkScreen(page);
 });
 
-test("CPT-12.9 AC3: a charge opened in place is renamed on Return, its row showing the name the core answers once closed", async ({
+test("CPT-12.9 AC3, CPT-35: the charge selected is renamed on Return in the inspector, its row showing the name the core answers", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
   await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "charge-renamed" });
 
   await rowOf(page, "Assurance").click();
-  const name = openedOf(page, "Assurance").getByRole("textbox", { name: "Nom" });
-  await expect(name).toBeFocused();
+  const name = inspectorOf(page).getByRole("textbox", { name: "Nom" });
   const renamed = { ...INSURANCE, name: "Assurance du local" };
   const renaming = answerCommand(page, {
     command: "renameFixedCharge",
@@ -282,14 +300,14 @@ test("CPT-12.9 AC3: a charge opened in place is renamed on Return, its row showi
   await name.fill("Assurance du local");
   await name.press("Enter");
   await expect.poll(() => renaming.length).toBe(1);
-  const reopened = openedOf(page, "Assurance du local");
-  await reopened.getByRole("button", { name: "Fermer" }).click();
 
-  await expect(reopened).toHaveCount(0);
   await expect(rowOf(page, "Assurance du local")).toHaveText(
-    "Assurance du local576,00 € par an48,00 €",
+    "Assurance du local576,00 €par an48,00 €1er sept. 2026",
   );
-  await expect(rowOf(page, "Assurance du local")).toBeFocused();
+  await expect(rowOf(page, "Assurance du local")).toHaveAttribute("aria-current", "true");
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Assurance du local",
+  );
   expect(renaming).toHaveLength(1);
   await checkScreen(page);
 });
@@ -319,7 +337,7 @@ test("CPT-12.9 AC4: Supprimer la charge deletes the charge at once behind the ba
   answerCommand(page, { command: "listFixedCharges", arguments: [], answer: withoutWater });
 
   await rowOf(page, "Eau").click();
-  await openedOf(page, "Eau").getByRole("button", { name: "Supprimer la charge" }).click();
+  await inspectorOf(page).getByRole("button", { name: "Supprimer la charge" }).click();
 
   await expect(rowOf(page, "Eau")).toHaveCount(0);
   await expect(banner(page)).toContainText("Charge fixe supprimée : Eau.");
@@ -333,12 +351,14 @@ test("CPT-12.9 AC4: Supprimer la charge deletes the charge at once behind the ba
   await expect(banner(page)).toHaveCount(0);
   await expect(rowOf(page, "Eau")).toBeVisible();
   await expect(rowOf(page, "Eau")).toBeFocused();
+  await expect(rowOf(page, "Eau")).toHaveAttribute("aria-current", "true");
   await expect(charges.locator(".ui-section-meta")).toHaveText(THE_CHARGES.totalSaid);
   expect(undone).toHaveLength(1);
 
   answerCommand(page, { command: "listFixedCharges", arguments: [], answer: withoutWater });
+  // ⌘⌫ deletes the charge selected, the row having the focus.
   await rowOf(page, "Eau").click();
-  await openedOf(page, "Eau").getByRole("button", { name: "Supprimer la charge" }).click();
+  await chooseInTheMenu(page, MenuItem.Delete);
   await expect(rowOf(page, "Eau")).toHaveCount(0);
   await expect.poll(() => deletion.length).toBe(2);
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
@@ -359,7 +379,7 @@ test("CPT-12.9 AC5: a name taken, an amount below zero and a day not read are ea
   await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "charge-refused" });
   const charges = chargesOf(page);
   await charges.getByRole("button", { name: "Ajouter une charge" }).click();
-  const form = charges.getByRole("form", { name: "Nouvelle charge" });
+  const form = inspectorOf(page).getByRole("form", { name: "Nouvelle charge" });
   const name = form.getByRole("textbox", { name: "Nom" });
   const amount = form.getByRole("textbox", { name: "Montant" });
   const date = form.getByRole("textbox", { name: "À partir du" });
@@ -435,7 +455,33 @@ test("CPT-12.9 AC5: a name taken, an amount below zero and a day not read are ea
   // Nothing written: the charges stay those the core read.
   await form.getByRole("button", { name: "Annuler" }).click();
   await expect(form).toHaveCount(0);
-  await expect(charges.locator(".ui-row")).toHaveCount(8);
+  await expect(tableOf(page).locator("tbody tr")).toHaveCount(7);
   await expect(charges.locator(".ui-section-meta")).toHaveText("1 035 € par mois");
   await expect(rowOf(page, ACCOUNTANT.name)).toBeVisible();
+});
+
+test("CPT-35: the first charge is selected as the page opens, the arrows move the selection, and the inspector follows it", async ({
+  page,
+}) => {
+  answerTheVenueScreen(page);
+  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "charges-selected" });
+
+  await expect(rowOf(page, "Abonnements")).toHaveAttribute("aria-current", "true");
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText("Abonnements");
+  await rowOf(page, "Abonnements").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(rowOf(page, "Banque et terminal")).toBeFocused();
+  await expect(rowOf(page, "Banque et terminal")).toHaveAttribute("aria-current", "true");
+  const inspector = inspectorOf(page);
+  await expect(inspector.getByRole("heading", { level: 2 })).toHaveText("Banque et terminal");
+  await expect(inspector.locator(".venue-inspector-subtitle")).toHaveText(
+    "100,00 € par mois depuis le 1er nov. 2026",
+  );
+  await expect(inspector.locator(".ui-line")).toHaveText([
+    "100,00 € par moisdepuis le 1er nov. 2026",
+    "90,00 € par moisdu 1er sept. au 31 oct.",
+  ]);
+  await keepScreen(page);
 });

@@ -580,3 +580,22 @@ test("CPT-15.1 AC4: Retenir cette offre refused by the core says so in the inspe
   expect(await callsHandedBackTo(page, "compare_offers_of_article")).toBe(before);
   await checkScreen(page);
 });
+
+test("CPT-29: an article whose offers all went says so under Offres, in place of their table", async ({
+  page,
+}) => {
+  answerTheComparison(page, [
+    // Example: the butter once its two offers were deleted.
+    { offerId: CARTON, answer: { ...CARTON_SELECTED, offersShown: "aucune", offers: [] } },
+  ]);
+  await openScreen(page, {
+    screen: Screen.OfferComparison,
+    state: "no-offer",
+    path: `/achats/articles/${BUTTER}/comparer?offre=${CARTON}`,
+  });
+
+  const offers = sectionOf(page, "Offres");
+  await expect(offers).toContainText("Aucune offre pour l'instant.");
+  await expect(offers.getByRole("table")).toHaveCount(0);
+  await keepScreen(page);
+});

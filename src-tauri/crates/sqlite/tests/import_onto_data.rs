@@ -40,6 +40,9 @@ const OWN_STATION: Uuid = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_2
 /// A third station, whose entry the export holds beside those of its own.
 const OTHER_STATION: Uuid = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_2303);
 
+/// A station written on after the others, its identifier below theirs, an example.
+const LATER_STATION: Uuid = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_2300);
+
 /// The day of the import at the station, an example.
 const DAY: &str = "2026-03-02";
 
@@ -327,6 +330,14 @@ async fn assert_the_journal_refuses_its_changes(station: &TestDatabase) {
     }
 }
 
+/// The stations the imports brought, with the day of their import and their place, in their order.
+async fn stations_brought(station: &TestDatabase) -> Vec<(String, Option<String>, i64)> {
+    sqlx::query_as("SELECT id, imported_on, place FROM imported_station ORDER BY place")
+        .fetch_all(station.pool())
+        .await
+        .expect("the stations brought")
+}
+
 /// The stations the entries name, in their order.
 async fn stations_of_the_entries(pool: &sqlx::SqlitePool) -> Vec<String> {
     sqlx::query_scalar("SELECT station_id FROM change_entry ORDER BY recording_number")
@@ -388,14 +399,26 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
         Some(StationId::new(OWN_STATION))
     );
     assert_eq!(
-        differences(station.database().path(), &export.file, &["station"]).await,
+        differences(
+            station.database().path(),
+            &export.file,
+            &["station", "imported_station"]
+        )
+        .await,
         Vec::<String>::new()
     );
     let other = OTHER_STATION.hyphenated().to_string();
     let exported = EXPORTED_STATION.hyphenated().to_string();
     assert_eq!(
         stations_of_the_entries(station.pool()).await,
-        [exported.clone(), other, exported]
+        [exported.clone(), other.clone(), exported.clone()]
+    );
+    assert_eq!(
+        stations_brought(&station).await,
+        [
+            (exported, Some(DAY.to_string()), 1),
+            (other, Some(DAY.to_string()), 2)
+        ]
     );
     assert_eq!(kept_triggers(&station).await, triggers_before);
     assert_the_journal_refuses_its_changes(&station).await;
@@ -429,6 +452,103 @@ async fn ac2_the_station_holds_the_exports_data_under_its_own_station_and_keeps_
         .filter(|name| name.ends_with(".partial"))
         .collect();
     assert_eq!(partials, Vec::<String>::new());
+}
+
+/// An entry of the journal of `database` written on `station`, as a synchronisation would bring
+/// it: a write unit records on the station the database keeps.
+async fn an_entry_written_on(database: &TestDatabase, station: Uuid, id: Uuid) {
+    sqlx::query(
+        "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
+         object_kind, object_id, action, fields, write_id) VALUES \
+         (?1, '2026-02-20T08:00:00.000000000Z', ?2, 'person', NULL, 'recipe', \
+         'recette-exemple', 'changed', '[]', ?1)",
+    )
+    .bind(id.hyphenated().to_string())
+    .bind(station.hyphenated().to_string())
+    .execute(database.pool())
+    .await
+    .expect("the entry");
+}
+
+/// An export of `station` into `folder`, under `name`.
+async fn exported(station: &TestDatabase, folder: &Path, name: &str) -> PathBuf {
+    let file = folder.join(name);
+    station
+        .database()
+        .export(
+            &file,
+            &FixedClock::at(time("2026-02-21T09:30:00Z")),
+            "1.2.3-exemple",
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the export: {e}"));
+    file
+}
+
+/// CPT-33 of the acceptance of 0.3.0-rc.2: an import records each station its file brings but this
+/// one, on the day of the import, those of one import in the order of their first entry, not of
+/// their identifiers, into an empty station as onto one that has data; a file that holds an earlier
+/// import keeps the day its stations had, the station it brings now placed after them, and this
+/// station, which the file had brought, kept as the file had it.
+#[tokio::test]
+async fn an_import_records_the_stations_its_file_brings_and_a_file_keeps_those_an_earlier_import_brought()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let first = the_exported_station().await;
+    an_entry_written_on(&first, LATER_STATION, Uuid::from_u128(0x9001)).await;
+    let first_file = exported(&first, folder.path(), "Comptoir premier.comptoir").await;
+    let [exported_station, other, later, own] =
+        [EXPORTED_STATION, OTHER_STATION, LATER_STATION, OWN_STATION]
+            .map(|station| station.hyphenated().to_string());
+    let on = |day: &str| Some(day.to_string());
+
+    let empty = TestDatabase::new().await;
+    empty
+        .database()
+        .import_into_empty(&first_file, day())
+        .await
+        .unwrap_or_else(|e| panic!("the import into an empty station: {e}"));
+    let middle = a_station_with_data().await;
+    let held_by_the_middle = held(&middle).await;
+    CheckedExport::of(&first_file)
+        .await
+        .unwrap_or_else(|e| panic!("the file checked: {e}"))
+        .replacing(
+            middle.database(),
+            &held_by_the_middle,
+            CalendarDay::parse("2026-02-25").expect("a day"),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the import onto the middle station: {e}"));
+    let brought_to_the_middle = stations_brought(&middle).await;
+    an_entry_written_on(&middle, OWN_STATION, Uuid::from_u128(0xa001)).await;
+    let second_file = exported(&middle, folder.path(), "Comptoir second.comptoir").await;
+    let last = the_exported_station().await;
+    replacing(&last, &second_file)
+        .await
+        .unwrap_or_else(|e| panic!("the import onto the last station: {e}"));
+
+    assert_eq!(
+        stations_brought(&empty).await,
+        [(other.clone(), on(DAY), 1), (later.clone(), on(DAY), 2)]
+    );
+    assert_eq!(
+        brought_to_the_middle,
+        [
+            (exported_station.clone(), on("2026-02-25"), 1),
+            (other.clone(), on("2026-02-25"), 2),
+            (later.clone(), on("2026-02-25"), 3),
+        ]
+    );
+    assert_eq!(
+        stations_brought(&last).await,
+        [
+            (exported_station, on("2026-02-25"), 1),
+            (other, on("2026-02-25"), 2),
+            (later, on("2026-02-25"), 3),
+            (own, on(DAY), 4),
+        ]
+    );
 }
 
 /// A copy is never replaced: a second import the same day keeps its copy under a name of its own.

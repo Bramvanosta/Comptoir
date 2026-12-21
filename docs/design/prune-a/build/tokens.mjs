@@ -130,7 +130,7 @@ export const tokens = {
   size: { tokens: [
     { name: "size-control", value: "28px", usage: "The height of every regular control: button, segmented control, field, search, pop-up button, chip, stepper." },
     { name: "size-control-small", value: "22px", usage: "The height of a small control, inside a row or a card." },
-    { name: "size-toolbar", value: "52px", usage: "The unified toolbar's height; the traffic lights are centred on it." },
+    { name: "size-toolbar", value: "60px", usage: "The unified toolbar's height; the traffic lights are centred on it." },
     { name: "size-sidebar", value: "232px", usage: "The sidebar's width." },
     { name: "size-inspector", value: "352px", usage: "The inspector's width." },
     { name: "size-row", value: "56px", usage: "The least height of a list row." },

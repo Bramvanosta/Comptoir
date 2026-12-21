@@ -44,7 +44,9 @@
 //! The venue the core made and the entries the system journaled of it are not data (CPT-12.5): a
 //! station that holds nothing else imports as one without data, its venue and those entries
 //! deleted, those triggers dropped and created again, before the file's rows are copied.
-//! Either way the station then holds the file's venue, or none, which the application makes.
+//! Either way the station then holds the file's venue, or none, which the application makes, and
+//! the unit records in `imported_station`, after the rows the file holds there, each station its
+//! journal brings but the station's own, with the day of the import, by which Activité names it.
 //!
 //! Each file of the work is reached through a pool of one connection, so that the migrations run
 //! through sqlx's documented `Migrator::run` and `run_to`; the file system is touched on the
@@ -125,11 +127,49 @@ const VENUE_TABLE: &str = "venue";
 /// The table of the change journal.
 const JOURNAL_TABLE: &str = "change_entry";
 
+/// The table of the stations an import brought, each with the day of that import, which names
+/// their entries in Activité: an import records those its file brings (`STATIONS_BROUGHT`).
+const IMPORTED_STATION_TABLE: &str = "imported_station";
+
 /// Whether the rows of a table are data that make a station hold data by themselves: every table
 /// but the station's, the venue's and the journal's, whose entries are data but those of the
-/// system on the venue.
+/// system on the venue, and the stations an import brought, which only name entries of the
+/// journal.
 fn holds_data_by_its_rows(table: &str) -> bool {
-    ![STATION_TABLE, VENUE_TABLE, JOURNAL_TABLE].contains(&table)
+    ![
+        STATION_TABLE,
+        VENUE_TABLE,
+        JOURNAL_TABLE,
+        IMPORTED_STATION_TABLE,
+    ]
+    .contains(&table)
+}
+
+/// Records the stations an import brings, on the day `?1` of that import: each station of the
+/// journal that is neither the station's nor one recorded already, the file's own rows copied
+/// before, so that a station an earlier import brought keeps its day. Placed after every station
+/// recorded, in the order of their first entry.
+const STATIONS_BROUGHT: &str = concat!(
+    "INSERT INTO main.imported_station (id, imported_on, place) ",
+    "SELECT station_id, ?1, ",
+    "(SELECT coalesce(max(place), 0) FROM main.imported_station) ",
+    "+ row_number() OVER (ORDER BY min(recording_number)) ",
+    "FROM main.change_entry ",
+    "WHERE station_id NOT IN (SELECT id FROM main.station) ",
+    "AND station_id NOT IN (SELECT id FROM main.imported_station) ",
+    "GROUP BY station_id"
+);
+
+/// Records the stations the import of `day` brought, inside its unit.
+async fn stations_brought(
+    unit: &mut SqliteConnection,
+    day: CalendarDay,
+) -> Result<(), ImportError> {
+    sqlx::query(STATIONS_BROUGHT)
+        .bind(day.to_string())
+        .execute(&mut *unit)
+        .await?;
+    Ok(())
 }
 
 /// Whether the journal of `main` holds an entry that is data.
@@ -310,9 +350,15 @@ impl Database {
     /// Imports the export `file` into this database, which holds no data: every row of the file,
     /// checked by the current schema, in one unit. The station takes the file's identifier when
     /// the file holds one, and keeps its own otherwise (an export of a database that never made its
-    /// station). Answers the station the database holds after, if any. Refused, nothing changes.
-    pub async fn import_into_empty(&self, file: &Path) -> Result<Option<StationId>, ImportError> {
-        CheckedExport::of(file).await?.into_empty(self).await
+    /// station). The stations the file's journal brings are recorded with `day`, the day of the
+    /// import at the station. Answers the station the database holds after, if any. Refused,
+    /// nothing changes.
+    pub async fn import_into_empty(
+        &self,
+        file: &Path,
+        day: CalendarDay,
+    ) -> Result<Option<StationId>, ImportError> {
+        CheckedExport::of(file).await?.into_empty(self, day).await
     }
 
     /// What the station holds that an import would replace, read in one statement: the counts it
@@ -484,12 +530,17 @@ impl CheckedExport {
     }
 
     /// Copies the rows into `database`, which holds no data, in one unit: refused when it has some.
-    /// The station takes the file's identifier when the file holds one. Answers the station the
-    /// database holds after, if any.
-    pub async fn into_empty(self, database: &Database) -> Result<Option<StationId>, ImportError> {
+    /// The station takes the file's identifier when the file holds one, and the stations the
+    /// file's journal brings are recorded with `day`, the day of the import at the station.
+    /// Answers the station the database holds after, if any.
+    pub async fn into_empty(
+        self,
+        database: &Database,
+        day: CalendarDay,
+    ) -> Result<Option<StationId>, ImportError> {
         let imported = async {
             let mut connection = database.attached(&self.checked()).await?;
-            into_empty_in_one_unit(&mut connection).await
+            into_empty_in_one_unit(&mut connection, day).await
         }
         .await;
         self.discard().await;
@@ -502,7 +553,8 @@ impl CheckedExport {
     /// the migrations made, the row of `station` kept and never replaced (a station that never made one is refused
     /// as `NoStation`). Refused, as `ChangedMeanwhile`, when the station wrote after `held` was
     /// read, the person having been asked about what `held` says: checked before the copy, then
-    /// again inside the unit, which then removes the copy it no longer needs.
+    /// again inside the unit, which then removes the copy it no longer needs. The stations the
+    /// file's journal brings are recorded with `day`, the day of the import at the station.
     pub async fn replacing(
         self,
         database: &Database,
@@ -518,7 +570,7 @@ impl CheckedExport {
             }
             let copy = database.kept_copy(day).await?;
             let mut connection = database.attached(&self.checked()).await?;
-            match replacing_in_one_unit(&mut connection, held.last_entry).await {
+            match replacing_in_one_unit(&mut connection, held.last_entry, day).await {
                 Ok(station) => Ok(Replaced { copy, station }),
                 Err(ImportError::ChangedMeanwhile) => {
                     // Rolled back before any deletion: the copy holds nothing the station lost.
@@ -588,8 +640,10 @@ fn owner_only(_path: &Path) -> io::Result<()> {
 /// of every table of the attached database, the station's row replaced when the file holds one.
 /// The venue the core made and its entries, which are no data, are replaced too: the triggers of
 /// the tables kept for good, which refuse a deletion, are dropped and created again inside the unit.
+/// The stations the file brings are then recorded on `day`.
 async fn into_empty_in_one_unit(
     connection: &mut SqliteConnection,
+    day: CalendarDay,
 ) -> Result<Option<StationId>, ImportError> {
     let tables = tables_in_foreign_key_order(connection).await?;
     in_one_unit(connection, async |unit: &mut SqliteConnection| {
@@ -612,7 +666,7 @@ async fn into_empty_in_one_unit(
             return Err(ImportError::StationHasData);
         }
         without_the_kept_triggers(unit).await?;
-        for table in [JOURNAL_TABLE, VENUE_TABLE] {
+        for table in [JOURNAL_TABLE, VENUE_TABLE, IMPORTED_STATION_TABLE] {
             sqlx::query(AssertSqlSafe(format!("DELETE FROM main.{}", quoted(table))))
                 .execute(&mut *unit)
                 .await?;
@@ -626,6 +680,7 @@ async fn into_empty_in_one_unit(
         for table in &tables {
             copy_rows(unit, table, "import").await?;
         }
+        stations_brought(unit, day).await?;
         with_the_kept_triggers_again(unit).await
     })
     .await
@@ -668,11 +723,13 @@ async fn with_the_kept_triggers_again(unit: &mut SqliteConnection) -> Result<(),
 /// after `last_entry`, else the triggers of the tables kept for good dropped, the rows of every
 /// table deleted in the reverse order of their foreign keys and those of the attached database
 /// inserted, the station's own row kept and never replaced (a station that never made one is
-/// refused), and the triggers created again as the migrations made them, which the attached database holds. SQLite's schema changes
-/// are part of the transaction: a failure leaves the triggers as they were.
+/// refused), the stations the file brings recorded on `day`, and the triggers created again as the
+/// migrations made them, which the attached database holds. SQLite's schema changes are part of
+/// the transaction: a failure leaves the triggers as they were.
 async fn replacing_in_one_unit(
     connection: &mut SqliteConnection,
     last_entry: i64,
+    day: CalendarDay,
 ) -> Result<Option<StationId>, ImportError> {
     let tables = tables_in_foreign_key_order(connection).await?;
     in_one_unit(connection, async |unit: &mut SqliteConnection| {
@@ -702,6 +759,7 @@ async fn replacing_in_one_unit(
         for table in tables.iter().filter(replaced) {
             copy_rows(unit, table, "import").await?;
         }
+        stations_brought(unit, day).await?;
         with_the_kept_triggers_again(unit).await
     })
     .await

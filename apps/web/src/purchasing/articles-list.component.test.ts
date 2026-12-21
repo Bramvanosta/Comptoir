@@ -27,7 +27,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
-import { boxOf, roomAcross } from "../testing/geometry.ts";
+import { boxOf, roomAcross, scrollingBeyondTheColumns } from "../testing/geometry.ts";
 import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { openThePriceForm } from "../testing/price-change-form.ts";
@@ -906,4 +906,20 @@ test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the
   await expect(inspector(page).getByRole("status").last()).toHaveText(
     "Les variantes de Farine sont créées.",
   );
+});
+
+test("CPT-32: an article selected, the list and the inspector each scroll on their own under the toolbar, and neither the window nor the column that holds both scrolls", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "columns", BUTTER_ROW);
+  await expect(inspectedName(page)).toHaveValue("Beurre doux 82 %");
+
+  expect(await scrollingBeyondTheColumns(page)).toEqual([]);
+  const content = page.locator(".ui-content");
+  await content.hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => content.evaluate((column) => column.scrollTop)).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Articles" })).toBeInViewport();
+  await expect(inspectedName(page)).toBeInViewport();
 });

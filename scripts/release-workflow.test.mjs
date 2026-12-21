@@ -272,7 +272,7 @@ const RULES = {
       JSON.stringify(builds) !==
       JSON.stringify([
         "pnpm tauri build --target universal-apple-darwin --no-bundle --features desktop -- --locked",
-        "pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app",
+        "pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app --config src-tauri/tauri.bundle.conf.json",
       ])
     )
       p.push(`the build: ${builds}`);

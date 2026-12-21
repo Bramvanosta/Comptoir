@@ -33,6 +33,7 @@
     "check:migrations": "sh scripts/quiet.sh sh scripts/check-migrations-unchanged.sh",
     "check:audit": "sh scripts/quiet.sh pnpm audit --audit-level high",
     "build:web": "sh scripts/quiet.sh pnpm --filter @comptoir/web run build",
+    "build:mcpb": "sh scripts/quiet.sh node scripts/pack-mcpb.mjs",
     "tauri": "tauri",
     "example-data": "cargo run --quiet --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features example-data --bin load-example-data --",
     "icons": "sh scripts/quiet.sh sh scripts/icons.sh",
@@ -43,6 +44,7 @@
     "icons:write": "node docs/design/prune-a/build/icons-package.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@biomejs/biome": "2.6.8",
     "@comptoir/tsconfig": "workspace:*",
     "@tauri-apps/cli": "2.12.6",

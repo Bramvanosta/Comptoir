@@ -119,15 +119,19 @@ function CreationForm({
 /**
  * "Nouveau canal", the button of the toolbar, and the sheet it opens under the toolbar, its name
  * focused (`Rentabilite-canal-nouveau`). Created, the sheet closes and its owner chooses the
- * channel; cancelled, or with Escape, the focus goes back to the button.
+ * channel; cancelled, or with Escape, the focus goes back to the button. Its owner holds whether it
+ * is open, so that the empty state of a station without a channel opens it too.
  */
 export function ChannelCreationSheet({
+  isOpen,
+  onOpenChange: setIsOpen,
   onCreated,
 }: {
+  readonly isOpen: boolean;
+  readonly onOpenChange: (isOpen: boolean) => void;
   readonly onCreated: (channel: ShownChannel) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
   const nameInput = useRef<HTMLElement>(null);
   return (
     <Sheet

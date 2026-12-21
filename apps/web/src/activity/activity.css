@@ -111,6 +111,12 @@
   letter-spacing: 0;
 }
 
+/* What a change removed whole, struck through in the muted colour, as `Change` strikes a value
+   before (acceptance of 0.3.0-rc.2, CPT-34). */
+.request-inspector-removed {
+  color: var(--muted);
+}
+
 /* Prune A's `.pa-isec-text`: the sentence under a figure. */
 .request-inspector-note {
   margin: 0;

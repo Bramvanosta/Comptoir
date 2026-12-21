@@ -10,7 +10,7 @@ mod keychain;
 mod photo;
 mod sheet_reading;
 
-pub use invoice_file::{PreviewOpening, SIPS_TIME_LIMIT, SipsFirstPage};
+pub use invoice_file::{PreviewOpening, SIPS_TIME_LIMIT, SipsPages};
 pub use invoice_reading::{
     ClaudeInvoiceReading, invoice_of, question_of as question_of_an_invoice, schema_of_an_invoice,
 };

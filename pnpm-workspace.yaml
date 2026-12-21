@@ -17,3 +17,10 @@ overrides:
   # pdf.js draws in Node with @napi-rs/canvas, an optional dependency; the journeys read their
   # PDF with pdf.js in the browser (apps/web/e2e/testing/printed-pages.ts), so it is not installed.
   "@napi-rs/canvas:optional": "-"
+  # The MCPB command line (@anthropic-ai/mcpb 2.1.2, the latest) takes zod 3 and, through its
+  # interactive `init`, tmp 0.0.33, both with a known vulnerability of high severity fixed only in
+  # zod 4.6.6 and tmp 0.2.6. Comptoir runs only its `validate`, `pack` and `info`, which zod 4
+  # serves with the same schemas (CPT-31, docs/decisions.md, "The assistant installed from
+  # Settings").
+  "@anthropic-ai/mcpb>zod": 4.6.7
+  tmp: 0.2.7

@@ -3,3 +3,23 @@
 .article-price-change-callout {
   margin-top: var(--space-16);
 }
+
+/* A recipe's name on a line of its own, as wide as the inspector, and under it its detail, then
+   its cost before and after at the end of the line: beside the figures, a long name was cut to a
+   word a line (acceptance of 0.3.0-rc.2, CPT-13). */
+.article-price-change-lines .ui-line {
+  flex-wrap: wrap;
+}
+
+.article-price-change-lines .ui-line > .ui-line-label {
+  flex: 0 0 100%;
+}
+
+.article-price-change-lines .ui-line > .article-price-change-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}

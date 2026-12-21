@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts Comptoir's local MCP server: the one COMPTOIR_MCP names (a development build), else the
+# one inside the installed application, so the assistant always speaks to the server of the
+# version installed. Claude Code's plugin starts this script, and comptoir.mcpb carries a copy for
+# Claude Desktop (scripts/pack-mcpb.mjs). A script, so neither configuration needs a shell default.
+server="${COMPTOIR_MCP:-/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp}"
+if [ ! -x "$server" ]; then
+  echo "comptoir-mcp: no server at $server. Install Comptoir in /Applications, or set COMPTOIR_MCP to the path of comptoir-mcp." >&2
+  exit 1
+fi
+exec "$server" "$@"

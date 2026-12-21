@@ -122,12 +122,12 @@ const scrDoseDone = () => eggScreen(doneBanner, true);
 // sparkles of the recipe draft ("Interprété par l'IA") until it is edited. Example data only: Grossiste
 // exemple and its invoice GR-55140 are fictional.
 const navInv = NAV(true).map((g) => (g.id === "ach" ? { ...g, items: [{ ...g.items[0], count: 15 }, g.items[1], { id: "fac", label: "Factures", count: 12 }] } : g));
-const sideInv = X("Sidebar", { venue: "Pâtisserie exemple", current: "ach", currentItem: "fac", nav: navInv, status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
-const MONO = "ui-monospace, Menlo, monospace";
+export const sideInv = X("Sidebar", { venue: "Pâtisserie exemple", current: "ach", currentItem: "fac", nav: navInv, status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+export const MONO = "ui-monospace, Menlo, monospace";
 // the mark of the recipe draft (apps/web/src/photo/draft-step.tsx, InterpretedMark): the sparkles, 14, lavender
-const mark = () => T("span", { role: "img", "aria-label": "Interprété par l'IA", style: { display: "inline-flex", verticalAlign: -2, color: "var(--hue-lavender)" } }, X("Icon", { name: "sparkles", size: 14 }));
+export const mark = () => T("span", { role: "img", "aria-label": "Interprété par l'IA", style: { display: "inline-flex", verticalAlign: -2, color: "var(--hue-lavender)" } }, X("Icon", { name: "sparkles", size: 14 }));
 // a field whose label carries the mark when the reading proposed its value
-const mfield = (lab, ai, control, hint, hintTone) => T("div", { className: "pa-labelled" },
+export const mfield = (lab, ai, control, hint, hintTone) => T("div", { className: "pa-labelled" },
   T("span", { className: "pa-label", style: { display: "flex", alignItems: "center", gap: 6 } }, lab, ai ? mark() : null), control,
   hint ? T("span", { className: "pa-hint", style: hintTone ? { color: "var(--" + hintTone + ")" } : undefined }, hint) : null);
 

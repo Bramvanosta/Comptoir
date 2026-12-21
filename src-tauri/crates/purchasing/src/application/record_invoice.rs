@@ -19,25 +19,29 @@ use super::invoice_ports::{InvoiceRepository, VenueVat};
 use super::invoice_writes::{JOURNALED_LABEL, LABEL_FIELDS, LabelField, invoice_changed};
 use super::invoices::unknown_invoice_message;
 use super::offer_ports::OfferRepository;
+use super::offer_writes::offers_and_variants_for_change_of;
 use super::purchase_price_ports::{PurchasePriceFault, PurchasePriceRepository};
 use super::purchase_price_writes::{JOURNALED_PURCHASE_PRICE, price_for_change};
 use super::read_invoices::{PriceOnTheDay, price_on_the_day};
 use super::supplier_ports::SupplierRepository;
+use super::variant_writes::write_variants_with_their_entries;
 use crate::domain::article::{Article, ArticleDescription};
 use crate::domain::invoice::{Invoice, InvoiceId, InvoiceLine, InvoiceLineId, InvoiceState};
 use crate::domain::invoice_line_link::{
-    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LinkedBy,
+    ArticleToCreate, InvoiceLineLink, LabelConfirmed, LabelLink, LinkedBy, VariantOfALine,
+    variant_named,
 };
 use crate::domain::invoice_line_price::{
     PriceInThePack, line_pack_for, line_pack_named, pack_of_a_unit, price_in_the_pack,
     price_in_the_pack_with,
 };
-use crate::domain::offer::{Offer, OfferDescription, OfferId};
-use crate::domain::offer_details::OfferDetails;
+use crate::domain::offer::{Offer, OfferDescription, OfferId, OfferVariant, VariantsOutcome};
+use crate::domain::offer_details::{MAXIMUM_DETAIL_LENGTH, OfferDetails};
 use crate::domain::offer_price::PackDoesNotConvert;
 use crate::domain::pack::Pack;
 use crate::domain::purchase_price::{PurchasePrice, PurchasePriceDescription, current_price_among};
 use crate::domain::supplier::SupplierId;
+use crate::domain::variant::{Variant, VariantDescription, VariantId};
 
 /// Why recording an invoice is refused: nothing is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,11 +138,14 @@ fn refused(outcome: RecordInvoiceOutcome, message: String) -> Outcome<Recording>
 enum Given {
     /// A price of an offer of the supplier.
     Offer { offer_id: OfferId, price: Amount },
-    /// An offer of the supplier an article gains in the line's pack, with its first price.
+    /// An offer of the supplier an article gains in the line's pack, with its first price, in the
+    /// variant of the line and with the details its reading gave.
     Gain {
         article: Article,
         pack: Pack,
         price: Amount,
+        variant: Option<VariantOfALine>,
+        details: Box<OfferDetails>,
     },
     /// An article to create, with its first offer and its first price.
     Create {
@@ -495,11 +502,30 @@ where
                 })
             })
         }
-        InvoiceLineLink::Article { article_id, pack } => {
+        InvoiceLineLink::Article {
+            article_id,
+            pack,
+            variant,
+        } => {
             let Some(article) = stores.find_article_for_change(*article_id).await? else {
                 return Ok(Err(NotGiven::ToLink));
             };
             let offers = stores.list_offers_of_article(article.id()).await?;
+            // The offers of the variant the line names, which it may have lost since: to link.
+            let offers: Vec<Offer> = match variant {
+                Some(VariantOfALine::Existing(id)) => {
+                    let variants = stores.list_variants_of_article(article.id()).await?;
+                    if !variants.iter().any(|kept| kept.id() == *id) {
+                        return Ok(Err(NotGiven::ToLink));
+                    }
+                    offers
+                        .into_iter()
+                        .filter(|offer| offer.variant_id() == Some(*id))
+                        .collect()
+                }
+                Some(_) => Vec::new(),
+                None => offers,
+            };
             let price = match price_given() {
                 Ok(price) => price,
                 Err(refused) => return Ok(Err(refused)),
@@ -539,11 +565,14 @@ where
                 .filter(|size| *size != pack.size());
             let priced =
                 price_in_the_pack(&article, pack.size(), line_pack, &price, line.quantity());
+            let details = details_of_the_line(line, variant.is_none());
             in_its_pack(priced).map(|price| {
                 Some(Given::Gain {
                     article,
                     pack: pack.clone(),
                     price,
+                    variant: variant.clone(),
+                    details: Box::new(details),
                 })
             })
         }
@@ -576,12 +605,21 @@ fn offer_given_twice(given: &[(&InvoiceLine, Option<Given>)]) -> Option<Vec<Invo
     #[derive(PartialEq)]
     enum To<'a> {
         Offer(OfferId),
-        Article(crate::domain::article::ArticleId, &'a Pack),
+        Article(
+            crate::domain::article::ArticleId,
+            &'a Pack,
+            Option<&'a VariantOfALine>,
+        ),
     }
     fn to(line_gives: &Option<Given>) -> Option<To<'_>> {
         match line_gives {
             Some(Given::Offer { offer_id, .. }) => Some(To::Offer(*offer_id)),
-            Some(Given::Gain { article, pack, .. }) => Some(To::Article(article.id(), pack)),
+            Some(Given::Gain {
+                article,
+                pack,
+                variant,
+                ..
+            }) => Some(To::Article(article.id(), pack, variant.as_ref())),
             _ => None,
         }
     }
@@ -652,7 +690,8 @@ impl Writing<'_> {
         &self,
         article: &Article,
         pack: &Pack,
-        note: Option<&str>,
+        details: OfferDetails,
+        variant: Option<VariantId>,
     ) -> Result<Offer, Refusal<RecordInvoiceOutcome>> {
         Offer::define(OfferDescription {
             id: self.ids.new_id().into(),
@@ -661,11 +700,11 @@ impl Writing<'_> {
             pack_size: pack.size().clone(),
             pack_name: pack.name().map(str::to_string),
             is_preferred: false,
-            details: OfferDetails {
-                note: note.map(str::to_string),
-                ..OfferDetails::default()
-            },
-            variant: None,
+            details,
+            variant: variant.map(|id| OfferVariant {
+                id,
+                is_preferred: false,
+            }),
         })
         .map_err(|refusal| {
             let refusal: Refusal<AddOfferOutcome> = super::offer_writes::refused(refusal);
@@ -722,8 +761,17 @@ impl Writing<'_> {
                 article,
                 pack,
                 price,
+                variant,
+                details,
             } => {
-                let offer = or_refused!(self.offer_of(&article, &pack, None));
+                let variant = match variant {
+                    None => None,
+                    Some(VariantOfALine::Existing(id)) => Some(id),
+                    Some(new) => Some(or_refused!(
+                        self.variant_named(stores, entries, &article, &new).await?
+                    )),
+                };
+                let offer = or_refused!(self.offer_of(&article, &pack, *details, variant));
                 or_refused!(add_offer_of(stores, entries, &offer).await?);
                 let price = or_refused!(self.price_of(offer.id(), &price));
                 or_refused!(add_price(stores, entries, &price).await?);
@@ -734,9 +782,23 @@ impl Writing<'_> {
                     .iter()
                     .find(|article| article.name().is_same_as(&to_create.name))
                     .cloned();
+                let details = OfferDetails {
+                    brand: to_create.brand.clone(),
+                    range: to_create.range.clone(),
+                    label: to_create.label.clone(),
+                    link: None,
+                    note: to_create.note.clone(),
+                };
+                let new = to_create.variant.clone().map(VariantOfALine::New);
                 if let Some(article) = earlier {
-                    let note = to_create.note.as_deref();
-                    let offer = or_refused!(self.offer_of(&article, &to_create.pack, note));
+                    let variant = match &new {
+                        Some(new) => Some(or_refused!(
+                            self.variant_named(stores, entries, &article, new).await?
+                        )),
+                        None => None,
+                    };
+                    let offer =
+                        or_refused!(self.offer_of(&article, &to_create.pack, details, variant));
                     or_refused!(add_offer_of(stores, entries, &offer).await?);
                     let price = or_refused!(self.price_of(offer.id(), &price));
                     or_refused!(add_price(stores, entries, &price).await?);
@@ -771,8 +833,13 @@ impl Writing<'_> {
                         ),
                     }));
                 }
-                let note = to_create.note.as_deref();
-                let offer = or_refused!(self.offer_of(&article, &to_create.pack, note));
+                let variant = match &new {
+                    Some(new) => Some(or_refused!(
+                        self.variant_named(stores, entries, &article, new).await?
+                    )),
+                    None => None,
+                };
+                let offer = or_refused!(self.offer_of(&article, &to_create.pack, details, variant));
                 or_refused!(add_offer_of(stores, entries, &offer).await?);
                 let price = or_refused!(self.price_of(offer.id(), &price));
                 or_refused!(add_price(stores, entries, &price).await?);
@@ -780,6 +847,85 @@ impl Writing<'_> {
                 Ok(Ok(Some(offer.id())))
             }
         }
+    }
+
+    /// The variant of the article a line names by a new name (CPT-20 of the acceptance of
+    /// 0.3.0-rc.2), written with its entries when the article lacks it: the one of that name the
+    /// article has, maybe added by an earlier line of the invoice; else one added to its variants;
+    /// else, for an article without variants, its first ones, its offers into the first
+    /// (`create_variants`), or its first alone when it has no offer, as an article the recording
+    /// created. Refused `variant_required` for an article that gained offers without variants
+    /// since the line was linked to a single variant.
+    async fn variant_named<S, E>(
+        &self,
+        stores: &mut S,
+        entries: &mut Entries,
+        article: &Article,
+        new: &VariantOfALine,
+    ) -> Result<Result<VariantId, Refusal<RecordInvoiceOutcome>>, E>
+    where
+        S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+    {
+        let Some(of_the_line) = new.new_name() else {
+            let VariantOfALine::Existing(id) = new else {
+                unreachable!("a variant without a new name is one the article has")
+            };
+            return Ok(Ok(*id));
+        };
+        let variants = stores.list_variants_of_article(article.id()).await?;
+        if let Some(named) = variant_named(&variants, of_the_line) {
+            return Ok(Ok(named.id()));
+        }
+        let variant_of = |name: &comptoir_kernel::Name| {
+            Variant::define(VariantDescription {
+                id: self.ids.new_id().into(),
+                article_id: article.id(),
+                name: name.value().to_string(),
+                piece_weight: None,
+                litre_weight: None,
+            })
+            .unwrap_or_else(|_| panic!("A name read as a variant's is refused."))
+        };
+        let Some(of_the_article) = offers_and_variants_for_change_of(stores, article.id()).await?
+        else {
+            return Ok(Err(Refusal {
+                outcome: RecordInvoiceOutcome::Offer(AddOfferOutcome::UnknownArticle),
+                message: format!("no article has the identifier {}", article.id()),
+            }));
+        };
+        let added = variant_of(of_the_line);
+        let has_offers = !stores
+            .list_offers_of_article(article.id())
+            .await?
+            .is_empty();
+        let to_write = if !variants.is_empty() {
+            of_the_article.add_variant(&added)
+        } else {
+            match new {
+                VariantOfALine::FirstVariants { of_its_offers, .. } if has_offers => {
+                    let first = variant_of(of_its_offers);
+                    of_the_article.create_variants(&first, &added)
+                }
+                _ if has_offers => Err(Refusal {
+                    outcome: VariantsOutcome::ArticleWithoutVariants,
+                    message: "the article has offers without variants since the line was linked: \
+                              link it again"
+                        .to_string(),
+                }),
+                _ => of_the_article.first_variant(&added),
+            }
+        };
+        let to_write = match to_write {
+            Ok(to_write) => to_write,
+            Err(refusal) => {
+                return Ok(Err(Refusal {
+                    outcome: RecordInvoiceOutcome::Offer(AddOfferOutcome::VariantRequired),
+                    message: refusal.message,
+                }));
+            }
+        };
+        write_variants_with_their_entries(stores, entries, &to_write).await?;
+        Ok(Ok(added.id()))
     }
 
     /// Corrects a price of the invoice's day typed by hand to the price the line gives, its
@@ -818,6 +964,35 @@ impl Writing<'_> {
             &correction.price,
         ));
         Ok(Ok(()))
+    }
+}
+
+/// The details of the offer a line gives an article of the station, as its reading gave them
+/// (CPT-20 of the acceptance of 0.3.0-rc.2): its brand, its range, its label and its note; the
+/// variant it read goes into its range when the offer takes none, the person keeping the article
+/// without variants ("Garder sans variante"), when both fit.
+fn details_of_the_line(line: &InvoiceLine, without_variant: bool) -> OfferDetails {
+    let Some(proposal) = line.proposal() else {
+        return OfferDetails::default();
+    };
+    let range = match (&proposal.range, &proposal.variant) {
+        (range, Some(variant)) if without_variant => {
+            let with = match range {
+                Some(range) => format!("{range}, {}", variant.value()),
+                None => variant.value().to_string(),
+            };
+            Some(with)
+                .filter(|with| with.chars().count() <= MAXIMUM_DETAIL_LENGTH)
+                .or_else(|| range.clone())
+        }
+        (range, _) => range.clone(),
+    };
+    OfferDetails {
+        brand: proposal.brand.clone(),
+        range,
+        label: proposal.label.clone(),
+        link: None,
+        note: proposal.note(),
     }
 }
 

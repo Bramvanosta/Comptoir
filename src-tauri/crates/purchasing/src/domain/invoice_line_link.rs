@@ -16,6 +16,7 @@ use super::invoice_line_price::{line_pack_for, line_packs_in_one};
 use super::offer::{Offer, OfferId};
 use super::pack::Pack;
 use super::supplier::SupplierId;
+use super::variant::{Variant, VariantId};
 
 /// How a line came to be linked to its offer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -74,10 +75,49 @@ pub struct ArticleToCreate {
     pub article_type: ArticleType,
     /// The unit it is dosed in.
     pub unit: Unit,
+    /// The variant its offer belongs to, which the recording creates with the article, or adds to
+    /// the article an earlier line created, none for an article without variants (CPT-20 of the
+    /// acceptance of 0.3.0-rc.2).
+    pub variant: Option<Name>,
     /// The pack of its offer.
     pub pack: Pack,
+    /// The brand, the range and the label of its offer, each one line of 60 characters at most.
+    pub brand: Option<String>,
+    pub range: Option<String>,
+    pub label: Option<String>,
     /// The note of its offer, one line of 120 characters at most: `Réf. 12345`.
     pub note: Option<String>,
+}
+
+/// The variant of an article of the station the offer a line gives it belongs to (CPT-20 of the
+/// acceptance of 0.3.0-rc.2): one it has, or one the recording adds to it, of that name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VariantOfALine {
+    /// A variant the article has.
+    Existing(VariantId),
+    /// A variant to add at the recording; one of that name the article has by then is taken. An
+    /// article without variants nor offers gets it as its first variant.
+    New(Name),
+    /// The first variants of an article without variants that has offers: every offer it has goes
+    /// into the first, the line's offer into the second, as "Des variantes pour la farine" makes
+    /// them (`create_variants`).
+    FirstVariants {
+        of_its_offers: Name,
+        of_the_line: Name,
+    },
+}
+
+impl VariantOfALine {
+    /// The name of the variant the line's offer goes into, none for one the article has.
+    pub fn new_name(&self) -> Option<&Name> {
+        match self {
+            Self::Existing(_) => None,
+            Self::New(name)
+            | Self::FirstVariants {
+                of_the_line: name, ..
+            } => Some(name),
+        }
+    }
 }
 
 /// What a line of an invoice not recorded is linked to.
@@ -90,8 +130,13 @@ pub enum InvoiceLineLink {
     Offer { offer_id: OfferId, by: LinkedBy },
     /// An article of the station without an offer of the invoice's supplier, which gains one in
     /// the line's pack at the recording, not preferred unless the article had none
-    /// (decisions.md, "The choices of the tickets of M5", 4).
-    Article { article_id: ArticleId, pack: Pack },
+    /// (decisions.md, "The choices of the tickets of M5", 4), in the variant given, which an
+    /// article with variants asks (CPT-20 of the acceptance of 0.3.0-rc.2).
+    Article {
+        article_id: ArticleId,
+        pack: Pack,
+        variant: Option<VariantOfALine>,
+    },
     /// An article to create at the recording, with its first offer.
     ToCreate(ArticleToCreate),
     /// No article: counted in the invoice's totals alone.
@@ -169,18 +214,51 @@ pub struct LabelConfirmed {
 }
 
 /// The article the reading proposed for a line, found among the station's by its name, with every
-/// offer it has, of any supplier.
+/// offer it has, of any supplier, and its variants.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ArticleFound {
     pub article: Article,
     pub offers: Vec<Offer>,
+    pub variants: Vec<Variant>,
+}
+
+/// The variant of the article of a name, whatever the case of its letters.
+pub(crate) fn variant_named<'variants>(
+    variants: &'variants [Variant],
+    name: &Name,
+) -> Option<&'variants Variant> {
+    variants
+        .iter()
+        .find(|variant| variant.name().is_same_as(name))
+}
+
+/// The offers of the article a line may be linked to by the variant its reading proposed (CPT-20
+/// of the acceptance of 0.3.0-rc.2): every offer without a variant proposed; those of the variant
+/// of that name when the article has it; none when it has no variant of that name, the line then
+/// creating it, nor when it has no variants at all, the person then choosing whether it takes some.
+pub(crate) fn offers_of_the_variant_proposed(
+    found: &ArticleFound,
+    variant: Option<&Name>,
+) -> Vec<Offer> {
+    let Some(name) = variant else {
+        return found.offers.clone();
+    };
+    let Some(variant) = variant_named(&found.variants, name) else {
+        return Vec::new();
+    };
+    found
+        .offers
+        .iter()
+        .filter(|offer| offer.variant_id() == Some(variant.id()))
+        .cloned()
+        .collect()
 }
 
 /// What the core links a line of an invoice of a supplier to (CPT-29.3): the link of its label
 /// confirmed for that supplier, given only while its offer is still of that supplier and the
 /// line's pack converts to that offer's; else, a line below zero left, a discount; else the offer
-/// at that supplier of the article proposed, its preferred one first, whose pack the line's
-/// converts to; else nothing, to link.
+/// at that supplier of the article proposed, in the variant its reading proposed, its preferred one
+/// first, whose pack the line's converts to; else nothing, to link.
 pub(crate) fn link_proposed(
     line: &InvoiceLine,
     supplier_id: SupplierId,
@@ -202,10 +280,14 @@ pub(crate) fn link_proposed(
             by: LeftBy::Discount,
         };
     }
-    let Some(ArticleFound { article, offers }) = proposed else {
+    let Some(found) = proposed else {
         return InvoiceLineLink::ToLink;
     };
-    match offer_converting(line, supplier_id, article, offers) {
+    let variant = line
+        .proposal()
+        .and_then(|proposal| proposal.variant.as_ref());
+    let offers = offers_of_the_variant_proposed(found, variant);
+    match offer_converting(line, supplier_id, &found.article, &offers) {
         Some(offer) => InvoiceLineLink::Offer {
             offer_id: offer.id(),
             by: LinkedBy::ArticleProposed,
