@@ -9,7 +9,7 @@ mod support;
 use std::sync::Arc;
 
 use comptoir_example_data::forecast_id;
-use comptoir_forecast::testing::InMemoryForecast;
+use comptoir_forecast::testing::{InMemoryForecast, InMemoryVenue};
 use comptoir_forecast::{
     ALREADY_STARTED_MESSAGE, CHANGE_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts,
     ChangeForecastRequest, ContributionBase, FORECAST_OBJECT_KIND, Forecast, ForecastChange,
@@ -105,9 +105,12 @@ impl Given {
     }
 
     fn start(&self, first_month: Option<Month>) -> Result<Forecast, Refusal<StartForecastOutcome>> {
+        let venue = InMemoryVenue::default();
         let ports = StartForecastPorts {
             writes: &self.unit,
             station_time: &self.station_time,
+            ids: &IdsInOrder::default(),
+            venue: &venue,
         };
         let request = StartForecastRequest {
             id: the_forecast_id(),

@@ -19,7 +19,19 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{InMemoryForecast, InMemoryProducts, a_channel_id, a_forecast, a_forecast_id, a_sale};
+use super::{
+    InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
+    a_forecast_id, a_sale, a_staff_member,
+};
+use crate::{
+    AddChargeChangeRequest, AddChargeRequest, AddStaffMemberRequest, CHARGE_OBJECT_KIND,
+    ChangeStaffMemberRequest, Charge, ChargeKind, ChargeReading, ChargeRepository, ChargeRequest,
+    ChargeWritePorts, DatedChange, Estimate, FixedChargesOfTheVenue, NamedAddition,
+    RemoveChargeChangeRequest, STAFF_MEMBER_OBJECT_KIND, SharedSales, StaffMember,
+    StaffMemberChange, StaffMemberRequest, StaffReading, StaffRepository, add_charge,
+    add_charge_change, add_staff_member, change_staff_member, delete_charge, delete_staff_member,
+    remove_charge_change,
+};
 use crate::{
     AddSalePorts, AddSaleRequest, AssumptionSource, BasketLine, ChangeForecastOutcome,
     ChangeForecastPorts, ChangeForecastRequest, ChangeSalePorts, ChangeSaleRequest,
@@ -31,6 +43,8 @@ use crate::{
     SaleWritePorts, Season, StartForecastPorts, StartForecastRequest, add_sale, change_sale,
     delete_sale, start_forecast,
 };
+use comptoir_journal::testing::TheseIds;
+use comptoir_kernel::CalendarDay;
 
 /// What the contract needs of an adapter of the ports of the forecast.
 // Test support only, awaited where it is called: no bound on its futures is needed.
@@ -38,11 +52,16 @@ use crate::{
 pub trait ForecastHarness: Sized {
     type Error: std::error::Error + Send + Sync + 'static;
     /// The stores of a unit.
-    type Stores: ForecastRepository<Error = Self::Error> + SaleRepository<Error = Self::Error>;
+    type Stores: ForecastRepository<Error = Self::Error>
+        + SaleRepository<Error = Self::Error>
+        + ChargeRepository<Error = Self::Error>
+        + StaffRepository<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
         + ForecastReading<Error = Self::Error>
-        + SaleReading<Error = Self::Error>;
+        + SaleReading<Error = Self::Error>
+        + ChargeReading<Error = Self::Error>
+        + StaffReading<Error = Self::Error>;
 
     /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
     async fn new(recorder: ChangeRecorder) -> Self;
@@ -54,6 +73,8 @@ pub trait ForecastHarness: Sized {
     /// The products of the forecast a case gives, as the adapter answers them.
     fn products(&self, given: InMemoryProducts)
     -> impl ProductsForTheForecast<Error = Self::Error>;
+    /// The fixed charges of the venue a case gives, as the adapter answers them.
+    fn venue(&self, given: InMemoryVenue) -> impl FixedChargesOfTheVenue<Error = Self::Error>;
 }
 
 /// The harness of the forecast in memory, written through the in-memory write unit of the
@@ -89,6 +110,10 @@ impl ForecastHarness for InMemory {
         &self,
         given: InMemoryProducts,
     ) -> impl ProductsForTheForecast<Error = InMemoryFailure> {
+        given
+    }
+
+    fn venue(&self, given: InMemoryVenue) -> impl FixedChargesOfTheVenue<Error = InMemoryFailure> {
         given
     }
 }
@@ -225,10 +250,20 @@ async fn in_a_unit<H: ForecastHarness, R>(
 }
 
 async fn started<H: ForecastHarness>(harness: &H) -> Forecast {
+    started_at(harness, InMemoryVenue::default()).await
+}
+
+/// The forecast started at a venue of these fixed charges, the charges it proposes under the
+/// identifiers 0xc1, 0xc2 and so on.
+async fn started_at<H: ForecastHarness>(harness: &H, venue: InMemoryVenue) -> Forecast {
     let station_time = FixedStationTime::at(time(NOW), 1);
+    let venue = harness.venue(venue);
+    let ids = TheseIds::new((0xc1..0xc9).map(id));
     let ports = StartForecastPorts {
         writes: harness.unit(),
         station_time: &station_time,
+        ids: &ids,
+        venue: &venue,
     };
     let request = StartForecastRequest {
         id: a_forecast_id(),
@@ -892,6 +927,475 @@ pub async fn adds_changes_and_deletes_a_sale_journaled<H: ForecastHarness>() {
     );
 }
 
+// The charges and the staff.
+
+/// A charge of each kind, the rent with two dated changes, and two shares, on sales named and on
+/// every sale.
+fn a_charge_of_each_kind() -> Vec<Charge> {
+    let estimate = |low: i64, kept: i64, high: i64| Estimate {
+        low: euros(low),
+        kept: euros(kept),
+        high: euros(high),
+    };
+    let each_month = a_charge()
+        .with_id(id(0x51).into())
+        .of_kind(ChargeKind::EachMonth {
+            estimate: estimate(380, 400, 420),
+            changes: vec![
+                DatedChange {
+                    id: id(0x61).into(),
+                    from: month(2028, 7),
+                    amount: Amount::of_cents(42_550),
+                },
+                DatedChange {
+                    id: id(0x62).into(),
+                    from: month(2029, 1),
+                    amount: euros(450),
+                },
+            ],
+        })
+        .noted("Bail exemple")
+        .build();
+    let each_year = a_charge()
+        .with_id(id(0x52).into())
+        .named("CFE exemple")
+        .of_kind(ChargeKind::EachYear {
+            estimate: estimate(550, 600, 650),
+            month: 12,
+            is_a_tax: true,
+        })
+        .build();
+    let card = a_charge()
+        .with_id(id(0x53).into())
+        .named("Carte exemple")
+        .of_kind(ChargeKind::ShareOfSales {
+            rate: Ratio::of(175, 100),
+            sales: SharedSales::Named(vec![id(2).into(), id(1).into()]),
+        })
+        .build();
+    let upkeep = a_charge()
+        .with_id(id(0x54).into())
+        .named("Entretien exemple")
+        .of_kind(ChargeKind::ShareOfSales {
+            rate: Ratio::one(),
+            sales: SharedSales::Every,
+        })
+        .build();
+    let start = a_charge()
+        .with_id(id(0x55).into())
+        .named("Dépôt exemple")
+        .of_kind(ChargeKind::Start {
+            amount: euros(800),
+            is_a_charge: false,
+        })
+        .build();
+    vec![each_month, each_year, card, upkeep, start]
+}
+
+/// Two people of the staff, their hours different from a month to the next.
+fn two_staff_members() -> Vec<StaffMember> {
+    let hours: [Ratio; 12] =
+        std::array::from_fn(|at| Ratio::of(i64::try_from(at).unwrap_or_default() * 5, 2));
+    let summer = a_staff_member()
+        .with_id(id(0x71).into())
+        .described("un saisonnier exemple")
+        .paid(Amount::of_cents(1_750))
+        .working(hours)
+        .build();
+    let weekend = a_staff_member()
+        .with_id(id(0x72).into())
+        .named("Week-end exemple")
+        .build();
+    vec![summer, weekend]
+}
+
+async fn charges<H: ForecastHarness>(harness: &H) -> Vec<Charge> {
+    harness
+        .unit()
+        .list_charges()
+        .await
+        .unwrap_or_else(|e| panic!("the charges: {e}"))
+}
+
+async fn staff<H: ForecastHarness>(harness: &H) -> Vec<StaffMember> {
+    harness
+        .unit()
+        .list_staff()
+        .await
+        .unwrap_or_else(|e| panic!("the staff: {e}"))
+}
+
+/// Keeps a charge of each kind and two people of the staff and reads each back as it was added,
+/// in the order they were added, outside a unit and for a change; one whose name another has,
+/// whatever the case of its letters, is refused as a value, the first kept.
+pub async fn keeps_the_charges_and_the_staff_as_they_were_added_in_their_order<
+    H: ForecastHarness,
+>() {
+    let harness = harness::<H>().await;
+    let each_kind = a_charge_of_each_kind();
+    let people = two_staff_members();
+    let twin = a_charge()
+        .with_id(id(0x59).into())
+        .named("LOYER exemple")
+        .build();
+    let twin_member = a_staff_member()
+        .with_id(id(0x79).into())
+        .named("renfort EXEMPLE")
+        .build();
+    assert!(charges(&harness).await.is_empty());
+    assert!(staff(&harness).await.is_empty());
+
+    let additions = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let mut additions = Vec::new();
+        for charge in each_kind.iter().chain([&twin]) {
+            additions.push(stores.add_charge(charge).await?);
+        }
+        for member in people.iter().chain([&twin_member]) {
+            additions.push(stores.add_staff_member(member).await?);
+        }
+        Ok(additions)
+    })
+    .await;
+    let for_a_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let charges = stores.find_charges_for_change().await?;
+        let staff = stores.find_staff_for_change().await?;
+        Ok((charges, staff))
+    })
+    .await;
+
+    let mut expected = vec![NamedAddition::Added; 5];
+    expected.push(NamedAddition::NameTaken);
+    expected.extend([
+        NamedAddition::Added,
+        NamedAddition::Added,
+        NamedAddition::NameTaken,
+    ]);
+    assert_eq!(additions, expected);
+    assert_eq!(charges(&harness).await, each_kind);
+    assert_eq!(staff(&harness).await, people);
+    assert_eq!(for_a_change, (each_kind, people));
+}
+
+/// A replacement or a removal of a charge or a person none has says so and changes nothing; one
+/// of a charge or a person kept replaces it in its place, its kind changed too, or removes it
+/// alone.
+pub async fn replaces_and_removes_only_the_charge_and_the_person_that_have_their_identifier<
+    H: ForecastHarness,
+>() {
+    let harness = harness::<H>().await;
+    let [rent, tax, ..] = <[Charge; 5]>::try_from(a_charge_of_each_kind())
+        .unwrap_or_else(|_| panic!("a charge of each kind"));
+    let [summer, weekend] =
+        <[StaffMember; 2]>::try_from(two_staff_members()).unwrap_or_else(|_| panic!("two people"));
+    let rent_changed = rent
+        .redefined(crate::ChargeDescription {
+            kind: ChargeKind::Start {
+                amount: euros(400),
+                is_a_charge: true,
+            },
+            ..rent.description()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let summer_changed = summer
+        .redefined(crate::StaffMemberDescription {
+            hourly_cost: euros(18),
+            ..summer.description()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let none = a_charge().with_id(id(0x58).into()).build();
+    let nobody = a_staff_member().with_id(id(0x78).into()).build();
+
+    let (before, replaced) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let before = (
+            stores.replace_charge(&none).await?,
+            stores.remove_charge(none.id()).await?,
+            stores.replace_staff_member(&nobody).await?,
+            stores.remove_staff_member(nobody.id()).await?,
+        );
+        stores.add_charge(&rent).await?;
+        stores.add_charge(&tax).await?;
+        stores.add_staff_member(&summer).await?;
+        stores.add_staff_member(&weekend).await?;
+        let replaced = (
+            stores.replace_charge(&rent_changed).await?,
+            stores.replace_staff_member(&summer_changed).await?,
+        );
+        Ok((before, replaced))
+    })
+    .await;
+    let kept = (charges(&harness).await, staff(&harness).await);
+    let removed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let charge = stores.remove_charge(rent.id()).await?;
+        let member = stores.remove_staff_member(summer.id()).await?;
+        Ok((charge, member))
+    })
+    .await;
+
+    assert_eq!(before, (false, false, false, false));
+    assert_eq!(replaced, (true, true));
+    assert_eq!(
+        kept,
+        (
+            vec![rent_changed, tax.clone()],
+            vec![summer_changed, weekend.clone()]
+        )
+    );
+    assert_eq!(removed, (true, true));
+    assert_eq!(charges(&harness).await, [tax]);
+    assert_eq!(staff(&harness).await, [weekend]);
+}
+
+/// The entries kept of an object kind: the action and the names of the fields of each.
+async fn journaled_of<H: ForecastHarness>(
+    harness: &H,
+    kind: &str,
+) -> Vec<(ChangeAction, Vec<String>)> {
+    let recorded = harness.recorded().await;
+    recorded
+        .into_iter()
+        .filter(|r| r.entry.object_kind() == kind)
+        .map(|r| {
+            let names = r.entry.fields().iter().map(|f| f.name().to_string());
+            (r.entry.action(), names.collect())
+        })
+        .collect()
+}
+
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_string()).collect()
+}
+
+/// A charge added, given a dated change, relieved of it and deleted, and a person of the staff
+/// added, changed and deleted, through their use cases, are kept as each says, their entries
+/// holding every field of the charge's kind or of the person when added and deleted, those that
+/// differ when changed, the dated changes with their identifiers.
+pub async fn adds_changes_and_deletes_a_charge_and_a_person_journaled<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    started(&harness).await;
+    let ports = || ChargeWritePorts {
+        writes: harness.unit(),
+    };
+    let rent = a_charge().build();
+    let description = rent.description();
+
+    let added = kept(
+        "the addition",
+        add_charge(
+            ports(),
+            AddChargeRequest {
+                id: description.id,
+                name: description.name,
+                kind: description.kind,
+                source: description.source,
+                note: description.note,
+                actor: the_person(),
+            },
+        )
+        .await,
+    );
+    let rise = DatedChange {
+        id: id(0x61).into(),
+        from: month(2029, 1),
+        amount: Amount::of_cents(45_050),
+    };
+    let given = add_charge_change(
+        ports(),
+        AddChargeChangeRequest {
+            charge: added.id(),
+            change: rise.clone(),
+            actor: the_person(),
+        },
+    );
+    let given = kept("the change", given.await);
+    let relieved = remove_charge_change(
+        ports(),
+        RemoveChargeChangeRequest {
+            charge: added.id(),
+            change: rise.id,
+            actor: the_person(),
+        },
+    );
+    kept("the removal", relieved.await);
+    let request = ChargeRequest {
+        id: added.id(),
+        actor: the_person(),
+    };
+    let deleted = kept("the deletion", delete_charge(ports(), request).await);
+
+    assert_eq!(added, rent);
+    assert_eq!(given.charge.changes(), [rise]);
+    assert_eq!(deleted, rent);
+    assert!(charges(&harness).await.is_empty());
+    let every_field = names(&[
+        "forecastId",
+        "name",
+        "kind",
+        "source",
+        "note",
+        "low",
+        "high",
+        "kept",
+        "changes",
+    ]);
+    assert_eq!(
+        journaled_of(&harness, CHARGE_OBJECT_KIND).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (ChangeAction::Changed, names(&["changes"])),
+            (ChangeAction::Changed, names(&["changes"])),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+    let recorded = harness.recorded().await;
+    let changes = recorded
+        .iter()
+        .filter(|r| r.entry.object_kind() == CHARGE_OBJECT_KIND)
+        .nth(1)
+        .and_then(|r| r.entry.fields().first())
+        .and_then(|f| f.after().cloned());
+    assert_eq!(
+        changes,
+        Some(json!([{
+            "id": id(0x61).to_string(),
+            "from": "2029-01",
+            "amount": ratio("901", "2"),
+        }]))
+    );
+
+    let member = a_staff_member().build().description();
+    let added = add_staff_member(
+        ports(),
+        AddStaffMemberRequest {
+            id: member.id,
+            name: member.name,
+            description: member.description,
+            hourly_cost: member.hourly_cost,
+            hours: member.hours,
+            source: member.source,
+            note: member.note,
+            actor: the_person(),
+        },
+    );
+    let added = kept("the addition", added.await);
+    let mut hours = added.hours().clone();
+    hours[6] = Ratio::from(65);
+    let changed = change_staff_member(
+        ports(),
+        ChangeStaffMemberRequest {
+            id: added.id(),
+            change: StaffMemberChange {
+                hours: Some(hours),
+                ..StaffMemberChange::default()
+            },
+            actor: the_person(),
+        },
+    );
+    let changed = kept("the change", changed.await);
+    let request = StaffMemberRequest {
+        id: added.id(),
+        actor: the_person(),
+    };
+    let deleted = kept("the deletion", delete_staff_member(ports(), request).await);
+
+    assert_eq!(changed.member.hours()[6], Ratio::from(65));
+    assert_eq!(deleted, changed.member);
+    assert!(staff(&harness).await.is_empty());
+    let every_field = names(&[
+        "forecastId",
+        "name",
+        "description",
+        "hourlyCost",
+        "hours",
+        "source",
+        "note",
+    ]);
+    assert_eq!(
+        journaled_of(&harness, STAFF_MEMBER_OBJECT_KIND).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (ChangeAction::Changed, names(&["hours"])),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+}
+
+/// What a use case gives when it writes, or a panic.
+fn kept<T, O, E: std::error::Error>(
+    what: &str,
+    done: Result<Result<T, Refusal<O>>, WriteFailure<E>>,
+) -> T {
+    done.unwrap_or_else(|e| panic!("{what}: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).unwrap_or_else(|_| panic!("{text} is a day"))
+}
+
+/// The forecast started proposes, in the same write, a charge of each month for each fixed charge
+/// of the venue that has an amount on its first day, at that amount, estimated: the rent at 600 €
+/// on 1 January 2027 rather than the 650 € of March, the insurance at 48 €, the subscription that
+/// starts in June left out.
+pub async fn starts_the_forecast_proposing_the_fixed_charges_of_the_venue<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let venue = InMemoryVenue::default()
+        .charging(
+            "Loyer exemple",
+            vec![
+                (day("2026-09-01"), euros(600)),
+                (day("2027-03-01"), euros(650)),
+            ],
+        )
+        .charging("Assurance exemple", vec![(day("2026-09-01"), euros(48))])
+        .charging("Abonnement exemple", vec![(day("2027-06-01"), euros(35))]);
+
+    started_at(&harness, venue).await;
+
+    let proposed: Vec<(Uuid, String, Option<Estimate>, AssumptionSource)> = charges(&harness)
+        .await
+        .into_iter()
+        .map(|charge| {
+            let id = Uuid::from(charge.id());
+            let name = charge.name().value().to_string();
+            (id, name, charge.estimate().cloned(), charge.source())
+        })
+        .collect();
+    assert_eq!(
+        proposed,
+        [
+            (
+                id(0xc1),
+                "Loyer exemple".to_string(),
+                Some(Estimate::exactly(euros(600))),
+                AssumptionSource::Estimated,
+            ),
+            (
+                id(0xc2),
+                "Assurance exemple".to_string(),
+                Some(Estimate::exactly(euros(48))),
+                AssumptionSource::Estimated,
+            ),
+        ]
+    );
+    let recorded = harness.recorded().await;
+    let told: Vec<(&str, ChangeAction)> = recorded
+        .iter()
+        .map(|r| (r.entry.object_kind(), r.entry.action()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (FORECAST_OBJECT_KIND, ChangeAction::Created),
+            (CHARGE_OBJECT_KIND, ChangeAction::Created),
+            (CHARGE_OBJECT_KIND, ChangeAction::Created),
+        ]
+    );
+    let writes: Vec<_> = recorded.iter().map(|r| r.entry.write()).collect();
+    assert!(writes.iter().all(|write| *write == writes[0]));
+}
+
 /// The tests of every case of this suite for a harness: `forecast_contract!(Harness, #[test] with
 /// at_once)` or `forecast_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -911,6 +1415,10 @@ macro_rules! forecast_contract {
             refuses_a_sale_whose_name_another_has,
             replaces_and_removes_only_the_sale_that_has_its_identifier,
             adds_changes_and_deletes_a_sale_journaled,
+            keeps_the_charges_and_the_staff_as_they_were_added_in_their_order,
+            replaces_and_removes_only_the_charge_and_the_person_that_have_their_identifier,
+            adds_changes_and_deletes_a_charge_and_a_person_journaled,
+            starts_the_forecast_proposing_the_fixed_charges_of_the_venue,
         );
     };
 }

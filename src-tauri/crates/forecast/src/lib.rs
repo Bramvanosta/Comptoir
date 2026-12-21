@@ -9,16 +9,31 @@
 //! the year, on a channel, and the value and the cost of one unit of each, from the products
 //! Profitability gives. Its calendar, the days open and the season of each month of the first
 //! year, proposed when it starts; and each sale month by month over the first year under it, the
-//! months together, their hours and the busiest month. Its application: the use cases that start,
-//! read and change the forecast and a month of its calendar, each write journaled as `forecast`,
-//! those of its sales, journaled as `forecast-sale`, the sales of the year read, and the undo of a
-//! write of the forecast, through its ports, the forecast written in a unit and read outside one.
+//! months together, their hours and the busiest month. Its charges, of each month with their dated
+//! changes, of each year, in a share of sales and of the start, and its staff paid by the hour,
+//! each over the three years. Its application: the use cases that start the forecast, proposing
+//! the venue's fixed charges, read and change it and a month of its calendar, each write journaled
+//! as `forecast`, those of its sales, journaled as `forecast-sale`, of its charges and its staff,
+//! journaled as `forecast-charge` and `forecast-staff-member`, the sales of the year and the
+//! charges of the years read, and the undo of a write of the forecast, through its ports, the
+//! forecast written in a unit and read outside one.
 
 mod application;
 mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
+pub use application::charge_journal::{
+    CHARGE_OBJECT_KIND, JOURNALED_CHARGE, JOURNALED_STAFF_MEMBER, STAFF_MEMBER_OBJECT_KIND,
+};
+pub use application::charges::{
+    AddChargeChangeRequest, AddChargeRequest, AddStaffMemberRequest, ChangeChargeRequest,
+    ChangeStaffMemberRequest, ChargeChange, ChargeChanging, ChargeRequest, ChargeWritePorts,
+    ChargesOfTheYearsPorts, RemoveChargeChangeRequest, StaffMemberChange, StaffMemberChanging,
+    StaffMemberRequest, UNKNOWN_CHARGE_MESSAGE, UNKNOWN_STAFF_MEMBER_MESSAGE, add_charge,
+    add_charge_change, add_staff_member, change_charge, change_staff_member, delete_charge,
+    delete_staff_member, list_charges, list_staff, read_charges_of_the_years, remove_charge_change,
+};
 pub use application::forecast::{
     ALREADY_STARTED_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest,
     ChangeMonthRequest, FORECAST_OBJECT_KIND, JOURNALED_FORECAST, MONTH_NOT_IN_THE_YEAR_MESSAGE,
@@ -26,8 +41,9 @@ pub use application::forecast::{
     change_forecast, change_month, read_forecast, start_forecast,
 };
 pub use application::ports::{
-    ForecastAddition, ForecastReading, ForecastRepository, ProductsForTheForecast, SaleAddition,
-    SaleReading, SaleRepository,
+    ChargeReading, ChargeRepository, FixedChargesOfTheVenue, ForecastAddition, ForecastReading,
+    ForecastRepository, NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading,
+    SaleRepository, StaffReading, StaffRepository,
 };
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
 pub use application::sales::{

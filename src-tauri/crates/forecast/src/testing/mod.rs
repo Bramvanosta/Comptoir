@@ -1,21 +1,25 @@
-//! For tests only (feature `test-support`): the builders of a forecast and of a sale, valid by
-//! default and changed by one call, their store in memory, written through the in-memory write
-//! unit of the journal, which it reads inside a unit, the products of the forecast in memory, and
-//! the contract suite every adapter of its ports passes.
+//! For tests only (feature `test-support`): the builders of a forecast, of a sale, of a charge and
+//! of a person of the staff, valid by default and changed by one call, their store in memory,
+//! written through the in-memory write unit of the journal, which it reads inside a unit, the
+//! products of the forecast and the fixed charges of the venue in memory, and the contract suite
+//! every adapter of its ports passes.
 
 pub mod contract;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
 use comptoir_journal::{ChangeRecorder, OwnedBy, WriteId, WriteToUndo, WriteToUndoReading};
-use comptoir_kernel::{Amount, Ratio};
+use comptoir_kernel::{Amount, CalendarDay, Ratio, Sign};
 use uuid::Uuid;
 
 use crate::domain::calendar::{proposed_days, proposed_seasons};
 use crate::{
-    AssumptionSource, ChannelId, ContributionBase, DaysOfTheMonths, Forecast, ForecastAddition,
-    ForecastDescription, ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Month,
-    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
-    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths,
+    AssumptionSource, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind, ChargeReading,
+    ChargeRepository, ContributionBase, DaysOfTheMonths, Estimate, FixedChargesOfTheVenue,
+    Forecast, ForecastAddition, ForecastDescription, ForecastId, ForecastReading,
+    ForecastRepository, HoursOfTheMonths, Month, NamedAddition, OfTheMonths, ProductForTheForecast,
+    ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition, SaleDescription, SaleId,
+    SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember, StaffMemberDescription,
+    StaffMemberId, StaffReading, StaffRepository, VenueFixedCharge,
 };
 
 /// The identifier of the example forecast.
@@ -179,12 +183,14 @@ impl SaleBuilder {
 }
 
 /// The forecast kept in memory, as the units committed it: none until one is started, and its
-/// sales in the order they were added; and the journal of the unit, read inside a unit by the undo
+/// sales, its charges and its staff, each in the order they were added; and the journal of the unit, read inside a unit by the undo
 /// of a write, empty unless the store reads the journal of its unit (`unit`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryForecast {
     forecast: Option<Forecast>,
     sales: Vec<Sale>,
+    charges: Vec<Charge>,
+    staff: Vec<StaffMember>,
     journal: InMemoryJournal,
 }
 
@@ -200,6 +206,16 @@ impl InMemoryForecast {
     /// The store with these sales too, in their order, as if units had added them.
     pub fn with_sales(self, sales: Vec<Sale>) -> Self {
         Self { sales, ..self }
+    }
+
+    /// The store with these charges too, in their order, as if units had added them.
+    pub fn with_charges(self, charges: Vec<Charge>) -> Self {
+        Self { charges, ..self }
+    }
+
+    /// The store with this staff too, in their order, as if units had added them.
+    pub fn with_staff(self, staff: Vec<StaffMember>) -> Self {
+        Self { staff, ..self }
     }
 
     /// The unit that writes into this store, which reads the journal the unit records into, and
@@ -311,6 +327,248 @@ impl SaleReading for InMemoryWriteUnit<InMemoryForecast> {
 
     async fn list_sales(&self) -> Result<Vec<Sale>, InMemoryFailure> {
         Ok(self.stores().sales)
+    }
+}
+
+impl ChargeRepository for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn find_charges_for_change(&mut self) -> Result<Vec<Charge>, InMemoryFailure> {
+        Ok(self.charges.clone())
+    }
+
+    async fn add_charge(&mut self, charge: &Charge) -> Result<NamedAddition, InMemoryFailure> {
+        if self.charges.iter().any(|kept| kept.name() == charge.name()) {
+            return Ok(NamedAddition::NameTaken);
+        }
+        self.charges.push(charge.clone());
+        Ok(NamedAddition::Added)
+    }
+
+    async fn replace_charge(&mut self, charge: &Charge) -> Result<bool, InMemoryFailure> {
+        match self
+            .charges
+            .iter_mut()
+            .find(|kept| kept.id() == charge.id())
+        {
+            Some(kept) => {
+                *kept = charge.clone();
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn remove_charge(&mut self, id: ChargeId) -> Result<bool, InMemoryFailure> {
+        let before = self.charges.len();
+        self.charges.retain(|kept| kept.id() != id);
+        Ok(self.charges.len() < before)
+    }
+}
+
+/// The charges as the units committed them, read outside any unit.
+impl ChargeReading for InMemoryWriteUnit<InMemoryForecast> {
+    type Error = InMemoryFailure;
+
+    async fn list_charges(&self) -> Result<Vec<Charge>, InMemoryFailure> {
+        Ok(self.stores().charges)
+    }
+}
+
+impl StaffRepository for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn find_staff_for_change(&mut self) -> Result<Vec<StaffMember>, InMemoryFailure> {
+        Ok(self.staff.clone())
+    }
+
+    async fn add_staff_member(
+        &mut self,
+        member: &StaffMember,
+    ) -> Result<NamedAddition, InMemoryFailure> {
+        if self.staff.iter().any(|kept| kept.name() == member.name()) {
+            return Ok(NamedAddition::NameTaken);
+        }
+        self.staff.push(member.clone());
+        Ok(NamedAddition::Added)
+    }
+
+    async fn replace_staff_member(
+        &mut self,
+        member: &StaffMember,
+    ) -> Result<bool, InMemoryFailure> {
+        match self.staff.iter_mut().find(|kept| kept.id() == member.id()) {
+            Some(kept) => {
+                *kept = member.clone();
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn remove_staff_member(&mut self, id: StaffMemberId) -> Result<bool, InMemoryFailure> {
+        let before = self.staff.len();
+        self.staff.retain(|kept| kept.id() != id);
+        Ok(self.staff.len() < before)
+    }
+}
+
+/// The staff as the units committed it, read outside any unit.
+impl StaffReading for InMemoryWriteUnit<InMemoryForecast> {
+    type Error = InMemoryFailure;
+
+    async fn list_staff(&self) -> Result<Vec<StaffMember>, InMemoryFailure> {
+        Ok(self.stores().staff)
+    }
+}
+
+/// The fixed charges of the venue in memory: each its name and what it counts for a month from
+/// each day it is given, in the order given.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InMemoryVenue {
+    fixed_charges: Vec<(String, Vec<(CalendarDay, Amount)>)>,
+}
+
+impl InMemoryVenue {
+    /// This fixed charge too, after the others: its name, and what it counts for a month from
+    /// each day, in the order of their days.
+    pub fn charging(mut self, name: &str, per_month_from: Vec<(CalendarDay, Amount)>) -> Self {
+        self.fixed_charges.push((name.to_string(), per_month_from));
+        self
+    }
+}
+
+impl FixedChargesOfTheVenue for InMemoryVenue {
+    type Error = InMemoryFailure;
+
+    async fn fixed_charges_on(
+        &self,
+        day: CalendarDay,
+    ) -> Result<Vec<VenueFixedCharge>, InMemoryFailure> {
+        let on_the_day = |amounts: &[(CalendarDay, Amount)]| {
+            (amounts.iter().rev())
+                .find(|(from, _)| from.compare(&day) != Sign::Positive)
+                .map(|(_, per_month)| per_month.clone())
+        };
+        Ok((self.fixed_charges.iter())
+            .filter_map(|(name, amounts)| {
+                Some(VenueFixedCharge {
+                    name: name.clone(),
+                    per_month: on_the_day(amounts)?,
+                })
+            })
+            .collect())
+    }
+}
+
+/// The identifier of the example charge.
+pub fn a_charge_id() -> ChargeId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0d51).into()
+}
+
+/// An example charge, valid as it is, of the example forecast: "Loyer exemple", a charge of each
+/// month of 400 €, low and high, without a change, by contract, without a note.
+/// `a_charge().named("…").of_kind(kind).build()`.
+pub fn a_charge() -> ChargeBuilder {
+    ChargeBuilder(ChargeDescription {
+        id: a_charge_id(),
+        forecast_id: a_forecast_id(),
+        name: "Loyer exemple".to_string(),
+        kind: ChargeKind::EachMonth {
+            estimate: Estimate::exactly(Amount::of_euros(Ratio::from(400))),
+            changes: Vec::new(),
+        },
+        source: AssumptionSource::Contract,
+        note: None,
+    })
+}
+
+pub struct ChargeBuilder(ChargeDescription);
+
+impl ChargeBuilder {
+    pub fn with_id(mut self, id: ChargeId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    pub fn of_kind(mut self, kind: ChargeKind) -> Self {
+        self.0.kind = kind;
+        self
+    }
+
+    pub fn from(mut self, source: AssumptionSource) -> Self {
+        self.0.source = source;
+        self
+    }
+
+    pub fn noted(mut self, note: &str) -> Self {
+        self.0.note = Some(note.to_string());
+        self
+    }
+
+    /// The charge, or a panic: a builder builds no charge the domain refuses.
+    pub fn build(self) -> Charge {
+        Charge::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// The identifier of the example person of the staff.
+pub fn a_staff_member_id() -> StaffMemberId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0d71).into()
+}
+
+/// An example person of the staff, valid as it is, of the example forecast: "Renfort exemple",
+/// 15,00 € an hour, 10 h each month, estimated, without a description nor a note.
+/// `a_staff_member().named("…").paid(cost).working(hours).build()`.
+pub fn a_staff_member() -> StaffMemberBuilder {
+    StaffMemberBuilder(StaffMemberDescription {
+        id: a_staff_member_id(),
+        forecast_id: a_forecast_id(),
+        name: "Renfort exemple".to_string(),
+        description: None,
+        hourly_cost: Amount::of_euros(Ratio::from(15)),
+        hours: each_month(Ratio::from(10)),
+        source: AssumptionSource::Estimated,
+        note: None,
+    })
+}
+
+pub struct StaffMemberBuilder(StaffMemberDescription);
+
+impl StaffMemberBuilder {
+    pub fn with_id(mut self, id: StaffMemberId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    pub fn described(mut self, description: &str) -> Self {
+        self.0.description = Some(description.to_string());
+        self
+    }
+
+    pub fn paid(mut self, hourly_cost: Amount) -> Self {
+        self.0.hourly_cost = hourly_cost;
+        self
+    }
+
+    pub fn working(mut self, hours: OfTheMonths) -> Self {
+        self.0.hours = hours;
+        self
+    }
+
+    /// The person, or a panic: a builder builds no person the domain refuses.
+    pub fn build(self) -> StaffMember {
+        StaffMember::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 

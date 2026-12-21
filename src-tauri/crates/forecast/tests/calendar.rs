@@ -7,7 +7,7 @@ mod support;
 
 use std::sync::Arc;
 
-use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, a_forecast};
+use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVenue, a_forecast};
 use comptoir_forecast::{
     ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest, ChangeMonthRequest,
     DAYS_MESSAGE, Forecast, ForecastChange, ForecastChanging, ForecastField,
@@ -90,9 +90,12 @@ impl Given {
     }
 
     fn start(&self) -> Forecast {
+        let venue = InMemoryVenue::default();
         let ports = StartForecastPorts {
             writes: &self.unit,
             station_time: &self.station_time,
+            ids: &IdsInOrder::default(),
+            venue: &venue,
         };
         let request = StartForecastRequest {
             id: the_forecast_id(),

@@ -616,10 +616,14 @@ fn refuses_the_undo_of_the_start_once_a_sale_was_added() {
     );
     let unit = InMemoryForecast::default().unit(recorder);
     let station_time = comptoir_kernel::testing::FixedStationTime::at(time(NOW), 1);
+    let ids = IdsInOrder::default();
+    let venue = comptoir_forecast::testing::InMemoryVenue::default();
     let started = comptoir_forecast::start_forecast(
         comptoir_forecast::StartForecastPorts {
             writes: &unit,
             station_time: &station_time,
+            ids: &ids,
+            venue: &venue,
         },
         comptoir_forecast::StartForecastRequest {
             id: the_forecast_id(),

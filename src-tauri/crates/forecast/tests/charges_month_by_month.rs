@@ -135,7 +135,7 @@ fn the_rent_without_its_change_stays_at_400_euros() {
     let without = rent
         .without_change(change)
         .unwrap_or_else(|refusal| panic!("{}", refusal.message));
-    let years = the_years_of(&[without.clone()], the_sales_of_the_set());
+    let years = the_years_of(std::slice::from_ref(&without), the_sales_of_the_set());
 
     assert!(without.changes().is_empty());
     let months = each_month(&years, loyer());

@@ -9,12 +9,12 @@
 #![allow(dead_code)]
 
 use comptoir_example_data::{
-    ExampleChargeKind, ExampleContributionBase, ExampleData, ExampleEstimate,
+    ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData, ExampleEstimate,
     ExampleForecastCharge, ExampleForecastSale, ExampleMonth, ExampleProduct, ExampleSaleWay,
     ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data, forecast_cases,
     forecast_id,
 };
-use comptoir_forecast::testing::InMemoryProducts;
+use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     AssumptionSource, BasketLine, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind,
     ContributionBase, DatedChange, Estimate, Forecast, ForecastDescription, ForecastId, Helper,
@@ -435,4 +435,25 @@ pub fn the_staff_of_the_set() -> Vec<StaffMember> {
         .iter()
         .map(staff_member_of)
         .collect()
+}
+
+/// The fixed charges of the venue of the set in memory, each with what it counts for a month from
+/// each of its days, a yearly amount a twelfth: 1 035 € a month on the set's today.
+pub fn the_venue_of_the_set() -> InMemoryVenue {
+    let twelfth = Ratio::of(1, 12);
+    example_data()
+        .fixed_charges
+        .iter()
+        .fold(InMemoryVenue::default(), |venue, charge| {
+            let amounts = (charge.amounts.iter())
+                .map(|amount| {
+                    let per_month = match amount.period {
+                        ExampleChargePeriod::Month => amount.amount.clone(),
+                        ExampleChargePeriod::Year => amount.amount.times(&twelfth),
+                    };
+                    (amount.date, per_month)
+                })
+                .collect();
+            venue.charging(charge.name, amounts)
+        })
 }
