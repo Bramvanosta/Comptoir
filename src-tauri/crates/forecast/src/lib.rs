@@ -44,6 +44,17 @@ pub use application::undo_write::{
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};
+pub use domain::charge::{
+    CHARGE_AMOUNT_MESSAGE, CHARGE_NAME_TAKEN_MESSAGE, Charge, ChargeChangeId, ChargeDescription,
+    ChargeField, ChargeId, ChargeKind, ChargeKindKey, ChargeOutcome, DatedChange, Estimate,
+    MONTH_ALREADY_CHANGED_MESSAGE, MONTH_OF_THE_YEAR_MESSAGE, NOT_OF_EACH_MONTH_MESSAGE,
+    RANGE_MESSAGE, SALE_TWICE_MESSAGE, SHARE_RATE_MESSAGE, SharedSales, UNKNOWN_CHANGE_MESSAGE,
+    VenueFixedCharge,
+};
+pub use domain::charges_of_the_years::{
+    ChargeFigures, ChargeOfTheYears, ChargesOfTheYears, MONTHS_IN_THE_YEARS, StaffMonth,
+    StaffOfTheYears, YEARS,
+};
 pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,
@@ -61,3 +72,7 @@ pub use domain::sale_unit::{
     MissingInAUnit, SaleUnit, SaleUnitKind, UnitLine, mean_cost_rate, unit_of,
 };
 pub use domain::sales_of_the_year::{MonthOfTheSales, SaleFigures, SaleOfTheYear, SalesOfTheYear};
+pub use domain::staff::{
+    STAFF_AMOUNT_MESSAGE, STAFF_NAME_TAKEN_MESSAGE, StaffField, StaffMember,
+    StaffMemberDescription, StaffMemberId, StaffOutcome,
+};

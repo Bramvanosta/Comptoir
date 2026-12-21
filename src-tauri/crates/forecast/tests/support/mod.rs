@@ -9,14 +9,18 @@
 #![allow(dead_code)]
 
 use comptoir_example_data::{
-    ExampleContributionBase, ExampleData, ExampleForecastSale, ExampleMonth, ExampleProduct,
-    ExampleSaleWay, ExampleSource, ForecastValue, example_data, forecast_cases, forecast_id,
+    ExampleChargeKind, ExampleContributionBase, ExampleData, ExampleEstimate,
+    ExampleForecastCharge, ExampleForecastSale, ExampleMonth, ExampleProduct, ExampleSaleWay,
+    ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data, forecast_cases,
+    forecast_id,
 };
 use comptoir_forecast::testing::InMemoryProducts;
 use comptoir_forecast::{
-    AssumptionSource, BasketLine, ChannelId, ContributionBase, Forecast, ForecastDescription,
-    ForecastId, Helper, MarketPieces, Month, OfTheMonths, PieceCost, Product,
-    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season,
+    AssumptionSource, BasketLine, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind,
+    ContributionBase, DatedChange, Estimate, Forecast, ForecastDescription, ForecastId, Helper,
+    MarketPieces, Month, OfTheMonths, PieceCost, Product, ProductForTheForecast, RecipeCost, Sale,
+    SaleDescription, SaleId, SaleWay, Season, SharedSales, StaffMember, StaffMemberDescription,
+    StaffMemberId,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -309,4 +313,126 @@ pub fn the_products_of_the_set() -> InMemoryProducts {
         products = products.selling(channel_of_the_set.id.into(), vec![on_the_channel]);
     }
     products
+}
+
+/// The identifier of the charge of the set at its place, from 1: the rent is the first, the card
+/// the eighth.
+pub fn charge_of_the_set(count: u128) -> ChargeId {
+    forecast_id::charge(count).into()
+}
+
+pub fn loyer() -> ChargeId {
+    charge_of_the_set(1)
+}
+
+pub fn carte_bancaire() -> ChargeId {
+    charge_of_the_set(8)
+}
+
+pub fn hygiene() -> ChargeId {
+    charge_of_the_set(9)
+}
+
+/// The person of the staff of the set, "Renfort d'été".
+pub fn renfort() -> StaffMemberId {
+    forecast_id::staff(1).into()
+}
+
+fn month_of(month: ExampleMonth) -> Month {
+    Month::of(month.year, month.month).unwrap_or_else(|| panic!("a month of the set"))
+}
+
+fn estimate_of(estimate: &ExampleEstimate) -> Estimate {
+    Estimate {
+        low: estimate.low.clone(),
+        kept: estimate.kept.clone(),
+        high: estimate.high.clone(),
+    }
+}
+
+fn kind_of(kind: &ExampleChargeKind) -> ChargeKind {
+    match kind {
+        ExampleChargeKind::EachMonth { estimate, changes } => ChargeKind::EachMonth {
+            estimate: estimate_of(estimate),
+            changes: changes
+                .iter()
+                .map(|change| DatedChange {
+                    id: change.id.into(),
+                    from: month_of(change.from),
+                    amount: change.amount.clone(),
+                })
+                .collect(),
+        },
+        ExampleChargeKind::EachYear {
+            estimate,
+            month,
+            is_a_tax,
+        } => ChargeKind::EachYear {
+            estimate: estimate_of(estimate),
+            month: *month,
+            is_a_tax: *is_a_tax,
+        },
+        ExampleChargeKind::ShareOfSales { rate, sales } => ChargeKind::ShareOfSales {
+            rate: rate.clone(),
+            sales: match sales {
+                ExampleSharedSales::Every => SharedSales::Every,
+                ExampleSharedSales::Named(named) => {
+                    SharedSales::Named(named.iter().map(|&id| id.into()).collect())
+                }
+            },
+        },
+        ExampleChargeKind::Start {
+            amount,
+            is_a_charge,
+        } => ChargeKind::Start {
+            amount: amount.clone(),
+            is_a_charge: *is_a_charge,
+        },
+    }
+}
+
+fn charge_of(charge: &ExampleForecastCharge) -> Charge {
+    Charge::define(ChargeDescription {
+        id: charge.id.into(),
+        forecast_id: the_forecast_id(),
+        name: charge.name.to_string(),
+        kind: kind_of(&charge.kind),
+        source: source_of(charge.source),
+        note: charge.note.map(str::to_string),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The twelve charges of the forecast of the set, in their order.
+pub fn the_charges_of_the_set() -> Vec<Charge> {
+    example_data()
+        .forecast
+        .charges
+        .iter()
+        .map(charge_of)
+        .collect()
+}
+
+fn staff_member_of(member: &ExampleStaff) -> StaffMember {
+    StaffMember::define(StaffMemberDescription {
+        id: member.id.into(),
+        forecast_id: the_forecast_id(),
+        name: member.name.to_string(),
+        description: Some(member.description.to_string()),
+        hourly_cost: member.hourly_cost.clone(),
+        hours: months(&member.hours),
+        source: source_of(member.source),
+        note: member.note.map(str::to_string),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The staff of the forecast of the set, "Renfort d'été".
+pub fn the_staff_of_the_set() -> Vec<StaffMember> {
+    example_data()
+        .forecast
+        .staff
+        .iter()
+        .map(staff_member_of)
+        .collect()
 }

@@ -28,9 +28,12 @@ macro_rules! identifier {
 
 pub mod assumption;
 pub mod calendar;
+pub mod charge;
+pub mod charges_of_the_years;
 pub mod forecast;
 pub mod month;
 pub mod product;
 pub mod sale;
 pub mod sale_unit;
 pub mod sales_of_the_year;
+pub mod staff;
