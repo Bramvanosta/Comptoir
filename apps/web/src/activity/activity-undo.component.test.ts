@@ -764,9 +764,11 @@ const REMOVAL_READ = cookieRead(REMOVAL, "deleted", {
   after: null,
   whole: "removed",
 });
+// A name no font fits beside its change in the inspector, so the test holds in the container too.
+const LONG_COMPONENT = "bicarbonate alimentaire extra-fin";
 const DOSE_READ = cookieRead(DOSE, "changed", {
   label: "Quantité",
-  title: "bicarbonate alimentaire",
+  title: LONG_COMPONENT,
   detail: "quantité",
   before: "4 g",
   after: "5 g",
@@ -781,6 +783,9 @@ test("CPT-34: a component removed is one row, what it is with its quantity struc
 
   await select(page, "Cookie chocolat noisette");
 
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Cookie chocolat noisette",
+  );
   expect(await rowsOfTheChange(page)).toEqual([
     ["bicarbonate alimentaire, 4 g", "Retiré", null, null],
   ]);
@@ -798,9 +803,10 @@ test("CPT-34: a name longer than the room beside its change is shown whole, its 
 
   await select(page, "Cookie chocolat noisette");
 
-  expect(await rowsOfTheChange(page)).toEqual([
-    ["bicarbonate alimentaire", "quantité", "4 g", "5 g"],
-  ]);
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Cookie chocolat noisette",
+  );
+  expect(await rowsOfTheChange(page)).toEqual([[LONG_COMPONENT, "quantité", "4 g", "5 g"]]);
   const row = inspector(page).getByRole("list", { name: "Le changement" }).getByRole("listitem");
   const name = row.locator(".ui-row-text > b");
   expect(await name.evaluate((shown) => shown.scrollWidth <= shown.clientWidth)).toBe(true);
