@@ -122,6 +122,7 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Calendar | calendrier | The days open and the season of each month of the first year; a forecast started proposes Monday to Friday of each month | The share of a typical month, which it replaces |
 | Day open | jour ouvert | A day the venue sells, half days counted; a month without one is closed ("fermé") | |
 | Season | saison | Winter ("hiver") or summer ("été"), the season of a month, which sets the visitors and the participants a day | |
+| Busiest month | le mois le plus chargé | The month of the first year whose sales take the most hours of work, the work of the steps of the recipes and of the gatherings without the service in the room; the first of them on equal hours | |
 | Charge of each month | charge de chaque mois | A charge of the forecast paid each month, with a low and a high estimate, the amount kept, its source and its note; a forecast started proposes one for each fixed charge of the venue | A fixed charge of the venue |
 | Charge of each year | charge de chaque année | A charge paid once a year in its month, a tax or not | A charge of each month |
 | Dated change | changement | Another amount of a charge of each month from a month on, a rent that rises | A change of a scenario |
