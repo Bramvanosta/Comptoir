@@ -12,16 +12,17 @@ use super::charge_journal::{CHARGE_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND};
 use super::forecast::{
     ChangeForecastOutcome, FORECAST_OBJECT_KIND, JOURNALED_FORECAST, change_with_its_entry,
 };
-use super::investment_journal::INVESTMENT_OBJECT_KIND;
+use super::investment_journal::{FINANCING_OBJECT_KIND, INVESTMENT_OBJECT_KIND};
 use super::ports::{
-    ChargeRepository, ForecastAddition, ForecastRepository, InvestmentRepository, SaleAddition,
-    SaleRepository, StaffRepository,
+    ChargeRepository, FinancingRepository, ForecastAddition, ForecastRepository,
+    InvestmentRepository, SaleAddition, SaleRepository, StaffRepository,
 };
 use super::sale_journal::{
     ALL_FIELDS, FlatSale, JOURNALED_SALE, SALE_OBJECT_KIND, months_of, name_of as sale_field_name,
 };
 use crate::domain::calendar::{Season, SeasonsOfTheMonths};
 use crate::domain::charge::ChargeOutcome;
+use crate::domain::financing::FinancingOutcome;
 use crate::domain::forecast::{
     ContributionBase, Forecast, ForecastChange, ForecastField, HoursOfTheMonths,
 };
@@ -50,6 +51,8 @@ pub enum UndoForecastWriteOutcome {
     /// The investment the write changed or deleted is refused its change back, by the rules of an
     /// investment.
     InvestmentNotChanged(InvestmentOutcome),
+    /// The loan or the aid the write changed or deleted is refused its change back, by its rules.
+    FinancingNotChanged(FinancingOutcome),
 }
 
 /// What undoing a write of the forecast goes through: the write unit.
@@ -68,9 +71,10 @@ pub struct UndoForecastWriteRequest {
 type Undone = Result<(), Refusal<UndoForecastWriteOutcome>>;
 
 /// What belongs to an object of the forecast, each later ticket adding the objects the forecast
-/// holds: a sale, a charge, a person of the staff and an investment name their forecast by
-/// `forecastId`, so that one added since the forecast was started is a later change of that start.
-pub const FORECAST_OWNED: [OwnedBy; 4] = [
+/// holds: a sale, a charge, a person of the staff, an investment, a loan and an aid name their
+/// forecast by `forecastId`, so that one added since the forecast was started is a later change of
+/// that start.
+pub const FORECAST_OWNED: [OwnedBy; 5] = [
     OwnedBy {
         object_kind: SALE_OBJECT_KIND,
         field: "forecastId",
@@ -91,16 +95,22 @@ pub const FORECAST_OWNED: [OwnedBy; 4] = [
         field: "forecastId",
         or_changing: None,
     },
+    OwnedBy {
+        object_kind: FINANCING_OBJECT_KIND,
+        field: "forecastId",
+        or_changing: None,
+    },
 ];
 
 /// The kinds of the objects of the forecast. A write that holds an object of another kind is a
 /// write across contexts.
-pub const FORECAST_KINDS: [&str; 5] = [
+pub const FORECAST_KINDS: [&str; 6] = [
     FORECAST_OBJECT_KIND,
     SALE_OBJECT_KIND,
     CHARGE_OBJECT_KIND,
     STAFF_MEMBER_OBJECT_KIND,
     INVESTMENT_OBJECT_KIND,
+    FINANCING_OBJECT_KIND,
 ];
 
 /// Undoes a write of the forecast from the change journal (CPT-16.1), in one unit journaled as the
@@ -118,7 +128,8 @@ pub const FORECAST_KINDS: [&str; 5] = [
 /// and `gone` when the forecast is. Whether the products of a sale are still sold on its channel
 /// is not read: its unit says those that are not. A charge or a person of the staff is undone as a
 /// sale is, a charge deleted coming back with its dated changes under their identifiers (`charges`
-/// below), and an investment as a person of the staff is (`investments` below). A write that holds an object of another context is not undone here
+/// below), and an investment, a loan and an aid as a person of the staff is (`investments`
+/// below). A write that holds an object of another context is not undone here
 /// (`across_contexts`): its undo goes across the contexts (CPT-16.18).
 pub async fn undo_forecast_write<U>(
     ports: UndoForecastWritePorts<'_, U>,
@@ -131,6 +142,7 @@ where
         + ChargeRepository<Error = U::Error>
         + StaffRepository<Error = U::Error>
         + InvestmentRepository<Error = U::Error>
+        + FinancingRepository<Error = U::Error>
         + WriteToUndoReading<Error = U::Error>,
 {
     let UndoForecastWriteRequest { write, actor } = request;
@@ -174,6 +186,7 @@ where
         + ChargeRepository<Error = E>
         + StaffRepository<Error = E>
         + InvestmentRepository<Error = E>
+        + FinancingRepository<Error = E>
         + WriteToUndoReading<Error = E>,
 {
     let Some(to_undo) = stores.write_to_undo(write, &FORECAST_OWNED).await? else {
@@ -217,7 +230,8 @@ where
         + SaleRepository<Error = E>
         + ChargeRepository<Error = E>
         + StaffRepository<Error = E>
-        + InvestmentRepository<Error = E>,
+        + InvestmentRepository<Error = E>
+        + FinancingRepository<Error = E>,
 {
     for entry in written.iter().rev() {
         let undone = match (entry.object_kind(), entry.action()) {
@@ -233,7 +247,7 @@ where
             (CHARGE_OBJECT_KIND | STAFF_MEMBER_OBJECT_KIND, _) => {
                 charges::undo_the_entry(stores, entries, entry).await?
             }
-            (INVESTMENT_OBJECT_KIND, _) => {
+            (INVESTMENT_OBJECT_KIND | FINANCING_OBJECT_KIND, _) => {
                 investments::undo_the_entry(stores, entries, entry).await?
             }
             (_, ChangeAction::Created) => remove_what_it_started(stores, entries, entry).await?,
@@ -396,6 +410,9 @@ fn change_of(entry: &ChangeEntry) -> Result<ForecastChange, Refusal<UndoOutcome>
             ForecastField::Seasons => {
                 let told = the_value_before(entry, name).ok_or_else(unreadable)?;
                 change.seasons = Some(seasons_of(told).ok_or_else(unreadable)?);
+            }
+            ForecastField::OwnContribution => {
+                change.own_contribution = Some(Amount::of_euros(before.ratio(name)?));
             }
         }
     }

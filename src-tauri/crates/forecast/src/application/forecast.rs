@@ -1,7 +1,7 @@
 //! The use cases of the forecast: started, read and changed, each write journaled as `forecast`
 //! with its fields `firstMonth`, `contributionRate`, `contributionBase`, `netPayAimedFor`,
-//! `hours`, `changeOfTheSecondYear`, `changeOfTheThirdYear`, and its calendar, `daysOpen` and
-//! `seasons`.
+//! `hours`, `changeOfTheSecondYear`, `changeOfTheThirdYear`, its calendar, `daysOpen` and
+//! `seasons`, and `ownContribution`.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
@@ -41,6 +41,7 @@ fn name_of(field: ForecastField) -> &'static str {
         ForecastField::ChangeOfTheThirdYear => "changeOfTheThirdYear",
         ForecastField::DaysOpen => "daysOpen",
         ForecastField::Seasons => "seasons",
+        ForecastField::OwnContribution => "ownContribution",
     }
 }
 
@@ -48,7 +49,7 @@ fn name_of(field: ForecastField) -> &'static str {
 /// amount in euros and a change in their exact wire form, `null` for none, the key of the base,
 /// the hours as the list of the twelve months in their exact wire form, or `null`, the days open as
 /// the list of the twelve months in their exact wire form, and the seasons as the list of the keys
-/// of the twelve months, `null` for a month without one.
+/// of the twelve months, `null` for a month without one; the own contribution in euros.
 fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
     match field {
         ForecastField::FirstMonth => json!(forecast.first_month().to_string()),
@@ -76,6 +77,9 @@ fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
                 .map(|season| season.map_or(Value::Null, |season| json!(season.key())))
                 .collect(),
         ),
+        ForecastField::OwnContribution => {
+            journaled_ratio(Some(forecast.own_contribution().euros()))
+        }
     }
 }
 
@@ -182,7 +186,8 @@ pub async fn read_forecast<R: ForecastReading>(forecast: &R) -> Result<Option<Fo
 pub enum ChangeForecastOutcome {
     /// `invalid_rate`: the contribution rate is below zero, or 100 % or more.
     InvalidRate,
-    /// `invalid_amount`: the net pay aimed for, or the hours of a month, is below zero.
+    /// `invalid_amount`: the net pay aimed for, the hours of a month or the own contribution is
+    /// below zero.
     InvalidAmount(ForecastField),
     /// `invalid_change`: the change of the sales of a year is below -100 %.
     InvalidChange(ForecastField),

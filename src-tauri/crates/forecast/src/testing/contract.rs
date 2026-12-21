@@ -19,6 +19,7 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::a_loan;
 use super::an_investment;
 use super::{
     InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
@@ -32,6 +33,11 @@ use crate::{
     StaffMemberChange, StaffMemberRequest, StaffReading, StaffRepository, add_charge,
     add_charge_change, add_staff_member, change_staff_member, delete_charge, delete_staff_member,
     remove_charge_change,
+};
+use crate::{
+    AddFinancingRequest, ChangeFinancingRequest, FINANCING_OBJECT_KIND, Financing, FinancingChange,
+    FinancingKind, FinancingReading, FinancingRepository, FinancingRequest, add_financing,
+    change_financing, delete_financing,
 };
 use crate::{
     AddInvestmentRequest, ChangeInvestmentRequest, INVESTMENT_OBJECT_KIND, Investment,
@@ -62,14 +68,16 @@ pub trait ForecastHarness: Sized {
         + SaleRepository<Error = Self::Error>
         + ChargeRepository<Error = Self::Error>
         + StaffRepository<Error = Self::Error>
-        + InvestmentRepository<Error = Self::Error>;
+        + InvestmentRepository<Error = Self::Error>
+        + FinancingRepository<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
         + ForecastReading<Error = Self::Error>
         + SaleReading<Error = Self::Error>
         + ChargeReading<Error = Self::Error>
         + StaffReading<Error = Self::Error>
-        + InvestmentReading<Error = Self::Error>;
+        + InvestmentReading<Error = Self::Error>
+        + FinancingReading<Error = Self::Error>;
 
     /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
     async fn new(recorder: ChangeRecorder) -> Self;
@@ -153,7 +161,7 @@ fn euros(value: i64) -> Amount {
 
 /// An example forecast with every setting given: hours that differ from a month to the next, so
 /// that an adapter that mixes them up fails, a rate and a pay with their cents, a fall of the third
-/// year.
+/// year, an own contribution with its cents.
 fn a_forecast_with_every_setting() -> Forecast {
     let hours =
         [230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241].map(|h| Ratio::of(h, 2));
@@ -164,6 +172,7 @@ fn a_forecast_with_every_setting() -> Forecast {
         .working(hours)
         .changing_the_years_by(Ratio::from(12), Ratio::of(-55, 10))
         .open(the_days_of_every_setting(), the_seasons_of_every_setting())
+        .putting_in(Amount::of_cents(800_050))
         .build()
 }
 
@@ -461,6 +470,7 @@ pub async fn starts_the_forecast_journaled_with_every_setting<H: ForecastHarness
                     "seasons",
                     seasons_value(&the_seasons_proposed_from_january_2027())
                 ),
+                FieldChange::created("ownContribution", ratio("0", "1")),
             ]
         )]
     );
@@ -483,6 +493,7 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
         change_of_the_third_year: Some(every.change_of_the_third_year().clone()),
         days_open: Some(every.days_open().clone()),
         seasons: Some(*every.seasons()),
+        own_contribution: Some(every.own_contribution().clone()),
     };
     let first = changed(&harness, change.clone()).await;
     let again = changed(&harness, change).await;
@@ -533,6 +544,7 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
                     seasons_value(&the_seasons_proposed_from_january_2027()),
                     seasons_value(&the_seasons_of_every_setting())
                 ),
+                FieldChange::changed("ownContribution", ratio("0", "1"), ratio("16001", "2")),
             ]
         ))
     );
@@ -1563,6 +1575,170 @@ pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness
     );
 }
 
+// The loans and the aids.
+
+async fn financing<H: ForecastHarness>(harness: &H) -> Vec<Financing> {
+    harness
+        .unit()
+        .list_financing()
+        .await
+        .unwrap_or_else(|e| panic!("the loans and the aids: {e}"))
+}
+
+/// A loan with a deferral and a rate with its decimals, and an aid with a note.
+fn a_loan_and_an_aid() -> Vec<Financing> {
+    let loan = a_loan()
+        .with_id(id(0x91).into())
+        .of_kind(FinancingKind::Loan {
+            amount: Amount::of_cents(1_000_050),
+            yearly_rate: Ratio::of(415, 100),
+            months: 84,
+            deferral: 6,
+        })
+        .build();
+    let aid = a_loan()
+        .with_id(id(0xa1).into())
+        .named("Aide exemple")
+        .of_kind(FinancingKind::Aid {
+            amount: euros(1_500),
+            month: month(2027, 4),
+        })
+        .noted("Aide régionale exemple")
+        .build();
+    vec![loan, aid]
+}
+
+/// Keeps a loan and an aid and reads each back as it was added, in their order, outside a unit
+/// and for a change; one whose name another has, whatever the case of its letters, is refused as a
+/// value. A replacement or a removal of one none has says so and changes nothing; one of a loan
+/// kept replaces it in its place, its kind changed too, or removes it alone.
+pub async fn keeps_replaces_and_removes_the_loans_and_the_aids_in_their_order<
+    H: ForecastHarness,
+>() {
+    let harness = harness::<H>().await;
+    let [loan, aid] =
+        <[Financing; 2]>::try_from(a_loan_and_an_aid()).unwrap_or_else(|_| panic!("two"));
+    let twin = a_loan()
+        .with_id(id(0x99).into())
+        .named("AIDE exemple")
+        .build();
+    let none = a_loan().with_id(id(0x98).into()).build();
+    let loan_changed = loan
+        .redefined(crate::FinancingDescription {
+            kind: FinancingKind::Aid {
+                amount: euros(500),
+                month: month(2029, 12),
+            },
+            ..loan.description()
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert!(financing(&harness).await.is_empty());
+
+    let (additions, before, for_a_change) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let before = (
+            stores.replace_financing(&none).await?,
+            stores.remove_financing(none.id()).await?,
+        );
+        let mut additions = Vec::new();
+        for one in [&loan, &aid, &twin] {
+            additions.push(stores.add_financing(one).await?);
+        }
+        Ok((additions, before, stores.find_financing_for_change().await?))
+    })
+    .await;
+    let kept = financing(&harness).await;
+    let changed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let replaced = stores.replace_financing(&loan_changed).await?;
+        Ok((replaced, stores.remove_financing(aid.id()).await?))
+    })
+    .await;
+
+    assert_eq!(
+        additions,
+        [
+            NamedAddition::Added,
+            NamedAddition::Added,
+            NamedAddition::NameTaken
+        ]
+    );
+    assert_eq!(before, (false, false));
+    assert_eq!(for_a_change, [loan.clone(), aid.clone()]);
+    assert_eq!(kept, [loan, aid]);
+    assert_eq!(changed, (true, true));
+    assert_eq!(financing(&harness).await, [loan_changed]);
+}
+
+/// A loan added, changed and deleted through its use cases is kept as each says, its entries
+/// holding every field of a loan when added and deleted, those that differ when changed.
+pub async fn adds_changes_and_deletes_a_loan_journaled<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    started(&harness).await;
+    let ports = || InvestmentWritePorts {
+        writes: harness.unit(),
+    };
+    let loan = a_loan().build();
+    let description = loan.description();
+
+    let added = add_financing(
+        ports(),
+        AddFinancingRequest {
+            id: description.id,
+            name: description.name,
+            kind: description.kind,
+            source: description.source,
+            note: description.note,
+            actor: the_person(),
+        },
+    );
+    let added = kept("the addition", added.await);
+    let changed = change_financing(
+        ports(),
+        ChangeFinancingRequest {
+            id: added.id(),
+            change: FinancingChange {
+                kind: Some(FinancingKind::Loan {
+                    amount: euros(6_000),
+                    yearly_rate: Ratio::from(3),
+                    months: 36,
+                    deferral: 3,
+                }),
+                ..FinancingChange::default()
+            },
+            actor: the_person(),
+        },
+    );
+    let changed = kept("the change", changed.await);
+    let request = FinancingRequest {
+        id: added.id(),
+        actor: the_person(),
+    };
+    let deleted = kept("the deletion", delete_financing(ports(), request).await);
+
+    assert_eq!(added, loan);
+    assert_eq!(deleted, changed.financing);
+    assert!(financing(&harness).await.is_empty());
+    let every_field = names(&[
+        "forecastId",
+        "name",
+        "kind",
+        "source",
+        "note",
+        "amount",
+        "yearlyRate",
+        "months",
+        "deferral",
+    ]);
+    assert_eq!(
+        journaled_of(&harness, FINANCING_OBJECT_KIND).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (ChangeAction::Changed, names(&["deferral"])),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `forecast_contract!(Harness, #[test] with
 /// at_once)` or `forecast_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1588,6 +1764,8 @@ macro_rules! forecast_contract {
             starts_the_forecast_proposing_the_fixed_charges_of_the_venue,
             keeps_replaces_and_removes_the_investments_in_their_order,
             adds_changes_and_deletes_an_investment_journaled,
+            keeps_replaces_and_removes_the_loans_and_the_aids_in_their_order,
+            adds_changes_and_deletes_a_loan_journaled,
         );
     };
 }

@@ -12,11 +12,13 @@
 //! months together, their hours and the busiest month. Its charges, of each month with their dated
 //! changes, of each year, in a share of sales and of the start, and its staff paid by the hour,
 //! each over the three years. Its investments, by category, each depreciated month by month over
-//! its years. Its application: the use cases that start the forecast, proposing
+//! its years; its financing, the own contribution, the loans, each with its schedule, and the
+//! aids; and its start, what it needs and what is left on the account. Its application: the use cases that start the forecast, proposing
 //! the venue's fixed charges, read and change it and a month of its calendar, each write journaled
 //! as `forecast`, those of its sales, journaled as `forecast-sale`, of its charges and its staff,
 //! journaled as `forecast-charge` and `forecast-staff-member`, of its investments, journaled as
-//! `forecast-investment`, the sales of the year and the
+//! `forecast-investment`, of its loans and aids, journaled as `forecast-financing`, the start
+//! read, the sales of the year and the
 //! charges of the years read, and the undo of a write of the forecast, through its ports, the
 //! forecast written in a unit and read outside one.
 
@@ -36,22 +38,29 @@ pub use application::charges::{
     add_charge_change, add_staff_member, change_charge, change_staff_member, delete_charge,
     delete_staff_member, list_charges, list_staff, read_charges_of_the_years, remove_charge_change,
 };
+pub use application::financing::{
+    AddFinancingRequest, ChangeFinancingRequest, FinancingChange, FinancingChanging,
+    FinancingRequest, UNKNOWN_FINANCING_MESSAGE, add_financing, change_financing, delete_financing,
+    list_financing, read_the_start,
+};
 pub use application::forecast::{
     ALREADY_STARTED_MESSAGE, ChangeForecastOutcome, ChangeForecastPorts, ChangeForecastRequest,
     ChangeMonthRequest, FORECAST_OBJECT_KIND, JOURNALED_FORECAST, MONTH_NOT_IN_THE_YEAR_MESSAGE,
     NO_FORECAST_MESSAGE, StartForecastOutcome, StartForecastPorts, StartForecastRequest,
     change_forecast, change_month, read_forecast, start_forecast,
 };
-pub use application::investment_journal::{INVESTMENT_OBJECT_KIND, JOURNALED_INVESTMENT};
+pub use application::investment_journal::{
+    FINANCING_OBJECT_KIND, INVESTMENT_OBJECT_KIND, JOURNALED_FINANCING, JOURNALED_INVESTMENT,
+};
 pub use application::investments::{
     AddInvestmentRequest, ChangeInvestmentRequest, InvestmentChange, InvestmentChanging,
     InvestmentRequest, InvestmentWritePorts, UNKNOWN_INVESTMENT_MESSAGE, add_investment,
     change_investment, delete_investment, list_investments, read_depreciation_of_the_years,
 };
 pub use application::ports::{
-    ChargeReading, ChargeRepository, FixedChargesOfTheVenue, ForecastAddition, ForecastReading,
-    ForecastRepository, InvestmentReading, InvestmentRepository, NamedAddition,
-    ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
+    ChargeReading, ChargeRepository, FinancingReading, FinancingRepository, FixedChargesOfTheVenue,
+    ForecastAddition, ForecastReading, ForecastRepository, InvestmentReading, InvestmentRepository,
+    NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
     StaffRepository,
 };
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
@@ -80,10 +89,16 @@ pub use domain::charges_of_the_years::{
     ChargeFigures, ChargeOfTheYears, ChargesOfTheYears, MONTHS_IN_THE_YEARS, StaffMonth,
     StaffOfTheYears, YEARS,
 };
+pub use domain::financing::{
+    AID_MONTH_MESSAGE, FINANCING_AMOUNT_MESSAGE, FINANCING_NAME_TAKEN_MESSAGE, Financing,
+    FinancingDescription, FinancingField, FinancingId, FinancingKind, FinancingKindKey,
+    FinancingOutcome, LOAN_MESSAGE, LONGEST_DEFERRAL_MONTHS, LONGEST_LOAN_MONTHS, LoanSchedule,
+    ScheduleMonth, TheStart, by_kind,
+};
 pub use domain::forecast::{
     CHANGE_MESSAGE, ContributionBase, Forecast, ForecastChange, ForecastChanging,
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,
-    HoursOfTheMonths, PAY_MESSAGE, RATE_MESSAGE,
+    HoursOfTheMonths, OWN_CONTRIBUTION_MESSAGE, PAY_MESSAGE, RATE_MESSAGE,
 };
 pub use domain::investment::{
     DEPRECIATION_MESSAGE, DepreciationOfTheYears, INVESTMENT_AMOUNT_MESSAGE,

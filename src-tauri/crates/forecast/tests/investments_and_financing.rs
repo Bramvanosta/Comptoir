@@ -1,5 +1,6 @@
 //! The investments and the financing of the forecast through their use cases (CPT-27.5 AC1, AC4
-//! and AC5): listed by category and depreciated, on the store in memory holding the forecast of
+//! and AC5): the investments listed by category and depreciated, the loans and the aid, refused,
+//! deleted and undone, and the start, on the store in memory holding the forecast of
 //! the example data, its charges, its investments and its financing. Every figure is an example of
 //! a fictional tea room.
 
@@ -8,6 +9,11 @@ mod support;
 use std::sync::Arc;
 
 use comptoir_forecast::testing::InMemoryForecast;
+use comptoir_forecast::{
+    AddFinancingRequest, ChangeForecastPorts, ChangeForecastRequest, Financing, FinancingField,
+    FinancingKind, FinancingOutcome, FinancingRequest, ForecastChange, Month, TheStart,
+    add_financing, change_forecast, delete_financing, list_financing, read_the_start,
+};
 use comptoir_forecast::{
     AddInvestmentRequest, AssumptionSource, ChangeInvestmentRequest, Estimate, Investment,
     InvestmentChange, InvestmentOutcome, InvestmentRequest, InvestmentWritePorts,
@@ -20,7 +26,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_on
 use comptoir_journal::{Actor, ChangeRecorder, WriteId};
 use comptoir_kernel::{Amount, Ratio, Refusal};
 use support::{
-    investment_of_the_set, the_charges_of_the_set, the_forecast_of_the_set,
+    aide_a_la_creation, emprunt_bancaire, investment_of_the_set, pret_d_honneur,
+    the_charges_of_the_set, the_financing_of_the_set, the_forecast_of_the_set,
     the_investments_of_the_set,
 };
 use uuid::Uuid;
@@ -36,11 +43,12 @@ struct Given {
 }
 
 impl Given {
-    /// The forecast of the set with its charges and its investments.
+    /// The forecast of the set with its charges, its investments and its financing.
     fn the_set() -> Self {
         let store = InMemoryForecast::holding(the_forecast_of_the_set())
             .with_charges(the_charges_of_the_set())
-            .with_investments(the_investments_of_the_set());
+            .with_investments(the_investments_of_the_set())
+            .with_financing(the_financing_of_the_set());
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(NOW))),
             Arc::new(IdsInOrder::default()),
@@ -70,6 +78,24 @@ impl Given {
         request: AddInvestmentRequest,
     ) -> Result<Investment, Refusal<InvestmentOutcome>> {
         at_once(add_investment(self.ports(), request))
+            .unwrap_or_else(|e| panic!("the addition: {e}"))
+    }
+
+    fn financing(&self) -> Vec<Financing> {
+        at_once(list_financing(&self.unit)).unwrap_or_else(|e| panic!("the financing: {e}"))
+    }
+
+    fn the_start(&self) -> TheStart {
+        at_once(read_the_start(&self.unit))
+            .unwrap_or_else(|e| panic!("the start: {e}"))
+            .unwrap_or_else(|| panic!("the forecast is started"))
+    }
+
+    fn add_financing(
+        &self,
+        request: AddFinancingRequest,
+    ) -> Result<Financing, Refusal<FinancingOutcome>> {
+        at_once(add_financing(self.ports(), request))
             .unwrap_or_else(|e| panic!("the addition: {e}"))
     }
 
@@ -298,4 +324,145 @@ fn brings_back_an_investment_deleted_and_the_change_of_its_period() {
     assert_eq!(given.undo(changed), Ok(()));
 
     assert_eq!(given.investment("Machine à café, d'occasion"), coffee);
+}
+
+fn month(year: i32, month: u32) -> Month {
+    Month::of(year, month).unwrap_or_else(|| panic!("{year}-{month} is a month"))
+}
+
+fn a_loan_to_add(months: u32, deferral: u32, yearly_rate: Ratio) -> AddFinancingRequest {
+    AddFinancingRequest {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0e91).into(),
+        name: "Prêt exemple".to_string(),
+        kind: FinancingKind::Loan {
+            amount: euros(3_000),
+            yearly_rate,
+            months,
+            deferral,
+        },
+        source: AssumptionSource::Quote,
+        note: None,
+        actor: Actor::Person,
+    }
+}
+
+fn an_aid_to_add(of: Month) -> AddFinancingRequest {
+    AddFinancingRequest {
+        name: "Aide exemple".to_string(),
+        kind: FinancingKind::Aid {
+            amount: euros(500),
+            month: of,
+        },
+        ..a_loan_to_add(12, 0, Ratio::zero())
+    }
+}
+
+#[test]
+fn the_start_needs_14_150_euros_and_leaves_7_850_euros_on_the_account() {
+    let given = Given::the_set();
+
+    let start = given.the_start();
+
+    assert_eq!(
+        (start.investments.clone(), start.start.clone()),
+        (euros(12_500), euros(1_650))
+    );
+    assert_eq!(start.needs(), euros(14_150));
+    assert_eq!(start.own_contribution, euros(8_000));
+    assert_eq!(start.loans, euros(14_000));
+    assert_eq!(start.resources(), euros(22_000));
+    assert_eq!(start.left(), euros(7_850));
+    assert_eq!(
+        start.aids,
+        [(aide_a_la_creation(), month(2027, 4), euros(1_500))]
+    );
+    let listed: Vec<_> = given.financing().iter().map(Financing::id).collect();
+    assert_eq!(
+        listed,
+        [emprunt_bancaire(), pret_d_honneur(), aide_a_la_creation()]
+    );
+}
+
+#[test]
+fn the_own_contribution_is_a_setting_of_the_forecast() {
+    let given = Given::the_set();
+    let change = ChangeForecastRequest {
+        change: ForecastChange {
+            own_contribution: Some(euros(5_000)),
+            ..ForecastChange::default()
+        },
+        actor: Actor::Person,
+    };
+    at_once(change_forecast(
+        ChangeForecastPorts {
+            writes: &given.unit,
+        },
+        change,
+    ))
+    .unwrap_or_else(|e| panic!("the change: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(given.the_start().left(), euros(4_850));
+    assert_eq!(given.undo(given.latest_write()), Ok(()));
+    assert_eq!(given.the_start().left(), euros(7_850));
+}
+
+#[test]
+fn refuses_a_loan_that_is_not_one_and_an_aid_outside_the_three_years() {
+    let given = Given::the_set();
+    let before = given.entries();
+
+    let refused = [
+        given.add_financing(a_loan_to_add(0, 0, Ratio::from(4))),
+        given.add_financing(a_loan_to_add(60, 25, Ratio::from(4))),
+        given.add_financing(a_loan_to_add(60, 0, Ratio::of(-1, 10))),
+        given.add_financing(an_aid_to_add(month(2026, 12))),
+        given.add_financing(an_aid_to_add(month(2030, 1))),
+    ]
+    .map(|refused| refused.map(|_| ()).map_err(|refusal| refusal.outcome));
+
+    assert_eq!(
+        refused,
+        [
+            Err(FinancingOutcome::InvalidLoan(FinancingField::Months)),
+            Err(FinancingOutcome::InvalidLoan(FinancingField::Deferral)),
+            Err(FinancingOutcome::InvalidLoan(FinancingField::YearlyRate)),
+            Err(FinancingOutcome::InvalidMonth),
+            Err(FinancingOutcome::InvalidMonth),
+        ]
+    );
+    assert_eq!(given.entries(), before);
+    let kept = [
+        given.add_financing(a_loan_to_add(360, 24, Ratio::zero())),
+        given.add_financing(an_aid_to_add(month(2029, 12))),
+    ]
+    .map(|added| added.is_ok());
+    assert_eq!(kept, [true, true]);
+}
+
+#[test]
+fn brings_back_a_loan_deleted_under_its_identifier() {
+    let given = Given::the_set();
+    let bank_loan = (given.financing().into_iter())
+        .find(|financing| financing.id() == emprunt_bancaire())
+        .unwrap_or_else(|| panic!("the set has its bank loan"));
+    let request = FinancingRequest {
+        id: emprunt_bancaire(),
+        actor: Actor::Person,
+    };
+    at_once(delete_financing(given.ports(), request))
+        .unwrap_or_else(|e| panic!("the deletion: {e}"))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(given.the_start().loans, euros(4_000));
+
+    assert_eq!(given.undo(given.latest_write()), Ok(()));
+
+    let listed = given.financing();
+    let ids: Vec<_> = listed.iter().map(Financing::id).collect();
+    assert_eq!(
+        ids,
+        [pret_d_honneur(), emprunt_bancaire(), aide_a_la_creation()]
+    );
+    assert_eq!(listed[1], bank_loan);
+    assert_eq!(given.the_start().left(), euros(7_850));
 }

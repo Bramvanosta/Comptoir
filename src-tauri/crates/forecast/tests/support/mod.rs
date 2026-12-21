@@ -9,18 +9,19 @@
 #![allow(dead_code)]
 
 use comptoir_example_data::{
-    ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData, ExampleEstimate,
-    ExampleForecastCharge, ExampleForecastSale, ExampleInvestment, ExampleMonth, ExampleProduct,
-    ExampleSaleWay, ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data,
-    forecast_cases, forecast_id,
+    ExampleAid, ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData,
+    ExampleEstimate, ExampleForecastCharge, ExampleForecastSale, ExampleInvestment, ExampleLoan,
+    ExampleMonth, ExampleProduct, ExampleSaleWay, ExampleSharedSales, ExampleSource, ExampleStaff,
+    ForecastValue, example_data, forecast_cases, forecast_id,
 };
 use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     AssumptionSource, BasketLine, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind,
-    ContributionBase, DatedChange, Estimate, Forecast, ForecastDescription, ForecastId, Helper,
-    Investment, InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost,
-    Product, ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season,
-    SharedSales, StaffMember, StaffMemberDescription, StaffMemberId,
+    ContributionBase, DatedChange, Estimate, Financing, FinancingDescription, FinancingId,
+    FinancingKind, Forecast, ForecastDescription, ForecastId, Helper, Investment,
+    InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost, Product,
+    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season, SharedSales,
+    StaffMember, StaffMemberDescription, StaffMemberId,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -64,6 +65,7 @@ pub fn the_forecast_of_the_set() -> Forecast {
         seasons: seasons
             .try_into()
             .unwrap_or_else(|_| panic!("the set gives the seasons of twelve months")),
+        own_contribution: forecast.financing.own_contribution,
     })
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
@@ -483,4 +485,59 @@ pub fn the_investments_of_the_set() -> Vec<Investment> {
     (example_data().forecast.investments.iter())
         .map(investment_of)
         .collect()
+}
+
+/// The bank loan of the set, "Emprunt bancaire".
+pub fn emprunt_bancaire() -> FinancingId {
+    forecast_id::loan(1).into()
+}
+
+/// The honour loan of the set, "Prêt d'honneur".
+pub fn pret_d_honneur() -> FinancingId {
+    forecast_id::loan(2).into()
+}
+
+/// The aid of the set, "Aide à la création".
+pub fn aide_a_la_creation() -> FinancingId {
+    forecast_id::aid(1).into()
+}
+
+fn loan_of(loan: &ExampleLoan) -> Financing {
+    Financing::define(FinancingDescription {
+        id: loan.id.into(),
+        forecast_id: the_forecast_id(),
+        name: loan.name.to_string(),
+        kind: FinancingKind::Loan {
+            amount: loan.amount.clone(),
+            yearly_rate: loan.yearly_rate.clone(),
+            months: loan.months,
+            deferral: loan.deferral_months,
+        },
+        source: source_of(loan.source),
+        note: loan.note.map(str::to_string),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn aid_of(aid: &ExampleAid) -> Financing {
+    Financing::define(FinancingDescription {
+        id: aid.id.into(),
+        forecast_id: the_forecast_id(),
+        name: aid.name.to_string(),
+        kind: FinancingKind::Aid {
+            amount: aid.amount.clone(),
+            month: month_of(aid.month),
+        },
+        source: source_of(aid.source),
+        note: aid.note.map(str::to_string),
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The two loans and the aid of the forecast of the set, in their order; its own contribution is a
+/// setting of its forecast.
+pub fn the_financing_of_the_set() -> Vec<Financing> {
+    let financing = example_data().forecast.financing;
+    let loans = financing.loans.iter().map(loan_of);
+    loans.chain(financing.aids.iter().map(aid_of)).collect()
 }

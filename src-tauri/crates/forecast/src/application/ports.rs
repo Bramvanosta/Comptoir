@@ -3,6 +3,7 @@ use std::future::Future;
 use comptoir_kernel::CalendarDay;
 
 use crate::domain::charge::{Charge, ChargeId, VenueFixedCharge};
+use crate::domain::financing::{Financing, FinancingId};
 use crate::domain::forecast::{Forecast, ForecastId};
 use crate::domain::investment::{Investment, InvestmentId};
 use crate::domain::product::{ProductForTheForecast, RecipeCost};
@@ -265,5 +266,47 @@ pub trait InvestmentRepository {
     fn remove_investment(
         &mut self,
         id: InvestmentId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+}
+
+/// The loans and the aids of the forecast as a use case reads them outside any write unit.
+pub trait FinancingReading {
+    type Error;
+
+    /// The loans and the aids of the forecast, in the order they were added; one brought back by
+    /// an undo comes after those kept.
+    fn list_financing(&self) -> impl Future<Output = Result<Vec<Financing>, Self::Error>>;
+}
+
+/// The loans and the aids of the forecast as a use case writes them, a port of the stores of a
+/// write unit.
+pub trait FinancingRepository {
+    type Error;
+
+    /// The loans and the aids as they are now, in the order they were added, kept from any other
+    /// change until the unit ends.
+    fn find_financing_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<Financing>, Self::Error>>;
+
+    /// Keeps the loan or the aid after the others, unless another has its name, whatever the case
+    /// of its letters.
+    fn add_financing(
+        &mut self,
+        financing: &Financing,
+    ) -> impl Future<Output = Result<NamedAddition, Self::Error>>;
+
+    /// Keeps the loan or the aid in the place of the one that has its identifier, and says whether
+    /// it did: `false` when none has it.
+    fn replace_financing(
+        &mut self,
+        financing: &Financing,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the loan or the aid that has the identifier, and says whether it did: `false` when
+    /// none has it.
+    fn remove_financing(
+        &mut self,
+        id: FinancingId,
     ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
