@@ -324,6 +324,7 @@ mod tests {
     }
 
     /// The width a PNG writes in its header.
+    #[cfg(target_os = "macos")]
     fn width_of_png(png: &[u8]) -> u32 {
         u32::from_be_bytes(png[16..20].try_into().expect("four bytes"))
     }
