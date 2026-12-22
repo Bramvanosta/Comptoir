@@ -1,5 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  AidAddition,
+  AidChangeGiven,
   CalendarMonth,
   CalendarMonthChange,
   ChargeRow,
@@ -9,6 +11,7 @@ import type {
   commands,
   DatedChangeGiven,
   ErrorDto,
+  FinancingRowOf,
   ForecastChangeGiven,
   ForecastChargeAddition,
   ForecastChargeChange,
@@ -19,17 +22,27 @@ import type {
   ForecastSaleChange,
   ForecastSaleWritten,
   ForecastStarted,
+  InvestmentAddition,
+  InvestmentChangeGiven,
+  InvestmentWritten,
   ListedForecastSale,
+  LoanAddition,
+  LoanChangeGiven,
+  LoanWritten,
   MarketForecastKey,
   SaleTagTone,
   SaleWayKey,
   SeasonKey,
   ShownCalendar,
+  ShownFinancing,
   ShownForecast,
   ShownForecastCharge,
   ShownForecastCharges,
   ShownForecastSale,
   ShownForecastSales,
+  ShownInvestment,
+  ShownInvestments,
+  ShownLoan,
   ShownStaffMember,
   Sidebar,
   StaffMemberAddition,
@@ -156,7 +169,10 @@ describe("the commands of the forecast", () => {
 
   it("CPT-27.21 AC1: the sidebar holds the entries of the forecast once it is started", () => {
     expectTypeOf<Sidebar["forecast"]>().toEqualTypeOf<ForecastInTheSidebar | null>();
-    expectTypeOf<ForecastInTheSidebar>().toEqualTypeOf<{ salesShown: string }>();
+    expectTypeOf<ForecastInTheSidebar>().toEqualTypeOf<{
+      salesShown: string;
+      investmentsShown: string;
+    }>();
   });
 });
 
@@ -259,5 +275,62 @@ describe("the commands of the charges and the staff", () => {
       | "no_forecast"
       | "unknown_sale"
     >().toExtend<Kind>();
+  });
+});
+
+// CPT-27.32 AC5: the investments and the financing of the forecast on the commands, generated
+// from the core. Investissements lists them with the words the core writes, reads, adds, changes
+// and deletes one; Financement reads the own contribution, the loans, the aids and the start,
+// changes the own contribution, reads, adds, changes and deletes a loan, adds, changes and deletes
+// an aid; each refusal is a member of the typed error.
+
+describe("the commands of the investments and the financing", () => {
+  it("CPT-27.32 AC5: the investments are listed, read, added, changed and deleted", () => {
+    expectTypeOf<Answer<typeof commands.listInvestments>>().toEqualTypeOf<ShownInvestments>();
+    expectTypeOf<Parameters<typeof commands.readInvestment>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.readInvestment>>().toEqualTypeOf<ShownInvestment>();
+    expectTypeOf<
+      Parameters<typeof commands.addInvestment>[0]
+    >().toEqualTypeOf<InvestmentAddition>();
+    expectTypeOf<Answer<typeof commands.addInvestment>>().toEqualTypeOf<InvestmentWritten>();
+    expectTypeOf<
+      Parameters<typeof commands.changeInvestment>[1]
+    >().toEqualTypeOf<InvestmentChangeGiven>();
+    expectTypeOf<Answer<typeof commands.changeInvestment>>().toEqualTypeOf<InvestmentWritten>();
+    expectTypeOf<Answer<typeof commands.deleteInvestment>>().toEqualTypeOf<ShownInvestments>();
+    expectTypeOf<Failure<typeof commands.addInvestment>>().toEqualTypeOf<ErrorDto>();
+  });
+
+  it("CPT-27.32 AC5: the financing is read, its own contribution changed", () => {
+    expectTypeOf<Answer<typeof commands.readFinancing>>().toEqualTypeOf<ShownFinancing>();
+    expectTypeOf<Parameters<typeof commands.changeOwnContribution>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.changeOwnContribution>>().toEqualTypeOf<ShownFinancing>();
+    expectTypeOf<FinancingRowOf>().toEqualTypeOf<"own_contribution" | "loan" | "aid">();
+  });
+
+  it("CPT-27.32 AC5: a loan is read, added, changed and deleted, an aid added, changed and deleted", () => {
+    expectTypeOf<Answer<typeof commands.readLoan>>().toEqualTypeOf<ShownLoan>();
+    expectTypeOf<Parameters<typeof commands.addLoan>[0]>().toEqualTypeOf<LoanAddition>();
+    expectTypeOf<Answer<typeof commands.addLoan>>().toEqualTypeOf<LoanWritten>();
+    expectTypeOf<Parameters<typeof commands.changeLoan>[1]>().toEqualTypeOf<LoanChangeGiven>();
+    expectTypeOf<Answer<typeof commands.changeLoan>>().toEqualTypeOf<LoanWritten>();
+    expectTypeOf<Answer<typeof commands.deleteLoan>>().toEqualTypeOf<ShownFinancing>();
+    expectTypeOf<Parameters<typeof commands.addAid>[0]>().toEqualTypeOf<AidAddition>();
+    expectTypeOf<Answer<typeof commands.addAid>>().toEqualTypeOf<ShownFinancing>();
+    expectTypeOf<Parameters<typeof commands.changeAid>[1]>().toEqualTypeOf<AidChangeGiven>();
+    expectTypeOf<Answer<typeof commands.changeAid>>().toEqualTypeOf<ShownFinancing>();
+    expectTypeOf<Answer<typeof commands.deleteAid>>().toEqualTypeOf<ShownFinancing>();
+  });
+
+  it("CPT-27.32 AC5: each refusal of an investment or a financing is a member of the typed error", () => {
+    expectTypeOf<"invalid_depreciation">().toExtend<Kind>();
+    expectTypeOf<"unknown_investment">().toExtend<Kind>();
+    expectTypeOf<"invalid_loan">().toExtend<Kind>();
+    expectTypeOf<"unknown_financing">().toExtend<Kind>();
+    expectTypeOf<Extract<ErrorDto, { kind: "invalid_loan" }>>().toEqualTypeOf<{
+      kind: "invalid_loan";
+      message: string;
+      data: { field: string };
+    }>();
   });
 });

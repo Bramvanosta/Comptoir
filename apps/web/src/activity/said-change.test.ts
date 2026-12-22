@@ -113,6 +113,18 @@ describe("a change of the venue and its settings", () => {
     expect(said(member)).toBe("a ajouté la personne Renfort d'été");
   });
 
+  it("CPT-27.32: an investment and a loan or an aid of the forecast are said by their names", () => {
+    const investment = aShownChange()
+      .saying("forecastInvestment", "changed", { name: "Machine à café, d'occasion" })
+      .build();
+    const aid = aShownChange()
+      .saying("forecastFinancing", "deleted", { name: "Aide à la création" })
+      .build();
+
+    expect(said(investment)).toBe("a modifié l'investissement Machine à café, d'occasion");
+    expect(said(aid)).toBe("a supprimé le financement Aide à la création");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

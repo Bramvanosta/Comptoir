@@ -37,6 +37,10 @@ pub enum DeletedKind {
     ForecastCharge,
     /// A person of the staff of the forecast (CPT-27.22).
     ForecastStaffMember,
+    /// An investment of the forecast (CPT-27.32).
+    ForecastInvestment,
+    /// A loan or an aid of the forecast (CPT-27.32).
+    ForecastFinancing,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.

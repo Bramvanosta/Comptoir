@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-loan"
+description = "Enables the read_loan command without any pre-configured scope."
+commands.allow = ["read_loan"]
+
+[[permission]]
+identifier = "deny-read-loan"
+description = "Denies the read_loan command without any pre-configured scope."
+commands.deny = ["read_loan"]

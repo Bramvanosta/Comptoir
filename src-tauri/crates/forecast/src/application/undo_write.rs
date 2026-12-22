@@ -24,11 +24,11 @@ use super::sale_journal::{
 use super::scenario_journal::SCENARIO_OBJECT_KIND;
 use crate::domain::calendar::{Season, SeasonsOfTheMonths};
 use crate::domain::charge::{ChargeId, ChargeOutcome};
-use crate::domain::financing::FinancingOutcome;
+use crate::domain::financing::{FinancingId, FinancingOutcome};
 use crate::domain::forecast::{
     ContributionBase, Forecast, ForecastChange, ForecastField, HoursOfTheMonths,
 };
-use crate::domain::investment::InvestmentOutcome;
+use crate::domain::investment::{InvestmentId, InvestmentOutcome};
 use crate::domain::month::Month;
 use crate::domain::sale::{Sale, SaleField, SaleId, SaleOutcome};
 use crate::domain::scenario::ScenarioOutcome;
@@ -168,13 +168,15 @@ where
     ports.writes.run(&actor, work).await
 }
 
-/// What a deletion undone from its banner removed: a sale, a charge or a person of the staff of
-/// the forecast, by its identifier.
+/// What a deletion undone from its banner removed: a sale, a charge, a person of the staff, an
+/// investment, or a loan or an aid of the forecast, by its identifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletedForecastObject {
     Sale(SaleId),
     Charge(ChargeId),
     StaffMember(StaffMemberId),
+    Investment(InvestmentId),
+    Financing(FinancingId),
 }
 
 impl DeletedForecastObject {
@@ -184,6 +186,8 @@ impl DeletedForecastObject {
             Self::Sale(id) => (SALE_OBJECT_KIND, id.to_string()),
             Self::Charge(id) => (CHARGE_OBJECT_KIND, id.to_string()),
             Self::StaffMember(id) => (STAFF_MEMBER_OBJECT_KIND, id.to_string()),
+            Self::Investment(id) => (INVESTMENT_OBJECT_KIND, id.to_string()),
+            Self::Financing(id) => (FINANCING_OBJECT_KIND, id.to_string()),
         }
     }
 }
@@ -196,10 +200,10 @@ pub struct UndoForecastDeletionRequest {
     pub actor: Actor,
 }
 
-/// Undoes the deletion of a sale (CPT-27.21), a charge or a person of the staff (CPT-27.22) from
-/// its banner: the write that deleted it, read inside the unit, is undone whole as
-/// `undo_forecast_write` undoes it, journaled as its undo, a charge coming back with its dated
-/// changes under their identifiers. Refused `nothing_to_undo` when the journal holds no deletion
+/// Undoes the deletion of a sale (CPT-27.21), a charge or a person of the staff (CPT-27.22), an
+/// investment, a loan or an aid (CPT-27.32) from its banner: the write that deleted it, read
+/// inside the unit, is undone whole as `undo_forecast_write` undoes it, journaled as its undo, a
+/// charge coming back with its dated changes under their identifiers. Refused `nothing_to_undo` when the journal holds no deletion
 /// of the object, or when it came back since.
 pub async fn undo_forecast_deletion<U>(
     ports: UndoForecastWritePorts<'_, U>,

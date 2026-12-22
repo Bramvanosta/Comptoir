@@ -392,6 +392,16 @@ pub enum ErrorDto {
     NotAChargeOfEachMonth { message: String },
     /// No person of the staff has the identifier.
     UnknownStaffMember { message: String },
+    /// An investment is depreciated over no year (CPT-27.32): the field it is on,
+    /// `depreciationYears`.
+    InvalidDepreciation { message: String, data: RefusedField },
+    /// No investment of the forecast has the identifier.
+    UnknownInvestment { message: String },
+    /// A loan of no month or more than 360, a deferral longer than 24 months or a yearly rate
+    /// below zero: the field it is on, `months`, `deferral` or `yearlyRate`.
+    InvalidLoan { message: String, data: RefusedField },
+    /// No loan nor aid of the forecast has the identifier, or none of the kind asked.
+    UnknownFinancing { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

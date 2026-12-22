@@ -19,6 +19,7 @@ mod exact;
 mod exports;
 mod forecast;
 mod forecast_charges;
+mod forecast_investments;
 mod full_costs;
 mod icons;
 mod invoices;
@@ -126,6 +127,12 @@ pub use forecast_charges::{
     ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven, ShownForecastCharge,
     ShownForecastCharges, ShownStaffMember, StaffMemberAddition, StaffMemberChangeGiven,
     StaffMemberWritten, StartGiven, StartShown,
+};
+pub use forecast_investments::{
+    AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,
+    InvestmentChangeGiven, InvestmentRow, InvestmentWritten, LoanAddition, LoanChangeGiven,
+    LoanWritten, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan, TheStartShown,
+    WhatPaysTheStart,
 };
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,

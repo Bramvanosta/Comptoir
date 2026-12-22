@@ -213,6 +213,20 @@ const COMMANDS: &[&str] = &[
     "add_staff_member",
     "change_staff_member",
     "delete_staff_member",
+    "list_investments",
+    "read_investment",
+    "add_investment",
+    "change_investment",
+    "delete_investment",
+    "read_financing",
+    "read_loan",
+    "change_own_contribution",
+    "add_loan",
+    "change_loan",
+    "delete_loan",
+    "add_aid",
+    "change_aid",
+    "delete_aid",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

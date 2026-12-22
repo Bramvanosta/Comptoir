@@ -692,7 +692,7 @@ fn cpt_27_21_ac5_the_bindings_carry_the_forecast_its_sales_its_calendar_and_thei
         "export type ShownCalendar = {\n\tmonths: CalendarMonth[],\n\tdaysSaid: string,\n\tclosedSaid: string,\n};",
         "export type CalendarMonthChange = {\n\tdays: string,\n\tseason: SeasonKey | null,\n};",
         "export type MarketForecastKey = \"product_by_product\" | \"one_amount\";",
-        "export type ForecastInTheSidebar = {\n\tsalesShown: string,\n};",
+        "export type ForecastInTheSidebar = {\n\tsalesShown: string,",
         "\tforecast: ForecastInTheSidebar | null,\n};",
         "\"forecast\" | ",
         "\"forecastSale\" | ",
@@ -735,9 +735,9 @@ fn cpt_27_22_ac5_the_bindings_carry_the_charges_the_staff_and_their_refusals() {
         "{ kind: \"unknown_staff_member\"; message: string }",
         "export type ChargeRowOf = \"charge\" | \"contributions\" | \"net_pay_aimed_for\" | \"hours\" | \"purchases_vat_rate\" | \"vat_period\" | \"staff_member\" | \"helper\";",
         "export type ChargeValueTone = \"plain\" | \"warn\";",
-        "\"forecastStaffMember\" | \"other\";",
+        "\"forecastStaffMember\" | ",
         "\"forecast_charge\" | ",
-        "\"forecast_staff_member\";",
+        "\"forecast_staff_member\" | ",
     ] {
         assert!(
             bindings.contains(carried),
@@ -786,5 +786,45 @@ fn cpt_6_the_bindings_carry_the_change_of_the_dose_of_an_article_and_its_preview
         "changeArticleDose: (articleId: string, dose: ArticleDoseTyped, options?: InvokeOptions) => typedError<ShownArticleDosed, ErrorDto>(__TAURI_INVOKE(\"change_article_dose\", { articleId, dose }, options))",
     ] {
         assert!(bindings.contains(carried), "the bindings lack {carried}");
+    }
+}
+
+#[test]
+fn cpt_27_32_ac5_the_bindings_carry_the_investments_the_financing_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "listInvestments: (options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE(\"list_investments\", undefined, options))",
+        "readInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestment, ErrorDto>(__TAURI_INVOKE(\"read_investment\", { id }, options))",
+        "addInvestment: (addition: InvestmentAddition, options?: InvokeOptions) => typedError<InvestmentWritten, ErrorDto>(__TAURI_INVOKE(\"add_investment\", { addition }, options))",
+        "changeInvestment: (id: string, change: InvestmentChangeGiven, options?: InvokeOptions) => typedError<InvestmentWritten, ErrorDto>(__TAURI_INVOKE(\"change_investment\", { id, change }, options))",
+        "deleteInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE(\"delete_investment\", { id }, options))",
+        "readFinancing: (options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"read_financing\", undefined, options))",
+        "readLoan: (id: string, options?: InvokeOptions) => typedError<ShownLoan, ErrorDto>(__TAURI_INVOKE(\"read_loan\", { id }, options))",
+        "changeOwnContribution: (amount: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"change_own_contribution\", { amount }, options))",
+        "addLoan: (addition: LoanAddition, options?: InvokeOptions) => typedError<LoanWritten, ErrorDto>(__TAURI_INVOKE(\"add_loan\", { addition }, options))",
+        "changeLoan: (id: string, change: LoanChangeGiven, options?: InvokeOptions) => typedError<LoanWritten, ErrorDto>(__TAURI_INVOKE(\"change_loan\", { id, change }, options))",
+        "deleteLoan: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"delete_loan\", { id }, options))",
+        "addAid: (addition: AidAddition, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"add_aid\", { addition }, options))",
+        "changeAid: (id: string, change: AidChangeGiven, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"change_aid\", { id, change }, options))",
+        "deleteAid: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE(\"delete_aid\", { id }, options))",
+        "{ kind: \"invalid_depreciation\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_investment\"; message: string }",
+        "{ kind: \"invalid_loan\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_financing\"; message: string }",
+        "export type FinancingRowOf = \"own_contribution\" | \"loan\" | \"aid\";",
+        "export type ForecastInTheSidebar = {\n\tsalesShown: string,\n\tinvestmentsShown: string,\n};",
+        "\"forecastInvestment\" | ",
+        "\"forecastFinancing\" | \"other\";",
+        "\"forecast_investment\" | ",
+        "\"forecast_financing\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
     }
 }

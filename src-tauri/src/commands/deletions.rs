@@ -35,7 +35,8 @@ pub enum DeletionOf {
     Purchasing(DeletedPurchasingObject),
     Recipes(DeletedRecipesObject),
     Profitability(DeletedProfitabilityObject),
-    /// A sale, a charge or a person of the staff of the forecast.
+    /// A sale, a charge, a person of the staff, an investment, or a loan or an aid of the
+    /// forecast.
     Forecast(DeletedForecastObject),
 }
 
@@ -86,6 +87,12 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
         }
         DeletedKind::ForecastStaffMember => {
             DeletionOf::Forecast(DeletedForecastObject::StaffMember(id.into()))
+        }
+        DeletedKind::ForecastInvestment => {
+            DeletionOf::Forecast(DeletedForecastObject::Investment(id.into()))
+        }
+        DeletedKind::ForecastFinancing => {
+            DeletionOf::Forecast(DeletedForecastObject::Financing(id.into()))
         }
     }
 }

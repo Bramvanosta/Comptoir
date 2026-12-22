@@ -6,8 +6,9 @@
 //! of the objects of every context meet here, as their names do in `journal_to_read`.
 
 use comptoir_forecast::{
-    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FORECAST_OBJECT_KIND,
-    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND,
+    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FINANCING_OBJECT_KIND, FORECAST_OBJECT_KIND,
+    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    STAFF_MEMBER_OBJECT_KIND,
 };
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
@@ -147,7 +148,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 25] = [
+static KINDS: [Kind; 27] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -453,6 +454,38 @@ static KINDS: [Kind; 25] = [
         ],
         named_by: Some("name"),
     },
+    // An investment of the forecast is said by its name, its category and the figures a person
+    // types (CPT-27.32).
+    Kind {
+        kind: INVESTMENT_OBJECT_KIND,
+        said: JournalSaid::ForecastInvestment,
+        fields: &[
+            NAME,
+            labelled("category", Shape::Text, "Cat\u{E9}gorie"),
+            labelled("low", Shape::Amount, "Basse"),
+            labelled("kept", Shape::Amount, "Retenu"),
+            labelled("high", Shape::Amount, "Haute"),
+            labelled("depreciationYears", Shape::WholeNumber, "Amorti sur"),
+            labelled("vatRate", Shape::PercentAsTyped, "TVA"),
+            NOTE,
+        ],
+        named_by: Some("name"),
+    },
+    // A loan or an aid of the forecast is said by its name and the figures a person types, the
+    // month of an aid said by nothing (CPT-27.32).
+    Kind {
+        kind: FINANCING_OBJECT_KIND,
+        said: JournalSaid::ForecastFinancing,
+        fields: &[
+            NAME,
+            labelled("amount", Shape::Amount, "Montant"),
+            labelled("yearlyRate", Shape::PercentAsTyped, "Taux"),
+            labelled("months", Shape::WholeNumber, "Dur\u{E9}e"),
+            labelled("deferral", Shape::WholeNumber, "Diff\u{E9}r\u{E9}"),
+            NOTE,
+        ],
+        named_by: Some("name"),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -497,6 +530,8 @@ pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::ForecastSale => ("vente", "ventes"),
         JournalSaid::ForecastCharge => ("charge", "charges"),
         JournalSaid::ForecastStaffMember => ("personne", "personnes"),
+        JournalSaid::ForecastInvestment => ("investissement", "investissements"),
+        JournalSaid::ForecastFinancing => ("financement", "financements"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }

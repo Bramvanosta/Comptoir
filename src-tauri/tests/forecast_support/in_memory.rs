@@ -1,4 +1,5 @@
-//! The station of `ForecastStation` in memory: its forecast, its sales, its charges and its staff,
+//! The station of `ForecastStation` in memory: its forecast, its sales, its charges, its staff, its
+//! investments and its financing,
 //! the products of its channels, the cost of each recipe of the set, its fixed charges on the
 //! set's today, its VAT and what the forecast needs, copied from SQLite into the stores in memory
 //! at noon of the set's today; and `on_both!`, which asks an operation of the forecast on SQLite
@@ -11,7 +12,7 @@ use comptoir_example_data::{channel_id, example_data};
 use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     ChannelId, FixedChargesOfTheVenue, ProductsForTheForecast, RecipeId, VenueVat, list_charges,
-    list_sales, list_staff, read_forecast,
+    list_financing, list_investments, list_sales, list_staff, read_forecast,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
@@ -82,7 +83,15 @@ pub type InMemoryPorts<'a> = ForecastOperationPorts<
 impl InMemoryStation {
     pub async fn copied_from(on_sqlite: &ForecastStation) -> Self {
         let today = example_data().today;
-        let (forecast, (sales, charges, staff), products, fixed, vat, needs, channel_names) = forecast_ports!(
+        let (
+            forecast,
+            (sales, charges, staff, investments, financing),
+            products,
+            fixed,
+            vat,
+            needs,
+            channel_names,
+        ) = forecast_ports!(
             on_sqlite.purchasing,
             on_sqlite.recipes,
             on_sqlite.venue,
@@ -93,6 +102,8 @@ impl InMemoryStation {
                     list_sales(ports.unit).await.expect("the sales read"),
                     list_charges(ports.unit).await.expect("the charges read"),
                     list_staff(ports.unit).await.expect("the staff read"),
+                    (list_investments(ports.unit).await).expect("the investments read"),
+                    (list_financing(ports.unit).await).expect("the financing read"),
                 );
                 let mut copied = InMemoryProducts::default();
                 for channel in [
@@ -136,7 +147,9 @@ impl InMemoryStation {
             Some(forecast) => InMemoryForecast::holding(forecast)
                 .with_sales(sales)
                 .with_charges(charges)
-                .with_staff(staff),
+                .with_staff(staff)
+                .with_investments(investments)
+                .with_financing(financing),
             None => InMemoryForecast::default(),
         };
         let recorder = ChangeRecorder::new(

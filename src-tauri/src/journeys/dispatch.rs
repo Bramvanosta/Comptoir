@@ -50,6 +50,12 @@ use crate::commands::{
     accept_request_inner, list_requests_inner, read_request_inner, refuse_request_inner,
 };
 use crate::commands::{
+    add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
+    change_loan_inner, change_own_contribution_inner, delete_aid_inner, delete_investment_inner,
+    delete_loan_inner, list_investments_inner, read_financing_inner, read_investment_inner,
+    read_loan_inner,
+};
+use crate::commands::{
     add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
     change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
     delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
@@ -960,6 +966,48 @@ routes! { shell;
     });
     "delete_staff_member" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_staff_member_inner(&ports, id).await)
+    });
+    "list_investments" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_investments_inner(&ports).await)
+    });
+    "read_investment" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_investment_inner(&ports, id).await)
+    });
+    "add_investment" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_investment_inner(&ports, addition).await)
+    });
+    "change_investment" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_investment_inner(&ports, id, change).await)
+    });
+    "delete_investment" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_investment_inner(&ports, id).await)
+    });
+    "read_financing" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_financing_inner(&ports).await)
+    });
+    "read_loan" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_loan_inner(&ports, id).await)
+    });
+    "change_own_contribution" (amount) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_own_contribution_inner(&ports, amount).await)
+    });
+    "add_loan" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_loan_inner(&ports, addition).await)
+    });
+    "change_loan" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_loan_inner(&ports, id, change).await)
+    });
+    "delete_loan" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_loan_inner(&ports, id).await)
+    });
+    "add_aid" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_aid_inner(&ports, addition).await)
+    });
+    "change_aid" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_aid_inner(&ports, id, change).await)
+    });
+    "delete_aid" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_aid_inner(&ports, id).await)
     });
 }
 

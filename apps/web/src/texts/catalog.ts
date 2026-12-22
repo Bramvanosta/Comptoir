@@ -2074,6 +2074,16 @@ export const catalog = {
         changed: "a modifié la personne",
         deleted: "a supprimé la personne",
       },
+      forecastInvestment: {
+        created: "a ajouté l'investissement",
+        changed: "a modifié l'investissement",
+        deleted: "a supprimé l'investissement",
+      },
+      forecastFinancing: {
+        created: "a ajouté le financement",
+        changed: "a modifié le financement",
+        deleted: "a supprimé le financement",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",

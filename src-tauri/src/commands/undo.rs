@@ -383,6 +383,8 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
             | JournalSaid::ForecastSale
             | JournalSaid::ForecastCharge
             | JournalSaid::ForecastStaffMember
+            | JournalSaid::ForecastInvestment
+            | JournalSaid::ForecastFinancing
     );
     let its_own = matches!(
         said,
@@ -1351,7 +1353,9 @@ mod tests {
             JournalSaid::Forecast => ["commenc\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
             JournalSaid::ForecastSale
             | JournalSaid::ForecastCharge
-            | JournalSaid::ForecastStaffMember => ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
+            | JournalSaid::ForecastStaffMember
+            | JournalSaid::ForecastInvestment
+            | JournalSaid::ForecastFinancing => ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
             JournalSaid::Request => return None,
         };
         Some(match action {
@@ -1389,6 +1393,8 @@ mod tests {
             JournalSaid::ForecastSale,
             JournalSaid::ForecastCharge,
             JournalSaid::ForecastStaffMember,
+            JournalSaid::ForecastInvestment,
+            JournalSaid::ForecastFinancing,
             JournalSaid::Other,
         ];
         for said in every {

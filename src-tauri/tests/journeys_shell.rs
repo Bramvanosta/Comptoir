@@ -31,6 +31,11 @@ use comptoir_lib::commands::{
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::commands::{
+    add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
+    change_loan_inner, delete_aid_inner, delete_investment_inner, delete_loan_inner,
+    list_investments_inner, read_financing_inner, read_investment_inner, read_loan_inner,
+};
+use comptoir_lib::commands::{
     add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
     change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
     delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
@@ -4006,4 +4011,254 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     assert_eq!(removed_again["kind"], json!("unknown_change"));
     assert_eq!(deleted_twice["kind"], json!("unknown_charge"));
     assert_eq!(member_deleted_twice["kind"], json!("unknown_staff_member"));
+}
+
+/// CPT-27.32 AC5: each command of the investments and the financing asked over the loopback
+/// answers as its operation does, on the example data with its forecast: a read as the operation
+/// reads, a write as the read after it, a refusal with the kind, the message and the field of the
+/// operation's.
+#[tokio::test]
+async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let machine = comptoir_example_data::forecast_id::investment(3);
+    let laptop = comptoir_example_data::forecast_id::investment(9);
+    let bank = comptoir_example_data::forecast_id::loan(1);
+    let aid = comptoir_example_data::forecast_id::aid(1);
+
+    let listed = invoke(address, "list_investments", &json!({})).await;
+    let listed_read =
+        on_the_forecast!(shell, |ports| as_json(list_investments_inner(&ports).await));
+    let the_machine = invoke(address, "read_investment", &json!({ "id": machine })).await;
+    let the_machine_read = on_the_forecast!(shell, |ports| as_json(
+        read_investment_inner(&ports, machine).await
+    ));
+    let added = invoke(
+        address,
+        "add_investment",
+        &json!({ "addition": {
+            "name": "Batteur exemple", "category": "Mat\u{E9}riel", "low": "300", "kept": "450",
+            "high": "600", "source": "quote", "note": null, "depreciationYears": 5,
+            "vatRate": null,
+        } }),
+    )
+    .await;
+    let added_id: uuid::Uuid =
+        serde_json::from_value(added.json()["investment"]["id"].clone()).expect("its identifier");
+    let added_read = on_the_forecast!(shell, |ports| as_json(
+        read_investment_inner(&ports, added_id).await
+    ));
+    let changed = invoke(
+        address,
+        "change_investment",
+        &json!({ "id": added_id, "change": { "note": "Devis exemple" } }),
+    )
+    .await;
+    let changed_read = on_the_forecast!(shell, |ports| as_json(
+        read_investment_inner(&ports, added_id).await
+    ));
+    let deleted = invoke(address, "delete_investment", &json!({ "id": laptop })).await;
+    let deleted_read =
+        on_the_forecast!(shell, |ports| as_json(list_investments_inner(&ports).await));
+    let no_year = invoke(
+        address,
+        "change_investment",
+        &json!({ "id": machine, "change": { "depreciationYears": 0 } }),
+    )
+    .await;
+    let no_year_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        change_investment_inner(
+            &ports,
+            machine,
+            serde_json::from_value(json!({ "depreciationYears": 0 })).expect("a change"),
+        )
+        .await
+    ));
+    let financing = invoke(address, "read_financing", &json!({})).await;
+    let financing_read =
+        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let the_bank = invoke(address, "read_loan", &json!({ "id": bank })).await;
+    let the_bank_read =
+        on_the_forecast!(shell, |ports| as_json(read_loan_inner(&ports, bank).await));
+    let own = invoke(
+        address,
+        "change_own_contribution",
+        &json!({ "amount": "9000" }),
+    )
+    .await;
+    let own_read = on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let loan_added = invoke(
+        address,
+        "add_loan",
+        &json!({ "addition": {
+            "name": "Cr\u{E9}dit exemple", "amount": "6000", "yearlyRate": "3", "months": 36,
+            "deferral": 0, "source": "quote", "note": null,
+        } }),
+    )
+    .await;
+    let loan_id: uuid::Uuid =
+        serde_json::from_value(loan_added.json()["loan"]["id"].clone()).expect("its identifier");
+    let loan_changed = invoke(
+        address,
+        "change_loan",
+        &json!({ "id": loan_id, "change": { "deferral": 3 } }),
+    )
+    .await;
+    let loan_changed_read = on_the_forecast!(shell, |ports| as_json(
+        read_loan_inner(&ports, loan_id).await
+    ));
+    let no_month = invoke(
+        address,
+        "change_loan",
+        &json!({ "id": loan_id, "change": { "months": 0 } }),
+    )
+    .await;
+    let no_month_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        change_loan_inner(
+            &ports,
+            loan_id,
+            serde_json::from_value(json!({ "months": 0 })).expect("a change"),
+        )
+        .await
+    ));
+    let loan_deleted = invoke(address, "delete_loan", &json!({ "id": loan_id })).await;
+    let loan_deleted_read =
+        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let aid_added = invoke(
+        address,
+        "add_aid",
+        &json!({ "addition": {
+            "name": "Aide exemple", "amount": "500", "month": "2027-09",
+            "source": "estimated", "note": null,
+        } }),
+    )
+    .await;
+    let aid_changed = invoke(
+        address,
+        "change_aid",
+        &json!({ "id": aid, "change": { "amount": "1800" } }),
+    )
+    .await;
+    let aid_changed_read =
+        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let aid_deleted = invoke(address, "delete_aid", &json!({ "id": aid })).await;
+    let aid_deleted_read =
+        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let unknown = invoke(address, "read_loan", &json!({ "id": machine })).await;
+    let unknown_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        read_loan_inner(&ports, machine).await
+    ));
+    let investment_refused = on_the_forecast!(shell, |ports| as_json(
+        add_investment_inner(
+            &ports,
+            serde_json::from_value(json!({
+                "name": "Lave-vaisselle", "category": "Mat\u{E9}riel", "low": "1", "kept": "1",
+                "high": "1", "source": "quote", "note": null, "depreciationYears": null,
+                "vatRate": null,
+            }))
+            .expect("an addition"),
+        )
+        .await
+    ));
+    let loan_refused = on_the_forecast!(shell, |ports| as_json(
+        add_loan_inner(
+            &ports,
+            serde_json::from_value(json!({
+                "name": "Autre exemple", "amount": "-1", "yearlyRate": "3", "months": 12,
+                "deferral": 0, "source": "quote", "note": null,
+            }))
+            .expect("an addition"),
+        )
+        .await
+    ));
+    let aid_refused = on_the_forecast!(shell, |ports| as_json(
+        add_aid_inner(
+            &ports,
+            serde_json::from_value(json!({
+                "name": "Autre exemple", "amount": "100", "month": "2026-12",
+                "source": "quote", "note": null,
+            }))
+            .expect("an addition"),
+        )
+        .await
+    ));
+    let aid_renamed = on_the_forecast!(shell, |ports| as_json(
+        change_aid_inner(
+            &ports,
+            aid,
+            serde_json::from_value(json!({ "name": "Autre exemple" })).expect("a change"),
+        )
+        .await
+    ));
+    let loan_deleted_twice = on_the_forecast!(shell, |ports| as_json(
+        delete_loan_inner(&ports, loan_id).await
+    ));
+    let investment_deleted_twice = on_the_forecast!(shell, |ports| as_json(
+        delete_investment_inner(&ports, laptop).await
+    ));
+    let aid_deleted_twice =
+        on_the_forecast!(shell, |ports| as_json(delete_aid_inner(&ports, aid).await));
+
+    assert_eq!((listed.status, listed.json()), (200, listed_read));
+    assert_eq!(
+        (the_machine.status, the_machine.json()),
+        (200, the_machine_read)
+    );
+    assert_eq!(
+        (added.status, added.json()["investment"].clone()),
+        (200, added_read)
+    );
+    assert_eq!(
+        (changed.status, changed.json()["investment"].clone()),
+        (200, changed_read)
+    );
+    assert_eq!(changed.json()["investment"]["note"], json!("Devis exemple"));
+    assert_eq!((deleted.status, deleted.json()), (200, deleted_read));
+    assert_eq!(
+        (no_year.status, no_year.json()),
+        (422, no_year_by_the_operation)
+    );
+    assert_eq!(no_year.json()["kind"], json!("invalid_depreciation"));
+    assert_eq!((financing.status, financing.json()), (200, financing_read));
+    assert_eq!((the_bank.status, the_bank.json()), (200, the_bank_read));
+    assert_eq!((own.status, own.json()), (200, own_read));
+    assert_eq!(loan_added.status, 200);
+    assert_eq!(
+        (loan_changed.status, loan_changed.json()["loan"].clone()),
+        (200, loan_changed_read)
+    );
+    assert_eq!(
+        (no_month.status, no_month.json()),
+        (422, no_month_by_the_operation)
+    );
+    assert_eq!(no_month.json()["data"], json!({ "field": "months" }));
+    assert_eq!(
+        (loan_deleted.status, loan_deleted.json()),
+        (200, loan_deleted_read)
+    );
+    assert_eq!(aid_added.status, 200);
+    assert_eq!(
+        (aid_changed.status, aid_changed.json()),
+        (200, aid_changed_read)
+    );
+    assert_eq!(
+        (aid_deleted.status, aid_deleted.json()),
+        (200, aid_deleted_read)
+    );
+    assert_eq!(
+        (unknown.status, unknown.json()),
+        (422, unknown_by_the_operation)
+    );
+    assert_eq!(unknown.json()["kind"], json!("unknown_financing"));
+    assert_eq!(investment_refused["kind"], json!("name_taken"));
+    assert_eq!(loan_refused["data"]["field"], json!("amount"));
+    assert_eq!(aid_refused["kind"], json!("invalid_month"));
+    assert_eq!(aid_renamed["kind"], json!("unknown_financing"));
+    assert_eq!(loan_deleted_twice["kind"], json!("unknown_financing"));
+    assert_eq!(
+        investment_deleted_twice["kind"],
+        json!("unknown_investment")
+    );
+    assert_eq!(aid_deleted_twice["kind"], json!("unknown_financing"));
 }

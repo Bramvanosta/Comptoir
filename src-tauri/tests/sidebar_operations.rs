@@ -908,7 +908,10 @@ async fn cpt_27_21_ac1_the_sidebar_gains_the_entries_of_the_forecast_once_it_is_
     let after = the_sidebar(&contexts).await;
 
     assert_eq!(before["forecast"], Value::Null);
-    assert_eq!(after["forecast"], json!({ "salesShown": "0" }));
+    assert_eq!(
+        after["forecast"],
+        json!({ "salesShown": "0", "investmentsShown": "0" })
+    );
 }
 
 /// CPT-27.21 AC2: the example data with its forecast counts its 4 sales beside "Ventes".
@@ -918,5 +921,19 @@ async fn cpt_27_21_ac2_the_sidebar_counts_the_four_sales_of_the_forecast_beside_
 
     let sidebar = the_sidebar(&contexts).await;
 
-    assert_eq!(sidebar["forecast"], json!({ "salesShown": "4" }));
+    assert_eq!(sidebar["forecast"]["salesShown"], json!("4"));
+}
+
+/// CPT-27.32 AC1: the example data with its forecast counts its 9 investments beside
+/// "Investissements".
+#[tokio::test]
+async fn cpt_27_32_ac1_the_sidebar_counts_the_nine_investments_beside_investissements() {
+    let (_database, contexts) = the_example_data().await;
+
+    let sidebar = the_sidebar(&contexts).await;
+
+    assert_eq!(
+        sidebar["forecast"],
+        json!({ "salesShown": "4", "investmentsShown": "9" })
+    );
 }
