@@ -8,17 +8,17 @@ import type { FinancingRowOf } from "../api/bindings.ts";
  * package on the slate of a charge.
  */
 const BADGE_OF_A_CATEGORY: ReadonlyMap<string, RowBadge> = new Map([
-  ["aménagement", { colour: BadgeColour.Slate, icon: iconOf("house") }],
-  ["matériel", { colour: BadgeColour.Copper, icon: iconOf("coffee") }],
-  ["vaisselle", { colour: BadgeColour.Rose, icon: iconOf("utensils") }],
-  ["informatique", { colour: BadgeColour.Blue, icon: iconOf("printer") }],
+  ["Aménagement", { colour: BadgeColour.Slate, icon: iconOf("house") }],
+  ["Matériel", { colour: BadgeColour.Copper, icon: iconOf("coffee") }],
+  ["Vaisselle", { colour: BadgeColour.Rose, icon: iconOf("utensils") }],
+  ["Informatique", { colour: BadgeColour.Blue, icon: iconOf("printer") }],
 ]);
 
 const ANY_OTHER_CATEGORY: RowBadge = { colour: BadgeColour.Slate, icon: iconOf("package") };
 
-/** The badge of a category, whatever the case of its letters, as the core joins them. */
+/** The badge of a category, as the core writes it. */
 export function badgeOfACategory(category: string): RowBadge {
-  return BADGE_OF_A_CATEGORY.get(category.toLocaleLowerCase("fr")) ?? ANY_OTHER_CATEGORY;
+  return BADGE_OF_A_CATEGORY.get(category) ?? ANY_OTHER_CATEGORY;
 }
 
 const OWN_CONTRIBUTION: RowBadge = { colour: BadgeColour.Green, icon: iconOf("user") };

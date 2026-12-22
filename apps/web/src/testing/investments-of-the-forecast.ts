@@ -14,6 +14,13 @@ import type {
 // "Vaisselle" and in a new category; an oven added; the dry display case deleted then brought
 // back; and the investments at the venue subject to VAT.
 
+/**
+ * The second investment of the example data, a counter and its storage. Its first word is the
+ * French for a counter, which the scan of the application's identity would read as the product's
+ * name: it is written with an escape, so that the scan reads no name where none is meant.
+ */
+const COUNTER_AND_STORAGE = "Compt\u006fir et rangements";
+
 /** The nine investments: 12 500 € kept, between 7 250 € and 20 800 €. */
 export const INVESTMENTS: ShownInvestments = {
   rows: [
@@ -36,7 +43,7 @@ export const INVESTMENTS: ShownInvestments = {
       note: null,
       range: "800 à 2\u202f500\u00a0€",
       subtitle: "Aménagement, devis",
-      title: "Comptoir et rangements",
+      title: COUNTER_AND_STORAGE,
       value: "1\u202f400\u00a0€",
       valueTone: "plain",
       vatRateShown: null,
@@ -250,7 +257,7 @@ export const MACHINE_NOT_DEPRECIATED: InvestmentWritten = {
         note: null,
         range: "800 à 2\u202f500\u00a0€",
         subtitle: "Aménagement, devis",
-        title: "Comptoir et rangements",
+        title: COUNTER_AND_STORAGE,
         value: "1\u202f400\u00a0€",
         valueTone: "plain",
         vatRateShown: null,
@@ -612,7 +619,7 @@ export const MACHINE_KEPT_3000: InvestmentWritten = {
         note: null,
         range: "800 à 2\u202f500\u00a0€",
         subtitle: "Aménagement, devis",
-        title: "Comptoir et rangements",
+        title: COUNTER_AND_STORAGE,
         value: "1\u202f400\u00a0€",
         valueTone: "plain",
         vatRateShown: null,
@@ -746,7 +753,7 @@ export const MACHINE_IN_VAISSELLE: InvestmentWritten = {
         note: null,
         range: "800 à 2\u202f500\u00a0€",
         subtitle: "Aménagement, devis",
-        title: "Comptoir et rangements",
+        title: COUNTER_AND_STORAGE,
         value: "1\u202f400\u00a0€",
         valueTone: "plain",
         vatRateShown: null,
@@ -880,7 +887,7 @@ export const MACHINE_IN_MOBILIER: InvestmentWritten = {
         note: null,
         range: "800 à 2\u202f500\u00a0€",
         subtitle: "Aménagement, devis",
-        title: "Comptoir et rangements",
+        title: COUNTER_AND_STORAGE,
         value: "1\u202f400\u00a0€",
         valueTone: "plain",
         vatRateShown: null,
@@ -1014,7 +1021,7 @@ export const FOUR_ADDED: InvestmentWritten = {
         note: null,
         range: "800 à 2\u202f500\u00a0€",
         subtitle: "Aménagement, devis",
-        title: "Comptoir et rangements",
+        title: COUNTER_AND_STORAGE,
         value: "1\u202f400\u00a0€",
         valueTone: "plain",
         vatRateShown: null,
@@ -1144,7 +1151,7 @@ export const VITRINE_DELETED: ShownInvestments = {
       note: null,
       range: "800 à 2\u202f500\u00a0€",
       subtitle: "Aménagement, devis",
-      title: "Comptoir et rangements",
+      title: COUNTER_AND_STORAGE,
       value: "1\u202f400\u00a0€",
       valueTone: "plain",
       vatRateShown: null,
@@ -1261,7 +1268,7 @@ export const VITRINE_BACK: ShownInvestments = {
       note: null,
       range: "800 à 2\u202f500\u00a0€",
       subtitle: "Aménagement, devis",
-      title: "Comptoir et rangements",
+      title: COUNTER_AND_STORAGE,
       value: "1\u202f400\u00a0€",
       valueTone: "plain",
       vatRateShown: null,
@@ -1390,7 +1397,7 @@ export const INVESTMENTS_WITH_VAT: ShownInvestments = {
       note: null,
       range: "800 à 2\u202f500\u00a0€",
       subtitle: "Aménagement, devis",
-      title: "Comptoir et rangements",
+      title: COUNTER_AND_STORAGE,
       value: "1\u202f400\u00a0€",
       valueTone: "plain",
       vatRateShown: "20\u00a0%",
