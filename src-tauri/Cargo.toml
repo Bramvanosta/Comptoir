@@ -29,6 +29,7 @@ comptoir-recipes = { path = "crates/recipes" }
 comptoir-profitability = { path = "crates/profitability" }
 comptoir-assistant = { path = "crates/assistant" }
 comptoir-requests = { path = "crates/requests" }
+comptoir-forecast = { path = "crates/forecast" }
 claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
@@ -168,6 +169,9 @@ comptoir-assistant = { workspace = true }
 # The requests an assistant asks the person to validate (CPT-16.11): their use cases, whose
 # operations this crate composes from the use cases of each context.
 comptoir-requests = { workspace = true }
+# The forecast (CPT-27.20): its use cases on the stores of SQLite, and the ports it reads
+# Profitability through, which this crate composes.
+comptoir-forecast = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
 # A page of the PDF of an invoice kept alone, which `sips` then draws (the preview's pages, an
@@ -305,6 +309,8 @@ comptoir-profitability = { workspace = true, features = ["test-support"] }
 comptoir-assistant = { workspace = true, features = ["test-support"] }
 # The builder of a request and its reading, for the requests carried by the export and the import.
 comptoir-requests = { workspace = true, features = ["test-support"] }
+# The forecast with its test support, the time at the venue it fixes among it.
+comptoir-forecast = { workspace = true, features = ["test-support"] }
 # The example data set and its reference cases, read through the composed ports of the costs
 # (tests/costs_reference_cases.rs).
 comptoir-example-data = { path = "crates/example-data" }
