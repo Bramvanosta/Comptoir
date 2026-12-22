@@ -828,3 +828,26 @@ fn cpt_27_32_ac5_the_bindings_carry_the_investments_the_financing_and_their_refu
         );
     }
 }
+
+#[test]
+fn cpt_27_23_ac1_to_ac4_the_bindings_carry_the_forecast_computed() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readForecastSummary: (options?: InvokeOptions) => typedError<ShownForecastSummary, ErrorDto>(__TAURI_INVOKE(\"read_forecast_summary\", undefined, options))",
+        "readForecastYear: (options?: InvokeOptions) => typedError<ShownForecastYear, ErrorDto>(__TAURI_INVOKE(\"read_forecast_year\", undefined, options))",
+        "readForecastCash: (options?: InvokeOptions) => typedError<ShownForecastCash, ErrorDto>(__TAURI_INVOKE(\"read_forecast_cash\", undefined, options))",
+        "readForecastThreeYears: (options?: InvokeOptions) => typedError<ShownForecastThreeYears, ErrorDto>(__TAURI_INVOKE(\"read_forecast_three_years\", undefined, options))",
+        "export type FigureTone = \"plain\" | \"good\" | \"warn\" | \"bad\";",
+        "export type CashCalloutTone = \"info\" | \"bad\";",
+        "export type MissingOpens = \"article\" | \"recipe\" | \"settings\" | \"sale\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

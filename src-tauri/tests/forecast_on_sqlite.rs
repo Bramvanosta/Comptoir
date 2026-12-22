@@ -22,6 +22,10 @@ use comptoir_forecast::{
 use comptoir_journal::Actor;
 use comptoir_kernel::{Amount, IdGenerator, Ratio, Sign};
 use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::commands::{
+    read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
+    read_forecast_year_inner,
+};
 use comptoir_lib::example_data::{LoadOptions, load_example_data_into};
 use comptoir_purchasing::{AddPurchasePricePorts, AddPurchasePriceRequest, add_purchase_price};
 use forecast_support::{ForecastStation, composed};
@@ -330,6 +334,40 @@ async fn statements_reading(station: &ForecastStation) -> [usize; 2] {
     [of_the_result, of_the_cash_plan]
 }
 
+/// The statements the four reads of the forecast computed take, each (CPT-27.23).
+async fn statements_of_the_commands(station: &ForecastStation) -> [usize; 4] {
+    comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            let (summary, of_the_summary) =
+                comptoir_sqlite::testing::statements::counted(async || {
+                    read_forecast_summary_inner(&ports).await
+                })
+                .await;
+            let (year, of_the_year) = comptoir_sqlite::testing::statements::counted(async || {
+                read_forecast_year_inner(&ports).await
+            })
+            .await;
+            let (cash, of_the_cash) = comptoir_sqlite::testing::statements::counted(async || {
+                read_forecast_cash_inner(&ports).await
+            })
+            .await;
+            let (years, of_the_years) = comptoir_sqlite::testing::statements::counted(async || {
+                read_forecast_three_years_inner(&ports).await
+            })
+            .await;
+            assert!(
+                summary.is_ok() && year.is_ok() && cash.is_ok() && years.is_ok(),
+                "the four read"
+            );
+            [of_the_summary, of_the_year, of_the_cash, of_the_years]
+        }
+    )
+}
+
 const COUNTING_CHILD: &str = "COMPTOIR_FORECAST_STATEMENTS_CHILD";
 
 /// AC5, the count itself: alone in a child process of this binary, since the statements are
@@ -343,14 +381,24 @@ async fn counts_the_statements_of_the_first_year_and_the_cash_plan_with_four_sal
     );
     let station = ForecastStation::loaded(WITHOUT_VAT).await;
     let four = statements_reading(&station).await;
+    let four_commands = statements_of_the_commands(&station).await;
     sales_until(&station, 40).await;
 
     let forty = statements_reading(&station).await;
+    let forty_commands = statements_of_the_commands(&station).await;
 
     assert!(four.iter().all(|&asked| asked > 0), "no statement counted");
     assert_eq!(
         forty, four,
         "the statements of the result and the cash plan"
+    );
+    assert!(
+        four_commands.iter().all(|&asked| asked > 0),
+        "no statement counted"
+    );
+    assert_eq!(
+        forty_commands, four_commands,
+        "the statements of the summary, the year, the cash plan and the three years (CPT-27.23)"
     );
 }
 

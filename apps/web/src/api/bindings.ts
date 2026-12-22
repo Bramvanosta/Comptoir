@@ -566,6 +566,14 @@ export const commands = {
 	changeAid: (id: string, change: AidChangeGiven, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("change_aid", { id, change }, options)),
 	/**  Deletes an aid. */
 	deleteAid: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("delete_aid", { id }, options)),
+	/**  The summary of the first year. */
+	readForecastSummary: (options?: InvokeOptions) => typedError<ShownForecastSummary, ErrorDto>(__TAURI_INVOKE("read_forecast_summary", undefined, options)),
+	/**  The first year month by month. */
+	readForecastYear: (options?: InvokeOptions) => typedError<ShownForecastYear, ErrorDto>(__TAURI_INVOKE("read_forecast_year", undefined, options)),
+	/**  The cash plan of the first year. */
+	readForecastCash: (options?: InvokeOptions) => typedError<ShownForecastCash, ErrorDto>(__TAURI_INVOKE("read_forecast_cash", undefined, options)),
+	/**  The three years. */
+	readForecastThreeYears: (options?: InvokeOptions) => typedError<ShownForecastThreeYears, ErrorDto>(__TAURI_INVOKE("read_forecast_three_years", undefined, options)),
 };
 
 /* Types */
@@ -590,6 +598,16 @@ export type ActivityInTheSidebar = {
  *  telling two apart, `blue` for an assistant, `grey` for the system.
  */
 export type ActorHue = "slate" | "blue" | "grey";
+
+/**
+ *  What is left against the pay aimed for: what is above or under it (`283 € sous l'objectif`),
+ *  its tone, and the aim (`objectif 1 800 € net`).
+ */
+export type AgainstTheAim = {
+	said: string,
+	tone: FigureTone,
+	aim: string,
+};
 
 /**
  *  What adds an aid, as typed: its name, its amount, the month it is paid in as the wire writes it
@@ -931,6 +949,44 @@ export type BaseOnASheet = {
 };
 
 /**
+ *  A mark of the break-even on its ruler: what it says (`28 459 € sans te verser`) and where it
+ *  stands on a ruler of 100, as a number of SVG (`45.24`).
+ */
+export type BreakEvenMark = {
+	label: string,
+	at: string,
+};
+
+/**
+ *  The break-even of the first year: its title and subtitle, the turnover forecast (`54 614 €
+ *  prévus`), its tone and how far it fills the ruler of 100, the marks without pay and with the
+ *  pay aimed for, and its sentence.
+ */
+export type BreakEvenShown = {
+	title: string,
+	subtitle: string,
+	value: string,
+	tone: FigureTone,
+	fill: string,
+	marks: BreakEvenMark[],
+	said: string,
+};
+
+/**
+ *  The busiest month in the inspector: its hours of work (`57 h`), when and against what
+ *  (`en juillet, sur 115 h`), how far it fills a bar of 100, what the bar says, and the text.
+ */
+export type BusiestMonthShown = {
+	title: string,
+	subtitle: string,
+	value: string,
+	unit: string,
+	fill: string,
+	barLabel: string,
+	text: string,
+};
+
+/**
  *  A sale by market as typed: its pieces product by product, its one amount a market, `null` while
  *  it is forecast product by product, its placement and the markets of each month of the first
  *  year.
@@ -980,6 +1036,19 @@ export type CalendarMonthChange = {
 
 /**  The tone of a callout: one that warns, or one that informs. */
 export type CalloutTone = "warn" | "info";
+
+/**
+ *  The callout of the cash plan: its tone, its title (`Au plus bas fin mars : 5 754 €`) and what
+ *  it says.
+ */
+export type CashCallout = {
+	tone: CashCalloutTone,
+	title: string,
+	text: string,
+};
+
+/**  The tone of the callout of the cash plan: an information, or the account under zero. */
+export type CashCalloutTone = "info" | "bad";
 
 /**  Every category, in its order: a category created comes last, and one is moved to any place. */
 export type Categories = {
@@ -1049,6 +1118,15 @@ export type CategoryOffered = {
  *  venue to type; or nothing, for a recipe without a working time, whose steps are on its page.
  */
 export type CauseAction = { kind: "give_price"; articleId: string } | { kind: "link"; name: string } | { kind: "type_setting"; setting: VenueSettingShown } | { kind: "none" };
+
+/**
+ *  A change of the years as its field shows it: its label (`Ventes 2028, sur 2027`) and its value
+ *  as the field holds it, in percent (`8`).
+ */
+export type ChangeOfAYearShown = {
+	label: string,
+	value: string,
+};
 
 /**
  *  An offer whose price changed since the day, as its line in "Prix changés" shows it: its
@@ -2048,11 +2126,68 @@ export type FailureShown = {
 	hint: string,
 };
 
+/**  A cell of a table of figures: its text (`− 1 598`, `–` for nothing) and its tone. */
+export type FigureCell = {
+	text: string,
+	tone: FigureTone,
+};
+
+/**
+ *  A line of a figure: its label, its detail (`au coût des recettes`), its value written
+ *  (`− 6 198 €`, `au moins − 6 198 €`), its tone, and whether it is a total.
+ */
+export type FigureLine = {
+	label: string,
+	detail: string | null,
+	value: string,
+	tone: FigureTone,
+	total: boolean,
+};
+
+/**
+ *  A section of lines: its title, its subtitle (`en euros, sans TVA`, `null` for none) and its
+ *  lines.
+ */
+export type FigureLines = {
+	title: string,
+	subtitle: string | null,
+	lines: FigureLine[],
+};
+
+/**
+ *  A row of a table of figures: its label, its detail (`et amortissements`), its cells in the
+ *  order of the columns, and whether it is a total.
+ */
+export type FigureRow = {
+	label: string,
+	detail: string | null,
+	cells: FigureCell[],
+	total: boolean,
+};
+
 /**  A figure with what it is a figure of: `0,50 €`, `de moins par kg`. */
 export type FigureShown = {
 	value: string,
 	unit: string,
 };
+
+/**
+ *  A table of figures: its title and subtitle, the heading of its first column, the headings of
+ *  the others (`janv.`, `2027`) and its rows.
+ */
+export type FigureTable = {
+	title: string,
+	subtitle: string,
+	head: string,
+	columns: string[],
+	rows: FigureRow[],
+};
+
+/**
+ *  The tone a figure is shown in: as it is, good against the aim, warn for a bound or a figure
+ *  under the aim, bad for a figure of trouble under zero.
+ */
+export type FigureTone = "plain" | "good" | "warn" | "bad";
 
 /**
  *  A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
@@ -2323,6 +2458,12 @@ export type ForecastStarted = {
 	missing: string[],
 };
 
+/**  The toolbar of a screen of the forecast: its title (`Synthèse 2027`) and its subtitle. */
+export type ForecastToolbar = {
+	title: string,
+	subtitle: string,
+};
+
 /**
  *  What a result opens or runs: a recipe, a category, an article by its identifier, or an action
  *  with its keys written (`⌘N`), `null` when it has none.
@@ -2434,6 +2575,16 @@ export type IfChosen = {
 	recipes: RecipeIfChosen[],
 	figure: FigureShown | null,
 	said: string,
+};
+
+/**
+ *  The callout of a cost missing above the summary: its title (`Au plus 1 699 € par mois pour
+ *  toi`), what it says, and each thing missing with what to do.
+ */
+export type IncompleteCallout = {
+	title: string,
+	text: string,
+	missing: MissingShown[],
 };
 
 /**
@@ -2945,6 +3096,26 @@ export type MissingOfALine = "price" | "conversion";
 export type MissingOnItsPage = {
 	article: Named,
 	saidShown: string,
+};
+
+/**
+ *  What opens the action of something missing: the article to give a price to, the recipe whose
+ *  step names no appliance, the settings of the venue, or the sale whose cost lacks it.
+ */
+export type MissingOpens = "article" | "recipe" | "settings" | "sale";
+
+/**
+ *  Something the costs of the sales leave out, as the summary names it: its label (`Purée de
+ *  framboise`), what is missing and where (`aucune offre, donc aucun prix, dans Entremets
+ *  framboise pistache`), the action that gives it (`Donner un prix`), what it opens and the
+ *  identifier of what it opens, `null` for the settings.
+ */
+export type MissingShown = {
+	label: string,
+	detail: string,
+	action: string,
+	opens: MissingOpens,
+	id: string | null,
 };
 
 /**
@@ -4149,6 +4320,21 @@ export type SaleCreation = {
 	packaging: TypedPackaging[],
 };
 
+/**
+ *  A sale of the first year beside the others: its name, its way said, its turnover, its
+ *  variable costs and its margin rate, each written, the margin in its tone.
+ */
+export type SaleOfTheYearRow = {
+	id: string,
+	name: string,
+	way: SaleWayKey,
+	wayShown: string,
+	turnover: string,
+	variableCosts: string,
+	marginRate: string,
+	marginTone: FigureTone,
+};
+
 /**  The tone of the tag of a sale: its way, or a cost that leaves something out. */
 export type SaleTagTone = "outline" | "warn";
 
@@ -4165,6 +4351,12 @@ export type SaleWayGiven = {
 
 /**  How a sale is forecast. */
 export type SaleWayKey = "visitors_and_basket" | "by_market" | "gathering" | "amount_over_the_year";
+
+/**  The sales of the first year, each in its row. */
+export type SalesOfTheYearShown = {
+	title: string,
+	rows: SaleOfTheYearRow[],
+};
 
 /**
  *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
@@ -4679,6 +4871,16 @@ export type ShownForecast = {
 } & ForecastStarted;
 
 /**
+ *  The cash plan of the first year (`Previsionnel-tresorerie`): the toolbar, the account's
+ *  lowest point said first, and the account month by month.
+ */
+export type ShownForecastCash = {
+	toolbar: ForecastToolbar,
+	callout: CashCallout,
+	table: FigureTable,
+};
+
+/**
  *  One charge's inspector: its name, its kind said (`Charge de chaque mois`), what its kind holds,
  *  its source and its note, and its rate of VAT as its field holds it and written, `null` at a
  *  venue not subject to VAT.
@@ -4737,6 +4939,43 @@ export type ShownForecastSale = {
 export type ShownForecastSales = {
 	toolbarSubtitle: string,
 	sales: ListedForecastSale[],
+};
+
+/**
+ *  The summary of the first year (`Previsionnel-synthese`, `Previsionnel-incomplet`): the
+ *  toolbar, the callout of a cost missing, the first year as a statement, the break-even, each
+ *  sale, and the inspector: what is left, the busiest month once the person's hours are given,
+ *  and what the forecast rests on.
+ */
+export type ShownForecastSummary = {
+	toolbar: ForecastToolbar,
+	incomplete: IncompleteCallout | null,
+	statement: FigureLines,
+	breakEven: BreakEvenShown,
+	sales: SalesOfTheYearShown,
+	whatIsLeft: WhatIsLeftShown,
+	busiestMonth: BusiestMonthShown | null,
+	restsOn: FigureLines,
+};
+
+/**
+ *  The three years (`Previsionnel-trois-ans`): the toolbar, what changes over them, and the
+ *  figures year by year.
+ */
+export type ShownForecastThreeYears = {
+	toolbar: ForecastToolbar,
+	whatChanges: WhatChangesShown,
+	table: FigureTable,
+};
+
+/**
+ *  The first year month by month (`Previsionnel-annee`): the toolbar, the calendar the days open
+ *  and the seasons are changed in, and each sale and what is left, month by month.
+ */
+export type ShownForecastYear = {
+	toolbar: ForecastToolbar,
+	calendar: ShownCalendar,
+	table: FigureTable,
 };
 
 /**
@@ -6521,6 +6760,34 @@ export type VisitorsAndBasketShown = {
 	visitorsSaid: string,
 	basket: ForecastProductLine[],
 	total: ForecastLine,
+};
+
+/**
+ *  What the three years change: the sales of years 2 and 3, each on the year before, and the
+ *  dated changes of the charges said (`Loyer à 450 € dès janv. 2029`, `aucune`), changed in
+ *  Charges.
+ */
+export type WhatChangesShown = {
+	title: string,
+	secondYear: ChangeOfAYearShown,
+	thirdYear: ChangeOfAYearShown,
+	datedChanges: FigureLine,
+};
+
+/**
+ *  "Ce qui te reste" in the inspector: its title and subtitle, what is left a month (`1 517 €`)
+ *  and its bound (`au plus`, `null` for an exact figure), what it is against the pay aimed for,
+ *  the hourly figure beside the target hourly rate, what it says, and what is missing.
+ */
+export type WhatIsLeftShown = {
+	title: string,
+	subtitle: string,
+	value: string,
+	bound: string | null,
+	againstTheAim: AgainstTheAim | null,
+	hourly: string | null,
+	text: string,
+	missing: MissingShown[],
 };
 
 /**

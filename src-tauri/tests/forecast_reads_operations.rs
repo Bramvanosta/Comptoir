@@ -1,6 +1,7 @@
 //! The operations of the forecast computed (CPT-27.23) on the example data of a fictional tea
 //! room, its venue made not subject to VAT as the reference cases read it: the summary's statement
-//! (AC1), its break-even, what is left, the busiest month and what it rests on (AC2), and the
+//! (AC1), its break-even, what is left, the busiest month and what it rests on (AC2), the year and
+//! the cash plan (AC3), the three years (AC4), and the
 //! summary with "Commandes de fêtes" added, whose cost leaves the purée de framboise and the oven
 //! out (AC5). Each on SQLite as the application composes it, then in memory, every answer the
 //! same.
@@ -10,7 +11,8 @@ mod forecast_support;
 
 use comptoir_example_data::{channel_id, forecast_id, recipe_id};
 use comptoir_lib::commands::{
-    add_forecast_sale_inner, change_forecast_charge_inner, read_forecast_summary_inner,
+    add_forecast_sale_inner, change_forecast_charge_inner, read_forecast_cash_inner,
+    read_forecast_summary_inner, read_forecast_three_years_inner, read_forecast_year_inner,
 };
 use comptoir_lib::example_data::LoadOptions;
 use forecast_support::in_memory::{
@@ -32,6 +34,26 @@ fn euros(figure: &str) -> String {
 /// An amount below zero as the forecast writes it, its minus before a no-break space.
 fn minus(figure: &str) -> String {
     format!("\u{2212}\u{A0}{}", euros(figure))
+}
+
+/// The set with its forecast at a venue subject to VAT, as the application loads it.
+const WITH_VAT: LoadOptions = LoadOptions {
+    forecast: true,
+    subject_to_vat: true,
+};
+
+/// The row labelled `label` of a table.
+fn row<'a>(table: &'a Value, label: &str) -> &'a Value {
+    (table["rows"].as_array().expect("its rows").iter())
+        .find(|row| row["label"] == json!(label))
+        .unwrap_or_else(|| panic!("{label} said"))
+}
+
+/// The cells of a row: each text and its tone.
+fn cells(row: &Value) -> Vec<(Value, Value)> {
+    (row["cells"].as_array().expect("its cells").iter())
+        .map(|cell| (cell["text"].clone(), cell["tone"].clone()))
+        .collect()
 }
 
 /// The line labelled `label` of some lines.
@@ -325,5 +347,129 @@ async fn ac5_the_summary_with_a_cost_missing_says_its_bounds_and_what_is_missing
             json!("14 sur 15 recettes au co\u{FB}t complet"),
             json!("2 manquent")
         )
+    );
+}
+
+/// AC3: the year month by month, what is left in January under zero in the bad tone, and the cash
+/// plan with its lowest point said first and its end of December; at a venue subject to VAT, the
+/// VAT paid back.
+#[tokio::test]
+async fn ac3_the_year_and_the_cash_plan_say_each_month() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let (year, cash) = the_same(on_both!(on_sqlite, in_memory, |ports| (
+        as_json(read_forecast_year_inner(&ports).await),
+        as_json(read_forecast_cash_inner(&ports).await),
+    )));
+    let (year, cash) = (year.expect("the year read"), cash.expect("the cash read"));
+
+    assert_eq!(
+        year["toolbar"],
+        json!({
+            "title": "L'ann\u{E9}e 2027",
+            "subtitle": format!(
+                "{} de chiffre d'affaires, {} pour toi",
+                euros("54 614"),
+                euros("18 204")
+            ),
+        })
+    );
+    let left = cells(row(&year["table"], "Ce qui te reste"));
+    assert_eq!(left[0], (json!("\u{2212}\u{A0}1\u{202F}598"), json!("bad")));
+    assert_eq!(year["table"]["columns"][0], json!("janv."));
+    assert_eq!(
+        (
+            cash["callout"]["title"].clone(),
+            cash["callout"]["text"].clone()
+        ),
+        (
+            json!(format!("Au plus bas fin mars\u{202F}: {}", euros("5 754"))),
+            json!(format!(
+                "Les mois d'hiver ne couvrent pas tes {} de pr\u{E9}l\u{E8}vement\u{202F}; \
+                 l'\u{E9}t\u{E9} les rattrape.",
+                euros("1 800")
+            )),
+        )
+    );
+    let end = cells(row(&cash["table"], "Fin du mois"));
+    assert_eq!(end[11].0, json!("8\u{202F}453"));
+    assert!(
+        (cash["table"]["rows"].as_array().expect("its rows").iter())
+            .all(|row| row["label"] != json!("TVA revers\u{E9}e")),
+        "no VAT paid back without VAT"
+    );
+
+    let (on_sqlite, in_memory) = the_two_stations(WITH_VAT).await;
+    let cash = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_cash_inner(&ports).await
+    )))
+    .expect("the cash read");
+    assert_eq!(cash["table"]["subtitle"], json!("en euros, TVA comprise"));
+    row(&cash["table"], "TVA revers\u{E9}e");
+}
+
+/// AC4: the three years, what changes over them, and each year's figures, what is left a month
+/// against the pay aimed for in its tone and the account at each year's end.
+#[tokio::test]
+async fn ac4_the_three_years_say_what_changes_and_each_year() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let years = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_three_years_inner(&ports).await
+    )))
+    .expect("the three years read");
+
+    assert_eq!(
+        years["toolbar"]["subtitle"],
+        json!("2027 \u{E0} 2029, la premi\u{E8}re mois par mois")
+    );
+    assert_eq!(
+        years["whatChanges"]["datedChanges"]["value"],
+        json!(format!("Loyer \u{E0} {} d\u{E8}s janv. 2029", euros("450")))
+    );
+    assert_eq!(
+        (
+            years["whatChanges"]["secondYear"].clone(),
+            years["whatChanges"]["thirdYear"].clone()
+        ),
+        (
+            json!({"label": "Ventes 2028, sur 2027", "value": "8"}),
+            json!({"label": "Ventes 2029, sur 2028", "value": "5"}),
+        )
+    );
+    let table = &years["table"];
+    assert_eq!(table["columns"], json!(["2027", "2028", "2029"]));
+    let text = |label: &str| -> Vec<Value> {
+        cells(row(table, label))
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect()
+    };
+    assert_eq!(
+        text("Chiffre d'affaires"),
+        vec![
+            json!(euros("54 614")),
+            json!(euros("58 983")),
+            json!(euros("61 932"))
+        ]
+    );
+    assert_eq!(
+        cells(row(
+            table,
+            &format!("Par mois, objectif {}", euros("1 800"))
+        )),
+        vec![
+            (json!(euros("1 517")), json!("warn")),
+            (json!(euros("1 795")), json!("warn")),
+            (json!(euros("1 922")), json!("good")),
+        ]
+    );
+    assert_eq!(
+        text("Tr\u{E9}sorerie en fin d'ann\u{E9}e"),
+        vec![
+            json!(euros("8 453")),
+            json!(euros("8 030")),
+            json!(euros("9 060"))
+        ]
     );
 }
