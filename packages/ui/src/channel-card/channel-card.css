@@ -21,12 +21,6 @@
   background: var(--surface);
 }
 
-/* A channel the product is not sold on: dashed, on the background of the page. */
-.ui-channel[data-empty] {
-  border: 1.5px dashed var(--line-strong);
-  background: transparent;
-}
-
 .ui-channel-head {
   display: flex;
   align-items: center;
@@ -41,7 +35,6 @@
   min-width: 0;
 }
 
-.ui-channel-title > b,
 .ui-channel-open {
   display: block;
   font-family: var(--title-section-family);
@@ -109,16 +102,6 @@
   line-height: var(--figure-l-leading);
   letter-spacing: var(--figure-l-tracking);
   font-variant-numeric: tabular-nums;
-}
-
-.ui-channel-empty {
-  margin-bottom: var(--space-16);
-  color: var(--muted);
-  font-size: var(--caption-size);
-}
-
-.ui-channel-action {
-  display: flex;
 }
 
 /* The margin, on the soft colour of its tone: its figure and its rate, the bar, the sentence. */

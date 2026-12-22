@@ -6,7 +6,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  CalendarIcon,
   Callout,
   CalloutTone,
   CardFootTone,
@@ -1214,10 +1213,11 @@ export const CONTENT_VIEWS: readonly View[] = [
     ),
   },
   {
-    // The fictional tart on the tea room, its target reached, and on the event, not sold there.
+    // The fictional tart sold on the tea room alone, its target reached: the card keeps half the
+    // row (CPT-43).
     ...SHOWN,
     component: "channel-card",
-    state: "sold-and-not",
+    state: "sold-alone",
     render: () => (
       <div className="content">
         <ChannelGrid label="Canaux">
@@ -1228,15 +1228,6 @@ export const CONTENT_VIEWS: readonly View[] = [
             target="Objectif 40 %"
             sold={TEA_ROOM}
             label="Changer la vente sur Salon de thé"
-            onOpen={nothing}
-          />
-          <ChannelCard
-            colour={BadgeColour.Lavender}
-            icon={CalendarIcon}
-            name="Événement"
-            target="Objectif 40 %"
-            empty={{ said: "Pas vendue sur ce canal.", action: "Lui donner un prix" }}
-            label="Lui donner un prix sur Événement"
             onOpen={nothing}
           />
         </ChannelGrid>

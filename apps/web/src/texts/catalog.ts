@@ -510,8 +510,18 @@ export const catalog = {
         // What the bar says to assistive technology: `Taux de marque 40,3 %, objectif 40 %`.
         bar: "Taux de marque {{rate}}",
         barWithTarget: "Taux de marque {{rate}}, {{target}}",
-        notSold: "Pas vendue sur ce canal.",
+        // The carousel of the channels the recipe is sold on, two cards at once (CPT-43): where it
+        // stands, `1 et 2 sur 3`, and its arrows.
+        shownAt: "{{first}} et {{second}} sur {{count}}",
+        previous: "Canaux précédents",
+        next: "Canaux suivants",
+        // The channels it is not sold on, on one line under the cards: `Pas vendue en Événement.`,
+        // the names joined as French joins them: `Commande, Marché et Événement`.
+        unsold: "Pas vendue en {{channels}}.",
+        namesAnd: "{{names}} et {{last}}",
+        namesComma: "{{names}}, {{next}}",
         givePrice: "Lui donner un prix",
+        givePriceOn: "Lui donner un prix en {{name}}",
         change: "Changer la vente sur {{name}}",
         sheetTitle: "Vendre sur {{name}}",
         // Under the title of the sheet: `Tartelette exemple, objectif 40 %`.

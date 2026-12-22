@@ -22,6 +22,18 @@ it("a button gives its element what its properties name and nothing else", () =>
   );
 });
 
+it("a button that says it is disabled is drawn disabled and keeps its focus", () => {
+  const markup = renderToStaticMarkup(
+    <Button aria-disabled aria-label="Canaux suivants">
+      Suivants
+    </Button>,
+  );
+
+  expect(markup).toBe(
+    '<button aria-disabled="true" aria-label="Canaux suivants" type="button" tabindex="0" class="ui-button" data-variant="secondary" data-size="medium" data-disabled="">Suivants</button>',
+  );
+});
+
 // The properties of a button are a closed list: each of these lines must not compile.
 // @ts-expect-error A button takes no style of its own.
 <Button style={{ margin: 0 }}>Enregistrer</Button>;

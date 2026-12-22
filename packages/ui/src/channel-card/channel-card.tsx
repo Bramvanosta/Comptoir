@@ -1,7 +1,6 @@
-import { type ReactElement, type ReactNode, type RefObject, useId } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
-import { Button, ButtonSize } from "../button/button.tsx";
-import { type Icon, PlusIcon } from "../icons.tsx";
+import type { Icon } from "../icons.tsx";
 import { Line, Lines } from "../list/list.tsx";
 import { MarginBar, MarginBarScale, MarginBarTone } from "../marks/marks.tsx";
 
@@ -53,13 +52,11 @@ export type ChannelCardProps = {
   readonly name: string;
   /** The target of the channel: "Objectif 40 %". */
   readonly target?: string;
-  /** The product sold on the channel; none for a channel it is not sold on, which `empty` says. */
-  readonly sold?: ChannelSold;
-  /** A channel the product is not sold on: the sentence and the text of its button. */
-  readonly empty?: { readonly said: string; readonly action: string };
+  /** The product sold on the channel: a channel it is not sold on has no card (CPT-43). */
+  readonly sold: ChannelSold;
   /**
-   * What opens the change of the sale: the name of a card sold, a button over the whole card,
-   * named by `label` ("Changer la vente sur Commande"); the button of an empty card.
+   * What opens the change of the sale: the name of the card, a button over the whole card, named
+   * by `label` ("Changer la vente sur Commande").
    */
   readonly onOpen: () => void;
   readonly label: string;
@@ -97,8 +94,7 @@ function MarginOfTheChannel({ sold }: { readonly sold: ChannelSold }): ReactElem
 /**
  * Prune A's `ChannelCard`: a product on one channel, the channel's badge, its name and its
  * target; the price including tax, the lines down to the full cost, and the margin in the tone of
- * its state with its bar against the target and one sentence that says what to do. A channel the
- * product is not sold on is dashed, with its sentence and its button. The name of a card sold is
+ * its state with its bar against the target and one sentence that says what to do. Its name is
  * a button that covers the card. Hovering the card moves its icon.
  */
 export function ChannelCard({
@@ -107,54 +103,33 @@ export function ChannelCard({
   name,
   target,
   sold,
-  empty,
   onOpen,
   label,
   opener,
 }: ChannelCardProps): ReactElement {
-  const nameId = useId();
   const keep = (element: HTMLElement | null): void => {
     if (opener !== undefined) {
       opener.current = element;
     }
   };
-  const head = (title: ReactNode) => (
-    <span className="ui-channel-head">
-      <Badge colour={colour} icon={icon} size={BadgeSize.Medium} />
-      <span className="ui-channel-title">
-        {title}
-        {target === undefined ? null : <small>{target}</small>}
-      </span>
-    </span>
-  );
-  if (sold === undefined) {
-    return (
-      <li className="ui-channel" data-empty="" data-icon-holder="">
-        {head(<b id={nameId}>{name}</b>)}
-        <span className="ui-channel-empty">{empty?.said}</span>
-        <span className="ui-channel-action">
-          <Button size={ButtonSize.Small} onClick={onOpen} aria-describedby={nameId} ref={keep}>
-            <PlusIcon />
-            {empty?.action}
-          </Button>
-        </span>
-      </li>
-    );
-  }
   return (
     <li className="ui-channel" data-icon-holder="">
-      {head(
-        <button
-          ref={keep}
-          type="button"
-          className="ui-channel-open"
-          aria-label={label}
-          aria-haspopup="dialog"
-          onClick={onOpen}
-        >
-          {name}
-        </button>,
-      )}
+      <span className="ui-channel-head">
+        <Badge colour={colour} icon={icon} size={BadgeSize.Medium} />
+        <span className="ui-channel-title">
+          <button
+            ref={keep}
+            type="button"
+            className="ui-channel-open"
+            aria-label={label}
+            aria-haspopup="dialog"
+            onClick={onOpen}
+          >
+            {name}
+          </button>
+          {target === undefined ? null : <small>{target}</small>}
+        </span>
+      </span>
       <span className="ui-channel-price">
         <span>{sold.priceLabel}</span>
         <b>{sold.price}</b>
@@ -176,7 +151,7 @@ export type ChannelGridProps = {
   readonly children: ReactNode;
 };
 
-/** Prune A's `ChannelGrid`: `ChannelCard`s two to a row, 16 points apart. */
+/** Prune A's `ChannelGrid`: `ChannelCard`s two to a row, 16 points apart; one alone takes half the row. */
 export function ChannelGrid({ label, children }: ChannelGridProps): ReactElement {
   return (
     <ul className="ui-channels" aria-label={label}>

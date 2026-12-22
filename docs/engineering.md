@@ -895,7 +895,9 @@ way) shows a spinner in its middle in the colour of its text, what it
 holds keeping its place unseen so that its width does not change; the text given is its name,
 with `aria-busy`, and it says it is disabled (`aria-disabled`) and keeps the focus, so that it is
 not pressed twice; for a person who asks for less motion the spinner turns once in three seconds
-(Q-909). A Field and a Select take what
+(Q-909). A button that says it is disabled (`aria-disabled`), as the arrow of a carousel at its end, looks
+disabled and keeps the focus, its owner making its press do nothing (CPT-43 of the acceptance of
+0.3.0-rc.3). A Field and a Select take what
 a form needs (`required`, announced and not shown; `optional`, the word a screen gives, which
 the label shows after its text between parentheses in its own case, as "Note (facultatif)", a
 field being never both (Q-904); a ref to the input

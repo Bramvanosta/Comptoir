@@ -15,6 +15,7 @@ import {
   EVENT_AT_7_50,
   EVENT_AT_7_50_BOXED,
   ON_THE_FOUR,
+  ON_THE_TEA_ROOM_ALONE,
   ORDER_AT_5_50,
   ORDER_AT_6_60,
   ORDER_AT_6_60_PREVIEW,
@@ -55,6 +56,14 @@ const heading = (page: Page) => page.getByRole("heading", { level: 2, name: /^Pa
 const sheet = (page: Page, name: string) =>
   page.getByRole("dialog", { name: `Vendre sur ${name}` });
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
+const unsoldLine = (page: Page) => page.locator(".recipe-channels-unsold");
+const shownAt = (page: Page) => page.locator(".recipe-channels-at");
+const previous = (page: Page) => page.getByRole("button", { name: "Canaux précédents" });
+const next = (page: Page) => page.getByRole("button", { name: "Canaux suivants" });
+const names = (page: Page) => cards(page).locator(".ui-channel-open");
+
+/** The opacity of a control dimmed, `.ui-button[data-disabled]`. */
+const DIMMED = "0.45";
 
 /** Answers the channels of the tart, read with the channels whose sale waits for its banner. */
 function answerTheChannels(
@@ -102,7 +111,8 @@ async function openTheTart(
   answerTheRecipePage(page, held);
   answerTheChannels(page, channels);
   await openScreen(page, { screen: Screen.RecipeChannels, state, path: PATH_OF_THE_TART });
-  await expect(cards(page)).toHaveCount(channels.channels.length);
+  const sold = channels.channels.filter(({ margin }) => margin !== null).length;
+  await expect(cards(page)).toHaveCount(Math.min(sold, 2));
 }
 
 /** Scrolls the content so that "Par canal" stands near the top, as the mockups draw it. */
@@ -119,7 +129,7 @@ async function scrollToTheChannels(page: Page): Promise<void> {
   });
 }
 
-test("CPT-14.7 AC1: the tart shows four cards under its components, Salon de thé in green at its target, Commande and Marché in red with the price that would reach it, Événement dashed", async ({
+test("CPT-14.7 AC1, CPT-43: the tart shows its channels under its components, Salon de thé in green at its target, Commande and Marché in red with the price that would reach it, Événement named on the line under the cards", async ({
   page,
 }) => {
   await openTheTart(page, "default");
@@ -163,6 +173,12 @@ test("CPT-14.7 AC1: the tart shows four cards under its components, Salon de th�
   await expect(marginOf(order).locator(".ui-channel-note")).toHaveText(
     written("Il faudrait 6,54 € TTC pour atteindre 35 %."),
   );
+  const event = unsoldLine(page);
+  await expect(event).toContainText("Pas vendue en Événement.");
+  await expect(event.getByRole("button", { name: "Lui donner un prix" })).toBeVisible();
+  await keepScreen(page);
+
+  await next(page).click();
   const market = card(page, "Marché");
   await expect(marginOf(market)).toHaveAttribute("data-tone", "bad");
   await expect(marginOf(market).locator(".ui-channel-rate-value")).toHaveText(written("11,9 %"));
@@ -172,15 +188,9 @@ test("CPT-14.7 AC1: the tart shows four cards under its components, Salon de th�
   await expect(linesOf(market).filter({ hasText: "Forfait du canal" })).toHaveText(
     written("Forfait du canal0,15 €"),
   );
-
-  const event = card(page, "Événement");
-  await expect(event).toHaveAttribute("data-empty", "");
-  await expect(event).toContainText("Pas vendue sur ce canal.");
-  await expect(event.getByRole("button", { name: "Lui donner un prix" })).toBeVisible();
-  await keepScreen(page);
 });
 
-test("CPT-14.7 AC2: Lui donner un prix on Événement, 7,50 € and the box show the core's margin in the sheet, and Vendre sur Événement fills the card, the subtitle saying four channels", async ({
+test("CPT-14.7 AC2, CPT-43: Lui donner un prix on Événement, 7,50 € and the box show the core's margin in the sheet, and Vendre sur Événement brings its card into view with the focus, the subtitle saying four channels", async ({
   page,
 }) => {
   await openTheTart(page, "give-a-price");
@@ -203,7 +213,7 @@ test("CPT-14.7 AC2: Lui donner un prix on Événement, 7,50 € and the box show
   answerTheMargin(page, EVENT_ID, boxed, EVENT_AT_7_50_BOXED);
 
   await scrollToTheChannels(page);
-  await card(page, "Événement").getByRole("button", { name: "Lui donner un prix" }).click();
+  await unsoldLine(page).getByRole("button", { name: "Lui donner un prix" }).click();
   const form = sheet(page, "Événement");
   await expect(form).toBeVisible();
   await expect(form).toContainText(written("Tartelette citron meringuée, objectif 40 %"));
@@ -241,8 +251,11 @@ test("CPT-14.7 AC2: Lui donner un prix on Événement, 7,50 € and the box show
   await expect(form).toBeHidden();
   expect(sales).toHaveLength(1);
   const event = card(page, "Événement");
-  await expect(event).not.toHaveAttribute("data-empty", "");
   await expect(event.locator(".ui-channel-price")).toHaveText(written("Prix de vente TTC7,50 €"));
+  await expect(event.getByRole("button", { name: "Changer la vente sur Événement" })).toBeFocused();
+  await expect(names(page)).toHaveText(["Marché", "Événement"]);
+  await expect(shownAt(page)).toHaveText("3 et 4 sur 4");
+  await expect(unsoldLine(page)).toHaveCount(0);
   await expect(marginOf(event).locator(".ui-channel-rate-value")).toHaveText(written("41,0 %"));
   await expect(subtitle(page)).toContainText("vendue sur 4 canaux");
 });
@@ -269,7 +282,7 @@ test("CPT-14.7 AC2: Vendre sur Événement pressed before the core answered the 
     answer: saleOn(SOLD_ON_EVENT, EVENT_ID),
   });
 
-  await card(page, "Événement").getByRole("button", { name: "Lui donner un prix" }).click();
+  await unsoldLine(page).getByRole("button", { name: "Lui donner un prix" }).click();
   const form = sheet(page, "Événement");
   await form.getByRole("textbox", { name: "Prix de vente TTC" }).fill("7,50 €");
   await expect.poll(() => packaging.received.length).toBe(1);
@@ -361,7 +374,7 @@ test("CPT-14.7 AC3: at a venue not subject to VAT, no card has the lines TVA nor
   await expect(heading(page)).toHaveText("Par canal prix saisis, marge et taux de marque");
 });
 
-test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande at once behind the banner, its card dashed and one channel less; Annuler has the core give its price, its VAT and its packaging back from the journal", async ({
+test("CPT-14.7 AC4, CPT-43: a price emptied and saved takes the tart off Commande at once behind the banner, Commande named on the line under the cards and one channel less; Annuler has the core give its price, its VAT and its packaging back from the journal", async ({
   page,
 }) => {
   await openTheTart(page, "taken-off");
@@ -408,13 +421,15 @@ test("CPT-14.7 AC4: a price emptied and saved takes the tart off Commande at onc
   await expect(form).toBeHidden();
   await expect(banner(page)).toContainText(`Retiré de Commande : ${TART_NAME}.`);
   const order = card(page, "Commande");
-  await expect(order).toHaveAttribute("data-empty", "");
+  await expect(order).toHaveCount(0);
+  await expect(names(page)).toHaveText(["Salon de thé", "Marché"]);
+  await expect(unsoldLine(page)).toContainText("Pas vendue en Commande et Événement.");
+  await expect(shownAt(page)).toHaveCount(0);
   await expect(subtitle(page)).toContainText("vendue sur 2 canaux");
   await expect.poll(() => stopped.length).toBe(1);
   await keepScreen(page);
 
   await banner(page).getByRole("button", { name: "Annuler" }).click();
-  await expect(order).not.toHaveAttribute("data-empty", "");
   await expect(order.locator(".ui-channel-price")).toHaveText(written("Prix de vente TTC5,50 €"));
   await expect(linesOf(order).filter({ hasText: /^TVA|^Emballage/u })).toHaveText([
     written("TVA5,5 %"),
@@ -440,12 +455,16 @@ test("CPT-14.7 AC5: at a venue without a price of the kWh the costs are at least
     written("Coût completau moins 3,70 €"),
   );
   for (const name of ["Salon de thé", "Commande", "Marché"]) {
+    if (name === "Marché") {
+      await next(page).click();
+    }
     const margin = marginOf(card(page, name));
     await expect(margin).toHaveAttribute("data-tone", "warn");
     await expect(margin.locator(".ui-channel-note")).toHaveText(
       "Marge au plus : le coût est incomplet.",
     );
   }
+  await previous(page).click();
   await scrollToTheChannels(page);
   await keepScreen(page);
 });
@@ -472,4 +491,99 @@ test("CPT-14.7, CPT-14.8, rc.2 counted parts: with labour left out the cards sho
   await expect(marginOf(teaRoom).locator(".ui-channel-rate-value")).toHaveText(written("72,2 %"));
   await scrollToTheChannels(page);
   await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-43: the arrows move the cards one at a time, 1 et 2 sur 3 then 2 et 3 sur 3, each dimmed and doing nothing at its end, by the pointer and by the keyboard", async ({
+  page,
+}) => {
+  await openTheTart(page, "carousel-last-page");
+
+  await expect(names(page)).toHaveText(["Salon de thé", "Commande"]);
+  await expect(shownAt(page)).toHaveText("1 et 2 sur 3");
+  await expect(shownAt(page)).toHaveAttribute("aria-live", "polite");
+  await expect(previous(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(previous(page)).toHaveCSS("opacity", DIMMED);
+  await expect(next(page)).toHaveAttribute("aria-disabled", "false");
+  await expect(next(page)).toHaveCSS("opacity", "1");
+  // Playwright waits for a control that says it is disabled to be enabled: the press is forced.
+  await previous(page).click({ force: true });
+  await expect(names(page)).toHaveText(["Salon de thé", "Commande"]);
+
+  await next(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText(["Commande", "Marché"]);
+  await expect(shownAt(page)).toHaveText("2 et 3 sur 3");
+  await expect(next(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(next(page)).toHaveCSS("opacity", DIMMED);
+  await expect(next(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(names(page)).toHaveText(["Commande", "Marché"]);
+  await expect(previous(page)).toHaveAttribute("aria-disabled", "false");
+  await scrollToTheChannels(page);
+  await keepScreen(page);
+
+  await previous(page).click();
+  await expect(names(page)).toHaveText(["Salon de thé", "Commande"]);
+  await expect(shownAt(page)).toHaveText("1 et 2 sur 3");
+});
+
+test("Recette 0.3.0-rc.3 CPT-43: sold on Salon de thé alone, its card keeps half the row with no arrow nor count, the line naming the three other channels, a button for each that names it", async ({
+  page,
+}) => {
+  await openTheTart(page, "sold-on-one", ON_THE_TEA_ROOM_ALONE);
+
+  await expect(names(page)).toHaveText(["Salon de thé"]);
+  await expect(shownAt(page)).toHaveCount(0);
+  await expect(previous(page)).toHaveCount(0);
+  await expect(next(page)).toHaveCount(0);
+  const grid = page.getByRole("list", { name: "Canaux de la recette" });
+  const [gridBox, cardBox] = await Promise.all([
+    grid.boundingBox(),
+    card(page, "Salon de thé").boundingBox(),
+  ]);
+  // Two columns 16 points apart: the card alone takes the first.
+  expect(cardBox?.width).toBeCloseTo(((gridBox?.width ?? 0) - 16) / 2, 0);
+
+  const line = unsoldLine(page);
+  await expect(line.getByRole("paragraph")).toHaveText(
+    "Pas vendue en Commande, Marché et Événement.",
+  );
+  await expect(line.getByRole("button")).toHaveText([
+    "Lui donner un prix en Commande",
+    "Lui donner un prix en Marché",
+    "Lui donner un prix en Événement",
+  ]);
+  await scrollToTheChannels(page);
+  await keepScreen(page);
+
+  answerCommand(page, {
+    command: "listVatRateChoices",
+    arguments: [EVENT_ID, TART],
+    answer: VAT_ON_EVENT,
+  });
+  answerCommand(page, {
+    command: "listPackagingChoices",
+    arguments: [EVENT_ID, TART],
+    answer: PACKAGING_ON_EVENT,
+  });
+  const giveAPrice = line.getByRole("button", { name: "Lui donner un prix en Événement" });
+  await giveAPrice.click();
+  const form = sheet(page, "Événement");
+  await expect(form).toBeVisible();
+  await form.getByRole("button", { name: "Annuler" }).click();
+  await expect(form).toBeHidden();
+  await expect(giveAPrice).toBeFocused();
+});
+
+test("Recette 0.3.0-rc.3 CPT-43: one channel not sold, its button says Lui donner un prix, described by the line that names the channel", async ({
+  page,
+}) => {
+  await openTheTart(page, "one-unsold");
+
+  const line = unsoldLine(page);
+  await expect(line.getByRole("button")).toHaveCount(1);
+  await expect(
+    line.getByRole("button", { name: "Lui donner un prix", exact: true }),
+  ).toHaveAccessibleDescription("Pas vendue en Événement.");
+  await expect(card(page, "Événement")).toHaveCount(0);
 });

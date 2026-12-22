@@ -723,6 +723,17 @@ export const ON_THE_FOUR: ShownChannelsOfARecipe = {
   channels: [TEA_ROOM, ORDER, MARKET, EVENT],
 };
 
+/**
+ * Sold on Salon de thé alone (CPT-43 of the acceptance of 0.3.0-rc.3): Commande and Marché as the
+ * core answers a channel whose sale was stopped.
+ */
+export const ON_THE_TEA_ROOM_ALONE: ShownChannelsOfARecipe = {
+  subjectToVat: true,
+  subtitleShown: "vendue sur 1 canal",
+  metaShown: "prix saisis TTC, marge et taux de marque hors taxes",
+  channels: [TEA_ROOM, ORDER_STOPPING_ORDER, { ...MARKET, margin: null, sale: null }, EVENT],
+};
+
 /** Sold on Événement too, at 7,50 € with the box. */
 export const SOLD_ON_EVENT: ShownChannelsOfARecipe = {
   subjectToVat: true,
