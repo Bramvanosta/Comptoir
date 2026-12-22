@@ -57,7 +57,7 @@ const MONTHS_SAID_ONE_BY_ONE: usize = 2;
 
 /// A text with its first letter in lower case, as a source or a name is said inside a subtitle:
 /// `contrat`, `salon de thé`.
-fn lower_first(text: &str) -> String {
+pub(super) fn lower_first(text: &str) -> String {
     let mut letters = text.chars();
     letters.next().map_or_else(String::new, |first| {
         first.to_lowercase().chain(letters).collect()
@@ -65,14 +65,14 @@ fn lower_first(text: &str) -> String {
 }
 
 /// A month and its year, written short: `janv. 2029`.
-fn month_short(month: Month) -> String {
+pub(super) fn month_short(month: Month) -> String {
     month
         .first_day()
         .map_or_else(|| month.to_string(), |day| shown_month_of_the_year(&day))
 }
 
 /// The tone of a value whose source is still to estimate.
-fn tone_of(source: AssumptionSource) -> ChargeValueTone {
+pub(super) fn tone_of(source: AssumptionSource) -> ChargeValueTone {
     match source {
         AssumptionSource::ToEstimate => ChargeValueTone::Warn,
         _ => ChargeValueTone::Plain,
@@ -81,7 +81,7 @@ fn tone_of(source: AssumptionSource) -> ChargeValueTone {
 
 /// An amount kept as a row writes it, to the euro, `à estimer` for a charge to estimate that has
 /// none yet.
-fn kept_said(amount: &Amount, source: AssumptionSource) -> String {
+pub(super) fn kept_said(amount: &Amount, source: AssumptionSource) -> String {
     if source == AssumptionSource::ToEstimate && amount.is_zero() {
         TO_ESTIMATE.to_string()
     } else {
@@ -90,7 +90,7 @@ fn kept_said(amount: &Amount, source: AssumptionSource) -> String {
 }
 
 /// The range of an estimate, none when its low and its high amounts are the same.
-fn range_of(estimate: &Estimate) -> Option<String> {
+pub(super) fn range_of(estimate: &Estimate) -> Option<String> {
     (estimate.low != estimate.high).then(|| shown_range_to_the_euro(&estimate.low, &estimate.high))
 }
 
@@ -125,7 +125,7 @@ fn months_worked(hours: &[Ratio], months: &[Month]) -> String {
 }
 
 /// A subtitle of its parts given, joined.
-fn joined(parts: impl IntoIterator<Item = Option<String>>) -> String {
+pub(super) fn joined(parts: impl IntoIterator<Item = Option<String>>) -> String {
     parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 

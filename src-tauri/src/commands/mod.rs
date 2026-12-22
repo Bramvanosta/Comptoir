@@ -19,6 +19,7 @@ mod exports;
 mod fixed_charges;
 mod forecast;
 mod forecast_charges;
+mod forecast_investments;
 mod full_costs;
 mod icons;
 mod input;
@@ -122,6 +123,10 @@ pub use forecast_charges::{
     change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
     delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
     read_staff_member_inner, remove_charge_change_inner,
+};
+pub use forecast_investments::{
+    add_investment_inner, change_investment_inner, delete_investment_inner, list_investments_inner,
+    read_investment_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
