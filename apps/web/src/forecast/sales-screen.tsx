@@ -12,7 +12,7 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { generatePath, useNavigate } from "react-router";
+import { generatePath, useNavigate, useSearchParams } from "react-router";
 import type {
   ForecastSaleWritten,
   ListedForecastSale,
@@ -35,6 +35,7 @@ import { SaleCreationSheet } from "./sale-creation-sheet.tsx";
 import { SaleInspector } from "./sale-inspector.tsx";
 import { SaleMenu } from "./sale-menu.tsx";
 import { scenarioToRead, useScenarioChosen } from "./scenario-chosen.tsx";
+import { useWritten } from "./written.ts";
 import "./forecast.css";
 
 /** The tone of a sale's tag as the core gives it. */
@@ -60,19 +61,6 @@ async function readTheSales(chosen: string | null): Promise<SalesRead> {
     desktopApi.readCalendar(scenario),
   ]);
   return { scenarios, scenario, sales, calendar };
-}
-
-/**
- * What a write answered, shown until the core is read again: the list and the sale it answered
- * replace those read, the base being what a write answers.
- */
-function useWritten<Read>(read: Read | undefined): {
-  readonly shown: Read | undefined;
-  readonly keep: (written: Read) => void;
-} {
-  const [written, setWritten] = useState<{ readonly over: Read | undefined; readonly by: Read }>();
-  const shown = written !== undefined && written.over === read ? written.by : read;
-  return { shown, keep: (by) => setWritten({ over: read, by }) };
 }
 
 /** "Ce que tu penses vendre": a row per sale, the one selected open in the inspector. */
@@ -128,7 +116,11 @@ export function ForecastSalesScreen(): ReactElement {
   const asked = useAskedListing(() => readTheSales(chosen), { atOnce: chosen ?? "" });
   const list = useWritten(asked.listed?.sales);
   const sales = list.shown?.sales;
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  // A sale named by the address, `?vente=`, as a helper on Charges opens its gathering (CPT-27.28).
+  const [parameters] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | undefined>(
+    parameters.get("vente") ?? undefined,
+  );
   const [isAdding, setIsAdding] = useState(false);
   const [isChangingTheBasket, setIsChangingTheBasket] = useState(false);
   // Why a deletion did not go through, said over the list.

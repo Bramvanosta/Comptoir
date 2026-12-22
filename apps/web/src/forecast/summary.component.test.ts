@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { CHARGES } from "../testing/charges-of-the-forecast.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import {
   answerTheForecast,
@@ -12,6 +13,7 @@ import {
   SUMMARY_INCOMPLETE,
   SUMMARY_OF_PRUDENT,
 } from "../testing/forecast-of-the-example.ts";
+import { CALENDAR } from "../testing/sales-of-the-forecast.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples: Prévisionnel on the fictional example data of M4, its venue made not subject to VAT,
@@ -106,11 +108,14 @@ test("CPT-27.10 AC1: pressing Les donner starts the forecast and opens Charges o
     answer: STARTED,
   });
   answerTheForecast(page);
+  answerCommand(page, { command: "listForecastCharges", arguments: [null], answer: CHARGES });
+  answerCommand(page, { command: "readCalendar", arguments: [null], answer: CALENDAR });
   await mainOf(page).getByRole("button", { name: "Les donner" }).click();
 
   await expect(page).toHaveURL(/\/previsionnel\/charges\?partie=toi$/u);
   expect(started).toEqual([[NOT_STARTED.firstMonth]]);
   await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Charges");
+  await expect(mainOf(page).getByRole("table", { name: "Toi" })).toBeVisible();
   await expect(subEntriesOf(page).filter({ hasText: "Charges" })).toHaveAttribute(
     "aria-current",
     "page",

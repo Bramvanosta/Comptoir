@@ -241,6 +241,47 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     await expect(read.getByRole("textbox", { name: "Jours ouverts en mai" })).toHaveValue("22,5");
     await expect(read.getByRole("textbox", { name: "Jours ouverts en août" })).toHaveValue("0");
   });
+
+  test("CPT-27.28 AC2: on Charges, the rent gives 400, 400, 400 and Contrat with its change of janv. 2029 at 450 €; removed with its trash button, the row says contrat alone; Ajouter un changement with janv. 2029 and 450 brings it back", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/charges`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Charges");
+    await expect(main).toContainText(`16${NNBSP}665${NBSP}€ par an, hors démarrage`);
+    const subtitleOfTheRent = main
+      .getByRole("table", { name: "Chaque mois" })
+      .getByRole("row")
+      .filter({ has: page.locator(".ui-row-text b", { hasText: "Loyer" }) })
+      .locator(".ui-row-text small");
+    await expect(subtitleOfTheRent).toHaveText(`contrat, 450${NBSP}€ dès janv. 2029`);
+    const rent = page.getByRole("region", { name: "Loyer" });
+    for (const name of ["Basse", "Haute", "Retenu"]) {
+      await expect(rent.getByRole("textbox", { name })).toHaveValue("400,00");
+    }
+    await expect(rent.getByRole("button", { name: `Source${NNBSP}: Contrat` })).toBeVisible();
+    await expect(rent.getByRole("textbox", { name: "À partir de" })).toHaveValue("janv. 2029");
+    await expect(rent.getByRole("textbox", { name: "Montant" })).toHaveValue("450,00");
+    await expect(rent).toContainText(`400${NBSP}€ jusque-là.`);
+    await expect(main).not.toContainText("hors taxes");
+    await checkAndKeepScreen(page, { screen: "forecast", state: "charges" });
+
+    await rent.getByRole("button", { name: "Retirer le changement de janv. 2029" }).click();
+    await expect(subtitleOfTheRent).toHaveText("contrat");
+    await expect(rent.getByRole("textbox", { name: "À partir de" })).toHaveCount(0);
+
+    await rent.getByRole("button", { name: "Ajouter un changement" }).click();
+    await rent.getByRole("button", { name: /^À partir de/u }).click();
+    await page.getByRole("menu").getByRole("menuitemradio", { name: "janv. 2029" }).click();
+    await rent.getByRole("textbox", { name: "Montant" }).fill("450");
+    await rent.getByRole("textbox", { name: "Montant" }).blur();
+    await expect(subtitleOfTheRent).toHaveText(`contrat, 450${NBSP}€ dès janv. 2029`);
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Loyer" }).getByRole("textbox", { name: "À partir de" }),
+    ).toHaveValue("janv. 2029");
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

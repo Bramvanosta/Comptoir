@@ -455,3 +455,57 @@
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
 }
+
+/* Charges (CPT-27.28), as `Previsionnel-charges` and `Previsionnel-charges-personnel` draw it. The
+   amount kept of a row, in the warn tone while its source is to estimate or a setting is to give. */
+.forecast-charge-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forecast-charge-value[data-tone="warn"] {
+  color: var(--warn);
+}
+
+/* A grid of fields under another, 12 points apart, as "Retenu" and "Source" under the range. */
+.forecast-charge-grid {
+  margin-top: var(--space-12);
+}
+
+.forecast-charge-warn {
+  color: var(--warn);
+}
+
+.forecast-charge-refusal {
+  margin-top: var(--space-8);
+}
+
+/* A dated change: its month, its amount and its trash button on one line, the button on the
+   baseline of the fields. */
+.forecast-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-gap: var(--space-8);
+  align-items: end;
+}
+
+.forecast-change + .forecast-change {
+  margin-top: var(--space-10);
+}
+
+/* The sales a share is taken on, each with whether it is counted. */
+.forecast-charge-sales {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-gap: var(--space-8) var(--space-12);
+  align-items: center;
+  margin-top: var(--space-12);
+}
+
+.forecast-charge-sale {
+  display: contents;
+}
+
+.forecast-charge-sale-name {
+  font-size: 13px;
+}

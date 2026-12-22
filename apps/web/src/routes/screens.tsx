@@ -1,10 +1,11 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
+import { ForecastChargesScreen } from "../forecast/charges-screen.tsx";
 import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
 import { ForecastEntry } from "../forecast/forecast-entries.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
-import { ForecastYearScreen } from "../forecast/year-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
+import { ForecastYearScreen } from "../forecast/year-screen.tsx";
 import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
@@ -100,9 +101,15 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastYearScreen />,
   },
+  // Charges, the charges and the staff and the inspector of the row selected (CPT-27.28).
+  {
+    path: Path.ForecastCharges,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastChargesScreen />,
+  },
   ...(
     [
-      [Path.ForecastCharges, ForecastEntry.Charges],
       [Path.ForecastInvestments, ForecastEntry.Investments],
       [Path.ForecastFinancing, ForecastEntry.Financing],
       [Path.ForecastCash, ForecastEntry.Cash],
