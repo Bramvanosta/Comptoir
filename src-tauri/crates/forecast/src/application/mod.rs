@@ -9,6 +9,7 @@ pub mod result;
 pub mod sale_journal;
 pub mod sales;
 pub mod sales_of_the_year;
+pub mod scenario_figures;
 pub mod scenario_journal;
 pub mod scenarios;
 pub mod undo_write;

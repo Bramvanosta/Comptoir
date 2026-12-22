@@ -512,10 +512,30 @@ impl Scenario {
             })
             .collect()
     }
+}
+
+/// The changes of a scenario as they apply to the base scenario, or those of the sensitivity:
+/// every sale at one percentage.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScenarioChanges(Vec<ChangeOfAScenario>);
+
+impl ScenarioChanges {
+    /// The changes of the scenario, in the order they were made.
+    pub fn of(scenario: &Scenario) -> Self {
+        Self(scenario.changes.clone())
+    }
+
+    /// Every sale at the percentage, 80 for 80 %, and nothing else.
+    pub fn every_sale_at(percentage: Ratio) -> Self {
+        Self(vec![ChangeOfAScenario {
+            id: uuid::Uuid::nil().into(),
+            change: ScenarioChange::EverySale { percentage },
+        }])
+    }
 
     /// The percentage of every sale, in percent; none when no change sets one.
     fn percentage_of_every_sale(&self) -> Option<&Ratio> {
-        self.changes.iter().find_map(|one| match &one.change {
+        self.0.iter().find_map(|one| match &one.change {
             ScenarioChange::EverySale { percentage } => Some(percentage),
             _ => None,
         })
@@ -523,7 +543,7 @@ impl Scenario {
 
     /// The forecast of the scenario: the base's, with the net pay aimed for it sets.
     pub fn applied_to_the_forecast(&self, forecast: Forecast) -> Forecast {
-        let pay = self.changes.iter().find_map(|one| match &one.change {
+        let pay = self.0.iter().find_map(|one| match &one.change {
             ScenarioChange::NetPayAimedFor { pay } => Some(pay.clone()),
             _ => None,
         });
@@ -548,7 +568,7 @@ impl Scenario {
             .into_iter()
             .map(|sale| {
                 let mut way = sale.way().clone();
-                for one in &self.changes {
+                for one in &self.0 {
                     if let ScenarioChange::OfASale { sale: id, value } = &one.change
                         && *id == sale.id()
                     {
@@ -572,7 +592,7 @@ impl Scenario {
         charges
             .into_iter()
             .map(|charge| {
-                let kept = self.changes.iter().find_map(|one| match &one.change {
+                let kept = self.0.iter().find_map(|one| match &one.change {
                     ScenarioChange::ChargeKept { charge: id, kept } if *id == charge.id() => {
                         Some(kept)
                     }
@@ -595,7 +615,7 @@ impl Scenario {
         investments
             .into_iter()
             .map(|investment| {
-                let kept = self.changes.iter().find_map(|one| match &one.change {
+                let kept = self.0.iter().find_map(|one| match &one.change {
                     ScenarioChange::InvestmentKept {
                         investment: id,
                         kept,
@@ -617,7 +637,7 @@ impl Scenario {
         financing
             .into_iter()
             .map(|one| {
-                let amount = self.changes.iter().find_map(|change| match &change.change {
+                let amount = self.0.iter().find_map(|change| match &change.change {
                     ScenarioChange::LoanAmount { loan, amount } if *loan == one.id() => {
                         Some(amount)
                     }

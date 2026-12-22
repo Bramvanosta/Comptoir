@@ -86,6 +86,9 @@ pub use application::sales::{
     take_last_year_spread,
 };
 pub use application::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
+pub use application::scenario_figures::{
+    InTheScenario, in_the_scenario, read_scenario_comparison, read_sensitivity,
+};
 pub use application::scenario_journal::{JOURNALED_SCENARIO, SCENARIO_OBJECT_KIND};
 pub use application::scenarios::{
     AddScenarioChangeRequest, CreateScenarioRequest, RemoveScenarioChangeRequest,
@@ -146,8 +149,12 @@ pub use domain::sales_of_the_year::{MonthOfTheSales, SaleFigures, SaleOfTheYear,
 pub use domain::scenario::{
     ALREADY_CHANGED_MESSAGE, BaseScenario, ChangeBesideTheBase, ChangeOfAScenario,
     INVALID_CHANGE_MESSAGE, NOTHING_TO_CHANGE_MESSAGE, SCENARIO_NAME_TAKEN_MESSAGE, SaleValue,
-    Scenario, ScenarioChange, ScenarioChangeId, ScenarioDescription, ScenarioField, ScenarioId,
-    ScenarioOutcome, ScenarioValue, UNKNOWN_SCENARIO_CHANGE_MESSAGE,
+    Scenario, ScenarioChange, ScenarioChangeId, ScenarioChanges, ScenarioDescription,
+    ScenarioField, ScenarioId, ScenarioOutcome, ScenarioValue, UNKNOWN_SCENARIO_CHANGE_MESSAGE,
+};
+pub use domain::scenario_figures::{
+    Compared, FiguresOfTheFirstYear, LowestCash, SENSITIVITY_PERCENTAGES, SalesAt,
+    ScenarioComparison, Sensitivity,
 };
 pub use domain::staff::{
     STAFF_AMOUNT_MESSAGE, STAFF_NAME_TAKEN_MESSAGE, StaffField, StaffMember,

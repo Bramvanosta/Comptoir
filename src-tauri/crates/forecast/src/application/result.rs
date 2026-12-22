@@ -127,12 +127,31 @@ where
     P: ProductsForTheForecast<Error = E>,
     V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
 {
+    let read = read_the_result_and_the_cash_plan(ports).await?;
+    Ok(read.map(|(_, cash_plan)| cash_plan))
+}
+
+/// The result and the cash plan of the forecast over its three years, read once; none before the
+/// forecast is started.
+pub(super) async fn read_the_result_and_the_cash_plan<R, P, V, E>(
+    ports: ResultPorts<'_, R, P, V>,
+) -> Result<Option<(ResultOfTheYears, CashPlan)>, E>
+where
+    R: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
+{
     let Some(read) = the_forecast_read(ports).await? else {
         return Ok(None);
     };
     let of_the_years =
         ChargesOfTheYears::of(&read.forecast, &read.charges, &read.staff, &read.sales);
-    Ok(Some(CashPlan::of(CashPlanOf {
+    let cash_plan = CashPlan::of(CashPlanOf {
         forecast: &read.forecast,
         result: &read.result,
         of_the_years: &of_the_years,
@@ -140,5 +159,6 @@ where
         investments: &read.investments,
         financing: &read.financing,
         subject_to_vat: read.subject_to_vat,
-    })))
+    });
+    Ok(Some((read.result, cash_plan)))
 }

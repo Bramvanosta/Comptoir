@@ -8,14 +8,16 @@ mod support;
 
 use std::sync::Arc;
 
+use comptoir_example_data::rounded;
 use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
     AddScenarioChangeRequest, ChangeOfAScenario, CreateScenarioRequest, Forecast, ForecastReading,
-    RemoveScenarioChangeRequest, Sale, SaleReading, SaleRequest, SaleValue, SaleWritePorts,
-    Scenario, ScenarioBesideTheBase, ScenarioChange, ScenarioId, ScenarioOutcome, ScenarioRequest,
-    ScenarioValue, ScenarioWritePorts, UndoForecastWriteOutcome, UndoForecastWritePorts,
-    UndoForecastWriteRequest, add_scenario_change, create_scenario, delete_sale, delete_scenario,
-    list_scenarios, read_scenario, remove_scenario_change, undo_forecast_write,
+    RemoveScenarioChangeRequest, ResultPorts, Sale, SaleReading, SaleRequest, SaleValue,
+    SaleWritePorts, Scenario, ScenarioBesideTheBase, ScenarioChange, ScenarioId, ScenarioOutcome,
+    ScenarioRequest, ScenarioValue, ScenarioWritePorts, UndoForecastWriteOutcome,
+    UndoForecastWritePorts, UndoForecastWriteRequest, add_scenario_change, create_scenario,
+    delete_sale, delete_scenario, list_scenarios, read_scenario, read_scenario_comparison,
+    remove_scenario_change, undo_forecast_write,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_once};
@@ -24,7 +26,8 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 use support::{
     ambitieux, carte_bancaire, change_of_the_set, gouters, prudent, the_charges_of_the_set,
     the_financing_of_the_set, the_forecast_of_the_set, the_investments_of_the_set,
-    the_sales_of_the_set, the_scenarios_of_the_set, the_staff_of_the_set,
+    the_products_of_the_set, the_sales_of_the_set, the_scenarios_of_the_set, the_staff_of_the_set,
+    the_venue_of_the_set,
 };
 use uuid::Uuid;
 
@@ -121,12 +124,30 @@ impl Given {
         latest.entry.write().expect("the write of the latest entry")
     }
 
+    /// The turnover of the first year of the scenario, as its comparison with the base gives it.
+    fn turnover_of(&self, id: ScenarioId) -> Amount {
+        let ports = ResultPorts {
+            forecast: &self.unit,
+            products: &the_products_of_the_set(),
+            venue: &the_venue_of_the_set(),
+        };
+        let comparison = at_once(read_scenario_comparison(ports, id))
+            .unwrap_or_else(|e| panic!("the comparison: {e}"))
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        comparison.turnover.scenario
+    }
+
     /// The base as the store holds it: the forecast and its sales.
     fn base(&self) -> (Option<Forecast>, Vec<Sale>) {
         let forecast = at_once(self.unit.find_forecast()).unwrap_or_else(|e| panic!("{e}"));
         let sales = at_once(self.unit.list_sales()).unwrap_or_else(|e| panic!("{e}"));
         (forecast, sales)
     }
+}
+
+/// An amount in cents, rounded half away from zero, as the criteria write it.
+fn in_cents(amount: &Amount) -> Ratio {
+    rounded(amount.euros(), 2).times(&Ratio::from(100))
 }
 
 fn euros(value: i64) -> Amount {
@@ -176,8 +197,9 @@ fn the_scenarios_of_the_set_are_listed_prudent_first_with_its_two_changes() {
     ));
 }
 
-/// AC4: the change of the goûters removed from "Prudent" leaves its change of every sale; the
-/// write undone brings it back at its place, under its identifier.
+/// AC4: the change of the goûters removed from "Prudent" leaves its change of every sale, and its
+/// turnover compared again is 43 691,12 €; the write undone brings it back at its place, under its
+/// identifier, and the turnover back to 42 891,12 €.
 #[test]
 fn a_change_removed_comes_back_when_its_removal_is_undone() {
     let given = Given::the_set();
@@ -192,12 +214,18 @@ fn a_change_removed_comes_back_when_its_removal_is_undone() {
         .unwrap_or_else(|e| panic!("the removal: {e}"))
         .unwrap_or_else(|refusal| panic!("{}", refusal.message));
     let after_the_removal = given.read(prudent()).scenario;
+    let turnover_without = given.turnover_of(prudent());
     let undone = given.undo(given.latest_write());
 
     assert_eq!(removed.changes(), &before.changes()[..1]);
     assert_eq!(after_the_removal, removed);
     assert_eq!(undone, Ok(()));
     assert_eq!(given.read(prudent()).scenario, before);
+    assert_eq!(in_cents(&turnover_without), Ratio::from(4_369_112));
+    assert_eq!(
+        in_cents(&given.turnover_of(prudent())),
+        Ratio::from(4_289_112)
+    );
 }
 
 /// AC4: the goûters deleted since, "Prudent" keeps its two changes, the goûters' with nothing left
