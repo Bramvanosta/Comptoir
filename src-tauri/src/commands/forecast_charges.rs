@@ -55,7 +55,7 @@ const TO_ESTIMATE: &str = "\u{E0} estimer";
 const MONTHS_IN_A_YEAR: i64 = 12;
 
 /// The months of the three years of the forecast, which a dated change may count from.
-const MONTHS_OF_THE_THREE_YEARS: usize = 36;
+pub(super) const MONTHS_OF_THE_THREE_YEARS: usize = 36;
 
 /// The months of the first year, after which a dated change added is proposed.
 const MONTHS_OF_THE_FIRST_YEAR: usize = 12;

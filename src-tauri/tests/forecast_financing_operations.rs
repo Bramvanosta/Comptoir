@@ -463,17 +463,17 @@ async fn ac2_the_financing_says_the_needs_and_what_pays_them() {
             "title": "Au d\u{E9}part",
             "lines": [
                 { "label": "Apport et pr\u{EA}ts", "detail": null, "value": euros("22 000") },
-                { "label": "Investissements", "detail": "ceux retenus", "value": euros("-12 500") },
+                { "label": "Investissements", "detail": "ceux retenus", "value": format!("\u{2212}\u{A0}{}", euros("12 500")) },
                 {
                     "label": "D\u{E9}marrage",
                     "detail": "d\u{E9}p\u{F4}t de garantie, stock de d\u{E9}part, frais de cr\u{E9}ation",
-                    "value": euros("-1 650"),
+                    "value": format!("\u{2212}\u{A0}{}", euros("1 650")),
                 },
             ],
             "left": { "label": "Reste sur le compte au d\u{E9}part", "detail": null, "value": euros("7 850") },
             "leftBelowZero": false,
             "aids": [
-                { "label": "Aide \u{E0} la cr\u{E9}ation", "detail": "vers\u{E9}e en avril", "value": format!("+{}", euros("1 500")) },
+                { "label": "Aide \u{E0} la cr\u{E9}ation", "detail": "vers\u{E9}e en avril", "value": format!("+\u{A0}{}", euros("1 500")) },
             ],
         })
     );
@@ -815,4 +815,90 @@ async fn the_financing_of_a_forecast_not_started_is_refused() {
     )));
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));
+}
+
+/// CPT-27.13: the start written as the mockup writes it, "− 12 500 €" and "+ 1 500 €" (gap
+/// G-27.32-2); and what the screen of the financing needs beside its rows: the own contribution
+/// as its field holds it, the loan without interest told apart, each aid's inspector and the 36
+/// months an aid may be paid in (gap G-27.32-1).
+#[tokio::test]
+async fn cpt_27_13_the_financing_gives_its_aids_and_signs_its_start_as_the_mockup() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let financing = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    )))
+    .expect("the financing read");
+    let in_june = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        change_aid_inner(
+            &ports,
+            AIDE_A_LA_CREATION,
+            given(json!({ "amount": "1000", "month": "2027-06" }))
+        )
+        .await
+    )))
+    .expect("the aid changed");
+
+    let values: Vec<Value> = (financing["start"]["lines"]
+        .as_array()
+        .expect("its lines")
+        .iter())
+    .map(|line| line["value"].clone())
+    .collect();
+    assert_eq!(
+        values,
+        [
+            json!(euros("22 000")),
+            json!(format!("\u{2212}\u{A0}{}", euros("12 500"))),
+            json!(format!("\u{2212}\u{A0}{}", euros("1 650"))),
+        ]
+    );
+    assert_eq!(
+        financing["start"]["aids"][0]["value"],
+        json!(format!("+\u{A0}{}", euros("1 500")))
+    );
+    assert_eq!(financing["ownContribution"], json!("8\u{202F}000,00"));
+    let interest_free: Vec<Value> = (financing["whatPays"]["rows"].as_array().expect("its rows"))
+        .iter()
+        .map(|row| row["interestFree"].clone())
+        .collect();
+    assert_eq!(
+        interest_free,
+        [json!(false), json!(false), json!(true), json!(false)]
+    );
+    assert_eq!(
+        financing["aids"],
+        json!([{
+            "id": AIDE_A_LA_CREATION.to_string(),
+            "name": "Aide \u{E0} la cr\u{E9}ation",
+            "subtitle": "Aide, rien \u{E0} rembourser",
+            "amount": "1\u{202F}500,00",
+            "month": "2027-04",
+            "monthShown": "avr. 2027",
+            "source": financing["aids"][0]["source"].clone(),
+            "sourceShown": financing["aids"][0]["sourceShown"].clone(),
+            "note": "Aide r\u{E9}gionale exemple",
+        }])
+    );
+    let choices = financing["monthChoices"].as_array().expect("its months");
+    assert_eq!(choices.len(), 36);
+    assert_eq!(
+        (choices.first().cloned(), choices.last().cloned()),
+        (
+            Some(json!({ "month": "2027-01", "shown": "janv. 2027" })),
+            Some(json!({ "month": "2029-12", "shown": "d\u{E9}c. 2029" })),
+        )
+    );
+    assert_eq!(
+        (
+            in_june["aids"][0]["amount"].clone(),
+            in_june["aids"][0]["monthShown"].clone(),
+            rows_of(&in_june)[3].1.clone(),
+        ),
+        (
+            json!("1\u{202F}000,00"),
+            json!("juin 2027"),
+            json!("vers\u{E9}e en juin, rien \u{E0} rembourser"),
+        )
+    );
 }
