@@ -25,11 +25,15 @@ import type {
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
+import { BasketSheet } from "./basket-sheet.tsx";
 import { ForecastEntry, useForecastInTheSidebar } from "./forecast-entries.tsx";
 import { ForecastToolbar } from "./forecast-toolbar.tsx";
 import { BADGE_OF_THE_WAY } from "./sale-badge.ts";
+import { SaleCreationSheet } from "./sale-creation-sheet.tsx";
 import { SaleInspector } from "./sale-inspector.tsx";
+import { SaleMenu } from "./sale-menu.tsx";
 import { scenarioToRead, useScenarioChosen } from "./scenario-chosen.tsx";
 import "./forecast.css";
 
@@ -124,6 +128,10 @@ export function ForecastSalesScreen(): ReactElement {
   const list = useWritten(asked.listed?.sales);
   const sales = list.shown?.sales;
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [isAdding, setIsAdding] = useState(false);
+  const [isChangingTheBasket, setIsChangingTheBasket] = useState(false);
+  // Why a deletion did not go through, said over the list.
+  const [said, setSaid] = useState<string | undefined>(undefined);
   const selected =
     sales === undefined ? undefined : (sales.find(({ id }) => id === selectedId) ?? sales[0])?.id;
   const scenario = asked.listed?.scenario ?? null;
@@ -136,6 +144,9 @@ export function ForecastSalesScreen(): ReactElement {
   );
   const inspected = useWritten<ShownForecastSale>(sale.listed);
   const shownSale = inspected.shown?.id === selected ? inspected.shown : undefined;
+
+  // A sale brought back from its banner, or its deletion closed, reads the sales again.
+  useReadAfterARemoval(asked.readAgain);
 
   // A sale selected that the list no longer has leaves the first one selected.
   useEffect(() => {
@@ -157,6 +168,22 @@ export function ForecastSalesScreen(): ReactElement {
     }
     list.keep(written.sales);
     inspected.keep(written.sale);
+  }
+
+  /** A sale added: listed and selected, as the core answered it. */
+  function onAdded(written: ForecastSaleWritten): void {
+    setSelectedId(written.sale.id);
+    onAnswered(written);
+  }
+
+  /** A sale deleted: the sales left, the first selected. */
+  function onDeleted(left: ShownForecastSales | undefined): void {
+    setSelectedId(undefined);
+    if (left === undefined || scenario !== null) {
+      asked.readAgain();
+      return;
+    }
+    list.keep(left);
   }
 
   const read = asked.listed;
@@ -184,11 +211,22 @@ export function ForecastSalesScreen(): ReactElement {
       {toolbar}
       <Split>
         <Content>
+          {said === undefined ? null : (
+            <p className="forecast-sale-refusal" role="alert">
+              {said}
+            </p>
+          )}
           <SalesList
             sales={sales}
             selected={selected}
             onSelect={setSelectedId}
-            onAdd={() => undefined}
+            onAdd={() => setIsAdding(true)}
+          />
+          <SaleCreationSheet
+            isOpen={isAdding}
+            months={read.calendar.months}
+            onOpenChange={setIsAdding}
+            onAdded={onAdded}
           />
         </Content>
         <Inspector label={shownSale?.name ?? t("forecast.sales.inspector")}>
@@ -197,10 +235,25 @@ export function ForecastSalesScreen(): ReactElement {
               key={shownSale.id}
               sale={shownSale}
               months={read.calendar.months}
-              menu={null}
+              menu={
+                <SaleMenu
+                  sale={shownSale}
+                  onRenamed={onAnswered}
+                  onDeleted={onDeleted}
+                  onSaid={setSaid}
+                />
+              }
               onAnswered={onAnswered}
-              onChangeBasket={() => undefined}
+              onChangeBasket={() => setIsChangingTheBasket(true)}
               onGivePrice={(id) => void navigate(generatePath(Path.Article, { id }))}
+            />
+          )}
+          {shownSale === undefined ? null : (
+            <BasketSheet
+              sale={shownSale}
+              isOpen={isChangingTheBasket}
+              onOpenChange={setIsChangingTheBasket}
+              onChanged={onAnswered}
             />
           )}
         </Inspector>

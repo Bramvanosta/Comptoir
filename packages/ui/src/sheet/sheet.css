@@ -57,6 +57,10 @@
   width: 600px;
 }
 
+.ui-sheet[data-width="620"] {
+  width: 620px;
+}
+
 .ui-sheet[data-width="640"] {
   width: 640px;
 }

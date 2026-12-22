@@ -4,6 +4,7 @@ import { answerTheForecast } from "../testing/forecast-of-the-example.ts";
 import {
   CALENDAR,
   GOUTERS,
+  ON_THE_SALON,
   SALES,
   SALON,
   SPREAD_OF_2026,
@@ -159,5 +160,42 @@ test("CPT-27.11 AC3 AC5: the goûters give their amount of 2027 and that of 2026
     await expect(months.nth(at)).toHaveValue(share);
   }
   expect(taken).toEqual([[GOUTERS.id]]);
+  await checkScreen(page);
+});
+
+test("CPT-27.11 AC5: Changer le panier opens the products of the salon, the tea and the tart with their quantities; Renommer opens the name of the sale", async ({
+  page,
+}) => {
+  answerTheForecast(page);
+  answerCommand(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [SALON.channelId, { labour: true, energy: true, workshop: true }],
+    answer: ON_THE_SALON,
+  });
+  await openScreen(page, { screen: Screen.ForecastSales, state: "basket" });
+
+  const inspector = inspectorOf(page, "Salon de thé");
+  await inspector.getByRole("button", { name: "Changer le panier" }).click();
+  const basket = page.getByRole("dialog", { name: "Le panier type de Salon de thé" });
+  const products = basket.getByRole("list", { name: "Produits du canal" }).getByRole("listitem");
+  await expect(products).toHaveCount(ON_THE_SALON.products.length);
+  await expect(basket.getByRole("textbox", { name: "Quantité de Thé vert sencha" })).toHaveValue(
+    "1",
+  );
+  await expect(
+    basket.getByRole("textbox", { name: "Quantité de Tartelette citron meringuée" }),
+  ).toHaveValue("0,5");
+  await expect(basket.getByRole("textbox", { name: "Quantité de Café crème" })).toHaveValue("");
+  await checkScreen(page);
+  await basket.getByRole("button", { name: "Annuler" }).click();
+  await expect(basket).toBeHidden();
+
+  await inspector.getByRole("button", { name: "Actions de Salon de thé" }).click();
+  await page.getByRole("menuitem", { name: "Renommer" }).click();
+  const rename = page.getByRole("dialog", { name: "Renommer Salon de thé" });
+  await expect(rename.getByRole("textbox", { name: "Nom" })).toHaveValue("Salon de thé");
+  await checkScreen(page);
+  await rename.getByRole("button", { name: "Annuler" }).click();
+  await expect(rename).toBeHidden();
   await checkScreen(page);
 });
