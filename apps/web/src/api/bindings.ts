@@ -592,6 +592,10 @@ export const commands = {
 	removeScenarioChange: (scenarioId: string, changeId: string, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("remove_scenario_change", { scenarioId, changeId }, options)),
 	/**  The sensitivity of the base scenario. */
 	readSensitivity: (options?: InvokeOptions) => typedError<ShownSensitivity, ErrorDto>(__TAURI_INVOKE("read_sensitivity", undefined, options)),
+	/**  The base scenario as Scénarios shows it chosen. */
+	readBaseScenario: (options?: InvokeOptions) => typedError<ShownBaseScenario, ErrorDto>(__TAURI_INVOKE("read_base_scenario", undefined, options)),
+	/**  What a change of a scenario can set, each value beside its value in the base. */
+	listScenarioChoices: (options?: InvokeOptions) => typedError<ShownScenarioChoices, ErrorDto>(__TAURI_INVOKE("list_scenario_choices", undefined, options)),
 };
 
 /* Types */
@@ -4642,6 +4646,22 @@ export type ScenarioLeftShown = {
 	againstTheAim: AgainstTheAim | null,
 };
 
+/**  Which value of a sale a change sets, as `SaleValueGiven` names it. */
+export type ScenarioSaleValue = "visitors_in_winter" | "visitors_in_summer" | "basket_line" | "market_pieces" | "markets" | "people_in_winter" | "people_in_summer" | "dates" | "amount";
+
+/**
+ *  What a change can be about: every sale, a sale, a charge, an investment, a loan or the pay
+ *  aimed for, the identifier of what it is (`null` for every sale and the pay), the way of a sale,
+ *  its title as a row of "Ce qui change" says it, and the values a change of it can set.
+ */
+export type ScenarioSubject = {
+	of: ScenarioChangeOf,
+	objectId: string | null,
+	way: SaleWayKey | null,
+	title: string,
+	values: ScenarioValueChoice[],
+};
+
 /**
  *  A scenario as the toolbar's segmented control names it, after "Base": its identifier and its
  *  name.
@@ -4650,6 +4670,27 @@ export type ScenarioTab = {
 	id: string,
 	name: string,
 };
+
+/**
+ *  A value a change can set, as "Ajouter un changement" offers it: which value of a sale (`null`
+ *  but for a sale), the identifier of its line of a basket or of a market (`null` otherwise), what
+ *  it is (`clients par jour en hiver`, `montant sur l'année`, as a row of "Ce qui change" says it),
+ *  its value in the base (`35`, `4 000 €`, `100 %`, `à donner`, the sum of the twelve months for
+ *  the markets and the dates) and how it is typed.
+ */
+export type ScenarioValueChoice = {
+	saleValue: ScenarioSaleValue | null,
+	lineId: string | null,
+	label: string,
+	before: string,
+	typed: ScenarioValueTyped,
+};
+
+/**
+ *  How the value a change sets is typed: a percentage, a number, a figure for each month, an
+ *  amount.
+ */
+export type ScenarioValueTyped = "percentage" | "number" | "months" | "amount";
 
 /**
  *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
@@ -4890,6 +4931,18 @@ export type ShownArticles = {
 	 *  window counts those grown old.
 	 */
 	daysOldOfEveryPrice: number[],
+};
+
+/**
+ *  The base chosen on `Previsionnel-scenario` (CPT-27.14): the scenarios of the toolbar, "Ce qui
+ *  change" without a change and what it says of the base, and the inspector of the base, what it
+ *  leaves a month and its lowest cash.
+ */
+export type ShownBaseScenario = {
+	scenarios: ShownScenarios,
+	changes: ScenarioChangesShown,
+	said: string,
+	inspector: ScenarioInspector,
 };
 
 /**
@@ -6216,6 +6269,15 @@ export type ShownScenario = {
 	changes: ScenarioChangesShown,
 	comparison: FigureTable,
 	inspector: ScenarioInspector,
+};
+
+/**
+ *  What a change of a scenario can set (CPT-27.14): every sale by a percentage, then each sale,
+ *  each charge with an amount, each investment, each loan and the pay aimed for, in the order of
+ *  their screens, each value beside its value in the base.
+ */
+export type ShownScenarioChoices = {
+	subjects: ScenarioSubject[],
 };
 
 /**

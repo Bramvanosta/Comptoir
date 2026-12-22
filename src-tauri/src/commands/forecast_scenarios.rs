@@ -12,14 +12,14 @@ use std::fmt::Display;
 use comptoir_forecast::{
     AddScenarioChangeRequest, Bound, Bounds, ChangeBesideTheBase, ChangeOfAScenario, Charge,
     ChargeKind, ChargeReading, Compared, CreateScenarioRequest, FiguresOfTheFirstYear, Financing,
-    FinancingReading, ForecastReading, InTheScenario, Investment, InvestmentReading, OfTheMonths,
-    ProductsForTheForecast, RemoveScenarioChangeRequest, RenameScenarioRequest, Sale, SaleId,
-    SaleReading, SaleValue, SaleWay, Scenario, ScenarioChange, ScenarioChanges, ScenarioComparison,
-    ScenarioId, ScenarioOutcome, ScenarioReading, ScenarioRequest, ScenarioValue,
-    ScenarioWritePorts, StaffReading, TargetHourlyRateOfTheVenue, VenueVat, add_scenario_change,
-    create_scenario, delete_scenario, list_charges, list_financing, list_investments, list_sales,
-    list_scenarios, read_forecast, read_scenario, read_scenario_comparison, read_sensitivity,
-    remove_scenario_change, rename_scenario,
+    FinancingKind, FinancingReading, ForecastReading, InTheScenario, Investment, InvestmentReading,
+    OfTheMonths, ProductsForTheForecast, RemoveScenarioChangeRequest, RenameScenarioRequest, Sale,
+    SaleId, SaleReading, SaleValue, SaleWay, Scenario, ScenarioChange, ScenarioChanges,
+    ScenarioComparison, ScenarioId, ScenarioOutcome, ScenarioReading, ScenarioRequest,
+    ScenarioValue, ScenarioWritePorts, StaffReading, TargetHourlyRateOfTheVenue, VenueVat,
+    add_scenario_change, create_scenario, delete_scenario, list_charges, list_financing,
+    list_investments, list_sales, list_scenarios, read_base_figures, read_forecast, read_scenario,
+    read_scenario_comparison, read_sensitivity, remove_scenario_change, rename_scenario,
 };
 use comptoir_forecast::{Product, ResultPorts};
 use comptoir_journal::{WriteFailure, WriteUnit};
@@ -35,8 +35,10 @@ use super::input::{name_refused, typed_euros, typed_number};
 use crate::contract::{
     AgainstTheAim, ErrorDto, FigureCell, FigureLine, FigureRow, FigureTable, FigureTone,
     ForecastToolbar, SaleValueGiven, ScenarioCashShown, ScenarioChangeGiven, ScenarioChangeOf,
-    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown, ScenarioTab,
-    ShownScenario, ShownScenarios, ShownSensitivity, sentence_of,
+    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown,
+    ScenarioSaleValue, ScenarioSubject, ScenarioTab, ScenarioValueChoice, ScenarioValueTyped,
+    ShownBaseScenario, ShownScenario, ShownScenarioChoices, ShownScenarios, ShownSensitivity,
+    sentence_of,
 };
 
 /// The bound of a figure at most.
@@ -180,7 +182,8 @@ fn comparison_table(name: &str, comparison: &ScenarioComparison) -> FigureTable 
     FigureTable {
         title: "Compar\u{E9} \u{E0} la base".to_string(),
         subtitle: "la premi\u{E8}re ann\u{E9}e".to_string(),
-        head: String::new(),
+        // Named for assistive technology, as the head of Sur 3 ans: the mockup draws it empty.
+        head: "Les chiffres".to_string(),
         columns: vec![
             "Base".to_string(),
             name.to_string(),
@@ -519,11 +522,18 @@ fn changes_shown(base: &BaseRead, changes: &[ChangeBesideTheBase]) -> ScenarioCh
         count => format!("{count} changements"),
     };
     ScenarioChangesShown {
-        title: "Ce qui change".to_string(),
+        title: CHANGES_TITLE.to_string(),
         subtitle,
         rows: (changes.iter()).map(|one| change_row(base, one)).collect(),
     }
 }
+
+/// The title of "Ce qui change".
+const CHANGES_TITLE: &str = "Ce qui change";
+
+/// What the cash of a scenario says under its lowest point.
+const CASH_OF_A_SCENARIO: &str = "Avec les m\u{EA}mes pr\u{E9}l\u{E8}vements. Le sc\u{E9}nario dit \
+                                  combien baisser, ou combien emprunter de plus.";
 
 /// The inspector of a scenario: what it leaves a month against its pay aimed for, and its lowest
 /// cash.
@@ -531,6 +541,7 @@ fn inspector(
     name: &str,
     figures: &FiguresOfTheFirstYear,
     pay: Option<&Amount>,
+    cash_said: &str,
 ) -> ScenarioInspector {
     let left_bound = figures.bounds.of_what_is_left();
     let cash_bound = figures.bounds.of_the_cash();
@@ -575,9 +586,7 @@ fn inspector(
                 total: false,
                 part: None,
             },
-            text: "Avec les m\u{EA}mes pr\u{E9}l\u{E8}vements. Le sc\u{E9}nario dit combien \
-                   baisser, ou combien emprunter de plus."
-                .to_string(),
+            text: cash_said.to_string(),
         },
     }
 }
@@ -657,9 +666,310 @@ where
         scenarios: scenarios_shown(&scenarios),
         changes: changes_shown(&base, &beside.changes),
         comparison: comparison_table(&name, &comparison),
-        inspector: inspector(&name, &figures, pay.as_ref()),
+        inspector: inspector(&name, &figures, pay.as_ref(), CASH_OF_A_SCENARIO),
         name,
     })
+}
+
+// ---------- the base chosen ----------
+
+/// What "Ce qui change" says of the base, which changes nothing.
+const THE_BASE_SAID: &str = "La base est ton pr\u{E9}visionnel tel que tu l'as \u{E9}crit\u{202F}: \
+                             elle ne change rien. Un sc\u{E9}nario en est une copie avec ce qu'il \
+                             change, compar\u{E9}e \u{E0} elle ligne \u{E0} ligne.";
+
+/// What the cash of the base says under its lowest point.
+const CASH_OF_THE_BASE: &str = "Avec tes pr\u{E9}l\u{E8}vements. Un sc\u{E9}nario dit combien \
+                                baisser, ou combien emprunter de plus.";
+
+/// The base scenario chosen on Scénarios (CPT-27.14): the scenarios of the toolbar, "Ce qui
+/// change" without a change and what it says, and the inspector of the base. Refused
+/// `no_forecast` before the forecast is started.
+pub async fn read_base_scenario_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+) -> Result<ShownBaseScenario, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
+    let scenarios = scenarios_read(ports.unit).await?;
+    let result_ports = ResultPorts {
+        forecast: ports.unit,
+        products: ports.products,
+        venue: ports.venue,
+    };
+    let Some(figures) = database(read_base_figures(result_ports).await)? else {
+        return Err(no_forecast());
+    };
+    let pay = (database(read_forecast(ports.unit).await)?)
+        .and_then(|forecast| forecast.net_pay_aimed_for().cloned());
+    Ok(ShownBaseScenario {
+        scenarios: scenarios_shown(&scenarios),
+        changes: ScenarioChangesShown {
+            title: CHANGES_TITLE.to_string(),
+            subtitle: "aucun changement".to_string(),
+            rows: Vec::new(),
+        },
+        said: THE_BASE_SAID.to_string(),
+        inspector: inspector("Base", &figures, pay.as_ref(), CASH_OF_THE_BASE),
+    })
+}
+
+// ---------- what a change can set ----------
+
+/// A value a change can set, said as a row of "Ce qui change" says it, beside its value in the base.
+fn choice(
+    sale_value: Option<ScenarioSaleValue>,
+    line: Option<Uuid>,
+    label: String,
+    before: &ScenarioValue,
+) -> ScenarioValueChoice {
+    let typed = match before {
+        ScenarioValue::Percentage(_) => ScenarioValueTyped::Percentage,
+        ScenarioValue::Number(_) => ScenarioValueTyped::Number,
+        ScenarioValue::Months(_) => ScenarioValueTyped::Months,
+        ScenarioValue::Amount(_) | ScenarioValue::NoAmount => ScenarioValueTyped::Amount,
+    };
+    ScenarioValueChoice {
+        sale_value,
+        line_id: line.map(|line| line.to_string()),
+        label,
+        before: value_said(before),
+        typed,
+    }
+}
+
+/// The values a change of a sale can set, by its way: the visitors of each season and each line
+/// of its basket; the pieces of each product of a market, or its amount, and its markets; the
+/// participants of each season and the dates of a gathering; the amount over the year.
+fn sale_choices(base: &BaseRead, sale: &Sale) -> Vec<ScenarioValueChoice> {
+    let said = |value: &SaleValue| sale_value_said(base, Some(sale), value);
+    let number = |ratio: &Ratio| ScenarioValue::Number(ratio.clone());
+    let months = |months: &OfTheMonths| ScenarioValue::Months(Box::new(months.clone()));
+    match sale.way() {
+        SaleWay::VisitorsAndBasket {
+            visitors_in_winter,
+            visitors_in_summer,
+            basket,
+        } => [
+            choice(
+                Some(ScenarioSaleValue::VisitorsInWinter),
+                None,
+                said(&SaleValue::VisitorsInWinter(visitors_in_winter.clone())),
+                &number(visitors_in_winter),
+            ),
+            choice(
+                Some(ScenarioSaleValue::VisitorsInSummer),
+                None,
+                said(&SaleValue::VisitorsInSummer(visitors_in_summer.clone())),
+                &number(visitors_in_summer),
+            ),
+        ]
+        .into_iter()
+        .chain(basket.iter().map(|line| {
+            choice(
+                Some(ScenarioSaleValue::BasketLine),
+                Some(line.id.into()),
+                said(&SaleValue::BasketLine {
+                    line: line.id,
+                    quantity: line.quantity.clone(),
+                }),
+                &number(&line.quantity),
+            )
+        }))
+        .collect(),
+        SaleWay::ByMarket {
+            pieces,
+            one_amount,
+            markets,
+            ..
+        } => {
+            let mut values: Vec<ScenarioValueChoice> = match one_amount {
+                Some(one) => vec![choice(
+                    Some(ScenarioSaleValue::Amount),
+                    None,
+                    said(&SaleValue::Amount(one.amount.clone())),
+                    &ScenarioValue::Amount(one.amount.clone()),
+                )],
+                None => (pieces.iter())
+                    .map(|line| {
+                        choice(
+                            Some(ScenarioSaleValue::MarketPieces),
+                            Some(line.id.into()),
+                            said(&SaleValue::MarketPieces {
+                                line: line.id,
+                                pieces: line.pieces.clone(),
+                            }),
+                            &number(&line.pieces),
+                        )
+                    })
+                    .collect(),
+            };
+            values.push(choice(
+                Some(ScenarioSaleValue::Markets),
+                None,
+                said(&SaleValue::Markets(Box::new(markets.clone()))),
+                &months(markets),
+            ));
+            values
+        }
+        SaleWay::Gathering {
+            people_in_winter,
+            people_in_summer,
+            dates,
+            ..
+        } => vec![
+            choice(
+                Some(ScenarioSaleValue::PeopleInWinter),
+                None,
+                said(&SaleValue::PeopleInWinter(people_in_winter.clone())),
+                &number(people_in_winter),
+            ),
+            choice(
+                Some(ScenarioSaleValue::PeopleInSummer),
+                None,
+                said(&SaleValue::PeopleInSummer(people_in_summer.clone())),
+                &number(people_in_summer),
+            ),
+            choice(
+                Some(ScenarioSaleValue::Dates),
+                None,
+                said(&SaleValue::Dates(Box::new(dates.clone()))),
+                &months(dates),
+            ),
+        ],
+        SaleWay::AmountOverTheYear { amount, .. } => vec![choice(
+            Some(ScenarioSaleValue::Amount),
+            None,
+            said(&SaleValue::Amount(amount.clone())),
+            &ScenarioValue::Amount(amount.clone()),
+        )],
+    }
+}
+
+/// A subject of one value: a charge, an investment, a loan.
+fn one_amount_subject(
+    of: ScenarioChangeOf,
+    id: impl Display,
+    title: &str,
+    label: String,
+    amount: &Amount,
+) -> ScenarioSubject {
+    ScenarioSubject {
+        of,
+        object_id: Some(id.to_string()),
+        way: None,
+        title: title.to_string(),
+        values: vec![choice(
+            None,
+            None,
+            label,
+            &ScenarioValue::Amount(amount.clone()),
+        )],
+    }
+}
+
+/// What a change of a scenario can set (CPT-27.14), as "Ajouter un changement" offers it: every
+/// sale by a percentage, each sale and its values, each charge with an amount (a share of sales
+/// has none), each investment, each loan (an aid has no amount a scenario changes) and the pay
+/// aimed for, each value beside its value in the base. Refused `no_forecast` before the forecast
+/// is started.
+pub async fn list_scenario_choices_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+) -> Result<ShownScenarioChoices, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    E: Display,
+{
+    let Some(forecast) = database(read_forecast(ports.unit).await)? else {
+        return Err(no_forecast());
+    };
+    let base = base_read(ports.unit, ports.products).await?;
+    let mut subjects = vec![ScenarioSubject {
+        of: ScenarioChangeOf::EverySale,
+        object_id: None,
+        way: None,
+        title: "Toutes les ventes".to_string(),
+        values: vec![choice(
+            None,
+            None,
+            "clients, volumes, participants".to_string(),
+            &ScenarioValue::Percentage(Ratio::from(WHOLE_PERCENT)),
+        )],
+    }];
+    subjects.extend(base.sales.iter().map(|sale| ScenarioSubject {
+        of: ScenarioChangeOf::Sale,
+        object_id: Some(sale.id().to_string()),
+        way: Some(way_key(sale.way().kind())),
+        title: sale.name().value().to_string(),
+        values: sale_choices(&base, sale),
+    }));
+    for charge in &base.charges {
+        let amount = match charge.kind() {
+            ChargeKind::EachMonth { estimate, .. } | ChargeKind::EachYear { estimate, .. } => {
+                &estimate.kept
+            }
+            ChargeKind::Start { amount, .. } => amount,
+            ChargeKind::ShareOfSales { .. } => continue,
+        };
+        subjects.push(one_amount_subject(
+            ScenarioChangeOf::Charge,
+            charge.id(),
+            charge.name().value(),
+            charge_value_said(Some(charge)),
+            amount,
+        ));
+    }
+    subjects.extend(base.investments.iter().map(|investment| {
+        one_amount_subject(
+            ScenarioChangeOf::Investment,
+            investment.id(),
+            investment.name().value(),
+            "montant retenu".to_string(),
+            &investment.estimate().kept,
+        )
+    }));
+    for financing in &base.financing {
+        if let FinancingKind::Loan { amount, .. } = financing.kind() {
+            subjects.push(one_amount_subject(
+                ScenarioChangeOf::Loan,
+                financing.id(),
+                financing.name().value(),
+                "montant emprunt\u{E9}".to_string(),
+                amount,
+            ));
+        }
+    }
+    let pay = forecast
+        .net_pay_aimed_for()
+        .map_or(ScenarioValue::NoAmount, |pay| {
+            ScenarioValue::Amount(pay.clone())
+        });
+    subjects.push(ScenarioSubject {
+        of: ScenarioChangeOf::NetPayAimedFor,
+        object_id: None,
+        way: None,
+        title: "R\u{E9}mun\u{E9}ration vis\u{E9}e".to_string(),
+        values: vec![choice(None, None, "net par mois".to_string(), &pay)],
+    });
+    Ok(ShownScenarioChoices { subjects })
 }
 
 /// Creates a scenario of the name typed, without a change, and answers it.
@@ -990,7 +1300,8 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, ScenarioChangeGiven, ShownScenario, ShownScenarios, ShownSensitivity,
+        ErrorDto, ScenarioChangeGiven, ShownBaseScenario, ShownScenario, ShownScenarioChoices,
+        ShownScenarios, ShownSensitivity,
     };
     use crate::forecast::ForecastOfTheStation;
     use crate::purchasing::Purchasing;
@@ -1101,6 +1412,34 @@ pub mod tauri_commands {
     ) -> Result<ShownScenario, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
             super::read_scenario_inner(&ports, id).await
+        })
+    }
+
+    /// The base scenario as Scénarios shows it chosen.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_base_scenario(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        forecast: State<'_, ForecastOfTheStation>,
+    ) -> Result<ShownBaseScenario, ErrorDto> {
+        crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
+            super::read_base_scenario_inner(&ports).await
+        })
+    }
+
+    /// What a change of a scenario can set, each value beside its value in the base.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_scenario_choices(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        forecast: State<'_, ForecastOfTheStation>,
+    ) -> Result<ShownScenarioChoices, ErrorDto> {
+        crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
+            super::list_scenario_choices_inner(&ports).await
         })
     }
 

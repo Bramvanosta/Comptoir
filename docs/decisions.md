@@ -2936,3 +2936,14 @@ Claude's calls of 2026-12-22, made while building CPT-27.29 where the decisions 
 - **The dated changes open their charge.** The core gives each dated change with the charge it changes (`datedChanges.changes`, `chargeId`); each is a link, drawn as the mockup's text, to Charges at `?charge=<id>`, which selects that charge (G-27.29-6).
 - **The figures of the three years.** A row of figures (`figure`) is drawn in the display face, "Par mois, objectif 1 800 €" alone; "Ce qui te reste" over the three years is not a total, as the mockup draws it. The first column of "Année par année" is named "Les chiffres" for assistive technology, the screen leaving it unseen as the mockup draws its head empty.
 - **The callout under zero.** It is in the bad tone the ticket names, a tone `Callout` gains in the kit (`CalloutTone.Bad`), where the mockup draws the warn tone (G-27.29-4).
+
+### The scenarios on Scénarios
+
+Claude's calls of 2026-12-22, made while building CPT-27.14 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **What the core adds for the screen.** `read_base_scenario` answers the base chosen: the scenarios, "Ce qui change" without a change, the sentence of the base and its inspector, its figures those the comparison gives the base; `list_scenario_choices` answers what a change may set, each with its value in the base: every sale, each sale by its way, each charge but a share of sales, each investment, each loan, and the pay aimed for (G-27.14-1, G-27.14-4).
+- **A change added.** "Ajouter un changement" asks what changes, the value when there are several, and the new value; a figure of each month, the visitors, the people, the markets and the dates, is typed once and given to each open month, 0 to a month closed. Added, the change is listed and the comparison follows; it is not changed in place, removed with its trash button and added again (G-27.14-1).
+- **A change removed.** The trash button removes it at once, behind the banner whose "Annuler" brings it back; the comparison and the inspector follow.
+- **The menu of a scenario.** With a scenario chosen, "…" in the toolbar renames or deletes it; deleted, the base is chosen and the banner's "Annuler" brings it back chosen, with its changes (G-27.14-3).
+- **The scenario chosen here.** The base or the scenario chosen on Scénarios is the one every screen of the area reads, as "Scénario" chooses it there; a scenario created is chosen.
+- **The icon of a change.** It is that of what it changes (G-27.14-2).

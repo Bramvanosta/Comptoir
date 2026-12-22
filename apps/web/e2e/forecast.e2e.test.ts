@@ -349,6 +349,46 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     await expect(cellsOf("Fin du mois").nth(11)).toHaveText(`8${NNBSP}453`);
     await checkAndKeepScreen(page, { screen: "forecast", state: "cash" });
   });
+
+  test("CPT-27.14 AC2: on Scénarios with Prudent chosen, the trash button of Goûters d'entreprise removes its change, the turnover of Prudent going from 42 891 € to 43 691 €; the banner's Annuler brings it back", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/scenarios`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Scénarios");
+    await main
+      .getByRole("radiogroup", { name: "Scénario" })
+      .getByRole("radio", { name: "Prudent" })
+      .click();
+    const changes = main.getByRole("list", { name: "Ce qui change" }).locator(".ui-row-text b");
+    await expect(changes).toHaveText(["Toutes les ventes", "Goûters d'entreprise"]);
+    const turnoverOfPrudent = main
+      .getByRole("table", { name: "Comparé à la base" })
+      .getByRole("row")
+      .filter({ has: page.locator(".ui-row-text b", { hasText: "Chiffre d'affaires" }) })
+      .locator(".forecast-year-figure")
+      .nth(1);
+    await expect(turnoverOfPrudent).toHaveText(`42${NNBSP}891${NBSP}€`);
+    await expect(page.getByRole("region", { name: "Prudent" }).locator(".ui-rate")).toHaveText(
+      `964${NBSP}€ sous l'objectif`,
+    );
+    await checkAndKeepScreen(page, { screen: "forecast", state: "scenario" });
+
+    await main
+      .getByRole("button", { name: `Retirer le changement${NNBSP}: Goûters d'entreprise` })
+      .click();
+    await expect(changes).toHaveText(["Toutes les ventes"]);
+    await expect(turnoverOfPrudent).toHaveText(`43${NNBSP}691${NBSP}€`);
+
+    await page
+      .getByRole("status")
+      .filter({ hasText: "Annuler" })
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await expect(changes).toHaveText(["Toutes les ventes", "Goûters d'entreprise"]);
+    await expect(turnoverOfPrudent).toHaveText(`42${NNBSP}891${NBSP}€`);
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

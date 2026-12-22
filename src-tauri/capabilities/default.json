@@ -209,6 +209,8 @@
     "allow-add-scenario-change",
     "allow-remove-scenario-change",
     "allow-read-sensitivity",
+    "allow-read-base-scenario",
+    "allow-list-scenario-choices",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

@@ -89,7 +89,7 @@ pub use application::sales::{
 };
 pub use application::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
 pub use application::scenario_figures::{
-    InTheScenario, in_the_scenario, read_scenario_comparison, read_sensitivity,
+    InTheScenario, in_the_scenario, read_base_figures, read_scenario_comparison, read_sensitivity,
 };
 pub use application::scenario_journal::{JOURNALED_SCENARIO, SCENARIO_OBJECT_KIND};
 pub use application::scenarios::{

@@ -240,6 +240,8 @@ const COMMANDS: &[&str] = &[
     "add_scenario_change",
     "remove_scenario_change",
     "read_sensitivity",
+    "read_base_scenario",
+    "list_scenario_choices",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

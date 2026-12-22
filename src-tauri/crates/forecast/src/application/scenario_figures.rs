@@ -155,6 +155,25 @@ where
         .and_then(|(result, cash_plan)| FiguresOfTheFirstYear::of(&result, &cash_plan)))
 }
 
+/// The figures of the first year of the base scenario, as `Previsionnel-scenario` shows the base
+/// chosen (CPT-27.14): its turnover, its variable costs, its contributions, what it leaves a month
+/// and its lowest cash; none before the forecast is started.
+pub async fn read_base_figures<R, P, V, E>(
+    ports: ResultPorts<'_, R, P, V>,
+) -> Result<Option<FiguresOfTheFirstYear>, E>
+where
+    R: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
+{
+    figures_changed_by(&ports, ScenarioChanges::default()).await
+}
+
 /// A scenario compared with the base scenario on the first year (`ScenarioComparison::of`): its
 /// turnover, its variable costs, its contributions, what it leaves a month and its lowest cash,
 /// each the base's, the scenario's and their difference. Refused `unknown_scenario`, and

@@ -11,7 +11,8 @@ mod forecast_support;
 use comptoir_example_data::forecast_id;
 use comptoir_forecast::{DeletedForecastObject, ScenarioChangeId, ScenarioId};
 use comptoir_lib::commands::{
-    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner, list_scenarios_inner,
+    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner,
+    list_scenario_choices_inner, list_scenarios_inner, read_base_scenario_inner,
     read_forecast_summary_inner, read_scenario_inner, read_sensitivity_inner,
     remove_scenario_change_inner, rename_scenario_inner, undo_forecast_deletion_inner,
 };
@@ -110,6 +111,8 @@ async fn ac2_prudent_says_what_it_changes_and_its_comparison_with_the_base() {
     .expect("Prudent read");
 
     assert_eq!(prudent["name"], json!("Prudent"));
+    // CPT-27.14: the head of the comparison is named for assistive technology.
+    assert_eq!(prudent["comparison"]["head"], json!("Les chiffres"));
     let changes = &prudent["changes"];
     assert_eq!(
         (changes["title"].clone(), changes["subtitle"].clone()),
@@ -498,6 +501,173 @@ async fn ac4_the_sensitivity_gives_the_base_and_the_four_rows() {
         json!(
             "Clients, volumes, participants et montants varient ensemble\u{202F}; les charges \
              restent les m\u{EA}mes."
+        )
+    );
+}
+
+/// CPT-27.14: the base chosen on Scénarios lists the scenarios, says it changes nothing, and its
+/// inspector says what it leaves a month against the aim and its lowest cash.
+#[tokio::test]
+async fn cpt_27_14_the_base_chosen_says_it_changes_nothing_beside_its_inspector() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let base = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_base_scenario_inner(&ports).await
+    )))
+    .expect("the base read");
+
+    assert_eq!(
+        base["scenarios"]["toolbar"]["subtitle"],
+        json!("2 sc\u{E9}narios \u{E0} c\u{F4}t\u{E9} de la base")
+    );
+    assert_eq!(
+        base["changes"],
+        json!({ "title": "Ce qui change", "subtitle": "aucun changement", "rows": [] })
+    );
+    assert_eq!(
+        base["said"],
+        json!(
+            "La base est ton pr\u{E9}visionnel tel que tu l'as \u{E9}crit\u{202F}: elle ne change \
+             rien. Un sc\u{E9}nario en est une copie avec ce qu'il change, compar\u{E9}e \u{E0} \
+             elle ligne \u{E0} ligne."
+        )
+    );
+    let inspector = &base["inspector"];
+    assert_eq!(
+        (
+            inspector["left"]["subtitle"].clone(),
+            inspector["left"]["value"].clone(),
+            inspector["left"]["againstTheAim"]["said"].clone(),
+            inspector["left"]["againstTheAim"]["tone"].clone(),
+        ),
+        (
+            json!("par mois, base"),
+            json!(euros("1 517")),
+            json!(format!("{} sous l'objectif", euros("283"))),
+            json!("bad"),
+        )
+    );
+    assert_eq!(
+        (
+            inspector["cash"]["subtitle"].clone(),
+            inspector["cash"]["lowest"]["label"].clone(),
+            inspector["cash"]["lowest"]["value"].clone(),
+            inspector["cash"]["lowest"]["tone"].clone(),
+        ),
+        (
+            json!("base"),
+            json!("Au plus bas, fin mars"),
+            json!(euros("5 754")),
+            json!("plain"),
+        )
+    );
+}
+
+/// The subject of a change titled `title` among the choices.
+fn subject<'a>(choices: &'a Value, title: &str) -> &'a Value {
+    (choices["subjects"].as_array().expect("its subjects").iter())
+        .find(|subject| subject["title"] == json!(title))
+        .unwrap_or_else(|| panic!("{title} offered"))
+}
+
+/// What a value offered says: what it is, its value in the base and how it is typed.
+fn value_said(value: &Value) -> Value {
+    json!([
+        value["saleValue"],
+        value["label"],
+        value["before"],
+        value["typed"]
+    ])
+}
+
+/// CPT-27.14: "Ajouter un changement" offers every sale by a percentage, each sale and its values,
+/// each charge with an amount, each investment, each loan and the pay aimed for, each beside its
+/// value in the base; neither a share of sales nor an aid, which have no amount to change.
+#[tokio::test]
+async fn cpt_27_14_a_change_offers_each_value_beside_its_value_in_the_base() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let choices = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        list_scenario_choices_inner(&ports).await
+    )))
+    .expect("the choices read");
+
+    let subjects = choices["subjects"].as_array().expect("its subjects");
+    assert_eq!(
+        subjects
+            .first()
+            .map(|first| (first["of"].clone(), first["title"].clone())),
+        Some((json!("every_sale"), json!("Toutes les ventes")))
+    );
+    assert_eq!(
+        value_said(&subjects[0]["values"][0]),
+        json!([
+            null,
+            "clients, volumes, participants",
+            percent("100"),
+            "percentage"
+        ])
+    );
+    let market = subject(&choices, "March\u{E9} du samedi");
+    assert_eq!(
+        (
+            market["of"].clone(),
+            market["objectId"].clone(),
+            market["way"].clone()
+        ),
+        (
+            json!("sale"),
+            json!(forecast_id::sale(2).to_string()),
+            json!("by_market")
+        )
+    );
+    let markets = (market["values"].as_array().expect("its values").iter())
+        .find(|value| value["saleValue"] == json!("markets"))
+        .expect("its markets offered");
+    assert_eq!(
+        value_said(markets),
+        json!(["markets", "march\u{E9}s sur l'ann\u{E9}e", "44", "months"])
+    );
+    let gouters = subject(&choices, "Go\u{FB}ters d'entreprise");
+    assert_eq!(
+        (
+            gouters["values"].as_array().map(Vec::len),
+            value_said(&gouters["values"][0])
+        ),
+        (
+            Some(1),
+            json!([
+                "amount",
+                "montant sur l'ann\u{E9}e",
+                euros("4 000"),
+                "amount"
+            ])
+        )
+    );
+    let ofs: Vec<&Value> = subjects.iter().map(|subject| &subject["of"]).collect();
+    for of in ["charge", "investment", "loan"] {
+        assert!(ofs.contains(&&json!(of)), "{of} offered");
+    }
+    assert!(
+        (subjects.iter()).all(|subject| subject["title"] != json!("Aide \u{E0} la cr\u{E9}ation")),
+        "an aid has no amount to change"
+    );
+    let loan = subject(&choices, "Emprunt bancaire");
+    assert_eq!(
+        value_said(&loan["values"][0]),
+        json!([null, "montant emprunt\u{E9}", euros("10 000"), "amount"])
+    );
+    let pay = subjects.last().expect("the pay offered last");
+    assert_eq!(
+        (
+            pay["of"].clone(),
+            pay["title"].clone(),
+            value_said(&pay["values"][0])
+        ),
+        (
+            json!("net_pay_aimed_for"),
+            json!("R\u{E9}mun\u{E9}ration vis\u{E9}e"),
+            json!([null, "net par mois", euros("1 800"), "amount"])
         )
     );
 }

@@ -883,3 +883,23 @@ fn cpt_27_24_ac5_the_bindings_carry_the_scenarios_the_sensitivity_and_their_refu
         );
     }
 }
+
+/// CPT-27.14: the bindings carry the base chosen on Scénarios and what a change can set.
+#[test]
+fn cpt_27_14_the_bindings_carry_the_base_and_the_choices_of_a_change() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readBaseScenario: (options?: InvokeOptions) => typedError<ShownBaseScenario, ErrorDto>(__TAURI_INVOKE(\"read_base_scenario\", undefined, options))",
+        "listScenarioChoices: (options?: InvokeOptions) => typedError<ShownScenarioChoices, ErrorDto>(__TAURI_INVOKE(\"list_scenario_choices\", undefined, options))",
+        "export type ScenarioValueTyped = \"percentage\" | \"number\" | \"months\" | \"amount\";",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

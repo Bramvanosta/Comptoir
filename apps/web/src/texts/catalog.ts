@@ -2111,6 +2111,34 @@ export const catalog = {
     threeYears: {
       loadFailed: "Les trois années n'ont pas pu être lues.",
     },
+    // Scénarios (CPT-27.14): the words of its frame and of its sheets; every figure, tone and
+    // sentence of a scenario is the core's.
+    scenarios: {
+      loadFailed: "Les scénarios n'ont pas pu être lus.",
+      new: "Nouveau scénario",
+      newText: "Une copie de la base, sans changement, que tu changes ensuite.",
+      name: "Nom",
+      create: "Créer",
+      creating: "Création en cours",
+      cancel: "Annuler",
+      addChange: "Ajouter un changement",
+      removeChange: "Retirer le changement\u202f: {{title}}",
+      changeRemoved: "Changement retiré\u202f: {{title}}.",
+      changeNotRemoved: "Le changement «\u202f{{title}}\u202f» n'a pas été retiré. {{why}}",
+      deleted: "Scénario supprimé\u202f: {{name}}.",
+      change: {
+        text: "Ce que le scénario change, à côté de sa valeur dans la base.",
+        subject: "Ce qui change",
+        value: "Valeur",
+        newValue: "Nouvelle valeur",
+        aMonth: "Par mois ouvert",
+        inTheBase: "Dans la base\u202f: {{value}}",
+        inTheBaseOverTheYear: "Dans la base\u202f: {{value}} sur l'année",
+        add: "Ajouter",
+        adding: "Ajout en cours",
+        loadFailed: "Ce que le scénario peut changer n'a pas pu être lu.",
+      },
+    },
     // Charges (CPT-27.28): the words of its frame and of the fields of its inspectors; every
     // figure, row and sentence of a charge is the core's.
     charges: {
@@ -2224,6 +2252,9 @@ export const catalog = {
           "Un mois aurait plus de jours ouverts qu'il n'a de jours\u202f: change d'abord ses jours dans L'année.",
         investmentGone: "Cet investissement n'existe plus.",
         financingGone: "Ce prêt ou cette aide n'existe plus.",
+        alreadyChanged: "Le scénario change déjà cette valeur.",
+        nothingToChange: "Il n'y a plus rien à changer ici.",
+        scenarioGone: "Ce scénario n'existe plus.",
         unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
         failed: "Rien n'a été modifié. Réessaie dans un instant.",
       },

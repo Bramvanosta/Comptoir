@@ -138,7 +138,8 @@ pub use forecast_investments::{
     read_loan_inner,
 };
 pub use forecast_scenarios::{
-    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner, list_scenarios_inner,
+    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner,
+    list_scenario_choices_inner, list_scenarios_inner, read_base_scenario_inner,
     read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
     rename_scenario_inner,
 };
@@ -514,6 +515,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_scenarios::tauri_commands::add_scenario_change,
             forecast_scenarios::tauri_commands::remove_scenario_change,
             forecast_scenarios::tauri_commands::read_sensitivity,
+            forecast_scenarios::tauri_commands::read_base_scenario,
+            forecast_scenarios::tauri_commands::list_scenario_choices,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.
