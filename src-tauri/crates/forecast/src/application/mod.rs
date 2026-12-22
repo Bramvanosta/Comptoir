@@ -1,6 +1,9 @@
 pub mod charge_journal;
 pub mod charges;
+pub mod financing;
 pub mod forecast;
+pub mod investment_journal;
+pub mod investments;
 pub mod ports;
 pub mod sale_journal;
 pub mod sales;

@@ -1,7 +1,8 @@
 # Forecast: the forecast of a venue over three years, its settings (its first month, the
 # contribution rate and its base, the net pay aimed for, the person's hours of each month, the
 # change of the sales of years 2 and 3), its calendar, its sales month by month over the first
-# year, its charges and its staff over the three years, the source and the note an assumption
+# year, its charges and its staff over the three years, its investments and their depreciation,
+# its loans with their schedules and its aids, its start, the source and the note an assumption
 # holds, and the use cases that start, read, change and undo it through its ports. A context:
 # pure, no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); what it reads of another context comes through ports the app crate

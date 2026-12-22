@@ -136,6 +136,7 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Deferral | différé | The months before the first payment of a loan | |
 | Schedule | échéancier | The payments of a loan month by month, each rounded to the cent and the last taking what is left: the payment, the interest, the capital and what is left to pay | |
 | Aid | aide | An amount the venue receives in its month, counted in the cash plan and the financing plan, not in the result | A loan; a helper |
+| Financing | financement | A loan or an aid of the forecast, the money that pays for the start beside the own contribution, listed loans first then aids, its name unique among both | The financing plan |
 | Contribution rate | cotisations | The rate of the person's social contributions, which the person gives, 0 % or more and below 100 %; the tool decides none | The contributions of the staff, in their hourly cost |
 | Contribution base | assiette | What the contributions are worked out on, as the person's status says: the turnover of each month, or the result before contributions, worked out on the year and spread evenly over its months | "Base", a recipe sold on no channel |
 | Net pay aimed for | rémunération visée | The net pay a month the person aims for, read against what is left | The target hourly rate; a salary of the staff |
