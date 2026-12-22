@@ -354,3 +354,104 @@
   text-align: right;
   white-space: nowrap;
 }
+
+/* L'année (CPT-27.12), as `Previsionnel-annee` draws it: a table of fixed columns, the first 172
+   points wide, the twelve months sharing what is left; the label of a row 14 points in, a month 5
+   points in on each side, its figure in 12 points. */
+.forecast-year .ui-table > table {
+  table-layout: fixed;
+}
+
+.forecast-year .ui-table th:first-child {
+  box-sizing: border-box;
+  width: 172px;
+}
+
+.forecast-year .ui-table th + th {
+  padding: 0 5px;
+}
+
+.forecast-year .ui-table td {
+  padding: var(--space-8) 5px;
+}
+
+.forecast-year .ui-table td:first-child {
+  padding: var(--space-8) 14px;
+}
+
+/* The label of a row at the medium weight, a total in the weight of a title. */
+.forecast-year-label .ui-row-text > b {
+  font-weight: 500;
+}
+
+.forecast-year-label[data-total] .ui-row-text > b {
+  font-weight: 600;
+}
+
+.forecast-year-figure {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.forecast-year-figure[data-total] {
+  font-weight: 600;
+}
+
+.forecast-year-figure[data-tone="good"] {
+  color: var(--good);
+}
+
+.forecast-year-figure[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.forecast-year-figure[data-tone="bad"] {
+  color: var(--bad);
+}
+
+.forecast-year-figure[data-tone="muted"] {
+  color: var(--muted);
+}
+
+/* The days of a month, their refusal dropped under the field over the row below, on the end of
+   the cell, rather than wrapped into its narrow column. */
+.forecast-year-field {
+  position: relative;
+}
+
+.forecast-year-field .ui-error {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  width: 200px;
+  margin-top: var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-6);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  text-align: left;
+  white-space: normal;
+}
+
+/* The season of a month, drawn as the field above it: its value on the end, at the weight of the
+   text, the chevrons left out of a column too narrow for them. */
+.forecast-year-season .ui-select {
+  justify-content: flex-end;
+  padding: 0 var(--space-10);
+  box-shadow: none;
+  font-weight: 400;
+}
+
+.forecast-year-season .ui-select > .ui-select-icon {
+  display: none;
+}
+
+/* Why a season was not written, said over the table. */
+.forecast-year-said {
+  margin: 0 0 var(--space-12);
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}

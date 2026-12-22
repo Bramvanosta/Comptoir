@@ -17,6 +17,7 @@ import {
   type ArticleOnItsPage,
   type ArticleUses,
   type AssistantSettings,
+  type CalendarMonthChange,
   type Categories,
   type Category,
   type CategoryChange,
@@ -116,6 +117,7 @@ import {
   type ShownForecastSale,
   type ShownForecastSales,
   type ShownForecastSummary,
+  type ShownForecastYear,
   type ShownFullCost,
   type ShownInvoiceLineChange,
   type ShownInvoiceRead,
@@ -821,6 +823,18 @@ export const desktopApi = {
   /** The calendar of the first year, its months labelled, of the base or of the scenario given. */
   readCalendar: (scenario: string | null): Promise<ShownCalendar> =>
     answered(() => commands.readCalendar(scenario)),
+  /**
+   * Changes the days open and the season of a month of the first year, given as the wire writes it
+   * (`2027-08`), as typed; answers the calendar (CPT-27.12).
+   */
+  changeCalendarMonth: (month: string, change: CalendarMonthChange): Promise<ShownCalendar> =>
+    answered(() => commands.changeCalendarMonth(month, change)),
+  /**
+   * The first year month by month (CPT-27.23), of the base scenario or of the scenario given: its
+   * toolbar, its calendar and each line, every figure written by the core.
+   */
+  readForecastYear: (scenario: string | null): Promise<ShownForecastYear> =>
+    answered(() => commands.readForecastYear(scenario)),
   /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
   listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
   /**

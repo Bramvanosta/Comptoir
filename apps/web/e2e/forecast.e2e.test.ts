@@ -191,6 +191,56 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     await expect(market).toContainText("4 par mois, 114 pièces par marché");
     await expect(main).toContainText(`54${NNBSP}614${NBSP}€ prévus sur 2027`);
   });
+
+  test("CPT-27.12 AC3: on L'année, 0 days typed in August with its season – leave August without the salon and the brunch, the subtitle following; 22,5 in May is kept; 32 is refused on its field and nothing is written", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/annee`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("L'année 2027");
+    await expect(main).toContainText(
+      `54${NNBSP}614${NBSP}€ de chiffre d'affaires, 18${NNBSP}204${NBSP}€ pour toi`,
+    );
+    const table = main.getByRole("table", { name: "Mois par mois" });
+    const augustOf = (label: string) =>
+      table
+        .getByRole("row")
+        .filter({ has: page.locator(".forecast-year-label b", { hasText: label }) })
+        .locator(".forecast-year-figure")
+        .nth(7);
+    await expect(augustOf("Salon de thé")).toHaveText(`3${NNBSP}721`);
+    await expect(augustOf("Brunch du dimanche")).toHaveText("650");
+    await checkAndKeepScreen(page, { screen: "forecast", state: "year" });
+
+    const august = table.getByRole("textbox", { name: "Jours ouverts en août" });
+    await august.fill("0");
+    await august.blur();
+    await expect(augustOf("Salon de thé")).toHaveText("–");
+    await table.getByRole("button", { name: /^Saison en août/u }).click();
+    await page.getByRole("menu").getByRole("menuitemradio", { name: "–" }).click();
+    await expect(table.getByRole("button", { name: /^Saison en août/u })).toHaveText("–");
+    await expect(augustOf("Brunch du dimanche")).toHaveText("–");
+    await expect(main).toContainText(
+      `50${NNBSP}243${NBSP}€ de chiffre d'affaires, 14${NNBSP}918${NBSP}€ pour toi`,
+    );
+
+    const may = table.getByRole("textbox", { name: "Jours ouverts en mai" });
+    await may.fill("22,5");
+    await may.blur();
+    await expect(main).toContainText(
+      `50${NNBSP}029${NBSP}€ de chiffre d'affaires, 14${NNBSP}753${NBSP}€ pour toi`,
+    );
+    await may.fill("32");
+    await may.blur();
+    await expect(may).toHaveAccessibleDescription(
+      "Écris de 0 aux jours du mois, entiers ou demis, comme 22 ou 22,5.",
+    );
+    await page.reload();
+    const read = page.getByRole("main").getByRole("table", { name: "Mois par mois" });
+    await expect(read.getByRole("textbox", { name: "Jours ouverts en mai" })).toHaveValue("22,5");
+    await expect(read.getByRole("textbox", { name: "Jours ouverts en août" })).toHaveValue("0");
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

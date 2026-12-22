@@ -2070,6 +2070,25 @@ export const catalog = {
         failed: "La vente n'a pas été modifiée. Réessaie dans un instant.",
       },
     },
+    // L'année (CPT-27.12): the words of its frame and of its calendar; every figure and line of
+    // the year is the core's.
+    year: {
+      loadFailed: "L'année n'a pas pu être lue.",
+      days: "Jours ouverts",
+      daysOf: "Jours ouverts en {{month}}",
+      season: "Saison",
+      seasonDetail: "hiver ou été",
+      seasonOf: "Saison en {{month}}\u202f: {{season}}",
+      seasons: { winter: "Hiver", summer: "Été", closed: "\u2013" },
+      // What the screen says of a refusal of the core, on the field of the month.
+      refused: {
+        days: "Écris de 0 aux jours du mois, entiers ou demis, comme 22 ou 22,5.",
+        valueMissing: "Écris un nombre de jours.",
+        notANumber: "Écris un nombre, comme 22 ou 22,5.",
+        unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+        failed: "Le mois n'a pas été modifié. Réessaie dans un instant.",
+      },
+    },
   },
   activity: {
     title: "Activité",

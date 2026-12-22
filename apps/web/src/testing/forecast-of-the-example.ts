@@ -16,6 +16,7 @@ import {
   SALON,
   SALON_OF_PRUDENT,
 } from "./sales-of-the-forecast.ts";
+import { YEAR, YEAR_OF_PRUDENT } from "./year-of-the-forecast.ts";
 
 // Examples: the forecast of the fictional example data of M4 (CPT-27.19), its venue made not
 // subject to VAT, as the core answers it on the set's today, 30 November 2026 (CPT-27.21 to
@@ -886,7 +887,8 @@ export function answerTheForecastNotStarted(page: Page): void {
 
 /**
  * Prévisionnel of the example data with its forecast: the sidebar counting it, the forecast, its
- * scenarios, and the summary of the base, or the one given, and of "Prudent".
+ * scenarios, and the summary of the base, or the one given, and of "Prudent"; Ventes and L'année
+ * of both.
  */
 export function answerTheForecast(page: Page, base: ShownForecastSummary = SUMMARY): void {
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebarWith(COUNTED) });
@@ -900,6 +902,12 @@ export function answerTheForecast(page: Page, base: ShownForecastSummary = SUMMA
   });
   answerTheSalesOf(page, null);
   answerTheSalesOf(page, PRUDENT);
+  answerCommand(page, { command: "readForecastYear", arguments: [null], answer: YEAR });
+  answerCommand(page, {
+    command: "readForecastYear",
+    arguments: [PRUDENT],
+    answer: YEAR_OF_PRUDENT,
+  });
 }
 
 /**

@@ -3,6 +3,7 @@ import { ActivityScreen } from "../activity/activity-screen.tsx";
 import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
 import { ForecastEntry } from "../forecast/forecast-entries.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
+import { ForecastYearScreen } from "../forecast/year-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
 import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
@@ -83,7 +84,7 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     element: <AppliancesScreen />,
   },
   // The entries of Prévisionnel (CPT-27.10): Synthèse, its content and its inspector, or what the
-  // forecast needs before it starts; each entry after Ventes its toolbar until its screen.
+  // forecast needs before it starts; each entry after L'année its toolbar until its screen.
   { path: Path.Forecast, area: Area.Forecast, isSplit: true, element: <ForecastSummaryScreen /> },
   // Ventes, its sales and the inspector of the one selected (CPT-27.11).
   {
@@ -92,9 +93,15 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastSalesScreen />,
   },
+  // L'année, the first year month by month and its calendar (CPT-27.12).
+  {
+    path: Path.ForecastYear,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastYearScreen />,
+  },
   ...(
     [
-      [Path.ForecastYear, ForecastEntry.Year],
       [Path.ForecastCharges, ForecastEntry.Charges],
       [Path.ForecastInvestments, ForecastEntry.Investments],
       [Path.ForecastFinancing, ForecastEntry.Financing],
