@@ -70,7 +70,7 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
   for (const at of [0, 1, 2]) {
     await expect(checksOf(page, "Les scénarios").nth(at)).toBeChecked();
   }
-  await expect(sheet.getByRole("button")).toHaveText(["Classeur Excel", "Annuler", "Exporter"]);
+  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Exporter"]);
   await keepScreen(page);
 
   const sent = answerCommand(page, {

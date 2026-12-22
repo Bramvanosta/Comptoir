@@ -50,7 +50,7 @@ function Check({
         />
         <CheckIcon />
       </span>
-      <span className="ui-row-text" data-wrapped="">
+      <span className="ui-row-text">
         <b>{label}</b>
         {detail === null ? null : <small>{detail}</small>}
       </span>

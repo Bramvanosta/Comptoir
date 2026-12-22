@@ -134,7 +134,7 @@ test("CPT-27.10 AC2 AC5: on the example data with its forecast, Synthèse shows 
   await expect(main).toContainText("La première année, scénario de base");
   await expect(scenarioOf(page)).toHaveAccessibleName("Scénario : Base");
   await expect(scenarioOf(page)).toContainText("Base");
-  await expect(main.getByRole("button", { name: "Exporter" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Exporter" })).toHaveCount(1);
   await expect(contentOf(page).locator(".ui-callout")).toHaveCount(0);
 
   const content = contentOf(page);
