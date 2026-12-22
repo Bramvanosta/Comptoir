@@ -19,6 +19,7 @@ mod exact;
 mod exports;
 mod forecast;
 mod forecast_charges;
+mod forecast_figures;
 mod forecast_investments;
 mod full_costs;
 mod icons;
@@ -127,6 +128,13 @@ pub use forecast_charges::{
     ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven, ShownForecastCharge,
     ShownForecastCharges, ShownStaffMember, StaffMemberAddition, StaffMemberChangeGiven,
     StaffMemberWritten, StartGiven, StartShown,
+};
+pub use forecast_figures::{
+    AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,
+    ChangeOfAYearShown, FigureCell, FigureLine, FigureLines, FigureRow, FigureTable, FigureTone,
+    ForecastToolbar, IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow,
+    SalesOfTheYearShown, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
+    ShownForecastYear, WhatChangesShown, WhatIsLeftShown,
 };
 pub use forecast_investments::{
     AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,

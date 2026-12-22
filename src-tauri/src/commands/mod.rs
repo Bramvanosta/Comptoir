@@ -19,6 +19,7 @@ mod exports;
 mod fixed_charges;
 mod forecast;
 mod forecast_charges;
+mod forecast_figures;
 mod forecast_investments;
 mod full_costs;
 mod icons;
@@ -124,6 +125,7 @@ pub use forecast_charges::{
     delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
     read_staff_member_inner, remove_charge_change_inner,
 };
+pub use forecast_figures::read_forecast_summary_inner;
 pub use forecast_investments::{
     add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
     change_loan_inner, change_own_contribution_inner, delete_aid_inner, delete_investment_inner,
