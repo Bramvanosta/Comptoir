@@ -31,6 +31,12 @@ use comptoir_lib::commands::{
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::commands::{
+    add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
+    change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
+    delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
+    read_staff_member_inner, remove_charge_change_inner,
+};
+use comptoir_lib::commands::{
     change_calendar_month_inner, list_forecast_sales_inner, read_calendar_inner,
     read_forecast_inner, read_forecast_sale_inner, start_forecast_inner,
 };
@@ -3763,4 +3769,241 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
         (422, thirty_two_by_the_operation)
     );
     assert_eq!(thirty_two.json()["data"], json!({ "field": "days" }));
+}
+
+/// CPT-27.22 AC5: each command of the charges and the staff asked over the loopback answers as
+/// its operation does, on the example data with its forecast: a read as the operation reads, a
+/// write as the read after it, a refusal with the kind, the message and the field of the
+/// operation's.
+#[tokio::test]
+async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let rent = comptoir_example_data::forecast_id::charge(1);
+    let insurance = comptoir_example_data::forecast_id::charge(3);
+    let change = comptoir_example_data::forecast_id::charge_change(1);
+    let summer_help = comptoir_example_data::forecast_id::staff(1);
+
+    let listed = invoke(address, "list_forecast_charges", &json!({})).await;
+    let listed_read = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_charges_inner(&ports).await
+    ));
+    let the_rent = invoke(address, "read_forecast_charge", &json!({ "id": rent })).await;
+    let the_rent_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_charge_inner(&ports, rent).await
+    ));
+    let removed = invoke(
+        address,
+        "remove_charge_change",
+        &json!({ "chargeId": rent, "changeId": change }),
+    )
+    .await;
+    let removed_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_charge_inner(&ports, rent).await
+    ));
+    let added_change = invoke(
+        address,
+        "add_charge_change",
+        &json!({ "chargeId": rent, "change": { "from": "2029-01", "amount": "450" } }),
+    )
+    .await;
+    let twice = invoke(
+        address,
+        "add_charge_change",
+        &json!({ "chargeId": rent, "change": { "from": "2029-01", "amount": "480" } }),
+    )
+    .await;
+    let twice_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        add_charge_change_inner(
+            &ports,
+            rent,
+            serde_json::from_value(json!({ "from": "2029-01", "amount": "480" }))
+                .expect("a change"),
+        )
+        .await
+    ));
+    let added = invoke(
+        address,
+        "add_forecast_charge",
+        &json!({ "addition": {
+            "name": "Ramonage exemple",
+            "kind": { "kind": "start", "amount": "90", "isACharge": true },
+            "source": "quote",
+            "note": null,
+        } }),
+    )
+    .await;
+    let added_id: uuid::Uuid =
+        serde_json::from_value(added.json()["charge"]["id"].clone()).expect("its identifier");
+    let added_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_charge_inner(&ports, added_id).await
+    ));
+    let changed = invoke(
+        address,
+        "change_forecast_charge",
+        &json!({ "id": added_id, "change": { "note": "Devis exemple" } }),
+    )
+    .await;
+    let changed_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_charge_inner(&ports, added_id).await
+    ));
+    let deleted = invoke(
+        address,
+        "delete_forecast_charge",
+        &json!({ "id": insurance }),
+    )
+    .await;
+    let deleted_read = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_charges_inner(&ports).await
+    ));
+    let member = invoke(address, "read_staff_member", &json!({ "id": summer_help })).await;
+    let member_read = on_the_forecast!(shell, |ports| as_json(
+        read_staff_member_inner(&ports, summer_help).await
+    ));
+    let added_member = invoke(
+        address,
+        "add_staff_member",
+        &json!({ "addition": {
+            "name": "Aide exemple",
+            "description": null,
+            "hourlyCost": "16",
+            "hours": ["0", "0", "0", "0", "0", "0", "10", "10", "0", "0", "0", "0"],
+            "source": "estimated",
+            "note": null,
+        } }),
+    )
+    .await;
+    let member_id: uuid::Uuid = serde_json::from_value(added_member.json()["member"]["id"].clone())
+        .expect("its identifier");
+    let changed_member = invoke(
+        address,
+        "change_staff_member",
+        &json!({ "id": member_id, "change": { "hourlyCost": "17" } }),
+    )
+    .await;
+    let changed_member_read = on_the_forecast!(shell, |ports| as_json(
+        read_staff_member_inner(&ports, member_id).await
+    ));
+    let deleted_member = invoke(address, "delete_staff_member", &json!({ "id": member_id })).await;
+    let deleted_member_read = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_charges_inner(&ports).await
+    ));
+    let unknown = invoke(address, "read_staff_member", &json!({ "id": rent })).await;
+    let unknown_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        read_staff_member_inner(&ports, rent).await
+    ));
+    let not_a_rate = invoke(
+        address,
+        "change_forecast_charge",
+        &json!({ "id": rent, "change": { "vatRate": "beaucoup" } }),
+    )
+    .await;
+    let not_a_rate_by_the_operation = on_the_forecast!(shell, |ports| as_json(
+        change_forecast_charge_inner(
+            &ports,
+            rent,
+            serde_json::from_value(json!({ "vatRate": "beaucoup" })).expect("a change"),
+        )
+        .await
+    ));
+    let not_kept = on_the_forecast!(shell, |ports| as_json(
+        add_forecast_charge_inner(
+            &ports,
+            serde_json::from_value(json!({
+                "name": "Autre exemple",
+                "kind": { "kind": "start", "amount": "-1", "isACharge": false },
+                "source": "quote",
+                "note": null,
+            }))
+            .expect("an addition"),
+        )
+        .await
+    ));
+    let member_refused = on_the_forecast!(shell, |ports| as_json(
+        add_staff_member_inner(
+            &ports,
+            serde_json::from_value(json!({
+                "name": "Renfort d'\u{E9}t\u{E9}",
+                "description": null,
+                "hourlyCost": "16",
+                "hours": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+                "source": "estimated",
+                "note": null,
+            }))
+            .expect("an addition"),
+        )
+        .await
+    ));
+    let member_renamed = on_the_forecast!(shell, |ports| as_json(
+        change_staff_member_inner(
+            &ports,
+            summer_help,
+            serde_json::from_value(json!({ "name": "Renfort exemple" })).expect("a change"),
+        )
+        .await
+    ));
+    let charges_after = on_the_forecast!(shell, |ports| as_json(
+        list_forecast_charges_inner(&ports).await
+    ));
+    let removed_again = on_the_forecast!(shell, |ports| as_json(
+        remove_charge_change_inner(&ports, rent, change).await
+    ));
+    let deleted_twice = on_the_forecast!(shell, |ports| as_json(
+        delete_forecast_charge_inner(&ports, insurance).await
+    ));
+    let member_deleted_twice = on_the_forecast!(shell, |ports| as_json(
+        delete_staff_member_inner(&ports, member_id).await
+    ));
+
+    assert_eq!((listed.status, listed.json()), (200, listed_read));
+    assert_eq!((the_rent.status, the_rent.json()), (200, the_rent_read));
+    assert_eq!(
+        (removed.status, removed.json()["charge"].clone()),
+        (200, removed_read)
+    );
+    assert_eq!(added_change.status, 200);
+    assert_eq!((twice.status, twice.json()), (422, twice_by_the_operation));
+    assert_eq!(twice.json()["kind"], json!("month_already_changed"));
+    assert_eq!(
+        (added.status, added.json()["charge"].clone()),
+        (200, added_read)
+    );
+    assert_eq!(
+        (changed.status, changed.json()["charge"].clone()),
+        (200, changed_read)
+    );
+    assert_eq!(changed.json()["charge"]["note"], json!("Devis exemple"));
+    assert_eq!((deleted.status, deleted.json()), (200, deleted_read));
+    assert_eq!((member.status, member.json()), (200, member_read));
+    assert_eq!(added_member.status, 200);
+    assert_eq!(
+        (
+            changed_member.status,
+            changed_member.json()["member"].clone()
+        ),
+        (200, changed_member_read)
+    );
+    assert_eq!(
+        (deleted_member.status, deleted_member.json()),
+        (200, deleted_member_read)
+    );
+    assert_eq!(
+        (unknown.status, unknown.json()),
+        (422, unknown_by_the_operation)
+    );
+    assert_eq!(unknown.json()["kind"], json!("unknown_staff_member"));
+    assert_eq!(
+        (not_a_rate.status, not_a_rate.json()),
+        (422, not_a_rate_by_the_operation)
+    );
+    assert_eq!(not_a_rate.json()["data"]["field"], json!("vatRate"));
+    assert_eq!(not_kept["kind"], json!("invalid_amount"));
+    assert_eq!(not_kept["data"]["field"], json!("amount"));
+    assert_eq!(member_refused["kind"], json!("name_taken"));
+    assert_eq!(member_renamed["member"]["name"], json!("Renfort exemple"));
+    assert!(charges_after["staff"]["rows"].is_array());
+    assert_eq!(removed_again["kind"], json!("unknown_change"));
+    assert_eq!(deleted_twice["kind"], json!("unknown_charge"));
+    assert_eq!(member_deleted_twice["kind"], json!("unknown_staff_member"));
 }

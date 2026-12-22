@@ -310,6 +310,15 @@ const KINDS_OF_THE_CORE = {
   unknown_sale: "unknown_sale",
   not_a_market: "not_a_market",
   no_last_year_spread: "no_last_year_spread",
+  invalid_range: "invalid_range",
+  invalid_month: "invalid_month",
+  month_already_changed: "month_already_changed",
+  sale_listed_twice: "sale_listed_twice",
+  invalid_description: "invalid_description",
+  unknown_charge: "unknown_charge",
+  unknown_change: "unknown_change",
+  not_a_charge_of_each_month: "not_a_charge_of_each_month",
+  unknown_staff_member: "unknown_staff_member",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

@@ -13,9 +13,10 @@ use comptoir_kernel::{
     shown_amount_per_reference_unit, shown_amount_to_the_euro, shown_amount_value,
     shown_by_reference_unit, shown_count, shown_day, shown_day_beside, shown_day_of_the_year,
     shown_duration, shown_minutes, shown_month, shown_month_of_the_year, shown_number,
-    shown_per_reference_unit, shown_percent, shown_percentage, shown_percentage_to_the_unit,
-    shown_quantity, shown_quantity_value, shown_reference_unit, shown_share, shown_unit,
-    shown_unit_price, shown_unit_price_amount, shown_weight, shown_with_its_noun,
+    shown_number_to_the_unit, shown_per_reference_unit, shown_percent, shown_percentage,
+    shown_percentage_to_the_unit, shown_quantity, shown_quantity_value, shown_range_to_the_euro,
+    shown_reference_unit, shown_share, shown_unit, shown_unit_price, shown_unit_price_amount,
+    shown_weight, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -772,4 +773,25 @@ fn a_figure_of_the_forecast_is_rounded_to_the_euro_half_away_from_zero() {
 fn a_share_of_the_forecast_is_a_whole_percentage() {
     assert_eq!(shown_percentage_to_the_unit(&exact(14, 1)), "14\u{A0}%");
     assert_eq!(shown_percentage_to_the_unit(&exact(9, 2)), "5\u{A0}%");
+}
+
+#[test]
+fn the_range_of_an_estimate_is_written_to_the_euro_its_symbol_after_the_high_one() {
+    assert_eq!(
+        shown_range_to_the_euro(&euros(120, 1), &euros(240, 1)),
+        format!("120 \u{E0} 240{BEFORE_THE_EURO}\u{20AC}")
+    );
+    assert_eq!(
+        shown_range_to_the_euro(&euros(2_999, 2), &euros(4_000, 1)),
+        format!("1{GROUPS}500 \u{E0} 4{GROUPS}000{BEFORE_THE_EURO}\u{20AC}")
+    );
+}
+
+#[test]
+fn hours_of_the_forecast_are_written_to_the_unit() {
+    assert_eq!(shown_number_to_the_unit(&exact(115, 1)), "115");
+    assert_eq!(
+        shown_number_to_the_unit(&exact(2_761, 2)),
+        format!("1{GROUPS}381")
+    );
 }

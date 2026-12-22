@@ -201,6 +201,22 @@ pub fn shown_amount_to_the_euro(amount: &Amount) -> String {
     format!("{}{EURO}", shown_decimal(amount.euros(), 0))
 }
 
+/// A low and a high amount, each rounded to the euro half away from zero, as the range of an
+/// estimate of the forecast is written, the symbol after the high one alone: `120 à 240 €`.
+pub fn shown_range_to_the_euro(low: &Amount, high: &Amount) -> String {
+    format!(
+        "{} \u{E0} {}",
+        shown_decimal(low.euros(), 0),
+        shown_amount_to_the_euro(high)
+    )
+}
+
+/// A number rounded half away from zero to the unit, as a figure of the forecast counted in hours
+/// is written: `115`, `1 380`.
+pub fn shown_number_to_the_unit(value: &Ratio) -> String {
+    shown_decimal(value, 0)
+}
+
 /// An amount in euros rounded to the cent without its symbol, as a field holds it for a person to
 /// change: `9,40`.
 pub fn shown_amount_value(amount: &Amount) -> String {

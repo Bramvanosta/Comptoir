@@ -171,6 +171,17 @@
     "allow-delete-forecast-sale",
     "allow-read-calendar",
     "allow-change-calendar-month",
+    "allow-list-forecast-charges",
+    "allow-read-forecast-charge",
+    "allow-add-forecast-charge",
+    "allow-change-forecast-charge",
+    "allow-add-charge-change",
+    "allow-remove-charge-change",
+    "allow-delete-forecast-charge",
+    "allow-read-staff-member",
+    "allow-add-staff-member",
+    "allow-change-staff-member",
+    "allow-delete-staff-member",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

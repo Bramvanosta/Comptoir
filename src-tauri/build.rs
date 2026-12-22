@@ -202,6 +202,17 @@ const COMMANDS: &[&str] = &[
     "delete_forecast_sale",
     "read_calendar",
     "change_calendar_month",
+    "list_forecast_charges",
+    "read_forecast_charge",
+    "add_forecast_charge",
+    "change_forecast_charge",
+    "add_charge_change",
+    "remove_charge_change",
+    "delete_forecast_charge",
+    "read_staff_member",
+    "add_staff_member",
+    "change_staff_member",
+    "delete_staff_member",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

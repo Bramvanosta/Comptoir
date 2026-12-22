@@ -8,30 +8,16 @@
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod forecast_support;
 
-use std::sync::Arc;
-
-use comptoir_example_data::{channel_id, example_data, forecast_id, recipe_id};
-use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVenue};
-use comptoir_forecast::{
-    ChannelId, DAYS_MESSAGE, FixedChargesOfTheVenue, ProductsForTheForecast, RecipeId, SaleId,
-    list_sales, read_forecast,
-};
-use comptoir_journal::testing::contract::{example_station, time};
-use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
-use comptoir_journal::{Actor, ChangeRecorder};
-use comptoir_kernel::testing::FixedStationTime;
-use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_example_data::{forecast_id, recipe_id};
+use comptoir_forecast::{DAYS_MESSAGE, DeletedForecastObject, SaleId};
 use comptoir_lib::commands::{
-    ForecastOperationPorts, change_calendar_month_inner, change_forecast_sale_inner,
-    delete_forecast_sale_inner, list_forecast_sales_inner, read_calendar_inner,
-    read_forecast_inner, read_forecast_sale_inner, start_forecast_inner,
-    undo_forecast_deletion_inner,
+    change_calendar_month_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
+    list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
+    start_forecast_inner, undo_forecast_deletion_inner,
 };
-use comptoir_lib::contract::{ErrorDto, sentence_of};
+use comptoir_lib::contract::sentence_of;
 use comptoir_lib::example_data::LoadOptions;
-use comptoir_lib::forecast::{ForecastNeedsReading, WhatTheForecastNeeds};
-use comptoir_lib::forecast_ports;
-use forecast_support::ForecastStation;
+use forecast_support::in_memory::{as_json, given, on_both, the_same, the_two_stations};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -47,181 +33,8 @@ const NOT_STARTED: LoadOptions = LoadOptions {
     subject_to_vat: false,
 };
 
-/// Noon of the set's today at the example venue, one hour ahead of UTC.
-const NOON: &str = "2026-11-30T11:00:00.000Z";
-
 const SALON: Uuid = forecast_id::sale(1);
 const MARCHE: Uuid = forecast_id::sale(2);
-
-fn as_json<T: serde::Serialize>(answer: Result<T, ErrorDto>) -> Result<Value, Value> {
-    answer
-        .map(|value| serde_json::to_value(value).expect("an answer as JSON"))
-        .map_err(|error| serde_json::to_value(error).expect("an error as JSON"))
-}
-
-fn given<T: serde::de::DeserializeOwned>(value: Value) -> T {
-    serde_json::from_value(value).expect("what the screen sends")
-}
-
-// ---------- in memory ----------
-
-/// What the forecast needs and the names of the channels, as read from SQLite.
-struct NeedsInMemory {
-    needs: WhatTheForecastNeeds,
-    channel_names: Vec<(Uuid, String)>,
-}
-
-impl ForecastNeedsReading for NeedsInMemory {
-    type Error = InMemoryFailure;
-
-    async fn what_the_forecast_needs(&self) -> Result<WhatTheForecastNeeds, InMemoryFailure> {
-        Ok(self.needs.clone())
-    }
-
-    async fn channel_names(&self) -> Result<Vec<(Uuid, String)>, InMemoryFailure> {
-        Ok(self.channel_names.clone())
-    }
-}
-
-/// The station of `on_sqlite` in memory: its forecast and its sales, the products of its
-/// channels, the cost of each recipe of the set, its fixed charges on the set's today and what
-/// the forecast needs, at noon of the set's today.
-struct InMemoryStation {
-    unit: InMemoryWriteUnit<InMemoryForecast>,
-    products: InMemoryProducts,
-    venue: InMemoryVenue,
-    around: NeedsInMemory,
-    station_time: FixedStationTime,
-    actor: Actor,
-}
-
-type InMemoryPorts<'a> = ForecastOperationPorts<
-    'a,
-    InMemoryWriteUnit<InMemoryForecast>,
-    InMemoryProducts,
-    InMemoryVenue,
-    NeedsInMemory,
->;
-
-impl InMemoryStation {
-    async fn copied_from(on_sqlite: &ForecastStation) -> Self {
-        let today = example_data().today;
-        let (forecast, sales, products, charges, needs, channel_names) = forecast_ports!(
-            on_sqlite.purchasing,
-            on_sqlite.recipes,
-            on_sqlite.venue,
-            on_sqlite.forecast,
-            |ports| {
-                let forecast = read_forecast(ports.unit).await.expect("the forecast read");
-                let sales = list_sales(ports.unit).await.expect("the sales read");
-                let mut copied = InMemoryProducts::default();
-                for channel in [
-                    channel_id::SALON_DE_THE,
-                    channel_id::COMMANDE,
-                    channel_id::MARCHE,
-                    channel_id::EVENEMENT,
-                ] {
-                    let channel = ChannelId::from(channel);
-                    let sold = (ports.products.products_of_channel(channel).await)
-                        .expect("the products read")
-                        .unwrap_or_default();
-                    if let Some(rate) = (ports.products.default_vat_rate_of_channel(channel).await)
-                        .expect("the rate read")
-                    {
-                        copied = copied.taxing(channel, rate);
-                    }
-                    copied = copied.selling(channel, sold);
-                }
-                // Each recipe of the set at its cost, those of the channels and the formulas of
-                // the gatherings.
-                for recipe in example_data().recipes {
-                    let cost = (ports
-                        .products
-                        .cost_of_a_recipe(RecipeId::from(recipe.id))
-                        .await)
-                        .expect("the cost read");
-                    if let Some(cost) = cost {
-                        copied = copied.costing(cost);
-                    }
-                }
-                let charges =
-                    (ports.venue.fixed_charges_on(today).await).expect("the fixed charges read");
-                let needs = (ports.around.what_the_forecast_needs().await).expect("the needs read");
-                let names = ports.around.channel_names().await.expect("the names read");
-                (forecast, sales, copied, charges, needs, names)
-            }
-        );
-        let store = match forecast {
-            Some(forecast) => InMemoryForecast::holding(forecast).with_sales(sales),
-            None => InMemoryForecast::default(),
-        };
-        let recorder = ChangeRecorder::new(
-            Arc::new(FixedClock::at(time(NOON))),
-            Arc::new(IdsInOrder::default()),
-            example_station(),
-        );
-        let venue = charges
-            .into_iter()
-            .fold(InMemoryVenue::default(), |venue, charge| {
-                venue.charging(&charge.name, vec![(today, charge.per_month)])
-            });
-        Self {
-            unit: store.unit(recorder),
-            products,
-            venue,
-            around: NeedsInMemory {
-                needs,
-                channel_names,
-            },
-            station_time: FixedStationTime::at(time(NOON), 1),
-            actor: Actor::Person,
-        }
-    }
-
-    fn ports(&self) -> InMemoryPorts<'_> {
-        ForecastOperationPorts {
-            unit: &self.unit,
-            ids: &UuidV7Generator,
-            station_time: &self.station_time,
-            actor: &self.actor,
-            products: &self.products,
-            venue: &self.venue,
-            around: &self.around,
-        }
-    }
-}
-
-/// The example data loaded on SQLite as `options` ask, and the same station copied into memory.
-async fn the_two_stations(options: LoadOptions) -> (ForecastStation, InMemoryStation) {
-    let on_sqlite = ForecastStation::loaded(options).await;
-    let in_memory = InMemoryStation::copied_from(&on_sqlite).await;
-    (on_sqlite, in_memory)
-}
-
-/// `$body` run with `$ports` on SQLite as the application composes them, then in memory: its two
-/// answers.
-macro_rules! on_both {
-    ($on_sqlite:expr, $in_memory:expr, |$ports:ident| $body:expr) => {{
-        let on_sqlite = forecast_ports!(
-            $on_sqlite.purchasing,
-            $on_sqlite.recipes,
-            $on_sqlite.venue,
-            $on_sqlite.forecast,
-            |$ports| $body
-        );
-        let in_memory = {
-            let $ports = $in_memory.ports();
-            $body
-        };
-        (on_sqlite, in_memory)
-    }};
-}
-
-/// The answer of SQLite, once the answer in memory is found the same.
-fn the_same<T: PartialEq + std::fmt::Debug>((on_sqlite, in_memory): (T, T)) -> T {
-    assert_eq!(on_sqlite, in_memory, "SQLite and memory answer the same");
-    on_sqlite
-}
 
 /// Each need as the screen lists it: its title, what it says, ready or not, and its action.
 fn needs_of(forecast: &Value) -> Vec<(String, String, bool, Value)> {
@@ -482,9 +295,13 @@ async fn ac4_the_market_deleted_then_undone_comes_back_whole() {
         read_forecast_sale_inner(&ports, MARCHE).await
     )));
     the_same(on_both!(on_sqlite, in_memory, |ports| {
-        undo_forecast_deletion_inner(ports.unit, ports.actor, SaleId::from(MARCHE))
-            .await
-            .expect("the deletion undone")
+        undo_forecast_deletion_inner(
+            ports.unit,
+            ports.actor,
+            DeletedForecastObject::Sale(SaleId::from(MARCHE)),
+        )
+        .await
+        .expect("the deletion undone")
     }));
     let after = the_same(on_both!(on_sqlite, in_memory, |ports| (
         as_json(list_forecast_sales_inner(&ports).await),

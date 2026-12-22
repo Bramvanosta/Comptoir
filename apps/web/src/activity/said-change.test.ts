@@ -103,6 +103,16 @@ describe("a change of the venue and its settings", () => {
     expect(saidObject(started)).toBe("");
   });
 
+  it("CPT-27.22: a charge and a person of the staff of the forecast are said by their names", () => {
+    const charge = aShownChange().saying("forecastCharge", "deleted", { name: "Loyer" }).build();
+    const member = aShownChange()
+      .saying("forecastStaffMember", "created", { name: "Renfort d'été" })
+      .build();
+
+    expect(said(charge)).toBe("a supprimé la charge Loyer");
+    expect(said(member)).toBe("a ajouté la personne Renfort d'été");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

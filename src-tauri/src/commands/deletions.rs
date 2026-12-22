@@ -5,6 +5,7 @@
 
 use std::fmt::Display;
 
+use comptoir_forecast::DeletedForecastObject;
 use comptoir_journal::{DeletionReading, UndoOutcome, WriteFailure, WriteToUndoReading};
 use comptoir_kernel::Refusal;
 use comptoir_profitability::{
@@ -34,8 +35,8 @@ pub enum DeletionOf {
     Purchasing(DeletedPurchasingObject),
     Recipes(DeletedRecipesObject),
     Profitability(DeletedProfitabilityObject),
-    /// A sale of the forecast.
-    Forecast(comptoir_forecast::SaleId),
+    /// A sale, a charge or a person of the staff of the forecast.
+    Forecast(DeletedForecastObject),
 }
 
 /// The context a deletion to undo belongs to, with what it removed.
@@ -79,7 +80,13 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
         DeletedKind::Appliance => {
             DeletionOf::Profitability(DeletedProfitabilityObject::Appliance(id.into()))
         }
-        DeletedKind::ForecastSale => DeletionOf::Forecast(id.into()),
+        DeletedKind::ForecastSale => DeletionOf::Forecast(DeletedForecastObject::Sale(id.into())),
+        DeletedKind::ForecastCharge => {
+            DeletionOf::Forecast(DeletedForecastObject::Charge(id.into()))
+        }
+        DeletedKind::ForecastStaffMember => {
+            DeletionOf::Forecast(DeletedForecastObject::StaffMember(id.into()))
+        }
     }
 }
 
@@ -197,9 +204,9 @@ pub mod tauri_commands {
             DeletionOf::Profitability(object) => {
                 super::undo_profitability_deletion_inner(&venue.ports().await, object).await
             }
-            DeletionOf::Forecast(sale) => {
+            DeletionOf::Forecast(object) => {
                 let ports = forecast.ports().await;
-                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, sale).await
+                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, object).await
             }
         }
     }

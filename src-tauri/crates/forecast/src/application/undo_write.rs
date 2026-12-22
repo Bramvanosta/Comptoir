@@ -23,7 +23,7 @@ use super::sale_journal::{
 };
 use super::scenario_journal::SCENARIO_OBJECT_KIND;
 use crate::domain::calendar::{Season, SeasonsOfTheMonths};
-use crate::domain::charge::ChargeOutcome;
+use crate::domain::charge::{ChargeId, ChargeOutcome};
 use crate::domain::financing::FinancingOutcome;
 use crate::domain::forecast::{
     ContributionBase, Forecast, ForecastChange, ForecastField, HoursOfTheMonths,
@@ -32,7 +32,7 @@ use crate::domain::investment::InvestmentOutcome;
 use crate::domain::month::Month;
 use crate::domain::sale::{Sale, SaleField, SaleId, SaleOutcome};
 use crate::domain::scenario::ScenarioOutcome;
-use crate::domain::staff::StaffOutcome;
+use crate::domain::staff::{StaffMemberId, StaffOutcome};
 use crate::domain::vat::VatPeriod;
 
 /// Why the undo of a write of the forecast is refused: a refusal of the undo, or the refusal of
@@ -168,21 +168,42 @@ where
     ports.writes.run(&actor, work).await
 }
 
-/// The deletion of a sale a person undoes from its banner, by the sale's identifier, and who
-/// undoes it, as the change journal names it.
+/// What a deletion undone from its banner removed: a sale, a charge or a person of the staff of
+/// the forecast, by its identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeletedForecastObject {
+    Sale(SaleId),
+    Charge(ChargeId),
+    StaffMember(StaffMemberId),
+}
+
+impl DeletedForecastObject {
+    /// The kind of the object as the change journal names it, and its identifier.
+    fn told(self) -> (&'static str, String) {
+        match self {
+            Self::Sale(id) => (SALE_OBJECT_KIND, id.to_string()),
+            Self::Charge(id) => (CHARGE_OBJECT_KIND, id.to_string()),
+            Self::StaffMember(id) => (STAFF_MEMBER_OBJECT_KIND, id.to_string()),
+        }
+    }
+}
+
+/// The deletion a person undoes from its banner, by what it removed, and who undoes it, as the
+/// change journal names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UndoSaleDeletionRequest {
-    pub sale: SaleId,
+pub struct UndoForecastDeletionRequest {
+    pub object: DeletedForecastObject,
     pub actor: Actor,
 }
 
-/// Undoes the deletion of a sale from its banner (CPT-27.21): the write that deleted it, read
-/// inside the unit, is undone whole as `undo_forecast_write` undoes it, journaled as its undo.
-/// Refused `nothing_to_undo` when the journal holds no deletion of the sale, or when it came back
-/// since.
-pub async fn undo_sale_deletion<U>(
+/// Undoes the deletion of a sale (CPT-27.21), a charge or a person of the staff (CPT-27.22) from
+/// its banner: the write that deleted it, read inside the unit, is undone whole as
+/// `undo_forecast_write` undoes it, journaled as its undo, a charge coming back with its dated
+/// changes under their identifiers. Refused `nothing_to_undo` when the journal holds no deletion
+/// of the object, or when it came back since.
+pub async fn undo_forecast_deletion<U>(
     ports: UndoForecastWritePorts<'_, U>,
-    request: UndoSaleDeletionRequest,
+    request: UndoForecastDeletionRequest,
 ) -> Result<Undone, WriteFailure<U::Error>>
 where
     U: WriteUnit,
@@ -196,14 +217,11 @@ where
         + WriteToUndoReading<Error = U::Error>
         + DeletionReading<Error = U::Error>,
 {
-    let UndoSaleDeletionRequest { sale, actor } = request;
-    let id = sale.to_string();
+    let UndoForecastDeletionRequest { object, actor } = request;
+    let (kind, id) = object.told();
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(unit) = stores
-            .unit_of_the_deletion_of(SALE_OBJECT_KIND, &id)
-            .await?
-        else {
-            return Ok(undone_with(nothing_to_undo(SALE_OBJECT_KIND, &id)));
+        let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
+            return Ok(undone_with(nothing_to_undo(kind, &id)));
         };
         let done = undo_with_their_entries(stores, entries, unit.write()).await?;
         Ok(unless_it_wrote_nothing(entries, done, refused))

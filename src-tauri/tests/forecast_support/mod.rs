@@ -4,6 +4,8 @@
 //! at the station at noon of the set's today, the forecast reading the products of its channels and
 //! the venue from Profitability. Examples of a fictional tea room.
 
+pub mod in_memory;
+
 use std::path::Path;
 use std::sync::Arc;
 

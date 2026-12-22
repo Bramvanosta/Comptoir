@@ -33,6 +33,10 @@ pub enum DeletedKind {
     Appliance,
     /// A sale of the forecast (CPT-27.21).
     ForecastSale,
+    /// A charge of the forecast, with its dated changes (CPT-27.22).
+    ForecastCharge,
+    /// A person of the staff of the forecast (CPT-27.22).
+    ForecastStaffMember,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.

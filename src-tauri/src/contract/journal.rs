@@ -258,6 +258,10 @@ pub enum JournalSaid {
     Forecast,
     /// A sale of the forecast, named by its name (CPT-27.21).
     ForecastSale,
+    /// A charge of the forecast, named by its name (CPT-27.22).
+    ForecastCharge,
+    /// A person of the staff of the forecast, named by their name (CPT-27.22).
+    ForecastStaffMember,
     Other,
 }
 

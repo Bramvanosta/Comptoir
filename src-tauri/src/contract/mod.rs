@@ -18,6 +18,7 @@ mod error;
 mod exact;
 mod exports;
 mod forecast;
+mod forecast_charges;
 mod full_costs;
 mod icons;
 mod invoices;
@@ -117,6 +118,14 @@ pub use forecast::{
     ProductLineGiven, SaleTagTone, SaleWayGiven, SaleWayKey, SeasonKey, ShownCalendar,
     ShownForecast, ShownForecastSale, ShownForecastSales, VatPeriodKey, VisitorsAndBasketGiven,
     VisitorsAndBasketShown,
+};
+pub use forecast_charges::{
+    ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection, DatedChangeGiven,
+    DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven, EachYearShown,
+    ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown, ForecastChargeWritten,
+    ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven, ShownForecastCharge,
+    ShownForecastCharges, ShownStaffMember, StaffMemberAddition, StaffMemberChangeGiven,
+    StaffMemberWritten, StartGiven, StartShown,
 };
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,

@@ -99,9 +99,9 @@ pub use application::scenarios::{
     list_scenarios, read_scenario, remove_scenario_change, rename_scenario,
 };
 pub use application::undo_write::{
-    FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
-    UndoForecastWriteRequest, UndoSaleDeletionRequest, undo_forecast_entries, undo_forecast_write,
-    undo_sale_deletion,
+    DeletedForecastObject, FORECAST_KINDS, FORECAST_OWNED, UndoForecastDeletionRequest,
+    UndoForecastWriteOutcome, UndoForecastWritePorts, UndoForecastWriteRequest,
+    undo_forecast_deletion, undo_forecast_entries, undo_forecast_write,
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};

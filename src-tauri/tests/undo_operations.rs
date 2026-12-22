@@ -5,15 +5,30 @@
 //! and `Activite-plus-annulable`. Examples of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
+mod forecast_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod undo_support;
 
-use comptoir_lib::contract::{
-    ErrorDto, JournalAction, JournalSaid, ShownValueOfAWrite, UndoReason, WholeObjectChange,
-    WriteNotUndone,
+use std::sync::Arc;
+
+use comptoir_example_data::forecast_id;
+use comptoir_forecast::{ChargeId, DeletedForecastObject};
+use comptoir_journal::testing::contract::time;
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::commands::{
+    delete_forecast_charge_inner, list_shown_changes_inner, read_forecast_charge_inner,
+    remove_charge_change_inner, undo_forecast_deletion_inner, undo_write_inner,
 };
+use comptoir_lib::contract::{
+    ErrorDto, JournalAction, JournalSaid, ShownJournalChange, ShownValueOfAWrite, UndoReason,
+    WholeObjectChange, WriteNotUndone,
+};
+use comptoir_lib::journal::Journal;
+use serde_json::json;
 use undo_support::UndoOnSqlite;
+use uuid::Uuid;
 
 /// A figure as the core writes it, its euro after a no-break space.
 fn euros(figure: &str) -> String {
@@ -609,5 +624,154 @@ async fn cpt_29_17_the_undo_of_an_invoice_without_a_number_says_it_sans_numero()
     assert!(
         said.starts_with("La facture sans num\u{E9}ro revient \u{E0} relire."),
         "{said}"
+    );
+}
+
+/// The example data with its forecast, its venue not subject to VAT, the journal read at noon of
+/// the set's today (CPT-27.22).
+async fn the_forecast_and_its_journal() -> (forecast_support::ForecastStation, Journal) {
+    let options = comptoir_lib::example_data::LoadOptions {
+        forecast: true,
+        subject_to_vat: false,
+    };
+    let station = forecast_support::ForecastStation::loaded(options).await;
+    let journal = Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(
+            time(forecast_support::in_memory::NOON),
+            1,
+        )),
+    );
+    (station, journal)
+}
+
+/// The changes Activité shows on the journal, the latest first.
+async fn changes_of(journal: &Journal) -> Vec<ShownJournalChange> {
+    let ports = journal.ports().await.expect("the ports");
+    let page = list_shown_changes_inner(&ports, support::arguments(json!({})))
+        .await
+        .expect("the page");
+    page.days.into_iter().flat_map(|day| day.changes).collect()
+}
+
+/// CPT-27.22 AC2: the rent's dated change removed, Activité says the rent changed by its name,
+/// and its undo gives the change back under its identifier.
+#[tokio::test]
+async fn cpt_27_22_ac2_the_undo_of_activite_gives_the_rents_change_back() {
+    let (station, journal) = the_forecast_and_its_journal().await;
+    let rent = forecast_id::charge(1);
+    let change = forecast_id::charge_change(1);
+    comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            remove_charge_change_inner(&ports, rent, change)
+                .await
+                .expect("the change removed");
+        }
+    );
+    let removal = changes_of(&journal).await.remove(0);
+    let write: Uuid = removal.write.parse().expect("a UUID");
+
+    let journal_ports = journal.ports().await.expect("the ports");
+    let charge = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            undo_write_inner(&journal_ports, ports.unit, ports.actor, write)
+                .await
+                .expect("the removal undone");
+            read_forecast_charge_inner(&ports, rent)
+                .await
+                .expect("the rent read")
+        }
+    );
+
+    assert_eq!(
+        (
+            removal.said,
+            removal.action,
+            removal.names_shown.name.as_str()
+        ),
+        (JournalSaid::ForecastCharge, JournalAction::Changed, "Loyer")
+    );
+    let charge = support::json_of(charge);
+    assert_eq!(
+        charge["kind"]["changes"][0]["id"],
+        json!(change.to_string()),
+        "the change comes back under its identifier"
+    );
+    assert_eq!(
+        charge["kind"]["changes"][0]["fromShown"],
+        json!("janv. 2029")
+    );
+}
+
+/// CPT-27.22 AC4: the rent deleted then brought back by its banner, Activité says its deletion by
+/// its name, then the undo; the rent comes back with its change.
+#[tokio::test]
+async fn cpt_27_22_ac4_the_banner_brings_a_charge_back_and_activite_says_it() {
+    let (station, journal) = the_forecast_and_its_journal().await;
+    let rent = forecast_id::charge(1);
+    let charge = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            delete_forecast_charge_inner(&ports, rent)
+                .await
+                .expect("the rent deleted");
+            undo_forecast_deletion_inner(
+                ports.unit,
+                ports.actor,
+                DeletedForecastObject::Charge(ChargeId::from(rent)),
+            )
+            .await
+            .expect("its deletion undone");
+            read_forecast_charge_inner(&ports, rent)
+                .await
+                .expect("the rent read")
+        }
+    );
+
+    let said: Vec<(JournalSaid, JournalAction, String, bool)> = changes_of(&journal)
+        .await
+        .into_iter()
+        .take(2)
+        .map(|change| {
+            (
+                change.said,
+                change.action,
+                change.names_shown.name,
+                change.undoes.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (
+                JournalSaid::ForecastCharge,
+                JournalAction::Created,
+                "Loyer".to_string(),
+                true
+            ),
+            (
+                JournalSaid::ForecastCharge,
+                JournalAction::Deleted,
+                "Loyer".to_string(),
+                false
+            ),
+        ]
+    );
+    assert_eq!(
+        support::json_of(charge)["kind"]["changes"][0]["amountShown"],
+        json!("450\u{A0}\u{20AC}")
     );
 }

@@ -1,7 +1,10 @@
 //! What the journal is read with, from the public entries of the contexts whose objects it tells:
 //! the one place where the kinds of objects of every context meet for their names.
 
-use comptoir_forecast::{FORECAST_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND};
+use comptoir_forecast::{
+    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FORECAST_OBJECT_KIND,
+    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND,
+};
 use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference, ToldReference};
 use comptoir_profitability::{
     APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
@@ -73,6 +76,15 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: FORECAST_SALE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    // A charge and a person of the staff of the forecast by their names (CPT-27.22).
+    KindNaming {
+        kind: FORECAST_CHARGE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: STAFF_MEMBER_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),
     },
     KindNaming {

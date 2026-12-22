@@ -389,6 +389,13 @@ impl Forecast {
         self.days_open.iter().filter(|days| !days.is_zero()).count()
     }
 
+    /// The first month of the first year with a day open, which the drawings start from
+    /// (decisions.md, "The choices of the tickets of M4", 11); none when every month is closed.
+    pub fn first_month_open(&self) -> Option<Month> {
+        let place = self.days_open.iter().position(|days| !days.is_zero())?;
+        self.first_month.after(place)
+    }
+
     /// The months of the first year, from its first month.
     pub fn months(&self) -> Vec<Month> {
         self.first_month.twelve()
