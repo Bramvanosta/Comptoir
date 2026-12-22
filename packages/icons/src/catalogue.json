@@ -1311,7 +1311,9 @@
     "keywords": [
       "plaque",
       "de",
-      "cuisson"
+      "cuisson",
+      "induction",
+      "vitroceramique"
     ],
     "motion": "own"
   },
@@ -1386,7 +1388,9 @@
     "group": "Ustensiles et appareils",
     "hue": "signal",
     "keywords": [
-      "froid"
+      "froid",
+      "refrigerateur",
+      "frigo"
     ],
     "motion": "own"
   },
@@ -1397,6 +1401,73 @@
     "hue": "signal",
     "keywords": [
       "surgelation"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "congelateur",
+    "name": "Congélateur",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "congelateur"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cellule-refroidissement",
+    "name": "Cellule de refroidissement",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "cellule",
+      "de",
+      "refroidissement"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "bouilloire",
+    "name": "Bouilloire",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "bouilloire"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "machine-a-cafe",
+    "name": "Machine à café",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "machine",
+      "cafe",
+      "expresso",
+      "percolateur"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "grille-pain",
+    "name": "Grille-pain",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "grille",
+      "pain"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "lave-vaisselle",
+    "name": "Lave-vaisselle",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "lave",
+      "vaisselle"
     ],
     "motion": "own"
   },
