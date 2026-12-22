@@ -144,6 +144,53 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
       page.getByRole("region", { name: "Salon de thé" }).getByRole("textbox", { name: "Hiver" }),
     ).toHaveValue("14");
   });
+
+  test("CPT-27.27 AC2: Montant par marché gives the market 349,00 € a market at 25 % of variable costs, those of the channel; Produit par produit gives its four products back as they were", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/ventes`));
+    const main = page.getByRole("main");
+    const market = main
+      .getByRole("list", { name: "Ce que tu penses vendre" })
+      .getByRole("listitem")
+      .filter({ hasText: "Marché du samedi" });
+    await market.getByRole("button").click();
+    const inspector = page.getByRole("region", { name: "Marché du samedi" });
+    const how = inspector.getByRole("radiogroup", { name: "Comment" });
+    await expect(how.getByRole("radio", { name: "Produit par produit" })).toBeChecked();
+    const pieces = [
+      ["Tartelette citron meringuée", "24"],
+      ["Financier noisette", "40"],
+      ["Thé vert sencha", "30"],
+      ["Limonade 33 cl", "20"],
+    ] as const;
+    for (const [name, count] of pieces) {
+      await expect(inspector.getByRole("textbox", { name: `Pièces de ${name}` })).toHaveValue(
+        count,
+      );
+    }
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "market" });
+
+    await how.getByRole("radio", { name: "Montant par marché" }).click();
+    await expect(inspector.getByRole("textbox", { name: "Montant par marché" })).toHaveValue(
+      "349,00",
+    );
+    const rate = inspector.getByRole("textbox", { name: "Coûts variables" });
+    await expect(rate).toHaveValue("25");
+    await expect(rate).toHaveAccessibleDescription("ceux du canal");
+    await expect(market).toContainText(`4 par mois, 349,00${NBSP}€ par marché`);
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "market-amount" });
+
+    await how.getByRole("radio", { name: "Produit par produit" }).click();
+    for (const [name, count] of pieces) {
+      await expect(inspector.getByRole("textbox", { name: `Pièces de ${name}` })).toHaveValue(
+        count,
+      );
+    }
+    await expect(market).toContainText("4 par mois, 114 pièces par marché");
+    await expect(main).toContainText(`54${NNBSP}614${NBSP}€ prévus sur 2027`);
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

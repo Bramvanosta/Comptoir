@@ -8,6 +8,7 @@ import {
   MARCHE,
   MARCHE_BACK,
   MARCHE_DELETED,
+  ON_THE_MARKET,
   RECIPES,
 } from "../testing/sales-of-the-forecast.ts";
 import {
@@ -123,6 +124,11 @@ test("CPT-27.11 AC4 AC5: Ajouter une vente adds Goûter des enfants as a Rendez-
     command: "readForecastSale",
     arguments: [MARCHE.id, null],
     answer: MARCHE,
+  });
+  answerCommand(page, {
+    command: "readProductsSoldOnChannel",
+    arguments: [MARCHE.channelId, EVERY_PART],
+    answer: ON_THE_MARKET,
   });
   await rowOf(page, "Marché du samedi").getByRole("button").click();
   const market = page.getByRole("region", { name: "Marché du samedi" });

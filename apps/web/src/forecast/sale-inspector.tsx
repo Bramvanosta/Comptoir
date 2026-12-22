@@ -6,7 +6,6 @@ import {
   Field,
   FieldGrid,
   FieldGridColumns,
-  FieldType,
   Line,
   Lines,
   Menu,
@@ -23,22 +22,22 @@ import type {
   AmountOverTheYearShown,
   AssumptionSourceKey,
   CalendarMonth,
-  ForecastLine,
   ForecastMissing,
-  ForecastSaleChange,
-  ForecastSaleWritten,
   ShownForecastSale,
   VisitorsAndBasketShown,
 } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { BADGE_OF_THE_WAY } from "./sale-badge.ts";
 import {
-  amountGiven,
-  type SaleRefusal,
-  saleRefusalOf,
-  useSaleWrite,
-  visitorsGiven,
-} from "./sale-writes.ts";
+  type Answered,
+  errorOn,
+  FigureField,
+  MonthsFields,
+  SaleLine,
+  useSaleChange,
+} from "./sale-fields.tsx";
+import { MarketParts } from "./sale-market.tsx";
+import { amountGiven, visitorsGiven } from "./sale-writes.ts";
 import { InspectorSection } from "./summary-parts.tsx";
 
 /** The six sources of an assumption, in the order the pop-up lists them. */
@@ -50,87 +49,6 @@ const SOURCES: readonly AssumptionSourceKey[] = [
   "estimated",
   "to_estimate",
 ];
-
-/** What the inspector does with what the core answered a write with. */
-type Answered = (written: ForecastSaleWritten) => void;
-
-/**
- * Sends a change of the sale and says the refusal of the core on the field it names: `onAnswered`
- * takes what the core answered, the refusal is kept until the next write of the sale.
- */
-function useSaleChange(
-  sale: ShownForecastSale,
-  onAnswered: Answered,
-): {
-  readonly refusal: SaleRefusal | undefined;
-  readonly change: (change: ForecastSaleChange) => Promise<void>;
-  readonly write: (write: () => Promise<ForecastSaleWritten>) => Promise<void>;
-} {
-  const { t } = useTranslation();
-  const [refusal, setRefusal] = useState<SaleRefusal | undefined>(undefined);
-  const { send } = useSaleWrite();
-  async function write(asked: () => Promise<ForecastSaleWritten>): Promise<void> {
-    const written = await send(asked);
-    if (written === undefined) {
-      return;
-    }
-    if ("data" in written) {
-      setRefusal(undefined);
-      onAnswered(written.data);
-      return;
-    }
-    setRefusal(saleRefusalOf(t, written));
-  }
-  return {
-    refusal,
-    change: (change) => write(() => desktopApi.changeForecastSale(sale.id, change)),
-    write,
-  };
-}
-
-/** The refusal said on a field, when it names that field. */
-function errorOn(refusal: SaleRefusal | undefined, field: string): { error?: string } {
-  return refusal?.field === field ? { error: refusal.said } : {};
-}
-
-/**
- * A figure of the sale in its field, as the field holds it: sent once it is left when it differs
- * from what the core holds, the refusal of the core said on it, which keeps what was typed.
- */
-function FigureField({
-  label,
-  value,
-  after,
-  error,
-  isLabelHidden = false,
-  onLeft,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly after?: string;
-  readonly error?: string;
-  readonly isLabelHidden?: boolean;
-  readonly onLeft: (typed: string) => void;
-}): ReactElement {
-  const [typed, setTyped] = useState(value);
-  return (
-    <Field
-      label={label}
-      isLabelHidden={isLabelHidden}
-      type={FieldType.Decimal}
-      isFigure
-      value={typed}
-      onValueChange={setTyped}
-      onBlur={() => {
-        if (typed !== value || error !== undefined) {
-          onLeft(typed);
-        }
-      }}
-      {...(after === undefined ? {} : { after })}
-      {...(error === undefined ? {} : { error })}
-    />
-  );
-}
 
 /** Prune A's `InspectorHeader` of a sale: the badge of its way, its name, its way and channel. */
 function SaleHeader({
@@ -150,27 +68,6 @@ function SaleHeader({
       </div>
       {menu}
     </header>
-  );
-}
-
-/** A line of the sale as the core writes it: its label, its detail, its value. */
-function SaleLine({
-  line,
-  isTotal = false,
-  valueTone,
-}: {
-  readonly line: ForecastLine;
-  readonly isTotal?: boolean;
-  readonly valueTone?: RowTone;
-}): ReactElement {
-  return (
-    <Line
-      label={line.label}
-      {...(line.detail === null ? {} : { detail: line.detail })}
-      value={line.value}
-      isTotal={isTotal}
-      {...(valueTone === undefined ? {} : { valueTone })}
-    />
   );
 }
 
@@ -292,8 +189,6 @@ function AmountParts({
   const { t } = useTranslation();
   const { refusal, change, write } = useSaleChange(sale, onAnswered);
   const given = amountGiven(way);
-  // The shares as typed, each sent with the others once one is left.
-  const [shares, setShares] = useState<readonly string[]>(way.shares);
   const isIncomplete = sale.missing.length > 0;
   const [costs, ...others] = way.lines;
   return (
@@ -320,25 +215,11 @@ function AmountParts({
         title={t("forecast.sales.amount.spread")}
         meta={t("forecast.sales.amount.spreadMeta")}
       >
-        <div className="forecast-months">
-          {months.map((month, at) => (
-            <Field
-              key={month.month}
-              label={month.label}
-              type={FieldType.Decimal}
-              isFigure
-              value={shares[at] ?? ""}
-              onValueChange={(typed) =>
-                setShares(shares.map((share, which) => (which === at ? typed : share)))
-              }
-              onBlur={() => {
-                if (shares.some((share, which) => share !== way.shares[which])) {
-                  void change({ way: { ...given, shares: [...shares] } });
-                }
-              }}
-            />
-          ))}
-        </div>
+        <MonthsFields
+          months={months}
+          values={way.shares}
+          onLeft={(shares) => void change({ way: { ...given, shares } })}
+        />
         <div className="forecast-spread-foot">
           {refusal?.field === "shares" ? (
             <p className="forecast-sale-refusal" role="alert">
@@ -446,9 +327,9 @@ function SourceAndNote({
 }
 
 /**
- * The inspector of the sale selected (CPT-27.11): its header and its menu; what it is made of, by
- * its way, the visitors and their basket or an amount over the year (the market and the
- * gatherings come with CPT-27.27); then where it comes from. Every figure and sentence is the
+ * The inspector of the sale selected (CPT-27.11, CPT-27.27): its header and its menu; what it is
+ * made of, by its way: the visitors and their basket, the market or an amount over the year (the
+ * gatherings come with the second step of CPT-27.27); then where it comes from. Every figure and sentence is the
  * core's; a field is written once it is left, its refusal said on it.
  */
 export function SaleInspector({
@@ -480,6 +361,9 @@ export function SaleInspector({
           onAnswered={onAnswered}
           onChangeBasket={onChangeBasket}
         />
+      ) : null}
+      {way.kind === "by_market" ? (
+        <MarketParts key={held} sale={sale} way={way} months={months} onAnswered={onAnswered} />
       ) : null}
       {way.kind === "amount_over_the_year" ? (
         <AmountParts

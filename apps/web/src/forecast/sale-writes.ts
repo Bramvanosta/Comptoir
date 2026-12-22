@@ -2,8 +2,10 @@ import type { TFunction } from "i18next";
 import { useRef, useState } from "react";
 import type {
   AmountOverTheYearShown,
+  ByMarketShown,
   ErrorDto,
   ForecastSaleWritten,
+  GatheringShown,
   ProductLineGiven,
   SaleWayGiven,
   VisitorsAndBasketShown,
@@ -150,5 +152,38 @@ export function amountGiven(way: AmountOverTheYearShown): SaleWayGiven & {
     shares: [...way.shares],
     hoursPer100Euros: way.hoursPer100Euros,
     lastYearShares: way.lastYearShares === null ? null : [...way.lastYearShares],
+  };
+}
+
+/** A sale by market as the core holds it, given back as typed, its one amount `null` for none. */
+export function marketGiven(way: ByMarketShown): SaleWayGiven & { readonly kind: "by_market" } {
+  return {
+    kind: "by_market",
+    pieces: linesGiven(way.pieces),
+    oneAmount:
+      way.oneAmount === null ? null : { amount: way.oneAmount, costRate: way.costRate ?? "0" },
+    placement: way.placement,
+    markets: [...way.markets],
+  };
+}
+
+/** A gathering as the core holds it, given back as typed. */
+export function gatheringGiven(way: GatheringShown): SaleWayGiven & { readonly kind: "gathering" } {
+  return {
+    kind: "gathering",
+    pricePerPerson: way.pricePerPerson,
+    peopleInWinter: way.peopleInWinter,
+    peopleInSummer: way.peopleInSummer,
+    formulaId: way.formulaId,
+    dates: [...way.dates],
+    hoursPerDate: way.hoursPerDate,
+    helper:
+      way.helper === null
+        ? null
+        : {
+            name: way.helper.name,
+            description: way.helper.description,
+            costPerDate: way.helper.costPerDate,
+          },
   };
 }

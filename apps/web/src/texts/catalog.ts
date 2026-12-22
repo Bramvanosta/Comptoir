@@ -1955,6 +1955,24 @@ export const catalog = {
         spread: "Réparti par mois",
         spreadMeta: "en % de l'année",
       },
+      // The market (CPT-27.27, `Previsionnel-ventes-volumes`, `Previsionnel-ventes-volumes-montant`).
+      market: {
+        title: "Par marché",
+        meta: "aux prix du canal {{channel}}",
+        oneAmountMeta: "ce que rapporte le stand",
+        how: "Comment",
+        ways: {
+          product_by_product: "Produit par produit",
+          one_amount: "Montant par marché",
+        },
+        pieces: "Pièces de {{name}}",
+        add: "Ajouter un produit",
+        oneAmount: "Montant par marché",
+        costRate: "Coûts variables",
+        ofTheChannel: "ceux du canal",
+        markets: "Marchés",
+        perMonth: "par mois",
+      },
       cost: {
         title: "Son coût",
         incomplete: "incomplet",

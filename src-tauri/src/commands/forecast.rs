@@ -175,9 +175,14 @@ pub(super) fn percent(value: &Ratio) -> String {
     format!("{}\u{A0}%", number(value))
 }
 
-/// An amount below zero, as a line of a cost writes what it takes: `-30,00 €`.
+/// An amount below zero, as a line of a cost writes what it takes, with the typographic minus of
+/// the forecast: `− 30,00 €`.
 fn taken(amount: &Amount) -> String {
-    shown_amount(&Amount::zero().minus(amount))
+    let shown = shown_amount(&Amount::zero().minus(amount));
+    match shown.strip_prefix('-') {
+        Some(rest) => format!("\u{2212}\u{A0}{rest}"),
+        None => shown,
+    }
 }
 
 /// The name of a calendar month.
@@ -940,7 +945,14 @@ fn product_lines(
                         line.name.clone()
                     },
                     detail: Some(format!("co\u{FB}t {}", shown_amount(&line.cost))),
-                    value: shown_amount(&line.value),
+                    // A basket gives what its line brings, a market the price of one piece.
+                    value: shown_amount(&if with_the_quantity {
+                        line.value.clone()
+                    } else {
+                        (line.value)
+                            .divided_by(&line.quantity)
+                            .unwrap_or_else(|_| Amount::zero())
+                    }),
                 },
                 None => ForecastLine {
                     label: number(quantity),

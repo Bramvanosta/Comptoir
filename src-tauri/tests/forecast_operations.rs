@@ -1,7 +1,8 @@
 //! The operations of the forecast (CPT-27.21) on the example data of a fictional tea room, its
 //! venue made not subject to VAT: what it needs before it starts and its start (AC1), its sales
 //! listed with their words (AC2), the inspector of the salon and a change of its visitors (AC3),
-//! the deletion of the market undone and a month of the calendar refused (AC4). Each on SQLite as
+//! the deletion of the market undone and a month of the calendar refused (AC4); the market as
+//! Ventes shows it (CPT-27.27). Each on SQLite as
 //! the application composes it, then in memory: the forecast, the products of its channels, the
 //! venue and what it needs copied from SQLite into the stores in memory, every answer the same.
 
@@ -13,9 +14,10 @@ use comptoir_forecast::{DAYS_MESSAGE, DeletedForecastObject, SaleId};
 use comptoir_lib::commands::{
     change_calendar_month_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
     list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
-    start_forecast_inner, take_last_year_spread_inner, undo_forecast_deletion_inner,
+    start_forecast_inner, switch_forecast_market_inner, take_last_year_spread_inner,
+    undo_forecast_deletion_inner,
 };
-use comptoir_lib::contract::sentence_of;
+use comptoir_lib::contract::{MarketForecastKey, sentence_of};
 use comptoir_lib::example_data::LoadOptions;
 use forecast_support::in_memory::{as_json, given, on_both, the_same, the_two_stations};
 use serde_json::{Value, json};
@@ -437,4 +439,90 @@ async fn cpt_27_11_the_gouters_take_the_spread_of_2026_and_the_months_label_thei
             "d\u{E9}c"
         ]
     );
+}
+
+/// Each row of a market's pieces or a line of its cost as the inspector shows it: its label and
+/// its value.
+fn labels_and_values(lines: &Value) -> Vec<(String, String)> {
+    (lines.as_array().expect("its lines").iter())
+        .map(|line| {
+            (
+                line["label"].as_str().expect("a label").to_string(),
+                line["value"].as_str().expect("a value").to_string(),
+            )
+        })
+        .collect()
+}
+
+/// CPT-27.27: the market gives the price of a piece of each of its products and the lines of a
+/// market with the typographic minus; switched to one amount, 349,00 € at 25 % of variable costs,
+/// the rate of its pieces to the whole percent, the row "4 par mois, 349,00 € par marché";
+/// switched back, its pieces as they were.
+#[tokio::test]
+async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amount_at_25() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let market = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_sale_inner(&ports, MARCHE, None).await
+    )))
+    .expect("the market read");
+    let one_amount = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        switch_forecast_market_inner(&ports, MARCHE, MarketForecastKey::OneAmount).await
+    )))
+    .expect("the market as one amount");
+    let pieces = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        switch_forecast_market_inner(&ports, MARCHE, MarketForecastKey::ProductByProduct).await
+    )))
+    .expect("the market by its pieces");
+
+    let line = |label: &str, value: &str| (label.to_string(), value.to_string());
+    let piece_prices: Vec<(String, String)> = (market["way"]["pieces"]
+        .as_array()
+        .expect("its pieces")
+        .iter())
+    .map(|piece| {
+        line(
+            piece["quantity"].as_str().expect("its pieces"),
+            piece["line"]["value"].as_str().expect("a price"),
+        )
+    })
+    .collect();
+    assert_eq!(
+        piece_prices,
+        [
+            line("24", "5,00\u{A0}\u{20AC}"),
+            line("40", "1,60\u{A0}\u{20AC}"),
+            line("30", "3,50\u{A0}\u{20AC}"),
+            line("20", "3,00\u{A0}\u{20AC}"),
+        ]
+    );
+    assert_eq!(
+        labels_and_values(&market["way"]["lines"]),
+        [
+            line("Ventes", "349,00\u{A0}\u{20AC}"),
+            line(
+                "Co\u{FB}t des recettes",
+                "\u{2212}\u{A0}69,34\u{A0}\u{20AC}"
+            ),
+            line("Emplacement", "\u{2212}\u{A0}30,00\u{A0}\u{20AC}"),
+        ]
+    );
+    let way = &one_amount["sale"]["way"];
+    assert_eq!(
+        (&way["asOneAmount"], &way["oneAmount"], &way["costRate"]),
+        (&json!(true), &json!("349,00"), &json!("25"))
+    );
+    assert_eq!(
+        labels_and_values(&way["lines"]),
+        [
+            line("Ventes", "349,00\u{A0}\u{20AC}"),
+            line("Co\u{FB}ts variables", "\u{2212}\u{A0}87,25\u{A0}\u{20AC}"),
+            line("Emplacement", "\u{2212}\u{A0}30,00\u{A0}\u{20AC}"),
+        ]
+    );
+    assert_eq!(
+        one_amount["sales"]["sales"][1]["subtitle"],
+        json!("4 par mois, 349,00\u{A0}\u{20AC} par march\u{E9}")
+    );
+    assert_eq!(pieces["sale"], market, "back to its pieces as they were");
 }
