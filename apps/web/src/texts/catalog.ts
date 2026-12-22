@@ -1934,7 +1934,7 @@ export const catalog = {
       parts: "Les parties",
       scenarios: "Les scénarios",
       cancel: "Annuler",
-      export: "Exporter",
+      export: "Exporter…",
       exporting: "Export en cours",
       loadFailed: "Ce qu'il y a à exporter n'a pas pu être lu.",
       failed: "Le classeur n'a pas pu être exporté. Réessaie dans un instant.",

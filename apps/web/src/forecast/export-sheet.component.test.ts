@@ -38,7 +38,7 @@ function answerTheExport(page: Page, shown: ShownForecastExport): void {
 
 async function openTheSheet(page: Page, state: string): Promise<void> {
   await openScreen(page, { screen: Screen.Forecast, state, path: Path.ForecastThreeYears });
-  await mainOf(page).getByRole("button", { name: "Exporter" }).click();
+  await mainOf(page).getByRole("button", { name: "Exporter", exact: true }).click();
   await expect(sheetOf(page)).toBeVisible();
   await expect(checksOf(page, "Les parties")).toHaveCount(EXPORT.parts.length);
 }
@@ -70,7 +70,7 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
   for (const at of [0, 1, 2]) {
     await expect(checksOf(page, "Les scénarios").nth(at)).toBeChecked();
   }
-  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Exporter"]);
+  await expect(sheet.getByRole("button")).toHaveText(["Annuler", "Exporter…"]);
   await keepScreen(page);
 
   const sent = answerCommand(page, {
@@ -78,7 +78,7 @@ test("CPT-27.15 AC1 AC5: Exporter opens Exporter le prévisionnel, the workbook 
     arguments: [CHOSEN_AS_IT_OPENS],
     answer: WRITTEN,
   });
-  await sheet.getByRole("button", { name: "Exporter" }).click();
+  await sheet.getByRole("button", { name: "Exporter…" }).click();
   await expect(sheetOf(page)).toBeHidden();
   expect(sent).toHaveLength(1);
   await checkScreen(page);
@@ -113,19 +113,19 @@ test("CPT-27.15 AC1 AC5: the parts and the scenarios checked are those sent; the
     ],
     answer: { outcome: "cancelled" },
   });
-  await sheet.getByRole("button", { name: "Exporter" }).click();
+  await sheet.getByRole("button", { name: "Exporter…" }).click();
   await expect.poll(() => sent.length).toBe(1);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Exporter" })).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Exporter…" })).toBeEnabled();
   await checkScreen(page);
 
   for (const part of await checksOf(page, "Les parties").all()) {
     await part.uncheck();
   }
-  await expect(sheet.getByRole("button", { name: "Exporter" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Exporter…" })).toBeDisabled();
   await sheet.getByRole("button", { name: "Annuler" }).click();
   await expect(sheetOf(page)).toBeHidden();
-  await expect(mainOf(page).getByRole("button", { name: "Exporter" })).toBeFocused();
+  await expect(mainOf(page).getByRole("button", { name: "Exporter", exact: true })).toBeFocused();
   await checkScreen(page);
 });
 
