@@ -36,8 +36,9 @@
    of the point in its middle; the target shows under the pointer, while what it opened is open,
    and with the focus ring. */
 .ui-point {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   width: 40px;
   height: 40px;

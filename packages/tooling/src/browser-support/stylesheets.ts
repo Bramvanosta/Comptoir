@@ -37,6 +37,8 @@ export type Finding = {
   readonly lacking: string;
   /** The version of that browser that added it, if one did. */
   readonly added: string | undefined;
+  /** What was seen, for a feature the data gives that browser and its WebKit does not apply. */
+  readonly seen?: string;
 };
 
 type Use = {
@@ -299,10 +301,11 @@ function findingOf(
   if (lack === undefined || isLackTaken(use.feature.path)) {
     return undefined;
   }
-  const { browser, added } = lack;
+  const { browser, added, seen } = lack;
   const line = use.node.source?.start?.line ?? 1;
   const lacking = `${browser.query} ${browser.version}`;
-  return { file, line, feature: use.feature.path, lacking, added };
+  const finding = { file, line, feature: use.feature.path, lacking, added };
+  return seen === undefined ? finding : { ...finding, seen };
 }
 
 function findingsOf(
@@ -360,7 +363,8 @@ export async function findUnsupportedIn(root: string): Promise<readonly Finding[
 }
 
 /** One line of the check's output: `<file>:<line>: browser support: <feature> ...`. */
-export function formatFinding({ file, line, feature, lacking, added }: Finding): string {
-  const since = added === undefined ? "which it never had" : `added in ${added}`;
+export function formatFinding({ file, line, feature, lacking, added, seen }: Finding): string {
+  const never = added === undefined ? "which it never had" : `added in ${added}`;
+  const since = seen === undefined ? never : `seen not applied there: ${seen}`;
   return `${file}:${line}: browser support: ${feature} is not in ${lacking} (${since})`;
 }

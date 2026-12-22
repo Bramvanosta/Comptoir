@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { aWorkspace, removeWorkspaces } from "../architecture/testing/workspace-builder.ts";
 import { checkStylesheets } from "./check-stylesheets.ts";
 import { type Described, lackIn } from "./compat-data.ts";
-import { findUnsupported, findUnsupportedIn } from "./stylesheets.ts";
+import { findUnsupported, findUnsupportedIn, formatFinding } from "./stylesheets.ts";
 import { targetBrowsersOf } from "./target.ts";
 
 // Examples, on a fictional case.
@@ -276,6 +276,47 @@ describe("a stylesheet read against Safari 13.1", () => {
     const newer = targetBrowsersOf("safari >= 15.4");
     const css = ".menu:has(a) {\n  inset: 0;\n}\na:focus-visible {\n}";
     expect(findUnsupported(new Map([[STYLESHEET, css]]), newer)).toEqual([]);
+  });
+});
+
+describe("a stylesheet read against Safari 11.1", () => {
+  const HIGH_SIERRA = targetBrowsersOf("safari >= 11.1");
+
+  it("CPT-46: refuses place-items, which the data gives Safari 11 and its WebKit does not apply in a grid, and passes the centring of a flex container", () => {
+    const placed = ".badge {\n  display: inline-grid;\n  place-items: center;\n}";
+    const flex =
+      ".badge {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}";
+    const findings = findUnsupported(new Map([[STYLESHEET, placed]]), HIGH_SIERRA);
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        line: 3,
+        feature: "css.properties.place-items",
+        lacking: "safari 11.1",
+        seen: expect.stringContaining("CPT-46"),
+      }),
+    );
+    expect(findings.map(formatFinding)).toContainEqual(
+      expect.stringMatching(
+        /:3: browser support: css.properties.place-items is not in safari 11.1 \(seen not applied there: /u,
+      ),
+    );
+    expect(findUnsupported(new Map([[STYLESHEET, flex]]), HIGH_SIERRA)).toEqual([]);
+  });
+
+  it("CPT-46: refuses place-self and place-content as well, of the same shorthands", () => {
+    const css =
+      ".badge {\n  display: grid;\n  place-content: center;\n}\n.badge > a {\n  place-self: center;\n}";
+    const features = findUnsupported(new Map([[STYLESHEET, css]]), HIGH_SIERRA).map(
+      ({ feature }) => feature,
+    );
+    expect(features).toEqual(
+      expect.arrayContaining(["css.properties.place-content", "css.properties.place-self"]),
+    );
+  });
+
+  it("CPT-46: leaves place-items to a newer Safari, whose WebKit applies it", () => {
+    const css = ".badge {\n  display: inline-grid;\n  place-items: center;\n}";
+    expect(findUnsupported(new Map([[STYLESHEET, css]]), SAFARI)).toEqual([]);
   });
 });
 

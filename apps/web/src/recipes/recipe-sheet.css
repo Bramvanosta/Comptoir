@@ -229,8 +229,9 @@
 
 .recipe-print-step-number {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
   border: 2px solid var(--accent);

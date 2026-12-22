@@ -123,8 +123,9 @@
 
 .ui-icon-cell {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 34px;
   border-radius: var(--radius-8);
   cursor: pointer;
@@ -187,8 +188,9 @@
 
 .ui-icon-groups-button {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 24px;
   padding: 0;

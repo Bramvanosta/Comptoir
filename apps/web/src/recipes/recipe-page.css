@@ -80,8 +80,9 @@
 /* The grip of a row: the pointer grabbing it. */
 .category-picker-handle {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 24px;
   height: 24px;
@@ -129,8 +130,9 @@
 
 /* The check of the recipe's, in a column of 18 before the badge, empty on the other rows. */
 .category-picker-check {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 18px;
   height: 18px;
@@ -213,8 +215,9 @@
    anywhere on the drawing chooses it and its focus is drawn around it. */
 .category-creation-option {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 28px;
 }
 
@@ -286,8 +289,9 @@
 /* An icon offered, 24 with its icon at 15, muted; the one chosen filled with the hue chosen. */
 .category-creation-icon {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
   border-radius: var(--radius-6);
@@ -342,8 +346,9 @@
 /* The button of the whole catalogue, the last cell of the row: 24 as the icons, its three dots
    centred in it on the ground of a control, as the mockup draws "…". */
 .category-creation-option[data-every] > * {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .category-creation-option[data-every] .ui-button[data-square] {
