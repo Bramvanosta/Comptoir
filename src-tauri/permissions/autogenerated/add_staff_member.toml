@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-staff-member"
+description = "Enables the add_staff_member command without any pre-configured scope."
+commands.allow = ["add_staff_member"]
+
+[[permission]]
+identifier = "deny-add-staff-member"
+description = "Denies the add_staff_member command without any pre-configured scope."
+commands.deny = ["add_staff_member"]

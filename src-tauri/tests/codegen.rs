@@ -695,8 +695,49 @@ fn cpt_27_21_ac5_the_bindings_carry_the_forecast_its_sales_its_calendar_and_thei
         "export type ForecastInTheSidebar = {\n\tsalesShown: string,\n};",
         "\tforecast: ForecastInTheSidebar | null,\n};",
         "\"forecast\" | ",
-        "\"forecastSale\" | \"other\";",
-        "\"forecast_sale\";",
+        "\"forecastSale\" | ",
+        "\"forecast_sale\" | ",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
+#[test]
+fn cpt_27_22_ac5_the_bindings_carry_the_charges_the_staff_and_their_refusals() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "listForecastCharges: (options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE(\"list_forecast_charges\", undefined, options))",
+        "readForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharge, ErrorDto>(__TAURI_INVOKE(\"read_forecast_charge\", { id }, options))",
+        "addForecastCharge: (addition: ForecastChargeAddition, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE(\"add_forecast_charge\", { addition }, options))",
+        "changeForecastCharge: (id: string, change: ForecastChargeChange, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE(\"change_forecast_charge\", { id, change }, options))",
+        "addChargeChange: (chargeId: string, change: DatedChangeGiven, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE(\"add_charge_change\", { chargeId, change }, options))",
+        "removeChargeChange: (chargeId: string, changeId: string, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE(\"remove_charge_change\", { chargeId, changeId }, options))",
+        "deleteForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE(\"delete_forecast_charge\", { id }, options))",
+        "readStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownStaffMember, ErrorDto>(__TAURI_INVOKE(\"read_staff_member\", { id }, options))",
+        "addStaffMember: (addition: StaffMemberAddition, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE(\"add_staff_member\", { addition }, options))",
+        "changeStaffMember: (id: string, change: StaffMemberChangeGiven, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE(\"change_staff_member\", { id, change }, options))",
+        "deleteStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE(\"delete_staff_member\", { id }, options))",
+        "{ kind: \"invalid_range\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_month\"; message: string; data: RefusedField }",
+        "{ kind: \"month_already_changed\"; message: string; data: RefusedField }",
+        "{ kind: \"sale_listed_twice\"; message: string; data: RefusedField }",
+        "{ kind: \"invalid_description\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_charge\"; message: string }",
+        "{ kind: \"unknown_change\"; message: string }",
+        "{ kind: \"not_a_charge_of_each_month\"; message: string }",
+        "{ kind: \"unknown_staff_member\"; message: string }",
+        "export type ChargeRowOf = \"charge\" | \"contributions\" | \"net_pay_aimed_for\" | \"hours\" | \"purchases_vat_rate\" | \"vat_period\" | \"staff_member\" | \"helper\";",
+        "export type ChargeValueTone = \"plain\" | \"warn\";",
+        "\"forecastStaffMember\" | \"other\";",
+        "\"forecast_charge\" | ",
+        "\"forecast_staff_member\";",
     ] {
         assert!(
             bindings.contains(carried),

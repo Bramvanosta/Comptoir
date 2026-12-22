@@ -7,7 +7,7 @@
 
 use comptoir_forecast::{
     CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FORECAST_OBJECT_KIND,
-    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND,
 };
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
@@ -147,7 +147,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 23] = [
+static KINDS: [Kind; 25] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -423,6 +423,36 @@ static KINDS: [Kind; 23] = [
         ],
         named_by: Some("name"),
     },
+    // A charge of the forecast is said by its name and the figures a person types, its dated
+    // changes and its sales said by nothing (CPT-27.22).
+    Kind {
+        kind: FORECAST_CHARGE_OBJECT_KIND,
+        said: JournalSaid::ForecastCharge,
+        fields: &[
+            NAME,
+            labelled("low", Shape::Amount, "Basse"),
+            labelled("kept", Shape::Amount, "Retenu"),
+            labelled("high", Shape::Amount, "Haute"),
+            labelled("rate", Shape::PercentAsTyped, "Taux"),
+            labelled("amount", Shape::Amount, "Montant"),
+            labelled("vatRate", Shape::PercentAsTyped, "TVA"),
+            NOTE,
+        ],
+        named_by: Some("name"),
+    },
+    // A person of the staff is said by their name, their description and their hourly cost, their
+    // hours said by nothing (CPT-27.22).
+    Kind {
+        kind: STAFF_MEMBER_OBJECT_KIND,
+        said: JournalSaid::ForecastStaffMember,
+        fields: &[
+            NAME,
+            labelled("description", Shape::Text, "Description"),
+            labelled("hourlyCost", Shape::Amount, "Co\u{FB}t horaire"),
+            NOTE,
+        ],
+        named_by: Some("name"),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -465,6 +495,8 @@ pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::Invoice => ("facture", "factures"),
         JournalSaid::Forecast => ("pr\u{E9}visionnel", "pr\u{E9}visionnels"),
         JournalSaid::ForecastSale => ("vente", "ventes"),
+        JournalSaid::ForecastCharge => ("charge", "charges"),
+        JournalSaid::ForecastStaffMember => ("personne", "personnes"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }
@@ -482,10 +514,6 @@ pub fn others_shown(others: &[(String, u64)]) -> Option<String> {
             // counted by the glossary's word.
             let (singular, plural) = if kind == LABEL_CONFIRMED_OBJECT_KIND {
                 ("libell\u{E9}", "libell\u{E9}s")
-            } else if kind == FORECAST_CHARGE_OBJECT_KIND {
-                // The charges the start of the forecast proposes, which their own ticket says
-                // (CPT-27.22), counted by the glossary's word.
-                ("charge", "charges")
             } else {
                 counted_as(said_of(kind))
             };

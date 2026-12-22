@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-staff-member"
+description = "Enables the delete_staff_member command without any pre-configured scope."
+commands.allow = ["delete_staff_member"]
+
+[[permission]]
+identifier = "deny-delete-staff-member"
+description = "Denies the delete_staff_member command without any pre-configured scope."
+commands.deny = ["delete_staff_member"]

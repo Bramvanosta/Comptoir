@@ -50,6 +50,12 @@ use crate::commands::{
     accept_request_inner, list_requests_inner, read_request_inner, refuse_request_inner,
 };
 use crate::commands::{
+    add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
+    change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
+    delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
+    read_staff_member_inner, remove_charge_change_inner,
+};
+use crate::commands::{
     add_fixed_charge_amount_inner, add_variant_inner, change_variant_inner, change_venue_inner,
     check_fixed_charge_amount_inner, choose_variant_for_article_inner,
     correct_fixed_charge_amount_inner, correct_production_hours_inner,
@@ -160,9 +166,11 @@ macro_rules! routes {
             arguments: Value,
         ) -> Result<Value, Failure> {
             match command {
+                // Each operation on the heap, so that the future of the dispatch stays the size of
+                // one box whatever the number of its routes.
                 $($name => {
                     $(let $key = argument($name, &arguments, stringify!($key))?;)*
-                    $route
+                    Box::pin(async { $route }).await
                 })*
                 _ => Err(Failure::UnknownCommand(command.to_string())),
             }
@@ -230,9 +238,9 @@ routes! { shell;
             DeletionOf::Profitability(object) => {
                 undo_profitability_deletion_inner(&shell.venue.ports().await, object).await
             }
-            DeletionOf::Forecast(sale) => {
+            DeletionOf::Forecast(object) => {
                 let ports = shell.forecast.ports().await;
-                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, sale).await
+                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, object).await
             }
         })
     };
@@ -919,6 +927,39 @@ routes! { shell;
     });
     "change_calendar_month" (month, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(change_calendar_month_inner(&ports, month, change).await)
+    });
+    "list_forecast_charges" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_forecast_charges_inner(&ports).await)
+    });
+    "read_forecast_charge" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_charge_inner(&ports, id).await)
+    });
+    "add_forecast_charge" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_forecast_charge_inner(&ports, addition).await)
+    });
+    "change_forecast_charge" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_forecast_charge_inner(&ports, id, change).await)
+    });
+    "add_charge_change" (charge_id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_charge_change_inner(&ports, charge_id, change).await)
+    });
+    "remove_charge_change" (charge_id, change_id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(remove_charge_change_inner(&ports, charge_id, change_id).await)
+    });
+    "delete_forecast_charge" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_forecast_charge_inner(&ports, id).await)
+    });
+    "read_staff_member" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_staff_member_inner(&ports, id).await)
+    });
+    "add_staff_member" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_staff_member_inner(&ports, addition).await)
+    });
+    "change_staff_member" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_staff_member_inner(&ports, id, change).await)
+    });
+    "delete_staff_member" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_staff_member_inner(&ports, id).await)
     });
 }
 

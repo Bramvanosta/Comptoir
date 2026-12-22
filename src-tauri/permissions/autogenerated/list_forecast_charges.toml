@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-forecast-charges"
+description = "Enables the list_forecast_charges command without any pre-configured scope."
+commands.allow = ["list_forecast_charges"]
+
+[[permission]]
+identifier = "deny-list-forecast-charges"
+description = "Denies the list_forecast_charges command without any pre-configured scope."
+commands.deny = ["list_forecast_charges"]

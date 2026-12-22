@@ -516,6 +516,28 @@ export const commands = {
 	readCalendar: (options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("read_calendar", undefined, options)),
 	/**  Changes a month of the calendar. */
 	changeCalendarMonth: (month: string, change: CalendarMonthChange, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("change_calendar_month", { month, change }, options)),
+	/**  The charges by kind, "Toi", the staff and the helpers. */
+	listForecastCharges: (options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("list_forecast_charges", undefined, options)),
+	/**  One charge's inspector. */
+	readForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharge, ErrorDto>(__TAURI_INVOKE("read_forecast_charge", { id }, options)),
+	/**  Adds a charge. */
+	addForecastCharge: (addition: ForecastChargeAddition, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE("add_forecast_charge", { addition }, options)),
+	/**  Changes a charge. */
+	changeForecastCharge: (id: string, change: ForecastChargeChange, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE("change_forecast_charge", { id, change }, options)),
+	/**  Gives a charge of each month a dated change. */
+	addChargeChange: (chargeId: string, change: DatedChangeGiven, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE("add_charge_change", { chargeId, change }, options)),
+	/**  Takes a dated change from a charge. */
+	removeChargeChange: (chargeId: string, changeId: string, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE("remove_charge_change", { chargeId, changeId }, options)),
+	/**  Deletes a charge. */
+	deleteForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("delete_forecast_charge", { id }, options)),
+	/**  One person's inspector. */
+	readStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownStaffMember, ErrorDto>(__TAURI_INVOKE("read_staff_member", { id }, options)),
+	/**  Adds a person of the staff paid by the hour. */
+	addStaffMember: (addition: StaffMemberAddition, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE("add_staff_member", { addition }, options)),
+	/**  Changes a person of the staff. */
+	changeStaffMember: (id: string, change: StaffMemberChangeGiven, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE("change_staff_member", { id, change }, options)),
+	/**  Deletes a person of the staff. */
+	deleteStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("delete_staff_member", { id }, options)),
 };
 
 /* Types */
@@ -1048,8 +1070,60 @@ export type ChannelsOfAField = {
 	channelsShown: string,
 };
 
+/**  What a charge holds by its kind, as typed, told apart by its kind. */
+export type ChargeKindGiven = {
+	kind: "each_month",
+} & EachMonthGiven | {
+	kind: "each_year",
+} & EachYearGiven | {
+	kind: "share_of_sales",
+} & ShareOfSalesGiven | {
+	kind: "start",
+} & StartGiven;
+
 /**  What an amount of a fixed charge is typed for: a month or a year. */
 export type ChargePeriod = "month" | "year";
+
+/**
+ *  A row of a table of the charges, as the mockups write it: what it is and the identifier of its
+ *  charge, its person or the sale of its helper (`null` for a setting of "Toi"), its title, its
+ *  subtitle (`contrat, 450 € dès janv. 2029`), its range (`120 à 240 €`, `null` for none), its value
+ *  (`180 €`) and the tone of it, its note, and the rate of VAT it carries at a venue subject to VAT
+ *  (`20 %`, `null` otherwise and for a row that is not a charge).
+ */
+export type ChargeRow = {
+	of: ChargeRowOf,
+	id: string | null,
+	title: string,
+	subtitle: string,
+	range: string | null,
+	value: string,
+	valueTone: ChargeValueTone,
+	note: string | null,
+	vatRateShown: string | null,
+};
+
+/**
+ *  What a row of the charges is: a charge, a setting of "Toi", a person of the staff, or the helper
+ *  of a gathering, which opens its sale on Ventes.
+ */
+export type ChargeRowOf = "charge" | "contributions" | "net_pay_aimed_for" | "hours" | "purchases_vat_rate" | "vat_period" | "staff_member" | "helper";
+
+/**
+ *  The tone of the amount of a row: as it is, or in the warn tone, a value to estimate or a setting
+ *  to give.
+ */
+export type ChargeValueTone = "plain" | "warn";
+
+/**
+ *  A section of the charges: its title, its subtitle (`celles de l'établissement`, `null` for
+ *  none) and its rows.
+ */
+export type ChargesSection = {
+	title: string,
+	subtitle: string | null,
+	rows: ChargeRow[],
+};
 
 /**
  *  An article cheaper elsewhere, as "Moins cher ailleurs" shows it: the article, the key of its
@@ -1218,6 +1292,28 @@ export type DateTaken = {
 };
 
 /**
+ *  A dated change as typed: the month it counts from as the wire writes it (`2029-01`) and its
+ *  amount.
+ */
+export type DatedChangeGiven = {
+	from: string,
+	amount: string,
+};
+
+/**
+ *  A dated change of a charge of each month: its identifier, the month it counts from as the wire
+ *  writes it (`2029-01`) and said (`janv. 2029`), and its amount as its field holds it and written
+ *  (`450 €`).
+ */
+export type DatedChangeShown = {
+	id: string,
+	from: string,
+	fromShown: string,
+	amount: string,
+	amountShown: string,
+};
+
+/**
  *  A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
  *  component whose line holds it, its article, the nested recipes that lead to the one holding it
  *  (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside
@@ -1250,7 +1346,11 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  An appliance no step used (CPT-16.20). */
 "appliance" | 
 /**  A sale of the forecast (CPT-27.21). */
-"forecast_sale";
+"forecast_sale" | 
+/**  A charge of the forecast, with its dated changes (CPT-27.22). */
+"forecast_charge" | 
+/**  A person of the staff of the forecast (CPT-27.22). */
+"forecast_staff_member";
 
 /**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
@@ -1427,6 +1527,54 @@ export type DrawnShare = {
 	shown: string,
 	drawnStart: string,
 	drawnWidth: string,
+};
+
+/**
+ *  A charge of each month as typed: its low, kept and high amounts. Its dated changes are given
+ *  apart.
+ */
+export type EachMonthGiven = {
+	low: string,
+	kept: string,
+	high: string,
+};
+
+/**
+ *  A charge of each month in its inspector: its low, high and kept amounts as their fields hold
+ *  them, its dated changes in the order of their months, and what they say (`400 € jusque-là.`,
+ *  `null` without a change).
+ */
+export type EachMonthShown = {
+	low: string,
+	high: string,
+	kept: string,
+	changes: DatedChangeShown[],
+	changesSaid: string | null,
+};
+
+/**
+ *  A charge of each year as typed: its amounts, its month from 1, January, and whether it is a
+ *  tax.
+ */
+export type EachYearGiven = {
+	low: string,
+	kept: string,
+	high: string,
+	month: number,
+	isATax: boolean,
+};
+
+/**
+ *  A charge of each year in its inspector: its amounts, its month from 1, January, said
+ *  (`décembre`), and whether it is a tax.
+ */
+export type EachYearShown = {
+	low: string,
+	high: string,
+	kept: string,
+	month: number,
+	monthShown: string,
+	isATax: boolean,
 };
 
 /**
@@ -1760,7 +1908,28 @@ export type ErrorDto =
 /**  The sale is not forecast by market: it is not switched. */
 { kind: "not_a_market"; message: string } | 
 /**  The sale has no spread of last year to take. */
-{ kind: "no_last_year_spread"; message: string };
+{ kind: "no_last_year_spread"; message: string } | 
+/**  The low estimate of a charge is above its high one (CPT-27.22): the field it is on, `low`. */
+{ kind: "invalid_range"; message: string; data: RefusedField } | 
+/**  The month of a charge of each year is not one from 1 to 12: the field it is on, `month`. */
+{ kind: "invalid_month"; message: string; data: RefusedField } | 
+/**  The charge has a dated change from that month already: the field it is on, `from`. */
+{ kind: "month_already_changed"; message: string; data: RefusedField } | 
+/**  A sale is listed twice in a share of sales: the field it is on, `sales`. */
+{ kind: "sale_listed_twice"; message: string; data: RefusedField } | 
+/**
+ *  The description of a person of the staff is not one line no longer than a name: the field
+ *  it is on, `description`.
+ */
+{ kind: "invalid_description"; message: string; data: RefusedField } | 
+/**  No charge of the forecast has the identifier. */
+{ kind: "unknown_charge"; message: string } | 
+/**  The charge has no dated change of the identifier. */
+{ kind: "unknown_change"; message: string } | 
+/**  A dated change is given to a charge that is not one of each month. */
+{ kind: "not_a_charge_of_each_month"; message: string } | 
+/**  No person of the staff has the identifier. */
+{ kind: "unknown_staff_member"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -1893,6 +2062,47 @@ export type ForecastChangeGiven = {
 	ownContribution?: string,
 	purchasesVatRate?: string,
 	vatPeriod?: VatPeriodKey,
+};
+
+/**
+ *  What adds a charge: its name, its kind, its source, its note and its rate of VAT, 20 % when
+ *  `null`, as typed.
+ */
+export type ForecastChargeAddition = {
+	name: string,
+	kind: ChargeKindGiven,
+	source: AssumptionSourceKey,
+	note: string | null,
+	vatRate: string | null,
+};
+
+/**
+ *  What changes a charge: only the fields given change; a note given as `null` is taken away. A
+ *  charge of each month given its kind again keeps its dated changes.
+ */
+export type ForecastChargeChange = {
+	name?: string,
+	kind?: ChargeKindGiven,
+	source?: AssumptionSourceKey,
+	note?: string | null,
+	vatRate?: string,
+};
+
+/**  What a charge holds, told apart by its kind. */
+export type ForecastChargeKindShown = {
+	kind: "each_month",
+} & EachMonthShown | {
+	kind: "each_year",
+} & EachYearShown | {
+	kind: "share_of_sales",
+} & ShareOfSalesShown | {
+	kind: "start",
+} & StartShown;
+
+/**  What a write of a charge answers: the charges listed again, and the charge's inspector. */
+export type ForecastChargeWritten = {
+	charges: ShownForecastCharges,
+	charge: ShownForecastCharge,
 };
 
 /**
@@ -2400,7 +2610,11 @@ export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purcha
 /**  The forecast, started or changed (CPT-27.21), named by nothing: a station keeps one. */
 "forecast" | 
 /**  A sale of the forecast, named by its name (CPT-27.21). */
-"forecastSale" | "other";
+"forecastSale" | 
+/**  A charge of the forecast, named by its name (CPT-27.22). */
+"forecastCharge" | 
+/**  A person of the staff of the forecast, named by their name (CPT-27.22). */
+"forecastStaffMember" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -3836,6 +4050,34 @@ export type ShareOfALine = {
 	drawnWidth: string,
 };
 
+/**  A share of sales as typed: its rate in percent and the sales it is taken on. */
+export type ShareOfSalesGiven = {
+	rate: string,
+	sales: SharedSalesGiven,
+};
+
+/**
+ *  A share of sales in its inspector: its rate in percent as its field holds it, and whether it is
+ *  taken on every sale or on those named, those deleted since left out.
+ */
+export type ShareOfSalesShown = {
+	rate: string,
+	onEverySale: boolean,
+	sales: SharedSaleShown[],
+};
+
+/**  A sale a share of sales is taken on, by its identifier and its name. */
+export type SharedSaleShown = {
+	id: string,
+	name: string,
+};
+
+/**
+ *  The sales a share of sales is taken on, as chosen: every sale, those added later too, or the
+ *  sales named.
+ */
+export type SharedSalesGiven = { kind: "every" } | { kind: "named"; sales: string[] };
+
 /**
  *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
  *  (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).
@@ -4243,6 +4485,38 @@ export type ShownForecast = {
 } & ForecastNotStarted | {
 	state: "started",
 } & ForecastStarted;
+
+/**
+ *  One charge's inspector: its name, its kind said (`Charge de chaque mois`), what its kind holds,
+ *  its source and its note, and its rate of VAT as its field holds it and written, `null` at a
+ *  venue not subject to VAT.
+ */
+export type ShownForecastCharge = {
+	id: string,
+	name: string,
+	subtitle: string,
+	kind: ForecastChargeKindShown,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	note: string | null,
+	vatRate: string | null,
+	vatRateShown: string | null,
+};
+
+/**
+ *  The charges and the staff of the forecast, by section in the order of the mockups: "Chaque
+ *  mois", "Chaque année", "Toi", "Le personnel", "En part des ventes" and "Au démarrage", with
+ *  the toolbar's subtitle (`16 665 € par an, hors démarrage`).
+ */
+export type ShownForecastCharges = {
+	toolbarSubtitle: string,
+	eachMonth: ChargesSection,
+	eachYear: ChargesSection,
+	you: ChargesSection,
+	staff: ChargesSection,
+	sharesOfSales: ChargesSection,
+	start: ChargesSection,
+};
 
 /**
  *  One sale's inspector: its name, its channel, its subtitle (`Fréquentation × panier moyen`), its
@@ -5183,6 +5457,24 @@ export type ShownSpendingOfSupplier = {
 };
 
 /**
+ *  One person's inspector: their name, their description, what they are (`Personnel, à
+ *  l'heure`), their hourly cost and their hours of each month of the first year as their fields
+ *  hold them, their year (`Sur l'année`, `130 h`, `2 275 €`), their source and their note.
+ */
+export type ShownStaffMember = {
+	id: string,
+	name: string,
+	description: string | null,
+	subtitle: string,
+	hourlyCost: string,
+	hours: string[],
+	year: ForecastLine,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	note: string | null,
+};
+
+/**
  *  A step that holds a name without an appliance, as Appareils says it: its recipe and its step
  *  by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
  */
@@ -5468,6 +5760,56 @@ export type SpendingPeriodChoice = {
  *  months that end with it, or the twelve.
  */
 export type SpendingPeriodGiven = "month" | "three_months" | "twelve_months";
+
+/**
+ *  What adds a person of the staff paid by the hour, as typed: their hours of each month of the
+ *  first year from its first month.
+ */
+export type StaffMemberAddition = {
+	name: string,
+	description: string | null,
+	hourlyCost: string,
+	hours: string[],
+	source: AssumptionSourceKey,
+	note: string | null,
+};
+
+/**
+ *  What changes a person of the staff: only the fields given change; a description or a note
+ *  given as `null` is taken away.
+ */
+export type StaffMemberChangeGiven = {
+	name?: string,
+	description?: string | null,
+	hourlyCost?: string,
+	hours?: string[],
+	source?: AssumptionSourceKey,
+	note?: string | null,
+};
+
+/**
+ *  What a write of a person of the staff answers: the charges listed again, and the person's
+ *  inspector.
+ */
+export type StaffMemberWritten = {
+	charges: ShownForecastCharges,
+	member: ShownStaffMember,
+};
+
+/**  A charge of the start as typed: its amount, and whether it is a charge of the first year. */
+export type StartGiven = {
+	amount: string,
+	isACharge: boolean,
+};
+
+/**
+ *  A charge of the start in its inspector: its amount, and whether it is a charge of the first
+ *  year or in cash only.
+ */
+export type StartShown = {
+	amount: string,
+	isACharge: boolean,
+};
 
 /**
  *  The preferences of the station as the screens read them: the parts of a cost the figures count
