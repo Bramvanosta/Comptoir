@@ -2955,3 +2955,12 @@ Claude's calls of 2026-12-22, made while building CPT-27.17 where the decisions 
 - **What `exact` holds.** Each figure Comptoir computes and writes rounded, by the identifier of what it belongs to or the label of its line or row, with the sign it is written with ("− 6 198 €" is below zero). A value the person typed (a price, the days open of a month, a charge's amount kept) is answered as its field holds it, which is exact, and has no `exact`: `read_forecast`, `read_calendar`, `read_forecast_charge` and `list_scenarios` have none, nor the shares and the days of "Sur quoi il repose".
 - **The size of a page.** `list_forecast_sales`, `list_investments` and `list_scenarios` take `pageSize`, from 1 to 50, fifty when it is left out, with `after` and `next` as every list; `list_forecast_charges` answers its sections whole, as Charges shows them.
 - **The scenario.** Each tool whose command takes a scenario takes `scenario`, left out for the base, `null` refused as every field only left out; `read_scenario` takes it as `id`.
+
+Claude's calls of 2026-12-22, made while building CPT-27.15 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **The base, a scenario to check.** "Les scénarios" lists the base first, then each scenario, all checked; the base unchecked, Synthèse's "Les scénarios" gives the scenarios checked alone, and every other sheet stays the base's.
+- **The sheet after the save dialog.** The workbook written, the sheet closes once the dialog of the system said it; the save dialog cancelled, the sheet stays as it was; with no part checked, "Exporter" is unavailable.
+- **The file written whole or not at all.** The workbook is written beside the file chosen under a hidden name, `.<name>.part`, then renamed to it, so that a failure leaves no half file nor a file replaced by half of one.
+- **The journeys shell cancels the save dialog.** It has no dialog of the system: `export_forecast_workbook` answers "cancelled" there, and writes nothing.
+- **The red of trouble written, not computed.** A cash figure below zero is in red as the core computed it; a value changed in Excel recalculates the totals, not their colour.
+- **The boxes to check.** The kit has no checkbox: the sheet draws a native checkbox as Prune A's square in the forecast's stylesheet, and the kit gains the sheet width 540 the mockup draws (`SheetWidth.Export`). A checkbox of the kit, if another screen needs one, takes its place.
