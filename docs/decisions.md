@@ -2842,3 +2842,12 @@ Claude's calls of 2026-12-22, made while building CPT-27.27 where the decisions 
 - **The helper of a gathering.** "Coût par date" alone is drawn: a cost typed where there was no helper adds one named "Extra, " then the sale's name, without a description; its cost emptied takes it away. The core says what the helper is and where it is counted ("une personne en salle, 5 h. Compté dans le personnel."), or "Si quelqu'un t'aide à chaque date. Compté dans le personnel." without one, as the mockup writes them.
 - **The placement in the inspector.** No mockup draws a field of the placement in the inspector of a market: it is typed in "Ajouter une vente" and said on its line, "Emplacement" "frais du canal Marché".
 - **A meta under its title.** A section of the inspector whose meta does not fit beside its title puts it under it, as "Chaque date" has it, rather than squeezing the title.
+
+### The year month by month
+
+Claude's calls of 2026-12-22, made while building CPT-27.12 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **A month written, then the year read.** The days of a month are sent once their field is left, with the season the core holds for it; a season chosen is sent with the days the core holds. `change_calendar_month` answers the calendar alone, so L'année reads the year again after each write, its subtitle and its lines following.
+- **The calendar of the base in a scenario.** A scenario changes no month: the days and the seasons shown and written are the base's, the lines those of the scenario chosen, read again after a write.
+- **The refusals in French.** Days refused `invalid_days` say "Écris de 0 aux jours du mois, entiers ou demis, comme 22 ou 22,5." on their field (G-27.12-2), which keeps what was typed; a season not written says why over the table.
+- **The names of the fields.** Each month's days are named "Jours ouverts en août" and its season "Saison en août : Été" for assistive technology, the screen showing the month in the head of its column.
