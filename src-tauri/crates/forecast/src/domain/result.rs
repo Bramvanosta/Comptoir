@@ -4,6 +4,7 @@ use super::charge::{Charge, ChargeId, ChargeKind};
 use super::charges_of_the_years::{ChargeFigures, ChargesOfTheYears, YEARS};
 use super::financing::{Financing, LoanSchedule};
 use super::forecast::{ContributionBase, Forecast, HoursOfTheMonths};
+use super::incomplete_cost::{Bound, Bounds, MissingInTheForecast};
 use super::investment::{DepreciationOfTheYears, Investment};
 use super::month::{MONTHS_IN_A_YEAR, Month};
 use super::sale::SaleId;
@@ -226,6 +227,8 @@ pub struct IncomeStatement {
 /// month, and the month the turnover added since the first month reaches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakEven {
+    /// At least when a cost of the sales leaves something out, as what the turnover lacks is.
+    pub bound: Bound,
     pub turnover: Amount,
     /// The month the turnover added since the first month reaches the break-even, with the
     /// turnover added by its end; none when the first year does not reach it.
@@ -262,7 +265,9 @@ fn share_of(amount: &Amount, turnover: &Amount) -> Option<Ratio> {
 /// the charges as dated, the staff and the helpers' dates (decisions.md, "The forecast, redrawn
 /// from a spreadsheet", choices 7 and 17); then each year, against the net pay aimed for and the
 /// target hourly rate of the venue. Depreciation and interest count in it, the capital of a loan
-/// and an aid do not (choices 4, 9 and 14). Every figure exact, never rounded.
+/// and an aid do not (choices 4, 9 and 14). Every figure exact, never rounded; when a cost of the
+/// sales leaves something out, each is computed with what the rest costs and says its bound
+/// (`Bounds`), and what is missing is gathered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultOfTheYears {
     /// The thirty-six months from the first month, each with its figures.
@@ -278,6 +283,11 @@ pub struct ResultOfTheYears {
     pub hours: Option<HoursOfTheMonths>,
     /// The target hourly rate of the venue, none when it has none.
     pub target_hourly_rate: Option<Amount>,
+    /// The bound of each figure of each month and each year, the same for all: the costs of the
+    /// sales are those of the first year's units.
+    pub bounds: Bounds,
+    /// What the costs of the sales leave out, each once with the sales it reaches.
+    pub missing: Vec<MissingInTheForecast>,
 }
 
 impl ResultOfTheYears {
@@ -341,6 +351,8 @@ impl ResultOfTheYears {
             net_pay_aimed_for: forecast.net_pay_aimed_for().cloned(),
             hours: forecast.hours().cloned(),
             target_hourly_rate,
+            bounds: Bounds::of(sales.cost_is_complete(), forecast.contribution_base()),
+            missing: sales.missing(),
         }
     }
 
@@ -436,6 +448,7 @@ impl ResultOfTheYears {
             None => Some(turnover.minus(&first.turnover)),
         };
         Some(BreakEven {
+            bound: self.bounds.of_the_break_even(),
             turnover,
             reached,
             missing,

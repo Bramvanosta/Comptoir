@@ -108,8 +108,9 @@ pub trait SaleRepository {
 
 /// The products the sales of the forecast sell, read from Profitability (the app crate fulfils it,
 /// CPT-27.20): the products of a channel, each with its price as typed, its VAT rate and what a
-/// piece costs in the forecast with its working time, or what lacks a price; and what one piece of
-/// a recipe of the station costs, the formula of a gathering.
+/// piece costs in the forecast with its working time, and what that cost leaves out, each item with
+/// its reason and the recipe that holds it; and what one piece of a recipe of the station costs,
+/// the formula of a gathering, with what it leaves out (CPT-27.9).
 pub trait ProductsForTheForecast {
     type Error;
 

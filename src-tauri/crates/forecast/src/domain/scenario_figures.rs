@@ -1,6 +1,7 @@
 use comptoir_kernel::{Amount, Ratio};
 
 use super::cash_plan::CashPlan;
+use super::incomplete_cost::Bounds;
 use super::month::Month;
 use super::result::ResultOfTheYears;
 
@@ -17,7 +18,8 @@ pub struct LowestCash {
 }
 
 /// What a scenario and the sensitivity tell of the first year: its turnover, its variable costs,
-/// its contributions, what it leaves a month and its lowest cash.
+/// its contributions, what it leaves a month and its lowest cash, each with its bound when a cost of
+/// the sales leaves something out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FiguresOfTheFirstYear {
     pub turnover: Amount,
@@ -25,6 +27,9 @@ pub struct FiguresOfTheFirstYear {
     pub contributions: Amount,
     pub left_a_month: Amount,
     pub lowest_cash: LowestCash,
+    /// The variable costs at least, the contributions on the result, what is left and the cash at
+    /// most, when a cost leaves something out.
+    pub bounds: Bounds,
 }
 
 impl FiguresOfTheFirstYear {
@@ -41,6 +46,7 @@ impl FiguresOfTheFirstYear {
                 month: lowest.month,
                 amount: lowest.end.clone(),
             },
+            bounds: result.bounds,
         })
     }
 }
@@ -67,7 +73,8 @@ impl Compared<LowestCash> {
 }
 
 /// A scenario compared with the base scenario on the first year (glossary, "Comparison with the
-/// base"): each line's base, scenario and difference.
+/// base"): each line's base, scenario and difference. Each figure of the base and of the scenario
+/// keeps its bound; their difference is exact only when both are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScenarioComparison {
     pub turnover: Compared<Amount>,
@@ -75,6 +82,7 @@ pub struct ScenarioComparison {
     pub contributions: Compared<Amount>,
     pub left_a_month: Compared<Amount>,
     pub lowest_cash: Compared<LowestCash>,
+    pub bounds: Compared<Bounds>,
 }
 
 impl ScenarioComparison {
@@ -100,6 +108,10 @@ impl ScenarioComparison {
             lowest_cash: Compared {
                 base: base.lowest_cash,
                 scenario: scenario.lowest_cash,
+            },
+            bounds: Compared {
+                base: base.bounds,
+                scenario: scenario.bounds,
             },
         }
     }

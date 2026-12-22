@@ -33,7 +33,8 @@ identifier!(
 );
 
 identifier!(
-    /// The identifier of an article resold as it is, as the forecast names it.
+    /// The identifier of an article, as the forecast names it: one resold as it is, or one whose
+    /// price a cost misses.
     ArticleId
 );
 
