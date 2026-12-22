@@ -1126,7 +1126,7 @@ test("Recette rc.5, entries 21 and 22: the categories are the rows of a menu, an
   const catalogue = ofTheCatalogue.getByRole("listbox", { name: "Icônes" });
   // Recette rc.6: the whole catalogue by its groups, as the popover of a recipe's icon.
   await expect(catalogue.getByRole("group")).toHaveCount(9);
-  await expect(catalogue.getByRole("option")).toHaveCount(177);
+  await expect(catalogue.getByRole("option")).toHaveCount(183);
   await expect(
     ofTheCatalogue.getByRole("toolbar", { name: "Groupes d'icônes" }).getByRole("button"),
   ).toHaveCount(9);
