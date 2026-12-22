@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
 import { CHARGES } from "../testing/charges-of-the-forecast.ts";
+import { aRecipe } from "../testing/recipe-builder.ts";
+import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import {
   answerTheForecast,
@@ -60,9 +63,13 @@ test("CPT-27.10 AC1 AC5: on the example data without its forecast, Prévisionnel
   await saysNoTaxes(page);
   await keepScreen(page);
 
-  // "Voir la recette incomplète" opens the recipe the forecast misses the cost of.
+  // "Voir la recette incomplète" opens the recipe the forecast misses the cost of, answered so
+  // that the page it opens reads nothing left unanswered.
+  const entremets = aRecipe().withId(ENTREMETS).named("Entremets framboise pistache").build();
+  answerTheRecipePage(page, { recipe: entremets, cost: aRecipeCost().of(entremets).build() });
   await needs.getByRole("button", { name: "Voir la recette incomplète" }).click();
   await expect(page).toHaveURL(new RegExp(`/recettes/${ENTREMETS}$`, "u"));
+  await expect(page.getByRole("main")).toContainText("Coût de revient complet");
 });
 
 test("CPT-27.10 AC1: pressing Commencer le prévisionnel 2027 starts the forecast on the month proposed, Synthèse opens and the sidebar shows the nine entries", async ({
@@ -134,7 +141,7 @@ test("CPT-27.10 AC2 AC5: on the example data with its forecast, Synthèse shows 
   await expect(main).toContainText("La première année, scénario de base");
   await expect(scenarioOf(page)).toHaveAccessibleName("Scénario : Base");
   await expect(scenarioOf(page)).toContainText("Base");
-  await expect(main.getByRole("button", { name: "Exporter" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Exporter" })).toHaveCount(1);
   await expect(contentOf(page).locator(".ui-callout")).toHaveCount(0);
 
   const content = contentOf(page);

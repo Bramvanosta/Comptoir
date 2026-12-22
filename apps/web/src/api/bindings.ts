@@ -596,6 +596,13 @@ export const commands = {
 	readBaseScenario: (options?: InvokeOptions) => typedError<ShownBaseScenario, ErrorDto>(__TAURI_INVOKE("read_base_scenario", undefined, options)),
 	/**  What a change of a scenario can set, each value beside its value in the base. */
 	listScenarioChoices: (options?: InvokeOptions) => typedError<ShownScenarioChoices, ErrorDto>(__TAURI_INVOKE("list_scenario_choices", undefined, options)),
+	/**  The sheet "Exporter le prévisionnel". */
+	readForecastExport: (options?: InvokeOptions) => typedError<ShownForecastExport, ErrorDto>(__TAURI_INVOKE("read_forecast_export", undefined, options)),
+	/**
+	 *  The workbook of the forecast written where the save dialog says; answers once the dialog
+	 *  that says it is done is shown, or the save dialog cancelled.
+	 */
+	exportForecastWorkbook: (choice: ForecastExportChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE("export_forecast_workbook", { choice }, options)),
 };
 
 /* Types */
@@ -2448,6 +2455,18 @@ export type ForecastChargeWritten = {
 	charge: ShownForecastCharge,
 };
 
+/**  What the person checked: the parts, in any order, and the scenarios, none for the base. */
+export type ForecastExportChoice = {
+	parts: ForecastPartKey[],
+	scenarios: (string | null)[],
+};
+
+/**
+ *  How the export ended: the file written, the save dialog cancelled, nothing written; or the
+ *  writing failed, which the dialog of the system has said.
+ */
+export type ForecastExported = { outcome: "written"; file: string } | { outcome: "cancelled" } | { outcome: "failed"; reason: string };
+
 /**
  *  Under Prévisionnel in the sidebar, once the forecast is started: the number of its sales,
  *  written, beside "Ventes", of its investments beside "Investissements" (CPT-27.32), and of its
@@ -2505,6 +2524,20 @@ export type ForecastNotStarted = {
 	needs: ForecastNeed[],
 };
 
+/**  A part of the forecast, a sheet of the workbook (the cash plan its three sheets). */
+export type ForecastPartKey = "summary" | "assumptions" | "income_statement" | "cash_plan" | "financing_plan" | "break_even" | "investments" | "loans" | "full_costs";
+
+/**
+ *  A part offered on the sheet: its name, what it holds, and whether it is checked when the sheet
+ *  opens.
+ */
+export type ForecastPartShown = {
+	key: ForecastPartKey,
+	label: string,
+	detail: string | null,
+	checked: boolean,
+};
+
 /**
  *  A product of a basket or of a market: its line identifier, the product, its quantity or its
  *  pieces as the field holds them, and its line as the inspector writes it (`1 Thé vert sencha`,
@@ -2558,6 +2591,13 @@ export type ForecastSaleWayShown = {
 export type ForecastSaleWritten = {
 	sales: ShownForecastSales,
 	sale: ShownForecastSale,
+};
+
+/**  A scenario offered on the sheet, none for the base scenario, checked when the sheet opens. */
+export type ForecastScenarioShown = {
+	id: string | null,
+	name: string,
+	checked: boolean,
 };
 
 /**
@@ -5282,6 +5322,16 @@ export type ShownForecastCharges = {
 	staff: ChargesSection,
 	sharesOfSales: ChargesSection,
 	start: ChargesSection,
+};
+
+/**
+ *  What the sheet "Exporter le prévisionnel" offers: what a cost missing leaves out, the parts and
+ *  the scenarios to check. Its title, its text and its buttons are the interface's.
+ */
+export type ShownForecastExport = {
+	incomplete: IncompleteCallout | null,
+	parts: ForecastPartShown[],
+	scenarios: ForecastScenarioShown[],
 };
 
 /**

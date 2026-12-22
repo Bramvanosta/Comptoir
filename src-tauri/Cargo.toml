@@ -30,6 +30,7 @@ comptoir-profitability = { path = "crates/profitability" }
 comptoir-assistant = { path = "crates/assistant" }
 comptoir-requests = { path = "crates/requests" }
 comptoir-forecast = { path = "crates/forecast" }
+comptoir-workbook = { path = "crates/workbook" }
 claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
@@ -172,6 +173,9 @@ comptoir-requests = { workspace = true }
 # The forecast (CPT-27.20): its use cases on the stores of SQLite, and the ports it reads
 # Profitability through, which this crate composes.
 comptoir-forecast = { workspace = true }
+# The workbook of the forecast exported (CPT-27.15): its sheets, cells and layout, written as an
+# .xlsx file, the domain composed here.
+comptoir-workbook = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
 # A page of the PDF of an invoice kept alone, which `sips` then draws (the preview's pages, an
@@ -311,6 +315,10 @@ comptoir-assistant = { workspace = true, features = ["test-support"] }
 comptoir-requests = { workspace = true, features = ["test-support"] }
 # The forecast with its test support, the time at the venue it fixes among it.
 comptoir-forecast = { workspace = true, features = ["test-support"] }
+# The workbook of the forecast read back, its values, formulas and styles (tests/forecast_workbook.rs).
+calamine = { version = "=0.39.0", default-features = false }
+# What calamine does not read of the workbook: whether a sheet shows its gridlines.
+zip = { version = "=9.8.0", default-features = false, features = ["deflate"] }
 # The example data set and its reference cases, read through the composed ports of the costs
 # (tests/costs_reference_cases.rs).
 comptoir-example-data = { path = "crates/example-data" }

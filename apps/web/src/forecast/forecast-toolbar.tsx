@@ -1,8 +1,9 @@
-import { Menu, TriggerLook } from "@comptoir/ui";
+import { Menu, ToolbarSeparator, TriggerLook } from "@comptoir/ui";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { ScenarioTab } from "../api/bindings.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
+import { ExportSheet } from "./export-sheet.tsx";
 import { scenarioToRead, useScenarioChosen } from "./scenario-chosen.tsx";
 
 // The entry of the base in "Scénario": no scenario has it as its identifier, which is a UUID.
@@ -42,8 +43,8 @@ function ScenarioPopUp({
 
 /**
  * The toolbar every screen of Prévisionnel shares (CPT-27.10): its title and its subtitle as the
- * core writes them, and "Scénario" once the scenarios are read. "Exporter" joins it with the export
- * sheet (CPT-27.15); "Relire" is the AI's, with milestone IA (gap G-27.10-1).
+ * core writes them, and once the scenarios are read "Scénario", then "Exporter" and its sheet
+ * (CPT-27.15); "Relire" is the AI's, with milestone IA (gap G-27.10-1).
  */
 export function ForecastToolbar({
   title,
@@ -57,7 +58,13 @@ export function ForecastToolbar({
 }): ReactElement {
   return (
     <ScreenToolbar title={title} {...(subtitle === undefined ? {} : { subtitle })}>
-      {scenarios === undefined ? null : <ScenarioPopUp scenarios={scenarios} />}
+      {scenarios === undefined ? null : (
+        <>
+          <ScenarioPopUp scenarios={scenarios} />
+          <ToolbarSeparator />
+          <ExportSheet />
+        </>
+      )}
     </ScreenToolbar>
   );
 }

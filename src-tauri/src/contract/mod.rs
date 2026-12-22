@@ -20,6 +20,7 @@ mod exact_forecast;
 mod exports;
 mod forecast;
 mod forecast_charges;
+mod forecast_export;
 mod forecast_figures;
 mod forecast_investments;
 mod forecast_scenarios;
@@ -138,6 +139,10 @@ pub use forecast_charges::{
     ForecastChargeWritten, ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven,
     ShownForecastCharge, ShownForecastCharges, ShownStaffMember, StaffMemberAddition,
     StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown,
+};
+pub use forecast_export::{
+    ForecastExportChoice, ForecastExported, ForecastPartKey, ForecastPartShown,
+    ForecastScenarioShown, ShownForecastExport,
 };
 pub use forecast_figures::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,

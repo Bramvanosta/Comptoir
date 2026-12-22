@@ -23,6 +23,8 @@ import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.t
 export const SheetWidth = {
   Confirmation: "460",
   Short: "480",
+  /** A format, then the parts and the scenarios of an export to check, two a line. */
+  Export: "540",
   Sale: "560",
   Setting: "580",
   Consequences: "600",

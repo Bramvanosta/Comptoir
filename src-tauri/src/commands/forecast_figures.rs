@@ -80,7 +80,7 @@ const WORK_SAID: &str =
 
 /// A figure written with the typographic minus of the forecast when it is below zero once
 /// written: `-1 598` is `− 1 598`.
-fn with_its_minus(shown: String) -> String {
+pub(super) fn with_its_minus(shown: String) -> String {
     match shown.strip_prefix('-') {
         Some(rest) => format!("{MINUS}{rest}"),
         None => shown,
@@ -88,7 +88,7 @@ fn with_its_minus(shown: String) -> String {
 }
 
 /// An amount rounded to the euro: `54 614 €`, `− 1 598 €`.
-fn euros(amount: &Amount) -> String {
+pub(super) fn euros(amount: &Amount) -> String {
     with_its_minus(shown_amount_to_the_euro(amount))
 }
 
@@ -108,7 +108,7 @@ fn below_zero(amount: &Amount) -> bool {
 }
 
 /// A figure with its bound before it: `au moins − 6 198 €`, `au plus 18 204 €`.
-fn bounded(text: String, bound: Bound) -> String {
+pub(super) fn bounded(text: String, bound: Bound) -> String {
     match bound {
         Bound::Exact => text,
         Bound::AtLeast => format!("{AT_LEAST} {text}"),
@@ -117,7 +117,7 @@ fn bounded(text: String, bound: Bound) -> String {
 }
 
 /// The word of a bound alone, none for an exact figure.
-fn bound_word(bound: Bound) -> Option<String> {
+pub(super) fn bound_word(bound: Bound) -> Option<String> {
     match bound {
         Bound::Exact => None,
         Bound::AtLeast => Some(AT_LEAST.to_string()),
@@ -251,14 +251,14 @@ fn part_of(part: StatementPart, line: FigureLine) -> FigureLine {
 
 /// The year of the first month when the forecast starts in January, the first year then being
 /// that calendar year; none otherwise, the year then spanning two.
-fn calendar_year_of(forecast: &Forecast, year: usize) -> Option<i32> {
+pub(super) fn calendar_year_of(forecast: &Forecast, year: usize) -> Option<i32> {
     let first = forecast.first_month();
     let offset = i32::try_from(year).ok()?;
     (first.month() == 1).then(|| first.year() + offset)
 }
 
 /// A whole number of things a sentence counts: `2 manquent`, `1 manque`.
-fn counted(count: usize, singular: &str, plural: &str) -> String {
+pub(super) fn counted(count: usize, singular: &str, plural: &str) -> String {
     shown_count(u64::try_from(count).unwrap_or(u64::MAX), singular, plural)
 }
 
@@ -266,22 +266,22 @@ fn counted(count: usize, singular: &str, plural: &str) -> String {
 
 /// The forecast of the base scenario or of a scenario, read once with what it holds, and computed:
 /// its sales of the first year, its result and its cash plan over the three years.
-struct FiguresRead {
+pub(super) struct FiguresRead {
     /// The name of the scenario read, none for the base scenario.
-    scenario: Option<String>,
-    forecast: Forecast,
-    sales: Vec<Sale>,
-    year: SalesOfTheYear,
-    charges: Vec<Charge>,
-    staff: Vec<StaffMember>,
-    investments: Vec<Investment>,
-    financing: Vec<Financing>,
-    result: ResultOfTheYears,
-    cash: CashPlan,
-    subject_to_vat: bool,
+    pub(super) scenario: Option<String>,
+    pub(super) forecast: Forecast,
+    pub(super) sales: Vec<Sale>,
+    pub(super) year: SalesOfTheYear,
+    pub(super) charges: Vec<Charge>,
+    pub(super) staff: Vec<StaffMember>,
+    pub(super) investments: Vec<Investment>,
+    pub(super) financing: Vec<Financing>,
+    pub(super) result: ResultOfTheYears,
+    pub(super) cash: CashPlan,
+    pub(super) subject_to_vat: bool,
 }
 
-async fn figures_read<U, P, V, N, E>(
+pub(super) async fn figures_read<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     scenario: Option<Uuid>,
 ) -> Result<FiguresRead, ErrorDto>
@@ -361,38 +361,38 @@ where
 
 impl FiguresRead {
     /// The figures of a year, from 0 for the first.
-    fn year_figures(&self, year: usize) -> Result<&ResultFigures, ErrorDto> {
+    pub(super) fn year_figures(&self, year: usize) -> Result<&ResultFigures, ErrorDto> {
         self.result.year(year).ok_or_else(no_forecast)
     }
 
-    fn bounds_of_the_costs(&self) -> Bound {
+    pub(super) fn bounds_of_the_costs(&self) -> Bound {
         self.result.bounds.of_the_costs()
     }
 
-    fn bounds_of_what_is_left(&self) -> Bound {
+    pub(super) fn bounds_of_what_is_left(&self) -> Bound {
         self.result.bounds.of_what_is_left()
     }
 
-    fn cost_is_complete(&self) -> bool {
+    pub(super) fn cost_is_complete(&self) -> bool {
         self.result.bounds.cost_is_complete()
     }
 
     /// The name of a sale of the forecast.
-    fn sale_name(&self, id: SaleId) -> Option<&str> {
+    pub(super) fn sale_name(&self, id: SaleId) -> Option<&str> {
         (self.sales.iter())
             .find(|sale| sale.id() == id)
             .map(|sale| sale.name().value())
     }
 
     /// The sales whose cost leaves something out, in their order.
-    fn incomplete_sales(&self) -> Vec<&Sale> {
+    pub(super) fn incomplete_sales(&self) -> Vec<&Sale> {
         (self.sales.iter())
             .filter(|sale| (self.year.sale(sale.id())).is_some_and(|year| !year.cost_is_complete()))
             .collect()
     }
 
     /// The net pay aimed for, as a sentence says it: `1 800 €`.
-    fn pay_said(&self) -> Option<String> {
+    pub(super) fn pay_said(&self) -> Option<String> {
         (self.result.net_pay_aimed_for.as_ref()).map(shown_amount_in_a_sentence)
     }
 
@@ -403,13 +403,13 @@ impl FiguresRead {
     }
 
     /// Whether a loan of the forecast carries interest.
-    fn has_loans(&self) -> bool {
+    pub(super) fn has_loans(&self) -> bool {
         (self.financing.iter())
             .any(|financing| matches!(financing.kind(), FinancingKind::Loan { .. }))
     }
 
     /// The month headings of the first year: `janv.`, `févr.`.
-    fn months_of_the_first_year(&self) -> Vec<String> {
+    pub(super) fn months_of_the_first_year(&self) -> Vec<String> {
         (self.forecast.months().into_iter())
             .map(|month| {
                 month
@@ -439,7 +439,7 @@ impl FiguresRead {
 // ---------- what is missing ----------
 
 /// Something missing with what to do, opening what gives it.
-fn missing_shown(read: &FiguresRead, missing: &MissingInTheForecast) -> MissingShown {
+pub(super) fn missing_shown(read: &FiguresRead, missing: &MissingInTheForecast) -> MissingShown {
     let first_sale = missing.sales.first().map(|id| Uuid::from(*id).to_string());
     let see_the_sale = |label: &str, detail: &str| MissingShown {
         label: label.to_string(),
@@ -492,7 +492,7 @@ fn missing_shown(read: &FiguresRead, missing: &MissingInTheForecast) -> MissingS
     }
 }
 
-fn every_missing(read: &FiguresRead) -> Vec<MissingShown> {
+pub(super) fn every_missing(read: &FiguresRead) -> Vec<MissingShown> {
     (read.result.missing.iter())
         .map(|missing| missing_shown(read, missing))
         .collect()
@@ -1696,7 +1696,7 @@ where
 const MONTHS_OF_TWO_YEARS: usize = 24;
 
 /// The heading of a year from 0: its calendar year (`2028`), or `Année 2` when the years span two.
-fn year_heading(read: &FiguresRead, year: usize) -> String {
+pub(super) fn year_heading(read: &FiguresRead, year: usize) -> String {
     calendar_year_of(&read.forecast, year).map_or_else(
         || format!("Ann\u{E9}e {}", year + 1),
         |year| year.to_string(),

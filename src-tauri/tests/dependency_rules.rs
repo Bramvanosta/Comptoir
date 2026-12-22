@@ -76,12 +76,13 @@ const NOT_CONTEXTS: &[&str] = &[
     "sqlite",
     "claude-api",
     "typeset",
+    "workbook",
     "example-data",
 ];
 
 /// The members that are packages serving any project: they name nothing of Comptoir, so they list
 /// no crate of the workspace, no context and no store.
-const PACKAGES: &[&str] = &["claude-api", "typeset"];
+const PACKAGES: &[&str] = &["claude-api", "typeset", "workbook"];
 
 /// The members that are test and development code: the example data. No production build holds
 /// one, and one lists no store and no context, as a context does not.
@@ -1319,6 +1320,32 @@ fn the_pdf_engine_is_a_package_that_lists_no_context_and_no_store() {
     // A package may list itself, for its tests.
     let itself = "[package]\nname = \"comptoir-typeset\"\n\n[dev-dependencies]\ncomptoir-typeset = { path = \".\" }\n";
     assert!(breaches("typeset", "crates/typeset/Cargo.toml", itself, "").is_empty());
+}
+
+/// The workbook (CPT-27.15) is a package serving any project: it lists no context, no store and no
+/// other crate of the workspace, nor a crate of I/O.
+#[test]
+fn the_workbook_is_a_package_that_lists_no_context_and_no_store() {
+    let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/workbook/Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
+    let listing = format!(
+        "{manifest}\n[dependencies.forecast]\npackage = \"comptoir-forecast\"\nworkspace = true\n\n[target.'cfg(unix)'.dependencies]\ncomptoir-sqlite = {{ workspace = true }}\ntokio = {{ workspace = true }}\n"
+    );
+
+    assert!(PACKAGES.contains(&"workbook"));
+    assert_eq!(
+        breaches("workbook", "crates/workbook/Cargo.toml", &manifest, ""),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        breaches("workbook", "crates/workbook/Cargo.toml", &listing, ""),
+        [
+            "crates/workbook/Cargo.toml: `[dependencies.forecast] package = \"comptoir-forecast\" workspace = true` lists `comptoir-forecast`, a crate of the workspace, which a package serving any project does not list",
+            "crates/workbook/Cargo.toml: `[target.'cfg(unix)'.dependencies] comptoir-sqlite = { workspace = true }` lists `comptoir-sqlite`, a store, which only the app crate composes",
+            "crates/workbook/Cargo.toml: `[target.'cfg(unix)'.dependencies] tokio = { workspace = true }` lists `tokio`, a crate of I/O, which only an adapter lists",
+        ]
+    );
 }
 
 /// The extensions of a font file.

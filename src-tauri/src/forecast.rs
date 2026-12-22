@@ -549,6 +549,10 @@ pub trait ForecastNeedsReading {
     fn channel_names(
         &self,
     ) -> impl std::future::Future<Output = Result<Vec<(Uuid, String)>, Self::Error>>;
+
+    /// The name of the venue, which the export of the forecast is titled with; none until one is
+    /// typed.
+    fn venue_name(&self) -> impl std::future::Future<Output = Result<Option<String>, Self::Error>>;
 }
 
 /// What the forecast needs read through the ports of the full costs as the application composes
@@ -619,5 +623,10 @@ where
             .iter()
             .map(|channel| (Uuid::from(channel.id()), channel.name().value().to_string()))
             .collect())
+    }
+
+    async fn venue_name(&self) -> Result<Option<String>, E> {
+        let venue = self.ports.venue.find_venue().await?;
+        Ok(venue.and_then(|venue| venue.name().map(|name| name.value().to_string())))
     }
 }
