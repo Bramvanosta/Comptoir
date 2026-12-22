@@ -168,7 +168,12 @@ export function PopUpField({
   readonly shown: string;
   readonly icon?: Icon;
   readonly isWarned?: boolean;
-  readonly items: readonly { readonly value: string; readonly label: string }[];
+  readonly items: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly icon?: Icon;
+    readonly isSeparated?: boolean;
+  }[];
   readonly value: string | undefined;
   readonly hint?: ReactNode;
   readonly onChoose: (value: string) => void;

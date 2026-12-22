@@ -2,7 +2,9 @@ import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
 import { ForecastChargesScreen } from "../forecast/charges-screen.tsx";
 import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
+import { ForecastFinancingScreen } from "../forecast/financing-screen.tsx";
 import { ForecastEntry } from "../forecast/forecast-entries.tsx";
+import { ForecastInvestmentsScreen } from "../forecast/investments-screen.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
 import { ForecastYearScreen } from "../forecast/year-screen.tsx";
@@ -108,10 +110,22 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastChargesScreen />,
   },
+  // Investissements, the investments and the inspector of the one selected (CPT-27.13).
+  {
+    path: Path.ForecastInvestments,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastInvestmentsScreen />,
+  },
+  // Financement, what pays the start, the start, and the inspector of the row selected (CPT-27.13).
+  {
+    path: Path.ForecastFinancing,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastFinancingScreen />,
+  },
   ...(
     [
-      [Path.ForecastInvestments, ForecastEntry.Investments],
-      [Path.ForecastFinancing, ForecastEntry.Financing],
       [Path.ForecastCash, ForecastEntry.Cash],
       [Path.ForecastThreeYears, ForecastEntry.ThreeYears],
       [Path.ForecastScenarios, ForecastEntry.Scenarios],

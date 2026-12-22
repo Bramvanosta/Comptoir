@@ -1,6 +1,8 @@
 import { PRODUCT_NAME } from "../product-name.ts";
 import {
   type About,
+  type AidAddition,
+  type AidChangeGiven,
   type Appearance,
   type AppearanceSetting,
   type ApplianceChange,
@@ -53,6 +55,9 @@ import {
   type HoursCorrection,
   type HoursSetting,
   type InvalidInput,
+  type InvestmentAddition,
+  type InvestmentChangeGiven,
+  type InvestmentWritten,
   type InvoiceChangeGiven,
   type InvoiceFileGiven,
   type InvoiceFilter,
@@ -64,6 +69,9 @@ import {
   type KwhPriceCorrection,
   type KwhPriceSetting,
   type LastExportShown,
+  type LoanAddition,
+  type LoanChangeGiven,
+  type LoanWritten,
   type MarketForecastKey,
   type NameLinking,
   type Offer,
@@ -117,6 +125,7 @@ import {
   type ShownChannel,
   type ShownChannels,
   type ShownChannelsOfARecipe,
+  type ShownFinancing,
   type ShownFixedCharges,
   type ShownForecast,
   type ShownForecastCharge,
@@ -126,12 +135,15 @@ import {
   type ShownForecastSummary,
   type ShownForecastYear,
   type ShownFullCost,
+  type ShownInvestment,
+  type ShownInvestments,
   type ShownInvoiceLineChange,
   type ShownInvoiceRead,
   type ShownInvoiceRecording,
   type ShownInvoices,
   type ShownJournalPage,
   type ShownKwhPrice,
+  type ShownLoan,
   type ShownMargin,
   type ShownOfferComparison,
   type ShownOfferMove,
@@ -887,6 +899,49 @@ export const desktopApi = {
   /** Deletes a person of the staff at once, undone from its banner; answers the charges left. */
   deleteStaffMember: (id: string): Promise<ShownForecastCharges> =>
     answered(() => commands.deleteStaffMember(id)),
+  /** The investments by category (CPT-27.32), of the base scenario or of the scenario given. */
+  listInvestments: (scenario: string | null): Promise<ShownInvestments> =>
+    answered(() => commands.listInvestments(scenario)),
+  /** One investment's inspector, of the base scenario or of the scenario given. */
+  readInvestment: (id: string, scenario: string | null): Promise<ShownInvestment> =>
+    answered(() => commands.readInvestment(id, scenario)),
+  /** Adds an investment as typed; answers the investments listed again with its inspector. */
+  addInvestment: (addition: InvestmentAddition): Promise<InvestmentWritten> =>
+    answered(() => commands.addInvestment(addition)),
+  /** Changes the fields given of an investment, as typed; answers the investments and its inspector. */
+  changeInvestment: (id: string, change: InvestmentChangeGiven): Promise<InvestmentWritten> =>
+    answered(() => commands.changeInvestment(id, change)),
+  /** Deletes an investment at once, undone from its banner; answers the investments left. */
+  deleteInvestment: (id: string): Promise<ShownInvestments> =>
+    answered(() => commands.deleteInvestment(id)),
+  /**
+   * The own contribution, the loans and the aids, and the start (CPT-27.32), of the base scenario
+   * or of the scenario given.
+   */
+  readFinancing: (scenario: string | null): Promise<ShownFinancing> =>
+    answered(() => commands.readFinancing(scenario)),
+  /** One loan's inspector, of the base scenario or of the scenario given. */
+  readLoan: (id: string, scenario: string | null): Promise<ShownLoan> =>
+    answered(() => commands.readLoan(id, scenario)),
+  /** Changes the own contribution, as typed; answers the financing again. */
+  changeOwnContribution: (amount: string): Promise<ShownFinancing> =>
+    answered(() => commands.changeOwnContribution(amount)),
+  /** Adds a loan as typed; answers the financing again with its inspector. */
+  addLoan: (addition: LoanAddition): Promise<LoanWritten> =>
+    answered(() => commands.addLoan(addition)),
+  /** Changes the fields given of a loan, as typed; answers the financing and its inspector. */
+  changeLoan: (id: string, change: LoanChangeGiven): Promise<LoanWritten> =>
+    answered(() => commands.changeLoan(id, change)),
+  /** Deletes a loan at once, undone from its banner; answers the financing left. */
+  deleteLoan: (id: string): Promise<ShownFinancing> => answered(() => commands.deleteLoan(id)),
+  /** Adds an aid as typed; answers the financing again, the aid's inspector in it. */
+  addAid: (addition: AidAddition): Promise<ShownFinancing> =>
+    answered(() => commands.addAid(addition)),
+  /** Changes the fields given of an aid, as typed; answers the financing again. */
+  changeAid: (id: string, change: AidChangeGiven): Promise<ShownFinancing> =>
+    answered(() => commands.changeAid(id, change)),
+  /** Deletes an aid at once, undone from its banner; answers the financing left. */
+  deleteAid: (id: string): Promise<ShownFinancing> => answered(() => commands.deleteAid(id)),
   /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
   listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
   /**
