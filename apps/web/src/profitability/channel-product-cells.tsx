@@ -1,4 +1,11 @@
-import { FieldType, InlineField, Menu, type MenuItem, TriggerLook } from "@comptoir/ui";
+import {
+  FieldType,
+  InlineField,
+  Menu,
+  type MenuItem,
+  TriggerLook,
+  whenPointerEnters,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -165,7 +172,7 @@ export function VatChoice({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the pop-up it holds takes the keys; the choices are read as it is reached.
-    <span className="channel-product-choice" onPointerEnter={read} onFocus={read}>
+    <span className="channel-product-choice" {...whenPointerEnters(read)} onFocus={read}>
       <Menu
         trigger={{
           look: TriggerLook.Text,
@@ -231,7 +238,7 @@ export function PackagingChoiceOf({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the pop-up it holds takes the keys; the choices are read as it is reached.
-    <span className="channel-product-choice" onPointerEnter={read} onFocus={read}>
+    <span className="channel-product-choice" {...whenPointerEnters(read)} onFocus={read}>
       <Menu
         trigger={{
           look: TriggerLook.Text,

@@ -222,7 +222,9 @@ export {
   type DragHandle,
   hasPointerEvents,
   useDragHandle,
+  type WhenEntered,
   type WhenMoved,
+  whenPointerEnters,
   whenPointerMoves,
 } from "./pointer/pointer.ts";
 export { Popover, type PopoverProps } from "./popover/popover.tsx";

@@ -26,6 +26,22 @@ export function whenPointerMoves<T extends Element>(
   return pageHasPointerEvents() ? { onPointerMove: handler } : { onMouseMove: handler };
 }
 
+/** The props of an element that reads the pointer entering it, whatever its WebKit sends. */
+export type WhenEntered<T extends Element> = Pick<
+  DOMAttributes<T>,
+  "onPointerEnter" | "onMouseEnter"
+>;
+
+/**
+ * The handler of the pointer entering an element, as the props of that element:
+ * `onPointerEnter` where the WebKit sends pointer events, `onMouseEnter` where it does not.
+ */
+export function whenPointerEnters<T extends Element>(
+  handler: (event: MouseEvent<T>) => void,
+): WhenEntered<T> {
+  return pageHasPointerEvents() ? { onPointerEnter: handler } : { onMouseEnter: handler };
+}
+
 // The button of a pointer a drag starts from: the main one, never the one that opens a menu.
 const PRIMARY_BUTTON = 0;
 
