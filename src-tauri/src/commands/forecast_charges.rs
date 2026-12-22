@@ -95,7 +95,7 @@ pub(super) fn range_of(estimate: &Estimate) -> Option<String> {
 }
 
 /// A dated change as a subtitle says it: `450 € dès janv. 2029`.
-fn change_said(change: &DatedChange) -> String {
+pub(super) fn change_said(change: &DatedChange) -> String {
     format!(
         "{} d\u{E8}s {}",
         shown_amount_in_a_sentence(&change.amount),

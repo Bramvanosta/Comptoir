@@ -521,7 +521,7 @@ where
 
 // ---------- the sales ----------
 
-fn way_key(kind: WayKind) -> SaleWayKey {
+pub(super) fn way_key(kind: WayKind) -> SaleWayKey {
     match kind {
         WayKind::VisitorsAndBasket => SaleWayKey::VisitorsAndBasket,
         WayKind::ByMarket => SaleWayKey::ByMarket,
@@ -531,7 +531,7 @@ fn way_key(kind: WayKind) -> SaleWayKey {
 }
 
 /// The way of a sale as the tag of the list says it.
-fn way_said(kind: WayKind) -> &'static str {
+pub(super) fn way_said(kind: WayKind) -> &'static str {
     match kind {
         WayKind::VisitorsAndBasket => "Fr\u{E9}quentation \u{D7} panier",
         WayKind::ByMarket => "Par march\u{E9}",
@@ -860,7 +860,7 @@ fn product_lines(
 }
 
 /// Why a cost leaves an item out, as a line says it.
-fn reason_said(reason: MissingReason) -> String {
+pub(super) fn reason_said(reason: MissingReason) -> String {
     match reason {
         MissingReason::NoOffer => "aucune offre, donc aucun prix".to_string(),
         MissingReason::NoPrice => "aucun prix".to_string(),
@@ -1535,13 +1535,29 @@ where
     let Some(forecast) = database(read_forecast(ports.unit).await)? else {
         return Err(no_forecast());
     };
+    Ok(calendar_of(&forecast))
+}
+
+/// The months a calendar says closed: `janvier fermé`, or `ouvert toute l'année`.
+pub(super) fn closed_said(forecast: &Forecast) -> String {
     let months = forecast.months();
-    let (days, seasons) = (forecast.days_open(), forecast.seasons());
+    let days = forecast.days_open();
     let closed: Vec<&str> = (0..months.len())
         .filter(|&at| days[at].is_zero())
         .map(|at| month_name(months[at]))
         .collect();
-    Ok(ShownCalendar {
+    if closed.is_empty() {
+        "ouvert toute l'ann\u{E9}e".to_string()
+    } else {
+        format!("{} ferm\u{E9}", closed.join(", "))
+    }
+}
+
+/// The calendar of the first year of a forecast.
+pub(super) fn calendar_of(forecast: &Forecast) -> ShownCalendar {
+    let months = forecast.months();
+    let (days, seasons) = (forecast.days_open(), forecast.seasons());
+    ShownCalendar {
         months: (0..months.len())
             .map(|at| CalendarMonth {
                 month: months[at].to_string(),
@@ -1556,12 +1572,8 @@ where
             })
             .collect(),
         days_said: format!("{} jours", number(&forecast.days_open_in_the_year())),
-        closed_said: if closed.is_empty() {
-            "ouvert toute l'ann\u{E9}e".to_string()
-        } else {
-            format!("{} ferm\u{E9}", closed.join(", "))
-        },
-    })
+        closed_said: closed_said(forecast),
+    }
 }
 
 /// Changes the days open and the season of a month of the first year, given as the wire writes

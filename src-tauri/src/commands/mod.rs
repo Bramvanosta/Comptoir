@@ -19,6 +19,7 @@ mod exports;
 mod fixed_charges;
 mod forecast;
 mod forecast_charges;
+mod forecast_figures;
 mod forecast_investments;
 mod full_costs;
 mod icons;
@@ -123,6 +124,10 @@ pub use forecast_charges::{
     change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
     delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
     read_staff_member_inner, remove_charge_change_inner,
+};
+pub use forecast_figures::{
+    read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
+    read_forecast_year_inner,
 };
 pub use forecast_investments::{
     add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
@@ -489,6 +494,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_investments::tauri_commands::add_aid,
             forecast_investments::tauri_commands::change_aid,
             forecast_investments::tauri_commands::delete_aid,
+            forecast_figures::tauri_commands::read_forecast_summary,
+            forecast_figures::tauri_commands::read_forecast_year,
+            forecast_figures::tauri_commands::read_forecast_cash,
+            forecast_figures::tauri_commands::read_forecast_three_years,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

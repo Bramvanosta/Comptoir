@@ -119,6 +119,10 @@ use crate::commands::{
     read_products_sold_on_channel_inner,
 };
 use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
+use crate::commands::{
+    read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
+    read_forecast_year_inner,
+};
 use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
@@ -1008,6 +1012,18 @@ routes! { shell;
     });
     "delete_aid" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_aid_inner(&ports, id).await)
+    });
+    "read_forecast_summary" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_summary_inner(&ports).await)
+    });
+    "read_forecast_year" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_year_inner(&ports).await)
+    });
+    "read_forecast_cash" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_cash_inner(&ports).await)
+    });
+    "read_forecast_three_years" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_three_years_inner(&ports).await)
     });
 }
 

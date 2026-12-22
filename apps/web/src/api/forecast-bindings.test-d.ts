@@ -4,6 +4,7 @@ import type {
   AidChangeGiven,
   CalendarMonth,
   CalendarMonthChange,
+  CashCalloutTone,
   ChargeRow,
   ChargeRowOf,
   ChargesSection,
@@ -11,6 +12,7 @@ import type {
   commands,
   DatedChangeGiven,
   ErrorDto,
+  FigureTone,
   FinancingRowOf,
   ForecastChangeGiven,
   ForecastChargeAddition,
@@ -22,6 +24,7 @@ import type {
   ForecastSaleChange,
   ForecastSaleWritten,
   ForecastStarted,
+  IncompleteCallout,
   InvestmentAddition,
   InvestmentChangeGiven,
   InvestmentWritten,
@@ -30,16 +33,21 @@ import type {
   LoanChangeGiven,
   LoanWritten,
   MarketForecastKey,
+  MissingOpens,
   SaleTagTone,
   SaleWayKey,
   SeasonKey,
   ShownCalendar,
   ShownFinancing,
   ShownForecast,
+  ShownForecastCash,
   ShownForecastCharge,
   ShownForecastCharges,
   ShownForecastSale,
   ShownForecastSales,
+  ShownForecastSummary,
+  ShownForecastThreeYears,
+  ShownForecastYear,
   ShownInvestment,
   ShownInvestments,
   ShownLoan,
@@ -332,5 +340,20 @@ describe("the commands of the investments and the financing", () => {
       message: string;
       data: { field: string };
     }>();
+  });
+
+  it("CPT-27.23 AC1 to AC4: the summary, the year, the cash plan and the three years are read", () => {
+    expectTypeOf<
+      Answer<typeof commands.readForecastSummary>
+    >().toEqualTypeOf<ShownForecastSummary>();
+    expectTypeOf<Answer<typeof commands.readForecastYear>>().toEqualTypeOf<ShownForecastYear>();
+    expectTypeOf<Answer<typeof commands.readForecastCash>>().toEqualTypeOf<ShownForecastCash>();
+    expectTypeOf<
+      Answer<typeof commands.readForecastThreeYears>
+    >().toEqualTypeOf<ShownForecastThreeYears>();
+    expectTypeOf<FigureTone>().toEqualTypeOf<"plain" | "good" | "warn" | "bad">();
+    expectTypeOf<CashCalloutTone>().toEqualTypeOf<"info" | "bad">();
+    expectTypeOf<MissingOpens>().toEqualTypeOf<"article" | "recipe" | "settings" | "sale">();
+    expectTypeOf<ShownForecastSummary["incomplete"]>().toEqualTypeOf<IncompleteCallout | null>();
   });
 });

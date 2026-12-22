@@ -57,6 +57,10 @@ use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
 use comptoir_lib::commands::{
     list_invoices_inner, read_invoice_files_inner, retry_invoice_reading_inner,
 };
+use comptoir_lib::commands::{
+    read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
+    read_forecast_year_inner,
+};
 use comptoir_lib::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use comptoir_lib::contract::{CountedParts, JournalChange};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
@@ -4261,4 +4265,56 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
         json!("unknown_investment")
     );
     assert_eq!(aid_deleted_twice["kind"], json!("unknown_financing"));
+}
+
+/// CPT-27.23 AC1 to AC4: the summary, the year, the cash plan and the three years asked over the
+/// loopback answer as their operations do, on the example data with its forecast at a venue
+/// subject to VAT: the statement said "hors taxes", the VAT paid back in the cash plan.
+#[tokio::test]
+async fn cpt_27_23_ac1_to_ac4_the_forecast_computed_asked_over_the_loopback_answers_as_its_operations_do()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+
+    let summary = invoke(address, "read_forecast_summary", &json!({})).await;
+    let summary_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_summary_inner(&ports).await
+    ));
+    let year = invoke(address, "read_forecast_year", &json!({})).await;
+    let year_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_year_inner(&ports).await
+    ));
+    let cash = invoke(address, "read_forecast_cash", &json!({})).await;
+    let cash_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_cash_inner(&ports).await
+    ));
+    let years = invoke(address, "read_forecast_three_years", &json!({})).await;
+    let years_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_three_years_inner(&ports).await
+    ));
+
+    assert_eq!(
+        (summary.status, summary.json()),
+        (200, summary_read.clone())
+    );
+    assert_eq!((year.status, year.json()), (200, year_read.clone()));
+    assert_eq!((cash.status, cash.json()), (200, cash_read.clone()));
+    assert_eq!((years.status, years.json()), (200, years_read.clone()));
+    assert_eq!(
+        summary_read["statement"]["subtitle"],
+        json!("en euros, hors taxes")
+    );
+    assert_eq!(year_read["toolbar"]["title"], json!("L'ann\u{E9}e 2027"));
+    assert!(
+        (cash_read["table"]["rows"]
+            .as_array()
+            .expect("its rows")
+            .iter())
+        .any(|row| row["label"] == json!("TVA revers\u{E9}e")),
+        "{cash_read}"
+    );
+    assert_eq!(
+        years_read["table"]["columns"],
+        json!(["2027", "2028", "2029"])
+    );
 }

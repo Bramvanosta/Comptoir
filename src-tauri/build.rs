@@ -227,6 +227,10 @@ const COMMANDS: &[&str] = &[
     "add_aid",
     "change_aid",
     "delete_aid",
+    "read_forecast_summary",
+    "read_forecast_year",
+    "read_forecast_cash",
+    "read_forecast_three_years",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

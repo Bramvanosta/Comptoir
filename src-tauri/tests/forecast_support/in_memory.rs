@@ -1,7 +1,8 @@
 //! The station of `ForecastStation` in memory: its forecast, its sales, its charges, its staff, its
 //! investments and its financing,
 //! the products of its channels, the cost of each recipe of the set, its fixed charges on the
-//! set's today, its VAT and what the forecast needs, copied from SQLite into the stores in memory
+//! set's today, its target hourly rate on the first day of the forecast, its VAT and what the
+//! forecast needs, copied from SQLite into the stores in memory
 //! at noon of the set's today; and `on_both!`, which asks an operation of the forecast on SQLite
 //! as the application composes it then in memory, so that a test finds both answers the same.
 //! Examples of a fictional tea room.
@@ -11,8 +12,9 @@ use std::sync::Arc;
 use comptoir_example_data::{channel_id, example_data};
 use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
-    ChannelId, FixedChargesOfTheVenue, ProductsForTheForecast, RecipeId, VenueVat, list_charges,
-    list_financing, list_investments, list_sales, list_staff, read_forecast,
+    ChannelId, FixedChargesOfTheVenue, ProductsForTheForecast, RecipeId,
+    TargetHourlyRateOfTheVenue, VenueVat, list_charges, list_financing, list_investments,
+    list_sales, list_staff, read_forecast,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
@@ -91,6 +93,7 @@ impl InMemoryStation {
             vat,
             needs,
             channel_names,
+            target,
         ) = forecast_ports!(
             on_sqlite.purchasing,
             on_sqlite.recipes,
@@ -140,7 +143,16 @@ impl InMemoryStation {
                 let vat = (ports.venue.venue_is_subject_to_vat().await).expect("the VAT read");
                 let needs = (ports.around.what_the_forecast_needs().await).expect("the needs read");
                 let names = ports.around.channel_names().await.expect("the names read");
-                (forecast, held, copied, fixed, vat, needs, names)
+                // The target hourly rate on the first day of the forecast, which its result reads.
+                let first_day =
+                    (forecast.as_ref()).and_then(|forecast| forecast.first_month().first_day());
+                let target = match first_day {
+                    Some(day) => (ports.venue.target_hourly_rate_on(day).await)
+                        .expect("the target hourly rate read")
+                        .map(|rate| (day, rate)),
+                    None => None,
+                };
+                (forecast, held, copied, fixed, vat, needs, names, target)
             }
         );
         let store = match forecast {
@@ -162,6 +174,10 @@ impl InMemoryStation {
             .fold(InMemoryVenue::default(), |venue, charge| {
                 venue.charging(&charge.name, vec![(today, charge.per_month)])
             });
+        let venue = match target {
+            Some((day, rate)) => venue.valuing_an_hour(day, rate),
+            None => venue,
+        };
         Self {
             unit: store.unit(recorder),
             products,

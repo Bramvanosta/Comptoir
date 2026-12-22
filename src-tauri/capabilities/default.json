@@ -196,6 +196,10 @@
     "allow-add-aid",
     "allow-change-aid",
     "allow-delete-aid",
+    "allow-read-forecast-summary",
+    "allow-read-forecast-year",
+    "allow-read-forecast-cash",
+    "allow-read-forecast-three-years",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]
