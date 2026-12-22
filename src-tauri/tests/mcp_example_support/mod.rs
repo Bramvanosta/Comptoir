@@ -7,9 +7,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use comptoir_example_data::example_data;
+use comptoir_journal::StationId;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
-use comptoir_lib::example_data::load_example_data;
+use comptoir_lib::example_data::{LoadOptions, load_example_data_with};
+use comptoir_lib::forecast::ForecastOfTheStation;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
@@ -35,6 +37,7 @@ pub struct Station {
     pub purchasing: Purchasing,
     pub recipes: Recipes,
     pub venue: VenueSettings,
+    pub forecast: ForecastOfTheStation,
     pub journal: Journal,
 }
 
@@ -64,6 +67,13 @@ impl Station {
         let venue = VenueSettings::of_the_person_at_the_station(
             &database,
             station,
+            Arc::clone(&clock),
+            ids(),
+            Arc::clone(&station_time),
+        );
+        let forecast = ForecastOfTheStation::of_the_person_at_the_station(
+            &database,
+            station,
             clock,
             ids(),
             Arc::clone(&station_time),
@@ -74,12 +84,19 @@ impl Station {
             purchasing,
             recipes,
             venue,
+            forecast,
             journal,
         }
     }
 
     pub async fn closed(self) {
-        drop((self.purchasing, self.recipes, self.venue, self.journal));
+        drop((
+            self.purchasing,
+            self.recipes,
+            self.venue,
+            self.forecast,
+            self.journal,
+        ));
         self.database.close().await;
     }
 }
@@ -88,19 +105,44 @@ impl Station {
 /// the venue made by the core in Paris.
 pub async fn example_folder() -> TempDir {
     let folder = TempDir::new().expect("a temporary folder");
-    let database = Database::open(folder.path())
+    let (database, station) = opened(folder.path()).await;
+    load_example_data_with(&database, station, &example_data(), LoadOptions::default())
         .await
-        .expect("the database opens");
+        .expect("the set loaded");
+    venue_made_in_paris(&database, station).await;
+    database.close().await;
+    folder
+}
+
+/// A throwaway data folder, the venue made by the core in Paris first, then the example data set
+/// loaded with `options`, which names the venue and makes it not subject to VAT when they ask, as
+/// the application loads the set into a folder it opened: with its forecast or without.
+pub async fn example_folder_with(options: LoadOptions) -> TempDir {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, station) = opened(folder.path()).await;
+    venue_made_in_paris(&database, station).await;
+    load_example_data_with(&database, station, &example_data(), options)
+        .await
+        .expect("the set loaded");
+    database.close().await;
+    folder
+}
+
+/// The database of `folder` opened, with its station.
+async fn opened(folder: &Path) -> (Database, StationId) {
+    let database = Database::open(folder).await.expect("the database opens");
     let station = database
         .station(&UuidV7Generator)
         .await
         .expect("the station");
-    load_example_data(&database, station, &example_data())
-        .await
-        .expect("the set loaded");
+    (database, station)
+}
+
+/// The venue made by the core in Paris, when the database has none.
+async fn venue_made_in_paris(database: &Database, station: StationId) {
     let paris = TimeZone::parse("Europe/Paris").expect("an example zone");
     venue_made_when_none(
-        &database,
+        database,
         station,
         MADE_AT_THE_OPENING,
         VenueMakingPorts {
@@ -111,8 +153,6 @@ pub async fn example_folder() -> TempDir {
     )
     .await
     .expect("the venue made");
-    database.close().await;
-    folder
 }
 
 /// The binary started on the folder on the set's today.

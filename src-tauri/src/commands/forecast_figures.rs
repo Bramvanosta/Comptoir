@@ -36,13 +36,16 @@ use super::forecast::{
     month_name, month_said, no_forecast, number, percent, reason_said, way_key, way_said,
 };
 use super::forecast_charges::{change_said, lower_first};
+use crate::contract::Ratio as ExactRatio;
 use crate::contract::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,
-    ChangeMonthShown, ChangeOfAYearShown, DatedChangeSaid, DatedChangesSaid, ErrorDto, FigureCell,
+    ChangeMonthShown, ChangeOfAYearShown, DatedChangeSaid, DatedChangesSaid, ErrorDto,
+    ExactBreakEven, ExactFigureLine, ExactFigureRow, ExactFigureTable, ExactForecastCash,
+    ExactForecastSummary, ExactLowestCash, ExactSaleOfTheYear, ExactWhatIsLeft, FigureCell,
     FigureLine, FigureLines, FigureRow, FigureTable, FigureTone, FirstMonthShown, ForecastToolbar,
     IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow, SalesOfTheYearShown,
     ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears, ShownForecastYear,
-    StatementPart, WhatChangesShown, WhatIsLeftShown,
+    StatementPart, WhatChangesShown, WhatIsLeftShown, WithExact,
 };
 use crate::forecast::ForecastNeedsReading;
 
@@ -154,14 +157,69 @@ fn cell_in_euros(amount: &Amount, trouble_below_zero: bool, bound: Bound) -> Fig
     }
 }
 
-fn row(label: &str, detail: Option<String>, cells: Vec<FigureCell>) -> FigureRow {
-    FigureRow {
-        label: label.to_string(),
-        detail,
-        cells,
-        total: false,
-        figure: false,
+/// The cells of a row, each with the amount it is written from.
+struct Cells {
+    shown: Vec<FigureCell>,
+    amounts: Vec<Amount>,
+}
+
+impl Cells {
+    /// Each amount in a cell written by `written`.
+    fn of(amounts: Vec<Amount>, written: impl Fn(&Amount) -> FigureCell) -> Self {
+        Self {
+            shown: amounts.iter().map(written).collect(),
+            amounts,
+        }
     }
+}
+
+/// A row of a table, with the amount of each of its cells: the assistant reads them exactly
+/// beside the cells (CPT-27.17).
+struct RowOf {
+    shown: FigureRow,
+    amounts: Vec<Amount>,
+}
+
+impl RowOf {
+    /// The row as a total.
+    fn total(mut self) -> Self {
+        self.shown.total = true;
+        self
+    }
+
+    /// The row whose cells are figures in the display face.
+    fn figure(mut self) -> Self {
+        self.shown.figure = true;
+        self
+    }
+}
+
+fn row(label: &str, detail: Option<String>, cells: Cells) -> RowOf {
+    RowOf {
+        shown: FigureRow {
+            label: label.to_string(),
+            detail,
+            cells: cells.shown,
+            total: false,
+            figure: false,
+        },
+        amounts: cells.amounts,
+    }
+}
+
+/// The rows of a table as a screen shows them, and their exact values by their labels.
+fn rows_and_exact(rows: Vec<RowOf>) -> (Vec<FigureRow>, ExactFigureTable) {
+    let exact = ExactFigureTable {
+        rows: (rows.iter())
+            .map(|row| ExactFigureRow {
+                label: row.shown.label.clone(),
+                cells: (row.amounts.iter())
+                    .map(|amount| ExactRatio::of(amount.euros()))
+                    .collect(),
+            })
+            .collect(),
+    };
+    (rows.into_iter().map(|row| row.shown).collect(), exact)
 }
 
 /// A detail and the bound of its figures said after it: `objectif 1 800 €, au plus`.
@@ -451,8 +509,9 @@ fn title_of_the_first_year(read: &FiguresRead, of: &str) -> String {
     }
 }
 
-/// The first year as a statement, from the turnover to what is left.
-fn statement(read: &FiguresRead, first: &ResultFigures) -> FigureLines {
+/// The first year as a statement, from the turnover to what is left, with the exact amount of
+/// each line, its sign as written.
+fn statement(read: &FiguresRead, first: &ResultFigures) -> (FigureLines, Vec<ExactFigureLine>) {
     let costs = read.bounds_of_the_costs();
     let left = read.bounds_of_what_is_left();
     let missing_names: Vec<String> = (read.result.missing.iter())
@@ -509,136 +568,174 @@ fn statement(read: &FiguresRead, first: &ResultFigures) -> FigureLines {
     let short_of_the_pay =
         (read.result.short_of_the_pay(0)).is_some_and(|short| short.sign() == Sign::Positive);
     let contributions = read.result.bounds.of_the_contributions();
-    let mut lines = vec![
-        line(
-            "Chiffre d'affaires",
-            Some(format!(
-                "{} sur {}",
-                counted(read.sales.len(), "vente", "ventes"),
-                counted(read.forecast.months_open(), "mois ouvert", "mois ouverts")
-            )),
-            euros(&first.turnover),
+    let mut lines: Vec<(FigureLine, Amount)> = vec![
+        (
+            line(
+                "Chiffre d'affaires",
+                Some(format!(
+                    "{} sur {}",
+                    counted(read.sales.len(), "vente", "ventes"),
+                    counted(read.forecast.months_open(), "mois ouvert", "mois ouverts")
+                )),
+                euros(&first.turnover),
+            ),
+            first.turnover.clone(),
         ),
-        part_of(
-            StatementPart::Material,
+        (
+            part_of(
+                StatementPart::Material,
+                FigureLine {
+                    tone: tone_of(&first.material, false, costs),
+                    ..line(
+                        "Mati\u{E8}re, emballages et \u{E9}nergie",
+                        Some(material_detail),
+                        bounded(taken(&first.material), costs),
+                    )
+                },
+            ),
+            out(&first.material),
+        ),
+        (
+            part_of(
+                StatementPart::ChannelFees,
+                line(
+                    "Frais des canaux",
+                    (!fees.is_empty()).then(|| fees.join(", ")),
+                    taken(&first.channel_fees()),
+                ),
+            ),
+            out(&first.channel_fees()),
+        ),
+        (
             FigureLine {
-                tone: tone_of(&first.material, false, costs),
+                tone: tone_of(&first.margin(), true, left),
+                total: true,
                 ..line(
-                    "Mati\u{E8}re, emballages et \u{E9}nergie",
-                    Some(material_detail),
-                    bounded(taken(&first.material), costs),
+                    "Marge sur co\u{FB}ts variables",
+                    (first.margin_rate().as_ref()).map(|rate| {
+                        format!(
+                            "{} du chiffre d'affaires",
+                            bounded(shown_percentage(rate), left)
+                        )
+                    }),
+                    bounded(euros(&first.margin()), left),
                 )
             },
+            first.margin(),
         ),
-        part_of(
-            StatementPart::ChannelFees,
-            line(
-                "Frais des canaux",
-                (!fees.is_empty()).then(|| fees.join(", ")),
-                taken(&first.channel_fees()),
-            ),
-        ),
-        FigureLine {
-            tone: tone_of(&first.margin(), true, left),
-            total: true,
-            ..line(
-                "Marge sur co\u{FB}ts variables",
-                (first.margin_rate().as_ref()).map(|rate| {
-                    format!(
-                        "{} du chiffre d'affaires",
-                        bounded(shown_percentage(rate), left)
-                    )
-                }),
-                bounded(euros(&first.margin()), left),
-            )
-        },
-        part_of(
-            StatementPart::Charges,
-            line(
-                "Charges fixes et annuelles",
-                Some(
-                    std::iter::once("celles de l'\u{E9}tablissement".to_string())
-                        .chain(each_year)
-                        .collect::<Vec<_>>()
-                        .join(", "),
+        (
+            part_of(
+                StatementPart::Charges,
+                line(
+                    "Charges fixes et annuelles",
+                    Some(
+                        std::iter::once("celles de l'\u{E9}tablissement".to_string())
+                            .chain(each_year)
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    ),
+                    taken(&first.charges),
                 ),
-                taken(&first.charges),
             ),
+            out(&first.charges),
         ),
     ];
     if !first.staff.is_zero() {
-        lines.push(part_of(
-            StatementPart::Charges,
-            line(
-                "Personnel",
-                Some(format!("{}, cotisations comprises", staff_names.join(", "))),
-                taken(&first.staff),
+        lines.push((
+            part_of(
+                StatementPart::Charges,
+                line(
+                    "Personnel",
+                    Some(format!("{}, cotisations comprises", staff_names.join(", "))),
+                    taken(&first.staff),
+                ),
             ),
+            out(&first.staff),
         ));
     }
+    let start_and_after = first.start.plus(&first.depreciation).plus(&first.interest);
     lines.extend([
-        part_of(
-            StatementPart::Charges,
-            line(
-                "D\u{E9}marrage, amortissements, int\u{E9}r\u{EA}ts",
-                Some(start_detail),
-                taken(&first.start.plus(&first.depreciation).plus(&first.interest)),
-            ),
-        ),
-        FigureLine {
-            tone: tone_of(&result, true, left),
-            total: true,
-            ..line(
-                "R\u{E9}sultat avant cotisations",
-                None,
-                bounded(euros(&result), left),
-            )
-        },
-        FigureLine {
-            tone: match read.forecast.contribution_rate() {
-                None => FigureTone::Warn,
-                Some(_) => tone_of(&first.contributions, false, contributions),
-            },
-            part: Some(StatementPart::Contributions),
-            ..line(
-                "Cotisations",
-                Some(
-                    match read.rate_said("du chiffre d'affaires", "du r\u{E9}sultat") {
-                        Some(rate) => format!("{rate}, le taux que tu as donn\u{E9}"),
-                        None => "taux \u{E0} donner".to_string(),
-                    },
+        (
+            part_of(
+                StatementPart::Charges,
+                line(
+                    "D\u{E9}marrage, amortissements, int\u{E9}r\u{EA}ts",
+                    Some(start_detail),
+                    taken(&start_and_after),
                 ),
-                bounded(taken(&first.contributions), contributions),
-            )
-        },
-        FigureLine {
-            tone: if below_zero(&what_is_left) {
-                FigureTone::Bad
-            } else if left != Bound::Exact || short_of_the_pay {
-                FigureTone::Warn
-            } else {
-                FigureTone::Plain
+            ),
+            out(&start_and_after),
+        ),
+        (
+            FigureLine {
+                tone: tone_of(&result, true, left),
+                total: true,
+                ..line(
+                    "R\u{E9}sultat avant cotisations",
+                    None,
+                    bounded(euros(&result), left),
+                )
             },
-            total: true,
-            ..line(
-                "Ce qui te reste",
-                Some(format!(
-                    "{} par mois en moyenne",
-                    bounded(euros(&left_a_month), left)
-                )),
-                bounded(euros(&what_is_left), left),
-            )
-        },
+            result.clone(),
+        ),
+        (
+            FigureLine {
+                tone: match read.forecast.contribution_rate() {
+                    None => FigureTone::Warn,
+                    Some(_) => tone_of(&first.contributions, false, contributions),
+                },
+                part: Some(StatementPart::Contributions),
+                ..line(
+                    "Cotisations",
+                    Some(
+                        match read.rate_said("du chiffre d'affaires", "du r\u{E9}sultat") {
+                            Some(rate) => format!("{rate}, le taux que tu as donn\u{E9}"),
+                            None => "taux \u{E0} donner".to_string(),
+                        },
+                    ),
+                    bounded(taken(&first.contributions), contributions),
+                )
+            },
+            out(&first.contributions),
+        ),
+        (
+            FigureLine {
+                tone: if below_zero(&what_is_left) {
+                    FigureTone::Bad
+                } else if left != Bound::Exact || short_of_the_pay {
+                    FigureTone::Warn
+                } else {
+                    FigureTone::Plain
+                },
+                total: true,
+                ..line(
+                    "Ce qui te reste",
+                    Some(format!(
+                        "{} par mois en moyenne",
+                        bounded(euros(&left_a_month), left)
+                    )),
+                    bounded(euros(&what_is_left), left),
+                )
+            },
+            what_is_left.clone(),
+        ),
     ]);
-    FigureLines {
+    let exact = (lines.iter())
+        .map(|(line, amount)| ExactFigureLine {
+            label: line.label.clone(),
+            value: ExactRatio::of(amount.euros()),
+        })
+        .collect();
+    let shown = FigureLines {
         title: "La premi\u{E8}re ann\u{E9}e".to_string(),
         subtitle: Some(if read.subject_to_vat {
             "en euros, hors taxes".to_string()
         } else {
             "en euros, sans TVA".to_string()
         }),
-        lines,
-    }
+        lines: lines.into_iter().map(|(line, _)| line).collect(),
+    };
+    (shown, exact)
 }
 
 /// The end of the ruler of the break-even: the largest of its figures and some more, up to the
@@ -742,10 +839,19 @@ fn break_even(read: &FiguresRead, first: &ResultFigures) -> BreakEvenShown {
     }
 }
 
-/// Each sale of the first year: its turnover, its variable costs with the shares of sales taken
-/// on it, and its margin rate.
-fn sales_of_the_year(read: &FiguresRead) -> SalesOfTheYearShown {
-    let rows = (read.sales.iter())
+/// A sale over the first year: its turnover, its variable costs with the shares of sales taken on
+/// it, the bound of its cost, its margin and its margin rate in percent, none without turnover.
+struct SaleOfTheFirstYear {
+    turnover: Amount,
+    variable: Amount,
+    bound: Bound,
+    margin: Amount,
+    rate: Option<Ratio>,
+}
+
+/// Each sale of the forecast over the first year, in their order.
+fn sales_of_the_first_year(read: &FiguresRead) -> Vec<(&Sale, SaleOfTheFirstYear)> {
+    (read.sales.iter())
         .filter_map(|sale| {
             let of_the_year = read.year.sale(sale.id())?;
             let figures = of_the_year.year();
@@ -758,10 +864,35 @@ fn sales_of_the_year(read: &FiguresRead) -> SalesOfTheYearShown {
                 .plus(&figures.flat_amounts)
                 .plus(&figures.placement)
                 .plus(&shares);
-            let bound = of_the_year.bound_of_the_cost();
             let margin = turnover.minus(&variable);
             let rate = (margin.euros().divided_by(turnover.euros()).ok())
                 .map(|rate| rate.times(&Ratio::from(CENTS)));
+            Some((
+                sale,
+                SaleOfTheFirstYear {
+                    turnover,
+                    variable,
+                    bound: of_the_year.bound_of_the_cost(),
+                    margin,
+                    rate,
+                },
+            ))
+        })
+        .collect()
+}
+
+/// Each sale of the first year: its turnover, its variable costs with the shares of sales taken
+/// on it, and its margin rate.
+fn sales_of_the_year(read: &FiguresRead) -> SalesOfTheYearShown {
+    let rows = (sales_of_the_first_year(read).into_iter())
+        .map(|(sale, of_the_year)| {
+            let SaleOfTheFirstYear {
+                turnover,
+                variable,
+                bound,
+                margin,
+                rate,
+            } = of_the_year;
             let (margin_rate, margin_tone) = match rate {
                 None => (NOTHING.to_string(), FigureTone::Plain),
                 Some(rate) => {
@@ -781,7 +912,7 @@ fn sales_of_the_year(read: &FiguresRead) -> SalesOfTheYearShown {
                 }
             };
             let kind = sale.way().kind();
-            Some(SaleOfTheYearRow {
+            SaleOfTheYearRow {
                 id: sale.id().to_string(),
                 name: sale.name().value().to_string(),
                 way: way_key(kind),
@@ -790,12 +921,55 @@ fn sales_of_the_year(read: &FiguresRead) -> SalesOfTheYearShown {
                 variable_costs: bounded(euros(&variable), bound),
                 margin_rate,
                 margin_tone,
-            })
+            }
         })
         .collect();
     SalesOfTheYearShown {
         title: "Par vente".to_string(),
         rows,
+    }
+}
+
+/// The exact turnover of the break-even, without pay and with the pay aimed for, as its marks
+/// say them.
+fn exact_break_even(read: &FiguresRead, first: &ResultFigures) -> ExactBreakEven {
+    let with = read.result.break_even_with_pay();
+    ExactBreakEven {
+        turnover: ExactRatio::of(first.turnover.euros()),
+        without_pay: (read.result.break_even_without_pay())
+            .map(|even| ExactRatio::of(even.turnover.euros())),
+        with_pay: (with.filter(|_| read.result.net_pay_aimed_for.is_some()))
+            .map(|even| ExactRatio::of(even.turnover.euros())),
+    }
+}
+
+/// The exact figures of each sale of the first year.
+fn exact_sales_of_the_year(read: &FiguresRead) -> Vec<ExactSaleOfTheYear> {
+    (sales_of_the_first_year(read).into_iter())
+        .map(|(sale, of_the_year)| ExactSaleOfTheYear {
+            id: sale.id().to_string(),
+            turnover: ExactRatio::of(of_the_year.turnover.euros()),
+            variable_costs: ExactRatio::of(of_the_year.variable.euros()),
+            margin_rate: of_the_year.rate.as_ref().map(ExactRatio::of),
+        })
+        .collect()
+}
+
+/// What is left exactly: a month on average, and an hour once the person's hours are typed with
+/// a cost complete, as the inspector says it.
+fn exact_what_is_left(read: &FiguresRead) -> ExactWhatIsLeft {
+    let a_month = read.result.left_a_month(0).unwrap_or_else(Amount::zero);
+    let an_hour = match (
+        read.cost_is_complete(),
+        read.result.left_an_hour(0),
+        read.hours_a_month(),
+    ) {
+        (true, Some(an_hour), Some(_)) => Some(ExactRatio::of(an_hour.euros())),
+        _ => None,
+    };
+    ExactWhatIsLeft {
+        a_month: ExactRatio::of(a_month.euros()),
+        an_hour,
     }
 }
 
@@ -1032,6 +1206,32 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
+    Ok(read_forecast_summary_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The summary as `read_forecast_summary_inner` reads it, with the exact values of its statement,
+/// its break-even, its sales and what is left beside it (CPT-27.17).
+pub async fn read_forecast_summary_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastSummary, ExactForecastSummary>, ErrorDto>
+where
+    U: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U: WriteUnit<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    N: ForecastNeedsReading<Error = E>,
+    E: Display,
+{
     let read = figures_read(ports, scenario).await?;
     let first = read.year_figures(0)?;
     let recipes_said = if read.cost_is_complete() {
@@ -1055,13 +1255,14 @@ where
             counted(incomplete, "co\u{FB}t incomplet", "co\u{FB}ts incomplets")
         ));
     }
-    Ok(ShownForecastSummary {
+    let (statement, exact_statement) = statement(&read, first);
+    let shown = ShownForecastSummary {
         toolbar: ForecastToolbar {
             title: title_of_the_first_year(&read, "Synth\u{E8}se"),
             subtitle,
         },
         incomplete: incomplete_callout(&read),
-        statement: statement(&read, first),
+        statement,
         break_even: break_even(&read, first),
         sales: sales_of_the_year(&read),
         what_is_left: what_is_left(&read),
@@ -1072,7 +1273,14 @@ where
             shown_day(&ports.station_time.today()),
             recipes_said,
         ),
-    })
+    };
+    let exact = ExactForecastSummary {
+        statement: exact_statement,
+        break_even: exact_break_even(&read, first),
+        sales: exact_sales_of_the_year(&read),
+        what_is_left: exact_what_is_left(&read),
+    };
+    Ok(WithExact { shown, exact })
 }
 
 // ---------- the year ----------
@@ -1102,17 +1310,20 @@ fn out(amount: &Amount) -> Amount {
 
 /// The rows of the first year month by month: each sale, the turnover, the variable costs, the
 /// staff, the charges with the depreciation, the contributions and what is left.
-fn rows_of_the_year(read: &FiguresRead) -> Vec<FigureRow> {
+fn rows_of_the_year(read: &FiguresRead) -> Vec<RowOf> {
     let months = read.result.first_year();
     let costs = read.bounds_of_the_costs();
     let left = read.bounds_of_what_is_left();
     let contributions = read.result.bounds.of_the_contributions();
     let each = |figure: &dyn Fn(&ResultFigures) -> Amount, trouble: bool, bound: Bound| {
-        (months.iter())
-            .map(|(_, figures)| cell(&figure(figures), trouble, bound))
-            .collect::<Vec<_>>()
+        Cells::of(
+            (months.iter())
+                .map(|(_, figures)| figure(figures))
+                .collect(),
+            |amount| cell(amount, trouble, bound),
+        )
     };
-    let mut rows: Vec<FigureRow> = (read.sales.iter())
+    let mut rows: Vec<RowOf> = (read.sales.iter())
         .map(|sale| {
             let of_the_sale = |figures: &ResultFigures| {
                 (figures.sales.iter())
@@ -1126,14 +1337,14 @@ fn rows_of_the_year(read: &FiguresRead) -> Vec<FigureRow> {
             )
         })
         .collect();
-    rows.push(FigureRow {
-        total: true,
-        ..row(
+    rows.push(
+        row(
             "Chiffre d'affaires",
             None,
             each(&|figures| figures.turnover.clone(), false, Bound::Exact),
         )
-    });
+        .total(),
+    );
     rows.push(row(
         "Co\u{FB}ts variables",
         bound_word(costs),
@@ -1168,14 +1379,14 @@ fn rows_of_the_year(read: &FiguresRead) -> Vec<FigureRow> {
         ),
         each(&|figures| out(&figures.contributions), false, contributions),
     ));
-    rows.push(FigureRow {
-        total: true,
-        ..row(
+    rows.push(
+        row(
             "Ce qui te reste",
             with_its_bound(read.pay_said().map(|pay| format!("objectif {pay}")), left),
             each(&ResultFigures::left, true, left),
         )
-    });
+        .total(),
+    );
     rows
 }
 
@@ -1198,9 +1409,35 @@ where
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
+    Ok(read_forecast_year_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The year as `read_forecast_year_inner` reads it, with the exact value of each cell of its table
+/// beside it (CPT-27.17).
+pub async fn read_forecast_year_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastYear, ExactFigureTable>, ErrorDto>
+where
+    U: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U: WriteUnit<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
     let read = figures_read(ports, scenario).await?;
     let first = read.year_figures(0)?;
-    Ok(ShownForecastYear {
+    let (rows, exact) = rows_and_exact(rows_of_the_year(&read));
+    let shown = ShownForecastYear {
         toolbar: ForecastToolbar {
             title: the_year_said(&read, "L'ann\u{E9}e", "La premi\u{E8}re ann\u{E9}e"),
             subtitle: format!(
@@ -1219,9 +1456,10 @@ where
             ),
             head: "Calendrier et ventes".to_string(),
             columns: read.months_of_the_first_year(),
-            rows: rows_of_the_year(&read),
+            rows,
         },
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 // ---------- the cash plan ----------
@@ -1272,7 +1510,7 @@ fn cash_callout(read: &FiguresRead) -> Result<CashCallout, ErrorDto> {
 
 /// The rows of the account month by month over the first year: its beginning, the start, the
 /// aids, what comes in and what goes out, and its end.
-fn rows_of_the_cash(read: &FiguresRead) -> Vec<FigureRow> {
+fn rows_of_the_cash(read: &FiguresRead) -> Vec<RowOf> {
     let months = read.cash.year(0);
     let bounds = read.cash.bounds;
     let (cash, costs, contributions) = (
@@ -1281,9 +1519,9 @@ fn rows_of_the_cash(read: &FiguresRead) -> Vec<FigureRow> {
         bounds.of_the_contributions(),
     );
     let each = |figure: &dyn Fn(&CashMonth) -> Amount, trouble: bool, bound: Bound| {
-        (months.iter())
-            .map(|month| cell(&figure(month), trouble, bound))
-            .collect::<Vec<_>>()
+        Cells::of(months.iter().map(figure).collect(), |amount| {
+            cell(amount, trouble, bound)
+        })
     };
     let flowing = |figure: &dyn Fn(&CashMonth) -> &Amount| {
         (months.iter()).any(|month| !figure(month).is_zero())
@@ -1365,14 +1603,14 @@ fn rows_of_the_cash(read: &FiguresRead) -> Vec<FigureRow> {
             each(&|month| out(&month.flows.vat), false, cash),
         ));
     }
-    rows.push(FigureRow {
-        total: true,
-        ..row(
+    rows.push(
+        row(
             "Fin du mois",
             bound_word(cash),
             each(&|month| month.end.clone(), true, cash),
         )
-    });
+        .total(),
+    );
     rows
 }
 
@@ -1396,8 +1634,42 @@ where
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
+    Ok(read_forecast_cash_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The cash plan as `read_forecast_cash_inner` reads it, with its exact lowest point and the exact
+/// value of each cell of its table beside it (CPT-27.17).
+pub async fn read_forecast_cash_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastCash, ExactForecastCash>, ErrorDto>
+where
+    U: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U: WriteUnit<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
     let read = figures_read(ports, scenario).await?;
-    Ok(ShownForecastCash {
+    let (rows, table) = rows_and_exact(rows_of_the_cash(&read));
+    let lowest = read.cash.lowest(0).ok_or_else(no_forecast)?;
+    let exact = ExactForecastCash {
+        lowest: ExactLowestCash {
+            month: lowest.month.to_string(),
+            amount: ExactRatio::of(lowest.end.euros()),
+        },
+        table,
+    };
+    let shown = ShownForecastCash {
         toolbar: ForecastToolbar {
             title: the_year_said(
                 &read,
@@ -1412,9 +1684,10 @@ where
             subtitle: in_euros(&read, "en euros, TVA comprise", "en euros"),
             head: "Le compte".to_string(),
             columns: read.months_of_the_first_year(),
-            rows: rows_of_the_cash(&read),
+            rows,
         },
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 // ---------- the three years ----------
@@ -1497,7 +1770,7 @@ fn what_changes(read: &FiguresRead, today: CalendarDay) -> WhatChangesShown {
 
 /// The rows of the three years: what they sell, cost and leave, a month against the pay aimed for,
 /// and the account at the end of each.
-fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
+fn rows_of_the_years(read: &FiguresRead) -> Vec<RowOf> {
     let years: Vec<(usize, &ResultFigures)> = (0..YEARS)
         .filter_map(|year| Some((year, read.result.year(year)?)))
         .collect();
@@ -1506,9 +1779,10 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
     let contributions = read.result.bounds.of_the_contributions();
     let cash = read.cash.bounds.of_the_cash();
     let each = |figure: &dyn Fn(&ResultFigures) -> Amount, trouble: bool, bound: Bound| {
-        (years.iter())
-            .map(|(_, figures)| cell_in_euros(&figure(figures), trouble, bound))
-            .collect::<Vec<_>>()
+        Cells::of(
+            (years.iter()).map(|(_, figures)| figure(figures)).collect(),
+            |amount| cell_in_euros(amount, trouble, bound),
+        )
     };
     let mut rows = vec![
         row(
@@ -1563,29 +1837,28 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
         ),
     ]);
     let pay = read.result.net_pay_aimed_for.as_ref();
-    let a_month: Vec<FigureCell> = (years.iter())
-        .map(|&(year, _)| {
-            let figure = read.result.left_a_month(year).unwrap_or_else(Amount::zero);
-            let tone = if below_zero(&figure) {
-                FigureTone::Bad
-            } else if left != Bound::Exact {
-                FigureTone::Warn
-            } else {
-                match pay {
-                    Some(pay) if figure.compare(pay) == Sign::Negative => FigureTone::Warn,
-                    Some(_) => FigureTone::Good,
-                    None => FigureTone::Plain,
-                }
-            };
-            FigureCell {
-                text: euros(&figure),
-                tone,
-            }
-        })
+    let months: Vec<Amount> = (years.iter())
+        .map(|&(year, _)| read.result.left_a_month(year).unwrap_or_else(Amount::zero))
         .collect();
-    rows.push(FigureRow {
-        figure: true,
-        ..row(
+    let a_month = Cells::of(months, |figure| {
+        let tone = if below_zero(figure) {
+            FigureTone::Bad
+        } else if left != Bound::Exact {
+            FigureTone::Warn
+        } else {
+            match pay {
+                Some(pay) if figure.compare(pay) == Sign::Negative => FigureTone::Warn,
+                Some(_) => FigureTone::Good,
+                None => FigureTone::Plain,
+            }
+        };
+        FigureCell {
+            text: euros(figure),
+            tone,
+        }
+    });
+    rows.push(
+        row(
             &match read.pay_said() {
                 Some(pay) => format!("Par mois, objectif {pay}"),
                 None => "Par mois".to_string(),
@@ -1593,20 +1866,20 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
             bound_word(left),
             a_month,
         )
-    });
+        .figure(),
+    );
+    let ends: Vec<Amount> = (years.iter())
+        .map(|&(year, _)| {
+            read.cash
+                .end_of_the_year(year)
+                .cloned()
+                .unwrap_or_else(Amount::zero)
+        })
+        .collect();
     rows.push(row(
         "Tr\u{E9}sorerie en fin d'ann\u{E9}e",
         bound_word(cash),
-        (years.iter())
-            .map(|&(year, _)| {
-                let end = read
-                    .cash
-                    .end_of_the_year(year)
-                    .cloned()
-                    .unwrap_or_else(Amount::zero);
-                cell_in_euros(&end, true, cash)
-            })
-            .collect(),
+        Cells::of(ends, |end| cell_in_euros(end, true, cash)),
     ));
     rows
 }
@@ -1631,6 +1904,31 @@ where
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
+    Ok(read_forecast_three_years_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The three years as `read_forecast_three_years_inner` reads them, with the exact value of each
+/// cell of their table beside them (CPT-27.17).
+pub async fn read_forecast_three_years_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastThreeYears, ExactFigureTable>, ErrorDto>
+where
+    U: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U: WriteUnit<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
     let read = figures_read(ports, scenario).await?;
     let span = match (
         calendar_year_of(&read.forecast, 0),
@@ -1639,7 +1937,8 @@ where
         (Some(first), Some(last)) => format!("{first} \u{E0} {last}"),
         _ => "Trois ann\u{E9}es".to_string(),
     };
-    Ok(ShownForecastThreeYears {
+    let (rows, exact) = rows_and_exact(rows_of_the_years(&read));
+    let shown = ShownForecastThreeYears {
         toolbar: ForecastToolbar {
             title: "Sur 3 ans".to_string(),
             subtitle: format!("{span}, la premi\u{E8}re mois par mois"),
@@ -1651,9 +1950,10 @@ where
             // The mockup leaves the head empty: the screen hides it, assistive technology reads it.
             head: "Les chiffres".to_string(),
             columns: (0..YEARS).map(|year| year_heading(&read, year)).collect(),
-            rows: rows_of_the_years(&read),
+            rows,
         },
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// The Tauri commands of the forecast computed, each its operation on the forecast of the

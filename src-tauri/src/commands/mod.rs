@@ -143,6 +143,21 @@ pub use forecast_scenarios::{
     read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
     rename_scenario_inner,
 };
+// The reads of the forecast with the exact values beside their figures, for the assistant
+// (CPT-27.17).
+pub use forecast::{list_forecast_sales_with_exact_inner, read_forecast_sale_with_exact_inner};
+pub use forecast_charges::{
+    list_forecast_charges_with_exact_inner, read_staff_member_with_exact_inner,
+};
+pub use forecast_figures::{
+    read_forecast_cash_with_exact_inner, read_forecast_summary_with_exact_inner,
+    read_forecast_three_years_with_exact_inner, read_forecast_year_with_exact_inner,
+};
+pub use forecast_investments::{
+    list_investments_with_exact_inner, read_financing_with_exact_inner,
+    read_investment_with_exact_inner, read_loan_with_exact_inner,
+};
+pub use forecast_scenarios::{read_scenario_with_exact_inner, read_sensitivity_with_exact_inner};
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
     read_full_cost_with_exact_inner, read_margins_of_product_inner,

@@ -11,6 +11,7 @@ pub mod answers;
 pub mod calls;
 mod deletions;
 mod doses;
+mod forecast;
 pub mod guide;
 mod in_one_call;
 mod invoices;

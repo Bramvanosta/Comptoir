@@ -37,10 +37,12 @@ use super::forecast_charges::{
 };
 use super::input::{name_refused, typed_euros};
 use crate::contract::{
-    AidAddition, AidChangeGiven, ChangeMonthShown, ErrorDto, FinancingRow, FinancingRowOf,
-    ForecastLine, InvestmentAddition, InvestmentChangeGiven, InvestmentRow, InvestmentWritten,
-    LoanAddition, LoanChangeGiven, LoanWritten, ShownAid, ShownFinancing, ShownInvestment,
-    ShownInvestments, ShownLoan, TheStartShown, WhatPaysTheStart, sentence_of,
+    AidAddition, AidChangeGiven, ChangeMonthShown, ErrorDto, ExactFigureLine, ExactFinancing,
+    ExactFinancingRow, ExactInvestment, ExactInvestments, ExactListedInvestment, ExactLoan,
+    FinancingRow, FinancingRowOf, ForecastLine, InvestmentAddition, InvestmentChangeGiven,
+    InvestmentRow, InvestmentWritten, LoanAddition, LoanChangeGiven, LoanWritten,
+    Ratio as ExactRatio, ShownAid, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan,
+    TheStartShown, WhatPaysTheStart, WithExact, sentence_of,
 };
 
 /// The years of a depreciation, said: `5 ans`, `1 an`, `non amorti` for none.
@@ -134,6 +136,39 @@ impl InvestmentsRead {
         }
     }
 
+    /// The exact amounts of the investments listed: those kept, low and high added, and each
+    /// one kept.
+    fn exact_listed(&self) -> ExactInvestments {
+        let added = |amount: fn(&Estimate) -> &Amount| {
+            let sum = (self.investments.iter()).fold(Amount::zero(), |sum, investment| {
+                sum.plus(amount(investment.estimate()))
+            });
+            ExactRatio::of(sum.euros())
+        };
+        ExactInvestments {
+            kept: added(|estimate| &estimate.kept),
+            low: added(|estimate| &estimate.low),
+            high: added(|estimate| &estimate.high),
+            investments: (self.investments.iter())
+                .map(|investment| ExactListedInvestment {
+                    kept: ExactRatio::of(investment.kept().euros()),
+                })
+                .collect(),
+        }
+    }
+
+    /// The exact depreciation a year of one investment, none when it is not depreciated.
+    fn exact_investment(&self, id: InvestmentId) -> Result<ExactInvestment, ErrorDto> {
+        let Some(investment) = (self.investments.iter()).find(|investment| investment.id() == id)
+        else {
+            return Err(unknown_investment());
+        };
+        Ok(ExactInvestment {
+            per_year: (investment.depreciation_years())
+                .map(|_| ExactRatio::of(investment.depreciation_of_a_year().euros())),
+        })
+    }
+
     /// One investment's inspector.
     fn inspector(&self, id: InvestmentId) -> Result<ShownInvestment, ErrorDto> {
         let Some(investment) = (self.investments.iter()).find(|investment| investment.id() == id)
@@ -183,8 +218,32 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
+    Ok(list_investments_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The investments as `list_investments_inner` lists them, with their exact amounts beside them
+/// (CPT-27.17).
+pub async fn list_investments_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownInvestments, ExactInvestments>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
     let read = in_the_scenario_of(ports.unit, scenario).await?;
-    Ok(investments_read(&read, ports).await?.listed())
+    let read = investments_read(&read, ports).await?;
+    Ok(WithExact {
+        shown: read.listed(),
+        exact: read.exact_listed(),
+    })
 }
 
 /// One investment's inspector: its amounts, its source, its depreciation, its note and its rate of
@@ -203,8 +262,33 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
+    Ok(read_investment_with_exact_inner(ports, id, scenario)
+        .await?
+        .shown)
+}
+
+/// One investment's inspector as `read_investment_inner` reads it, with its exact depreciation a
+/// year beside it (CPT-27.17).
+pub async fn read_investment_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownInvestment, ExactInvestment>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
     let read = in_the_scenario_of(ports.unit, scenario).await?;
-    investments_read(&read, ports).await?.inspector(id.into())
+    let read = investments_read(&read, ports).await?;
+    Ok(WithExact {
+        shown: read.inspector(id.into())?,
+        exact: read.exact_investment(id.into())?,
+    })
 }
 
 async fn written_investment<U, P, V, N, E>(
@@ -629,6 +713,55 @@ impl FinancingRead {
         }
     }
 
+    /// The exact values of the financing: the needs, the own contribution, each loan and aid with
+    /// the payment of a loan, each line of the start with its sign as written, what is left and
+    /// each aid in its month.
+    fn exact(&self) -> ExactFinancing {
+        let exact = |amount: &Amount| ExactRatio::of(amount.euros());
+        let start = &self.start;
+        let line = |label: &str, amount: &Amount| ExactFigureLine {
+            label: label.to_string(),
+            value: exact(amount),
+        };
+        ExactFinancing {
+            needs: exact(&start.needs()),
+            own_contribution: exact(self.forecast.own_contribution()),
+            financing: (self.financing.iter())
+                .map(|financing| ExactFinancingRow {
+                    id: financing.id().to_string(),
+                    amount: exact(financing.amount()),
+                    payment: (financing.schedule(self.forecast.first_month()))
+                        .map(|schedule| exact(&schedule.payment)),
+                })
+                .collect(),
+            start: vec![
+                line("Apport et pr\u{EA}ts", &start.resources()),
+                line("Investissements", &Amount::zero().minus(&start.investments)),
+                line("D\u{E9}marrage", &Amount::zero().minus(&start.start)),
+            ],
+            left: exact(&start.left()),
+            aids: (start.aids.iter())
+                .filter_map(|(id, _, amount)| {
+                    let aid = self.financing.iter().find(|one| one.id() == *id)?;
+                    Some(line(aid.name().value(), amount))
+                })
+                .collect(),
+        }
+    }
+
+    /// The exact payment and interest of one loan.
+    fn exact_loan(&self, id: FinancingId) -> Result<ExactLoan, ErrorDto> {
+        let schedule = (self.financing.iter())
+            .find(|one| one.id() == id)
+            .filter(|one| matches!(one.kind(), FinancingKind::Loan { .. }))
+            .and_then(|one| one.schedule(self.forecast.first_month()))
+            .ok_or_else(unknown_financing)?;
+        Ok(ExactLoan {
+            payment: ExactRatio::of(schedule.payment.euros()),
+            interest: ExactRatio::of(schedule.interest().euros()),
+        })
+    }
+
     /// One loan's inspector, with what its schedule says it costs.
     fn loan(&self, id: FinancingId) -> Result<ShownLoan, ErrorDto> {
         let Some(financing) = self.financing.iter().find(|one| one.id() == id) else {
@@ -699,8 +832,33 @@ where
     U::Stores: ForecastStores<E>,
     E: Display,
 {
+    Ok(read_financing_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The financing as `read_financing_inner` reads it, with the exact values of its figures beside
+/// it (CPT-27.17).
+pub async fn read_financing_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownFinancing, ExactFinancing>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>
+        + ChargeReading<Error = E>
+        + FinancingReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    E: Display,
+{
     let read = in_the_scenario_of(ports.unit, scenario).await?;
-    Ok(financing_read(&read).await?.shown())
+    let read = financing_read(&read).await?;
+    Ok(WithExact {
+        shown: read.shown(),
+        exact: read.exact(),
+    })
 }
 
 /// One loan's inspector: its amount, its rate, its months and its deferral, its payment and its
@@ -720,8 +878,32 @@ where
     U::Stores: ForecastStores<E>,
     E: Display,
 {
+    Ok(read_loan_with_exact_inner(ports, id, scenario).await?.shown)
+}
+
+/// One loan's inspector as `read_loan_inner` reads it, with its exact payment and interest beside
+/// it (CPT-27.17).
+pub async fn read_loan_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownLoan, ExactLoan>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>
+        + ChargeReading<Error = E>
+        + FinancingReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    E: Display,
+{
     let read = in_the_scenario_of(ports.unit, scenario).await?;
-    financing_read(&read).await?.loan(id.into())
+    let read = financing_read(&read).await?;
+    Ok(WithExact {
+        shown: read.loan(id.into())?,
+        exact: read.exact_loan(id.into())?,
+    })
 }
 
 async fn written_loan<U, P, V, N, E>(
