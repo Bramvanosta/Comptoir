@@ -78,11 +78,6 @@ pub struct PieceCost {
 }
 
 impl PieceCost {
-    /// Whether nothing is missing.
-    pub fn is_complete(&self) -> bool {
-        self.missing.is_empty()
-    }
-
     /// The material, the packaging and the energy of a piece: its cost before the fees of its
     /// channel.
     pub fn before_the_fees(&self) -> Amount {
@@ -144,11 +139,6 @@ pub struct RecipeCost {
 }
 
 impl RecipeCost {
-    /// Whether nothing is missing.
-    pub fn is_complete(&self) -> bool {
-        self.missing.is_empty()
-    }
-
     /// The cost of a piece: its material and its energy.
     pub fn of_a_piece(&self) -> Amount {
         self.material.plus(&self.energy)
