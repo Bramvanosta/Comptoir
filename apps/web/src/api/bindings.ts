@@ -2276,7 +2276,8 @@ export type FigureTone = "plain" | "good" | "warn" | "bad" | "muted";
 /**
  *  A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
  *  or its aid (`null` for the own contribution), its title, its subtitle (`4 % sur 5 ans, 184 € par
- *  mois`) and its amount (`10 000 €`).
+ *  mois`), its amount (`10 000 €`), and whether it is a loan without interest, which the screen
+ *  draws apart from a loan with interest (CPT-27.13).
  */
 export type FinancingRow = {
 	of: FinancingRowOf,
@@ -2284,6 +2285,7 @@ export type FinancingRow = {
 	title: string,
 	subtitle: string,
 	value: string,
+	interestFree: boolean,
 };
 
 /**  What a row of the financing is: the own contribution, a loan or an aid. */
@@ -4711,6 +4713,23 @@ export type SharedSaleShown = {
 export type SharedSalesGiven = { kind: "every" } | { kind: "named"; sales: string[] };
 
 /**
+ *  One aid's inspector (CPT-27.13, gap G-27.32-1): its name, what it is (`Aide, rien à
+ *  rembourser`), its amount as its field holds it, the month it is paid in as the wire writes it
+ *  (`2027-04`) and said (`avr. 2027`), its source and its note.
+ */
+export type ShownAid = {
+	id: string,
+	name: string,
+	subtitle: string,
+	amount: string,
+	month: string,
+	monthShown: string,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	note: string | null,
+};
+
+/**
  *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
  *  (`6`), its utilisation written (`60 %`) and as its field holds it (`60`), and the key of its icon
  *  in the catalogue (`four`).
@@ -5067,12 +5086,17 @@ export type ShownDoseWeight = {
 
 /**
  *  The financing of the forecast: the toolbar's subtitle (`14 150 € de besoins au départ`), what
- *  pays the start and the start.
+ *  pays the start and the start; the own contribution as its field holds it (`8 000,00`), each
+ *  aid's inspector in the order of the rows, and the months an aid may be paid in, the 36 of the
+ *  three years (CPT-27.13).
  */
 export type ShownFinancing = {
 	toolbarSubtitle: string,
 	whatPays: WhatPaysTheStart,
 	start: TheStartShown,
+	ownContribution: string,
+	aids: ShownAid[],
+	monthChoices: ChangeMonthShown[],
 };
 
 /**

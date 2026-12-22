@@ -30,7 +30,8 @@ function fieldOf(failure: ErrorDto): string | undefined {
 /**
  * What the screen says of a refusal of the core, by its kind: an amount below zero, a range upside
  * down, a rate out of its bounds, a month changed twice, a name taken or not a name, nothing or no
- * number typed, a charge, a person, a sale or a change gone.
+ * number typed, a depreciation, the months of a loan or the month of an aid out of their bounds,
+ * a charge, a person, a sale, a change, an investment, a loan or an aid gone.
  */
 function saidOf(t: TFunction, failure: ErrorDto): string {
   switch (failure.kind) {
@@ -75,6 +76,22 @@ function saidOf(t: TFunction, failure: ErrorDto): string {
       return t("forecast.charges.refused.chargeGone");
     case "unknown_staff_member":
       return t("forecast.charges.refused.memberGone");
+    case "invalid_depreciation":
+      return t("forecast.charges.refused.depreciation");
+    case "invalid_loan":
+      return t(
+        failure.data.field === "months"
+          ? "forecast.charges.refused.months"
+          : failure.data.field === "deferral"
+            ? "forecast.charges.refused.deferral"
+            : "forecast.charges.refused.yearlyRate",
+      );
+    case "invalid_month":
+      return t("forecast.charges.refused.month");
+    case "unknown_investment":
+      return t("forecast.charges.refused.investmentGone");
+    case "unknown_financing":
+      return t("forecast.charges.refused.financingGone");
     default:
       return t("forecast.charges.refused.failed");
   }
@@ -106,6 +123,8 @@ export function useChargeWrite<Written>(onAnswered: (written: Written) => void):
   readonly isSending: boolean;
   readonly refusal: ChargeRefusal | undefined;
   readonly write: (asked: () => Promise<Written>) => Promise<boolean>;
+  /** Says what the screen refuses before it sends anything: a number of years or months not whole. */
+  readonly refuse: (refusal: ChargeRefusal) => void;
 } {
   const { t } = useTranslation();
   const [isSending, setIsSending] = useState(false);
@@ -129,5 +148,5 @@ export function useChargeWrite<Written>(onAnswered: (written: Written) => void):
     setRefusal(chargeRefusalOf(t, done));
     return false;
   }
-  return { isSending, refusal, write };
+  return { isSending, refusal, write, refuse: setRefusal };
 }

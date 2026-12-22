@@ -2914,3 +2914,15 @@ Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-45): with th
 
 - **The tag says it short.** In the table, a missing weight, of a litre or of a piece, is "Poids manquant"; its whole text is shown under the pointer and is what assistive technology reads. The inspector of the article says it whole, as before.
 - **The columns keep their room.** The column Article keeps room for about twenty characters of the name beside its badge (`ColumnWidth.Name` of the `Table` of `packages/ui`); the tags of the column Prix are no wider than a bound, past which they are cut with an ellipsis, their whole text under the pointer (`ColumnWidth.Bounded`). The gap from the mockup is G-rc3-45 of `tickets/25-interface-on-prune-a/gaps.md`.
+
+### The investments and the financing on Investissements and Financement
+
+Claude's calls of 2026-12-22, made while building CPT-27.13 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **What the core adds to the financing.** Each row says whether it is a loan without interest (`interestFree`), for its icon; the financing gives the own contribution as its field holds it (`ownContribution`), each aid with its amount, its month and its note (`aids`), and the 36 months of the three years (`monthChoices`), for the inspector of an aid (G-27.32-1). The start writes its lines below zero with a minus and a space, "− 12 500 €", and its aids "+ 1 500 €", as the mockup (G-27.32-2).
+- **The icon of a row.** An investment takes the icon of its category, a loan the coins or, without interest, the hand, the own contribution a user, an aid a gift (G-27.13-1).
+- **The category of an investment.** It is chosen in the inspector from the categories used, or a new one named (G-27.13-2).
+- **An investment, a loan or an aid added.** "Ajouter un investissement" asks its name and its category; "Ajouter un prêt ou une aide" opens a menu, "Un prêt" or "Une aide", then asks its name. Each starts to estimate, at 0 €, an investment not depreciated, a loan at 0 % over 60 months without deferral, an aid in the first month; added, it is listed and selected (G-27.13-3).
+- **The depreciation and the durations.** "Sur" emptied leaves an investment not depreciated; a number of years, months or a deferral that is not whole is refused on its field before it is sent.
+- **The inspector selected first.** Investissements selects its first investment and Financement its first row, the own contribution, whose inspector gives its amount alone (G-27.13-4); a loan's inspector shows no source, as the mockup draws it.
+- **Said in Activité.** An investment and a loan are written in the masculine ("Supprimé"), an aid in the feminine ("Supprimée"), the financing being told apart by its name, whose first word is "Aide".

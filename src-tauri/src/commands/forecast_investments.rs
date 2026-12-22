@@ -32,13 +32,15 @@ use super::forecast::{
     month_name, month_said, no_forecast, number, on, percent, source_key, source_of, source_said,
     typed_month, typed_percent,
 };
-use super::forecast_charges::{kept_said, lower_first, range_of, tone_of};
+use super::forecast_charges::{
+    MONTHS_OF_THE_THREE_YEARS, kept_said, lower_first, month_short, range_of, tone_of,
+};
 use super::input::{name_refused, typed_euros};
 use crate::contract::{
-    AidAddition, AidChangeGiven, ErrorDto, FinancingRow, FinancingRowOf, ForecastLine,
-    InvestmentAddition, InvestmentChangeGiven, InvestmentRow, InvestmentWritten, LoanAddition,
-    LoanChangeGiven, LoanWritten, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan,
-    TheStartShown, WhatPaysTheStart, sentence_of,
+    AidAddition, AidChangeGiven, ChangeMonthShown, ErrorDto, FinancingRow, FinancingRowOf,
+    ForecastLine, InvestmentAddition, InvestmentChangeGiven, InvestmentRow, InvestmentWritten,
+    LoanAddition, LoanChangeGiven, LoanWritten, ShownAid, ShownFinancing, ShownInvestment,
+    ShownInvestments, ShownLoan, TheStartShown, WhatPaysTheStart, sentence_of,
 };
 
 /// The years of a depreciation, said: `5 ans`, `1 an`, `non amorti` for none.
@@ -397,9 +399,20 @@ fn duration_said(months: u32) -> String {
     }
 }
 
-/// An amount taken from the account, as a line of the start writes it: `-12 500 €`.
+/// The minus of an amount taken from the account, as the screens of the forecast write it, the
+/// amount after a space that never breaks (gap G-27.32-2).
+const MINUS: &str = "\u{2212}\u{A0}";
+
+/// The plus of an aid paid in its month, as the mockup writes it: `+ 1 500 €`.
+const PLUS: &str = "+\u{A0}";
+
+/// An amount taken from the account, as a line of the start writes it with the typographic minus
+/// of the forecast: `− 12 500 €`, `0 €` for nothing.
 fn taken(amount: &Amount) -> String {
-    shown_amount_to_the_euro(&Amount::zero().minus(amount))
+    if amount.is_zero() {
+        return shown_amount_to_the_euro(amount);
+    }
+    format!("{MINUS}{}", shown_amount_to_the_euro(amount))
 }
 
 /// The forecast, its loans and aids, its charges and its start, read together.
@@ -484,16 +497,22 @@ impl FinancingRead {
             title: "Apport".to_string(),
             subtitle: "le tien".to_string(),
             value: shown_amount_to_the_euro(self.forecast.own_contribution()),
+            interest_free: false,
         };
         let each = self.financing.iter().map(|financing| {
-            let (of, subtitle) = match financing.kind() {
-                FinancingKind::Loan { .. } => (FinancingRowOf::Loan, self.loan_said(financing)),
+            let (of, subtitle, interest_free) = match financing.kind() {
+                FinancingKind::Loan { yearly_rate, .. } => (
+                    FinancingRowOf::Loan,
+                    self.loan_said(financing),
+                    yearly_rate.is_zero(),
+                ),
                 FinancingKind::Aid { month, .. } => (
                     FinancingRowOf::Aid,
                     format!(
                         "vers\u{E9}e en {}, rien \u{E0} rembourser",
                         self.aid_month_said(*month)
                     ),
+                    false,
                 ),
             };
             FinancingRow {
@@ -502,6 +521,7 @@ impl FinancingRead {
                 title: financing.name().value().to_string(),
                 subtitle,
                 value: shown_amount_to_the_euro(financing.amount()),
+                interest_free,
             }
         });
         std::iter::once(own).chain(each).collect()
@@ -550,15 +570,52 @@ impl FinancingRead {
                     Some(line(
                         aid.name().value(),
                         Some(format!("vers\u{E9}e en {}", self.aid_month_said(*month))),
-                        format!("+{}", shown_amount_to_the_euro(amount)),
+                        format!("{PLUS}{}", shown_amount_to_the_euro(amount)),
                     ))
                 })
                 .collect(),
         }
     }
 
+    /// Each aid's inspector, in the order of the rows (gap G-27.32-1).
+    fn aids(&self) -> Vec<ShownAid> {
+        (self.financing.iter())
+            .filter_map(|financing| {
+                let FinancingKind::Aid { amount, month } = financing.kind() else {
+                    return None;
+                };
+                Some(ShownAid {
+                    id: financing.id().to_string(),
+                    name: financing.name().value().to_string(),
+                    subtitle: "Aide, rien \u{E0} rembourser".to_string(),
+                    amount: shown_amount_value(amount),
+                    month: month.to_string(),
+                    month_shown: month_short(*month),
+                    source: source_key(financing.source()),
+                    source_shown: source_said(financing.source()).to_string(),
+                    note: financing.note().map(|note| note.value().to_string()),
+                })
+            })
+            .collect()
+    }
+
+    /// The months an aid may be paid in: the 36 of the three years from the first month.
+    fn month_choices(&self) -> Vec<ChangeMonthShown> {
+        let first = self.forecast.first_month();
+        (0..MONTHS_OF_THE_THREE_YEARS)
+            .filter_map(|at| first.after(at))
+            .map(|month| ChangeMonthShown {
+                month: month.to_string(),
+                shown: month_short(month),
+            })
+            .collect()
+    }
+
     fn shown(&self) -> ShownFinancing {
         ShownFinancing {
+            own_contribution: shown_amount_value(self.forecast.own_contribution()),
+            aids: self.aids(),
+            month_choices: self.month_choices(),
             toolbar_subtitle: format!(
                 "{} de besoins au d\u{E9}part",
                 shown_amount_to_the_euro(&self.start.needs())

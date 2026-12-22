@@ -140,8 +140,8 @@ pub use forecast_figures::{
 pub use forecast_investments::{
     AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,
     InvestmentChangeGiven, InvestmentRow, InvestmentWritten, LoanAddition, LoanChangeGiven,
-    LoanWritten, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan, TheStartShown,
-    WhatPaysTheStart,
+    LoanWritten, ShownAid, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan,
+    TheStartShown, WhatPaysTheStart,
 };
 pub use forecast_scenarios::{
     AmountGiven, AmountOfGiven, LineNumberGiven, MonthsGiven, NumberGiven, PercentageGiven,

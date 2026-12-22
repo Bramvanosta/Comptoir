@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::forecast::{AssumptionSourceKey, ForecastLine};
-use super::forecast_charges::ChargeValueTone;
+use super::forecast_charges::{ChangeMonthShown, ChargeValueTone};
 use super::reading::{given, present};
 
 /// A row of the investments, as the mockup writes it: the identifier of its investment, its title
@@ -137,7 +137,8 @@ pub enum FinancingRowOf {
 
 /// A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
 /// or its aid (`null` for the own contribution), its title, its subtitle (`4 % sur 5 ans, 184 € par
-/// mois`) and its amount (`10 000 €`).
+/// mois`), its amount (`10 000 €`), and whether it is a loan without interest, which the screen
+/// draws apart from a loan with interest (CPT-27.13).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FinancingRow {
@@ -146,6 +147,7 @@ pub struct FinancingRow {
     pub title: String,
     pub subtitle: String,
     pub value: String,
+    pub interest_free: bool,
 }
 
 /// What pays the start: its title and its subtitle (`Ce qui le paie`, `apport, prêts et aides`),
@@ -171,14 +173,36 @@ pub struct TheStartShown {
     pub aids: Vec<ForecastLine>,
 }
 
+/// One aid's inspector (CPT-27.13, gap G-27.32-1): its name, what it is (`Aide, rien à
+/// rembourser`), its amount as its field holds it, the month it is paid in as the wire writes it
+/// (`2027-04`) and said (`avr. 2027`), its source and its note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownAid {
+    pub id: String,
+    pub name: String,
+    pub subtitle: String,
+    pub amount: String,
+    pub month: String,
+    pub month_shown: String,
+    pub source: AssumptionSourceKey,
+    pub source_shown: String,
+    pub note: Option<String>,
+}
+
 /// The financing of the forecast: the toolbar's subtitle (`14 150 € de besoins au départ`), what
-/// pays the start and the start.
+/// pays the start and the start; the own contribution as its field holds it (`8 000,00`), each
+/// aid's inspector in the order of the rows, and the months an aid may be paid in, the 36 of the
+/// three years (CPT-27.13).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownFinancing {
     pub toolbar_subtitle: String,
     pub what_pays: WhatPaysTheStart,
     pub start: TheStartShown,
+    pub own_contribution: String,
+    pub aids: Vec<ShownAid>,
+    pub month_choices: Vec<ChangeMonthShown>,
 }
 
 /// One loan's inspector: its name, what it is (`Prêt avec intérêts`), its amount, its yearly rate
