@@ -211,6 +211,8 @@
     "allow-read-sensitivity",
     "allow-read-base-scenario",
     "allow-list-scenario-choices",
+    "allow-read-forecast-export",
+    "allow-export-forecast-workbook",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

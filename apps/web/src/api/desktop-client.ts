@@ -48,6 +48,8 @@ import {
   type ForecastChargeAddition,
   type ForecastChargeChange,
   type ForecastChargeWritten,
+  type ForecastExportChoice,
+  type ForecastExported,
   type ForecastSaleAddition,
   type ForecastSaleChange,
   type ForecastSaleWritten,
@@ -131,6 +133,7 @@ import {
   type ShownFixedCharges,
   type ShownForecast,
   type ShownForecastCash,
+  type ShownForecastExport,
   type ShownForecastCharge,
   type ShownForecastCharges,
   type ShownForecastSale,
@@ -969,6 +972,15 @@ export const desktopApi = {
   /** What a change of a scenario can set, each value beside its value in the base (CPT-27.14). */
   listScenarioChoices: (): Promise<ShownScenarioChoices> =>
     answered(() => commands.listScenarioChoices()),
+  /** The sheet "Exporter le prévisionnel": what a cost missing leaves out, the parts and the scenarios. */
+  readForecastExport: (): Promise<ShownForecastExport> =>
+    answered(() => commands.readForecastExport()),
+  /**
+   * Writes the workbook of the forecast where the save dialog of the system says, then says it is
+   * done in a dialog of the system; answers how it ended, the dialog cancelled among it.
+   */
+  exportForecastWorkbook: (choice: ForecastExportChoice): Promise<ForecastExported> =>
+    answered(() => commands.exportForecastWorkbook(choice)),
   /** Creates a scenario of the name typed, without a change; answers it. */
   createScenario: (name: string): Promise<ShownScenario> =>
     answered(() => commands.createScenario(name)),

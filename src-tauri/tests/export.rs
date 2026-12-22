@@ -13,8 +13,8 @@ use comptoir_kernel::{CalendarDay, Clock, IdGenerator, StationTime, TimeAtTheSta
 use comptoir_lib::commands::read_last_export_inner;
 use comptoir_lib::contract::LastExportShown;
 use comptoir_lib::export::{
-    DONE_TITLE, ExportDialogs, ExportPorts, ExportSaid, FAILED_TITLE, export_from_the_menu,
-    folder_of_the_data, suggested_file_name,
+    DONE_TITLE, ExportDialogs, ExportPorts, ExportSaid, FAILED_TITLE, SavedFile, THE_DATA,
+    export_from_the_menu, folder_of_the_data, suggested_file_name,
 };
 use comptoir_sqlite::Database;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -92,7 +92,7 @@ impl DialogsStandIn {
 }
 
 impl ExportDialogs for DialogsStandIn {
-    async fn ask_destination(&self, suggested: &str) -> Option<PathBuf> {
+    async fn ask_destination(&self, _file: &SavedFile, suggested: &str) -> Option<PathBuf> {
         self.suggested
             .lock()
             .expect("the suggestions")
@@ -100,7 +100,7 @@ impl ExportDialogs for DialogsStandIn {
         self.answer.clone()
     }
 
-    fn say(&self, said: &ExportSaid) {
+    fn say(&self, _file: &SavedFile, said: &ExportSaid) {
         self.said.lock().expect("what was said").push(said.clone());
     }
 }
@@ -162,7 +162,7 @@ async fn a_place_given_gets_the_file_and_a_dialog_says_it_is_done() {
             destination: destination.clone()
         }]
     );
-    assert_eq!(dialogs.said()[0].title(), DONE_TITLE);
+    assert_eq!(dialogs.said()[0].title(&THE_DATA), DONE_TITLE);
     assert!(
         dialogs.said()[0]
             .message()
@@ -215,7 +215,7 @@ async fn said_of(destination: PathBuf) -> String {
 
     match dialogs.said().as_slice() {
         [failed @ ExportSaid::Failed { .. }] => {
-            assert_eq!(failed.title(), FAILED_TITLE);
+            assert_eq!(failed.title(&THE_DATA), FAILED_TITLE);
             failed.message()
         }
         other => panic!("the application said {other:?}"),

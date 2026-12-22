@@ -5,7 +5,6 @@ import { generatePath, useNavigate } from "react-router";
 import type {
   ForecastNeed,
   ForecastNotStarted,
-  MissingShown,
   ScenarioTab,
   ShownForecastSummary,
 } from "../api/bindings.ts";
@@ -24,6 +23,7 @@ import {
   RestsOnPart,
   SalesShown,
   StatementShown,
+  useWhatGivesTheMissing,
   WhatIsLeftPart,
 } from "./summary-parts.tsx";
 import "./forecast.css";
@@ -55,34 +55,6 @@ async function readTheForecast(chosen: string | null): Promise<ForecastRead> {
 const CHARGES_ON_YOU = `${Path.ForecastCharges}?${new URLSearchParams({
   [ForecastChargesParameter.Part]: ForecastChargesPart.You,
 }).toString()}`;
-
-/**
- * What opens what each thing missing needs: its article on Articles, its recipe, Réglages on
- * Établissement, or the sales.
- */
-function useWhatGivesTheMissing(): (missing: MissingShown) => void {
-  const navigate = useNavigate();
-  return (missing) => {
-    switch (missing.opens) {
-      case "article":
-        if (missing.id !== null) {
-          void navigate(generatePath(Path.Article, { id: missing.id }));
-        }
-        return;
-      case "recipe":
-        if (missing.id !== null) {
-          void navigate(generatePath(Path.Recipe, { id: missing.id }));
-        }
-        return;
-      case "settings":
-        desktopApi.openSettings("venue").catch(() => undefined);
-        return;
-      case "sale":
-        void navigate(Path.ForecastSales);
-        return;
-    }
-  };
-}
 
 /**
  * Synthèse, the first entry of Prévisionnel (CPT-27.10). Before the forecast is started, the area

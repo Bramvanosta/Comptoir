@@ -116,6 +116,7 @@ use crate::commands::{
     open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,
     search_everything_inner, search_icons_inner,
 };
+use crate::commands::{export_forecast_workbook_inner, read_forecast_export_inner};
 use crate::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
     read_margins_of_product_inner, read_margins_on_channel_inner,
@@ -132,6 +133,7 @@ use crate::commands::{
 use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
+use crate::export::{ExportDialogs, ExportSaid, SavedFile};
 use crate::forecast_ports;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::purchasing::WhatFollowsADoseInTheContexts;
@@ -1064,6 +1066,28 @@ routes! { shell;
     "list_scenario_choices" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(list_scenario_choices_inner(&ports).await)
     });
+    "read_forecast_export" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_export_inner(&ports).await)
+    });
+    "export_forecast_workbook" (choice) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(export_forecast_workbook_inner(&ports, &NoSaveDialog, &choice).await)
+    });
+}
+
+/// The journeys' shell has no save dialog: the workbook is built, then the export is cancelled,
+/// as "Exporter les données" is started and does nothing.
+struct NoSaveDialog;
+
+impl ExportDialogs for NoSaveDialog {
+    async fn ask_destination(
+        &self,
+        _file: &SavedFile,
+        _suggested: &str,
+    ) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    fn say(&self, _file: &SavedFile, _said: &ExportSaid) {}
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

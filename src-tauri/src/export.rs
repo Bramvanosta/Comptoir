@@ -33,6 +33,35 @@ pub const DONE_TITLE: &str = "Les données sont exportées.";
 /// The title of the dialog of an export that failed.
 pub const FAILED_TITLE: &str = "L'export des données a échoué.";
 
+/// A file an export writes, as its dialogs say it: the title of the save dialog, the kind of file
+/// and the extension it offers, and the titles of the dialog that says how the export ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SavedFile {
+    pub dialog_title: &'static str,
+    pub kind: &'static str,
+    pub extension: &'static str,
+    pub done_title: &'static str,
+    pub failed_title: &'static str,
+}
+
+/// The data, "Exporter les données".
+pub const THE_DATA: SavedFile = SavedFile {
+    dialog_title: SAVE_DIALOG_TITLE,
+    kind: EXPORT_FILE_KIND,
+    extension: EXPORT_EXTENSION,
+    done_title: DONE_TITLE,
+    failed_title: FAILED_TITLE,
+};
+
+/// The workbook of the forecast, "Exporter le prévisionnel" (CPT-27.15).
+pub const THE_FORECAST_WORKBOOK: SavedFile = SavedFile {
+    dialog_title: "Exporter le prévisionnel",
+    kind: "Classeur Excel",
+    extension: "xlsx",
+    done_title: "Le prévisionnel est exporté.",
+    failed_title: "L'export du prévisionnel a échoué.",
+};
+
 /// The version of the application, which the file keeps.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -52,11 +81,11 @@ pub enum ExportSaid {
 }
 
 impl ExportSaid {
-    /// The title of the dialog.
-    pub fn title(&self) -> &'static str {
+    /// The title of the dialog, for the file exported.
+    pub fn title(&self, file: &SavedFile) -> &'static str {
         match self {
-            Self::Done { .. } => DONE_TITLE,
-            Self::Failed { .. } => FAILED_TITLE,
+            Self::Done { .. } => file.done_title,
+            Self::Failed { .. } => file.failed_title,
         }
     }
 
@@ -73,12 +102,16 @@ impl ExportSaid {
 
 /// The dialogs of an export: the save dialog of the system, and the dialog that says how it ended.
 pub trait ExportDialogs: Sync {
-    /// Asks where to write the file, offering `suggested` as its name: the path chosen, or nothing
-    /// when the person cancelled.
-    fn ask_destination(&self, suggested: &str) -> impl Future<Output = Option<PathBuf>> + Send;
+    /// Asks where to write a file of this kind, offering `suggested` as its name: the path
+    /// chosen, or nothing when the person cancelled.
+    fn ask_destination(
+        &self,
+        file: &SavedFile,
+        suggested: &str,
+    ) -> impl Future<Output = Option<PathBuf>> + Send;
 
-    /// Says how the export ended.
-    fn say(&self, said: &ExportSaid);
+    /// Says how the export of a file of this kind ended.
+    fn say(&self, file: &SavedFile, said: &ExportSaid);
 }
 
 /// What an export reads from the machine.
@@ -97,7 +130,7 @@ pub async fn export_from_the_menu(
 ) {
     let today = ports.station_time.today();
     let suggested = suggested_file_name(today);
-    let Some(destination) = dialogs.ask_destination(&suggested).await else {
+    let Some(destination) = dialogs.ask_destination(&THE_DATA, &suggested).await else {
         return;
     };
     let said = match exported(database, &destination, &ports).await {
@@ -114,7 +147,7 @@ pub async fn export_from_the_menu(
         }
         Err(reason) => ExportSaid::Failed { reason },
     };
-    dialogs.say(&said);
+    dialogs.say(&THE_DATA, &said);
 }
 
 /// The file the last export is kept in, in the folder of the data, beside `comptoir.db`: a

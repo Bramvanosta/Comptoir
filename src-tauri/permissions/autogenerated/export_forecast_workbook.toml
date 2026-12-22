@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-forecast-workbook"
+description = "Enables the export_forecast_workbook command without any pre-configured scope."
+commands.allow = ["export_forecast_workbook"]
+
+[[permission]]
+identifier = "deny-export-forecast-workbook"
+description = "Denies the export_forecast_workbook command without any pre-configured scope."
+commands.deny = ["export_forecast_workbook"]

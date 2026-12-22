@@ -20,7 +20,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::{ChannelCreation, CountedParts, ErrorDto, StationPreferences};
 use comptoir_lib::export::{
-    ExportDialogs, ExportPorts, ExportSaid, export_from_the_menu, folder_of_the_data,
+    ExportDialogs, ExportPorts, ExportSaid, SavedFile, export_from_the_menu, folder_of_the_data,
 };
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
 use comptoir_lib::station_preferences::{CHANNEL_FILE, COUNTED_PARTS_FILE, LABOUR_FILE};
@@ -67,11 +67,11 @@ async fn composed_again(station: &VenueOnSqlite) -> VenueSettings {
 struct SavedTo(PathBuf);
 
 impl ExportDialogs for SavedTo {
-    async fn ask_destination(&self, _suggested: &str) -> Option<PathBuf> {
+    async fn ask_destination(&self, _file: &SavedFile, _suggested: &str) -> Option<PathBuf> {
         Some(self.0.clone())
     }
 
-    fn say(&self, said: &ExportSaid) {
+    fn say(&self, _file: &SavedFile, said: &ExportSaid) {
         assert!(
             matches!(said, ExportSaid::Done { .. }),
             "the export said {said:?}"

@@ -903,3 +903,23 @@ fn cpt_27_14_the_bindings_carry_the_base_and_the_choices_of_a_change() {
         );
     }
 }
+
+/// CPT-27.15: the bindings carry the sheet of the export and the export of the workbook.
+#[test]
+fn cpt_27_15_the_bindings_carry_the_export_of_the_workbook() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "readForecastExport: (options?: InvokeOptions) => typedError<ShownForecastExport, ErrorDto>(__TAURI_INVOKE(\"read_forecast_export\", undefined, options))",
+        "exportForecastWorkbook: (choice: ForecastExportChoice, options?: InvokeOptions) => typedError<ForecastExported, ErrorDto>(__TAURI_INVOKE(\"export_forecast_workbook\", { choice }, options))",
+        "export type ForecastExported = { outcome: \"written\"; file: string } | { outcome: \"cancelled\" } | { outcome: \"failed\"; reason: string };",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

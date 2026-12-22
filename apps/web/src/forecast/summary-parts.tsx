@@ -27,6 +27,7 @@ import {
 } from "@comptoir/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { generatePath, useNavigate } from "react-router";
 import type {
   BreakEvenShown,
   BusiestMonthShown,
@@ -39,8 +40,38 @@ import type {
   StatementPart,
   WhatIsLeftShown,
 } from "../api/bindings.ts";
+import { desktopApi } from "../api/desktop-client.ts";
+import { Path } from "../routes/paths.ts";
 import { BreakEvenRuler } from "./break-even-ruler.tsx";
 import { BADGE_OF_THE_WAY } from "./sale-badge.ts";
+
+/**
+ * What opens what each thing missing needs: its article on Articles, its recipe, Réglages on
+ * Établissement, or the sales.
+ */
+export function useWhatGivesTheMissing(): (missing: MissingShown) => void {
+  const navigate = useNavigate();
+  return (missing) => {
+    switch (missing.opens) {
+      case "article":
+        if (missing.id !== null) {
+          void navigate(generatePath(Path.Article, { id: missing.id }));
+        }
+        return;
+      case "recipe":
+        if (missing.id !== null) {
+          void navigate(generatePath(Path.Recipe, { id: missing.id }));
+        }
+        return;
+      case "settings":
+        desktopApi.openSettings("venue").catch(() => undefined);
+        return;
+      case "sale":
+        void navigate(Path.ForecastSales);
+        return;
+    }
+  };
+}
 
 /** A tone of the core as a row says it. */
 const ROW_TONE: Readonly<Record<FigureTone, RowTone>> = {

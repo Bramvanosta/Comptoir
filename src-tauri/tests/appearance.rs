@@ -13,7 +13,7 @@ use comptoir_lib::appearance::{
 use comptoir_lib::commands::{choose_appearance_inner, read_appearance_inner};
 use comptoir_lib::contract::{Appearance, AppearanceSetting, ErrorDto, PREFERENCE_MESSAGE};
 use comptoir_lib::export::{
-    ExportDialogs, ExportPorts, ExportSaid, export_from_the_menu, folder_of_the_data,
+    ExportDialogs, ExportPorts, ExportSaid, SavedFile, export_from_the_menu, folder_of_the_data,
 };
 use comptoir_sqlite::Database;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -165,11 +165,11 @@ impl StationTime for InUtc {
 struct SavedTo(PathBuf);
 
 impl ExportDialogs for SavedTo {
-    async fn ask_destination(&self, _suggested: &str) -> Option<PathBuf> {
+    async fn ask_destination(&self, _file: &SavedFile, _suggested: &str) -> Option<PathBuf> {
         Some(self.0.clone())
     }
 
-    fn say(&self, said: &ExportSaid) {
+    fn say(&self, _file: &SavedFile, said: &ExportSaid) {
         assert!(
             matches!(said, ExportSaid::Done { .. }),
             "the export said {said:?}"

@@ -925,6 +925,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
+ "calamine",
  "chrono",
  "claude-api",
  "comptoir",
@@ -939,6 +940,7 @@ dependencies = [
  "comptoir-recipes",
  "comptoir-requests",
  "comptoir-sqlite",
+ "comptoir-workbook",
  "iana-time-zone",
  "libc",
  "lopdf",
@@ -968,6 +970,7 @@ dependencies = [
  "tower-http 0.7.1",
  "uuid",
  "webpki-root-certs",
+ "zip",
 ]
 
 [[package]]

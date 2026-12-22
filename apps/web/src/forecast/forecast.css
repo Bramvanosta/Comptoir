@@ -693,3 +693,67 @@
 .forecast-scenario-fields > * + * {
   margin-top: var(--space-16);
 }
+
+/* The parts and the scenarios of the export, two a line (`Previsionnel-export`): a grid, whose
+   gaps Safari 13.1 has (`grid-gap`), unlike those of a flex container. */
+.forecast-export-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: 0 var(--space-16);
+}
+
+.forecast-export-check {
+  display: flex;
+  align-items: flex-start;
+  padding: 6px 0;
+}
+
+/* Prune A's square to check: a native checkbox drawn anew, its check over it once checked. */
+.forecast-export-box {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  margin-right: 10px;
+}
+
+.forecast-export-box > input {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  -webkit-appearance: none;
+}
+
+.forecast-export-box > input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.forecast-export-box > svg {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--on-accent);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.forecast-export-box > input:checked + svg {
+  visibility: visible;
+}
+
+.forecast-export-box > input:focus {
+  outline: 0;
+}
+
+.ui-keys-focus .forecast-export-box > input:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

@@ -46,7 +46,7 @@ use crate::contract::{
 };
 
 /// The years of a depreciation, said: `5 ans`, `1 an`, `non amorti` for none.
-fn depreciation_said(years: Option<u32>) -> String {
+pub(super) fn depreciation_said(years: Option<u32>) -> String {
     match years {
         None => "non amorti".to_string(),
         Some(1) => "1 an".to_string(),
@@ -499,6 +499,39 @@ fn taken(amount: &Amount) -> String {
     format!("{MINUS}{}", shown_amount_to_the_euro(amount))
 }
 
+/// What a loan's row says: its rate, its duration and its payment, and the month of its first
+/// payment after a deferral: `sans intérêt sur 4 ans, 83 € par mois dès août 2027`.
+pub(super) fn loan_said(forecast: &Forecast, financing: &Financing) -> String {
+    let FinancingKind::Loan {
+        yearly_rate,
+        months,
+        deferral,
+        ..
+    } = financing.kind()
+    else {
+        return String::new();
+    };
+    let Some(schedule) = financing.schedule(forecast.first_month()) else {
+        return String::new();
+    };
+    let rate = if yearly_rate.is_zero() {
+        "sans int\u{E9}r\u{EA}t".to_string()
+    } else {
+        percent(yearly_rate)
+    };
+    let mut said = format!(
+        "{rate} sur {}, {} par mois",
+        duration_said(*months),
+        shown_amount_to_the_euro(&schedule.payment)
+    );
+    if *deferral > 0
+        && let Some(first) = schedule.first_payment()
+    {
+        said.push_str(&format!(" d\u{E8}s {}", month_said(first.month)));
+    }
+    said
+}
+
 /// The forecast, its loans and aids, its charges and its start, read together.
 struct FinancingRead {
     forecast: Forecast,
@@ -541,37 +574,9 @@ impl FinancingRead {
         }
     }
 
-    /// What a loan's row says: its rate, its duration and its payment, and the month of its first
-    /// payment after a deferral: `sans intérêt sur 4 ans, 83 € par mois dès août 2027`.
+    /// What a loan's row says (`loan_said`).
     fn loan_said(&self, financing: &Financing) -> String {
-        let FinancingKind::Loan {
-            yearly_rate,
-            months,
-            deferral,
-            ..
-        } = financing.kind()
-        else {
-            return String::new();
-        };
-        let Some(schedule) = financing.schedule(self.forecast.first_month()) else {
-            return String::new();
-        };
-        let rate = if yearly_rate.is_zero() {
-            "sans int\u{E9}r\u{EA}t".to_string()
-        } else {
-            percent(yearly_rate)
-        };
-        let mut said = format!(
-            "{rate} sur {}, {} par mois",
-            duration_said(*months),
-            shown_amount_to_the_euro(&schedule.payment)
-        );
-        if *deferral > 0
-            && let Some(first) = schedule.first_payment()
-        {
-            said.push_str(&format!(" d\u{E8}s {}", month_said(first.month)));
-        }
-        said
+        loan_said(&self.forecast, financing)
     }
 
     fn rows(&self) -> Vec<FinancingRow> {

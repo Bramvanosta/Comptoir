@@ -50,6 +50,7 @@ pub fn given<T: serde::de::DeserializeOwned>(value: Value) -> T {
 pub struct NeedsInMemory {
     needs: WhatTheForecastNeeds,
     channel_names: Vec<(Uuid, String)>,
+    venue_name: Option<String>,
 }
 
 impl ForecastNeedsReading for NeedsInMemory {
@@ -61,6 +62,10 @@ impl ForecastNeedsReading for NeedsInMemory {
 
     async fn channel_names(&self) -> Result<Vec<(Uuid, String)>, InMemoryFailure> {
         Ok(self.channel_names.clone())
+    }
+
+    async fn venue_name(&self) -> Result<Option<String>, InMemoryFailure> {
+        Ok(self.venue_name.clone())
     }
 }
 
@@ -92,7 +97,7 @@ impl InMemoryStation {
             fixed,
             vat,
             needs,
-            channel_names,
+            (channel_names, venue_name),
             target,
         ) = forecast_ports!(
             on_sqlite.purchasing,
@@ -144,6 +149,7 @@ impl InMemoryStation {
                 let vat = (ports.venue.venue_is_subject_to_vat().await).expect("the VAT read");
                 let needs = (ports.around.what_the_forecast_needs().await).expect("the needs read");
                 let names = ports.around.channel_names().await.expect("the names read");
+                let venue_name = ports.around.venue_name().await.expect("the venue read");
                 // The target hourly rate on the first day of the forecast, which its result reads.
                 let first_day =
                     (forecast.as_ref()).and_then(|forecast| forecast.first_month().first_day());
@@ -153,7 +159,16 @@ impl InMemoryStation {
                         .map(|rate| (day, rate)),
                     None => None,
                 };
-                (forecast, held, copied, fixed, vat, needs, names, target)
+                (
+                    forecast,
+                    held,
+                    copied,
+                    fixed,
+                    vat,
+                    needs,
+                    (names, venue_name),
+                    target,
+                )
             }
         );
         let store = match forecast {
@@ -187,6 +202,7 @@ impl InMemoryStation {
             around: NeedsInMemory {
                 needs,
                 channel_names,
+                venue_name,
             },
             station_time: FixedStationTime::at(time(NOON), 1),
             actor: Actor::Person,

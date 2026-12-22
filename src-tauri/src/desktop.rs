@@ -30,7 +30,7 @@ use crate::commands::{ChosenInvoiceFiles, ReadingsOfTheStation};
 use crate::contract::Appearance;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
-    SAVE_DIALOG_TITLE, export_from_the_menu,
+    SavedFile, export_from_the_menu,
 };
 use crate::forecast::ForecastOfTheStation;
 use crate::import::{
@@ -684,11 +684,16 @@ pub(crate) async fn export(app: AppHandle) {
 }
 
 /// The dialogs of the plugin, attached to the window when it is open.
-struct NativeExportDialogs(AppHandle);
+pub(crate) struct NativeExportDialogs(pub(crate) AppHandle);
 
 impl ExportDialogs for NativeExportDialogs {
-    fn ask_destination(&self, suggested: &str) -> impl Future<Output = Option<PathBuf>> + Send {
+    fn ask_destination(
+        &self,
+        file: &SavedFile,
+        suggested: &str,
+    ) -> impl Future<Output = Option<PathBuf>> + Send {
         let app = self.0.clone();
+        let file = *file;
         let suggested = suggested.to_string();
         async move {
             // The blocking form, off the main thread, where the dialog runs.
@@ -696,9 +701,9 @@ impl ExportDialogs for NativeExportDialogs {
                 let mut dialog = app
                     .dialog()
                     .file()
-                    .set_title(SAVE_DIALOG_TITLE)
+                    .set_title(file.dialog_title)
                     .set_file_name(suggested)
-                    .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
+                    .add_filter(file.kind, &[file.extension]);
                 if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
@@ -711,7 +716,7 @@ impl ExportDialogs for NativeExportDialogs {
         }
     }
 
-    fn say(&self, said: &ExportSaid) {
+    fn say(&self, file: &SavedFile, said: &ExportSaid) {
         let kind = match said {
             ExportSaid::Done { .. } => MessageDialogKind::Info,
             ExportSaid::Failed { .. } => MessageDialogKind::Error,
@@ -720,7 +725,7 @@ impl ExportDialogs for NativeExportDialogs {
             .0
             .dialog()
             .message(said.message())
-            .title(said.title())
+            .title(said.title(file))
             .kind(kind);
         if let Some(window) = window_in_front(&self.0) {
             dialog = dialog.parent(&window);
