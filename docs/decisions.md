@@ -2956,6 +2956,8 @@ Claude's calls of 2026-12-22, made while building CPT-27.17 where the decisions 
 - **The size of a page.** `list_forecast_sales`, `list_investments` and `list_scenarios` take `pageSize`, from 1 to 50, fifty when it is left out, with `after` and `next` as every list; `list_forecast_charges` answers its sections whole, as Charges shows them.
 - **The scenario.** Each tool whose command takes a scenario takes `scenario`, left out for the base, `null` refused as every field only left out; `read_scenario` takes it as `id`.
 
+### The Excel workbook
+
 Claude's calls of 2026-12-22, made while building CPT-27.15 where the decisions and the mockups leave a detail open; Bram can reverse each.
 
 - **The base, a scenario to check.** "Les scénarios" lists the base first, then each scenario, all checked; the base unchecked, Synthèse's "Les scénarios" gives the scenarios checked alone, and every other sheet stays the base's.
