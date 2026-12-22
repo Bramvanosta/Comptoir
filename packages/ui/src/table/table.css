@@ -46,9 +46,44 @@
   box-shadow: inset 3px 0 0 var(--bad);
 }
 
+/* The focus ring of a row, drawn inside its cells by inset shadows: WebKit draws the outline of a
+   row out of it, its offset aside, where the table, which clips what it holds, cuts its sides.
+   Each cell draws the top and the bottom of the ring, the first its start and the last its end; a
+   row flagged keeps its mark inside the ring. */
 .ui-keys-focus .ui-table tr:focus {
-  outline: var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-offset));
+  outline: none;
+}
+
+.ui-keys-focus .ui-table tr:focus td {
+  box-shadow:
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:first-child {
+  box-shadow:
+    inset 2px 0 0 var(--focus),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:last-child {
+  box-shadow:
+    inset -2px 0 0 var(--focus),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:only-child {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.ui-keys-focus .ui-table tr[data-flagged]:focus td:first-child {
+  box-shadow:
+    inset 2px 0 0 var(--focus),
+    inset 5px 0 0 var(--bad),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
 }
 
 .ui-table-add {

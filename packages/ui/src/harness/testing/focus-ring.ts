@@ -128,6 +128,52 @@ export const expect = base.extend({
     };
   },
   /**
+   * Passes when a row of a table draws its ring inside its cells, which no box around the table
+   * clips: each cell an inset shadow of two pixels at least on its top and its bottom, the first
+   * on its start and the last on its end, in a colour that stands out from the cells.
+   */
+  async toShowARingInsideTheRow(row: Locator) {
+    const cells = await row.locator(":scope > td").evaluateAll((tds) =>
+      tds.map((td) => {
+        const sides = { top: 0, bottom: 0, start: 0, end: 0 };
+        const colours: string[] = [];
+        const shadows = getComputedStyle(td).boxShadow;
+        for (const [, colour = "", x = "0", y = "0"] of shadows.matchAll(
+          /(rgba?\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px 0px(?: 0px)? inset/gu,
+        )) {
+          const [across, down] = [Number.parseFloat(x), Number.parseFloat(y)];
+          colours.push(colour);
+          sides.start = Math.max(sides.start, across);
+          sides.end = Math.max(sides.end, -across);
+          sides.top = Math.max(sides.top, down);
+          sides.bottom = Math.max(sides.bottom, -down);
+        }
+        return { sides, colour: colours[0] ?? "" };
+      }),
+    );
+    const behind = await backgroundOf(row.locator(":scope > td").first());
+    const first = cells[0];
+    const last = cells.at(-1);
+    const isWhole =
+      first !== undefined &&
+      last !== undefined &&
+      first.sides.start >= THINNEST_RING_IN_PIXELS &&
+      last.sides.end >= THINNEST_RING_IN_PIXELS &&
+      cells.every(
+        ({ sides }) =>
+          sides.top >= THINNEST_RING_IN_PIXELS && sides.bottom >= THINNEST_RING_IN_PIXELS,
+      );
+    const contrast =
+      isWhole && first !== undefined
+        ? contrastBetween(colourOf(first.colour), colourOf(behind))
+        : 0;
+    return {
+      pass: contrast >= LOWEST_CONTRAST,
+      message: () =>
+        `The cells of the row draw ${JSON.stringify(cells)} on ${behind}, a contrast of ${contrast.toFixed(2)}; a ring inside a row is an inset shadow of ${THINNEST_RING_IN_PIXELS}px at least on each of its sides with a contrast of ${LOWEST_CONTRAST} at least.`,
+    };
+  },
+  /**
    * Passes when the border of the control, where a person looks for it, stands out from the
    * surface it closes and from what is drawn around it.
    */
