@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Created, creationAsked } from "../creation/creation-asked.ts";
+import { ScenarioChosenProvider } from "../forecast/scenario-chosen.tsx";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { StationPreferencesProvider } from "../profitability/station-preferences.tsx";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
@@ -136,7 +137,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
  * on a right click but in a field. Once an update is downloaded, its card sits at the foot of the
  * sidebar. The preferences of the station that the costs read, the parts counted and the channel, are read
- * once for every screen, and changed from a screen or from Présentation.
+ * once for every screen, and changed from a screen or from Présentation; so is the scenario the
+ * screens of Prévisionnel read, chosen from any of them.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
@@ -168,39 +170,41 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
     <MenuItemsProvider>
       <ItemsOfEveryScreen />
       <StationPreferencesProvider>
-        <ScreenHistoryProvider>
-          <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
-            <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
-              {t("navigation.skipToContent")}
-            </a>
-            <Window>
-              <Sidebar
-                label={t("navigation.name")}
-                name={t("productName")}
-                {...(venue === undefined ? {} : { venue })}
-                entries={entries}
-                {...(current === undefined ? {} : { current })}
-                {...(subEntries?.current === undefined
-                  ? {}
-                  : { currentSubEntry: subEntries.current })}
-                link={RouterLink}
-                {...(ready === undefined ? {} : { foot: <UpdateCard ready={ready} /> })}
-              />
-              <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
-                <OverlayLayer>
-                  <PendingRemovalsBanner content={content}>
-                    <GiveSubEntries.Provider value={setGiven}>
-                      <ReadTheSidebarAgain.Provider value={readAgain}>
-                        {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
-                      </ReadTheSidebarAgain.Provider>
-                    </GiveSubEntries.Provider>
-                  </PendingRemovalsBanner>
-                  <GoTo />
-                </OverlayLayer>
-              </Main>
-            </Window>
-          </div>
-        </ScreenHistoryProvider>
+        <ScenarioChosenProvider>
+          <ScreenHistoryProvider>
+            <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
+              <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
+                {t("navigation.skipToContent")}
+              </a>
+              <Window>
+                <Sidebar
+                  label={t("navigation.name")}
+                  name={t("productName")}
+                  {...(venue === undefined ? {} : { venue })}
+                  entries={entries}
+                  {...(current === undefined ? {} : { current })}
+                  {...(subEntries?.current === undefined
+                    ? {}
+                    : { currentSubEntry: subEntries.current })}
+                  link={RouterLink}
+                  {...(ready === undefined ? {} : { foot: <UpdateCard ready={ready} /> })}
+                />
+                <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
+                  <OverlayLayer>
+                    <PendingRemovalsBanner content={content}>
+                      <GiveSubEntries.Provider value={setGiven}>
+                        <ReadTheSidebarAgain.Provider value={readAgain}>
+                          {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
+                        </ReadTheSidebarAgain.Provider>
+                      </GiveSubEntries.Provider>
+                    </PendingRemovalsBanner>
+                    <GoTo />
+                  </OverlayLayer>
+                </Main>
+              </Window>
+            </div>
+          </ScreenHistoryProvider>
+        </ScenarioChosenProvider>
       </StationPreferencesProvider>
     </MenuItemsProvider>
   );

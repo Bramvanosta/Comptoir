@@ -7,6 +7,7 @@ export const Area = {
   Recipes: "recipes",
   Purchasing: "purchasing",
   Profitability: "profitability",
+  Forecast: "forecast",
   Activity: "activity",
 } as const;
 export type Area = (typeof Area)[keyof typeof Area];

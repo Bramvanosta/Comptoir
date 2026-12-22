@@ -181,6 +181,7 @@ test("CPT-25.16 AC1: the sidebar shows under Recettes À regarder, then every ca
     "Bases4",
     "Achats",
     "Rentabilité",
+    "Prévisionnel",
     "Activité",
   ]);
   // The dot of each category in its hue.
@@ -415,6 +416,7 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
     "Recettes",
     "Achats",
     "Rentabilité",
+    "Prévisionnel",
     "Activité",
   ]);
   await keepScreen(page);

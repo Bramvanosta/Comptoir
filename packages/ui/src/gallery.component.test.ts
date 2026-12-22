@@ -254,6 +254,10 @@ function criterionOf(view: View): string {
   if (view.component === "field" && view.state === "wrapping") {
     return "Recette 0.3.0-rc.2 CPT-21";
   }
+  // A row with an icon alone in the place of the badge: a need of the forecast (CPT-27.10).
+  if (view.component === "list" && view.state === "icons") {
+    return "CPT-27.10 AC1";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

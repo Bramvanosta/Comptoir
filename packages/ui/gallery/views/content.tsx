@@ -4,9 +4,9 @@ import {
   BadgeColour,
   BotIcon,
   Button,
-  CalendarIcon,
   ButtonSize,
   ButtonVariant,
+  CalendarIcon,
   Callout,
   CalloutTone,
   CardFootTone,
@@ -15,6 +15,7 @@ import {
   ChannelGrid,
   type ChannelSold,
   ChannelTone,
+  CircleCheckIcon,
   CoffeeIcon,
   ColumnAlign,
   CroissantIcon,
@@ -32,15 +33,15 @@ import {
   IconSearch,
   IconTile,
   LayersIcon,
-  MarginBar,
-  MarginBarScale,
-  MarginBarTone,
   Line,
   Lines,
   List,
   ListAddRow,
   ListFormRow,
   ListRow,
+  MarginBar,
+  MarginBarScale,
+  MarginBarTone,
   MilkIcon,
   NameCell,
   OfferCell,
@@ -55,18 +56,19 @@ import {
   RequestRow,
   RowTone,
   SearchIcon,
-  ShoppingBagIcon,
   Section,
   SectionHeader,
+  ShoppingBagIcon,
   SnowflakeIcon,
-  StoreIcon,
   StepRow,
+  StoreIcon,
   Swatch,
   Table,
   Text,
   TextCell,
   TextSize,
   TextTone,
+  TriangleAlertIcon,
   TriggerLook,
   TruckIcon,
   WheatIcon,
@@ -539,6 +541,28 @@ export const CONTENT_VIEWS: readonly View[] = [
           <ListAddRow onAdd={nothing} icon={SearchIcon} shortcut="⌘I">
             Ajouter un ingrédient
           </ListAddRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "icons",
+    render: () => (
+      <div className="content">
+        <List label="Ce qu'il faut">
+          <ListRow
+            icon={TriangleAlertIcon}
+            title="Recettes au coût complet"
+            subtitle="14 sur 15"
+            subtitleTone={RowTone.Warn}
+          >
+            <Button size={ButtonSize.Small}>Voir la recette incomplète</Button>
+          </ListRow>
+          <ListRow icon={CircleCheckIcon} title="Charges fixes" subtitle="1 035 € par mois">
+            <Rate tone={RateTone.Good}>prêt</Rate>
+          </ListRow>
         </List>
       </div>
     ),

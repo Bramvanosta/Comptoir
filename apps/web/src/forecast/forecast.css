@@ -1,0 +1,150 @@
+/* Prévisionnel (CPT-27.10), as `Previsionnel-vide`, `Previsionnel-synthese` and
+   `Previsionnel-incomplet` draw it. The gaps are margins: Safari 13.1 has no gap in a flex
+   container. */
+
+/* The start of the forecast centred under the sentence, what a start that failed says under it. */
+.forecast-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.forecast-empty-failure {
+  margin: var(--space-8) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The needs, as wide as the mockup draws them under the start, their text on the left. */
+.forecast-needs {
+  max-width: 440px;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: left;
+}
+
+/* The callout of a cost missing, 32 points over the first section: why, beside what gives each
+   thing missing. */
+.forecast-incomplete {
+  margin-bottom: var(--space-32);
+}
+
+.forecast-callout {
+  display: flex;
+  align-items: center;
+}
+
+.forecast-callout > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.forecast-callout-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: var(--space-12);
+}
+
+.forecast-callout-actions > * + * {
+  margin-top: var(--space-8);
+}
+
+/* The ruler of the break-even: the turnover above the end of its fill, the marks across the
+   track, what each says under it. */
+.forecast-ruler {
+  display: block;
+  width: 100%;
+  height: 70px;
+  overflow: visible;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-ruler-track {
+  fill: var(--track);
+}
+
+.forecast-ruler-fill,
+.forecast-ruler[data-tone="plain"] .forecast-ruler-fill {
+  fill: var(--fg);
+}
+
+.forecast-ruler[data-tone="good"] .forecast-ruler-fill {
+  fill: var(--good);
+}
+
+.forecast-ruler[data-tone="warn"] .forecast-ruler-fill {
+  fill: var(--warn);
+}
+
+.forecast-ruler[data-tone="bad"] .forecast-ruler-fill {
+  fill: var(--bad);
+}
+
+.forecast-ruler-value {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--fg);
+}
+
+.forecast-ruler[data-tone="good"] .forecast-ruler-value {
+  fill: var(--good);
+}
+
+.forecast-ruler[data-tone="warn"] .forecast-ruler-value {
+  fill: var(--warn);
+}
+
+.forecast-ruler[data-tone="bad"] .forecast-ruler-value {
+  fill: var(--bad);
+}
+
+.forecast-ruler-mark {
+  stroke: var(--fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.forecast-ruler-label {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.forecast-ruler + .ui-text {
+  margin-top: var(--space-8);
+}
+
+/* Prune A's `InspectorSection`: 24 points from the one before it, under a hairline. */
+.forecast-isec + .forecast-isec {
+  margin-top: var(--space-24);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+.forecast-aim {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.forecast-aim > * + * {
+  margin-left: var(--space-8);
+}
+
+.forecast-missing {
+  margin-top: 10px;
+}
+
+.forecast-isec-text {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.forecast-hours {
+  margin: var(--space-12) 0 var(--space-8);
+}

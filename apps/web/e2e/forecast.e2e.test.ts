@@ -6,11 +6,20 @@ import { checkAndKeepScreen } from "./testing/screen.ts";
 
 // The stations of the forecast (CPT-27.20 AC3): the journeys' station loads the example data with
 // its forecast or without it (`exampleForecast`), its venue subject to VAT as the set gives it or
-// made not subject to VAT (`exampleVat`). No screen shows the forecast yet (CPT-27.21 on): what
-// the station holds of it is read from the database of its folder, read only. Every object is an
-// example of a fictional tea room.
+// made not subject to VAT (`exampleVat`). What the station holds of it is read from the database of
+// its folder, read only; Prévisionnel shows it from CPT-27.10. Every object is an example of a
+// fictional tea room.
 
 const VENUE_SETTINGS_PATH = "/reglages?onglet=venue";
+const FORECAST_PATH = "/previsionnel";
+const NBSP = "\u00a0";
+const NNBSP = "\u202f";
+
+const subEntriesOf = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Navigation" })
+    .locator(".ui-sidebar-sub-entries")
+    .getByRole("link");
 
 /** The rows of the forecast and of its sales the station's database holds. */
 function forecastHeldIn(dataFolder: string): { forecasts: number; sales: number } {
@@ -49,6 +58,49 @@ test.describe("without its forecast, its venue not subject to VAT", () => {
     await expect(vatChoice(page, "Assujettie à la TVA")).toHaveAttribute("aria-checked", "false");
     await checkAndKeepScreen(page, { screen: "settings-venue", state: "without-vat" });
     expect(forecastHeldIn(exampleStation.dataFolder)).toEqual({ forecasts: 0, sales: 0 });
+  });
+
+  test("CPT-27.10 AC1: Prévisionnel says what the forecast needs, Commencer le prévisionnel 2027 starts it, Synthèse opens and the sidebar shows the nine entries", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(FORECAST_PATH));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText("Pas encore de prévisionnel");
+    const needs = main.getByRole("list", { name: "Ce qu'il faut avant de commencer" });
+    await expect(needs.getByRole("listitem")).toHaveCount(5);
+    await expect(needs).toContainText("14 sur 15");
+    await expect(needs).toContainText("Sans TVA");
+    await expect(main).not.toContainText("hors taxes");
+    await expect(subEntriesOf(page)).toHaveCount(0);
+    await checkAndKeepScreen(page, { screen: "forecast", state: "empty" });
+
+    await main.getByRole("button", { name: /^Commencer le prévisionnel \d{4}$/u }).click();
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(/^Synthèse \d{4}$/u);
+    await expect(subEntriesOf(page)).toHaveCount(9);
+    expect(forecastHeldIn(exampleStation.dataFolder).forecasts).toBe(1);
+  });
+});
+
+test.describe("with its forecast, its venue not subject to VAT", () => {
+  test.use({ exampleForecast: true, exampleVat: false });
+
+  test("CPT-27.10 AC2: Synthèse shows the first year of the base scenario, 1 517 € a month left, 283 € under the aim in the warn tone", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(FORECAST_PATH));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Synthèse 2027");
+    await expect(main).toContainText("La première année, scénario de base");
+    await expect(main.getByRole("button", { name: `Scénario${NNBSP}: Base` })).toBeVisible();
+    const inspector = page.getByRole("region", { name: "Ce qui te reste" });
+    await expect(inspector).toContainText(`1${NNBSP}517${NBSP}€`);
+    await expect(
+      inspector.locator(".ui-rate").filter({ hasText: `283${NBSP}€ sous l'objectif` }),
+    ).toHaveAttribute("data-tone", "warn");
+    await expect(main).not.toContainText("hors taxes");
+    await checkAndKeepScreen(page, { screen: "forecast", state: "summary" });
   });
 });
 

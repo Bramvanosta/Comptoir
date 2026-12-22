@@ -48,6 +48,27 @@ export const Path = {
   Venue: "/rentabilite/etablissement",
   /** Appareils (CPT-12.6, its screen CPT-11.6), the third entry of Rentabilité. */
   Appliances: "/rentabilite/appareils",
+  /**
+   * Synthèse (CPT-27.10), the first entry of Prévisionnel: the entry Prévisionnel leads there, and
+   * before the forecast is started it says what the forecast needs and starts it.
+   */
+  Forecast: "/previsionnel",
+  /** Ventes, the sales of the forecast (CPT-27.11). */
+  ForecastSales: "/previsionnel/ventes",
+  /** L'année, the first year month by month (CPT-27.12). */
+  ForecastYear: "/previsionnel/annee",
+  /** Charges, the charges and the staff of the forecast (CPT-27.28), "Toi" kept as `?partie=toi`. */
+  ForecastCharges: "/previsionnel/charges",
+  /** Investissements (CPT-27.13). */
+  ForecastInvestments: "/previsionnel/investissements",
+  /** Financement, what pays the start (CPT-27.13). */
+  ForecastFinancing: "/previsionnel/financement",
+  /** Trésorerie, the cash plan of the first year (CPT-27.29). */
+  ForecastCash: "/previsionnel/tresorerie",
+  /** Sur 3 ans, the three years (CPT-27.29). */
+  ForecastThreeYears: "/previsionnel/trois-ans",
+  /** Scénarios (CPT-27.14). */
+  ForecastScenarios: "/previsionnel/scenarios",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",
   /**
@@ -93,3 +114,15 @@ export type ComparisonParameter = (typeof ComparisonParameter)[keyof typeof Comp
  */
 export const ArticleParameter = { NewOffer: "nouvelle-offre" } as const;
 export type ArticleParameter = (typeof ArticleParameter)[keyof typeof ArticleParameter];
+
+/**
+ * The parameter of Charges of the forecast that opens one of its parts (CPT-27.10): `?partie=toi`,
+ * "Toi", where the contribution rate and the pay aimed for are given, which "Les donner" opens.
+ */
+export const ForecastChargesParameter = { Part: "partie" } as const;
+export type ForecastChargesParameter =
+  (typeof ForecastChargesParameter)[keyof typeof ForecastChargesParameter];
+
+/** The parts of Charges of the forecast a path may open, by the value of `?partie=`. */
+export const ForecastChargesPart = { You: "toi" } as const;
+export type ForecastChargesPart = (typeof ForecastChargesPart)[keyof typeof ForecastChargesPart];

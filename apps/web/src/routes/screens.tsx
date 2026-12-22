@@ -1,5 +1,8 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
+import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
+import { ForecastEntry } from "../forecast/forecast-entries.tsx";
+import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
 import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
@@ -78,6 +81,26 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <AppliancesScreen />,
   },
+  // The entries of Prévisionnel (CPT-27.10): Synthèse, its content and its inspector, or what the
+  // forecast needs before it starts; each other entry its toolbar until its screen.
+  { path: Path.Forecast, area: Area.Forecast, isSplit: true, element: <ForecastSummaryScreen /> },
+  ...(
+    [
+      [Path.ForecastSales, ForecastEntry.Sales],
+      [Path.ForecastYear, ForecastEntry.Year],
+      [Path.ForecastCharges, ForecastEntry.Charges],
+      [Path.ForecastInvestments, ForecastEntry.Investments],
+      [Path.ForecastFinancing, ForecastEntry.Financing],
+      [Path.ForecastCash, ForecastEntry.Cash],
+      [Path.ForecastThreeYears, ForecastEntry.ThreeYears],
+      [Path.ForecastScenarios, ForecastEntry.Scenarios],
+    ] as const
+  ).map(([path, entry]) => ({
+    path,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastEntryScreen key={entry} entry={entry} />,
+  })),
   // Activité, its content, and the inspector of a request once one is selected (CPT-16.21).
   { path: Path.Activity, area: Area.Activity, isSplit: true, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.

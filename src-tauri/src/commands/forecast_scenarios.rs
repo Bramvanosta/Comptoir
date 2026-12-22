@@ -572,6 +572,7 @@ fn inspector(
                 value: bounded(euros(&lowest.amount), cash_bound),
                 tone: figure_tone(&lowest.amount, true, cash_bound),
                 total: false,
+                part: None,
             },
             text: "Avec les m\u{EA}mes pr\u{E9}l\u{E8}vements. Le sc\u{E9}nario dit combien \
                    baisser, ou combien emprunter de plus."

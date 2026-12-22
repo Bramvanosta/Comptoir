@@ -17,6 +17,7 @@ export const catalog = {
     recipes: "Recettes",
     purchasing: "Achats",
     profitability: "Rentabilité",
+    forecast: "Prévisionnel",
     activity: "Activité",
   },
   // "Aller à" (⌘K), its palette over the content (CPT-25.25).
@@ -1889,6 +1890,42 @@ export const catalog = {
     installing: "Installation en cours",
     ok: "OK",
     loadFailed: "Les mises à jour n'ont pas pu être lues.",
+  },
+  // Prévisionnel (CPT-27.10): its entries, the toolbar every screen of it shares, what it needs
+  // before it starts and its summary. Every figure and sentence of the forecast is the core's.
+  forecast: {
+    entries: {
+      summary: "Synthèse",
+      sales: "Ventes",
+      year: "L'année",
+      charges: "Charges",
+      investments: "Investissements",
+      financing: "Financement",
+      cash: "Trésorerie",
+      threeYears: "Sur 3 ans",
+      scenarios: "Scénarios",
+    },
+    toolbar: {
+      scenario: "Scénario",
+      base: "Base",
+      scenarioNamed: "Scénario\u202f: {{scenario}}",
+    },
+    empty: {
+      needs: "Ce qu'il faut avant de commencer",
+      starting: "Démarrage en cours",
+      startFailed: "Le prévisionnel n'a pas pu commencer. Réessaie dans un instant.",
+    },
+    summary: {
+      loadFailed: "Le prévisionnel n'a pas pu être lu.",
+      inspector: "Ce qui te reste",
+      missingNamed: "{{action}}\u202f: {{missing}}",
+      sales: {
+        sale: "Vente",
+        turnover: "Chiffre d'affaires",
+        variableCosts: "Coûts variables",
+        margin: "Marge",
+      },
+    },
   },
   activity: {
     title: "Activité",

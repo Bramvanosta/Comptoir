@@ -64,6 +64,8 @@ export type ListRowProps = {
   /** The badge of what the row shows, or the number of a step in its place. */
   readonly badge?: RowBadge;
   readonly number?: string;
+  /** An icon alone in the place of the badge, in the colour of the text: what is ready, or not. */
+  readonly icon?: Icon;
   /** The value at the end, in tabular figures: "1,20 €". */
   readonly value?: ReactNode;
   readonly valueTone?: RowTone;
@@ -119,6 +121,7 @@ export function ListRow({
   subtitleTone = RowTone.Plain,
   badge,
   number,
+  icon: RowIcon,
   value,
   valueTone = RowTone.Plain,
   isFigure = false,
@@ -139,6 +142,11 @@ export function ListRow({
     <>
       {number === undefined ? null : <span className="ui-row-number">{number}</span>}
       {badge === undefined ? null : <RowBadgeShown badge={badge} />}
+      {RowIcon === undefined ? null : (
+        <span className="ui-row-icon">
+          <RowIcon />
+        </span>
+      )}
       <TextAndEnd
         text={
           <RowText

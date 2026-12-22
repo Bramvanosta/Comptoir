@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
 import { widthOfPng } from "@comptoir/browser-testing";
+import { expect, test } from "@playwright/test";
 import { applicationAddress } from "./testing/application.ts";
 import { test as onTheExampleData } from "./testing/example-data.ts";
 import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
@@ -126,6 +126,7 @@ onTheExampleData(
       "Formules1",
       "Achats",
       "Rentabilité",
+      "Prévisionnel",
       "Activité",
     ]);
     await checkAndKeepScreen(page, { screen: "recipes-list", state: "example-data" });

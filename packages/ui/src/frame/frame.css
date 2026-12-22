@@ -397,6 +397,7 @@
   background: var(--surface);
 }
 
+.ui-content:focus,
 .ui-inspector:focus {
   outline: var(--focus-ring);
   outline-offset: calc(var(--focus-ring-offset) * -1);

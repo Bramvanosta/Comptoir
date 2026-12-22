@@ -135,7 +135,7 @@ pub use forecast_figures::{
     ChangeOfAYearShown, FigureCell, FigureLine, FigureLines, FigureRow, FigureTable, FigureTone,
     ForecastToolbar, IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow,
     SalesOfTheYearShown, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
-    ShownForecastYear, WhatChangesShown, WhatIsLeftShown,
+    ShownForecastYear, StatementPart, WhatChangesShown, WhatIsLeftShown,
 };
 pub use forecast_investments::{
     AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,

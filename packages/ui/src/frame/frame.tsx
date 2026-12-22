@@ -300,14 +300,27 @@ export function ToolbarSeparator(): ReactElement {
 
 export type ContentProps = {
   readonly children: ReactNode;
+  /**
+   * For a content of a `Split` that may be taller than the window with nothing in it that takes
+   * the focus: its name for assistive technology, and the content takes the focus itself, so that
+   * the keyboard scrolls it, as an `Inspector` that is focusable.
+   */
+  readonly focusableAs?: string;
 };
 
 /**
  * Prune A's `Content`: what a screen shows under its toolbar, padded 24 points on the left line of
  * the toolbar's title and 48 at its foot.
  */
-export function Content({ children }: ContentProps): ReactElement {
-  return <div className="ui-content">{children}</div>;
+export function Content({ children, focusableAs }: ContentProps): ReactElement {
+  if (focusableAs === undefined) {
+    return <div className="ui-content">{children}</div>;
+  }
+  return (
+    <section className="ui-content" aria-label={focusableAs} tabIndex={focusableAs ? 0 : undefined}>
+      {children}
+    </section>
+  );
 }
 
 export type SplitProps = {
