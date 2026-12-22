@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  CoinsIcon,
   HistoryIcon,
   type Icon,
   ShoppingBasketIcon,
@@ -37,6 +38,12 @@ const ENTRIES = [
     label: "navigation.profitability",
     icon: TrendingUpIcon,
     path: Path.Channels,
+  },
+  {
+    area: Area.Forecast,
+    label: "navigation.forecast",
+    icon: CoinsIcon,
+    path: Path.Forecast,
   },
   {
     area: Area.Activity,

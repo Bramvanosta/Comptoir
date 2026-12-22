@@ -107,6 +107,8 @@ import {
   type ShownChannels,
   type ShownChannelsOfARecipe,
   type ShownFixedCharges,
+  type ShownForecast,
+  type ShownForecastSummary,
   type ShownFullCost,
   type ShownInvoiceLineChange,
   type ShownInvoiceRead,
@@ -125,6 +127,7 @@ import {
   type ShownRequests,
   type ShownRequestToDecide,
   type ShownSale,
+  type ShownScenarios,
   type ShownSpending,
   type ShownSpendingOfSupplier,
   type ShownSupplierReport,
@@ -766,6 +769,23 @@ export const desktopApi = {
    * category with its hue and its icon.
    */
   readSidebar: (): Promise<Sidebar> => answered(() => commands.readSidebar()),
+  /**
+   * The forecast of the station (CPT-27.21): what it needs before it starts, or its settings once
+   * started, of the base scenario or of the scenario given.
+   */
+  readForecast: (scenario: string | null = null): Promise<ShownForecast> =>
+    answered(() => commands.readForecast(scenario)),
+  /** Starts the forecast on the first month given, January after today for none. */
+  startForecast: (firstMonth: string | null): Promise<ShownForecast> =>
+    answered(() => commands.startForecast(firstMonth)),
+  /**
+   * The summary of the first year (CPT-27.23), of the base scenario or of the scenario given: every
+   * figure, tone and sentence written by the core.
+   */
+  readForecastSummary: (scenario: string | null): Promise<ShownForecastSummary> =>
+    answered(() => commands.readForecastSummary(scenario)),
+  /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
+  listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
   /**
    * Starts the import of data from a file, as the item of the menu does, and answers once it is
    * started: the dialogs that follow are the shell's, which reloads the window once it is done.

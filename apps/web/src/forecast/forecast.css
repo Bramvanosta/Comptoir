@@ -1,0 +1,25 @@
+/* Prévisionnel (CPT-27.10), as `Previsionnel-vide`, `Previsionnel-synthese` and
+   `Previsionnel-incomplet` draw it. The gaps are margins: Safari 13.1 has no gap in a flex
+   container. */
+
+/* The start of the forecast centred under the sentence, what a start that failed says under it. */
+.forecast-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.forecast-empty-failure {
+  margin: var(--space-8) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The needs, as wide as the mockup draws them under the start, their text on the left. */
+.forecast-needs {
+  max-width: 440px;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: left;
+}

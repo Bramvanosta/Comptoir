@@ -71,6 +71,10 @@ export const ChevronsUpDownIcon = iconOf("chevrons-up-down");
 /** What searches. */
 export const SearchIcon = iconOf("search");
 export const CitrusIcon = iconOf("citrus");
+/** What is ready: a need of the forecast given. */
+export const CircleCheckIcon = iconOf("circle-check");
+/** The entry Prévisionnel of the navigation. */
+export const CoinsIcon = iconOf("coins");
 /** A channel: the tea room. */
 export const CoffeeIcon = iconOf("coffee");
 export const CookieIcon = iconOf("cookie");

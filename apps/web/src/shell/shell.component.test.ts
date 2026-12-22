@@ -9,7 +9,7 @@ import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry; Rentabilité has its entries from the application.
-const ENTRIES = ["Recettes", "Achats", "Rentabilité", "Activité"];
+const ENTRIES = ["Recettes", "Achats", "Rentabilité", "Prévisionnel", "Activité"];
 // The entries of Rentabilité, under it while it is current.
 const ENTRIES_OF_PROFITABILITY = ["Canaux", "Établissement", "Appareils"];
 // The venue of the mockup, a fictional one.
@@ -19,7 +19,7 @@ const NO_BACKGROUND = "rgba(0, 0, 0, 0)";
 
 const navigationOf = (page: Page) => page.getByRole("navigation", { name: "Navigation" });
 
-test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Rentabilité, Activité", async ({
+test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Rentabilité, Prévisionnel, Activité", async ({
   page,
 }) => {
   await openScreen(page, { screen: Screen.Shell, state: "default" });
@@ -335,7 +335,7 @@ function answerTheVenue(page: Page, venueName: string | null): void {
 const entryOf = (page: Page, name: string) =>
   navigationOf(page).getByRole("link", { name, exact: true });
 
-test("CPT-12.6 AC1: the sidebar shows Recettes, Achats, Rentabilité and Activité, and under Rentabilité, current, Canaux, Établissement and Appareils, as in the mockup", async ({
+test("CPT-12.6 AC1: the sidebar shows Recettes, Achats, Rentabilité, Prévisionnel and Activité, and under Rentabilité, current, Canaux, Établissement and Appareils, as in the mockup", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
@@ -347,6 +347,7 @@ test("CPT-12.6 AC1: the sidebar shows Recettes, Achats, Rentabilité and Activit
     "Achats",
     "Rentabilité",
     ...ENTRIES_OF_PROFITABILITY,
+    "Prévisionnel",
     "Activité",
   ]);
   // Rentabilité's entries are a list in its item, after its link.

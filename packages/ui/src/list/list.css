@@ -93,6 +93,18 @@
   font-weight: 700;
 }
 
+/* An icon alone in the place of the badge, 16 points, in the colour of the text: Prune A's
+   `ListRow` given an `icon` and no hue. */
+.ui-row-icon {
+  display: flex;
+  flex: none;
+}
+
+.ui-row-icon > svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ui-row-text {
   flex: 1;
   min-width: 0;
