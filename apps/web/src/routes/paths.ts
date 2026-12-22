@@ -116,10 +116,11 @@ export const ArticleParameter = { NewOffer: "nouvelle-offre" } as const;
 export type ArticleParameter = (typeof ArticleParameter)[keyof typeof ArticleParameter];
 
 /**
- * The parameter of Charges of the forecast that opens one of its parts (CPT-27.10): `?partie=toi`,
- * "Toi", where the contribution rate and the pay aimed for are given, which "Les donner" opens.
+ * The parameters of Charges of the forecast: `?partie=toi` opens "Toi", where the contribution
+ * rate and the pay aimed for are given, which "Les donner" opens (CPT-27.10); `?charge=<id>`
+ * selects a charge, which a dated change of Sur 3 ans opens (CPT-27.29).
  */
-export const ForecastChargesParameter = { Part: "partie" } as const;
+export const ForecastChargesParameter = { Part: "partie", Charge: "charge" } as const;
 export type ForecastChargesParameter =
   (typeof ForecastChargesParameter)[keyof typeof ForecastChargesParameter];
 

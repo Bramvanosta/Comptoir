@@ -8,6 +8,7 @@ import { ForecastEntry } from "../forecast/forecast-entries.tsx";
 import { ForecastInvestmentsScreen } from "../forecast/investments-screen.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
+import { ForecastThreeYearsScreen } from "../forecast/three-years-screen.tsx";
 import { ForecastYearScreen } from "../forecast/year-screen.tsx";
 import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
@@ -132,14 +133,12 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastCashScreen />,
   },
-  // Sur 3 ans, its toolbar until its screen.
+  // Sur 3 ans, what changes over the years and the figures year by year (CPT-27.29).
   {
     path: Path.ForecastThreeYears,
     area: Area.Forecast,
     isSplit: true,
-    element: (
-      <ForecastEntryScreen key={ForecastEntry.ThreeYears} entry={ForecastEntry.ThreeYears} />
-    ),
+    element: <ForecastThreeYearsScreen />,
   },
   // Scénarios, its toolbar until its screen (CPT-27.14).
   {
