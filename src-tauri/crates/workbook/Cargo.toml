@@ -1,0 +1,26 @@
+# A workbook laid out to be read as it opens, written as the bytes of an .xlsx file: sheets of a
+# title, a subtitle, a head and rows of a kind, whose cells are a text, a figure, a value typed or a
+# formula with its result. It names nothing of Comptoir, so that another project can take it: no
+# file read, no network, no clock. A package of its own (see tests/dependency_rules.rs): it lists no
+# crate of the workspace.
+[package]
+name = "comptoir-workbook"
+description = "A workbook of titled sheets and rows of a kind, laid out to be read as it opens, written as the bytes of an .xlsx file"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The writer of the .xlsx file (MIT or Apache-2.0), its latest release published two weeks or more
+# before CPT-27.15 (0.105.0, 2026-11-29, Rust 1.88 at least), without its optional features: the
+# workbook is written in memory, its date given, so neither a clock of its own nor a file is used.
+rust_xlsxwriter = { version = "=0.105.0", default-features = false }
+
+[dev-dependencies]
+# The reader the tests read the workbook back with, its values, formulas and styles: its latest
+# release published two weeks or more before CPT-27.15 (0.39.0, 2026-11-29).
+calamine = { version = "=0.39.0", default-features = false }
+# The parts of the file calamine does not read, whether a sheet shows its gridlines: the version
+# rust_xlsxwriter already builds.
+zip = { version = "=9.8.0", default-features = false, features = ["deflate"] }
