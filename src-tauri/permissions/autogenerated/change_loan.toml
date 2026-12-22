@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-loan"
+description = "Enables the change_loan command without any pre-configured scope."
+commands.allow = ["change_loan"]
+
+[[permission]]
+identifier = "deny-change-loan"
+description = "Denies the change_loan command without any pre-configured scope."
+commands.deny = ["change_loan"]

@@ -538,6 +538,34 @@ export const commands = {
 	changeStaffMember: (id: string, change: StaffMemberChangeGiven, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE("change_staff_member", { id, change }, options)),
 	/**  Deletes a person of the staff. */
 	deleteStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("delete_staff_member", { id }, options)),
+	/**  The investments by category. */
+	listInvestments: (options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE("list_investments", undefined, options)),
+	/**  One investment's inspector. */
+	readInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestment, ErrorDto>(__TAURI_INVOKE("read_investment", { id }, options)),
+	/**  Adds an investment. */
+	addInvestment: (addition: InvestmentAddition, options?: InvokeOptions) => typedError<InvestmentWritten, ErrorDto>(__TAURI_INVOKE("add_investment", { addition }, options)),
+	/**  Changes an investment. */
+	changeInvestment: (id: string, change: InvestmentChangeGiven, options?: InvokeOptions) => typedError<InvestmentWritten, ErrorDto>(__TAURI_INVOKE("change_investment", { id, change }, options)),
+	/**  Deletes an investment. */
+	deleteInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE("delete_investment", { id }, options)),
+	/**  The own contribution, the loans and the aids, and the start. */
+	readFinancing: (options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("read_financing", undefined, options)),
+	/**  One loan's inspector. */
+	readLoan: (id: string, options?: InvokeOptions) => typedError<ShownLoan, ErrorDto>(__TAURI_INVOKE("read_loan", { id }, options)),
+	/**  Changes the own contribution. */
+	changeOwnContribution: (amount: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("change_own_contribution", { amount }, options)),
+	/**  Adds a loan. */
+	addLoan: (addition: LoanAddition, options?: InvokeOptions) => typedError<LoanWritten, ErrorDto>(__TAURI_INVOKE("add_loan", { addition }, options)),
+	/**  Changes a loan. */
+	changeLoan: (id: string, change: LoanChangeGiven, options?: InvokeOptions) => typedError<LoanWritten, ErrorDto>(__TAURI_INVOKE("change_loan", { id, change }, options)),
+	/**  Deletes a loan. */
+	deleteLoan: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("delete_loan", { id }, options)),
+	/**  Adds an aid. */
+	addAid: (addition: AidAddition, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("add_aid", { addition }, options)),
+	/**  Changes an aid. */
+	changeAid: (id: string, change: AidChangeGiven, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("change_aid", { id, change }, options)),
+	/**  Deletes an aid. */
+	deleteAid: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("delete_aid", { id }, options)),
 };
 
 /* Types */
@@ -562,6 +590,27 @@ export type ActivityInTheSidebar = {
  *  telling two apart, `blue` for an assistant, `grey` for the system.
  */
 export type ActorHue = "slate" | "blue" | "grey";
+
+/**
+ *  What adds an aid, as typed: its name, its amount, the month it is paid in as the wire writes it
+ *  (`2027-04`), its source and its note.
+ */
+export type AidAddition = {
+	name: string,
+	amount: string,
+	month: string,
+	source: AssumptionSourceKey,
+	note: string | null,
+};
+
+/**  What changes an aid: only the fields given change; a note given as `null` is taken away. */
+export type AidChangeGiven = {
+	name?: string,
+	amount?: string,
+	month?: string,
+	source?: AssumptionSourceKey,
+	note?: string | null,
+};
 
 /**
  *  An amount over the year as typed: its shares of each month in percent, last year's shares when
@@ -1350,7 +1399,11 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  A charge of the forecast, with its dated changes (CPT-27.22). */
 "forecast_charge" | 
 /**  A person of the staff of the forecast (CPT-27.22). */
-"forecast_staff_member";
+"forecast_staff_member" | 
+/**  An investment of the forecast (CPT-27.32). */
+"forecast_investment" | 
+/**  A loan or an aid of the forecast (CPT-27.32). */
+"forecast_financing";
 
 /**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
@@ -1929,7 +1982,21 @@ export type ErrorDto =
 /**  A dated change is given to a charge that is not one of each month. */
 { kind: "not_a_charge_of_each_month"; message: string } | 
 /**  No person of the staff has the identifier. */
-{ kind: "unknown_staff_member"; message: string };
+{ kind: "unknown_staff_member"; message: string } | 
+/**
+ *  An investment is depreciated over no year (CPT-27.32): the field it is on,
+ *  `depreciationYears`.
+ */
+{ kind: "invalid_depreciation"; message: string; data: RefusedField } | 
+/**  No investment of the forecast has the identifier. */
+{ kind: "unknown_investment"; message: string } | 
+/**
+ *  A loan of no month or more than 360, a deferral longer than 24 months or a yearly rate
+ *  below zero: the field it is on, `months`, `deferral` or `yearlyRate`.
+ */
+{ kind: "invalid_loan"; message: string; data: RefusedField } | 
+/**  No loan nor aid of the forecast has the identifier, or none of the kind asked. */
+{ kind: "unknown_financing"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -1986,6 +2053,22 @@ export type FigureShown = {
 	value: string,
 	unit: string,
 };
+
+/**
+ *  A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
+ *  or its aid (`null` for the own contribution), its title, its subtitle (`4 % sur 5 ans, 184 € par
+ *  mois`) and its amount (`10 000 €`).
+ */
+export type FinancingRow = {
+	of: FinancingRowOf,
+	id: string | null,
+	title: string,
+	subtitle: string,
+	value: string,
+};
+
+/**  What a row of the financing is: the own contribution, a loan or an aid. */
+export type FinancingRowOf = "own_contribution" | "loan" | "aid";
 
 /**
  *  The first offer of an article created with it: its supplier, its pack as typed, and the amount
@@ -2107,10 +2190,11 @@ export type ForecastChargeWritten = {
 
 /**
  *  Under Prévisionnel in the sidebar, once the forecast is started: the number of its sales,
- *  written, beside "Ventes".
+ *  written, beside "Ventes", and of its investments beside "Investissements" (CPT-27.32).
  */
 export type ForecastInTheSidebar = {
 	salesShown: string,
+	investmentsShown: string,
 };
 
 /**  A line of a figure: its label, its detail, and its value written. */
@@ -2467,6 +2551,69 @@ export type InvalidInput = {
 };
 
 /**
+ *  What adds an investment, as typed: its name, its category, its low, kept and high amounts, its
+ *  source, its note, the years it is depreciated over (`null` for none) and its rate of VAT, 20 %
+ *  when `null`.
+ */
+export type InvestmentAddition = {
+	name: string,
+	category: string,
+	low: string,
+	kept: string,
+	high: string,
+	source: AssumptionSourceKey,
+	note: string | null,
+	depreciationYears: number | null,
+	vatRate: string | null,
+};
+
+/**
+ *  What changes an investment: only the fields given change; a note given as `null` is taken away,
+ *  and a depreciation given as `null` makes the investment not depreciated.
+ */
+export type InvestmentChangeGiven = {
+	name?: string,
+	category?: string,
+	low?: string,
+	kept?: string,
+	high?: string,
+	source?: AssumptionSourceKey,
+	note?: string | null,
+	depreciationYears?: number | null,
+	vatRate?: string,
+};
+
+/**
+ *  A row of the investments, as the mockup writes it: the identifier of its investment, its title
+ *  (its name), its subtitle, its category then its source (`Matériel, devis`), its category alone,
+ *  its range (`1 500 à 4 500 €`, `null` when its low and its high amounts are the same), the amount
+ *  kept (`2 400 €`) and the tone of it, the warn tone while its source is to estimate, its
+ *  depreciation (`5 ans`, `non amorti`), its note, and the rate of VAT it carries at a venue subject
+ *  to VAT (`20 %`, `null` otherwise).
+ */
+export type InvestmentRow = {
+	id: string,
+	title: string,
+	subtitle: string,
+	category: string,
+	range: string | null,
+	value: string,
+	valueTone: ChargeValueTone,
+	depreciationShown: string,
+	note: string | null,
+	vatRateShown: string | null,
+};
+
+/**
+ *  What a write of an investment answers: the investments listed again, and the investment's
+ *  inspector.
+ */
+export type InvestmentWritten = {
+	investments: ShownInvestments,
+	investment: ShownInvestment,
+};
+
+/**
  *  What a person changes of an invoice, each as typed, only the fields given changing: the
  *  supplier chosen, the number, the day prices count from (`28/11/2026`, `28 nov. 2026`) and the
  *  amount the field shows, excluding VAT at a venue subject to VAT, including it at one that is
@@ -2614,7 +2761,11 @@ export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purcha
 /**  A charge of the forecast, named by its name (CPT-27.22). */
 "forecastCharge" | 
 /**  A person of the staff of the forecast, named by their name (CPT-27.22). */
-"forecastStaffMember" | "other";
+"forecastStaffMember" | 
+/**  An investment of the forecast, named by its name (CPT-27.32). */
+"forecastInvestment" | 
+/**  A loan or an aid of the forecast, named by its name (CPT-27.32). */
+"forecastFinancing" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -2700,6 +2851,37 @@ export type ListedForecastSale = {
 	tag: string,
 	tagTone: SaleTagTone,
 	turnover: string,
+};
+
+/**
+ *  What adds a loan, as typed: its name, its amount, its yearly rate in percent, its months and
+ *  its deferral in months, its source and its note.
+ */
+export type LoanAddition = {
+	name: string,
+	amount: string,
+	yearlyRate: string,
+	months: number,
+	deferral: number,
+	source: AssumptionSourceKey,
+	note: string | null,
+};
+
+/**  What changes a loan: only the fields given change; a note given as `null` is taken away. */
+export type LoanChangeGiven = {
+	name?: string,
+	amount?: string,
+	yearlyRate?: string,
+	months?: number,
+	deferral?: number,
+	source?: AssumptionSourceKey,
+	note?: string | null,
+};
+
+/**  What a write of a loan answers: the financing read again, and the loan's inspector. */
+export type LoanWritten = {
+	financing: ShownFinancing,
+	loan: ShownLoan,
 };
 
 /**
@@ -4432,6 +4614,16 @@ export type ShownDoseWeight = {
 };
 
 /**
+ *  The financing of the forecast: the toolbar's subtitle (`14 150 € de besoins au départ`), what
+ *  pays the start and the start.
+ */
+export type ShownFinancing = {
+	toolbarSubtitle: string,
+	whatPays: WhatPaysTheStart,
+	start: TheStartShown,
+};
+
+/**
  *  A fixed charge as the list of the charges shows it: its name, its amount per month on the day
  *  read (`48,00 €`, `0,00 €` before its first amount), what its line says beneath its name
  *  (`576,00 € par an` for a yearly amount, `depuis le 1er nov., 90 € avant` for a monthly amount
@@ -4610,6 +4802,40 @@ export type ShownHours = {
 	label: string,
 	held: string,
 	standing: HeldStanding,
+};
+
+/**
+ *  One investment's inspector: its name, its category, which its header says under it, its low,
+ *  high and kept amounts as their fields hold them, its source, the years it is depreciated over
+ *  (`null` for none) and what it depreciates a year (`Par an`, `480 €`, `null` for none), its note,
+ *  and its rate of VAT as its field holds it and written, `null` at a venue not subject to VAT.
+ */
+export type ShownInvestment = {
+	id: string,
+	name: string,
+	category: string,
+	low: string,
+	high: string,
+	kept: string,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	depreciationYears: number | null,
+	perYear: ForecastLine | null,
+	note: string | null,
+	vatRate: string | null,
+	vatRateShown: string | null,
+};
+
+/**
+ *  The investments of the forecast: the toolbar's subtitle (`12 500 € retenus, entre 7 250 € et
+ *  20 800 €`), the section's title and subtitle (`Ce que tu achètes`, `9 postes, 1 à estimer`), and
+ *  the rows by category, the categories in the order the first investment of each was added.
+ */
+export type ShownInvestments = {
+	toolbarSubtitle: string,
+	title: string,
+	subtitle: string,
+	rows: InvestmentRow[],
 };
 
 /**
@@ -4937,6 +5163,27 @@ export type ShownKwhPriceValue = {
 	value: string,
 	held: string,
 	standing: HeldStanding,
+};
+
+/**
+ *  One loan's inspector: its name, what it is (`Prêt avec intérêts`), its amount, its yearly rate
+ *  in percent, its months and its deferral as their fields hold them, what it costs as its
+ *  schedule gives it (`Par mois`, `dès février 2027`, `184,17 €`; `Intérêts sur la durée`,
+ *  `1 050 €`), its source and its note.
+ */
+export type ShownLoan = {
+	id: string,
+	name: string,
+	subtitle: string,
+	amount: string,
+	yearlyRate: string,
+	months: number,
+	deferral: number,
+	payment: ForecastLine,
+	interest: ForecastLine,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	note: string | null,
 };
 
 /**
@@ -5967,6 +6214,19 @@ export type SupplierNameAlreadyUsed = {
 };
 
 /**
+ *  The start (`Au départ`): the own contribution and the loans, the investments and the start of
+ *  the charges, each a line; what is left on the account at the start, below zero when the needs
+ *  are more; and each aid in its month.
+ */
+export type TheStartShown = {
+	title: string,
+	lines: ForecastLine[],
+	left: ForecastLine,
+	leftBelowZero: boolean,
+	aids: ForecastLine[],
+};
+
+/**
  *  A recipe of the list on a channel: its name, its icon, its batch written, and its tile on the
  *  channel shown, `null` for a recipe created between the read of the recipes and that of their
  *  costs.
@@ -6261,6 +6521,16 @@ export type VisitorsAndBasketShown = {
 	visitorsSaid: string,
 	basket: ForecastProductLine[],
 	total: ForecastLine,
+};
+
+/**
+ *  What pays the start: its title and its subtitle (`Ce qui le paie`, `apport, prêts et aides`),
+ *  the own contribution, then the loans, then the aids.
+ */
+export type WhatPaysTheStart = {
+	title: string,
+	subtitle: string,
+	rows: FinancingRow[],
 };
 
 /**

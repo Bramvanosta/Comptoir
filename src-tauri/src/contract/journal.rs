@@ -262,6 +262,10 @@ pub enum JournalSaid {
     ForecastCharge,
     /// A person of the staff of the forecast, named by their name (CPT-27.22).
     ForecastStaffMember,
+    /// An investment of the forecast, named by its name (CPT-27.32).
+    ForecastInvestment,
+    /// A loan or an aid of the forecast, named by its name (CPT-27.32).
+    ForecastFinancing,
     Other,
 }
 

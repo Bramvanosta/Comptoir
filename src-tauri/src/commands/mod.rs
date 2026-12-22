@@ -125,8 +125,10 @@ pub use forecast_charges::{
     read_staff_member_inner, remove_charge_change_inner,
 };
 pub use forecast_investments::{
-    add_investment_inner, change_investment_inner, delete_investment_inner, list_investments_inner,
-    read_investment_inner,
+    add_aid_inner, add_investment_inner, add_loan_inner, change_aid_inner, change_investment_inner,
+    change_loan_inner, change_own_contribution_inner, delete_aid_inner, delete_investment_inner,
+    delete_loan_inner, list_investments_inner, read_financing_inner, read_investment_inner,
+    read_loan_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
@@ -473,6 +475,20 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_charges::tauri_commands::add_staff_member,
             forecast_charges::tauri_commands::change_staff_member,
             forecast_charges::tauri_commands::delete_staff_member,
+            forecast_investments::tauri_commands::list_investments,
+            forecast_investments::tauri_commands::read_investment,
+            forecast_investments::tauri_commands::add_investment,
+            forecast_investments::tauri_commands::change_investment,
+            forecast_investments::tauri_commands::delete_investment,
+            forecast_investments::tauri_commands::read_financing,
+            forecast_investments::tauri_commands::read_loan,
+            forecast_investments::tauri_commands::change_own_contribution,
+            forecast_investments::tauri_commands::add_loan,
+            forecast_investments::tauri_commands::change_loan,
+            forecast_investments::tauri_commands::delete_loan,
+            forecast_investments::tauri_commands::add_aid,
+            forecast_investments::tauri_commands::change_aid,
+            forecast_investments::tauri_commands::delete_aid,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

@@ -125,3 +125,161 @@ pub struct InvestmentChangeGiven {
     #[specta(type = String, optional)]
     pub vat_rate: Option<String>,
 }
+
+/// What a row of the financing is: the own contribution, a loan or an aid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum FinancingRowOf {
+    OwnContribution,
+    Loan,
+    Aid,
+}
+
+/// A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
+/// or its aid (`null` for the own contribution), its title, its subtitle (`4 % sur 5 ans, 184 € par
+/// mois`) and its amount (`10 000 €`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FinancingRow {
+    pub of: FinancingRowOf,
+    pub id: Option<String>,
+    pub title: String,
+    pub subtitle: String,
+    pub value: String,
+}
+
+/// What pays the start: its title and its subtitle (`Ce qui le paie`, `apport, prêts et aides`),
+/// the own contribution, then the loans, then the aids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WhatPaysTheStart {
+    pub title: String,
+    pub subtitle: String,
+    pub rows: Vec<FinancingRow>,
+}
+
+/// The start (`Au départ`): the own contribution and the loans, the investments and the start of
+/// the charges, each a line; what is left on the account at the start, below zero when the needs
+/// are more; and each aid in its month.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TheStartShown {
+    pub title: String,
+    pub lines: Vec<ForecastLine>,
+    pub left: ForecastLine,
+    pub left_below_zero: bool,
+    pub aids: Vec<ForecastLine>,
+}
+
+/// The financing of the forecast: the toolbar's subtitle (`14 150 € de besoins au départ`), what
+/// pays the start and the start.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownFinancing {
+    pub toolbar_subtitle: String,
+    pub what_pays: WhatPaysTheStart,
+    pub start: TheStartShown,
+}
+
+/// One loan's inspector: its name, what it is (`Prêt avec intérêts`), its amount, its yearly rate
+/// in percent, its months and its deferral as their fields hold them, what it costs as its
+/// schedule gives it (`Par mois`, `dès février 2027`, `184,17 €`; `Intérêts sur la durée`,
+/// `1 050 €`), its source and its note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownLoan {
+    pub id: String,
+    pub name: String,
+    pub subtitle: String,
+    pub amount: String,
+    pub yearly_rate: String,
+    pub months: u32,
+    pub deferral: u32,
+    pub payment: ForecastLine,
+    pub interest: ForecastLine,
+    pub source: AssumptionSourceKey,
+    pub source_shown: String,
+    pub note: Option<String>,
+}
+
+/// What a write of a loan answers: the financing read again, and the loan's inspector.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LoanWritten {
+    pub financing: ShownFinancing,
+    pub loan: ShownLoan,
+}
+
+/// What adds a loan, as typed: its name, its amount, its yearly rate in percent, its months and
+/// its deferral in months, its source and its note.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LoanAddition {
+    pub name: String,
+    pub amount: String,
+    pub yearly_rate: String,
+    pub months: u32,
+    pub deferral: u32,
+    pub source: AssumptionSourceKey,
+    pub note: Option<String>,
+}
+
+/// What changes a loan: only the fields given change; a note given as `null` is taken away.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct LoanChangeGiven {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub amount: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub yearly_rate: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = u32, optional)]
+    pub months: Option<u32>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = u32, optional)]
+    pub deferral: Option<u32>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = AssumptionSourceKey, optional)]
+    pub source: Option<AssumptionSourceKey>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub note: Option<Option<String>>,
+}
+
+/// What adds an aid, as typed: its name, its amount, the month it is paid in as the wire writes it
+/// (`2027-04`), its source and its note.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AidAddition {
+    pub name: String,
+    pub amount: String,
+    pub month: String,
+    pub source: AssumptionSourceKey,
+    pub note: Option<String>,
+}
+
+/// What changes an aid: only the fields given change; a note given as `null` is taken away.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AidChangeGiven {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub amount: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub month: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = AssumptionSourceKey, optional)]
+    pub source: Option<AssumptionSourceKey>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub note: Option<Option<String>>,
+}

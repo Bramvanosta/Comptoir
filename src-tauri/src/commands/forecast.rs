@@ -391,7 +391,10 @@ pub(super) fn typed_month(field: &str, text: &str) -> Result<Month, ErrorDto> {
 
 /// A refusal of a change of the forecast as the typed error, on its field; the days open of a
 /// month on `days_field`.
-fn forecast_refused(refusal: &Refusal<ChangeForecastOutcome>, days_field: &str) -> ErrorDto {
+pub(super) fn forecast_refused(
+    refusal: &Refusal<ChangeForecastOutcome>,
+    days_field: &str,
+) -> ErrorDto {
     let message = sentence_of(&refusal.message);
     let name_of = JOURNALED_FORECAST.name_of;
     match refusal.outcome {

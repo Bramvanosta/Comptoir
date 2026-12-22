@@ -2,8 +2,9 @@
 //! the one place where the kinds of objects of every context meet for their names.
 
 use comptoir_forecast::{
-    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FORECAST_OBJECT_KIND,
-    SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, STAFF_MEMBER_OBJECT_KIND,
+    CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FINANCING_OBJECT_KIND, FORECAST_OBJECT_KIND,
+    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    STAFF_MEMBER_OBJECT_KIND,
 };
 use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference, ToldReference};
 use comptoir_profitability::{
@@ -85,6 +86,15 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: STAFF_MEMBER_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    // An investment, a loan and an aid of the forecast by their names (CPT-27.32).
+    KindNaming {
+        kind: INVESTMENT_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: FINANCING_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),
     },
     KindNaming {

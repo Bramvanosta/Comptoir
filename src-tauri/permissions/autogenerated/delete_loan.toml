@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-loan"
+description = "Enables the delete_loan command without any pre-configured scope."
+commands.allow = ["delete_loan"]
+
+[[permission]]
+identifier = "deny-delete-loan"
+description = "Denies the delete_loan command without any pre-configured scope."
+commands.deny = ["delete_loan"]

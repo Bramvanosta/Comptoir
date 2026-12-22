@@ -5,7 +5,9 @@
 use std::fmt::Display;
 use std::path::Path;
 
-use comptoir_forecast::{ForecastReading, SaleReading, list_sales, read_forecast};
+use comptoir_forecast::{
+    ForecastReading, InvestmentReading, SaleReading, list_investments, list_sales, read_forecast,
+};
 use comptoir_kernel::shown_number;
 use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
 use comptoir_purchasing::{ArticleReading, InvoiceListing, OfferReading};
@@ -32,7 +34,7 @@ use crate::station_preferences::StationPreferencesFiles;
 /// the requests waiting for the person (CPT-16.11); beside Factures, the number of the invoices to
 /// read or to review (CPT-29.13, decisions.md, "The choices of the tickets of M5", 12); each count
 /// written; under Prévisionnel once it is started, the number of its sales beside Ventes
-/// (CPT-27.21).
+/// (CPT-27.21) and of its investments beside Investissements (CPT-27.32).
 pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E, F>(
     purchasing: &PurchasingPorts<'_, U, A, Q, B>,
     full_costs: &FullCostsPorts<'_, P, R, I, L, V, E>,
@@ -40,7 +42,9 @@ pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E, F>(
     shown_on: ShownOn,
 ) -> Result<Sidebar, ErrorDto>
 where
-    F: ForecastReading + SaleReading<Error = <F as ForecastReading>::Error>,
+    F: ForecastReading
+        + SaleReading<Error = <F as ForecastReading>::Error>
+        + InvestmentReading<Error = <F as ForecastReading>::Error>,
     <F as ForecastReading>::Error: Display,
     U: PurchasingUnit<E> + RequestReading<Error = E> + InvoiceListing<Error = E>,
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -90,8 +94,14 @@ where
         Some(_) => {
             let sales = list_sales(forecast).await.map_err(ErrorDto::database)?;
             let sales = u64::try_from(sales.len()).expect("sales are added one by one");
+            let investments = list_investments(forecast)
+                .await
+                .map_err(ErrorDto::database)?;
+            let investments =
+                u64::try_from(investments.len()).expect("investments are added one by one");
             Some(ForecastInTheSidebar {
                 sales_shown: shown_number(sales),
+                investments_shown: shown_number(investments),
             })
         }
         None => None,

@@ -319,6 +319,10 @@ const KINDS_OF_THE_CORE = {
   unknown_change: "unknown_change",
   not_a_charge_of_each_month: "not_a_charge_of_each_month",
   unknown_staff_member: "unknown_staff_member",
+  invalid_depreciation: "invalid_depreciation",
+  unknown_investment: "unknown_investment",
+  invalid_loan: "invalid_loan",
+  unknown_financing: "unknown_financing",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

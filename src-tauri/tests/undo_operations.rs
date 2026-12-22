@@ -14,9 +14,12 @@ mod undo_support;
 use std::sync::Arc;
 
 use comptoir_example_data::forecast_id;
-use comptoir_forecast::{ChargeId, DeletedForecastObject};
+use comptoir_forecast::{ChargeId, DeletedForecastObject, FinancingId};
 use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::commands::{
+    change_investment_inner, delete_aid_inner, read_financing_inner, read_investment_inner,
+};
 use comptoir_lib::commands::{
     delete_forecast_charge_inner, list_shown_changes_inner, read_forecast_charge_inner,
     remove_charge_change_inner, undo_forecast_deletion_inner, undo_write_inner,
@@ -774,4 +777,122 @@ async fn cpt_27_22_ac4_the_banner_brings_a_charge_back_and_activite_says_it() {
         support::json_of(charge)["kind"]["changes"][0]["amountShown"],
         json!("450\u{A0}\u{20AC}")
     );
+}
+
+/// CPT-27.32 AC4: the coffee machine changed, Activité says the investment changed by its name,
+/// and its undo gives the machine back as it was.
+#[tokio::test]
+async fn cpt_27_32_ac4_the_undo_of_activite_gives_an_investment_back_as_it_was() {
+    let (station, journal) = the_forecast_and_its_journal().await;
+    let machine = forecast_id::investment(3);
+    let before = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            let before = read_investment_inner(&ports, machine)
+                .await
+                .expect("the machine read");
+            let change =
+                serde_json::from_value(json!({ "kept": "3000", "note": null })).expect("a change");
+            change_investment_inner(&ports, machine, change)
+                .await
+                .expect("the machine changed");
+            before
+        }
+    );
+    let change = changes_of(&journal).await.remove(0);
+    let write: Uuid = change.write.parse().expect("a UUID");
+
+    let journal_ports = journal.ports().await.expect("the ports");
+    let after = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            undo_write_inner(&journal_ports, ports.unit, ports.actor, write)
+                .await
+                .expect("the change undone");
+            read_investment_inner(&ports, machine)
+                .await
+                .expect("the machine read")
+        }
+    );
+
+    assert_eq!(
+        (change.said, change.action, change.names_shown.name.as_str()),
+        (
+            JournalSaid::ForecastInvestment,
+            JournalAction::Changed,
+            "Machine \u{E0} caf\u{E9}, d'occasion"
+        )
+    );
+    assert_eq!(after, before, "the machine comes back as it was");
+}
+
+/// CPT-27.32 AC4: the aid deleted then brought back by its banner, Activité says its deletion by
+/// its name, then the undo; the aid comes back as it was.
+#[tokio::test]
+async fn cpt_27_32_ac4_the_banner_brings_an_aid_back_and_activite_says_it() {
+    let (station, journal) = the_forecast_and_its_journal().await;
+    let aid = forecast_id::aid(1);
+    let (before, after) = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            let before = read_financing_inner(&ports)
+                .await
+                .expect("the financing read");
+            delete_aid_inner(&ports, aid)
+                .await
+                .expect("the aid deleted");
+            undo_forecast_deletion_inner(
+                ports.unit,
+                ports.actor,
+                DeletedForecastObject::Financing(FinancingId::from(aid)),
+            )
+            .await
+            .expect("its deletion undone");
+            let after = read_financing_inner(&ports)
+                .await
+                .expect("the financing read");
+            (before, after)
+        }
+    );
+
+    let said: Vec<(JournalSaid, JournalAction, String, bool)> = changes_of(&journal)
+        .await
+        .into_iter()
+        .take(2)
+        .map(|change| {
+            (
+                change.said,
+                change.action,
+                change.names_shown.name,
+                change.undoes.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (
+                JournalSaid::ForecastFinancing,
+                JournalAction::Created,
+                "Aide \u{E0} la cr\u{E9}ation".to_string(),
+                true
+            ),
+            (
+                JournalSaid::ForecastFinancing,
+                JournalAction::Deleted,
+                "Aide \u{E0} la cr\u{E9}ation".to_string(),
+                false
+            ),
+        ]
+    );
+    assert_eq!(after, before, "the aid comes back as it was");
 }

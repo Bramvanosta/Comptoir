@@ -129,8 +129,10 @@ pub use forecast_charges::{
     StaffMemberWritten, StartGiven, StartShown,
 };
 pub use forecast_investments::{
-    InvestmentAddition, InvestmentChangeGiven, InvestmentRow, InvestmentWritten, ShownInvestment,
-    ShownInvestments,
+    AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,
+    InvestmentChangeGiven, InvestmentRow, InvestmentWritten, LoanAddition, LoanChangeGiven,
+    LoanWritten, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan, TheStartShown,
+    WhatPaysTheStart,
 };
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,

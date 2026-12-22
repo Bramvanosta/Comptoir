@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-financing"
+description = "Enables the read_financing command without any pre-configured scope."
+commands.allow = ["read_financing"]
+
+[[permission]]
+identifier = "deny-read-financing"
+description = "Denies the read_financing command without any pre-configured scope."
+commands.deny = ["read_financing"]

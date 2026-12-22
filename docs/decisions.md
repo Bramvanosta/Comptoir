@@ -2765,3 +2765,16 @@ Claude's calls of 2026-12-22, made while building CPT-27.22 where the decisions 
 - **The staff.** A person paid by the hour says their description then the months they work ("juillet et août", "de février à décembre" past two, "aucune heure"), "17,50 € de l'heure"; the helper of a gathering follows, its description then "à chaque date", "70 € par date". The inspector of a person says "Sur l'année" with their hours and their cost.
 - **A kind given again keeps the dated changes.** A charge of each month changed with its kind keeps its dated changes, which only their own commands add and remove.
 - **Activité.** A charge is said by its name, "a ajouté la charge", "a modifié la charge", "a supprimé la charge"; a person of the staff "a ajouté la personne", "a modifié la personne", "a supprimé la personne", counted "personnes". The banner's "Annuler" brings a charge back with its dated changes, and a person back.
+
+### The investments and the financing on the commands
+
+Claude's calls of 2026-12-22, made while building CPT-27.32 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **A row of an investment.** Its subtitle is its category then its source ("Matériel, devis"), its range "1 500 à 4 500 €" only when its low and high amounts differ, the amount kept to the euro in the warn tone while its source is to estimate, "à estimer" while one to estimate has no amount, as a charge. Its depreciation says "5 ans", "1 an" or "non amorti"; the section "9 postes, 1 à estimer".
+- **What pays the start.** The own contribution says "le tien"; a loan its rate and its duration then its payment rounded to the euro ("4 % sur 5 ans, 184 € par mois", "sans intérêt" at 0 %, "dès août 2027" when a deferral moves its first payment), the duration in years when whole ("sur 5 ans", "sur 1 an"), in months otherwise ("sur 18 mois"); an aid "versée en avril, rien à rembourser", the month alone in the first year, with its year past it ("en mars 2028").
+- **The start.** "Au départ" writes "Apport et prêts", "Investissements" "ceux retenus" and "Démarrage" with the names of the charges of the start, the needs signed "-", then "Reste sur le compte au départ", said below zero when the needs are more, and each aid in its month signed "+".
+- **The own contribution has its command.** `change_own_contribution` changes it alone, refused `invalid_amount` on `ownContribution` below zero.
+- **A loan's months and deferral are whole numbers on the wire**, refused `invalid_loan` on the field the core names, with the core's sentence.
+- **An aid has no inspector.** No mockup draws one: an aid is added, changed and deleted, each answering the financing; a loan's command given an aid, or an aid's given a loan, is refused `unknown_financing`.
+- **Activité.** An investment is said by its name, "a ajouté l'investissement", "a modifié l'investissement", "a supprimé l'investissement", counted "investissements"; a loan or an aid "a ajouté le financement", "a modifié le financement", "a supprimé le financement", counted "financements". The banner's "Annuler" brings an investment, a loan and an aid back.
+- **The sidebar counts the investments** beside "Investissements", as it counts the sales.
