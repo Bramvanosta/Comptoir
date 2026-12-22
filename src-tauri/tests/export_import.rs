@@ -1,24 +1,34 @@
 //! What an export of the data folder keeps through an import into an empty station, read back
 //! through the operations of the application: a component on demand (CPT-14.13), and the invoices
-//! of the example data with their lines, their files and the labels confirmed (CPT-29.10).
-//! Examples of a fictional tea room and of a fictional pastry shop.
+//! of the example data with their lines, their files and the labels confirmed (CPT-29.10), and the
+//! forecast of the example data with its sales, its charges, its scenarios and its entries
+//! (CPT-27.35). Examples of a fictional tea room and of a fictional pastry shop.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod forecast_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
 use std::sync::Arc;
 
-use comptoir_example_data::{example_data, invoice_files, offer_id};
+use comptoir_example_data::{example_data, forecast_id, invoice_files, offer_id, rounded};
+use comptoir_forecast::ForecastReading;
 use comptoir_journal::Actor;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
+use comptoir_kernel::Ratio;
+use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    add_component_inner, change_component_inner, create_article_inner, create_recipe_inner,
-    list_invoices_inner, read_recipe_inner, record_invoice_inner,
+    add_component_inner, add_scenario_change_inner, change_component_inner, create_article_inner,
+    create_recipe_inner, create_scenario_inner, list_invoices_inner, list_shown_changes_inner,
+    read_forecast_summary_inner, read_recipe_inner, read_scenario_inner, record_invoice_inner,
+    remove_charge_change_inner, undo_write_inner,
 };
-use comptoir_lib::contract::{InvoiceFilter, ShownInvoiceState};
-use comptoir_lib::example_data::{load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::contract::{InvoiceFilter, JournalAction, JournalSaid, ShownInvoiceState};
+use comptoir_lib::example_data::{LoadOptions, load_example_data, the_invoice_to_read_as_read};
+use comptoir_lib::forecast_ports;
+use comptoir_lib::journal::Journal;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
 use comptoir_lib::venue::VatOfTheVenue;
@@ -29,6 +39,8 @@ use comptoir_purchasing::{
     keep_invoice_reading, leave_invoice_line, list_purchase_prices_of_offer,
 };
 use comptoir_sqlite::Database;
+use forecast_support::ForecastStation;
+use forecast_support::in_memory::{NOON, as_json, given};
 use serde_json::{Value, json};
 use support::{NOW, OnSqlite, arguments, id_of, json_of};
 use tempfile::TempDir;
@@ -363,6 +375,268 @@ async fn cpt_29_10_ac4_the_invoices_their_lines_their_files_and_the_labels_are_e
     drop((purchasing, imported));
     exported.close().await;
     empty.close().await;
+}
+
+/// The set with its forecast, its venue made not subject to VAT, as the reference cases read it.
+const WITHOUT_VAT: LoadOptions = LoadOptions {
+    forecast: true,
+    subject_to_vat: false,
+};
+
+/// The tables of the forecast (CPT-27.20), by name.
+async fn tables_of_the_forecast(database: &Database) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'forecast%' \
+         ORDER BY name",
+    )
+    .fetch_all(database.pool())
+    .await
+    .expect("the tables of the forecast")
+}
+
+/// The data of `exported` exported, then imported into an empty station composed as the
+/// application composes it before the import, read through the same contexts after it.
+async fn exported_and_imported(exported: &ForecastStation) -> ForecastStation {
+    let elsewhere = TempDir::new().expect("a folder");
+    let file = elsewhere.path().join("Comptoir 2026-11-30.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let folder = TempDir::new().expect("a data folder");
+    let data = folder.path().to_path_buf();
+    let empty = Database::open(&data).await.expect("the database");
+    empty.station(&UuidV7Generator).await.expect("the station");
+    empty.close().await;
+    let imported = ForecastStation::opened(folder, &data).await;
+    imported
+        .database
+        .import_into_empty(&file, import_day())
+        .await
+        .unwrap_or_else(|e| panic!("the import: {e}"));
+    imported
+}
+
+/// The journal of a station, read at noon of the set's today, as Activité reads it.
+fn journal_of(station: &ForecastStation) -> Journal {
+    Journal::on(
+        &station.database,
+        station.station,
+        Arc::new(FixedStationTime::at(time(NOON), 1)),
+    )
+}
+
+/// Every change Activité shows, the latest first, as JSON.
+async fn activite(journal: &Journal) -> Vec<Value> {
+    let ports = journal.ports().await.expect("the ports");
+    let page = list_shown_changes_inner(&ports, arguments(json!({})))
+        .await
+        .expect("the page");
+    (page.days.into_iter())
+        .flat_map(|day| day.changes)
+        .map(json_of)
+        .collect()
+}
+
+/// CPT-27.35 AC1: the example data with its forecast, its venue made not subject to VAT, exported
+/// then imported into an empty station, holds every row of the forecast, its sales, its calendar,
+/// its charges, its staff, its investments, its financing and its scenarios, and every entry of the
+/// journal, under their identifiers, byte for byte as exported; the first year gives 54 613,90 € of
+/// turnover and 18 203,87 € left, and the summary reads as it did.
+#[tokio::test]
+async fn cpt_27_35_ac1_the_forecast_and_its_entries_are_exported_and_imported_under_their_identifiers()
+ {
+    let exported = ForecastStation::loaded(WITHOUT_VAT).await;
+    let summary = async |station: &ForecastStation| {
+        forecast_ports!(
+            station.purchasing,
+            station.recipes,
+            station.venue,
+            station.forecast,
+            |ports| as_json(read_forecast_summary_inner(&ports, None).await)
+        )
+        .expect("the summary read")
+    };
+    let before = summary(&exported).await;
+    let tables = tables_of_the_forecast(&exported.database).await;
+    assert_eq!(tables.len(), 16, "{tables:?}");
+
+    let imported = exported_and_imported(&exported).await;
+
+    for table in tables.iter().map(String::as_str).chain(["change_entry"]) {
+        assert_eq!(
+            rows_of(&imported.database, table).await,
+            rows_of(&exported.database, table).await,
+            "{table}"
+        );
+    }
+    for table in [
+        "forecast",
+        "forecast_month",
+        "forecast_sale",
+        "forecast_charge",
+        "forecast_staff_member",
+        "forecast_investment",
+        "forecast_financing",
+        "forecast_scenario",
+        "forecast_scenario_change",
+    ] {
+        assert!(
+            !rows_of(&imported.database, table).await.is_empty(),
+            "{table} holds the set's"
+        );
+    }
+    let unit = imported.forecast.ports().await.unit;
+    let forecast = unit.find_forecast().await.expect("read").expect("started");
+    assert_eq!(Uuid::from(forecast.id()), forecast_id::FORECAST);
+    let first = &imported.result().await.years[0];
+    assert_eq!(
+        [
+            rounded(first.turnover.euros(), 2),
+            rounded(first.left().euros(), 2)
+        ],
+        [Ratio::of(5_461_390, 100), Ratio::of(1_820_387, 100)]
+    );
+    assert_eq!(summary(&imported).await, before);
+}
+
+/// CPT-27.35 AC2: the rent's dated change removed, then its removal undone from Activité, before
+/// the export; once imported into an empty station, Activité shows the removal and its undo as it
+/// did, each change as it was said.
+#[tokio::test]
+async fn cpt_27_35_ac2_a_write_of_the_forecast_undone_before_the_export_is_shown_with_its_undo_once_imported()
+ {
+    let exported = ForecastStation::loaded(WITHOUT_VAT).await;
+    let journal = journal_of(&exported);
+    forecast_ports!(
+        exported.purchasing,
+        exported.recipes,
+        exported.venue,
+        exported.forecast,
+        |ports| remove_charge_change_inner(
+            &ports,
+            forecast_id::charge(1),
+            forecast_id::charge_change(1)
+        )
+        .await
+        .expect("the change removed")
+    );
+    let removal = activite(&journal).await.remove(0);
+    let write: Uuid = (removal["write"].as_str())
+        .expect("the write")
+        .parse()
+        .expect("a UUID");
+    let journal_ports = journal.ports().await.expect("the ports");
+    forecast_ports!(
+        exported.purchasing,
+        exported.recipes,
+        exported.venue,
+        exported.forecast,
+        |ports| undo_write_inner(&journal_ports, ports.unit, ports.actor, write)
+            .await
+            .expect("the removal undone")
+    );
+    let before = activite(&journal).await;
+
+    let imported = exported_and_imported(&exported).await;
+
+    let after = activite(&journal_of(&imported)).await;
+    assert_eq!(after, before);
+    let said = |change: &Value| {
+        (
+            change["said"].clone(),
+            change["action"].clone(),
+            change["namesShown"]["name"].clone(),
+            change["undoes"].clone(),
+        )
+    };
+    assert_eq!(
+        after.iter().take(2).map(said).collect::<Vec<_>>(),
+        [
+            (
+                json_of(JournalSaid::ForecastCharge),
+                json_of(JournalAction::Changed),
+                json!("Loyer"),
+                json!(write.to_string()),
+            ),
+            (
+                json_of(JournalSaid::ForecastCharge),
+                json_of(JournalAction::Changed),
+                json!("Loyer"),
+                Value::Null,
+            ),
+        ]
+    );
+}
+
+/// CPT-27.35 AC4: a scenario of five changes (every sale, the markets of a sale, the rent, the
+/// coffee machine and the pay aimed for) exported then imported into an empty station reads as it
+/// did, its changes and its comparison with the base, and the summary of the scenario too.
+#[tokio::test]
+async fn cpt_27_35_ac4_a_scenario_of_five_changes_compares_with_the_base_as_it_did_once_imported() {
+    let exported = ForecastStation::loaded(WITHOUT_VAT).await;
+    let changes = [
+        json!({ "of": "every_sale", "percentage": "90" }),
+        json!({
+            "of": "sale",
+            "saleId": forecast_id::sale(2),
+            "value": { "of": "markets", "months": vec!["2"; 12] },
+        }),
+        json!({ "of": "charge", "id": forecast_id::charge(1), "amount": "500" }),
+        json!({ "of": "investment", "id": forecast_id::investment(3), "amount": "3000" }),
+        json!({ "of": "net_pay_aimed_for", "amount": "1600" }),
+    ];
+    let scenario = forecast_ports!(
+        exported.purchasing,
+        exported.recipes,
+        exported.venue,
+        exported.forecast,
+        |ports| {
+            let created = create_scenario_inner(&ports, "Cinq changements exemple".to_string())
+                .await
+                .expect("the scenario created");
+            let id: Uuid = created.id.parse().expect("a UUID");
+            for change in &changes {
+                add_scenario_change_inner(&ports, id, given(change.clone()))
+                    .await
+                    .unwrap_or_else(|e| panic!("{change} added: {e:?}"));
+            }
+            id
+        }
+    );
+    let read = async |station: &ForecastStation| {
+        forecast_ports!(
+            station.purchasing,
+            station.recipes,
+            station.venue,
+            station.forecast,
+            |ports| (
+                as_json(read_scenario_inner(&ports, scenario).await).expect("the scenario read"),
+                as_json(read_forecast_summary_inner(&ports, Some(scenario)).await)
+                    .expect("its summary read"),
+            )
+        )
+    };
+    let before = read(&exported).await;
+
+    let imported = exported_and_imported(&exported).await;
+
+    let after = read(&imported).await;
+    assert_eq!(after, before);
+    let (scenario_read, _) = &after;
+    assert_eq!(
+        scenario_read["changes"]["rows"].as_array().map(Vec::len),
+        Some(5),
+        "{scenario_read}"
+    );
+    assert!(
+        (scenario_read["comparison"]["rows"].as_array())
+            .expect("its comparison")
+            .iter()
+            .any(|row| row["cells"][2]["text"] != json!("aucun")),
+        "the scenario changes the figures: {scenario_read}"
+    );
 }
 
 /// The day of the imports of these tests, at the station.

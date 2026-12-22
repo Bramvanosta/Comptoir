@@ -8,8 +8,12 @@
 //! the kWh (CPT-11.8 AC5). Brought to the migrations before the appliance of a step, with steps that
 //! name their appliances, opened or imported, every step keeps its name without an appliance
 //! (CPT-11.5 AC5). Brought to the last migration before the invoices, imported, it holds no
-//! invoice, and an invoice dropped then is read (CPT-29.10 AC5).
+//! invoice, and an invoice dropped then is read (CPT-29.10 AC5). Brought to the last migration
+//! before the forecast, imported, it holds its data and no forecast, and Prévisionnel says what the
+//! forecast needs before it starts (CPT-27.35 AC3).
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod forecast_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
@@ -25,7 +29,8 @@ use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     create_supplier_inner, list_actors_inner, list_articles_inner, list_changes_inner,
     list_invoices_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
-    list_recipe_costs_inner, list_suppliers_inner, read_recipe_cost_inner, read_recipe_inner,
+    list_recipe_costs_inner, list_suppliers_inner, read_forecast_inner, read_recipe_cost_inner,
+    read_recipe_inner,
 };
 use comptoir_lib::contract::{InvoiceFilter, ShownInvoiceState};
 use comptoir_lib::example_data::the_invoice_to_read_as_read;
@@ -1201,6 +1206,152 @@ async fn cpt_29_10_ac5_an_export_before_the_invoices_imports_its_data_without_an
             ShownInvoiceState::ToReview,
             "EX-2041".to_string()
         )]
+    );
+}
+
+/// The last migration before the forecast (CPT-27.20, `0040_create_forecast.sql`).
+const BEFORE_THE_FORECAST: i64 = 39;
+
+/// The export of the fixture brought to the last migration before the forecast, as a version
+/// before CPT-27.20 would have written it.
+async fn an_export_before_the_forecast(folder: &Path) -> PathBuf {
+    let file = the_older_export(folder).await;
+    let before = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= BEFORE_THE_FORECAST)
+            .cloned()
+            .collect(),
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    before
+        .run(&mut connection)
+        .await
+        .expect("the export before the forecast");
+    let tables: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name LIKE 'forecast%'",
+    )
+    .fetch_one(&mut connection)
+    .await
+    .expect("its tables");
+    assert_eq!(tables, 0, "the export holds no table of the forecast");
+    connection.close().await.expect("the export closes");
+    file
+}
+
+/// CPT-27.35 AC3: an export made before the migration of the forecast, imported into an empty
+/// station composed as the application composes it, gives the station its data and no forecast:
+/// every table of the forecast is empty, and `read_forecast` says the forecast is not started, with
+/// what it needs, as Prévisionnel offers to start one.
+#[tokio::test]
+async fn cpt_27_35_ac3_an_export_before_the_forecast_imports_its_data_without_a_forecast_and_says_what_it_needs()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_forecast(folder.path()).await;
+    let held = rows_of_the_older_export(&file).await;
+    let data_folder = TempDir::new().expect("a data folder");
+    let data = data_folder.path().to_path_buf();
+    let empty = Database::open(&data).await.expect("the database");
+    empty.station(&UuidV7Generator).await.expect("the station");
+    empty.close().await;
+    let station = forecast_support::ForecastStation::opened(data_folder, &data).await;
+
+    station
+        .database
+        .import_into_empty(&file, import_day())
+        .await
+        .unwrap_or_else(|e| panic!("the import: {e}"));
+
+    let ports = station.purchasing.ports().await;
+    let articles = json_of(list_articles_inner(&ports).await.expect("the articles"));
+    let (_, articles_held) = held
+        .iter()
+        .find(|(table, _)| *table == "article")
+        .expect("the articles of the export");
+    let mut names: Vec<String> = articles_held.iter().map(|(_, name)| name.clone()).collect();
+    let mut read = names_of(&articles, "articles");
+    names.sort();
+    read.sort();
+    assert_eq!(read, names);
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'forecast%' \
+         ORDER BY name",
+    )
+    .fetch_all(station.database.pool())
+    .await
+    .expect("the tables of the forecast");
+    assert_eq!(tables.len(), 16, "{tables:?}");
+    for table in &tables {
+        let rows: i64 =
+            sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM \"{table}\"")))
+                .fetch_one(station.database.pool())
+                .await
+                .expect("its rows");
+        assert_eq!(rows, 0, "{table} empty");
+    }
+    let forecast = comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| json_of(
+            read_forecast_inner(&ports, None)
+                .await
+                .expect("the forecast read")
+        )
+    );
+    assert_eq!(
+        [
+            &forecast["state"],
+            &forecast["title"],
+            &forecast["startLabel"]
+        ],
+        [
+            &json!("not_started"),
+            &json!("Pas encore de pr\u{E9}visionnel"),
+            &json!("Commencer le pr\u{E9}visionnel 2027")
+        ],
+        "{forecast}"
+    );
+    let needs: Vec<(Value, Value, Value)> = (forecast["needs"].as_array())
+        .expect("its needs")
+        .iter()
+        .map(|need| {
+            (
+                need["key"].clone(),
+                need["said"].clone(),
+                need["ready"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        needs,
+        [
+            (json!("recipes"), json!("0 sur 2"), json!(false)),
+            (json!("channels"), json!("0 canal, 0 prix"), json!(false)),
+            (
+                json!("fixed_charges"),
+                json!("0\u{A0}\u{20AC} par mois"),
+                json!(false)
+            ),
+            (
+                json!("vat"),
+                json!("assujetti, dans \u{C9}tablissement"),
+                json!(true)
+            ),
+            (
+                json!("contributions"),
+                json!("un taux et un montant net \u{E0} donner"),
+                json!(false)
+            ),
+        ],
+        "{forecast}"
     );
 }
 
