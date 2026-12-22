@@ -373,6 +373,25 @@ pub enum ErrorDto {
     NotAMarket { message: String },
     /// The sale has no spread of last year to take.
     NoLastYearSpread { message: String },
+    /// The low estimate of a charge is above its high one (CPT-27.22): the field it is on, `low`.
+    InvalidRange { message: String, data: RefusedField },
+    /// The month of a charge of each year is not one from 1 to 12: the field it is on, `month`.
+    InvalidMonth { message: String, data: RefusedField },
+    /// The charge has a dated change from that month already: the field it is on, `from`.
+    MonthAlreadyChanged { message: String, data: RefusedField },
+    /// A sale is listed twice in a share of sales: the field it is on, `sales`.
+    SaleListedTwice { message: String, data: RefusedField },
+    /// The description of a person of the staff is not one line no longer than a name: the field
+    /// it is on, `description`.
+    InvalidDescription { message: String, data: RefusedField },
+    /// No charge of the forecast has the identifier.
+    UnknownCharge { message: String },
+    /// The charge has no dated change of the identifier.
+    UnknownChange { message: String },
+    /// A dated change is given to a charge that is not one of each month.
+    NotAChargeOfEachMonth { message: String },
+    /// No person of the staff has the identifier.
+    UnknownStaffMember { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

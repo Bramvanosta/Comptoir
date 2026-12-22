@@ -18,6 +18,7 @@ mod doses;
 mod exports;
 mod fixed_charges;
 mod forecast;
+mod forecast_charges;
 mod full_costs;
 mod icons;
 mod input;
@@ -115,6 +116,12 @@ pub use forecast::{
     change_forecast_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
     list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
     start_forecast_inner, switch_forecast_market_inner, undo_forecast_deletion_inner,
+};
+pub use forecast_charges::{
+    add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
+    change_forecast_charge_inner, change_staff_member_inner, delete_forecast_charge_inner,
+    delete_staff_member_inner, list_forecast_charges_inner, read_forecast_charge_inner,
+    read_staff_member_inner, remove_charge_change_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
@@ -450,6 +457,17 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast::tauri_commands::delete_forecast_sale,
             forecast::tauri_commands::read_calendar,
             forecast::tauri_commands::change_calendar_month,
+            forecast_charges::tauri_commands::list_forecast_charges,
+            forecast_charges::tauri_commands::read_forecast_charge,
+            forecast_charges::tauri_commands::add_forecast_charge,
+            forecast_charges::tauri_commands::change_forecast_charge,
+            forecast_charges::tauri_commands::add_charge_change,
+            forecast_charges::tauri_commands::remove_charge_change,
+            forecast_charges::tauri_commands::delete_forecast_charge,
+            forecast_charges::tauri_commands::read_staff_member,
+            forecast_charges::tauri_commands::add_staff_member,
+            forecast_charges::tauri_commands::change_staff_member,
+            forecast_charges::tauri_commands::delete_staff_member,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

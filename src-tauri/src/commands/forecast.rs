@@ -10,17 +10,17 @@ use std::fmt::Display;
 use comptoir_forecast::{
     AddSalePorts, AddSaleRequest, AssumptionSource, BasketLine, ChangeForecastOutcome,
     ChangeForecastPorts, ChangeForecastRequest, ChangeMonthRequest, ChangeSalePorts,
-    ChangeSaleRequest, ChargeRepository, ContributionBase, FinancingRepository,
-    FixedChargesOfTheVenue, Forecast, ForecastChange, ForecastReading, ForecastRepository, Helper,
-    InvestmentRepository, JOURNALED_FORECAST, JOURNALED_SALE, MarketAmount, MarketForecast,
-    MarketPieces, MissingInAUnit, MissingReason, Month, Product, ProductsForTheForecast, Sale,
-    SaleChange, SaleId, SaleOutcome, SaleReading, SaleRepository, SaleRequest, SaleUnit,
-    SaleUnitPorts, SaleWay, SaleWritePorts, SalesOfTheYear, SalesOfTheYearPorts,
-    ScenarioRepository, Season, StaffRepository, StartForecastPorts, StartForecastRequest,
-    SwitchMarketPorts, SwitchMarketRequest, UndoForecastWriteOutcome, UndoForecastWritePorts,
-    UndoSaleDeletionRequest, VatPeriod, VenueVat, WayKind, add_sale, change_forecast, change_month,
-    change_sale, delete_sale, list_sales, read_forecast, read_sale_unit, read_sales_of_the_year,
-    start_forecast, switch_market, undo_sale_deletion,
+    ChangeSaleRequest, ChargeRepository, ContributionBase, DeletedForecastObject,
+    FinancingRepository, FixedChargesOfTheVenue, Forecast, ForecastChange, ForecastReading,
+    ForecastRepository, Helper, InvestmentRepository, JOURNALED_FORECAST, JOURNALED_SALE,
+    MarketAmount, MarketForecast, MarketPieces, MissingInAUnit, MissingReason, Month, Product,
+    ProductsForTheForecast, Sale, SaleChange, SaleId, SaleOutcome, SaleReading, SaleRepository,
+    SaleRequest, SaleUnit, SaleUnitPorts, SaleWay, SaleWritePorts, SalesOfTheYear,
+    SalesOfTheYearPorts, ScenarioRepository, Season, StaffRepository, StartForecastPorts,
+    StartForecastRequest, SwitchMarketPorts, SwitchMarketRequest, UndoForecastDeletionRequest,
+    UndoForecastWriteOutcome, UndoForecastWritePorts, VatPeriod, VenueVat, WayKind, add_sale,
+    change_forecast, change_month, change_sale, delete_sale, list_sales, read_forecast,
+    read_sale_unit, read_sales_of_the_year, start_forecast, switch_market, undo_forecast_deletion,
 };
 use comptoir_journal::{Actor, DeletionReading, WriteFailure, WriteToUndoReading, WriteUnit};
 use comptoir_kernel::{
@@ -144,12 +144,12 @@ macro_rules! forecast_ports {
 }
 
 /// A number as a field holds it and a sentence says it: `12`, `0,5`, `3 762`.
-fn number(value: &Ratio) -> String {
+pub(super) fn number(value: &Ratio) -> String {
     shown_quantity_value(value)
 }
 
 /// A number of percent as a field shows it with its sign: `13 %`, `21,2 %`.
-fn percent(value: &Ratio) -> String {
+pub(super) fn percent(value: &Ratio) -> String {
     format!("{}\u{A0}%", number(value))
 }
 
@@ -159,27 +159,27 @@ fn taken(amount: &Amount) -> String {
 }
 
 /// The name of a calendar month.
-fn month_name(month: Month) -> &'static str {
+pub(super) fn month_name(month: Month) -> &'static str {
     let at = usize::try_from(month.month()).expect("a month fits a usize");
     MONTH_NAMES[at - 1]
 }
 
 /// A month and its year as a sentence says it: `janvier 2027`.
-fn month_said(month: Month) -> String {
+pub(super) fn month_said(month: Month) -> String {
     format!("{} {}", month_name(month), month.year())
 }
 
-fn database<T, E: Display>(read: Result<T, E>) -> Result<T, ErrorDto> {
+pub(super) fn database<T, E: Display>(read: Result<T, E>) -> Result<T, ErrorDto> {
     read.map_err(ErrorDto::database)
 }
 
-fn on(field: &str) -> RefusedField {
+pub(super) fn on(field: &str) -> RefusedField {
     RefusedField {
         field: field.to_string(),
     }
 }
 
-fn no_forecast() -> ErrorDto {
+pub(super) fn no_forecast() -> ErrorDto {
     ErrorDto::NoForecast {
         message: sentence_of(comptoir_forecast::NO_FORECAST_MESSAGE),
     }
@@ -385,7 +385,7 @@ where
     read_forecast_inner(ports).await
 }
 
-fn typed_month(field: &str, text: &str) -> Result<Month, ErrorDto> {
+pub(super) fn typed_month(field: &str, text: &str) -> Result<Month, ErrorDto> {
     Month::parse(text.trim()).ok_or_else(|| ErrorDto::invalid_input(field, MONTH_MESSAGE))
 }
 
@@ -423,12 +423,12 @@ fn forecast_refused(refusal: &Refusal<ChangeForecastOutcome>, days_field: &str) 
     }
 }
 
-fn typed_percent(field: &str, text: &str) -> Result<Ratio, ErrorDto> {
+pub(super) fn typed_percent(field: &str, text: &str) -> Result<Ratio, ErrorDto> {
     typed_number_in(field, text, "%")
 }
 
 /// The twelve values of the months of the first year, each read by `read`.
-fn twelve(
+pub(super) fn twelve(
     field: &str,
     texts: &[String],
     read: impl Fn(&str, &str) -> Result<Ratio, ErrorDto>,
@@ -537,7 +537,7 @@ fn way_said(kind: WayKind) -> &'static str {
     }
 }
 
-fn source_key(source: AssumptionSource) -> AssumptionSourceKey {
+pub(super) fn source_key(source: AssumptionSource) -> AssumptionSourceKey {
     match source {
         AssumptionSource::Measured => AssumptionSourceKey::Measured,
         AssumptionSource::Contract => AssumptionSourceKey::Contract,
@@ -548,7 +548,7 @@ fn source_key(source: AssumptionSource) -> AssumptionSourceKey {
     }
 }
 
-fn source_of(key: AssumptionSourceKey) -> AssumptionSource {
+pub(super) fn source_of(key: AssumptionSourceKey) -> AssumptionSource {
     match key {
         AssumptionSourceKey::Measured => AssumptionSource::Measured,
         AssumptionSourceKey::Contract => AssumptionSource::Contract,
@@ -560,7 +560,7 @@ fn source_of(key: AssumptionSourceKey) -> AssumptionSource {
 }
 
 /// A source as its pop-up names it.
-fn source_said(source: AssumptionSource) -> &'static str {
+pub(super) fn source_said(source: AssumptionSource) -> &'static str {
     match source {
         AssumptionSource::Measured => "Mesur\u{E9}",
         AssumptionSource::Contract => "Contrat",
@@ -1481,23 +1481,24 @@ where
     list_forecast_sales_inner(ports).await
 }
 
-/// Undoes the deletion of a sale of the forecast from its banner.
+/// Undoes the deletion of a sale, a charge or a person of the staff of the forecast from its
+/// banner.
 pub async fn undo_forecast_deletion_inner<U, E>(
     unit: &U,
     actor: &Actor,
-    sale: SaleId,
+    object: DeletedForecastObject,
 ) -> Result<(), ErrorDto>
 where
     U: WriteUnit<Error = E>,
     U::Stores: ForecastStores<E>,
     E: Display,
 {
-    let request = UndoSaleDeletionRequest {
-        sale,
+    let request = UndoForecastDeletionRequest {
+        object,
         actor: actor.clone(),
     };
     let undone =
-        database(undo_sale_deletion(UndoForecastWritePorts { writes: unit }, request).await)?;
+        database(undo_forecast_deletion(UndoForecastWritePorts { writes: unit }, request).await)?;
     undone.map_err(|refusal| {
         let reason = match &refusal.outcome {
             UndoForecastWriteOutcome::Undo(undo) => reason_of_the_undo(undo),

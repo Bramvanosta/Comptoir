@@ -2194,7 +2194,9 @@ async fn cpt_27_21_ac4_activite_says_the_sale_of_the_forecast_deleted_by_its_nam
             comptoir_lib::commands::undo_forecast_deletion_inner(
                 ports.unit,
                 ports.actor,
-                comptoir_forecast::SaleId::from(market),
+                comptoir_forecast::DeletedForecastObject::Sale(comptoir_forecast::SaleId::from(
+                    market,
+                )),
             )
             .await
             .expect("its deletion undone");
