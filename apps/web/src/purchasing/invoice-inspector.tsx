@@ -8,7 +8,6 @@ import {
   Callout,
   CalloutTone,
   ChevronDownIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   Field,
   FieldGrid,
@@ -23,6 +22,8 @@ import {
   List,
   ListRow,
   PackageIcon,
+  Pager,
+  PagerKind,
   PlusIcon,
   RowTone,
   SearchField,
@@ -213,44 +214,19 @@ function PageNavigation({
   if (pages <= 1) {
     return null;
   }
-  const hasPrevious = page > 1;
-  const hasNext = page < pages;
   return (
     <div className="invoice-pages">
-      <Button
-        variant={ButtonVariant.Quiet}
-        size={ButtonSize.Small}
-        isSquare
-        aria-label={t("purchasing.invoice.previousPage")}
-        aria-disabled={!hasPrevious}
-        onClick={() => {
-          if (hasPrevious) {
-            onPage(page - 1);
-          }
-        }}
-      >
-        <ChevronLeftIcon />
-      </Button>
-      <span className="invoice-pages-at" aria-live="polite">
-        <span aria-hidden="true">{t("purchasing.invoice.pageAt", { page, pages })}</span>
-        <span className="visually-hidden">
-          {t("purchasing.invoice.pageAtSaid", { page, pages })}
-        </span>
-      </span>
-      <Button
-        variant={ButtonVariant.Quiet}
-        size={ButtonSize.Small}
-        isSquare
-        aria-label={t("purchasing.invoice.nextPage")}
-        aria-disabled={!hasNext}
-        onClick={() => {
-          if (hasNext) {
-            onPage(page + 1);
-          }
-        }}
-      >
-        <ChevronRightIcon />
-      </Button>
+      <Pager
+        kind={PagerKind.Pages}
+        at={t("purchasing.invoice.pageAt", { page, pages })}
+        atSaid={t("purchasing.invoice.pageAtSaid", { page, pages })}
+        previousLabel={t("purchasing.invoice.previousPage")}
+        nextLabel={t("purchasing.invoice.nextPage")}
+        hasPrevious={page > 1}
+        hasNext={page < pages}
+        onPrevious={() => onPage(page - 1)}
+        onNext={() => onPage(page + 1)}
+      />
     </div>
   );
 }

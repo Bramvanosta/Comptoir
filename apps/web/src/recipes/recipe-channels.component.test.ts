@@ -57,7 +57,7 @@ const sheet = (page: Page, name: string) =>
   page.getByRole("dialog", { name: `Vendre sur ${name}` });
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const unsoldLine = (page: Page) => page.locator(".recipe-channels-unsold");
-const shownAt = (page: Page) => page.locator(".recipe-channels-at");
+const shownAt = (page: Page) => page.locator(".ui-pager-at");
 const previous = (page: Page) => page.getByRole("button", { name: "Canaux précédents" });
 const next = (page: Page) => page.getByRole("button", { name: "Canaux suivants" });
 const names = (page: Page) => cards(page).locator(".ui-channel-open");

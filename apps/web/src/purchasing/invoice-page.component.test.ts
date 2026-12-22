@@ -917,7 +917,7 @@ test("The preview's pages: a file of three pages turns its pages under its pictu
   const inspector = inspectorOf(page);
   const previous = inspector.getByRole("button", { name: "Page précédente" });
   const next = inspector.getByRole("button", { name: "Page suivante" });
-  const at = inspector.locator(".invoice-pages-at");
+  const at = inspector.locator(".ui-pager-at");
   await expect(inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
   await expect(at).toHaveText("1/3Page 1 sur 3");
   await expect(previous).toHaveAttribute("aria-disabled", "true");

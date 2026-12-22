@@ -1,12 +1,4 @@
-import {
-  Button,
-  ButtonSize,
-  ButtonVariant,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  IconButton,
-  PlusIcon,
-} from "@comptoir/ui";
+import { Button, ButtonSize, PlusIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type RefObject, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -55,59 +47,6 @@ export function useChannelCarousel(
     next: (): void => setFirst(Math.min(last, at + 1)),
     reveal: setRevealed,
   };
-}
-
-/**
- * At the end of the title line, where the carousel stands, "1 et 2 sur 3", said politely when it
- * moves, and its arrows; at an end, its arrow is dimmed and does nothing, keeping the focus.
- */
-export function ChannelsPager({
-  at,
-  count,
-  hasPrevious,
-  hasNext,
-  onPrevious,
-  onNext,
-}: {
-  readonly at: number;
-  readonly count: number;
-  readonly hasPrevious: boolean;
-  readonly hasNext: boolean;
-  readonly onPrevious: () => void;
-  readonly onNext: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div className="recipe-channels-pager">
-      <span className="recipe-channels-at" aria-live="polite">
-        {t("recipes.page.channels.shownAt", { first: at + 1, second: at + 2, count })}
-      </span>
-      <IconButton
-        icon={ChevronLeftIcon}
-        label={t("recipes.page.channels.previous")}
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Small}
-        aria-disabled={!hasPrevious}
-        onClick={() => {
-          if (hasPrevious) {
-            onPrevious();
-          }
-        }}
-      />
-      <IconButton
-        icon={ChevronRightIcon}
-        label={t("recipes.page.channels.next")}
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Small}
-        aria-disabled={!hasNext}
-        onClick={() => {
-          if (hasNext) {
-            onNext();
-          }
-        }}
-      />
-    </div>
-  );
 }
 
 /** Names joined as French joins them: "Commande", "Commande et Marché", "Commande, Marché et Événement". */

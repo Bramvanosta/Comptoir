@@ -897,7 +897,10 @@ with `aria-busy`, and it says it is disabled (`aria-disabled`) and keeps the foc
 not pressed twice; for a person who asks for less motion the spinner turns once in three seconds
 (Q-909). A button that says it is disabled (`aria-disabled`), as the arrow of a carousel at its end, looks
 disabled and keeps the focus, its owner making its press do nothing (CPT-43 of the acceptance of
-0.3.0-rc.3). A Field and a Select take what
+0.3.0-rc.3). The `Pager` says where it stands, politely when it moves, beside two such
+arrows: at the end of a title line before its framed arrows (`PagerKind.Carousel`, the channels of
+a recipe) or centred between its plain arrows, said in words when its figures are short
+(`PagerKind.Pages`, the pages of an invoice). A Field and a Select take what
 a form needs (`required`, announced and not shown; `optional`, the word a screen gives, which
 the label shows after its text between parentheses in its own case, as "Note (facultatif)", a
 field being never both (Q-904); a ref to the input

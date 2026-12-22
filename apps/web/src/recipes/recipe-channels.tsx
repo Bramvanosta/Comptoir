@@ -18,6 +18,8 @@ import {
   Line,
   Lines,
   PackageIcon,
+  Pager,
+  PagerKind,
   RowTone,
   Select,
   Sheet,
@@ -57,12 +59,7 @@ import { failureOf, priceRefusalOf } from "../profitability/channel-product-cell
 import { keyOfCountedParts } from "../profitability/station-preferences.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { undoneOrSaid } from "../removal/undo-deletion.ts";
-import {
-  ChannelsPager,
-  SHOWN_AT_ONCE,
-  UnsoldChannels,
-  useChannelCarousel,
-} from "./channel-carousel.tsx";
+import { SHOWN_AT_ONCE, UnsoldChannels, useChannelCarousel } from "./channel-carousel.tsx";
 import type { RecipeChannelsRead } from "./recipe-channels.ts";
 
 /**
@@ -654,14 +651,22 @@ export function RecipeChannels({
           </span>
         </h2>
         {sold.length > SHOWN_AT_ONCE ? (
-          <ChannelsPager
-            at={carousel.at}
-            count={sold.length}
-            hasPrevious={carousel.hasPrevious}
-            hasNext={carousel.hasNext}
-            onPrevious={carousel.previous}
-            onNext={carousel.next}
-          />
+          <div className="recipe-channels-pager">
+            <Pager
+              kind={PagerKind.Carousel}
+              at={t("recipes.page.channels.shownAt", {
+                first: carousel.at + 1,
+                second: carousel.at + 2,
+                count: sold.length,
+              })}
+              previousLabel={t("recipes.page.channels.previous")}
+              nextLabel={t("recipes.page.channels.next")}
+              hasPrevious={carousel.hasPrevious}
+              hasNext={carousel.hasNext}
+              onPrevious={carousel.previous}
+              onNext={carousel.next}
+            />
+          </div>
         ) : null}
       </div>
       {sold.length === 0 ? null : (

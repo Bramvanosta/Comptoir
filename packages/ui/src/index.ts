@@ -225,6 +225,7 @@ export {
   ProposalField,
   type ProposalFieldProps,
 } from "./proposal-field/proposal-field.tsx";
+export { Pager, PagerKind, type PagerProps } from "./pager/pager.tsx";
 export {
   type RadioGroup,
   type RadioGroupChoice,

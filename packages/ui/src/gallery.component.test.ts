@@ -258,6 +258,11 @@ function criterionOf(view: View): string {
   if (view.component === "list" && view.state === "icons") {
     return "CPT-27.10 AC1";
   }
+  // The arrows of the channels of a recipe and of the pages of an invoice (Recette 0.3.0-rc.3
+  // CPT-43).
+  if (view.component === "pager") {
+    return "Recette 0.3.0-rc.3 CPT-43";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";
