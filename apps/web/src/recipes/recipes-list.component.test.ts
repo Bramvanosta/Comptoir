@@ -515,7 +515,10 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
   await expect(tart).toHaveText(
     /^Tartelette citron meringuée12 pièces40,3\u00a0%3,74\u00a0€\/ pièceVendue 6,90\u00a0€ TTC$/u,
   );
-  await expect(tart.getByText("40,3\u00a0%")).toHaveAttribute("data-tone", "good");
+  await expect(tart.locator(".ui-rate", { hasText: "40,3\u00a0%" })).toHaveAttribute(
+    "data-tone",
+    "good",
+  );
   // The bar says what the core writes of the margin, on two lines, to assistive technology and
   // in the tooltip of the system on hover.
   const told = TART_TOLD_ON_THE_TEA_ROOM.join("\n");
@@ -529,7 +532,10 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
   expect(filled !== null && tick !== null && filled.x + filled.width > tick.x).toBe(true);
   // The entremets, incomplete, says so in amber without a bar.
   const entremets = cardOf(page, "Entremets", "Entremets framboise");
-  await expect(entremets.getByText("incomplet")).toHaveAttribute("data-tone", "warn");
+  await expect(entremets.locator(".ui-rate", { hasText: "incomplet" })).toHaveAttribute(
+    "data-tone",
+    "warn",
+  );
   await expect(entremets.getByRole("img")).toHaveCount(0);
   await expect(entry(page, "À regarder")).toHaveText("À regarder2");
   await keepScreen(page);
@@ -575,7 +581,10 @@ test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count an
   await expect(tart).toHaveText(
     /^Tartelette citron meringuée12 pièces11,9\u00a0%4,17\u00a0€\/ pièceVendue 5,00\u00a0€ TTC$/u,
   );
-  await expect(tart.getByText("11,9\u00a0%")).toHaveAttribute("data-tone", "bad");
+  await expect(tart.locator(".ui-rate", { hasText: "11,9\u00a0%" })).toHaveAttribute(
+    "data-tone",
+    "bad",
+  );
   await expect(
     tart.getByRole("img", {
       name: nameOf(
