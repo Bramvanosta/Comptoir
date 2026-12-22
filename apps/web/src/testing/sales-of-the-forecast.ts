@@ -10,8 +10,9 @@ import type {
 } from "../api/bindings.ts";
 // Examples: the sales of the forecast of the fictional example data of M4 (CPT-27.19), its venue
 // made not subject to VAT, as the core answers them on the set's today, 30 November 2026 (CPT-27.21,
-// CPT-27.11), dumped once from the core on SQLite by a test not committed: the list, each sale's
-// inspector, the calendar, the writes of the criteria of CPT-27.11, and what the sheets read.
+// CPT-27.11, CPT-27.27), dumped once from the core on SQLite by a test not committed: the list,
+// each sale's inspector, the calendar, the writes of the criteria of CPT-27.11 and CPT-27.27, and
+// what the sheets and the inspector read.
 
 /** The four sales of the example data listed, the toolbar their total over 2027. */
 export const SALES: ShownForecastSales = {
@@ -110,7 +111,7 @@ export const SALON: ShownForecastSale = {
   },
 };
 
-/** The inspector of the market, which CPT-27.27 shows whole. */
+/** The inspector of the market, product by product, each with the price of a piece (CPT-27.27). */
 export const MARCHE: ShownForecastSale = {
   channelId: "97000000-0000-4000-8000-000000000003",
   channelName: "Marché",
@@ -136,12 +137,12 @@ export const MARCHE: ShownForecastSale = {
       {
         detail: null,
         label: "Coût des recettes",
-        value: "-69,34 €",
+        value: "− 69,34 €",
       },
       {
         detail: "frais du canal Marché",
         label: "Emplacement",
-        value: "-30,00 €",
+        value: "− 30,00 €",
       },
     ],
     markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
@@ -152,7 +153,7 @@ export const MARCHE: ShownForecastSale = {
         line: {
           detail: "coût 26,98 €",
           label: "Tartelette citron meringuée",
-          value: "120,00 €",
+          value: "5,00 €",
         },
         product: {
           id: "60000000-0000-4000-8000-000000000005",
@@ -165,7 +166,7 @@ export const MARCHE: ShownForecastSale = {
         line: {
           detail: "coût 11,50 €",
           label: "Financier noisette",
-          value: "64,00 €",
+          value: "1,60 €",
         },
         product: {
           id: "60000000-0000-4000-8000-000000000008",
@@ -178,7 +179,7 @@ export const MARCHE: ShownForecastSale = {
         line: {
           detail: "coût 8,86 €",
           label: "Thé vert sencha",
-          value: "105,00 €",
+          value: "3,50 €",
         },
         product: {
           id: "60000000-0000-4000-8000-000000000011",
@@ -191,7 +192,7 @@ export const MARCHE: ShownForecastSale = {
         line: {
           detail: "coût 22,00 €",
           label: "Limonade 33 cl",
-          value: "60,00 €",
+          value: "3,00 €",
         },
         product: {
           id: "20000000-0000-4000-8000-000000000012",
@@ -204,7 +205,7 @@ export const MARCHE: ShownForecastSale = {
   },
 };
 
-/** The inspector of the brunch, which CPT-27.27 shows whole. */
+/** The inspector of the brunch, its formula, its dates and its helper (CPT-27.27). */
 export const BRUNCH: ShownForecastSale = {
   channelId: "97000000-0000-4000-8000-000000000001",
   channelName: "Salon de thé",
@@ -227,6 +228,7 @@ export const BRUNCH: ShownForecastSale = {
       description: "une personne en salle, 5 h",
       name: "Extra du brunch",
     },
+    helperSaid: "une personne en salle, 5 h. Compté dans le personnel.",
     hoursPerDate: "6",
     kind: "gathering",
     peopleInSummer: "26",
@@ -584,6 +586,7 @@ export const GOUTER_ADDED: ForecastSaleWritten = {
       formulaName: "Formule brunch",
       formulaSaid: "1,78 € par personne, 0 h de travail par date",
       helper: null,
+      helperSaid: "Si quelqu'un t'aide à chaque date. Compté dans le personnel.",
       hoursPerDate: "0",
       kind: "gathering",
       peopleInSummer: "10",
@@ -1792,4 +1795,1121 @@ export const RECIPES: RecipeTiles = {
   summaryShown: "15 recettes, 2 à regarder sur Salon de thé",
   toLookAtKeptShown: "2 recettes",
   toLookAtShown: "2",
+};
+
+/** The products the market sells, every part counted, the café crème not yet on its stall. */
+export const ON_THE_MARKET: ProductsSoldOnChannel = {
+  products: [
+    {
+      icon: "tartelette",
+      isToLookAt: true,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "3,74 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "4,17 €",
+        marginShown: "0,83 €",
+        missing: [],
+        noteShown: "Il faudrait 6,43 € pour atteindre 35 %.",
+        packagingShown: "0,28 €",
+        priceExcludingTaxShown: "5,00 €",
+        priceShown: "5,00 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000005",
+          kind: "recipe",
+        },
+        rateDrawn: "16.52",
+        rateShown: "16,5 %",
+        state: "under",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "0,83 €",
+      name: "Tartelette citron meringuée",
+      packagingNamed: "Boîte à tartelette",
+      rateCellShown: "16,5 %",
+      saleId: "98000000-0000-4000-8000-000000000008",
+      subtitleShown: "Tartes et flans",
+    },
+    {
+      icon: "coffee",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "0,85 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "1,12 €",
+        marginShown: "1,88 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 1,72 €.",
+        packagingShown: "0,12 €",
+        priceExcludingTaxShown: "3,00 €",
+        priceShown: "3,00 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000012",
+          kind: "recipe",
+        },
+        rateDrawn: "62.76",
+        rateShown: "62,8 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "1,88 €",
+      name: "Café crème",
+      packagingNamed: "Gobelet à emporter",
+      rateCellShown: "62,8 %",
+      saleId: "98000000-0000-4000-8000-000000000018",
+      subtitleShown: "Boissons",
+    },
+    {
+      icon: "chocolat-chaud",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "1,63 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "1,90 €",
+        marginShown: "1,90 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 2,93 €.",
+        packagingShown: "0,12 €",
+        priceExcludingTaxShown: "3,80 €",
+        priceShown: "3,80 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000013",
+          kind: "recipe",
+        },
+        rateDrawn: "49.97",
+        rateShown: "50,0 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "1,90 €",
+      name: "Chocolat chaud",
+      packagingNamed: "Gobelet à emporter",
+      rateCellShown: "50,0 %",
+      saleId: "98000000-0000-4000-8000-000000000019",
+      subtitleShown: "Boissons",
+    },
+    {
+      icon: "cookie",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "0,96 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "1,16 €",
+        marginShown: "1,04 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 1,79 €.",
+        packagingShown: "0,05 €",
+        priceExcludingTaxShown: "2,20 €",
+        priceShown: "2,20 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000007",
+          kind: "recipe",
+        },
+        rateDrawn: "47.22",
+        rateShown: "47,2 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "1,04 €",
+      name: "Cookie chocolat noisette",
+      packagingNamed: "Sachet kraft",
+      rateCellShown: "47,2 %",
+      saleId: "98000000-0000-4000-8000-000000000010",
+      subtitleShown: "Biscuits",
+    },
+    {
+      icon: "financier",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "0,71 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "0,86 €",
+        marginShown: "0,74 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 1,32 €.",
+        packagingShown: "aucun",
+        priceExcludingTaxShown: "1,60 €",
+        priceShown: "1,60 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000008",
+          kind: "recipe",
+        },
+        rateDrawn: "46.48",
+        rateShown: "46,5 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "0,74 €",
+      name: "Financier noisette",
+      packagingNamed: null,
+      rateCellShown: "46,5 %",
+      saleId: "98000000-0000-4000-8000-000000000011",
+      subtitleShown: "Biscuits",
+    },
+    {
+      icon: "flan",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "1,92 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "2,07 €",
+        marginShown: "1,73 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 3,20 €.",
+        packagingShown: "aucun",
+        priceExcludingTaxShown: "3,80 €",
+        priceShown: "3,80 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000006",
+          kind: "recipe",
+        },
+        rateDrawn: "45.43",
+        rateShown: "45,4 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "1,73 €",
+      name: "Flan vanille",
+      packagingNamed: null,
+      rateCellShown: "45,4 %",
+      saleId: "98000000-0000-4000-8000-000000000009",
+      subtitleShown: "Tartes et flans",
+    },
+    {
+      icon: "limonade",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "1,10 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "1,25 €",
+        marginShown: "1,75 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 1,93 €.",
+        packagingShown: "aucun",
+        priceExcludingTaxShown: "3,00 €",
+        priceShown: "3,00 €",
+        product: {
+          id: "20000000-0000-4000-8000-000000000012",
+          kind: "article",
+        },
+        rateDrawn: "58.33",
+        rateShown: "58,3 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "1,75 €",
+      name: "Limonade 33 cl",
+      packagingNamed: null,
+      rateCellShown: "58,3 %",
+      saleId: "98000000-0000-4000-8000-000000000012",
+      subtitleShown: "Revendu tel quel",
+    },
+    {
+      icon: "matcha",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "1,60 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "1,87 €",
+        marginShown: "2,63 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 2,88 €.",
+        packagingShown: "0,12 €",
+        priceExcludingTaxShown: "4,50 €",
+        priceShown: "4,50 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000014",
+          kind: "recipe",
+        },
+        rateDrawn: "58.44",
+        rateShown: "58,4 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "2,63 €",
+      name: "Matcha latte",
+      packagingNamed: "Gobelet à emporter",
+      rateCellShown: "58,4 %",
+      saleId: "98000000-0000-4000-8000-000000000020",
+      subtitleShown: "Boissons",
+    },
+    {
+      icon: "tasse-the",
+      isToLookAt: false,
+      margin: {
+        atMostShown: null,
+        channelId: "97000000-0000-4000-8000-000000000003",
+        costBeforeTheChannelShown: "0,66 €",
+        countedParts: {
+          energy: true,
+          labour: true,
+          workshop: true,
+        },
+        flatAmountShown: "0,15 €",
+        fullCostShown: "0,93 €",
+        marginShown: "2,57 €",
+        missing: [],
+        noteShown: "À l'objectif de 35 % dès 1,43 €.",
+        packagingShown: "0,12 €",
+        priceExcludingTaxShown: "3,50 €",
+        priceShown: "3,50 €",
+        product: {
+          id: "60000000-0000-4000-8000-000000000011",
+          kind: "recipe",
+        },
+        rateDrawn: "73.46",
+        rateShown: "73,5 %",
+        state: "reached",
+        targetDrawn: "35",
+        vatRateShown: null,
+      },
+      marginCellShown: "2,57 €",
+      name: "Thé vert sencha",
+      packagingNamed: "Gobelet à emporter",
+      rateCellShown: "73,5 %",
+      saleId: "98000000-0000-4000-8000-000000000017",
+      subtitleShown: "Boissons",
+    },
+  ],
+  productsShown: "9, dont 1 sous l'objectif",
+  subjectToVat: false,
+};
+
+/**
+ * The market switched to one amount: 349,00 € a market, the exact cost rate of its pieces shown to
+ * the unit, 25 %, and 86,44 € of variable costs.
+ */
+export const MARCHE_AS_ONE_AMOUNT: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "15 356,00 €",
+    way: {
+      asOneAmount: true,
+      costRate: "25",
+      kind: "by_market",
+      lines: [
+        {
+          detail: null,
+          label: "Ventes",
+          value: "349,00 €",
+        },
+        {
+          detail: "25 %",
+          label: "Coûts variables",
+          value: "− 86,44 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: "349,00",
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "24",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "40",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "30",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "20",
+            value: "0,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 349,00 € par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "15 356 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "54 614 € prévus sur 2027",
+  },
+};
+
+/** The market as one amount, 400 typed alone: its exact rate kept, 99,07 € of variable costs. */
+export const MARCHE_AT_400: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "17 600,00 €",
+    way: {
+      asOneAmount: true,
+      costRate: "25",
+      kind: "by_market",
+      lines: [
+        {
+          detail: null,
+          label: "Ventes",
+          value: "400,00 €",
+        },
+        {
+          detail: "25 %",
+          label: "Coûts variables",
+          value: "− 99,07 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: "400,00",
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "24",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "40",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "30",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "20",
+            value: "0,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 400,00 € par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "17 600 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "56 858 € prévus sur 2027",
+  },
+};
+
+/** The market switched back to its pieces, as they were. */
+export const MARCHE_BY_ITS_PIECES: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "15 356,00 €",
+    way: {
+      asOneAmount: false,
+      costRate: null,
+      kind: "by_market",
+      lines: [
+        {
+          detail: "114 pièces",
+          label: "Ventes",
+          value: "349,00 €",
+        },
+        {
+          detail: null,
+          label: "Coût des recettes",
+          value: "− 69,34 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: null,
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "coût 26,98 €",
+            label: "Tartelette citron meringuée",
+            value: "5,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "coût 11,50 €",
+            label: "Financier noisette",
+            value: "1,60 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "coût 8,86 €",
+            label: "Thé vert sencha",
+            value: "3,50 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "coût 22,00 €",
+            label: "Limonade 33 cl",
+            value: "3,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 114 pièces par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "15 356 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "54 614 € prévus sur 2027",
+  },
+};
+
+/** The market once 10 cafés crème are added to its stall. */
+export const CAFE_ADDED: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "16 676,00 €",
+    way: {
+      asOneAmount: false,
+      costRate: null,
+      kind: "by_market",
+      lines: [
+        {
+          detail: "124 pièces",
+          label: "Ventes",
+          value: "379,00 €",
+        },
+        {
+          detail: null,
+          label: "Coût des recettes",
+          value: "− 74,18 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: null,
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "coût 26,98 €",
+            label: "Tartelette citron meringuée",
+            value: "5,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "coût 11,50 €",
+            label: "Financier noisette",
+            value: "1,60 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "coût 8,86 €",
+            label: "Thé vert sencha",
+            value: "3,50 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "coût 22,00 €",
+            label: "Limonade 33 cl",
+            value: "3,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+        {
+          id: "01a29cda-b77b-727b-9ef0-573d70a0cac4",
+          line: {
+            detail: "coût 4,84 €",
+            label: "Café crème",
+            value: "3,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000012",
+            kind: "recipe",
+          },
+          quantity: "10",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 124 pièces par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "16 676 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "55 934 € prévus sur 2027",
+  },
+};
+
+/** The market once the cafés crème are set to 0, its four products left. */
+export const CAFE_TAKEN_OUT: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "15 356,00 €",
+    way: {
+      asOneAmount: false,
+      costRate: null,
+      kind: "by_market",
+      lines: [
+        {
+          detail: "114 pièces",
+          label: "Ventes",
+          value: "349,00 €",
+        },
+        {
+          detail: null,
+          label: "Coût des recettes",
+          value: "− 69,34 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: null,
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "coût 26,98 €",
+            label: "Tartelette citron meringuée",
+            value: "5,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "coût 11,50 €",
+            label: "Financier noisette",
+            value: "1,60 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "coût 8,86 €",
+            label: "Thé vert sencha",
+            value: "3,50 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "coût 22,00 €",
+            label: "Limonade 33 cl",
+            value: "3,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 114 pièces par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "15 356 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "54 614 € prévus sur 2027",
+  },
+};
+
+/** The brunch once 3 dates are typed in July. */
+export const BRUNCH_JULY_3: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000001",
+    channelName: "Salon de thé",
+    id: "d2000000-0000-4000-8000-000000000003",
+    lastYear: null,
+    missing: [],
+    name: "Brunch du dimanche",
+    note: null,
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Rendez-vous, canal Salon de thé",
+    turnover: "6 650,00 €",
+    way: {
+      dates: ["0", "1", "1", "1", "1", "1", "3", "1", "1", "1", "1", "1"],
+      formulaId: "60000000-0000-4000-8000-000000000015",
+      formulaName: "Formule brunch",
+      formulaSaid: "1,78 € par personne, 6 h de travail par date",
+      helper: {
+        costPerDate: "70,00",
+        description: "une personne en salle, 5 h",
+        name: "Extra du brunch",
+      },
+      helperSaid: "une personne en salle, 5 h. Compté dans le personnel.",
+      hoursPerDate: "6",
+      kind: "gathering",
+      peopleInSummer: "26",
+      peopleInWinter: "14",
+      pricePerPerson: "25,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 114 pièces par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "15 356 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "6 650 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "55 914 € prévus sur 2027",
+  },
 };

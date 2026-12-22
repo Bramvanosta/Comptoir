@@ -9,13 +9,11 @@ import {
   FieldType,
   type Icon,
   iconOf,
-  Menu,
   Sheet,
   SheetActions,
   SheetPart,
   SheetWidth,
   StoreIcon,
-  TriggerLook,
   UserIcon,
   useRadioGroup,
 } from "@comptoir/ui";
@@ -34,6 +32,7 @@ import "../creation/creation.css";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { EVERY_PART } from "../profitability/station-preferences.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import { PopUpField } from "./sale-fields.tsx";
 import { type SaleRefusal, saleRefusalOf, useSaleWrite } from "./sale-writes.ts";
 
 /** The four ways in the order the sheet draws their cards, two a line. */
@@ -138,39 +137,6 @@ async function readTheChoices(): Promise<Choices> {
     desktopApi.listRecipes(EVERY_RECIPE, null, EVERY_PART),
   ]);
   return { channels, recipes: tiles.lines.flatMap(({ recipes }) => recipes) };
-}
-
-/** A pop-up under its label, as Prune A's `PopUpButton` in a field. */
-function PopUpField({
-  label,
-  shown,
-  items,
-  value,
-  onChoose,
-}: {
-  readonly label: string;
-  readonly shown: string;
-  readonly items: readonly { readonly value: string; readonly label: string }[];
-  readonly value: string | undefined;
-  readonly onChoose: (value: string) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div className="ui-field">
-      <span className="ui-label" aria-hidden="true">
-        {label}
-      </span>
-      <Menu
-        trigger={{
-          look: TriggerLook.PopUp,
-          label: shown,
-          name: t("forecast.sales.creation.chosen", { label, value: shown }),
-        }}
-        items={items.map((item) => ({ ...item, isChecked: item.value === value }))}
-        onChoose={onChoose}
-      />
-    </div>
-  );
 }
 
 /** The four ways as cards, two a line, the one chosen marked: a group of radios. */

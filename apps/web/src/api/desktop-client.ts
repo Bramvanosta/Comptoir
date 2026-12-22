@@ -58,6 +58,7 @@ import {
   type KwhPriceCorrection,
   type KwhPriceSetting,
   type LastExportShown,
+  type MarketForecastKey,
   type NameLinking,
   type Offer,
   type OfferAddition,
@@ -805,6 +806,12 @@ export const desktopApi = {
   /** Changes the fields given of a sale, as typed; answers the sales and its inspector. */
   changeForecastSale: (id: string, change: ForecastSaleChange): Promise<ForecastSaleWritten> =>
     answered(() => commands.changeForecastSale(id, change)),
+  /**
+   * Switches a sale by market between its pieces and one amount a market, its pieces kept; answers
+   * the sales and its inspector.
+   */
+  switchForecastMarket: (id: string, to: MarketForecastKey): Promise<ForecastSaleWritten> =>
+    answered(() => commands.switchForecastMarket(id, to)),
   /** Gives an amount over the year last year's spread ("Reprendre 2026"). */
   takeLastYearSpread: (id: string): Promise<ForecastSaleWritten> =>
     answered(() => commands.takeLastYearSpread(id)),

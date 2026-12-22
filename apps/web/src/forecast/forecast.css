@@ -138,6 +138,21 @@
   margin-top: var(--space-10);
 }
 
+/* A meta too long for the line of its title goes under it, as "Chaque date" has it
+   (`Previsionnel-ventes-rdv`), rather than squeezing the title. */
+.forecast-isec .ui-section-header {
+  flex-wrap: wrap;
+}
+
+.forecast-isec .ui-section-header > * + * {
+  margin-left: 0;
+}
+
+.forecast-isec .ui-section-header > .ui-section-title {
+  flex: none;
+  margin-right: var(--space-8);
+}
+
 .forecast-isec-text {
   margin: var(--space-8) 0 0;
   color: var(--muted);
@@ -192,6 +207,35 @@
 
 .forecast-sale-action {
   margin-top: var(--space-10);
+}
+
+/* The segmented control of a market, over its pieces or its one amount. */
+.forecast-market-way {
+  margin-bottom: var(--space-12);
+}
+
+/* The products of a market: a name, its pieces, the price of a piece (`Previsionnel-ventes-volumes`). */
+.forecast-market-pieces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  grid-gap: var(--space-8) var(--space-10);
+  align-items: center;
+}
+
+.forecast-market-name {
+  font-size: 13px;
+}
+
+.forecast-market-price {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.forecast-market-lines,
+.forecast-gathering-formula {
+  margin-top: var(--space-12);
 }
 
 /* The fields of the twelve months, six a line. */

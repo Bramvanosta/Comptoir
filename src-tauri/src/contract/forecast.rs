@@ -241,7 +241,7 @@ pub struct VisitorsAndBasketShown {
 }
 
 /// A sale forecast by market: product by product or as one amount, its pieces, its one amount and
-/// its cost rate as the fields hold them, `null` while it has none, its placement, its markets of
+/// its cost rate as the fields hold them, the rate to the unit, `null` while it has none, its placement, its markets of
 /// each month of the first year, and the lines of a market.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -266,7 +266,8 @@ pub struct HelperShown {
 
 /// A sale forecast as a gathering: its price, its people of each season, its formula and what it
 /// says (`1,78 € par personne, 6 h de travail par date`), its dates of each month, its hours a
-/// date and its helper.
+/// date, its helper and what is said of it (`une personne en salle, 5 h. Compté dans le
+/// personnel.`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GatheringShown {
@@ -279,6 +280,7 @@ pub struct GatheringShown {
     pub dates: Vec<String>,
     pub hours_per_date: String,
     pub helper: Option<HelperShown>,
+    pub helper_said: String,
 }
 
 /// A sale forecast as an amount over the year: its amount and the label of its field (`2027`),
@@ -358,12 +360,13 @@ pub struct VisitorsAndBasketGiven {
     pub basket: Vec<ProductLineGiven>,
 }
 
-/// One amount a market as typed, with its cost rate in percent.
+/// One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the
+/// sale has, its field showing it only to the unit.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct MarketAmountGiven {
     pub amount: String,
-    pub cost_rate: String,
+    pub cost_rate: Option<String>,
 }
 
 /// A sale by market as typed: its pieces product by product, its one amount a market, `null` while

@@ -1037,7 +1037,7 @@ export type ByMarketGiven = {
 
 /**
  *  A sale forecast by market: product by product or as one amount, its pieces, its one amount and
- *  its cost rate as the fields hold them, `null` while it has none, its placement, its markets of
+ *  its cost rate as the fields hold them, the rate to the unit, `null` while it has none, its placement, its markets of
  *  each month of the first year, and the lines of a market.
  */
 export type ByMarketShown = {
@@ -2560,7 +2560,8 @@ export type GatheringGiven = {
 /**
  *  A sale forecast as a gathering: its price, its people of each season, its formula and what it
  *  says (`1,78 € par personne, 6 h de travail par date`), its dates of each month, its hours a
- *  date and its helper.
+ *  date, its helper and what is said of it (`une personne en salle, 5 h. Compté dans le
+ *  personnel.`).
  */
 export type GatheringShown = {
 	pricePerPerson: string,
@@ -2572,6 +2573,7 @@ export type GatheringShown = {
 	dates: string[],
 	hoursPerDate: string,
 	helper: HelperShown | null,
+	helperSaid: string,
 };
 
 /**  A group with its title (`Recettes`) and its results, in their order. */
@@ -3128,10 +3130,13 @@ export type MarkOfTheAxis = {
 	drawnYear: number,
 };
 
-/**  One amount a market as typed, with its cost rate in percent. */
+/**
+ *  One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the
+ *  sale has, its field showing it only to the unit.
+ */
 export type MarketAmountGiven = {
 	amount: string,
-	costRate: string,
+	costRate: string | null,
 };
 
 /**  How a market is forecast once switched: product by product, or as one amount. */
