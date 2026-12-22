@@ -9,6 +9,7 @@ pub mod assistant_names;
 pub mod commands;
 pub mod contract;
 pub mod export;
+pub mod forecast;
 pub mod import;
 pub mod invoice_reading;
 pub mod journal;

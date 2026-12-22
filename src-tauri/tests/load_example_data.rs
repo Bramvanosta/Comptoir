@@ -3,6 +3,9 @@
 //! Purchasing, Recipes and Profitability under its identifiers, written once, and refused onto
 //! other data.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod forecast_support;
+
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
@@ -10,10 +13,11 @@ use std::sync::Arc;
 
 use comptoir_example_data::{
     ExampleComponent, ExampleData, ExampleInvoiceLineLink, ExampleProduct, example_data,
-    invoice_files, purchase_price_id,
+    invoice_files, purchase_price_id, rounded,
 };
-use comptoir_journal::{Actor, FieldChange, Source, StationId};
-use comptoir_kernel::{StationTime, Unit};
+use comptoir_forecast::{ChargeReading, ForecastReading};
+use comptoir_journal::{Actor, ChangeJournalReading, EntriesAsked, FieldChange, Source, StationId};
+use comptoir_kernel::{Ratio, StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     change_venue_inner, list_recipe_tiles_inner, read_full_cost_inner,
@@ -21,7 +25,8 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::{CountedParts, ShownVenue};
 use comptoir_lib::example_data::{
-    LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
+    LOADER, LoadFailure, LoadOptions, Loaded, identifiers_loaded, identifiers_of,
+    load_example_data, load_example_data_into, load_example_data_with,
 };
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
@@ -42,7 +47,8 @@ use comptoir_purchasing::{
 };
 use comptoir_recipes::{ComponentRead, StepContent, list_categories, read_recipe};
 use comptoir_sqlite::test_database::TestDatabase;
-use comptoir_sqlite::{Database, MIGRATIONS};
+use comptoir_sqlite::{Database, MIGRATIONS, SqliteReadUnit};
+use forecast_support::ForecastStation;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -743,6 +749,15 @@ async fn cpt_14_14_ac1_once_loaded_boissons_holds_four_recipes_of_one_cup_and_th
     assert_eq!(salon.rate_shown, Some(written("83,9 %")));
 }
 
+/// The tables of the forecast whose rows are kept under the identifier of what they belong to.
+const OF_THEIR_OWNER: [&str; 5] = [
+    "forecast_month",
+    "forecast_sale_month",
+    "forecast_charge_sale",
+    "forecast_staff_month",
+    "forecast_scenario_change_month",
+];
+
 #[tokio::test]
 async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifiers() {
     let (database, station) = a_fresh_station().await;
@@ -783,9 +798,16 @@ async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifi
             file.id
         );
     }
+    // The months of the forecast and of its objects, and the sales a share is taken on, are kept
+    // under the identifier of what they belong to.
+    let of_their_owner = held
+        .rows
+        .iter()
+        .filter(|row| OF_THEIR_OWNER.contains(&row.table.as_str()))
+        .count();
     assert_eq!(
         ids.len(),
-        held.rows.len() - files.len(),
+        held.rows.len() - files.len() - of_their_owner,
         "an identifier in two tables"
     );
     assert_eq!(rows_by_table("recipe_step"), 40, "the steps of the set");
@@ -845,6 +867,11 @@ async fn ac4_every_entry_names_the_system_example_data_at_the_sets_today() {
             recorded.entry.object_kind() == "invoice"
                 && format!("{:?}", recorded.entry.fields()).contains(&row.id)
         }),
+        // A line of a basket, the pieces of a market, a dated change of a charge and a change of a
+        // scenario are journaled among the fields of what holds them.
+        table if table.starts_with("forecast_") => entries
+            .iter()
+            .any(|recorded| format!("{:?}", recorded.entry.fields()).contains(&row.id)),
         _ => false,
     };
     for row in &held.rows {
@@ -993,7 +1020,12 @@ async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missin
         .partition(|sale| sale.product == ExampleProduct::Recipe(last.id));
     part.sales = kept;
     let sold: Vec<_> = sold;
-    load_example_data(database.database(), station, &part)
+    // The recipe is the formula of a sale of the forecast, which goes with it.
+    let without_the_forecast = LoadOptions {
+        forecast: false,
+        ..LoadOptions::default()
+    };
+    load_example_data_with(database.database(), station, &part, without_the_forecast)
         .await
         .expect("part of the set");
     let before = database.database().held_data().await.expect("before");
@@ -1009,7 +1041,9 @@ async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missin
         + sold
             .iter()
             .map(|sale| 1 + sale.packaging.len())
-            .sum::<usize>();
+            .sum::<usize>()
+        + identifiers_of(&set).len()
+        - identifiers_loaded(&set, without_the_forecast).len();
     assert!(
         why.starts_with(&format!(
             "part of the set alone, {missing} object(s) of it missing, the first "
@@ -1160,7 +1194,13 @@ async fn a_folder_loaded_holds_the_venue_named_as_the_set_names_it() {
     let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
     let folder = temporary.path().join("data");
 
-    let loaded = load_example_data_into(&folder, Path::new("/nowhere"), &example_data()).await;
+    let loaded = load_example_data_into(
+        &folder,
+        Path::new("/nowhere"),
+        &example_data(),
+        LoadOptions::default(),
+    )
+    .await;
 
     assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
     let database = Database::open(&folder).await.expect("the database");
@@ -1203,7 +1243,13 @@ async fn a_folder_whose_only_data_is_a_venue_a_person_named_is_refused_and_left_
     database.close().await;
     let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
 
-    let refused = load_example_data_into(&folder, Path::new("/nowhere"), &example_data()).await;
+    let refused = load_example_data_into(
+        &folder,
+        Path::new("/nowhere"),
+        &example_data(),
+        LoadOptions::default(),
+    )
+    .await;
 
     assert!(
         matches!(refused, Err(LoadFailure::OtherData(_))),
@@ -1299,7 +1345,7 @@ fn the_loader_refuses_a_folder_named_by_a_relative_path_and_creates_nothing() {
     assert_eq!(ran.status.code(), Some(2));
     assert_eq!(
         String::from_utf8_lossy(&ran.stderr),
-        "load-example-data: données is no absolute path, which would depend on where the loader runs\nusage: load-example-data <absolute path of a data folder>\n"
+        "load-example-data: données is no absolute path, which would depend on where the loader runs\nusage: load-example-data [--without-forecast] [--without-vat] <absolute path of a data folder>\n"
     );
     assert!(!temporary.path().join("données").exists());
 }
@@ -1380,7 +1426,13 @@ async fn ac3_a_database_at_an_older_schema_holding_data_is_refused_and_left_unto
     let files_before = files_of(folder);
     let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
 
-    let refused = load_example_data_into(folder, Path::new("/nowhere"), &example_data()).await;
+    let refused = load_example_data_into(
+        folder,
+        Path::new("/nowhere"),
+        &example_data(),
+        LoadOptions::default(),
+    )
+    .await;
 
     let known = MIGRATIONS
         .iter()
@@ -1424,7 +1476,7 @@ async fn ac3_the_applications_own_folder_is_refused_whatever_it_holds_and_nothin
     let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
     let own = temporary.path().join("com.example.comptoir");
 
-    let refused = load_example_data_into(&own, &own, &example_data()).await;
+    let refused = load_example_data_into(&own, &own, &example_data(), LoadOptions::default()).await;
 
     assert!(
         matches!(&refused, Err(LoadFailure::OwnFolder(folder)) if folder == &own),
@@ -1438,11 +1490,11 @@ async fn ac2_a_folder_holding_the_set_is_left_as_it_is_without_being_opened_for_
     let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
     let folder = temporary.path().join("data");
     let own = Path::new("/nowhere");
-    let first = load_example_data_into(&folder, own, &example_data()).await;
+    let first = load_example_data_into(&folder, own, &example_data(), LoadOptions::default()).await;
     assert!(matches!(first, Ok(Loaded::Written)), "{first:?}");
     let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
 
-    let again = load_example_data_into(&folder, own, &example_data()).await;
+    let again = load_example_data_into(&folder, own, &example_data(), LoadOptions::default()).await;
 
     assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
     assert_eq!(
@@ -1662,4 +1714,168 @@ async fn cpt_29_12_ac2_an_empty_database_takes_the_prices_by_hand_then_the_ten_i
     assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
     assert_eq!(database.recorded().await.len(), entries.len());
     assert_eq!(database.database().held_data().await.expect("after"), held);
+}
+
+/// `load-example-data` run on `folder` with `options`: its status, then what it wrote to its
+/// standard output.
+fn the_loader_with(options: &[&str], folder: &Path) -> (Option<i32>, String) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_load-example-data"))
+        .args(options)
+        .arg(folder)
+        .output()
+        .expect("the loader runs");
+    (
+        ran.status.code(),
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+    )
+}
+
+/// What the station holds as identifiers, and the actors its entries name.
+async fn held_and_journaled(station: &ForecastStation) -> (BTreeSet<String>, BTreeSet<String>) {
+    let held = station.database.held_data().await.expect("what it holds");
+    let reads = SqliteReadUnit::new(station.database.pool().clone());
+    let asked = EntriesAsked {
+        count: usize::MAX >> 1,
+        before: None,
+        actor: None,
+    };
+    let entries = reads.latest_entries(asked).await.expect("the entries");
+    (
+        held.rows.into_iter().map(|row| row.id).collect(),
+        (entries.iter())
+            .map(|recorded| format!("{:?}", recorded.entry.actor()))
+            .collect(),
+    )
+}
+
+/// CPT-27.20 AC2: `load-example-data --without-vat` on an empty data folder writes the forecast of
+/// the set under its identifiers, without a charge proposed beside its own, the venue made not
+/// subject to VAT, every entry naming the system `example-data`; a second run adds nothing; and
+/// the first year computed on SQLite sells 54 613,90 € and leaves 18 203,87 €, as the reference
+/// case.
+#[tokio::test]
+async fn cpt_27_20_ac2_without_vat_the_set_takes_its_forecast_whose_first_year_on_sqlite_is_the_reference_case()
+ {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let data = temporary.path().join("données");
+    let set = example_data();
+
+    let (status, said) = the_loader_with(&["--without-vat"], &data);
+    let again = the_loader_with(&["--without-vat"], &data);
+
+    assert_eq!(status, Some(0), "{said}");
+    assert_eq!(
+        again,
+        (
+            Some(0),
+            format!(
+                "{} holds the example data already: nothing was added.\n",
+                data.display()
+            )
+        )
+    );
+    let station = ForecastStation::opened(temporary, &data).await;
+    let (held, actors) = held_and_journaled(&station).await;
+    assert_eq!(held, identifiers_of(&set), "the identifiers held");
+    // The venue was made by the core at the opening of the folder, before the load.
+    let system = |name: &str| {
+        format!(
+            "{:?}",
+            Actor::System {
+                name: name.to_string()
+            }
+        )
+    };
+    assert_eq!(
+        actors,
+        BTreeSet::from([system(LOADER), system(MADE_AT_THE_OPENING)]),
+        "the actors of the entries"
+    );
+    let unit = station.forecast.ports().await.unit;
+    let forecast = unit.find_forecast().await.expect("read").expect("started");
+    assert_eq!(Uuid::from(forecast.id()), set.forecast.id);
+    let charges: Vec<Uuid> = (unit.list_charges().await.expect("the charges").iter())
+        .map(|charge| Uuid::from(charge.id()))
+        .collect();
+    let of_the_set: Vec<Uuid> = set
+        .forecast
+        .charges
+        .iter()
+        .map(|charge| charge.id)
+        .collect();
+    assert_eq!(charges, of_the_set, "no charge proposed beside the set's");
+    let venue = read_venue_inner(&station.venue.ports().await)
+        .await
+        .expect("the venue");
+    assert!(!venue.subject_to_vat, "the venue made not subject to VAT");
+    let result = station.result().await;
+    let first = &result.years[0];
+    assert_eq!(
+        [
+            rounded(first.turnover.euros(), 2),
+            rounded(first.left().euros(), 2)
+        ],
+        [Ratio::of(5_461_390, 100), Ratio::of(1_820_387, 100)]
+    );
+}
+
+/// CPT-27.20 AC3: `load-example-data --without-forecast` on an empty data folder writes the set
+/// without a forecast, its venue subject to VAT, as the set gives it.
+#[tokio::test]
+async fn cpt_27_20_ac3_without_the_forecast_the_set_is_there_without_one_its_venue_subject_to_vat()
+{
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let data = temporary.path().join("données");
+    let set = example_data();
+
+    let (status, said) = the_loader_with(&["--without-forecast"], &data);
+
+    assert_eq!(status, Some(0), "{said}");
+    let station = ForecastStation::opened(temporary, &data).await;
+    let (held, _) = held_and_journaled(&station).await;
+    let without_the_forecast = LoadOptions {
+        forecast: false,
+        subject_to_vat: true,
+    };
+    assert_eq!(held, identifiers_loaded(&set, without_the_forecast));
+    assert!(!held.contains(&set.forecast.id.to_string()));
+    let unit = station.forecast.ports().await.unit;
+    assert!(unit.find_forecast().await.expect("read").is_none());
+    let venue = read_venue_inner(&station.venue.ports().await)
+        .await
+        .expect("the venue");
+    assert!(venue.subject_to_vat, "the venue as the set gives it");
+}
+
+/// CPT-27.20 AC3: the journeys' station asked with `exampleForecast` false and `exampleVat` false
+/// runs the loader with both options: the same set without a forecast, its venue not subject to
+/// VAT; an option given twice or unknown is refused, the status 2, nothing made.
+#[tokio::test]
+async fn cpt_27_20_ac3_both_options_load_the_set_without_a_forecast_its_venue_not_subject_to_vat() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let data = temporary.path().join("données");
+    let set = example_data();
+
+    assert_eq!(
+        the_loader_with(&["--without-vat", "--without-vat"], &data).0,
+        Some(2)
+    );
+    assert_eq!(the_loader_with(&["--sans-tva"], &data).0, Some(2));
+    assert!(!data.exists(), "nothing made on a wrong call");
+    let (status, said) = the_loader_with(&["--without-forecast", "--without-vat"], &data);
+
+    assert_eq!(status, Some(0), "{said}");
+    let station = ForecastStation::opened(temporary, &data).await;
+    let (held, _) = held_and_journaled(&station).await;
+    let neither = LoadOptions {
+        forecast: false,
+        subject_to_vat: false,
+    };
+    assert_eq!(held, identifiers_loaded(&set, neither));
+    let unit = station.forecast.ports().await.unit;
+    assert!(unit.find_forecast().await.expect("read").is_none());
+    let venue = read_venue_inner(&station.venue.ports().await)
+        .await
+        .expect("the venue");
+    assert!(!venue.subject_to_vat, "the venue made not subject to VAT");
 }

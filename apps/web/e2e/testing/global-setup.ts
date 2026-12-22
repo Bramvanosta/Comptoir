@@ -228,6 +228,8 @@ export type ExampleData = {
   readonly loader: string;
   /** The day the shell's clock starts on, the set's today, `YYYY-MM-DD`. */
   readonly day: string;
+  /** The options the loader is given before the folder (`--without-forecast`, `--without-vat`); none by default. */
+  readonly options?: readonly string[];
 };
 
 /**
@@ -249,7 +251,7 @@ export async function startTheShell(
   try {
     const day: string[] = [];
     if (exampleData !== undefined) {
-      await run(exampleData.loader, [dataFolder], temporaryFolder);
+      await run(exampleData.loader, [...(exampleData.options ?? []), dataFolder], temporaryFolder);
       day.push("--day", exampleData.day);
     }
     const shell = spawn(binary, ["--data", dataFolder, "--web", webFolder, ...day], {
