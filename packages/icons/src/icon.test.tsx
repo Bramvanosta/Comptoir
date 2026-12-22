@@ -50,8 +50,8 @@ describe("CPT-25.2 AC1: an icon", () => {
 });
 
 describe("the catalogue", () => {
-  it("holds 171 icons in nine groups, each drawn, as catalogue.json writes it", () => {
-    expect(new Set(CATALOGUE.map((entry) => entry.key)).size).toBe(171);
+  it("holds 177 icons in nine groups, each drawn, as catalogue.json writes it", () => {
+    expect(new Set(CATALOGUE.map((entry) => entry.key)).size).toBe(177);
     expect(new Set(CATALOGUE.map((entry) => entry.group)).size).toBe(9);
     expect(CATALOGUE.every((entry) => entry.key in ICONS)).toBe(true);
     expect(catalogueData).toEqual(CATALOGUE);

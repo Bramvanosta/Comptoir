@@ -16,6 +16,7 @@ import { INPUT_VIEWS, STEPPER_FIXTURE } from "./views/inputs.tsx";
 import { LAYER_VIEWS } from "./views/layer.tsx";
 import { MARK_VIEWS } from "./views/marks.tsx";
 import { MENU_VIEWS } from "./views/menu.tsx";
+import { PAGER_VIEWS } from "./views/pager.tsx";
 import { PANEL_VIEWS } from "./views/panel.tsx";
 import { POPOVER_VIEWS } from "./views/popover.tsx";
 import { PROPOSAL_FIELD_VIEWS } from "./views/proposal-field.tsx";
@@ -77,6 +78,7 @@ export const VIEWS: readonly View[] = [
   ...SHEET_VIEWS,
   ...COMMAND_PALETTE_VIEWS,
   ...BANNER_VIEWS,
+  ...PAGER_VIEWS,
   ...FRAME_VIEWS,
   ...FIXTURE_VIEWS,
   ...LAYER_VIEWS,

@@ -64,6 +64,7 @@ const OVEN: ShownAppliance = {
   powerValue: "6",
   utilisation: "60\u00a0%",
   utilisationValue: "60",
+  icon: "four",
 };
 
 /** Answers the appliances of the venue, the oven alone, from now on. */

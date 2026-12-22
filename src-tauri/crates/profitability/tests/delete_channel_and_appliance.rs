@@ -390,7 +390,7 @@ fn ac3_an_appliance_a_step_uses_is_refused_naming_the_recipes_and_one_no_step_us
         ("appliance", cellule().to_string(), ChangeAction::Deleted)
     );
     let named: Vec<&str> = fields.iter().map(FieldChange::name).collect();
-    assert_eq!(named, ["name", "power", "utilisation"]);
+    assert_eq!(named, ["name", "power", "utilisation", "icon"]);
     assert_eq!(
         fields[0],
         FieldChange::deleted("name", json!("Cellule de refroidissement"))

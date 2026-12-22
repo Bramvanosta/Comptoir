@@ -46,14 +46,54 @@
   box-shadow: inset 3px 0 0 var(--bad);
 }
 
+/* The focus ring of a row, drawn inside its cells by inset shadows: WebKit draws the outline of a
+   row out of it, its offset aside, where the table, which clips what it holds, cuts its sides.
+   Each cell draws the top and the bottom of the ring, the first its start and the last its end; a
+   row flagged keeps its mark inside the ring. */
 .ui-keys-focus .ui-table tr:focus {
-  outline: var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-offset));
+  outline: none;
+}
+
+.ui-keys-focus .ui-table tr:focus td {
+  box-shadow:
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:first-child {
+  box-shadow:
+    inset 2px 0 0 var(--focus),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:last-child {
+  box-shadow:
+    inset -2px 0 0 var(--focus),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
+}
+
+.ui-keys-focus .ui-table tr:focus td:only-child {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.ui-keys-focus .ui-table tr[data-flagged]:focus td:first-child {
+  box-shadow:
+    inset 2px 0 0 var(--focus),
+    inset 5px 0 0 var(--bad),
+    inset 0 2px 0 var(--focus),
+    inset 0 -2px 0 var(--focus);
 }
 
 .ui-table-add {
   width: 100%;
   border-top: 1px solid var(--line);
+}
+
+/* The row that adds while what it adds is written beside the table, as a selected row is drawn. */
+.ui-table-add[data-active] {
+  background: var(--selected);
 }
 
 /* While its last row searches, what it proposes drops out of the table: the table no longer clips
@@ -83,6 +123,25 @@
 
 .ui-cell-name > * + * {
   margin-left: var(--space-12);
+}
+
+/* A column of names keeps room for about twenty characters of the name beside its badge of 32:
+   the table narrows its other columns first. */
+.ui-table td[data-width="name"] > .ui-cell-name {
+  min-width: calc(32px + var(--space-12) + 20ch);
+}
+
+/* A bounded column draws its tag as wide as what it says up to its bound, past which the tag is
+   cut with an ellipsis: the table never makes the column wider for it, nor narrower. */
+.ui-table td[data-width="bounded"] .ui-rate {
+  width: max-content;
+  max-width: 216px;
+}
+
+.ui-table td[data-width="bounded"] .ui-rate-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* An offer, its name lighter than the name of a row. */

@@ -4,25 +4,29 @@ import type {
   AppliancesOnTheirPage,
   ShownAppliance,
   ShownNameWithoutAnAppliance,
+  ShownUseOfAnAppliance,
   Sidebar,
 } from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
 import { VENUE_NAME } from "./venue-of-the-mockup.ts";
 
 // Examples: the screen Appareils of the fictional example data of M2 on 1 December 2026, the day
-// of the mockups `Appareils` and `Rentabilite-appareil-relier`, as the core writes it (CPT-11.10):
-// four appliances in the order of their names, the deck oven a step of the entremets names, the
-// price of the kWh and the computation of the step whose energy is highest.
+// of the mockups `Appareils-table` and `Rentabilite-appareil-relier`, as the core writes it
+// (CPT-11.10, CPT-39): four appliances in the order of their names, each with its icon and the
+// recipes it serves in, the deck oven a step of the entremets names, the price of the kWh and the
+// computation of the step whose energy is highest.
 
 /** What separates a number from its unit, a space that never breaks. */
 const NBSP = " ";
 
-/** An appliance of the example as the core writes it, its power and utilisation in their fields. */
+/** An appliance of the example as the core writes it, its power and utilisation in their fields,
+ * and the key of its icon. */
 export function applianceOf(
   id: string,
   name: string,
   power: string,
   utilisation: string,
+  icon = "flame",
 ): ShownAppliance {
   return {
     id,
@@ -31,16 +35,49 @@ export function applianceOf(
     powerValue: power,
     utilisation: `${utilisation}${NBSP}%`,
     utilisationValue: utilisation,
+    icon,
   };
 }
 
-/** An appliance as Appareils shows it: the recipes that use it said, and its bar drawn. */
+/** A number written with its comma, as the core writes it: `3,6`, `0,90`. */
+const written = (value: number, decimals?: number): string =>
+  (decimals === undefined ? String(value) : value.toFixed(decimals)).replace(".", ",");
+
+/** A figure of a field read as a number: `0,8` is 0.8. */
+const read = (value: string): number => Number(value.replace(",", "."));
+
+/** The recipes counted as the column "Sert dans" counts them: `5 recettes`, `aucune recette`. */
+const recipesCounted = (count: number): string =>
+  count === 0 ? "aucune recette" : count === 1 ? "1 recette" : `${count} recettes`;
+
+/**
+ * An appliance as Appareils shows it, with the recipes that use it counted and, when given, listed:
+ * what its row, the head of its inspector and what an hour of it costs at 0,25 € the kWh say, as
+ * the core writes them, and its bar drawn.
+ */
 export function onItsPage(
   appliance: ShownAppliance,
-  usesShown: string,
-  utilisationDrawn = appliance.utilisationValue,
+  count: number,
+  uses: readonly ShownUseOfAnAppliance[] = [],
 ): ApplianceOnItsPage {
-  return { appliance, usesShown, utilisationDrawn };
+  const servesIn =
+    count === 0 ? "ne sert dans aucune recette" : `sert dans ${recipesCounted(count)}`;
+  const kwh = (read(appliance.powerValue) * read(appliance.utilisationValue)) / 100;
+  return {
+    appliance,
+    usesShown: `${servesIn.charAt(0).toUpperCase()}${servesIn.slice(1)}`,
+    recipesShown: recipesCounted(count),
+    said: `${appliance.power} à ${appliance.utilisation}, ${servesIn}`,
+    hourSaid: `Une heure de marche : ${appliance.power} × ${appliance.utilisation} = ${written(kwh)}${NBSP}kWh, soit ${written(kwh * 0.25, 2)}${NBSP}€ à 0,25${NBSP}€ le kWh. Chaque étape qui le nomme en paie sa durée.`,
+    uses: [...uses],
+    usesMeta: count === 0 ? null : `${recipesCounted(count)}, par fournée`,
+    utilisationDrawn: appliance.utilisationValue,
+  };
+}
+
+/** A recipe that uses an appliance, as its inspector lists it: its time and its energy. */
+function usedBy(idEnd: string, name: string, said: string): ShownUseOfAnAppliance {
+  return { recipeId: `00000000-0000-4000-8000-0000000116${idEnd}`, name, said };
 }
 
 export const MIXER = applianceOf(
@@ -48,26 +85,47 @@ export const MIXER = applianceOf(
   "Batteur mélangeur",
   "0,8",
   "100",
+  "batteur",
 );
 export const CHILLER = applianceOf(
   "00000000-0000-4000-8000-000000011602",
   "Cellule de refroidissement",
   "1,2",
   "100",
+  "cellule-refroidissement",
 );
-export const OVEN = applianceOf("00000000-0000-4000-8000-000000011603", "Four ventilé", "6", "60");
+export const OVEN = applianceOf(
+  "00000000-0000-4000-8000-000000011603",
+  "Four ventilé",
+  "6",
+  "60",
+  "four",
+);
 export const HOB = applianceOf(
   "00000000-0000-4000-8000-000000011604",
   "Plaque à induction",
   "3,5",
   "100",
+  "plaque-cuisson",
 );
 
+/** The recipes whose steps use the oven, in the order of their names, at 0,25 € the kWh. */
+export const OVEN_USES: readonly ShownUseOfAnAppliance[] = [
+  usedBy("21", "Cookie chocolat noisette", `12 min, 0,18${NBSP}€`),
+  usedBy("22", "Financier noisette", `15 min, 0,23${NBSP}€`),
+  usedBy("23", "Flan vanille", `50 min, 0,75${NBSP}€`),
+  usedBy("24", "Paris-brest individuel", `40 min, 0,60${NBSP}€`),
+  usedBy("25", "Tartelette citron meringuée", `25 min, 0,38${NBSP}€`),
+];
+
 export const APPLIANCES: readonly ApplianceOnItsPage[] = [
-  onItsPage(MIXER, "Sert dans 1 recette"),
-  onItsPage(CHILLER, "Ne sert dans aucune recette"),
-  onItsPage(OVEN, "Sert dans 5 recettes"),
-  onItsPage(HOB, "Sert dans 2 recettes"),
+  onItsPage(MIXER, 1, [usedBy("26", "Paris-brest individuel", `8 min, 0,03${NBSP}€`)]),
+  onItsPage(CHILLER, 0),
+  onItsPage(OVEN, 5, OVEN_USES),
+  onItsPage(HOB, 2, [
+    usedBy("23", "Flan vanille", `10 min, 0,15${NBSP}€`),
+    usedBy("27", "Pâte à choux", `6 min, 0,09${NBSP}€`),
+  ]),
 ];
 
 /** The name a step of the entremets holds, which matches no appliance. */

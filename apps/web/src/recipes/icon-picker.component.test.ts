@@ -36,7 +36,7 @@ const GROUPS: readonly [string, ...string[]] = [
   "Fêtes et saisons",
   "Allergènes",
 ];
-const ICONS_OF_THE_CATALOGUE = 177;
+const ICONS_OF_THE_CATALOGUE = 183;
 
 /** Answers the core's search of the icons for a text with these icons, from now on. */
 const searching = (page: Page, text: string, icons: readonly FoundIcon[]) =>
@@ -116,6 +116,27 @@ test("Recette rc.6, CPT-25.24 AC1: the badge of a recipe opens the whole catalog
   await expect(groupsBar(page, "Icône de la recette")).toHaveCount(0);
   // The recipe's own icon not among them, the first is highlighted.
   await expect(tiles(page, "Icône de la recette").first()).toHaveAttribute("aria-selected", "true");
+});
+
+test("Recette 0.3.0-rc.3, CPT-42: the badge at the head of a recipe holds its icon in its centre, by the centring of a flex container that the WebKit of High Sierra applies", async ({
+  page,
+}) => {
+  await openTheTart(page, "icon-centred");
+
+  const placed = await recipeBadge(page, "Tarte").evaluate((badge) => {
+    const square = badge.getBoundingClientRect();
+    const icon = badge.querySelector("svg")?.getBoundingClientRect() ?? square;
+    return {
+      display: getComputedStyle(badge).display,
+      across: Math.abs(icon.left + icon.width / 2 - (square.left + square.width / 2)),
+      down: Math.abs(icon.top + icon.height / 2 - (square.top + square.height / 2)),
+    };
+  });
+
+  // `place-items` in a grid left the icon at the start of its row on Safari 11.1.
+  expect(placed.display).toMatch(/^(?:inline-)?flex$/u);
+  expect(placed.across).toBeLessThanOrEqual(0.5);
+  expect(placed.down).toBeLessThanOrEqual(0.5);
 });
 
 test("Recette rc.6: the bar under the grid has the icon of each group; a press scrolls the grid to its group, pressed while it is in view, the field keeping the focus", async ({

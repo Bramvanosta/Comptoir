@@ -7,7 +7,9 @@ use comptoir_kernel::{Amount, Refusal};
 use uuid::Uuid;
 
 use super::appliance_ports::ApplianceRepository;
-use super::appliances::{self, APPLIANCE_OBJECT_KIND, rename_appliance_in_a_unit};
+use super::appliances::{
+    self, APPLIANCE_OBJECT_KIND, ApplianceFieldsGiven, rename_appliance_in_a_unit,
+};
 use super::channel_ports::{ChannelRemoval, ChannelRepository};
 use super::channels::{self, CHANNEL_OBJECT_KIND};
 use super::fixed_charge_ports::FixedChargeRepository;
@@ -144,7 +146,7 @@ pub const PROFITABILITY_KINDS: [&str; 10] = [
 /// channel with the packaging it was sold with, a packaging removed, a channel that sells nothing
 /// and an appliance no step uses removed. What it changed takes the value each field had before:
 /// the venue, a dated value corrected back on its own date, the name of a charge and the amount
-/// and the period of an amount, the name, the power and the utilisation of an appliance, the name
+/// and the period of an amount, the name, the power, the utilisation and the icon of an appliance, the name
 /// and the settings of a channel, the price and the VAT rate of a sale, the quantity of a
 /// packaging; a name another has since is refused `name_taken`. What it deleted comes back last,
 /// in the order it was deleted, under its identifiers as `undo_profitability_deletion` brings it
@@ -613,21 +615,30 @@ where
                     }
                 }
             }
-            if !holds(entry, "power") && !holds(entry, "utilisation") {
+            if !["power", "utilisation", "icon"]
+                .iter()
+                .any(|field| holds(entry, field))
+            {
                 return Ok(Outcome::Commit(Ok(())));
             }
-            let power = if holds(entry, "power") {
-                Some(read_or_refuse!(before.ratio("power")))
-            } else {
-                None
+            let given = ApplianceFieldsGiven {
+                power: if holds(entry, "power") {
+                    Some(read_or_refuse!(before.ratio("power")))
+                } else {
+                    None
+                },
+                utilisation: if holds(entry, "utilisation") {
+                    Some(read_or_refuse!(before.ratio("utilisation")))
+                } else {
+                    None
+                },
+                icon: if holds(entry, "icon") {
+                    Some(read_or_refuse!(before.text("icon")).to_string())
+                } else {
+                    None
+                },
             };
-            let utilisation = if holds(entry, "utilisation") {
-                Some(read_or_refuse!(before.ratio("utilisation")))
-            } else {
-                None
-            };
-            let changing =
-                appliances::change_with_its_entry(stores, entries, id.into(), power, utilisation);
+            let changing = appliances::change_with_its_entry(stores, entries, id.into(), given);
             Ok(kept(
                 changing.await?,
                 UndoProfitabilityWriteOutcome::ApplianceNotChanged,

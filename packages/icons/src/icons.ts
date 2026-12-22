@@ -6097,6 +6097,216 @@ export const ICONS = {
     "d": "M8 16H3v5"
    }
   ]
+ ],
+ "congelateur": [
+  [
+   "rect",
+   {
+    "x": 2.5,
+    "y": 6.5,
+    "width": 19,
+    "height": 13.5,
+    "rx": 2
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M2.5 10.5h19"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M10 8.5h4"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M12 12.5v5.5M9.6 13.9l4.8 2.75M9.6 16.65l4.8-2.75",
+    "className": "icon-m-spin"
+   }
+  ]
+ ],
+ "cellule-refroidissement": [
+  [
+   "rect",
+   {
+    "x": 4,
+    "y": 2.5,
+    "width": 16,
+    "height": 19,
+    "rx": 2
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M4 7h16"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M7 4.75h.01M14 4.75h3"
+   }
+  ],
+  [
+   "circle",
+   {
+    "cx": 12,
+    "cy": 14,
+    "r": 4.5
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M12 14c0-2 1-3 2.5-3M12 14c2 0 3 1 3 2.5M12 14c0 2-1 3-2.5 3M12 14c-2 0-3-1-3-2.5",
+    "className": "icon-m-spin"
+   }
+  ]
+ ],
+ "bouilloire": [
+  [
+   "path",
+   {
+    "d": "M7.5 5h7l1.4 12.9a1 1 0 0 1-1 1.1H6.1a1 1 0 0 1-1-1.1z",
+    "className": "icon-m-jiggle"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M7.2 7.5L4.5 5.5",
+    "className": "icon-m-jiggle"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M15.3 8H17a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-1.1",
+    "className": "icon-m-jiggle"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M4.5 21.5h12.5"
+   }
+  ]
+ ],
+ "machine-a-cafe": [
+  [
+   "rect",
+   {
+    "x": 4,
+    "y": 3,
+    "width": 16,
+    "height": 18,
+    "rx": 2
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M4 7.5h16"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M9.5 7.5v2h5v-2"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M12 9.5v1.5",
+    "className": "icon-m-drip"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M9 12.5h6v2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M7 5.25h.01M10 5.25h.01"
+   }
+  ]
+ ],
+ "grille-pain": [
+  [
+   "rect",
+   {
+    "x": 3,
+    "y": 9,
+    "width": 17,
+    "height": 11,
+    "rx": 3
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M6.5 9V6.5a2 2 0 0 1 4 0V9M12.5 9V6.5a2 2 0 0 1 4 0V9",
+    "className": "icon-m-hop"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M20 13h1.5"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M7 15.5h5"
+   }
+  ]
+ ],
+ "lave-vaisselle": [
+  [
+   "rect",
+   {
+    "x": 4,
+    "y": 2.5,
+    "width": 16,
+    "height": 19,
+    "rx": 2
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M4 7h16"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M7 4.75h.01M10 4.75h.01"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M9.5 9.5h5"
+   }
+  ],
+  [
+   "path",
+   {
+    "d": "M10 13c-.9 1.2-1.4 2-1.4 2.7a1.4 1.4 0 0 0 2.8 0c0-.7-.5-1.5-1.4-2.7zM14.5 15c-.9 1.2-1.4 2-1.4 2.7a1.4 1.4 0 0 0 2.8 0c0-.7-.5-1.5-1.4-2.7z",
+    "className": "icon-m-hop"
+   }
+  ]
  ]
 } as const satisfies Record<string, readonly IconElement[]>;
 
@@ -7414,7 +7624,9 @@ export const CATALOGUE_ENTRIES = [
   "keywords": [
    "plaque",
    "de",
-   "cuisson"
+   "cuisson",
+   "induction",
+   "vitroceramique"
   ],
   "motion": "own"
  },
@@ -7489,7 +7701,9 @@ export const CATALOGUE_ENTRIES = [
   "group": "Ustensiles et appareils",
   "hue": "signal",
   "keywords": [
-   "froid"
+   "froid",
+   "refrigerateur",
+   "frigo"
   ],
   "motion": "own"
  },
@@ -7500,6 +7714,73 @@ export const CATALOGUE_ENTRIES = [
   "hue": "signal",
   "keywords": [
    "surgelation"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "congelateur",
+  "name": "Congélateur",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "congelateur"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "cellule-refroidissement",
+  "name": "Cellule de refroidissement",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "cellule",
+   "de",
+   "refroidissement"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "bouilloire",
+  "name": "Bouilloire",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "bouilloire"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "machine-a-cafe",
+  "name": "Machine à café",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "machine",
+   "cafe",
+   "expresso",
+   "percolateur"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "grille-pain",
+  "name": "Grille-pain",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "grille",
+   "pain"
+  ],
+  "motion": "own"
+ },
+ {
+  "key": "lave-vaisselle",
+  "name": "Lave-vaisselle",
+  "group": "Ustensiles et appareils",
+  "hue": "signal",
+  "keywords": [
+   "lave",
+   "vaisselle"
   ],
   "motion": "own"
  },

@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { KEYS_FOCUS_CLASS } from "./focus-ring/keys-focus.ts";
 import { expect } from "./harness/testing/focus-ring.ts";
 import { openView, test } from "./harness/testing/gallery.ts";
+import { withoutPointerEvents } from "./harness/testing/without-pointer-events.ts";
 
 /** Waits until the focus is on an element inside the one given. */
 async function expectFocusIn(element: Locator): Promise<void> {
@@ -465,5 +466,30 @@ test("CPT-25.5 AC4: a context menu open is walked with the arrows over its separ
   await page.keyboard.press("Enter");
   await expect(menu).toBeHidden();
   await expect(told).toHaveText("imprimer");
+  await expect(trigger).toBeFocused();
+});
+
+test("CPT-44: in a WebKit without pointer events, as that of High Sierra, a menu and a popover open close on a press outside", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  const menuView = await openView(page, { component: "overlays", state: "menu" });
+  expect(await page.evaluate(() => "PointerEvent" in window)).toBe(false);
+  const menuButton = menuView.getByRole("button", { name: "Autres actions" });
+  const menu = page.getByRole("menu");
+  await menuButton.click();
+  await expect(menu).toBeVisible();
+  const box = await menuView.boundingBox();
+  await page.mouse.click((box?.x ?? 0) + 4, (box?.y ?? 0) + (box?.height ?? 0) - 4);
+  await expect(menu).toBeHidden();
+  await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+
+  const popoverView = await openView(page, { component: "overlays", state: "popover-at-the-edge" });
+  const trigger = popoverView.getByRole("button", { name: "Tartes et flans" });
+  const popover = page.getByRole("dialog", { name: "Catégorie de la recette" });
+  await trigger.click();
+  await expect(popover).toBeVisible();
+  await popoverView.getByText("Une note à côté de la catégorie.").click();
+  await expect(popover).toBeHidden();
   await expect(trigger).toBeFocused();
 });

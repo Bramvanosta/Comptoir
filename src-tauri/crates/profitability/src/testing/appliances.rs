@@ -18,7 +18,7 @@ pub fn an_appliance_id(number: u16) -> ApplianceId {
 }
 
 /// An example appliance, valid as it is: `Four exemple`, 6 kW, 100 % of utilisation, under the
-/// identifier `an_appliance_id(1)`. `an_appliance().named("Plaque exemple").of_power(Ratio::of(7, 2)).used_at(Ratio::of(60, 1)).build()`
+/// identifier `an_appliance_id(1)`, with the icon its name suggests, the oven. `an_appliance().named("Plaque exemple").of_power(Ratio::of(7, 2)).used_at(Ratio::of(60, 1)).build()`
 /// gives it its own fields.
 pub fn an_appliance() -> ApplianceBuilder {
     ApplianceBuilder {
@@ -27,6 +27,7 @@ pub fn an_appliance() -> ApplianceBuilder {
             name: "Four exemple".to_string(),
             power: Ratio::of(6, 1),
             utilisation: None,
+            icon: None,
         },
     }
 }
@@ -55,6 +56,12 @@ impl ApplianceBuilder {
     /// The utilisation, in percent.
     pub fn used_at(mut self, utilisation: Ratio) -> Self {
         self.description.utilisation = Some(utilisation);
+        self
+    }
+
+    /// The key of its icon in the catalogue.
+    pub fn with_icon(mut self, icon: &str) -> Self {
+        self.description.icon = Some(icon.to_string());
         self
     }
 
@@ -154,7 +161,11 @@ impl ApplianceRepository for InMemoryAppliances {
         };
         let kept = &self.appliances[position];
         let changed = kept
-            .with_power_and_utilisation(appliance.power().clone(), appliance.utilisation().clone())
+            .with_power_utilisation_and_icon(
+                appliance.power().clone(),
+                appliance.utilisation().clone(),
+                appliance.icon().as_str(),
+            )
             .map_err(|refusal| InMemoryFailure(refusal.message))?
             .appliance;
         self.appliances[position] = changed;

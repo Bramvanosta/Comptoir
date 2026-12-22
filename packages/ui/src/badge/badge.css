@@ -2,9 +2,10 @@
    its ink. The square's corners are the radius nearest 0.28 of its side, the icon 0.56 of it. */
 .ui-badge {
   box-sizing: border-box;
-  display: inline-grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   background: var(--badge-square);
   color: var(--badge-icon);
 }

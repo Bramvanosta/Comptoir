@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import parser from "@typescript-eslint/parser";
 import { TSESLint } from "@typescript-eslint/utils";
 import compat from "eslint-plugin-compat";
-import { declaredRule, memberRule } from "./rules.ts";
+import { declaredRule, eventRule, memberRule } from "./rules.ts";
 import { TargetFault, targetBrowsers } from "./support.ts";
 
 /** Which rule found it. */
@@ -11,7 +11,9 @@ export const WebApiRule = {
   Compat: "compat",
   /** A member of an interface of the DOM, read on the type of its receiver: `Element.replaceChildren`. */
   Member: "member",
-  /** A declaration by hand, which would hide a global from the two others: `crypto`. */
+  /** An event the target never sends, as a React prop or a listener: `onPointerMove`, `pointerdown`. */
+  Event: "event",
+  /** A declaration by hand, which would hide a global from the others: `crypto`. */
   Declared: "declared",
 } as const;
 export type WebApiRule = (typeof WebApiRule)[keyof typeof WebApiRule];
@@ -22,7 +24,10 @@ export type UnsupportedWebApi = {
   readonly file: string;
   readonly line: number;
   readonly rule: WebApiRule;
-  /** `structuredClone`, `Crypto.randomUUID()`, `HTMLDialogElement.showModal`, `crypto`. */
+  /**
+   * `structuredClone`, `Crypto.randomUUID()`, `HTMLDialogElement.showModal`,
+   * `Element.pointermove_event`, `crypto`.
+   */
   readonly api: string;
   /** Its sentence: `structuredClone is not supported in Safari 13.1`. */
   readonly message: string;
@@ -39,6 +44,11 @@ export type WebApiReading = {
   readonly project: string;
   /** The files, from the root or absolute. */
   readonly files: readonly string[];
+  /**
+   * The members of the DOM the data says a browser of the target has in part, taken as support,
+   * each by its interface and its name: `Window.devicePixelRatio`.
+   */
+  readonly partialTaken?: readonly string[];
 };
 
 /** What stops the reading of a file: it does not parse, a comment would turn a rule off, or the target is unknown. */
@@ -47,6 +57,7 @@ export class WebApiReadingFault extends Error {}
 const RULES: ReadonlyMap<string, WebApiRule> = new Map([
   ["compat/compat", WebApiRule.Compat],
   ["web-api/member", WebApiRule.Member],
+  ["web-api/event", WebApiRule.Event],
   ["web-api/declared", WebApiRule.Declared],
 ]);
 const UNSUPPORTED = " is not supported in ";
@@ -54,7 +65,8 @@ const DECLARED = " is declared by hand";
 
 /**
  * The rule of `eslint-plugin-compat`, its ES built-ins read too (`lintAllEsApis`), the members of
- * the DOM on the types of the project, and the declarations by hand. No comment in a file turns
+ * the DOM on the types of the project, the events the target never sends, and the declarations
+ * by hand. No comment in a file turns
  * a rule off: ESLint says such a comment, which is a fault here.
  */
 function configOf(reading: WebApiReading): TSESLint.FlatConfig.ConfigArray {
@@ -71,10 +83,19 @@ function configOf(reading: WebApiReading): TSESLint.FlatConfig.ConfigArray {
       linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" },
       plugins: {
         compat,
-        "web-api": { rules: { member: memberRule, declared: declaredRule } },
+        "web-api": { rules: { member: memberRule, event: eventRule, declared: declaredRule } },
       },
-      rules: { "compat/compat": "error", "web-api/member": "error", "web-api/declared": "error" },
-      settings: { webApiBrowsers: targetBrowsers(reading.root), lintAllEsApis: true },
+      rules: {
+        "compat/compat": "error",
+        "web-api/member": "error",
+        "web-api/event": "error",
+        "web-api/declared": "error",
+      },
+      settings: {
+        webApiBrowsers: targetBrowsers(reading.root),
+        webApiPartialTaken: reading.partialTaken ?? [],
+        lintAllEsApis: true,
+      },
     },
   ];
 }

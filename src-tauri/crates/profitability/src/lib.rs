@@ -84,10 +84,11 @@ pub use application::appliance_ports::{
     RecipeUsingAnAppliance, RecipesUsingAnAppliance,
 };
 pub use application::appliances::{
-    APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
-    RenameApplianceRequest, change_appliance, create_appliance, create_appliance_in_a_unit,
-    delete_appliance, read_appliances, rename_appliance, rename_appliance_in_a_unit,
+    APPLIANCE_OBJECT_KIND, ApplianceFieldsGiven, AppliancePorts, ApplianceWithIdsPorts,
+    ChangeApplianceRequest, CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts,
+    DeleteApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
+    create_appliance_in_a_unit, delete_appliance, read_appliances, rename_appliance,
+    rename_appliance_in_a_unit,
 };
 pub use application::channel_full_costs::{
     ChannelFullCostPorts, FullCostsToSellPorts, read_full_costs_of_product,
@@ -184,7 +185,7 @@ pub use application::workshop_hourly_cost::{
 };
 pub use domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceChange, ApplianceDescription,
-    ApplianceField, ApplianceId, ApplianceOutcome, FULL_UTILISATION_PERCENT,
+    ApplianceField, ApplianceId, ApplianceOutcome, FULL_UTILISATION_PERCENT, ICON_OF_AN_APPLIANCE,
     POWER_NOT_ABOVE_ZERO_MESSAGE, UTILISATION_MESSAGE, unknown_appliance_message,
 };
 pub use domain::channel::{

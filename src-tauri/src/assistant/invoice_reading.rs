@@ -198,7 +198,10 @@ pub fn schema_of_an_invoice() -> serde_json::Value {
 /// what changes its use is its variant; its brand, its range and its label are details of its
 /// offer, and what else is printed goes to the note with the reference (CPT-20 of the acceptance
 /// of 0.3.0-rc.2; decisions.md, "The reading fills the article, its variant and the offer"). The
-/// page of the product is never asked: the reading leaves it empty.
+/// article is the base product and a form such as broken pieces its variant, written cleanly; a
+/// finer detail such as a grain size goes to the note (CPT-40 of the acceptance of 0.3.0-rc.3;
+/// decisions.md, "The base product, its form as the variant"). The page of the product is never
+/// asked: the reading leaves it empty.
 pub fn question_of(names: &InvoiceNamesKnown) -> String {
     format!(
         "The file is a document of a supplier of a pastry shop, in French, read for the prices of \
@@ -228,15 +231,20 @@ pub fn question_of(names: &InvoiceNamesKnown) -> String {
          copied from it, never computed nor converted. kind: \"article\" for a product bought, \
          \"charge\" for a delivery, a transport, a fee or a deposit, \"discount\" for a \
          discount or a credit; for a charge or a discount, every other part of the proposal is \
-         empty. name: the product alone, generic, in French, in sentence case, as a recipe asks \
-         for it: without its brand, its range, its label, its size, its packaging, its \
-         container nor its count of items; when it is the same product as one of the known \
-         articles below, whatever its brand, that known name as it is. variant: what tells it \
-         from the other products of that name and changes its use in a recipe, such as a type \
-         of flour, a percentage of cocoa or of fat, or the dimensions of a box, in French as \
-         printed, one of the known variants of that article below when it is that one, empty \
-         when nothing printed changes its use; never its colour nor its material, never a size \
-         that changes nothing of its use, such as the size of a bag. variantOfItsOffers: when \
+         empty. name: the base product alone, generic, in French, in sentence case, as a recipe \
+         asks for it: without its form, its brand, its range, its label, its size, its \
+         packaging, its container nor its count of items, so that broken pieces of a biscuit \
+         are named by the biscuit; when it is the same product as one of the known articles \
+         below, whatever its brand, that known name as it is. variant: the one thing that \
+         tells it from the other products of that name and changes its use in a recipe: a \
+         form, such as broken pieces, powder or whole, or else a type of flour, a percentage \
+         of cocoa or of fat, or the dimensions of a box when that is what differs; one of the \
+         known variants of that article below when it is that one, else written in French in \
+         sentence case as a recipe writes it, a word printed in capitals or cut short written \
+         out in full, its figures as printed; empty when nothing printed changes its use. \
+         Never in the variant: its colour nor its material, a size that changes nothing of its \
+         use, such as the size of a bag or the grain size of broken pieces, nor a reference; \
+         they go to details or to reference. variantOfItsOffers: when \
          name is a known article without variants and variant is given, the variant its known \
          offers are, read in their details below, such as another percentage, else empty. \
          resembles: when the line may be one of the known articles below but you are not sure, \
@@ -258,8 +266,8 @@ pub fn question_of(names: &InvoiceNamesKnown) -> String {
          brand as printed, such as the name of a line of products. label: a label of quality \
          as printed, such as organic or a protected origin, in French and in lower case. \
          details: what else the line prints of the product that changes nothing of its use, \
-         such as its colour, its material or the size of a bag, in French and in lower case, \
-         empty when it prints nothing more. reference: the reference or the code of the product at the supplier as printed, empty \
+         such as its colour, its material, the size of a bag or the grain size of broken \
+         pieces, in French and in lower case, empty when it prints nothing more. reference: the reference or the code of the product at the supplier as printed, empty \
          when it prints none.\n\
          Write an empty text for any part the document does not give. Never invent a figure.\n\
          Known suppliers: {}\nKnown articles: {}\nKnown variants of the known articles: {}\n\

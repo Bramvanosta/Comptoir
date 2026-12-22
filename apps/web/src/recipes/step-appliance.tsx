@@ -7,6 +7,7 @@ import {
   Popover,
   TriangleAlertIcon,
   TriggerLook,
+  whenPointerMoves,
 } from "@comptoir/ui";
 import {
   type KeyboardEvent,
@@ -194,7 +195,7 @@ function ApplianceSearch({
             className="ui-proposal"
             aria-selected={highlighted === appliance.id}
             data-highlighted={highlighted === appliance.id ? "" : undefined}
-            onPointerMove={() => setActive(appliance.id)}
+            {...whenPointerMoves(() => setActive(appliance.id))}
             onClick={() => choose(appliance.id)}
           >
             <Badge colour={BadgeColour.Signal} icon={FlameIcon} size={BadgeSize.Line} />
@@ -221,7 +222,7 @@ function ApplianceSearch({
             className="ui-proposal"
             aria-selected={highlighted === CREATE}
             data-highlighted={highlighted === CREATE ? "" : undefined}
-            onPointerMove={() => setActive(CREATE)}
+            {...whenPointerMoves(() => setActive(CREATE))}
             onClick={() => choose(CREATE)}
           >
             <PlusIcon aria-hidden className="ui-proposal-mark" />

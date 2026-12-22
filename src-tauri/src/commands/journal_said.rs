@@ -299,6 +299,7 @@ static KINDS: [Kind; 28] = [
             NAME,
             labelled("power", Shape::Kilowatts, "Puissance"),
             labelled("utilisation", Shape::PercentAsTyped, "Utilisation"),
+            labelled("icon", Shape::Icon, "Ic\u{F4}ne"),
         ],
         named_by: Some("name"),
     },

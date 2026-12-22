@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type {
   ProposedArticle,
@@ -448,6 +448,38 @@ test("Recette 0.3.0-rc.1 CPT-12, reopened: while its reading is under way, a ban
   await expect(sweep).toHaveCount(0);
 });
 
+test("Recette 0.3.0-rc.3 CPT-12: while its reading is under way, La facture shows a bar under each of its four labels, as the rows of the lines, and its fields once it is read", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading-fields", EX_2041_UNDER_READING);
+
+  const fields = mainOf(page).locator(".invoice-fields");
+  await expect(fields.locator(".ui-label")).toHaveText([
+    "Fournisseur",
+    "Numéro",
+    "Prix valables à partir du",
+    "Montant HT",
+  ]);
+  const bars = fields.locator(".invoice-field-being-read");
+  await expect(bars).toHaveCount(4);
+  for (const bar of await bars.all()) {
+    await expect(bar).toHaveAttribute("aria-hidden", "true");
+    await expect(bar).toHaveCSS("animation-name", "invoice-breathe");
+    expect((await bar.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  }
+  const lineBar = mainOf(page).locator(".invoice-lines-being-read .invoice-bar").first();
+  await expect(bars.first()).toHaveCSS(
+    "background-color",
+    await lineBar.evaluate((bar) => getComputedStyle(bar).backgroundColor),
+  );
+  await keepScreen(page);
+
+  answerTheInvoice(page, EX_2041_READ);
+  await dataChanged(page);
+  await expect(bars).toHaveCount(0);
+  await expect(fields.getByRole("textbox", { name: "Numéro" })).toBeVisible();
+});
+
 test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion, the band and the rows stand still", async ({
   page,
 }) => {
@@ -458,6 +490,10 @@ test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion
   await expect(sweep).toBeVisible();
   await expect(sweep).toHaveCSS("animation-name", "none");
   await expect(mainOf(page).locator(".invoice-line-being-read").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(mainOf(page).locator(".invoice-field-being-read").first()).toHaveCSS(
     "animation-name",
     "none",
   );
@@ -522,7 +558,6 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
   await checkScreen(page);
 });
 
-/** EX-2041 read without a supplier, the reading having read one as given. */
 /** The invoice without a supplier, the name it writes, and the one the core says to create. */
 function withoutASupplier(written: string, toCreate: string | null): ShownInvoiceRead {
   return {
@@ -538,20 +573,61 @@ function withoutASupplier(written: string, toCreate: string | null): ShownInvoic
   };
 }
 
-test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not have proposes first to create the supplier read, which the invoice then takes", async ({
+/** The name the reading read on EX-2041 without a supplier, as the invoice writes it (example). */
+const NAME_READ = "ETS FROMAGERIE EXEMPLE";
+
+/** The pop-up of the supplier of EX-2041 without one, its reading having read `NAME_READ`. */
+async function openThePopUpOfTheNameRead(page: Page, state: string): Promise<void> {
+  await openTheInvoice(page, state, withoutASupplier(NAME_READ, NAME_READ));
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+}
+
+/** Chooses "Créer « ETS FROMAGERIE EXEMPLE »" in the pop-up open, which opens the sheet. */
+async function chooseTheNameRead(page: Page): Promise<Locator> {
+  await page.getByRole("menuitem", { name: `Créer « ${NAME_READ} »` }).click();
+  const sheet = page.getByRole("dialog", { name: "Nouveau fournisseur" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Whether the whole text of the name of the sheet is selected. */
+const isAllSelected = (input: HTMLElement | SVGElement) =>
+  input instanceof HTMLInputElement &&
+  input.value.length > 0 &&
+  input.selectionStart === 0 &&
+  input.selectionEnd === input.value.length;
+
+test("Recette 0.3.0-rc.3 CPT-28: Créer « … », first in the pop-up, opens the sheet of a new supplier on the name read, selected, and creates nothing yet", async ({
   page,
 }) => {
-  await openTheInvoice(
-    page,
-    "supplier-read",
-    withoutASupplier("Fromagerie exemple", "Fromagerie exemple"),
-  );
-  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
-  const create = page.getByRole("menuitem", { name: "Créer « Fromagerie exemple »" });
+  await openThePopUpOfTheNameRead(page, "supplier-read");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveAccessibleName(
-    "Créer « Fromagerie exemple »",
+    `Créer « ${NAME_READ} »`,
   );
   await checkScreen(page);
+
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: NAME_READ, note: "" }],
+    answer: { id: "10000000-0000-4000-8000-000000000008", name: NAME_READ, note: null },
+  });
+  const sheet = await chooseTheNameRead(page);
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+
+  await expect(name).toHaveValue(NAME_READ);
+  await expect(name).toBeFocused();
+  expect(await name.evaluate(isAllSelected)).toBe(true);
+  await expect(sheet.getByRole("button", { name: "Annuler" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Créer le fournisseur" })).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: the supplier read, renamed in the sheet, is created under the name typed, and the invoice takes it", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-renamed");
+  const sheet = await chooseTheNameRead(page);
 
   const created = {
     id: "10000000-0000-4000-8000-000000000008",
@@ -584,13 +660,68 @@ test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not 
     subtitle: "Fromagerie exemple, 28 nov. 2026, 4 lignes à relier",
     fields: { ...EX_2041_READ.fields, supplierId: created.id, supplierShown: created.name },
   });
-  await create.click();
+  // The name read is selected: what is typed replaces it.
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Fromagerie exemple");
+  await expect(name).toHaveValue("Fromagerie exemple");
+  await sheet.getByRole("button", { name: "Créer le fournisseur" }).click();
 
+  await expect(sheet).toHaveCount(0);
   await expect(
     mainOf(page).getByRole("button", { name: "Fournisseur, Fromagerie exemple" }),
   ).toHaveText("Fromagerie exemple");
+  await expect(toolbarOf(page)).toContainText("Fromagerie exemple, 28 nov. 2026");
   expect(asked).toHaveLength(1);
   expect(given).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: Annuler closes the sheet of the supplier read and creates nothing, the invoice still without a supplier", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-cancelled");
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: NAME_READ, note: "" }],
+    answer: { id: "10000000-0000-4000-8000-000000000008", name: NAME_READ, note: null },
+  });
+  const sheet = await chooseTheNameRead(page);
+
+  await sheet.getByRole("button", { name: "Annuler" }).click();
+
+  await expect(sheet).toHaveCount(0);
+  const popUp = mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" });
+  await expect(popUp).toBeFocused();
+  expect(asked).toHaveLength(0);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: a name another supplier has is refused on the field, the sheet open and the invoice without a supplier", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-name-used");
+  const sheet = await chooseTheNameRead(page);
+  const refused = failCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: "LAITERIE EXEMPLE", note: "" }],
+    refusal: {
+      kind: "supplier_name_already_used",
+      message: "An example of a message.",
+      data: { supplier: { id: "10000000-0000-4000-8000-000000000002", name: "Laiterie exemple" } },
+    },
+  });
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+
+  await name.fill("LAITERIE EXEMPLE");
+  await sheet.getByRole("button", { name: "Créer le fournisseur" }).click();
+
+  await expect(name).toHaveAccessibleDescription(
+    "Ce nom est déjà celui du fournisseur « Laiterie exemple ».",
+  );
+  await expect(name).toBeFocused();
+  await expect(sheet).toBeVisible();
+  expect(refused).toHaveLength(1);
   await checkScreen(page);
 });
 
@@ -786,7 +917,7 @@ test("The preview's pages: a file of three pages turns its pages under its pictu
   const inspector = inspectorOf(page);
   const previous = inspector.getByRole("button", { name: "Page précédente" });
   const next = inspector.getByRole("button", { name: "Page suivante" });
-  const at = inspector.locator(".invoice-pages-at");
+  const at = inspector.locator(".ui-pager-at");
   await expect(inspector.getByRole("img", { name: "Page 1 de EX-2041.pdf" })).toBeVisible();
   await expect(at).toHaveText("1/3Page 1 sur 3");
   await expect(previous).toHaveAttribute("aria-disabled", "true");
@@ -972,7 +1103,15 @@ test("Recette 0.3.0-rc.2 CPT-21: the note of the offer wraps on as many lines as
     .getByRole("button", { name: /Détails de l'offre/ })
     .click();
   const note = inspectorOf(page).getByRole("textbox", { name: "Note", exact: true });
-  const oneLine = (await note.boundingBox())?.height ?? 0;
+  // A text area under "Détails de l'offre", on the whole width of its fields (acceptance of
+  // 0.3.0-rc.3, CPT-21).
+  expect(await note.evaluate((field) => field.tagName)).toBe("TEXTAREA");
+  const details = await inspectorOf(page).locator(".invoice-details-fields").boundingBox();
+  const brand = await inspectorOf(page).getByRole("textbox", { name: "Marque" }).boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(noteBox?.width ?? 0).toBeGreaterThan(2 * (brand?.width ?? 0));
+  expect(Math.abs((noteBox?.width ?? 0) - (details?.width ?? 0))).toBeLessThan(1);
+  const oneLine = noteBox?.height ?? 0;
   // Typed again, so that what follows is typed at its end.
   await note.fill("Réf. EX-500");
   await note.press("Enter");

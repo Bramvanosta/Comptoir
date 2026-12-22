@@ -16,10 +16,11 @@ const field = (page: Page, name: string) => mainOf(page).getByRole("textbox", { 
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const sheetOf = (page: Page) => page.getByRole("alertdialog");
 const appliancesOf = (page: Page) =>
-  mainOf(page).locator(".ui-content").getByRole("list", { name: "Appareils" });
+  mainOf(page).locator(".ui-content").getByRole("table", { name: "Appareils" });
+const applianceOf = (page: Page) => page.getByRole("region", { name: "Appareil" });
 const rowOf = (page: Page, name: string): Locator =>
   appliancesOf(page)
-    .getByRole("listitem")
+    .locator("tbody tr")
     .filter({ has: page.locator(".ui-row-text > b", { hasText: new RegExp(`^${name}$`, "u") }) });
 
 test.describe("on 1 December 2026", () => {
@@ -76,32 +77,30 @@ test.describe("on 1 December 2026", () => {
     ]);
   });
 
-  test("CPT-16.22 AC4: an appliance no step uses leaves the list behind its banner and Annuler brings it back; Four ventilé, which steps use, opens the sheet that names its recipes, nothing written", async ({
+  test("CPT-16.22 AC4, CPT-39: an appliance no step uses, deleted from its inspector, leaves the table behind its banner and Annuler brings it back selected; Four ventilé, which steps use, opens the sheet that names its recipes, nothing written", async ({
     page,
     exampleStation,
   }) => {
     await page.goto(exampleStation.address(APPLIANCES_PATH));
-    const form = mainOf(page).getByRole("form", { name: "Nouvel appareil" });
-    await form.getByRole("textbox", { name: "Nouvel appareil" }).fill("Étuve exemple");
+    await mainOf(page).getByRole("button", { name: "Nouvel appareil" }).click();
+    const form = applianceOf(page).getByRole("form", { name: "Nouvel appareil" });
+    await form.getByRole("textbox", { name: "Nom" }).fill("Étuve exemple");
     await form.getByRole("textbox", { name: "Puissance" }).fill("2 kW");
-    await form.getByRole("button", { name: "Ajouter" }).click();
-    await expect(rowOf(page, "Étuve exemple")).toContainText("Ne sert dans aucune recette");
+    await form.getByRole("button", { name: "Ajouter l'appareil" }).click();
+    await expect(rowOf(page, "Étuve exemple")).toContainText("aucune recette");
+    await expect(rowOf(page, "Étuve exemple")).toHaveAttribute("aria-current", "true");
 
-    await rowOf(page, "Étuve exemple")
-      .getByRole("button", { name: "Actions de Étuve exemple" })
-      .click();
-    await page.getByRole("menuitem", { name: "Supprimer l'appareil" }).click();
+    await applianceOf(page).getByRole("button", { name: "Supprimer l'appareil" }).click();
 
     await expect(banner(page)).toContainText("Appareil Étuve exemple supprimé");
     await expect(rowOf(page, "Étuve exemple")).toHaveCount(0);
 
     await banner(page).getByRole("button", { name: "Annuler", exact: true }).click();
-    await expect(rowOf(page, "Étuve exemple")).toContainText("Ne sert dans aucune recette");
+    await expect(rowOf(page, "Étuve exemple")).toContainText("aucune recette");
+    await expect(rowOf(page, "Étuve exemple")).toHaveAttribute("aria-current", "true");
 
-    await rowOf(page, "Four ventilé")
-      .getByRole("button", { name: "Actions de Four ventilé" })
-      .click();
-    await page.getByRole("menuitem", { name: "Supprimer l'appareil" }).click();
+    await rowOf(page, "Four ventilé").click();
+    await applianceOf(page).getByRole("button", { name: "Supprimer l'appareil" }).click();
 
     const sheet = sheetOf(page);
     await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(
@@ -123,7 +122,7 @@ test.describe("on 1 December 2026", () => {
 
     // Nothing was written by the refusal, and the appliance brought back is the core's.
     await page.reload();
-    await expect(rowOf(page, "Four ventilé")).toContainText("Sert dans 5 recettes");
-    await expect(rowOf(page, "Étuve exemple")).toContainText("Ne sert dans aucune recette");
+    await expect(rowOf(page, "Four ventilé")).toContainText("5 recettes");
+    await expect(rowOf(page, "Étuve exemple")).toContainText("aucune recette");
   });
 });

@@ -26,7 +26,14 @@ const wordsOf = (name) =>
 // Words an icon also answers to beyond those of its name, by its name in the catalogue: the
 // lexicon of the core finds it by them (decisions.md, "The gaps of the redesign follow the
 // recommendation"; gaps.md, G-25.23-10 and G-25.24-3).
-const ALSO = { "Noisette, noix": ["graine", "pavot"], Croissant: ["viennoiserie"] };
+const ALSO = {
+  "Noisette, noix": ["graine", "pavot"],
+  Croissant: ["viennoiserie"],
+  // the names an appliance is given (acceptance of 0.3.0-rc.3, CPT-39)
+  "Plaque de cuisson": ["induction", "vitroceramique"],
+  Froid: ["refrigerateur", "frigo"],
+  "Machine à café": ["expresso", "percolateur"],
+};
 
 const catalogue = CATALOGUE.flatMap(([group, items]) =>
   items.map(([key, name, hue, motion]) => {

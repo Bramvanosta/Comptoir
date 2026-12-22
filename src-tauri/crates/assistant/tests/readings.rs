@@ -1,12 +1,14 @@
 //! The readings by AI (Recette rc.5 K): a reading kept with its moment, its model, its tokens and
-//! its cost; the readings of the month at the station, whose month is that of its own day; and the
-//! contract of the ledger, on the ledger in memory. Fictional readings.
+//! its cost; the readings of the month at the station, whose month is that of its own day, and of
+//! the twelve months it ends; and the contract of the ledger, on the ledger in memory. Fictional
+//! readings.
 
 use chrono::NaiveTime;
 use comptoir_assistant::testing::contract::{a_reading, instant};
 use comptoir_assistant::testing::{InMemoryReadingLedger, at_once, contract};
 use comptoir_assistant::{
-    AiReading, MonthOfReadings, ReadingLedger, ReadingTaken, keep_reading, readings_of_the_month,
+    AiReading, MonthOfReadings, ReadingLedger, ReadingTaken, ReadingsOfAMonth, keep_reading,
+    readings_of_the_last_twelve_months, readings_of_the_month,
 };
 use comptoir_journal::testing::{FixedClock, TheseIds};
 use comptoir_kernel::testing::FixedStationTime;
@@ -133,4 +135,50 @@ fn recette_rc5_k_a_month_without_a_reading_counts_none_and_costs_nothing() {
             cost: 0,
         }
     );
+}
+
+/// The twelve months at a station one hour ahead of UTC, at `now`.
+fn twelve_months_at(ledger: &InMemoryReadingLedger, now: &str) -> Vec<ReadingsOfAMonth> {
+    let now = instant(now);
+    at_once(readings_of_the_last_twelve_months(
+        ledger,
+        &FixedClock::at(now),
+        &FixedStationTime::at(now, 1),
+    ))
+    .unwrap()
+}
+
+#[test]
+fn recette_0_3_0_rc_3_cpt_38_the_twelve_months_end_with_today_s_and_count_the_readings_of_their_days_at_the_station()
+ {
+    // At the station: 31 December 2025, before the twelve months; 1 January 2026 at 00:30, the
+    // first of them; two in March; one in December, the month of today.
+    let mut before = a_reading(1, "2025-12-31T22:30:00Z");
+    before.cost = 9_000_000;
+    let mut january = a_reading(2, "2025-12-31T23:30:00Z");
+    january.cost = 100_000;
+    let mut march = a_reading(3, "2026-03-03T08:00:00Z");
+    march.cost = 200_000;
+    let mut later_in_march = a_reading(4, "2026-03-30T08:00:00Z");
+    later_in_march.cost = 300_000;
+    let mut december = a_reading(5, "2026-12-21T08:00:00Z");
+    december.cost = 400_000;
+    let ledger = ledger_holding(&[before, january, march, later_in_march, december]);
+
+    let months = twelve_months_at(&ledger, "2026-12-22T09:00:00Z");
+
+    let first_days: Vec<CalendarDay> = months.iter().map(|month| month.first_day).collect();
+    let expected: Vec<CalendarDay> = (1..=12)
+        .map(|month| day(&format!("2026-{month:02}-01")))
+        .collect();
+    assert_eq!(first_days, expected);
+    let counted: Vec<(u64, u64)> = months
+        .iter()
+        .map(|month| (month.count, month.cost))
+        .collect();
+    let mut expected = vec![(0, 0); 12];
+    expected[0] = (1, 100_000);
+    expected[2] = (2, 500_000);
+    expected[11] = (1, 400_000);
+    assert_eq!(counted, expected);
 }

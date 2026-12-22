@@ -80,8 +80,9 @@
 /* The grip of a row: the pointer grabbing it. */
 .category-picker-handle {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 24px;
   height: 24px;
@@ -129,8 +130,9 @@
 
 /* The check of the recipe's, in a column of 18 before the badge, empty on the other rows. */
 .category-picker-check {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 18px;
   height: 18px;
@@ -213,8 +215,9 @@
    anywhere on the drawing chooses it and its focus is drawn around it. */
 .category-creation-option {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 28px;
 }
 
@@ -286,8 +289,9 @@
 /* An icon offered, 24 with its icon at 15, muted; the one chosen filled with the hue chosen. */
 .category-creation-icon {
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
   border-radius: var(--radius-6);
@@ -342,8 +346,9 @@
 /* The button of the whole catalogue, the last cell of the row: 24 as the icons, its three dots
    centred in it on the ground of a control, as the mockup draws "…". */
 .category-creation-option[data-every] > * {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .category-creation-option[data-every] .ui-button[data-square] {
@@ -864,11 +869,53 @@
   outline: var(--focus-ring);
 }
 
-/* "Par canal" (CPT-14.7): its heading, then its cards, a margin between them. */
+/* "Par canal" (CPT-14.7): its heading, then its cards, then the channels it is not sold on, a
+   margin between them. */
 .recipe-channels {
   display: grid;
   grid-row-gap: var(--space-12);
   min-width: 0;
+}
+
+/* Its title line (CPT-43): the heading, and at its end where the carousel stands and its arrows,
+   centred on the line as Prune A's `SectionHeader` centres its actions. Margins, not a flex gap,
+   which Safari 13.1 lacks. The line keeps the height of the arrows when it has none, as Prune A's
+   `SectionHeader` keeps 22 points. */
+.recipe-channels-head {
+  display: flex;
+  align-items: flex-start;
+  min-height: 22px;
+}
+
+.recipe-channels-head > .recipe-page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recipe-channels-pager {
+  flex: none;
+  align-self: center;
+  margin-left: var(--space-8);
+}
+
+/* The channels the recipe is not sold on, one discreet line under the cards: the sentence and a
+   button for each, 8 points apart and 12 after the sentence, wrapping when they do not fit. */
+.recipe-channels-unsold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: calc(0px - var(--space-4));
+}
+
+.recipe-channels-unsold > * {
+  margin: var(--space-4);
+}
+
+.recipe-channels-unsold > p {
+  margin-right: var(--space-8);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
 }
 
 .recipe-channels-refusal {

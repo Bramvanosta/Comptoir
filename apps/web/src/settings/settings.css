@@ -83,11 +83,145 @@
   margin-left: var(--space-8);
 }
 
-/* A figure at the end of a row, as Prune A's `.pa-num` in semibold: the cost of the readings. */
-.settings-figure {
+/* Dépenses de lecture par IA (acceptance of 0.3.0-rc.3, CPT-38, proposals-rc3-2.mjs,
+   `spendingRow`): the row's name and sentence beside its chevron, then, opened, the twelve months
+   as bars and their total. */
+.settings-row.is-spending {
+  display: block;
+}
+
+.settings-spending-head {
+  display: flex;
+  align-items: center;
+}
+
+.settings-spending-months {
+  margin-top: 14px;
+}
+
+/* The months: twelve columns, the room of the tip of a month above them. */
+.settings-months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-column-gap: 2px;
+  margin: 0;
+  padding: var(--space-28) 0 0;
+  list-style: none;
+}
+
+.settings-month {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* A month's bar standing on the baseline, the amount of the month of today over it. */
+.settings-month-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 83px;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (hover: hover) {
+  .settings-month:not(.is-current):hover .settings-month-bar {
+    border-radius: var(--radius-4) var(--radius-4) 0 0;
+    background: var(--bg);
+  }
+
+  .settings-month:not(.is-current):hover .settings-month-tip {
+    display: block;
+  }
+}
+
+.settings-month-cost {
+  margin-bottom: var(--space-4);
+  color: var(--fg);
+  font-size: var(--micro-size);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  line-height: var(--micro-leading);
   white-space: nowrap;
+}
+
+.settings-month-drawn {
+  display: block;
+  width: 18px;
+  height: 64px;
+  fill: var(--seg-1);
+}
+
+.settings-month.is-current .settings-month-drawn {
+  fill: var(--raspberry);
+}
+
+/* A month without a reading: a stroke on the baseline. */
+.settings-month-stroke {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: var(--radius-dot);
+  background: var(--line-strong);
+}
+
+.settings-month-name {
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.settings-month.is-current .settings-month-name {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* What hovering a month says, over its column: its name and year, its amount and its readings.
+   The first months and the last hold it on their side, so that it stays in the pane. */
+.settings-month-tip {
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--space-28));
+  left: 50%;
+  display: none;
+  box-sizing: border-box;
+  width: 156px;
+  margin-left: -78px;
+  padding: var(--space-6) 9px;
+  border-radius: var(--radius-6);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--micro-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.settings-month:nth-child(-n + 2) .settings-month-tip {
+  left: 0;
+  margin-left: 0;
+}
+
+.settings-month:nth-last-child(-n + 3) .settings-month-tip {
+  right: 0;
+  left: auto;
+  margin-left: 0;
+}
+
+.settings-month-tip > b,
+.settings-month-tip > span {
+  display: block;
+}
+
+.settings-spending-total {
+  margin-top: var(--space-8);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Prune A's `.pa-hint`. */

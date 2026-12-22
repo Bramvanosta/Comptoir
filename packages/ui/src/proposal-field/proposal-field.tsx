@@ -13,6 +13,7 @@ import { FilterChips, type FilterChipsProps } from "../filter-chips/filter-chips
 import type { Icon } from "../icons.tsx";
 import { useLayer } from "../layer/layer.ts";
 import { Kbd } from "../marks/marks.tsx";
+import { whenPointerMoves } from "../pointer/pointer.ts";
 import { revealInList, revealInWindow } from "../reveal/reveal.ts";
 import { valueAfterKey, Walk } from "../roving/roving.ts";
 
@@ -321,11 +322,11 @@ export function ProposalField({
                   aria-selected={isActive}
                   className="ui-proposal"
                   data-highlighted={isActive ? "" : undefined}
-                  onPointerMove={() => {
+                  {...whenPointerMoves(() => {
                     if (!isActive || (typeof active === "object" && active.isByKeyboard)) {
                       setActive({ key: proposal.key, isByKeyboard: false });
                     }
-                  }}
+                  })}
                   onClick={() => choose(proposal.key)}
                 >
                   <ProposalShown proposal={proposal} />

@@ -577,6 +577,7 @@ impl ComptoirMcp {
         let change = ApplianceChange {
             power: input.power,
             utilisation: input.utilisation,
+            icon: None,
         };
         answer_of(change_appliance_inner(&self.venue().ports().await, input.id, change).await)
     }

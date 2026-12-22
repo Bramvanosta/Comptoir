@@ -33,7 +33,8 @@ fn as_json<T: serde::Serialize>(answer: Result<T, ErrorDto>) -> Result<Value, Va
     answer.map(json_of).map_err(json_of)
 }
 
-/// "Four ventilé" of "6 kW" used at "60 %" as the bindings answer it, its identifier left out.
+/// "Four ventilé" of "6 kW" used at "60 %" as the bindings answer it, its identifier left out, the
+/// oven the icon its name suggests.
 fn the_four_ventile(power: &str, utilisation: &str) -> Value {
     json!({
         "name": "Four ventil\u{E9}",
@@ -41,6 +42,7 @@ fn the_four_ventile(power: &str, utilisation: &str) -> Value {
         "powerValue": power,
         "utilisation": format!("{utilisation}{NBSP}%"),
         "utilisationValue": utilisation,
+        "icon": "four",
     })
 }
 
@@ -624,7 +626,7 @@ async fn cpt_16_20_ac3_an_appliance_steps_use_is_refused_naming_the_recipes_and_
         (
             "appliance",
             comptoir_journal::ChangeAction::Deleted,
-            vec!["name", "power", "utilisation"]
+            vec!["name", "power", "utilisation", "icon"]
         )
     );
     let deletion = DeletionToUndo {

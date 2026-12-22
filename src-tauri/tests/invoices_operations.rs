@@ -1974,3 +1974,95 @@ async fn cpt_20_the_line_linked_to_its_first_variants_is_titled_with_its_variant
         shown.price
     );
 }
+
+// CPT-41 of the acceptance of 0.3.0-rc.3: the help of "Variante" names every other line that adds
+// a variant of the same new article, before and after the line, in the order of the invoice.
+
+/// The label of the box of the `at`-th size, in the example's boxes of different sizes.
+fn box_label(at: usize) -> String {
+    format!("BOITE KRAFT EX {}CM", 10 + at)
+}
+
+/// EX-2041 read with `count` boxes of different sizes after its butter, lines 2 onwards, each
+/// proposing Boîte kraft exemple in its own size, an article the station does not have.
+async fn ex_2041_with_boxes(loaded: &Loaded, count: usize) -> Uuid {
+    let mut answer = the_invoice_to_read_as_read(&example_data());
+    let model = answer.lines[2].clone();
+    for at in 0..count {
+        let mut a_box = model.clone();
+        a_box.label = box_label(at);
+        a_box.article_proposed = None;
+        let proposal = a_box.proposal.get_or_insert_with(Default::default);
+        proposal.kind = Some("article".to_string());
+        proposal.name = Some("Bo\u{EE}te kraft exemple".to_string());
+        proposal.variant = Some(format!("{} cm", 10 + at));
+        answer.lines.insert(1 + at, a_box);
+    }
+    loaded.read_as(answer).await
+}
+
+/// What the form of the box of the `at`-th size says under its variant.
+fn variant_said_of(read: &ShownInvoiceRead, at: usize) -> Option<String> {
+    line(read, &box_label(at))
+        .proposal
+        .clone()
+        .expect("the proposal")
+        .variant_said
+}
+
+#[tokio::test]
+async fn cpt_41_each_box_of_lines_2_to_6_names_the_other_lines_before_and_after_it() {
+    let loaded = Loaded::new().await;
+    let id = ex_2041_with_boxes(&loaded, 5).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    assert_eq!(
+        variant_said_of(&read, 2).as_deref(),
+        Some("Les lignes 2, 3, 5 et 6 ajoutent les autres variantes."),
+        "line 4"
+    );
+    assert_eq!(
+        variant_said_of(&read, 0).as_deref(),
+        Some("Les lignes 3 \u{E0} 6 ajoutent les autres variantes."),
+        "line 2"
+    );
+    assert_eq!(
+        variant_said_of(&read, 4).as_deref(),
+        Some("Les lignes 2 \u{E0} 5 ajoutent les autres variantes."),
+        "line 6"
+    );
+}
+
+#[tokio::test]
+async fn cpt_41_runs_of_three_lines_or_more_on_each_side_are_said_from_one_to_the_other() {
+    let loaded = Loaded::new().await;
+    let id = ex_2041_with_boxes(&loaded, 7).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    assert_eq!(
+        variant_said_of(&read, 3).as_deref(),
+        Some("Les lignes 2 \u{E0} 4 et 6 \u{E0} 8 ajoutent les autres variantes."),
+        "line 5"
+    );
+}
+
+#[tokio::test]
+async fn cpt_41_one_other_line_is_said_in_the_singular_from_either_line() {
+    let loaded = Loaded::new().await;
+    let id = ex_2041_with_boxes(&loaded, 2).await;
+
+    let read = loaded.read(id).await.expect("the invoice read");
+
+    assert_eq!(
+        variant_said_of(&read, 0).as_deref(),
+        Some("La ligne 3 ajoute l'autre variante."),
+        "line 2"
+    );
+    assert_eq!(
+        variant_said_of(&read, 1).as_deref(),
+        Some("La ligne 2 ajoute l'autre variante."),
+        "line 3"
+    );
+}

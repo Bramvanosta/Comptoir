@@ -91,6 +91,9 @@ export function Button({
   ...others
 }: ButtonProps): ReactElement {
   const isBusy = busy !== undefined;
+  // A button that says it is disabled keeps its focus, as the arrows of a carousel at its end, and
+  // looks disabled: its owner makes its press do nothing.
+  const saysDisabled = others["aria-disabled"] === true || others["aria-disabled"] === "true";
   const element = useElementRef(ref);
   return (
     <button
@@ -119,7 +122,7 @@ export function Button({
       data-variant={variant}
       data-size={size}
       data-square={isSquare ? "" : undefined}
-      data-disabled={disabled || isBusy ? "" : undefined}
+      data-disabled={disabled || isBusy || saysDisabled ? "" : undefined}
       data-busy={isBusy ? "" : undefined}
     >
       {isBusy ? (

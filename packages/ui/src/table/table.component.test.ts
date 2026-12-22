@@ -12,7 +12,7 @@ test("CPT-25.4 AC2: the arrows move the selection of a table from row to row and
   // The selected row is the stop of the keyboard.
   await page.keyboard.press("Tab");
   await expect(rows.nth(1)).toBeFocused();
-  await expect(rows.nth(1)).toShowAFocusRing();
+  await expect(rows.nth(1)).toShowARingInsideTheRow();
   await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
 
   await page.keyboard.press("ArrowDown");
@@ -118,4 +118,23 @@ test("CPT-15.15: in a table narrower than what it holds, the day under a price s
     await subtitle.evaluate((element) => element.scrollWidth > element.clientWidth),
     "the name's subtitle is cut",
   ).toBe(true);
+});
+
+test("Recette 0.3.0-rc.3, CPT-47: the focus ring of a row is drawn inside its cells, whole within the table that clips its sides, and none without the keyboard", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "table", state: "answered" });
+  const rows = shown.getByRole("table", { name: "Offres" }).locator("tbody tr");
+
+  await page.keyboard.press("Tab");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(rows.nth(1)).toShowARingInsideTheRow();
+  // No outline is drawn out of the row, where the table would cut it.
+  await expect(rows.nth(1)).toHaveCSS("outline-style", "none");
+  await expect(rows.nth(2)).not.toShowARingInsideTheRow();
+
+  // A press shows no ring, as on every control.
+  await rows.nth(2).click();
+  await expect(rows.nth(2)).toBeFocused();
+  await expect(rows.nth(2)).not.toShowARingInsideTheRow();
 });

@@ -1,5 +1,6 @@
 /* Prune A's `Rate`: a rate in a pill, on the tone of what it says. */
 .ui-rate {
+  position: relative;
   display: inline-flex;
   align-items: center;
   height: 20px;
@@ -10,6 +11,20 @@
   font-size: var(--caption-size);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What a shortened pill says whole, to assistive technology alone: at the top of the pill, as
+   every text said to assistive technology alone. */
+.ui-rate-whole {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 

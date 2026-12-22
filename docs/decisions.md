@@ -2613,6 +2613,7 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-12 reopened)
 
 - **A band over the page.** While the invoice is to read and its reading never failed, a band of light sweeps down the picture of its page in the inspector, from top to bottom and again, its lower edge in lavender, the colour of what the reading by AI marks. For a person who asks for less motion it does not move: the page stays veiled in that light.
 - **Rows in place of the lines.** "Lignes" shows four rows drawn as bars where the badge, the label and the price will be, breathing slowly, without the count of the lines nor their total, until the reading ends and the invoice is read again; for a person who asks for less motion they stand still. Both are hidden from assistive technology, which the subtitle tells. The gap from the mockups is G-rc3-12 (`tickets/29-invoice-reading/gaps.md`).
+- **Bars in place of the fields.** Added by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-12): "La facture" showed its four labels with nothing under them, which read as an error. Under each label a bar as high as a field stands where its value will be, drawn and breathing as the rows of the lines, hidden from assistive technology as they are, until the reading ends.
 
 ### The note of the file of an invoice
 
@@ -2663,7 +2664,7 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-27), shown a
 Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-28), shown an invoice whose supplier the station did not have yet.
 
 - **The name read is kept.** An invoice whose supplier is not of the station keeps the name the reading wrote, said under "Fournisseur" as before.
-- **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it creates the supplier with that name and no note and sets it on the invoice. It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
+- **Created from its pop-up.** The pop-up of "Fournisseur" offers first "Créer « Fromagerie exemple »" (example), the name read, above the suppliers of the station; chosen, it opens the sheet "Nouveau fournisseur" with "Nom" filled with that name and selected, to keep or rename it, then creates the supplier and sets it on the invoice (CPT-28 of the acceptance of 0.3.0-rc.3, 2026-12-22, Bram renaming « Ets GRECIET » as « Greciet »). It is offered only while the invoice has no supplier and no supplier of the station bears that name, whatever the case of its letters.
 - The gap from the mockups is G-rc3-28 (`tickets/29-invoice-reading/gaps.md`).
 
 ### The note of an offer on several lines
@@ -2672,6 +2673,7 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a
 
 - **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
 - **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
+- **On the whole width of the details.** Asked again by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-21): once folded under "Détails de l'offre", the note sat in half its width beside Label and read as a field of one line. It takes the whole width of the details, under Marque, Gamme and Label, and still grows with its text.
 - The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).
 
 ### Créer et relier, undone
@@ -2863,6 +2865,55 @@ Claude's calls of 2026-12-22, made while building CPT-27.28 where the decisions 
 - **"Toi" in the inspector.** Each row of "Toi" opens one inspector of the settings, its sections titled as the rows: the rate and its base, the pay aimed for and when it is drawn, the hours; at a venue subject to VAT, the rate of the purchases and the period of payment (G-27.28-2). Written, Charges reads its charges and its settings again; it carries no source and no note, as decided on 2026-12-22. `?partie=toi` selects "Cotisations" and scrolls "Toi" into view.
 - **A helper opens its sale.** "Extra du brunch" opens Ventes at `?vente=` and its gathering, the sale that holds it; Ventes selects the sale its address names.
 - **A charge deleted.** "Supprimer" deletes at once behind the banner, the first charge then selected; "Annuler" brings it back last of its section (G-27.22-1). A write in a scenario changes the base, Charges then reading the scenario's charges again.
+
+### The base product, its form as the variant
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-40), shown a line of broken biscuits, "BISCUIT EXEMPLE BRISURE 2-10 MM PQT 1 KG" (example), proposed as the article "Brisures de biscuit exemple" with the variant "2-10 MM". It makes precise "The right box for every part of a line" of "The reading fills the article, its variant and the offer" (2026-12-21).
+
+- **The article is the base product.** "Biscuit exemple", without the form it comes in.
+- **The variant is what changes its use in a recipe.** A form, such as brisures, poudre or entier, or else a size or a percentage when that is what differs: "Brisures" for the line above, the dimensions of the box for "BOITE CARREE BLANCHE 18x08 MOD PQ50" (example), which keeps giving the article "Boîte carrée" and the variant "18x08". The variant is written cleanly, in sentence case as a recipe writes it ("Brisures", not "BRISURE"), its figures as printed.
+- **A finer detail goes to the note of the offer.** What does not change the use, such as a grain size, goes to the details of the offer, in its note before the reference of the supplier: "2-10 mm" for the line above, "2-10 mm, réf. BX-0210" (example) when it prints one.
+- The reading is told so (`question_of` in `src-tauri/src/assistant/invoice_reading.rs`), its instructions pinned by `recette_0_3_0_rc_3_cpt_40_the_article_is_the_base_product_its_form_the_variant_a_grain_size_the_note`.
+
+### The spending on reading and the appliances as a table
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-38 and CPT-39), shown the proposals `Reglages-depenses-ia-*` and `Appareils-*` of `docs/design/prune-a/build/proposals-rc3-2.mjs`.
+
+- **The spending on reading, month by month (CPT-38).** In Réglages, Assistant, the row "Ce mois-ci" becomes "Dépenses de lecture par IA": the month, its amount and its readings in its sentence, and a disclosure that opens on the last twelve months as bars, always twelve, the current month in raspberry with its amount. Another month says its amount and its readings on hover, and nothing more: no note on which amount is right. The disclosure is closed each time Réglages opens.
+- **The appliances as a table (CPT-39).** Appareils is laid out as Établissement: the price of the kWh in the head, the appliances as a table (Appareil, Puissance, Utilisation, Sert dans), the appliance selected shown and changed in the inspector, "Ajouter un appareil" opening the new appliance in the inspector; without an appliance, an empty state and no inspector. "Sert dans" keeps the cost per batch of each recipe.
+- **An icon for each appliance.** An appliance carries an icon, as recipes and articles do, chosen and proposed the same way; the icons an appliance needs and the catalogue lacks are drawn and added to it.
+
+### The spending on reading, month by month
+
+Claude's calls of 2026-12-22, made while building CPT-38 of the acceptance of 0.3.0-rc.3 where the decision and the mockups leave a detail open; Bram can reverse each.
+
+- **When the row shows.** "Dépenses de lecture par IA" shows while the reading is on; once off, while the twelve months hold a reading, as "Ce mois-ci" did for its month.
+- **A month that cost less than a cent.** Its sentence says "moins de 0,01 $", as the month did; over the bar of the month of today, "< 0,01 $". A month with readings is drawn at least at a twentieth of the month that cost the most, so that it shows above the stroke of a month without one.
+- **The tip at the edges.** What hovering the first two months or the two before the month of today says stands on the side of its month rather than centred on it, so that it stays in the pane.
+
+### The channels of a recipe in a carousel
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-43), shown the proposals `Recette-canaux-*` of `docs/design/prune-a/build/proposals-rc3-3.mjs`.
+
+- **The sold channels in a carousel.** "Par canal" shows two channel cards side by side; the arrows at the end of its title line move them one card per click, beside "1 et 2 sur 3". At an end, its arrow is dimmed. One sold channel shows alone, at half width, with no arrow and no count.
+- **The unsold channels on one line.** A channel the recipe is not sold on is no longer an empty card: one line under the cards names them, "Pas vendue en Événement" (example), with "Lui donner un prix".
+
+### The appliances as a table, with their icons
+
+Claude's calls of 2026-12-22, made while building CPT-39 where "The spending on reading and the appliances as a table" and the mockups `Appareils-*` leave a detail open; Bram can reverse each.
+
+- **The icon of an appliance.** Created, an appliance takes the icon its name suggests in the catalogue, as an article does, or the flame, the mark of the energy of a step, when its name suggests none; an appliance kept before its icon is given one the same way when the database opens or an export is imported, nothing journaled. Its badge has the hue of the energy whatever the icon, as the mockups draw them all. The icon is journaled with the other fields, undone and restored with them, and said in Activité as "Icône".
+- **The words of an appliance.** Six appliances are drawn into the catalogue (congélateur, cellule de refroidissement, bouilloire, machine à café, grille-pain, lave-vaisselle), and the search knows "induction" and "vitrocéramique" for the hob, "réfrigérateur" and "frigo" for the cold, "expresso" and "percolateur" for the coffee machine, so that "Plaque à induction" proposes the hob.
+- **What the core writes for the inspector.** Each appliance of the page carries its recipes counted ("5 recettes", "aucune recette"), what its head says ("6 kW à 60 %, sert dans 5 recettes"), what an hour of it costs at the price of the kWh of today, or what it draws without a price, and its recipes in the order of their names, each with the time of its steps on it and their energy per batch, the times of a recipe's steps added. "Sert dans" is left out of the inspector of an appliance no recipe uses. The computation of the step of highest energy stays in the page for the assistant, no longer shown.
+- **The row that adds.** While an appliance, or a charge on Établissement, is created in the inspector, no row of the table is selected and "Ajouter un appareil" is drawn as a selected row is, as `Appareils-nouveau` draws it; a row chosen meanwhile leaves the creation and shows its appliance.
+- **The deletion.** "Supprimer l'appareil" in the inspector, or ⌘⌫ while no field has the focus, asks the core at once, as decided for CPT-16.22: deleted, the appliance leaves behind the banner and "Annuler" brings it back selected; refused, the sheet names the recipes that use it.
+
+### A missing weight in the table of Articles
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-45): with the tag "Poids d'un litre manquant" in the column Prix, the column Article of Articles narrowed to a few letters of the name.
+
+- **The tag says it short.** In the table, a missing weight, of a litre or of a piece, is "Poids manquant"; its whole text is shown under the pointer and is what assistive technology reads. The inspector of the article says it whole, as before.
+- **The columns keep their room.** The column Article keeps room for about twenty characters of the name beside its badge (`ColumnWidth.Name` of the `Table` of `packages/ui`); the tags of the column Prix are no wider than a bound, past which they are cut with an ellipsis, their whole text under the pointer (`ColumnWidth.Bounded`). The gap from the mockup is G-rc3-45 of `tickets/25-interface-on-prune-a/gaps.md`.
 
 ### The investments and the financing on Investissements and Financement
 

@@ -23,6 +23,7 @@
 @import "./channel-card/channel-card.css";
 @import "./icon-grid/icon-grid.css";
 @import "./tag/tag.css";
+@import "./pager/pager.css";
 @import "./change/change.css";
 @import "./badge/badge.css";
 @import "./marks/marks.css";

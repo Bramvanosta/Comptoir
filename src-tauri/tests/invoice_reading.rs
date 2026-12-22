@@ -438,11 +438,32 @@ fn recette_0_3_0_rc_2_cpt_20_the_reading_asks_the_product_alone_its_variant_and_
             "{part} in the question"
         );
     }
-    assert!(question.contains("without its brand, its range, its label, its size"));
+    assert!(question.contains("without its form, its brand, its range, its label, its size"));
     assert!(question.contains("that known name as it is. variant:"));
-    assert!(question.contains("never its colour nor its material"));
+    assert!(question.contains("Never in the variant: its colour nor its material"));
     // The page of the product is never asked: the reading leaves it empty.
     assert!(!question.contains("link") && !question.contains("page of the product"));
+}
+
+#[test]
+fn recette_0_3_0_rc_3_cpt_40_the_article_is_the_base_product_its_form_the_variant_a_grain_size_the_note()
+ {
+    let question = question_of_an_invoice(&InvoiceNamesKnown::default());
+
+    // The article is the base product: its form is not in its name.
+    assert!(question.contains("name: the base product alone"));
+    assert!(question.contains("broken pieces of a biscuit are named by the biscuit"));
+    // The variant is the form, or else what differs, such as the dimensions of a box.
+    assert!(question.contains("a form, such as broken pieces, powder or whole"));
+    assert!(question.contains("or the dimensions of a box when that is what differs"));
+    // Written cleanly, never in capitals as printed.
+    assert!(question.contains("written in French in sentence case as a recipe writes it"));
+    assert!(question.contains("a word printed in capitals or cut short written out in full"));
+    // A finer detail goes to the note of the offer, with the reference.
+    assert!(question.contains("the grain size of broken pieces, nor a reference"));
+    assert!(question.contains(
+        "the size of a bag or the grain size of broken pieces, in French and in lower case"
+    ));
 }
 
 #[test]

@@ -15,6 +15,7 @@ import { useMessages } from "../field/messages.tsx";
 import { CheckIcon, ChevronsUpDownIcon, type Icon } from "../icons.tsx";
 import { Align, Side, useLayer } from "../layer/layer.ts";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
+import { whenPointerMoves } from "../pointer/pointer.ts";
 import { revealInList } from "../reveal/reveal.ts";
 import { useLetters, valueAfterKey, Walk } from "../roving/roving.ts";
 
@@ -319,11 +320,11 @@ export function Select({
                         className="ui-popup-item ui-select-option"
                         data-highlighted={isActive ? "" : undefined}
                         data-focus-visible={isActive && active.isByKeyboard ? "" : undefined}
-                        onPointerMove={() => {
+                        {...whenPointerMoves(() => {
                           if (!isActive || active.isByKeyboard) {
                             setActive({ value: option.value, isByKeyboard: false });
                           }
-                        }}
+                        })}
                         onClick={() => choose(option.value)}
                       >
                         <div>{option.label}</div>

@@ -9,6 +9,7 @@ import {
 } from "@floating-ui/dom";
 import { createFocusTrap } from "focus-trap";
 import { type FocusableElement, focusable, tabbable } from "tabbable";
+import { hasPointerEvents } from "../pointer/pointer.ts";
 import { holdScroll } from "./scroll-hold.ts";
 import {
   type RefCallback,
@@ -303,6 +304,17 @@ function isInside(layer: OpenLayer, node: Node): boolean {
   );
 }
 
+/**
+ * The events a press of the pointer is read from on a page: `pointerdown`, or, in a WebKit without
+ * pointer events (Safari before 13, the WebKit of High Sierra), the press of the mouse and the
+ * touch that begins, which it sends in their place.
+ */
+export function pressEventsOf(
+  view: Window | null,
+): readonly ("pointerdown" | "mousedown" | "touchstart")[] {
+  return hasPointerEvents(view) ? ["pointerdown"] : ["mousedown", "touchstart"];
+}
+
 type Opened = {
   /** Whether the last press outside landed on what takes the focus, which then keeps it. */
   readonly wasPressedOnAControl: () => boolean;
@@ -351,7 +363,7 @@ function openLayer(
     event.preventDefault();
     onEscape();
   };
-  const onPress = (event: PointerEvent): void => {
+  const onPress = (event: Event): void => {
     const target = event.target;
     if (
       !(target instanceof Element) ||
@@ -375,7 +387,10 @@ function openLayer(
       onFocusOutside();
     }
   };
-  document.addEventListener("pointerdown", onPress, true);
+  const pressEvents = pressEventsOf(document.defaultView);
+  for (const press of pressEvents) {
+    document.addEventListener(press, onPress, true);
+  }
   document.addEventListener("focusin", onFocus, true);
   return {
     wasPressedOnAControl: () => wasPressedOnAControl,
@@ -384,7 +399,9 @@ function openLayer(
       document.removeEventListener("compositionstart", onCompositionStart, true);
       document.removeEventListener("compositionend", onCompositionEnd, true);
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPress, true);
+      for (const press of pressEvents) {
+        document.removeEventListener(press, onPress, true);
+      }
       document.removeEventListener("focusin", onFocus, true);
       const at = OPEN_LAYERS.indexOf(layer);
       if (at !== -1) {

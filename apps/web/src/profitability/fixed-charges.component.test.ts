@@ -114,7 +114,7 @@ test("CPT-12.9 AC1, CPT-35: on the example data of 1 December 2026, the table li
   await checkScreen(page);
 });
 
-test("CPT-12.9 AC2: Entretien des machines, 420,00 € par an from 1er déc. 2026, shows 35,00 € par mois as it is typed; added, its row shows 35,00 € with 420,00 € par an, the total 1 070 € par mois and the workshop 9,30 €", async ({
+test("CPT-12.9 AC2, CPT-39: Entretien des machines, 420,00 € par an from 1er déc. 2026, shows 35,00 € par mois as it is typed; added, its row shows 35,00 € with 420,00 € par an, the total 1 070 € par mois and the workshop 9,30 €", async ({
   page,
 }) => {
   answerTheVenueScreen(page);
@@ -127,6 +127,9 @@ test("CPT-12.9 AC2: Entretien des machines, 420,00 € par an from 1er déc. 202
   const amount = form.getByRole("textbox", { name: "Montant" });
   const date = form.getByRole("textbox", { name: "À partir du" });
   await expect(name).toBeFocused();
+  // While the charge is created, no row is selected: the row that adds is drawn as selected.
+  await expect(tableOf(page).locator('tbody tr[aria-current="true"]')).toHaveCount(0);
+  await expect(charges.locator(".ui-table-add")).toHaveAttribute("data-active", "");
   await expect(date).toHaveValue("1er déc. 2026");
   await expect(form.getByRole("radio", { name: "par mois" })).toHaveAttribute(
     "aria-checked",
@@ -484,4 +487,20 @@ test("CPT-35: the first charge is selected as the page opens, the arrows move th
     "90,00 € par moisdu 1er sept. au 31 oct.",
   ]);
   await keepScreen(page);
+});
+
+test("CPT-39: a row chosen while a charge is created closes the new charge and shows the charge chosen", async ({
+  page,
+}) => {
+  answerTheVenueScreen(page);
+  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "new-charge-left" });
+  await mainOf(page).getByRole("button", { name: "Nouvelle charge" }).click();
+  await expect(inspectorOf(page).getByRole("form", { name: "Nouvelle charge" })).toBeVisible();
+
+  await rowOf(page, "Assurance").click();
+
+  await expect(inspectorOf(page).getByRole("form", { name: "Nouvelle charge" })).toHaveCount(0);
+  await expect(inspectorOf(page).getByRole("heading", { level: 2 })).toHaveText("Assurance");
+  await expect(rowOf(page, "Assurance")).toHaveAttribute("aria-current", "true");
+  await expect(chargesOf(page).locator(".ui-table-add")).not.toHaveAttribute("data-active");
 });

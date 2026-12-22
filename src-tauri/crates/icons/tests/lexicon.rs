@@ -45,6 +45,23 @@ fn among_the_icons_of_one_word_the_one_whose_keywords_the_name_holds_all_wins() 
 }
 
 #[test]
+fn the_name_of_an_appliance_suggests_its_appliance() {
+    assert_eq!(suggested("Four ventilé"), Some("four"));
+    // `plaque` is the hob and the baking tray: `induction` is a keyword of the hob alone.
+    assert_eq!(suggested("Plaque à induction"), Some("plaque-cuisson"));
+    assert_eq!(suggested("Bouilloire"), Some("bouilloire"));
+    assert_eq!(
+        suggested("Cellule de refroidissement"),
+        Some("cellule-refroidissement")
+    );
+    assert_eq!(suggested("Réfrigérateur"), Some("refrigerator"));
+    assert_eq!(suggested("Congélateur coffre"), Some("congelateur"));
+    // `cafe` is the coffee and the coffee machine: the coffee alone holds every keyword of its own.
+    assert_eq!(suggested("Machine à café"), Some("machine-a-cafe"));
+    assert_eq!(suggested("Café en grains"), Some("coffee"));
+}
+
+#[test]
 fn a_little_word_of_french_matches_nothing() {
     // `de` is a keyword of the cul-de-poule, the coconut and the part of cake.
     assert_eq!(suggested("Exemple de exemple"), None);
@@ -65,7 +82,7 @@ fn a_key_of_the_catalogue_is_known_and_any_other_text_is_not() {
 #[test]
 fn the_catalogue_holds_each_icon_once() {
     let keys: Vec<&str> = catalogue().map(IconKey::as_str).collect();
-    assert_eq!(keys.len(), 171);
+    assert_eq!(keys.len(), 177);
     let mut unique = keys.clone();
     unique.sort_unstable();
     unique.dedup();
@@ -86,7 +103,7 @@ fn ac5_the_icons_that_begin_with_the_search_come_first() {
 fn a_search_compares_without_accents_and_finds_every_icon_when_empty() {
     let found: Vec<&str> = searched("CRÈME").into_iter().map(IconKey::as_str).collect();
     assert_eq!(found.first(), Some(&"creme"));
-    assert_eq!(searched("").len(), 171);
+    assert_eq!(searched("").len(), 177);
     assert!(searched("exemple introuvable").is_empty());
 }
 
@@ -105,7 +122,7 @@ fn cpt_25_24_a_name_proposes_its_icon_then_those_of_its_words_then_those_it_find
         ["tarte", "pizza", "cercle", "tartelette"]
     );
     assert_eq!(proposed("tartel"), ["tartelette"]);
-    assert_eq!(proposed("").len(), 171);
+    assert_eq!(proposed("").len(), 177);
 }
 
 #[test]

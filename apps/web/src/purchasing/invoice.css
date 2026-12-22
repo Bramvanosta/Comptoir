@@ -74,25 +74,9 @@
   box-shadow: 0 0 0 1px var(--line);
 }
 
-/* The pages of a file of several, under its picture, centred: the previous page, the page shown
-   of its pages, the next page. */
+/* The pages of a file of several, under its picture: Prune's `Pager`, 8 points under it. */
 .invoice-pages {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   margin-top: var(--space-8);
-}
-
-.invoice-pages > * + * {
-  margin-left: var(--space-8);
-}
-
-.invoice-pages-at {
-  min-width: 3em;
-  color: var(--muted);
-  font-size: var(--caption-size);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 /* The note of the last reading and of the pages, under the picture, discreet. */
@@ -340,6 +324,16 @@
   width: 64px;
 }
 
+/* A field of "La facture" while the reading is under way (acceptance of 0.3.0-rc.3, CPT-12): a
+   bar as high as a control where its value will be, breathing as the rows of the lines. */
+.invoice-field-being-read {
+  display: block;
+  height: var(--size-control);
+  border-radius: var(--radius-6);
+  background: var(--line);
+  animation: invoice-breathe 1.6s ease-in-out infinite alternate;
+}
+
 @keyframes invoice-breathe {
   to {
     opacity: 0.45;
@@ -347,7 +341,7 @@
 }
 
 /* For a person who asks for less motion, nothing moves: the page stays veiled in the light of the
-   band, and the rows stand still, still the sign that the reading is under way. */
+   band, and the rows and the bars stand still, still the sign that the reading is under way. */
 @media (prefers-reduced-motion: reduce) {
   .invoice-reading-sweep {
     top: 0;
@@ -364,7 +358,8 @@
     content: none;
   }
 
-  .invoice-line-being-read {
+  .invoice-line-being-read,
+  .invoice-field-being-read {
     animation: none;
   }
 }
@@ -683,4 +678,11 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-column-gap: var(--space-12);
   grid-row-gap: var(--space-10);
+}
+
+/* The note of the offer on the whole width of the details, under Marque, Gamme and Label, where it
+   grows with its text (acceptance of 0.3.0-rc.3, CPT-21). */
+.invoice-details-note {
+  grid-column: 1 / -1;
+  min-width: 0;
 }

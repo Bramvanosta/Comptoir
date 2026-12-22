@@ -31,6 +31,7 @@ import {
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
 import { COUNTING_EVERY_PART } from "../testing/counted-parts.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { withoutPointerEvents } from "../testing/without-pointer-events.ts";
 
 // Examples, on the fictional example data set: Commande with the lemonade taken off, as the mockup
 // `Rentabilite-canal-article` draws it, and Marché, as the core answers them on the set's today;
@@ -432,4 +433,26 @@ test("CPT-13.10 AC5: Fermer on the banner of the flan stops its sale on Marché,
   expect(await cellsOf(rows)).toEqual(cellsAnswered(MARCHE_WITHOUT_FLAN));
   await expect(mainOf(page).getByRole("button", { name: SELL })).toBeFocused();
   await checkScreen(page);
+});
+
+test("High Sierra: without pointer events, the mouse over the VAT and the packaging of the tart reads their choices before the pop-up opens", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  await openCommande(page, "vat-chosen");
+  const vatRates = answerCommand(page, {
+    command: "listVatRateChoices",
+    arguments: [COMMANDE.id, TART],
+    answer: VAT_CHOICES,
+  });
+  const packaging = answerCommand(page, {
+    command: "listPackagingChoices",
+    arguments: [COMMANDE.id, TART],
+    answer: PACKAGING_CHOICES,
+  });
+
+  await vatOf(page, TART_NAME).hover();
+  await expect.poll(() => vatRates.length).toBe(1);
+  await packagingOf(page, TART_NAME).hover();
+  await expect.poll(() => packaging.length).toBe(1);
 });

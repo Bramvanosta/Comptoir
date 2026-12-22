@@ -835,6 +835,7 @@ async fn checked_database(folder: &Path) -> Result<PathBuf, ImportError> {
         let mut connection = the_connection(&copy_pool).await?;
         crate::purchasing::give_each_article_its_icon(&mut connection).await?;
         crate::recipes::give_each_recipe_its_icon(&mut connection).await?;
+        crate::appliances::give_each_appliance_its_icon(&mut connection).await?;
         Ok::<(), ImportError>(())
     }
     .await;

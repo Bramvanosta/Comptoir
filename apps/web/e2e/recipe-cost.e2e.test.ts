@@ -150,8 +150,9 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1, CPT-14.10 AC1 and AC3: a recipe creat
     written("Par pièce1,64 €"),
   ]);
 
+  // Sold nowhere yet, the recipe names every channel on the line under "Par canal" (CPT-43).
+  await page.getByRole("button", { name: "Lui donner un prix en Salon de thé" }).click();
   const teaRoom = channelCard(page, "Salon de thé");
-  await teaRoom.getByRole("button", { name: "Lui donner un prix" }).click();
   const sale = page.getByRole("dialog", { name: "Vendre sur Salon de thé" });
   await sale.getByRole("textbox", { name: "Prix de vente TTC" }).fill("3,50 €");
   await sale.getByRole("button", { name: "Vendre sur Salon de thé" }).click();

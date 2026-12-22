@@ -14,6 +14,7 @@ import { type Icon, SearchIcon } from "../icons.tsx";
 import { useLayer } from "../layer/layer.ts";
 import { Kbd } from "../marks/marks.tsx";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
+import { whenPointerMoves } from "../pointer/pointer.ts";
 import { revealInList } from "../reveal/reveal.ts";
 import { valueAfterKey, Walk } from "../roving/roving.ts";
 
@@ -290,11 +291,11 @@ export function CommandPalette({
                       aria-selected={isActive}
                       className="ui-palette-result"
                       data-highlighted={isActive ? "" : undefined}
-                      onPointerMove={() => {
+                      {...whenPointerMoves(() => {
                         if (!isActive || (typeof active === "object" && active.isByKeyboard)) {
                           setActive({ key: result.key, isByKeyboard: false });
                         }
-                      }}
+                      })}
                       onClick={() => onChoose(result.key)}
                     >
                       <ResultShown result={result} isHighlighted={isActive} />

@@ -36,6 +36,8 @@ comptoir-kernel = { workspace = true }
 # The write unit through which the venue, the fixed charges, the settings of the work and the
 # channels are written, and the entries of the change journal it records.
 comptoir-journal = { workspace = true }
+# The icon of an appliance, a key of the catalogue, and the one its name suggests.
+comptoir-icons = { workspace = true }
 uuid = { workspace = true }
 # The values of the fields of an entry of the change journal.
 serde_json = { workspace = true }

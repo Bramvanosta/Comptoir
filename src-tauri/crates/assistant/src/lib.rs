@@ -16,7 +16,8 @@ pub use application::photo::{
 };
 pub use application::ports::{KeyCheck, KeyCheckFailure, KeyStore, ReadingLedger};
 pub use application::readings::{
-    MonthOfReadings, ReadingTaken, keep_reading, readings_of_the_month,
+    MONTHS_OF_THE_SPENDING, MonthOfReadings, ReadingTaken, ReadingsOfAMonth, keep_reading,
+    readings_of_the_last_twelve_months, readings_of_the_month,
 };
 pub use application::settings::{
     AssistantSettings, SaveKeyOutcome, read_assistant_settings, remove_assistant_key,

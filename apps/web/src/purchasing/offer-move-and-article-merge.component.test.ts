@@ -24,6 +24,7 @@ import {
 } from "../testing/moves-of-the-example.ts";
 import { BUTTER, CARTON } from "../testing/offer-comparison-of-the-example.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { withoutPointerEvents } from "../testing/without-pointer-events.ts";
 
 // Examples, on the fictional example data set with "Beurre doux" made beside "Beurre doux 82 %" as
 // CPT-15.4 does, and a recipe made for the test that holds it: the move of Grossiste exemple's
@@ -421,4 +422,21 @@ test("CPT-15.17 AC4: the butter chosen in Garder, the preview refused as a quant
   await expect(merge).toBeDisabled();
   expect(commandsCalledBy(page)).not.toContain("merge_articles");
   await keepScreen(page);
+});
+
+test("High Sierra: without pointer events, the article the pointer moves over in Vers l'article is highlighted", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  await openTheButter(page, "offer-move");
+  await openTheMove(page);
+  await sheetOf(page)
+    .getByRole("button", { name: /^Vers l'article/u })
+    .click();
+  const third = page.getByRole("option").nth(2);
+  await expect(third).toBeVisible();
+
+  await third.hover();
+
+  await expect(third).toHaveAttribute("data-highlighted");
 });

@@ -18,6 +18,8 @@ import {
   Line,
   Lines,
   PackageIcon,
+  Pager,
+  PagerKind,
   RowTone,
   Select,
   Sheet,
@@ -57,6 +59,7 @@ import { failureOf, priceRefusalOf } from "../profitability/channel-product-cell
 import { keyOfCountedParts } from "../profitability/station-preferences.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { undoneOrSaid } from "../removal/undo-deletion.ts";
+import { SHOWN_AT_ONCE, UnsoldChannels, useChannelCarousel } from "./channel-carousel.tsx";
 import type { RecipeChannelsRead } from "./recipe-channels.ts";
 
 /**
@@ -560,12 +563,14 @@ function SaleForm({
 }
 
 /**
- * "Par canal" (`Recette-edition`, CPT-14.7): every channel in the order they were created, two to
- * a row. Where the recipe is sold, its price including tax, the lines down to its full cost there
- * and its margin in the tone of its state, as the core writes them; a card opens the sheet that
- * changes the sale. Where it is not, the card is dashed and "Lui donner un prix" opens the sheet
- * that sells it. A price emptied takes the recipe off the channel behind the banner, its card
- * empty while the banner shows. Nothing while the channels are read, nor without a channel.
+ * "Par canal" (`Recette-edition`, CPT-14.7, CPT-43 of the acceptance of 0.3.0-rc.3): the channels
+ * the recipe is sold on, in the order they were created, two cards at once in a carousel its
+ * arrows move a card at a time. A card holds its price including tax, the lines down to its full
+ * cost there and its margin in the tone of its state, as the core writes them, and opens the sheet
+ * that changes the sale. The channels it is not sold on are named on one line under the cards,
+ * "Lui donner un prix" opening the sheet that sells it there. A price emptied takes the recipe off
+ * the channel behind the banner, the channel unsold while the banner shows. Nothing while the
+ * channels are read, nor without a channel.
  */
 export function RecipeChannels({
   recipeId,
@@ -583,10 +588,6 @@ export function RecipeChannels({
   const openers = useRef(new Map<string, RefObject<HTMLElement | null>>());
   const priceInput = useRef<HTMLElement | null>(null);
   const { shown, countedParts } = channels;
-  if (shown === undefined || countedParts === undefined || shown.channels.length === 0) {
-    return null;
-  }
-  const product: SoldProduct = { kind: "recipe", id: recipeId };
   const openerOf = (channelId: string): RefObject<HTMLElement | null> => {
     const kept = openers.current.get(channelId);
     if (kept !== undefined) {
@@ -596,7 +597,17 @@ export function RecipeChannels({
     openers.current.set(channelId, made);
     return made;
   };
+  const sold = shown?.channels.filter((each) => each.margin !== null) ?? [];
+  const carousel = useChannelCarousel(
+    sold.map(({ channelId }) => channelId),
+    (channelId) => openerOf(channelId).current?.focus(),
+  );
+  if (shown === undefined || countedParts === undefined || shown.channels.length === 0) {
+    return null;
+  }
+  const product: SoldProduct = { kind: "recipe", id: recipeId };
   const channel = shown.channels.find(({ channelId }) => channelId === opened);
+  const unsold = shown.channels.filter((each) => each.margin === null);
 
   function takeOff(on: ShownChannelOfARecipe, sale: ShownSale): void {
     setOpened(undefined);
@@ -626,44 +637,61 @@ export function RecipeChannels({
         });
       },
       undo: () => undoneOrSaid(t, { kind: "sale", id: sale.id }),
-      focusWhenBack: () => openerOf(on.channelId).current?.focus(),
+      focusWhenBack: () => carousel.reveal(on.channelId),
     });
   }
 
   return (
     <section className="recipe-channels" aria-labelledby="channels-heading">
-      <h2 id="channels-heading" className="recipe-page-heading">
-        <span className="recipe-page-heading-line">
-          <span>{t("recipes.page.channels.title")} </span>
-          <small>{shown.metaShown}</small>
-        </span>
-      </h2>
-      <ChannelGrid label={t("recipes.page.channels.grid")}>
-        {shown.channels.map((each, index) => {
-          const badge = badgeOfChannel(index);
-          const open = () => setOpened(each.channelId);
-          return (
-            <ChannelCard
-              key={each.channelId}
-              colour={badge.colour}
-              icon={badge.icon}
-              name={each.name}
-              {...(each.targetShown === null ? {} : { target: each.targetShown })}
-              {...(each.margin === null
-                ? {
-                    empty: {
-                      said: t("recipes.page.channels.notSold"),
-                      action: t("recipes.page.channels.givePrice"),
-                    },
-                  }
-                : { sold: soldOf(t, each, each.margin, shown.subjectToVat) })}
-              onOpen={open}
-              label={t("recipes.page.channels.change", { name: each.name })}
-              opener={openerOf(each.channelId)}
+      <div className="recipe-channels-head">
+        <h2 id="channels-heading" className="recipe-page-heading">
+          <span className="recipe-page-heading-line">
+            <span>{t("recipes.page.channels.title")} </span>
+            <small>{shown.metaShown}</small>
+          </span>
+        </h2>
+        {sold.length > SHOWN_AT_ONCE ? (
+          <div className="recipe-channels-pager">
+            <Pager
+              kind={PagerKind.Carousel}
+              at={t("recipes.page.channels.shownAt", {
+                first: carousel.at + 1,
+                second: carousel.at + 2,
+                count: sold.length,
+              })}
+              previousLabel={t("recipes.page.channels.previous")}
+              nextLabel={t("recipes.page.channels.next")}
+              hasPrevious={carousel.hasPrevious}
+              hasNext={carousel.hasNext}
+              onPrevious={carousel.previous}
+              onNext={carousel.next}
             />
-          );
-        })}
-      </ChannelGrid>
+          </div>
+        ) : null}
+      </div>
+      {sold.length === 0 ? null : (
+        <ChannelGrid label={t("recipes.page.channels.grid")}>
+          {sold.slice(carousel.at, carousel.at + SHOWN_AT_ONCE).map((each) => {
+            const badge = badgeOfChannel(shown.channels.indexOf(each));
+            return each.margin === null ? null : (
+              <ChannelCard
+                key={each.channelId}
+                colour={badge.colour}
+                icon={badge.icon}
+                name={each.name}
+                {...(each.targetShown === null ? {} : { target: each.targetShown })}
+                sold={soldOf(t, each, each.margin, shown.subjectToVat)}
+                onOpen={() => setOpened(each.channelId)}
+                label={t("recipes.page.channels.change", { name: each.name })}
+                opener={openerOf(each.channelId)}
+              />
+            );
+          })}
+        </ChannelGrid>
+      )}
+      {unsold.length === 0 ? null : (
+        <UnsoldChannels channels={unsold} onGivePrice={setOpened} openerOf={openerOf} />
+      )}
       {channel === undefined ? null : (
         <Sheet
           title={t("recipes.page.channels.sheetTitle", { name: channel.name })}
@@ -694,6 +722,9 @@ export function RecipeChannels({
             priceInput={priceInput}
             onDone={() => {
               setOpened(undefined);
+              if (channel.sale === null) {
+                carousel.reveal(channel.channelId);
+              }
               channels.readAgain();
             }}
             onTakenOff={(sale) => takeOff(channel, sale)}

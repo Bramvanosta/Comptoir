@@ -1,4 +1,14 @@
-import { Button, ButtonSize, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
+import {
+  Button,
+  ButtonSize,
+  ButtonType,
+  ButtonVariant,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  Field,
+  FieldType,
+  IconButton,
+} from "@comptoir/ui";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -67,7 +77,7 @@ const isAnAssistant = (
 
 const askForEntry = (): Promise<string> => desktopApi.readAssistantEntry();
 
-/** The settings of the reading by AI, and its readings of the month. */
+/** The settings of the reading by AI, and its spending of the month and of the twelve months. */
 type ReadingRead = {
   readonly settings: AssistantSettings;
   readonly readings: ReadingsOfTheMonth;
@@ -377,12 +387,82 @@ function KeyField({
   );
 }
 
+/** The height of the bars, from the baseline, on a bar of 100 as the core draws them. */
+const BAR_OF_A_HUNDRED = 100;
+/** How far a bar is drawn under the baseline, out of sight, so that its foot stays square. */
+const UNDER_THE_BASELINE = 10;
+
+/** The bar of a month, drawn to the height the core gives on a bar of 100. */
+function MonthBar({ drawn }: { readonly drawn: string }): ReactElement {
+  const top = BAR_OF_A_HUNDRED - Number(drawn);
+  return (
+    <svg
+      className="settings-month-drawn"
+      viewBox={`0 0 18 ${BAR_OF_A_HUNDRED}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <rect x={0} y={top} width={18} height={Number(drawn) + UNDER_THE_BASELINE} rx={4} ry={6.25} />
+    </svg>
+  );
+}
+
 /**
- * The readings of the month as the core says them, their cost at the end of the row. Shown while
- * the reading is on, "Aucune lecture en décembre" until the first; once off, only while the month
- * holds readings, which cost what they cost whatever the switch says now.
+ * The twelve months as bars, the month of today last, in raspberry with its amount over it; each
+ * other month says its amount and its readings on hover. A month without a reading keeps a stroke
+ * on the baseline. Under them, their total.
  */
-function ReadingsRow({
+function SpendingMonths({ readings }: { readonly readings: ReadingsOfTheMonth }): ReactElement {
+  const { t } = useTranslation();
+  const last = readings.months.length - 1;
+  return (
+    <div className="settings-spending-months">
+      <ol className="settings-months" aria-label={t("settings.assistant.months")}>
+        {readings.months.map((month, index) => {
+          const isToday = index === last;
+          return (
+            <li
+              key={month.monthShown}
+              className={isToday ? "settings-month is-current" : "settings-month"}
+            >
+              <div className="settings-month-bar" aria-hidden="true">
+                {isToday && month.costShown !== null ? (
+                  <span className="settings-month-cost">{month.costShown}</span>
+                ) : null}
+                {month.drawn === null ? (
+                  <i className="settings-month-stroke" />
+                ) : (
+                  <MonthBar drawn={month.drawn} />
+                )}
+              </div>
+              <span className="settings-month-name" aria-hidden="true">
+                {month.nameShown}
+              </span>
+              <span className="visually-hidden">
+                {t("settings.assistant.monthSaid", { month: month.monthShown, said: month.said })}
+              </span>
+              {isToday ? null : (
+                <span className="settings-month-tip" aria-hidden="true">
+                  <b>{month.monthShown}</b>
+                  <span>{month.said}</span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="settings-hint settings-spending-total">{readings.totalSaid}</p>
+    </div>
+  );
+}
+
+/**
+ * Dépenses de lecture par IA: the month, its amount and its readings as the core says them, and
+ * the chevron that opens the twelve last months, closed each time the pane shows. Shown while the
+ * reading is on; once off, only while the twelve months hold readings, which cost what they cost
+ * whatever the switch says now.
+ */
+function SpendingRow({
   readings,
   isOn,
 }: {
@@ -390,15 +470,33 @@ function ReadingsRow({
   readonly isOn: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
-  if (!isOn && readings.count === 0) {
+  const [isOpen, setIsOpen] = useState(false);
+  const monthsId = useId();
+  if (!isOn && readings.months.every((month) => month.drawn === null)) {
     return null;
   }
   return (
-    <SettingsRow name={t("settings.assistant.thisMonth")} said={readings.said}>
-      {readings.costShown === null ? undefined : (
-        <span className="settings-figure">{readings.costShown}</span>
-      )}
-    </SettingsRow>
+    <div className="settings-row is-spending">
+      <div className="settings-spending-head">
+        <div className="settings-said">
+          <div>{t("settings.assistant.spending")}</div>
+          <div className="settings-hint">{readings.said}</div>
+        </div>
+        <div className="settings-tools">
+          <IconButton
+            icon={isOpen ? ChevronDownIcon : ChevronRightIcon}
+            label={isOpen ? t("settings.assistant.hideMonths") : t("settings.assistant.showMonths")}
+            size={ButtonSize.Small}
+            aria-expanded={isOpen}
+            aria-controls={monthsId}
+            onClick={() => setIsOpen(!isOpen)}
+          />
+        </div>
+      </div>
+      <div id={monthsId} hidden={!isOpen}>
+        {isOpen ? <SpendingMonths readings={readings} /> : null}
+      </div>
+    </div>
   );
 }
 
@@ -468,15 +566,12 @@ function ReadingByAi({ read }: { readonly read: ReadingRead }): ReactElement {
             />
           </div>
         ) : null}
-        <ReadingsRow readings={readings} isOn={settings.on} />
+        <SpendingRow readings={readings} isOn={settings.on} />
       </SettingsGroup>
       {failure === undefined ? null : (
         <p role="alert" className="settings-failure">
           {failure}
         </p>
-      )}
-      {readings.costShown === null ? null : (
-        <p className="settings-hint">{t("settings.assistant.atThePrice")}</p>
       )}
       <p className="settings-hint">{t("settings.assistant.leaves")}</p>
     </SettingsSection>

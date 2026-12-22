@@ -218,6 +218,15 @@ export {
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";
 export { Panel, type PanelProps } from "./panel/panel.tsx";
+export {
+  type DragHandle,
+  hasPointerEvents,
+  useDragHandle,
+  type WhenEntered,
+  type WhenMoved,
+  whenPointerEnters,
+  whenPointerMoves,
+} from "./pointer/pointer.ts";
 export { Popover, type PopoverProps } from "./popover/popover.tsx";
 export { PriceChart, type PriceChartProps, type PricePoint } from "./price-chart/price-chart.tsx";
 export {
@@ -225,6 +234,7 @@ export {
   ProposalField,
   type ProposalFieldProps,
 } from "./proposal-field/proposal-field.tsx";
+export { Pager, PagerKind, type PagerProps } from "./pager/pager.tsx";
 export {
   type RadioGroup,
   type RadioGroupChoice,
@@ -258,6 +268,7 @@ export {
 export { StepMove, StepRow, type StepRowProps, type StepTime } from "./step-row/step-row.tsx";
 export {
   ColumnAlign,
+  ColumnWidth,
   FigureCell,
   NameCell,
   OfferCell,

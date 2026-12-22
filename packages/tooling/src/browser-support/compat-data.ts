@@ -1,5 +1,10 @@
 import compatData from "@mdn/browser-compat-data" with { type: "json" };
-import type { CompatStatement, Identifier, SimpleSupportStatement } from "@mdn/browser-compat-data";
+import type {
+  BrowserName,
+  CompatStatement,
+  Identifier,
+  SimpleSupportStatement,
+} from "@mdn/browser-compat-data";
 import { compareVersions, type TargetBrowser } from "./target.ts";
 
 /** How a stylesheet writes a feature: plain, with a prefix of a browser, or by another name. */
@@ -27,10 +32,14 @@ export type Described = Written & {
   readonly compat: CompatStatement | undefined;
 };
 
-/** What a browser of the target lacks: the version that added the feature, if one did. */
+/**
+ * What a browser of the target lacks: the version that added the feature, if one did, and why,
+ * for a feature the data gives it that its WebKit was seen not to apply (`LACKS_SEEN`).
+ */
 export type Lack = {
   readonly browser: TargetBrowser;
   readonly added: string | undefined;
+  readonly seen?: string;
 };
 
 const COMPAT = "__compat";
@@ -102,6 +111,26 @@ const LACKS_TAKEN: readonly { readonly path: string; readonly reason: string }[]
     path: "css.properties.display.flow-root",
     reason:
       "on the WebKit of High Sierra the box is a block, whose first and last children may share their margins with it: a few pixels around a heading, which change no meaning",
+  },
+];
+
+/**
+ * The features the data gives a browser of the target that its WebKit was seen not to apply, up
+ * to the version named, each with what was seen: the check refuses them as a lack. A path ending
+ * in `*` takes every path it starts.
+ */
+const LACKS_SEEN: readonly {
+  readonly path: string;
+  readonly browser: BrowserName;
+  readonly through: string;
+  readonly reason: string;
+}[] = [
+  {
+    path: "css.properties.place-*",
+    browser: "safari",
+    through: "11.1",
+    reason:
+      "the WebKit of High Sierra reads `place-items: center` in a grid and leaves the item at the start of its row (CPT-42, CPT-46): `align-items` and `justify-content` of a flex container centre it",
   },
 ];
 
@@ -231,13 +260,29 @@ function oldestAdded(statements: readonly SimpleSupportStatement[]): string | un
   return versions.sort(compareVersions)[0];
 }
 
+/** What was seen of a feature the data gives a browser and its WebKit does not apply, if anything. */
+function lackSeen(path: string, browser: TargetBrowser): string | undefined {
+  const seen = LACKS_SEEN.find(
+    (lack) =>
+      lack.browser === browser.compatData &&
+      compareVersions(browser.version, lack.through) <= 0 &&
+      isTakenIn([lack], path),
+  );
+  return seen?.reason;
+}
+
 /**
  * The first browser of the target that lacks a described feature as it is written, with the version that
  * added it; undefined when every browser has it. A browser the data says nothing of lacks it, and
- * so does one whose only statements are behind a flag or partial (but for `PARTIAL_TAKEN`).
+ * so does one whose only statements are behind a flag or partial (but for `PARTIAL_TAKEN`), or
+ * whose WebKit was seen not to apply it (`LACKS_SEEN`).
  */
 export function lackIn(feature: Described, browsers: readonly TargetBrowser[]): Lack | undefined {
   for (const browser of browsers) {
+    const seen = lackSeen(feature.path, browser);
+    if (seen !== undefined) {
+      return { browser, added: undefined, seen };
+    }
     const support = feature.compat?.support[browser.compatData] ?? [];
     const statements = [support]
       .flat()

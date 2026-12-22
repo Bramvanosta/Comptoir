@@ -356,7 +356,7 @@ export const commands = {
 	createAppliance: (creation: ApplianceCreation, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("create_appliance", { creation }, options)),
 	/**  Renames an appliance. */
 	renameAppliance: (id: string, renaming: ApplianceRenaming, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("rename_appliance", { id, renaming }, options)),
-	/**  Changes the power or the utilisation of an appliance. */
+	/**  Changes the power, the utilisation or the icon of an appliance. */
 	changeAppliance: (id: string, change: ApplianceChange, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("change_appliance", { id, change }, options)),
 	/**  Deletes an appliance no step uses. */
 	deleteAppliance: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_appliance", { id }, options)),
@@ -704,12 +704,14 @@ export type AppearanceSetting = {
 };
 
 /**
- *  What changes the power or the utilisation of an appliance, as typed: only the fields given
- *  change, its name has its own command.
+ *  What changes the power, the utilisation or the icon of an appliance, as typed or chosen: only
+ *  the fields given change, its name has its own command. The icon is the key of one of the
+ *  catalogue (`bouilloire`).
  */
 export type ApplianceChange = {
 	power?: string,
 	utilisation?: string,
+	icon?: string,
 };
 
 /**
@@ -740,13 +742,22 @@ export type ApplianceOfAStep = {
 };
 
 /**
- *  An appliance as Appareils shows it: the appliance, the recipes that use it said (`Sert dans
- *  5 recettes`, `Ne sert dans aucune recette`), and where its utilisation is drawn on a bar of 100,
- *  as a number of SVG (`60`, `62.5`).
+ *  An appliance as Appareils shows it: the appliance; the recipes that use it said (`Sert dans
+ *  5 recettes`, `Ne sert dans aucune recette`), and as its column counts them (`5 recettes`,
+ *  `aucune recette`); what the head of its inspector says under its name (`6 kW à 60 %, sert dans
+ *  5 recettes`); what an hour of it draws and costs at the price of the kWh of today (`Une heure de
+ *  marche : 6 kW × 60 % = 3,6 kWh, soit 0,90 € à 0,25 € le kWh. …`); the recipes that use it, in
+ *  the order of their names, and what they are said with (`5 recettes, par fournée`), `null` for
+ *  none; and where its utilisation is drawn on a bar of 100, as a number of SVG (`60`, `62.5`).
  */
 export type ApplianceOnItsPage = {
 	appliance: ShownAppliance,
 	usesShown: string,
+	recipesShown: string,
+	said: string,
+	hourSaid: string,
+	uses: ShownUseOfAnAppliance[],
+	usesMeta: string | null,
 	utilisationDrawn: string,
 };
 
@@ -3964,28 +3975,50 @@ export type ReadingPhoto = {
 	jpeg: string,
 };
 
+/**  One month of the spending on reading, as its bar says it. */
+export type ReadingsOfAMonth = {
+	/**  Its name under its bar: `oct.`. */
+	nameShown: string,
+	/**  Its name and its year, over what hovering its bar says: `octobre 2026`. */
+	monthShown: string,
+	/**  Its cost and its readings: `environ 0,69 $, 5 lectures`, `aucune lecture`. */
+	said: string,
+	/**  Its cost over the bar of the month of today: `0,52 $`, `< 0,01 $`; none without a reading. */
+	costShown: string | null,
+	/**
+	 *  How high its bar is drawn on a bar of 100, the month that cost the most at 100, a number of
+	 *  SVG: `"75.36"`. A month with readings is drawn at least at 5; none without a reading, whose
+	 *  bar is a stroke on the baseline.
+	 */
+	drawn: string | null,
+};
+
 /**
- *  The readings by AI of the month at the station, as the row "Ce mois-ci" of Réglages, Assistant
- *  says them, and their figures.
+ *  The spending on reading by AI at the station, as the row "Dépenses de lecture par IA" of
+ *  Réglages, Assistant says it (acceptance of 0.3.0-rc.3, CPT-38): the month of today, then the
+ *  twelve months it ends.
  */
 export type ReadingsOfTheMonth = {
-	/**  How many readings the month holds. */
+	/**  How many readings the month of today holds. */
 	count: number,
 	/**
-	 *  What the row says under its name: `12 lectures en décembre, la dernière aujourd'hui à
-	 *  14:12`, `1 lecture en décembre, hier à 09:40`, `Aucune lecture en décembre`.
+	 *  What the row says under its name, in dollars as Anthropic bills them: `Décembre : environ
+	 *  0,52 $, 4 lectures, la dernière hier à 11:38`, `Décembre : environ 0,05 $, 1 lecture, hier
+	 *  à 09:40`, `Décembre : aucune lecture`.
 	 */
 	said: string,
 	/**
-	 *  Their cost at the right of the row, in dollars as Anthropic bills them: `environ 0,94 $`,
-	 *  `moins de 0,01 $`; none without a reading.
-	 */
-	costShown: string | null,
-	/**
-	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"940000"`),
+	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"520000"`),
 	 *  which a number of TypeScript could not always hold.
 	 */
 	costInMillionthsOfADollar: string,
+	/**  The twelve months that end with the month of today, the oldest first: always twelve. */
+	months: ReadingsOfAMonth[],
+	/**
+	 *  What is said under the months: `environ 3,10 $ sur 12 mois, 23 lectures`, `Aucune lecture
+	 *  sur 12 mois`.
+	 */
+	totalSaid: string,
 };
 
 /**
@@ -4733,7 +4766,8 @@ export type ShownAid = {
 
 /**
  *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
- *  (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).
+ *  (`6`), its utilisation written (`60 %`) and as its field holds it (`60`), and the key of its icon
+ *  in the catalogue (`four`).
  */
 export type ShownAppliance = {
 	id: string,
@@ -4742,6 +4776,7 @@ export type ShownAppliance = {
 	powerValue: string,
 	utilisation: string,
 	utilisationValue: string,
+	icon: string,
 };
 
 /**
@@ -6397,6 +6432,17 @@ export type ShownUnitPrice =
 daysOld: number; sinceShown: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
 ({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never; sinceShown?: never };
+
+/**
+ *  A recipe whose steps use an appliance, as the inspector of Appareils lists it: the recipe by its
+ *  identifier and its name, and the time of its steps on the appliance with the energy they cost a
+ *  batch at the price of the kWh of today (`12 min, 0,18 €`), the time alone without a price.
+ */
+export type ShownUseOfAnAppliance = {
+	recipeId: string,
+	name: string,
+	said: string,
+};
 
 /**
  *  A value of an object, written, before and after the write: `Prix`, `9,40 €`, `9,70 €`; `null`

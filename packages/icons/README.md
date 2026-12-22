@@ -2,7 +2,7 @@
 
 The icons of Comptoir, as data and as a React component, usable by another project.
 
-- `catalogue.json`: the catalogue a recipe or an article takes its icon from, 171 icons in nine
+- `catalogue.json`: the catalogue a recipe or an article takes its icon from, 177 icons in nine
   groups, one entry per place with its key, its French name, its group, its hue, its keywords and
   its motion. Six icons also stand for an allergen, under the name and the hue of that group: an
   icon's hue is that of its first place.

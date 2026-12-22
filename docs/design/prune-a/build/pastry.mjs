@@ -122,6 +122,13 @@ export const DRAWN = {
   sesame: [P("M7.5 3c1.8 1.2 2.4 3.3 1.6 5-.6 1.3-2.4 1.3-3 0-.8-1.7-.4-3.8 1.4-5z"), P("M15.5 6c1.8 1.2 2.4 3.3 1.6 5-.6 1.3-2.4 1.3-3 0-.8-1.7-.4-3.8 1.4-5z"), P("M8.5 12c1.8 1.2 2.4 3.3 1.6 5-.6 1.3-2.4 1.3-3 0-.8-1.7-.4-3.8 1.4-5z"), P("M15.8 14.3c1.8 1.2 2.4 3.3 1.6 5-.6 1.3-2.4 1.3-3 0-.8-1.7-.4-3.8 1.4-5z")],
   sulfites: [P("M8 3h8l-.4 5a3.6 3.6 0 0 1-7.2 0z"), P("M12 11.6V20M9 20.5h6"), C(17.8, 13.5, 1.2), C(19.2, 17.2, .9), C(16.4, 16.8, .7)],
   lupin: [P("M12 21V4.5"), C(12, 3.4, 1), P("M12 6c-1.6-.2-2.6-1-2.6-2 1.4-.4 2.4 0 2.6 2zM12 6c1.6-.2 2.6-1 2.6-2-1.4-.4-2.4 0-2.6 2zM12 9c-1.6-.2-2.6-1-2.6-2 1.4-.4 2.4 0 2.6 2zM12 9c1.6-.2 2.6-1 2.6-2-1.4-.4-2.4 0-2.6 2zM12 12c-1.6-.2-2.6-1-2.6-2 1.4-.4 2.4 0 2.6 2zM12 12c1.6-.2 2.6-1 2.6-2-1.4-.4-2.4 0-2.6 2zM12 15c-1.6-.2-2.6-1-2.6-2 1.4-.4 2.4 0 2.6 2zM12 15c1.6-.2 2.6-1 2.6-2-1.4-.4-2.4 0-2.6 2z"), P("M12 19.5c-2-.3-3.6-1.6-4-3.5 2 0 3.5 1.2 4 3.5zM12 19.5c2-.3 3.6-1.6 4-3.5-2 0-3.5 1.2-4 3.5z")],
+  // appliances a venue counts the energy of (acceptance of 0.3.0-rc.3, CPT-39)
+  congelateur: [R(2.5, 6.5, 19, 13.5, 2), P("M2.5 10.5h19"), P("M10 8.5h4"), P("M12 12.5v5.5M9.6 13.9l4.8 2.75M9.6 16.65l4.8-2.75")],
+  "cellule-refroidissement": [R(4, 2.5, 16, 19, 2), P("M4 7h16"), P("M7 4.75h.01M14 4.75h3"), C(12, 14, 4.5), P("M12 14c0-2 1-3 2.5-3M12 14c2 0 3 1 3 2.5M12 14c0 2-1 3-2.5 3M12 14c-2 0-3-1-3-2.5")],
+  bouilloire: [P("M7.5 5h7l1.4 12.9a1 1 0 0 1-1 1.1H6.1a1 1 0 0 1-1-1.1z"), P("M7.2 7.5L4.5 5.5"), P("M15.3 8H17a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-1.1"), P("M4.5 21.5h12.5")],
+  "machine-a-cafe": [R(4, 3, 16, 18, 2), P("M4 7.5h16"), P("M9.5 7.5v2h5v-2"), P("M12 9.5v1.5"), P("M9 12.5h6v2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z"), P("M7 5.25h.01M10 5.25h.01")],
+  "grille-pain": [R(3, 9, 17, 11, 3), P("M6.5 9V6.5a2 2 0 0 1 4 0V9M12.5 9V6.5a2 2 0 0 1 4 0V9"), P("M20 13h1.5"), P("M7 15.5h5")],
+  "lave-vaisselle": [R(4, 2.5, 16, 19, 2), P("M4 7h16"), P("M7 4.75h.01M10 4.75h.01"), P("M9.5 9.5h5"), P("M10 13c-.9 1.2-1.4 2-1.4 2.7a1.4 1.4 0 0 0 2.8 0c0-.7-.5-1.5-1.4-2.7zM14.5 15c-.9 1.2-1.4 2-1.4 2.7a1.4 1.4 0 0 0 2.8 0c0-.7-.5-1.5-1.4-2.7z")],
 };
 
 // From Lucide: the food, drinks and kitchen icons a pâtisserie needs, beside the drawn ones.
@@ -176,6 +183,8 @@ export const CATALOGUE = [
     ["hourglass", "Repos", "slate", "shake"], ["chalumeau", "Chalumeau", "signal", "shake"], ["four", "Four", "signal", "shake"], ["plaque-cuisson", "Plaque de cuisson", "signal", "shake"],
     ["flame", "Feu, gaz", "signal", "shake"], ["batteur", "Batteur électrique", "signal", "shake"], ["robot-patissier", "Robot pâtissier", "signal", "shake"], ["mixeur-plongeant", "Mixeur plongeant", "signal", "shake"],
     ["blender", "Blender", "signal", "shake"], ["microwave", "Micro-ondes", "signal", "shake"], ["refrigerator", "Froid", "signal", "shake"], ["snowflake", "Surgélation", "signal", "shake"],
+    ["congelateur", "Congélateur", "signal", "shake"], ["cellule-refroidissement", "Cellule de refroidissement", "signal", "shake"], ["bouilloire", "Bouilloire", "signal", "shake"], ["machine-a-cafe", "Machine à café", "signal", "shake"],
+    ["grille-pain", "Grille-pain", "signal", "shake"], ["lave-vaisselle", "Lave-vaisselle", "signal", "shake"],
     ["chef-hat", "Toque", "slate", "shake"], ["utensils", "Couverts", "slate", "shake"],
   ]],
   ["Boutique et emballages", [
@@ -348,6 +357,12 @@ export const OWN = {
   "thermometer-snowflake": [[[0, 1, 3, 5, 6, 7], "blink"]],
   microwave: [[[1], "heat"], [[2], "blink"]],
   refrigerator: [["*", "buzz"]],
+  congelateur: [[[3], "spin"]],
+  "cellule-refroidissement": [[[4], "spin"]],
+  bouilloire: [[[0, 1, 2], "jiggle"]],
+  "machine-a-cafe": [[[3], "drip"]],
+  "grille-pain": [[[1], "hop"]],
+  "lave-vaisselle": [[[4], "hop"]],
   "chef-hat": [["*", "hop"]],
   utensils: [[[0, 1], "lift"], [[2], "hop-late"]],
   boite: [[[1], "lift"]],

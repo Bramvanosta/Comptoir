@@ -671,7 +671,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 
 ### G-25.28-9
 - Ticket: CPT-25.28
-- Gap: What leaves the Mac says IA1's truth, "Part du Mac, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.", where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
+- Gap: What leaves the Mac says IA1's truth, "À chaque lecture que tu demandes, Comptoir envoie à Anthropic le fichier à lire et les noms de tes articles et de tes recettes. Jamais tes prix, tes coûts ni ton journal." (worded again at the acceptance of rc.3, CPT-37, which also removed the note on the price of the readings), where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
 - Followed: Keep the sentence true to what leaves, in the mockup's form; it changes with the features of the AI that send more.
 - Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
 - Built: evidence/25.28/settings-assistant-default-light-600.png
@@ -1391,3 +1391,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The settings of the venue in Réglages"), with the five recommendations he accepted. The data and the writes are the core's as before: no command was added but the pane of `open_settings`.
 - Mockup: ../../design/prune-a/proposals-cpt35/Etablissement-charges-light-1280.png, ../../design/prune-a/proposals-cpt35/Etablissement-vide-light-1280.png, ../../design/prune-a/proposals-cpt35/Appareils-kwh-resume-light-1280.png, ../../design/prune-a/proposals-cpt35/Reglages-etablissement-light-1280.png
 - Built: the CI artifact `component-screenshots`, profitability-venue-default-light-1280.png, profitability-venue-empty-light-1280.png, profitability-appliances-default-light-1280.png, settings-venue-default-light-600.png
+
+### G-rc3-45
+- Ticket: Acceptance of 0.3.0-rc.3, CPT-45, a missing weight in the table of Articles
+- Gap: The table says a missing weight "Poids manquant", whichever weight it is, its whole text ("Poids d'un litre manquant", "Poids d'une pièce manquant") under the pointer and to assistive technology; the inspector says it whole, as before. The column Article keeps room for about twenty characters of the name beside its badge, and a tag of the column Prix is never wider than its bound, cut with an ellipsis past it, its whole text under the pointer. `Articles` draws every reason in its tag whole ("Aucune offre"); no mockup draws a missing weight in the table.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.3 (decisions.md, "A missing weight in the table of Articles"): with "Poids d'un litre manquant" in the column Prix, the column Article narrowed to a few letters of the name.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-missing-weight-light-1280.png

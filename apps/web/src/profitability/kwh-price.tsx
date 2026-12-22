@@ -1,17 +1,4 @@
-import {
-  Badge,
-  BadgeColour,
-  BadgeSize,
-  Callout,
-  CalloutTone,
-  Panel,
-  Section,
-  SectionHeader,
-  Text,
-  TextSize,
-  TextTone,
-  ZapIcon,
-} from "@comptoir/ui";
+import { Badge, BadgeColour, BadgeSize, Panel, Section, ZapIcon } from "@comptoir/ui";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppliancesOnTheirPage } from "../api/bindings.ts";
@@ -46,34 +33,5 @@ export function KwhPriceSummary({ page }: { readonly page: AppliancesOnTheirPage
         </div>
       </Panel>
     </Section>
-  );
-}
-
-/**
- * "Comment se compte l'énergie d'une étape", the inspector of Appareils (`Appareils`): the product,
- * the computation of the step of the venue whose energy is highest as the core writes it, when
- * there is one, and what the utilisation is.
- */
-export function HowTheEnergyIsCounted({
-  exampleStep,
-}: {
-  readonly exampleStep: string | null;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <section className="appliances-inspector-section">
-      <SectionHeader title={t("profitability.appliances.howCounted")} />
-      <Text>{t("profitability.appliances.formula")}</Text>
-      {exampleStep === null ? null : (
-        <div className="appliances-example">
-          <Callout tone={CalloutTone.Info} isCompact>
-            <p>{exampleStep}</p>
-          </Callout>
-        </div>
-      )}
-      <Text tone={TextTone.Muted} size={TextSize.Small}>
-        {t("profitability.appliances.utilisationSaid")}
-      </Text>
-    </section>
   );
 }

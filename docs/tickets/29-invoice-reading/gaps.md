@@ -59,10 +59,10 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 
 ### G-rc3-12
 - Ticket: Recette 0.3.0-rc.2 CPT-12 reopened, a reading under way shown on the page
-- Gap: While its reading is under way, the screen of an invoice draws a band of light sweeping down the picture of its page, its edge in lavender, and four rows of bars in place of its lines, without the count of the lines nor their total; no mockup draws an invoice under reading, `M5-lecture` drawing one read. For a person who asks for less motion, the page stays veiled and the rows stand still.
+- Gap: While its reading is under way, the screen of an invoice draws a band of light sweeping down the picture of its page, its edge in lavender, four rows of bars in place of its lines, without the count of the lines nor their total, and a bar under each label of "La facture" in place of its field (acceptance of 0.3.0-rc.3, CPT-12); no mockup draws an invoice under reading, `M5-lecture` drawing one read. For a person who asks for less motion, the page stays veiled and the rows stand still.
 - Followed: A deliberate change decided by Bram at the acceptance of 0.3.0-rc.2 (decisions.md, "A reading under way, shown on the page"): the subtitle alone did not show that the invoice was being read.
 - Mockup: `M5-lecture` (docs/design/prune-a/build/screens-m5.mjs)
-- Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png and invoice-under-reading-still-light-1280.png
+- Built: the CI artifact `component-screenshots`, invoice-under-reading-light-1280.png, invoice-under-reading-fields-light-1280.png and invoice-under-reading-still-light-1280.png
 
 ### G-rc3-23
 - Ticket: Recette 0.3.0-rc.2 CPT-23 and CPT-24, the note of the file of an invoice
@@ -96,9 +96,9 @@ The places where what is built differs from the mockups of M5 (`docs/design/prun
 
 ### G-rc3-21
 - Ticket: Recette 0.3.0-rc.2 CPT-21, the note of an offer on several lines
-- Gap: The mockups draw "Note de l'offre" one line high; it grows with its text, a line at a time, and keeps its width.
+- Gap: The mockups draw "Note de l'offre" one line high; it grows with its text, a line at a time, and keeps its width. `Lecture-formulaire` draws "Note" in half the width of "Détails de l'offre", beside Label; it takes the whole width of the details, under them (acceptance of 0.3.0-rc.3, CPT-21).
 - Followed: Bram's decision, 2026-12-21 (decisions.md, "The note of an offer on several lines").
-- Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs)
+- Mockup: `Ligne-prefillee` (docs/design/prune-a/build/proposals-rc3.mjs), `Offre-modifier` (docs/design/prune-a/build/proposals-rc5.mjs), `Lecture-formulaire` (docs/design/prune-a/build/proposals-cpt20.mjs)
 - Built: the CI artifact `component-screenshots`, invoice-line-note-wraps-light-1280.png; the gallery view field-wrapping
 
 ### G-rc3-22
