@@ -241,7 +241,6 @@
 .forecast-way {
   display: flex;
   align-items: center;
-  gap: var(--space-10);
   min-width: 0;
   margin: 0;
   padding: var(--space-10) var(--space-12);
@@ -256,6 +255,7 @@
 
 .forecast-way > svg {
   flex: none;
+  margin-right: var(--space-10);
   width: 16px;
   height: 16px;
 }
@@ -265,7 +265,8 @@
   background: var(--selected);
 }
 
-.forecast-way:focus-visible {
+/* The ring of the focus while the keyboard moves it, as the kit's choices draw it. */
+.ui-keys-focus .forecast-way:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
