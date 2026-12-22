@@ -722,9 +722,9 @@ where
     }
 }
 
-/// The venue takes back the name, the time zone and whether it is subject to VAT it had, by the
-/// rules of its change: a name once given is never removed, so the first name given does not
-/// undo.
+/// The venue takes back the name, the time zone, whether it is subject to VAT, the logo and the
+/// colour it had, by the rules of its change: a name once given is never removed, so the first
+/// name given does not undo; a first logo or colour is taken away.
 async fn change_the_venue_back<S: VenueRepository>(
     stores: &mut S,
     entries: &mut Entries,
@@ -753,6 +753,16 @@ async fn change_the_venue_back<S: VenueRepository>(
         },
         subject_to_vat: if holds(entry, "subjectToVat") {
             Some(read_or_refuse!(before.flag("subjectToVat")))
+        } else {
+            None
+        },
+        logo: if holds(entry, "logo") {
+            Some(read_or_refuse!(before.optional_text("logo")).map(str::to_string))
+        } else {
+            None
+        },
+        colour: if holds(entry, "colour") {
+            Some(read_or_refuse!(before.optional_text("colour")).map(str::to_string))
         } else {
             None
         },

@@ -1,5 +1,6 @@
 //! The use cases of the venue: made by the core for a station that has none, read, and changed,
-//! each write journaled as `venue` with its fields `name`, `timeZone` and `subjectToVat`.
+//! each write journaled as `venue` with its fields `name`, `timeZone`, `subjectToVat`, `logo` and
+//! `colour`.
 
 use comptoir_journal::{Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::{Refusal, TimeZone};
@@ -18,16 +19,25 @@ fn name_of(field: VenueField) -> &'static str {
         VenueField::Name => "name",
         VenueField::TimeZone => "timeZone",
         VenueField::SubjectToVat => "subjectToVat",
+        VenueField::Logo => "logo",
+        VenueField::Colour => "colour",
     }
 }
 
 /// The value of a field of the venue as the change journal keeps it: the name as it is written, or
-/// `null` when it has none, the IANA name of its time zone, and whether it is subject to VAT.
+/// `null` when it has none, the IANA name of its time zone, whether it is subject to VAT, and the
+/// keys of its logo and of its colour, `null` when it has none.
 fn value_of(venue: &Venue, field: VenueField) -> Value {
     match field {
         VenueField::Name => venue.name().map_or(Value::Null, |name| json!(name.value())),
         VenueField::TimeZone => json!(venue.time_zone().name()),
         VenueField::SubjectToVat => json!(venue.is_subject_to_vat()),
+        VenueField::Logo => venue
+            .logo()
+            .map_or(Value::Null, |logo| json!(logo.as_str())),
+        VenueField::Colour => venue
+            .colour()
+            .map_or(Value::Null, |colour| json!(colour.key())),
     }
 }
 
@@ -106,6 +116,10 @@ pub enum ChangeVenueOutcome {
     InvalidName,
     /// `invalid_time_zone`: the text is not the IANA name of a zone the tz database knows.
     InvalidTimeZone,
+    /// `unknown_icon`: the logo is none of the catalogue of the icons.
+    UnknownIcon,
+    /// `unknown_colour`: the colour is none of the set.
+    UnknownColour,
     /// `no_venue`: the station has no venue yet.
     NoVenue,
 }
@@ -116,6 +130,8 @@ impl ChangeVenueOutcome {
         match self {
             Self::InvalidName => Some(VenueField::Name),
             Self::InvalidTimeZone => Some(VenueField::TimeZone),
+            Self::UnknownIcon => Some(VenueField::Logo),
+            Self::UnknownColour => Some(VenueField::Colour),
             Self::NoVenue => None,
         }
     }
@@ -126,6 +142,8 @@ impl From<VenueDefinitionOutcome> for ChangeVenueOutcome {
         match outcome {
             VenueDefinitionOutcome::InvalidName => Self::InvalidName,
             VenueDefinitionOutcome::InvalidTimeZone => Self::InvalidTimeZone,
+            VenueDefinitionOutcome::UnknownIcon => Self::UnknownIcon,
+            VenueDefinitionOutcome::UnknownColour => Self::UnknownColour,
         }
     }
 }

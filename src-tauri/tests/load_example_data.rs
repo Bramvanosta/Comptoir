@@ -1177,11 +1177,19 @@ async fn the_venue_made_at_the_opening_is_named_as_the_set_names_it_by_example_d
     assert_eq!(named.len(), 1, "{named:?}");
     assert_eq!(
         named[0].fields(),
-        [FieldChange::changed(
-            "name",
-            serde_json::Value::Null,
-            serde_json::json!("Pâtisserie exemple")
-        )]
+        [
+            FieldChange::changed(
+                "name",
+                serde_json::Value::Null,
+                serde_json::json!("Pâtisserie exemple")
+            ),
+            FieldChange::changed(
+                "logo",
+                serde_json::Value::Null,
+                serde_json::json!("cupcake")
+            ),
+            FieldChange::changed("colour", serde_json::Value::Null, serde_json::json!("plum")),
+        ]
     );
     let again = load_example_data(database.database(), station, &set).await;
     assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");

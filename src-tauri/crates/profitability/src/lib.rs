@@ -5,8 +5,9 @@
 //! leads to it. Its application: the use cases that read the cost of one recipe and of every
 //! recipe, through the ports of the recipes and the articles to cost, which the app crate composes
 //! from Recipes and Purchasing. The venue: its name, its time zone, which tells today there, and
-//! whether it is subject to VAT, made by the core for a station that has none, read and changed
-//! through its use cases, each write journaled as `venue`. The fixed charges: each a name and its
+//! whether it is subject to VAT, its logo, an icon of the catalogue, and its colour, one of a set
+//! of eight, and how it shows without them, made by the core for a station that has none, read and
+//! changed through its use cases, each write journaled as `venue`. The fixed charges: each a name and its
 //! dated amounts, per month or per year, and their total per month on a day, exact; created,
 //! renamed, deleted, their amounts added, corrected and removed through their use cases, each
 //! write journaled as `fixed-charge` or `fixed-charge-amount`. The settings of the work, each
@@ -250,9 +251,11 @@ pub use domain::step_costs::{
 };
 pub use domain::vat_rate::{MissingVatRate, VatRateChoices, VatRateOnAChannel};
 pub use domain::venue::{
-    SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue, VenueChange, VenueChanging, VenueDefinitionOutcome,
-    VenueDescription, VenueField, VenueId,
+    ICON_OF_A_VENUE_WITHOUT_A_NAME, SAID_OF_AN_UNKNOWN_COLOUR, SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue,
+    VenueChange, VenueChanging, VenueDefinitionOutcome, VenueDescription, VenueField, VenueId,
+    VenueMark, said_of_an_unknown_icon,
 };
+pub use domain::venue_colour::VenueColour;
 pub use domain::work_settings::{
     Dated, DatedCorrection, HOURS_PER_WEEK_MESSAGE, HeldValue, History, MissingWorkSetting,
     ProductionHours, ProductionHoursId, RATE_NOT_ABOVE_ZERO_MESSAGE, TargetHourlyRate,

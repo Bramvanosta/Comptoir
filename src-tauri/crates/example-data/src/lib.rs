@@ -73,6 +73,9 @@ pub fn example_data() -> ExampleData {
         venue: ExampleVenue {
             name: "Pâtisserie exemple",
             time_zone: "Europe/Paris",
+            // The cupcake on plum of the mockups (`Previsionnel-pdf-couverture`, CPT-27.25).
+            logo: "cupcake",
+            colour: "plum",
         },
         // The day of the technical sheet of the mockups.
         today: day("2026-11-30"),

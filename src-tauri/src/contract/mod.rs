@@ -279,5 +279,6 @@ pub use venue::{
     FixedChargeRenaming, HeldStanding, HoursCorrection, HoursSetting, RateCorrection, RateSetting,
     RefusedField, ShownFixedCharge, ShownFixedChargeAmount, ShownFixedCharges, ShownHours,
     ShownProductionHours, ShownRate, ShownTargetHourlyRate, ShownTimeZone, ShownVenue,
-    ShownWorkSettings, ShownWorkshopHourlyCost, TypedChargeAmount, VenueChange,
+    ShownVenueColour, ShownVenueMark, ShownWorkSettings, ShownWorkshopHourlyCost,
+    TypedChargeAmount, VenueChange,
 };

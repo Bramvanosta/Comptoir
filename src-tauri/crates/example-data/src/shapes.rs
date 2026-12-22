@@ -79,6 +79,10 @@ pub struct ExampleVenue {
     /// Its time zone, an IANA name, which says what day it is at the venue. The loader leaves the
     /// venue in the zone the core made it in.
     pub time_zone: &'static str,
+    /// The key of its logo in the catalogue of the icons, which the loader gives it with its name.
+    pub logo: &'static str,
+    /// The key of its colour in the set, which the loader gives it with its name.
+    pub colour: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

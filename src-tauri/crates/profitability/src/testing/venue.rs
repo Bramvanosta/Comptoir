@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::{Venue, VenueAddition, VenueDescription, VenueId, VenueReading, VenueRepository};
 
-/// An example venue, valid as it is: in Paris, subject to VAT, without a name.
+/// An example venue, valid as it is: in Paris, subject to VAT, without a name, a logo or a colour.
 /// `a_venue().named("Salon de thé exemple").in_zone("America/Montreal").without_vat().build()`.
 pub fn a_venue() -> VenueBuilder {
     VenueBuilder(VenueDescription {
@@ -14,6 +14,8 @@ pub fn a_venue() -> VenueBuilder {
         name: None,
         time_zone: "Europe/Paris".to_string(),
         subject_to_vat: true,
+        logo: None,
+        colour: None,
     })
 }
 
@@ -37,6 +39,13 @@ impl VenueBuilder {
 
     pub fn without_vat(mut self) -> Self {
         self.0.subject_to_vat = false;
+        self
+    }
+
+    /// With the logo of this key of the catalogue, and the colour of this key of the set.
+    pub fn with_logo(mut self, icon: &str, colour: &str) -> Self {
+        self.0.logo = Some(icon.to_string());
+        self.0.colour = Some(colour.to_string());
         self
     }
 
