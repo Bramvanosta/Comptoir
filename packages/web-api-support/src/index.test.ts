@@ -22,12 +22,15 @@ const CONFIG = JSON.stringify({
 
 const written: string[] = [];
 
-/** A project of examples in a temporary folder; gives its root. */
-async function aProject(files: Readonly<Record<string, string>>): Promise<string> {
+/** A project of examples in a temporary folder, for a target; gives its root. */
+async function aProject(
+  files: Readonly<Record<string, string>>,
+  target = "safari >= 13.1",
+): Promise<string> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "comptoir-web-apis-")));
   written.push(root);
   const all = {
-    "package.json": JSON.stringify({ browserslist: "safari >= 13.1" }),
+    "package.json": JSON.stringify({ browserslist: target }),
     [PROJECT]: CONFIG,
     ...files,
   };
@@ -39,8 +42,11 @@ async function aProject(files: Readonly<Record<string, string>>): Promise<string
 }
 
 /** What is found in the files of a project, each as `<file>:<line> <rule> <api>`. */
-async function foundIn(files: Readonly<Record<string, string>>): Promise<readonly string[]> {
-  const root = await aProject(files);
+async function foundIn(
+  files: Readonly<Record<string, string>>,
+  target?: string,
+): Promise<readonly string[]> {
+  const root = await aProject(files, target);
   const found = await findUnsupportedWebApis({ root, project: PROJECT, files: Object.keys(files) });
   return found.map(({ file, line, rule, api }) => `${file}:${line} ${rule} ${api}`);
 }
@@ -101,6 +107,64 @@ describe("the Web APIs of a project read against Safari 13.1", () => {
       "export const stop = (signal: AbortSignal) => signal.throwIfAborted();",
     ].join("\n");
     expect(await foundIn({ "src/members.ts": `${members}\n` })).toEqual([]);
+  });
+
+  it("finds a member of the DOM read on an intersection, as React types the target of an event", async () => {
+    const capture =
+      "export const capture = (target: EventTarget & HTMLButtonElement) =>\n  target.setPointerCapture(1);\n";
+    expect(await foundIn({ "src/capture.ts": capture }, "safari >= 11.1")).toEqual([
+      "src/capture.ts:2 member Element.setPointerCapture",
+    ]);
+  });
+
+  it("finds a member the target has in part, unless its part is taken", async () => {
+    const files = {
+      "src/ratio.ts":
+        "export const ratio = (view: Window & typeof globalThis) => view.devicePixelRatio;\n",
+    };
+    expect(await foundIn(files, "safari >= 11.1")).toEqual([
+      "src/ratio.ts:1 member Window.devicePixelRatio",
+    ]);
+    const root = await aProject(files, "safari >= 11.1");
+    expect(
+      await findUnsupportedWebApis({
+        root,
+        project: PROJECT,
+        files: Object.keys(files),
+        partialTaken: ["Window.devicePixelRatio"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("finds an event Safari 11.1 never sends, as a prop of an element of the DOM and as the name given to a listener", async () => {
+    const events = [
+      "export const Row = () => <div onPointerMove={() => undefined} onMouseMove={() => undefined} />;",
+      "export const Grip = () => <button type='button' onPointerDownCapture={() => undefined} />;",
+      "export const listen = (listener: () => void) => {",
+      '  document.addEventListener("pointerdown", listener, true);',
+      '  window.removeEventListener("pointerup", listener);',
+      '  document.addEventListener("mousedown", listener, true);',
+      "};",
+    ].join("\n");
+    expect(await foundIn({ "src/events.tsx": `${events}\n` }, "safari >= 11.1")).toEqual([
+      "src/events.tsx:1 event Element.pointermove_event",
+      "src/events.tsx:2 event Element.pointerdown_event",
+      "src/events.tsx:4 event Element.pointerdown_event",
+      "src/events.tsx:5 event Element.pointerup_event",
+    ]);
+  });
+
+  it("passes an event chosen at run time, the prop of a component, and pointer events where the target sends them", async () => {
+    const chosen = [
+      "const Menu = (_: { readonly onPointerMove: () => void }) => null;",
+      "export const Shown = () => <Menu onPointerMove={() => undefined} />;",
+      'const press = "PointerEvent" in window ? "pointerdown" : "mousedown";',
+      "export const listen = (listener: () => void) => document.addEventListener(press, listener);",
+    ].join("\n");
+    expect(await foundIn({ "src/chosen.tsx": `${chosen}\n` }, "safari >= 11.1")).toEqual([]);
+    const later =
+      'export const listen = (listener: () => void) =>\n  document.addEventListener("pointerdown", listener);\n';
+    expect(await foundIn({ "src/later.ts": later })).toEqual([]);
   });
 
   it("finds a global declared by hand, which would hide it", async () => {

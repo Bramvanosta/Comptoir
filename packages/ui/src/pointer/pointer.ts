@@ -45,6 +45,16 @@ export function whenPointerEnters<T extends Element>(
 // The button of a pointer a drag starts from: the main one, never the one that opens a menu.
 const PRIMARY_BUTTON = 0;
 
+/**
+ * The events that end a drag on the document: the release, which drops, and those that end it
+ * without a drop. Chosen at run time, from what the WebKit sends, so the check of the scripts,
+ * which refuses an event Safari 11.1 never sends written in a listener, reads none of them.
+ */
+const ENDS_OF_A_DRAG = {
+  pointer: { release: "pointerup", cancels: ["pointercancel"] },
+  mouse: { release: "mouseup", cancels: [] },
+} as const;
+
 /** A handle dragged with the pointer: whether it is, and the props of the handle. */
 export type DragHandle<T extends Element> = {
   readonly isDragged: boolean;
@@ -68,20 +78,23 @@ export function useDragHandle<T extends Element>(
     if (!isDragged) {
       return undefined;
     }
-    const pointer = pageHasPointerEvents();
-    const release = pointer ? "pointerup" : "mouseup";
+    const { release, cancels } = pageHasPointerEvents()
+      ? ENDS_OF_A_DRAG.pointer
+      : ENDS_OF_A_DRAG.mouse;
     const onRelease = (event: globalThis.MouseEvent): void => {
       setIsDragged(false);
       dropped(event.clientY);
     };
     const onCancel = (): void => setIsDragged(false);
     document.addEventListener(release, onRelease, true);
-    if (pointer) {
-      document.addEventListener("pointercancel", onCancel, true);
+    for (const cancel of cancels) {
+      document.addEventListener(cancel, onCancel, true);
     }
     return () => {
       document.removeEventListener(release, onRelease, true);
-      document.removeEventListener("pointercancel", onCancel, true);
+      for (const cancel of cancels) {
+        document.removeEventListener(cancel, onCancel, true);
+      }
     };
   }, [isDragged]);
 

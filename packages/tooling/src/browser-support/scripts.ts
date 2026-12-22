@@ -136,6 +136,18 @@ export function readSafariProject(root: string): SafariProject {
 }
 
 /**
+ * The members of the DOM the target has in part that the interface may use, each checked against
+ * the notes of the data and with its reason.
+ */
+const PARTIAL_TAKEN: readonly { readonly api: string; readonly reason: string }[] = [
+  {
+    api: "Window.devicePixelRatio",
+    reason:
+      "Safari leaves the ratio as it is when the page is zoomed: a popup is placed on the pixels of the screen unzoomed, which a window of the application never zooms",
+  },
+];
+
+/**
  * What `@comptoir/web-api-support` finds in the files of the project: a Web API the target lacks,
  * a global or static (`structuredClone`) or a member of the DOM read on its type
  * (`Element.replaceChildren`), and a declaration by hand (`declare const crypto`).
@@ -145,7 +157,12 @@ export async function findWebApiFindings(
   files: readonly string[],
 ): Promise<readonly ScriptFinding[]> {
   try {
-    const found = await findUnsupportedWebApis({ root, project: SAFARI_PROJECT, files });
+    const found = await findUnsupportedWebApis({
+      root,
+      project: SAFARI_PROJECT,
+      files,
+      partialTaken: PARTIAL_TAKEN.map(({ api }) => api),
+    });
     return found.map(({ file, line, rule, message }) => ({
       file,
       line,

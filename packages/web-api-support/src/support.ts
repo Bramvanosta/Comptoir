@@ -69,14 +69,19 @@ function versionOf(version: string | false | null | undefined): string | undefin
 
 /**
  * Whether a statement says the browser has the feature at that version as written: without a
- * flag, a prefix or another name, and not in part, as the check of the stylesheets reads it.
+ * flag, a prefix or another name, and not in part unless its part is taken, as the check of the
+ * stylesheets reads it.
  */
-function holds(statement: SimpleSupportStatement, version: string): boolean {
+function holds(
+  statement: SimpleSupportStatement,
+  version: string,
+  isPartialTaken: boolean,
+): boolean {
   const added = versionOf(statement.version_added);
   const removed = versionOf(statement.version_removed);
   return (
     statement.flags === undefined &&
-    statement.partial_implementation !== true &&
+    (statement.partial_implementation !== true || isPartialTaken) &&
     statement.prefix === undefined &&
     statement.alternative_name === undefined &&
     added !== undefined &&
@@ -89,11 +94,12 @@ function holds(statement: SimpleSupportStatement, version: string): boolean {
 export function lackingIn(
   support: SupportBlock,
   browsers: readonly Browser[],
+  isPartialTaken = false,
 ): Browser | undefined {
   return browsers.find(({ name, version }) => {
     const ofBrowser = support[name];
     const statements = ofBrowser === undefined ? [] : [ofBrowser].flat();
-    return !statements.some((statement) => holds(statement, version));
+    return !statements.some((statement) => holds(statement, version, isPartialTaken));
   });
 }
 
