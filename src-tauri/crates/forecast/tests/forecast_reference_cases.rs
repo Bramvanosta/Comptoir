@@ -5,18 +5,22 @@
 //! writes; and the cash plan and the financing plan as "The loans and the cash plan of the first
 //! year" and "Years 2 and 3" write them (CPT-27.7 AC1 to AC3 and AC5); and the first year of the
 //! base, of each scenario of the set and of the sensitivity as "Scenarios, the sensitivity and an
-//! incomplete cost" writes them (CPT-27.8 AC2 and AC3). Every figure is an example of a fictional
-//! tea room.
+//! incomplete cost" writes them (CPT-27.8 AC2 and AC3), and the base with "Commandes de fêtes"
+//! added, each figure with the bound the case writes, the sale month by month and the cost rate of
+//! an amount on Commande (CPT-27.9 AC2 and AC3). Every figure is an example of a fictional tea
+//! room.
 
 mod support;
 
 use std::sync::Arc;
 
 use comptoir_example_data::{ForecastCase, ForecastValue, forecast_cases};
+use comptoir_forecast::Bound;
 use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
     CashFlows, CashPlan, InTheScenario, Month, ResultFigures, ResultOfTheYears, ResultPorts,
-    SENSITIVITY_PERCENTAGES, ScenarioChanges, read_cash_plan, read_result_of_the_years,
+    SENSITIVITY_PERCENTAGES, SaleUnitPorts, SalesOfTheYearPorts, ScenarioChanges, read_cash_plan,
+    read_result_of_the_years, read_sale_unit, read_sales_of_the_year,
 };
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::InMemoryWriteUnit;
@@ -24,9 +28,10 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, at_once};
 use comptoir_kernel::{Amount, Ratio};
 use support::{
-    the_charges_of_the_set, the_financing_of_the_set, the_forecast_of_the_set,
-    the_investments_of_the_set, the_products_of_the_set, the_sales_of_the_set,
-    the_scenarios_of_the_set, the_staff_of_the_set, the_venue_of_the_set,
+    fetes, the_charges_of_the_set, the_charges_with_the_card_on_fetes, the_financing_of_the_set,
+    the_forecast_of_the_set, the_investments_of_the_set, the_products_of_the_set,
+    the_sales_of_the_set, the_sales_with_fetes, the_scenarios_of_the_set, the_staff_of_the_set,
+    the_venue_of_the_set,
 };
 
 /// The time of the unit of these cases.
@@ -34,9 +39,21 @@ const NOW: &str = "2026-12-22T09:00:00Z";
 
 /// The forecast of the set in a unit of the store in memory.
 fn the_forecast_in_a_unit() -> InMemoryWriteUnit<InMemoryForecast> {
+    a_unit_holding(the_sales_of_the_set(), the_charges_of_the_set())
+}
+
+/// The forecast of the set with "Commandes de fêtes", the card taken on it too, in a unit.
+fn the_forecast_with_fetes_in_a_unit() -> InMemoryWriteUnit<InMemoryForecast> {
+    a_unit_holding(the_sales_with_fetes(), the_charges_with_the_card_on_fetes())
+}
+
+fn a_unit_holding(
+    sales: Vec<comptoir_forecast::Sale>,
+    charges: Vec<comptoir_forecast::Charge>,
+) -> InMemoryWriteUnit<InMemoryForecast> {
     let store = InMemoryForecast::holding(the_forecast_of_the_set())
-        .with_sales(the_sales_of_the_set())
-        .with_charges(the_charges_of_the_set())
+        .with_sales(sales)
+        .with_charges(charges)
         .with_staff(the_staff_of_the_set())
         .with_investments(the_investments_of_the_set())
         .with_financing(the_financing_of_the_set())
@@ -527,6 +544,146 @@ fn the_first_year_of_each_scenario_and_of_the_sensitivity_is_the_reference_case(
         }
         if Some(lowest.month) != month_written(table.cell(row, "Lowest month")) {
             differing.push(format!("{line}: lowest in {}", lowest.month));
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+}
+
+/// The bound the reference cases write before a figure: `at least`, `at most` or none.
+fn bound_written(value: &ForecastValue) -> Bound {
+    match value.bound() {
+        comptoir_example_data::Bound::Equal => Bound::Exact,
+        comptoir_example_data::Bound::AtLeast => Bound::AtLeast,
+        comptoir_example_data::Bound::AtMost => Bound::AtMost,
+    }
+}
+
+/// CPT-27.9 AC3: the first year of the base with "Commandes de fêtes" is the line the reference
+/// cases write, each figure with its bound: the turnover and the contributions on it exact, the
+/// variable costs and the break-evens at least, what is left, a month and the cash at most.
+#[test]
+fn the_first_year_with_commandes_de_fetes_is_the_reference_case() {
+    let case = the_case("Scenarios, the sensitivity and an incomplete cost");
+    let table = case
+        .table("Scenario")
+        .unwrap_or_else(|| panic!("the case holds the scenarios"));
+    let row = (table.rows_of("With Commandes de fêtes").first().copied())
+        .unwrap_or_else(|| panic!("the case writes the base with the fêtes"));
+    let unit = the_forecast_with_fetes_in_a_unit();
+    let (products, venue) = (the_products_of_the_set(), the_venue_of_the_set());
+    let ports = || ResultPorts {
+        forecast: &unit,
+        products: &products,
+        venue: &venue,
+    };
+    let result = at_once(read_result_of_the_years(ports()))
+        .unwrap_or_else(|e| panic!("the result: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"));
+    let plan = at_once(read_cash_plan(ports()))
+        .unwrap_or_else(|e| panic!("the cash plan: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"));
+    let first = result.year(0).unwrap_or_else(|| panic!("the first year"));
+    let lowest = plan
+        .lowest(0)
+        .unwrap_or_else(|| panic!("the first year's months"));
+    let lacking = || panic!("the first year breaks even");
+    let without = result.break_even_without_pay().unwrap_or_else(lacking);
+    let with = result.break_even_with_pay().unwrap_or_else(lacking);
+    let bounds = result.bounds;
+
+    let mut differing = Vec::new();
+    for (column, amount, bound) in [
+        ("Turnover", first.turnover.clone(), Bound::Exact),
+        (
+            "Variable costs",
+            first.variable_costs(),
+            bounds.of_the_costs(),
+        ),
+        (
+            "Contributions",
+            first.contributions.clone(),
+            bounds.of_the_contributions(),
+        ),
+        ("Left", first.left(), bounds.of_what_is_left()),
+        (
+            "Left a month",
+            result.left_a_month(0).unwrap_or_else(|| panic!("a month")),
+            bounds.of_what_is_left(),
+        ),
+        ("Lowest", lowest.end.clone(), plan.bounds.of_the_cash()),
+        ("Break-even without pay", without.turnover, without.bound),
+        ("Break-even with pay", with.turnover, with.bound),
+    ] {
+        let cell = table
+            .cell(row, column)
+            .unwrap_or_else(|| panic!("the case writes {column}"));
+        if !writes(cell, amount.euros()) || bound_written(cell) != bound {
+            differing.push(format!("{column}: {bound:?} {amount:?}"));
+        }
+    }
+    if Some(lowest.month) != month_written(table.cell(row, "Lowest month")) {
+        differing.push(format!("lowest in {}", lowest.month));
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+}
+
+/// CPT-27.9 AC2: "Commandes de fêtes" costs at least the cost rate of an amount on Commande the
+/// reference cases write, and each of its months is the line they write, its cost at least.
+#[test]
+fn commandes_de_fetes_month_by_month_is_the_reference_case() {
+    let case = the_case("Scenarios, the sensitivity and an incomplete cost");
+    let unit = the_forecast_with_fetes_in_a_unit();
+    let (products, venue) = (the_products_of_the_set(), the_venue_of_the_set());
+    let sale_unit = at_once(read_sale_unit(
+        SaleUnitPorts {
+            sales: &unit,
+            products: &products,
+            venue: &venue,
+        },
+        fetes(),
+    ))
+    .unwrap_or_else(|e| panic!("the unit: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let rate_written = case
+        .figure("Cost rate of an amount on Commande")
+        .unwrap_or_else(|| panic!("the case writes the cost rate"));
+    let rate = (sale_unit.cost_rate.clone()).unwrap_or_else(|| panic!("Commande has a rate"));
+    assert!(writes(rate_written, &rate), "{rate:?}");
+    assert_eq!(bound_written(rate_written), Bound::AtLeast);
+    assert!(!sale_unit.cost_is_complete());
+
+    let sales = at_once(read_sales_of_the_year(SalesOfTheYearPorts {
+        forecast: &unit,
+        products: &products,
+        venue: &venue,
+    }))
+    .unwrap_or_else(|e| panic!("the sales: {e}"))
+    .unwrap_or_else(|| panic!("the forecast is started"));
+    let of_fetes = sales.sale(fetes()).unwrap_or_else(|| panic!("the fêtes"));
+    let table = case
+        .table("Month")
+        .unwrap_or_else(|| panic!("the case holds the months of the fêtes"));
+    assert_eq!(table.rows.len(), 12);
+    let mut differing = Vec::new();
+    for (row, (month, figures)) in table.rows.iter().zip(&of_fetes.months) {
+        if month_written(row.first()) != Some(*month) {
+            differing.push(format!("{month}: not the month written"));
+        }
+        for (column, value, bound) in [
+            ("Turnover", figures.turnover.euros().clone(), Bound::Exact),
+            (
+                "Cost",
+                figures.cost.euros().clone(),
+                of_fetes.bound_of_the_cost(),
+            ),
+            ("Hours", figures.hours.clone(), Bound::Exact),
+        ] {
+            let cell = table
+                .cell(row, column)
+                .unwrap_or_else(|| panic!("the case writes {column}"));
+            if !writes(cell, &value) || bound_written(cell) != bound {
+                differing.push(format!("{month} {column}: {bound:?} {value:?}"));
+            }
         }
     }
     assert!(differing.is_empty(), "{differing:#?}");

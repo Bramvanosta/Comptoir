@@ -4,6 +4,7 @@ use super::charge::{Charge, ChargeId, ChargeKind};
 use super::charges_of_the_years::{ChargeFigures, ChargesOfTheYears, YEARS};
 use super::financing::{Financing, LoanSchedule, TheStart};
 use super::forecast::Forecast;
+use super::incomplete_cost::Bounds;
 use super::investment::Investment;
 use super::month::{MONTHS_IN_A_YEAR, Month};
 use super::result::{ResultFigures, ResultOfTheYears};
@@ -144,13 +145,17 @@ impl FinancingPlanYear {
 /// capital of the loans and the drawings, the charges of each year in their month rather than
 /// spread, and no depreciation (decisions.md, "The forecast, redrawn from a spreadsheet", choices
 /// 4, 9 and 14); at a venue subject to VAT, the VAT of what comes in and goes out and the VAT due
-/// paid (choice 8). Every figure exact, never rounded.
+/// paid (choice 8). Every figure exact, never rounded; when a cost of the sales leaves something
+/// out, each says the bound of its result (`Bounds`): the variable costs at least, the account at
+/// most.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashPlan {
     /// The thirty-six months from the first month.
     pub months: Vec<CashMonth>,
     /// The three years.
     pub financing_plan: Vec<FinancingPlanYear>,
+    /// Those of the result it is computed from.
+    pub bounds: Bounds,
 }
 
 /// What the cash plan of a forecast is computed from.
@@ -314,6 +319,7 @@ impl CashPlan {
         Self {
             months,
             financing_plan,
+            bounds: result.bounds,
         }
     }
 

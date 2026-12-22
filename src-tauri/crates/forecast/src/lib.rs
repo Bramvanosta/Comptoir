@@ -22,7 +22,9 @@
 //! and paid at a venue subject to it, each charge and each investment carrying its rate, and the
 //! financing plan of each year. Its scenarios, each a name and its changes, every sale's units at a
 //! percentage applied on top of the values set on a sale, a charge, an investment, a loan or the
-//! pay, each change beside what the base scenario holds. Its application:
+//! pay, each change beside what the base scenario holds. A cost that leaves something out does not
+//! stop it: each figure computed from it says its bound, at least or at most, and what is missing
+//! is gathered with the sales it reaches. Its application:
 //! the use cases that start the forecast, proposing the venue's fixed charges, read and change it
 //! and a month of its calendar, each write journaled as `forecast`, those of its sales, journaled
 //! as `forecast-sale`, of its charges and its staff, journaled as `forecast-charge` and
@@ -125,13 +127,16 @@ pub use domain::forecast::{
     ForecastDescription, ForecastField, ForecastId, ForecastOutcome, HOURS_MESSAGE,
     HoursOfTheMonths, OWN_CONTRIBUTION_MESSAGE, PAY_MESSAGE, RATE_MESSAGE,
 };
+pub use domain::incomplete_cost::{Bound, Bounds, MissingInTheForecast};
 pub use domain::investment::{
     DEPRECIATION_MESSAGE, DepreciationOfTheYears, INVESTMENT_AMOUNT_MESSAGE,
     INVESTMENT_NAME_TAKEN_MESSAGE, INVESTMENT_RANGE_MESSAGE, Investment, InvestmentDescription,
     InvestmentField, InvestmentId, InvestmentOutcome, by_category,
 };
 pub use domain::month::{MONTHS_IN_A_YEAR, Month};
-pub use domain::product::{PieceCost, ProductForTheForecast, RecipeCost};
+pub use domain::product::{
+    MissingItem, MissingReason, NamedRecipe, PieceCost, ProductForTheForecast, RecipeCost,
+};
 pub use domain::result::{
     BreakEven, IncomeStatement, IncomeStatementLine, ResultFigures, ResultOfTheYears,
 };

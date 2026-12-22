@@ -2,9 +2,10 @@ use comptoir_kernel::{Amount, Ratio, Sign};
 
 use super::calendar::Season;
 use super::forecast::Forecast;
+use super::incomplete_cost::{Bound, MissingInTheForecast, gathered};
 use super::month::Month;
 use super::sale::{Sale, SaleId, SaleWay};
-use super::sale_unit::SaleUnit;
+use super::sale_unit::{MissingInAUnit, SaleUnit};
 
 /// A whole, in percent.
 const WHOLE_PERCENT: i64 = 100;
@@ -78,9 +79,25 @@ pub struct SaleOfTheYear {
     pub sale: SaleId,
     /// The twelve months of the first year, each with its figures.
     pub months: Vec<(Month, SaleFigures)>,
+    /// What its unit lacks (`SaleUnit::missing`).
+    pub missing: Vec<MissingInAUnit>,
 }
 
 impl SaleOfTheYear {
+    /// Whether its cost leaves nothing out (`SaleUnit::cost_is_complete`).
+    pub fn cost_is_complete(&self) -> bool {
+        !(self.missing.iter()).any(MissingInAUnit::leaves_the_cost_incomplete)
+    }
+
+    /// The bound of its cost each month and over the year, whatever it sells: at least when its
+    /// cost leaves something out ("Coût incomplet").
+    pub fn bound_of_the_cost(&self) -> Bound {
+        match self.cost_is_complete() {
+            true => Bound::Exact,
+            false => Bound::AtLeast,
+        }
+    }
+
     /// The figures of the first year: those of its months added.
     pub fn year(&self) -> SaleFigures {
         let mut months = self.months.iter().map(|(_, figures)| figures);
@@ -140,6 +157,7 @@ impl SalesOfTheYear {
                         (month, figures_of(sale, unit, at, days, season))
                     })
                     .collect(),
+                missing: unit.missing.clone(),
             })
             .collect();
         let together = (calendar.iter().enumerate())
@@ -177,6 +195,17 @@ impl SalesOfTheYear {
     /// The sale of this identifier over the year, none for a sale not given.
     pub fn sale(&self, id: SaleId) -> Option<&SaleOfTheYear> {
         self.sales.iter().find(|sale| sale.sale == id)
+    }
+
+    /// Whether the cost of every sale leaves nothing out.
+    pub fn cost_is_complete(&self) -> bool {
+        self.sales.iter().all(SaleOfTheYear::cost_is_complete)
+    }
+
+    /// What the costs of the sales leave out, each once with the sales it reaches, in the order
+    /// of the sales.
+    pub fn missing(&self) -> Vec<MissingInTheForecast> {
+        gathered((self.sales.iter()).map(|sale| (sale.sale, sale.missing.as_slice())))
     }
 
     /// The turnover of the first year.

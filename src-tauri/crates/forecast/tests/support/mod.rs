@@ -3,27 +3,31 @@
 //! example data, each product of the table of the products of the fourth part of
 //! `reference-cases.md` on its channel at its price, with its VAT rate there, its material, its
 //! energy, its packaging and the flat amount of its channel, and its working time, and the cost of
-//! a piece of "Formule brunch". The venue is made not subject to VAT, as the reference cases are: a
-//! price is the price typed. Every figure is an example of a fictional tea room.
+//! a piece of "Formule brunch"; then the five products of Commande as "Scenarios, the sensitivity
+//! and an incomplete cost" writes them, the entremets missing what its full cost case misses, and
+//! Événement selling none; and "Commandes de fêtes", the sale that case adds. The venue is made not
+//! subject to VAT, as the reference cases are: a price is the price typed. Every figure is an
+//! example of a fictional tea room.
 
 #![allow(dead_code)]
 
 use comptoir_example_data::{
-    ExampleAid, ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData,
-    ExampleEstimate, ExampleForecastCharge, ExampleForecastSale, ExampleInvestment, ExampleLoan,
-    ExampleMonth, ExampleProduct, ExampleSaleWay, ExampleScenario, ExampleScenarioChange,
-    ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data, forecast_cases,
-    forecast_id,
+    Bound, ExampleAid, ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase,
+    ExampleData, ExampleEstimate, ExampleForecastCharge, ExampleForecastSale, ExampleInvestment,
+    ExampleLoan, ExampleMonth, ExampleProduct, ExampleSaleWay, ExampleScenario,
+    ExampleScenarioChange, ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue,
+    MissingLine, example_data, forecast_cases, forecast_id, full_cost_cases,
 };
 use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     AssumptionSource, BasketLine, ChangeOfAScenario, ChannelId, Charge, ChargeDescription,
     ChargeId, ChargeKind, ContributionBase, DatedChange, Estimate, Financing, FinancingDescription,
     FinancingId, FinancingKind, Forecast, ForecastDescription, ForecastId, Helper, Investment,
-    InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost, Product,
-    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleValue, SaleWay, Scenario,
-    ScenarioChange, ScenarioChangeId, ScenarioDescription, ScenarioId, Season, SharedSales,
-    StaffMember, StaffMemberDescription, StaffMemberId, default_vat_rate,
+    InvestmentDescription, InvestmentId, MarketPieces, MissingItem, MissingReason, Month,
+    NamedRecipe, OfTheMonths, PieceCost, Product, ProductForTheForecast, RecipeCost, Sale,
+    SaleDescription, SaleId, SaleValue, SaleWay, Scenario, ScenarioChange, ScenarioChangeId,
+    ScenarioDescription, ScenarioId, Season, SharedSales, StaffMember, StaffMemberDescription,
+    StaffMemberId, default_vat_rate,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -256,15 +260,89 @@ fn vat_rate_of(data: &ExampleData, product: Product, channel_id: Uuid) -> Ratio 
         .unwrap_or_else(Ratio::zero)
 }
 
-/// The products of the set in memory, from the table of the products of the reference cases of
-/// the forecast: each on its channel, and "Formule brunch", written on no channel, as a recipe.
+/// The recipe of the set of this name, with its identifier.
+fn named_recipe(name: &str) -> NamedRecipe {
+    let Product::Recipe(id) = product(name) else {
+        panic!("{name} is a recipe of the set");
+    };
+    NamedRecipe {
+        id,
+        name: name.to_string(),
+    }
+}
+
+/// What the full cost of a product misses as the reference cases of the full cost write it, each
+/// line an item held by the recipe it goes through, or else by the product's own.
+pub fn missing_of(product_name: &str) -> Vec<MissingItem> {
+    let cases = full_cost_cases();
+    let case = (cases.iter())
+        .find(|case| case.product == product_name)
+        .unwrap_or_else(|| panic!("the reference cases hold the full cost of {product_name}"));
+    (case.missing.iter()).map(item_of).collect()
+}
+
+fn item_of(line: &MissingLine) -> MissingItem {
+    let holder = line.through.as_deref().unwrap_or(&line.recipe);
+    let (article, reason) = match line.reason {
+        comptoir_example_data::MissingReason::NoOffer => {
+            let Product::Article(article) = product(&line.missing) else {
+                panic!("{} is an article of the set", line.missing);
+            };
+            (Some(article), MissingReason::NoOffer)
+        }
+        comptoir_example_data::MissingReason::NameWithoutAnAppliance => {
+            let step = line
+                .step
+                .unwrap_or_else(|| panic!("a name without an appliance is at a step"));
+            (None, MissingReason::NameWithoutAnAppliance { step })
+        }
+    };
+    MissingItem {
+        name: line.missing.clone(),
+        article,
+        reason,
+        recipe: Some(named_recipe(holder)),
+    }
+}
+
+/// The products of the set in memory, from the tables of the products of the reference cases of
+/// the forecast: each on its channel, "Formule brunch", written on no channel, as a recipe, and
+/// the five products of Commande, the entremets missing what its full cost case misses; Événement
+/// sells none.
 pub fn the_products_of_the_set() -> InMemoryProducts {
+    the_products_of_the_set_where(|_| {})
+}
+
+/// The products of the set, each product of a channel as a change makes it.
+pub fn the_products_of_the_set_where(
+    change: impl Fn(&mut ProductForTheForecast),
+) -> InMemoryProducts {
+    let products = products_of_the_case(
+        InMemoryProducts::default(),
+        "The sales of the first year",
+        &change,
+    );
+    let products = products_of_the_case(
+        products,
+        "Scenarios, the sensitivity and an incomplete cost",
+        &change,
+    );
+    products.selling(channel("Événement"), Vec::new())
+}
+
+/// The products of the table of a case of the forecast, after those given, each as the change
+/// makes it.
+fn products_of_the_case(
+    mut products: InMemoryProducts,
+    name: &str,
+    change: &impl Fn(&mut ProductForTheForecast),
+) -> InMemoryProducts {
     let data = example_data();
     let cases = forecast_cases();
     let case = cases
         .iter()
-        .find(|case| case.name == "The sales of the first year")
-        .unwrap_or_else(|| panic!("the reference cases hold the sales of the first year"));
+        .find(|case| case.name == name)
+        .unwrap_or_else(|| panic!("the reference cases hold {name}"));
     let table = case
         .table("Product")
         .unwrap_or_else(|| panic!("the case holds the table of the products"));
@@ -274,7 +352,6 @@ pub fn the_products_of_the_set() -> InMemoryProducts {
             .unwrap_or_else(|| panic!("the table has the column {name}"))
             .clone()
     };
-    let mut products = InMemoryProducts::default();
     for row in &table.rows {
         let name = cell(row, "Product").text().unwrap_or_default().to_string();
         let found = product(&name);
@@ -302,7 +379,11 @@ pub fn the_products_of_the_set() -> InMemoryProducts {
             .clone()
             .unwrap_or_else(Amount::zero);
         let packaging = euros(&cell(row, "Channel costs")).minus(&flat_amount);
-        let on_the_channel = ProductForTheForecast {
+        let missing = match cell(row, "Cost").bound() {
+            Bound::AtLeast => missing_of(&name),
+            _ => Vec::new(),
+        };
+        let mut on_the_channel = ProductForTheForecast {
             product: found,
             name,
             price: euros(&cell(row, "Price")),
@@ -313,9 +394,10 @@ pub fn the_products_of_the_set() -> InMemoryProducts {
                 packaging,
                 flat_amount,
                 working_time: figure(&cell(row, "Working time")),
-                missing: Vec::new(),
+                missing,
             },
         };
+        change(&mut on_the_channel);
         products = products.selling(channel_of_the_set.id.into(), vec![on_the_channel]);
     }
     products
@@ -596,5 +678,69 @@ fn scenario_of(scenario: &ExampleScenario) -> Scenario {
 pub fn the_scenarios_of_the_set() -> Vec<Scenario> {
     (example_data().forecast.scenarios.iter())
         .map(scenario_of)
+        .collect()
+}
+
+/// "Commandes de fêtes", the sale "Scenarios, the sensitivity and an incomplete cost" adds to the
+/// set: 3 600 € over the year on Commande, 0, 4, 6, 14, 14, 8, 4, 2, 4, 6, 8 and 30 % from January
+/// to December, 1 h for each 100 €, estimated, the fifth sale. Its cost follows the five products
+/// of Commande, the entremets among them.
+pub fn commandes_de_fetes() -> Sale {
+    let shares = [0, 4, 6, 14, 14, 8, 4, 2, 4, 6, 8, 30].map(Ratio::from);
+    Sale::define(SaleDescription {
+        id: fetes(),
+        forecast_id: the_forecast_id(),
+        name: "Commandes de fêtes".to_string(),
+        channel_id: channel("Commande"),
+        way: SaleWay::AmountOverTheYear {
+            amount: Amount::of_euros(Ratio::from(3600)),
+            shares: months(&shares),
+            hours_per_100_euros: Ratio::one(),
+            last_year_shares: None,
+        },
+        source: AssumptionSource::Estimated,
+        note: None,
+        last_year: None,
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+pub fn fetes() -> SaleId {
+    sale_of_the_set(5)
+}
+
+/// The sales of the set, then "Commandes de fêtes".
+pub fn the_sales_with_fetes() -> Vec<Sale> {
+    let mut sales = the_sales_of_the_set();
+    sales.push(commandes_de_fetes());
+    sales
+}
+
+/// The charges of the set, the card taken on "Commandes de fêtes" too, as a sale added later joins
+/// the sales the card is taken on (decisions.md, "The choices of the tickets of M4", 6).
+pub fn the_charges_with_the_card_on_fetes() -> Vec<Charge> {
+    (the_charges_of_the_set().into_iter())
+        .map(|charge| {
+            let description = charge.description();
+            let ChargeKind::ShareOfSales {
+                rate,
+                sales: SharedSales::Named(mut named),
+            } = description.kind.clone()
+            else {
+                return charge;
+            };
+            if charge.id() != carte_bancaire() {
+                return charge;
+            }
+            named.push(fetes());
+            Charge::define(ChargeDescription {
+                kind: ChargeKind::ShareOfSales {
+                    rate,
+                    sales: SharedSales::Named(named),
+                },
+                ..description
+            })
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        })
         .collect()
 }

@@ -1,7 +1,7 @@
 use comptoir_kernel::{Amount, Ratio, Sign};
 
-use super::product::{ProductForTheForecast, RecipeCost};
-use super::sale::{Product, RecipeId, Sale, SaleWay};
+use super::product::{MissingItem, ProductForTheForecast, RecipeCost};
+use super::sale::{ChannelId, Product, RecipeId, Sale, SaleWay};
 use super::vat::vat_on;
 
 /// A whole, in percent.
@@ -79,16 +79,30 @@ impl VatOnTheChannel {
 }
 
 /// What a unit of a sale lacks to be complete.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MissingInAUnit {
-    /// What lacks a price, by its name, in a product or in the formula.
-    Price(String),
+    /// What the cost of a product of the channel, or of the formula of a gathering, leaves out:
+    /// the product whose cost misses it, and the item with its reason and the recipe that holds it.
+    Item { product: Product, item: MissingItem },
+    /// The channel of an amount over the year sells no product ("aucun produit sur ce canal"), so
+    /// no cost rate: its 100 € cost nothing, at least.
+    NoProductOnTheChannel(ChannelId),
     /// A product of the basket or of the market no longer sold on the channel: its value and its
     /// cost are left out.
     ProductNotOnTheChannel(Product),
     /// The formula of a gathering, which no recipe of the station is any longer: its cost is left
     /// out.
     Formula(RecipeId),
+}
+
+impl MissingInAUnit {
+    /// Whether it leaves the cost of the unit incomplete, what the unit costs at least: anything
+    /// but a product no longer on the channel, which leaves out its value with its cost, so that
+    /// the unit is exact for what it still sells (decisions.md, "An incomplete cost in the
+    /// forecast").
+    pub fn leaves_the_cost_incomplete(&self) -> bool {
+        !matches!(self, Self::ProductNotOnTheChannel(_))
+    }
 }
 
 /// What a product of a basket or of a market brings and costs in one unit: a visitor's quantity
@@ -133,7 +147,18 @@ pub struct SaleUnit {
     pub cost_rate: Option<Ratio>,
     /// The products of a basket or of a market forecast product by product, in their order.
     pub lines: Vec<UnitLine>,
+    /// What the unit lacks, each once: what the costs of its products or of its formula leave
+    /// out, in their order, a product no longer on the channel, the formula no longer a recipe, or
+    /// no product on the channel of an amount.
     pub missing: Vec<MissingInAUnit>,
+}
+
+impl SaleUnit {
+    /// Whether its cost leaves nothing out; otherwise its cost is what it costs at least
+    /// (`MissingInAUnit::leaves_the_cost_incomplete`).
+    pub fn cost_is_complete(&self) -> bool {
+        !(self.missing.iter()).any(MissingInAUnit::leaves_the_cost_incomplete)
+    }
 }
 
 /// The unit of a sale at a venue not subject to VAT, from the products of its channel and, for a
@@ -205,7 +230,11 @@ pub fn unit_on(
             lines: Vec::new(),
             missing: formula.map_or_else(
                 || vec![MissingInAUnit::Formula(*recipe)],
-                |cost| prices_missing(&cost.missing),
+                |cost| {
+                    let mut missing = Vec::new();
+                    add_missing(&mut missing, Product::Recipe(*recipe), &cost.missing);
+                    missing
+                },
             ),
         },
         SaleWay::AmountOverTheYear {
@@ -218,8 +247,11 @@ pub fn unit_on(
                 .as_ref()
                 .map_or_else(Amount::zero, |rate| value.times(&percent(rate)));
             let mut missing = Vec::new();
+            if products.is_empty() {
+                missing.push(MissingInAUnit::NoProductOnTheChannel(sale.channel_id()));
+            }
             for product in products {
-                add_missing(&mut missing, &product.cost.missing);
+                add_missing(&mut missing, product.product, &product.cost.missing);
             }
             SaleUnit {
                 kind: SaleUnitKind::HundredEuros,
@@ -266,15 +298,13 @@ fn percent(rate: &Ratio) -> Ratio {
     rate.times(&Ratio::of(1, WHOLE_PERCENT))
 }
 
-fn prices_missing(names: &[String]) -> Vec<MissingInAUnit> {
-    let mut missing = Vec::new();
-    add_missing(&mut missing, names);
-    missing
-}
-
-fn add_missing(missing: &mut Vec<MissingInAUnit>, names: &[String]) {
-    for name in names {
-        let lacking = MissingInAUnit::Price(name.clone());
+/// What the cost of a product leaves out, each item once.
+fn add_missing(missing: &mut Vec<MissingInAUnit>, product: Product, items: &[MissingItem]) {
+    for item in items {
+        let lacking = MissingInAUnit::Item {
+            product,
+            item: item.clone(),
+        };
         if !missing.contains(&lacking) {
             missing.push(lacking);
         }
@@ -295,7 +325,7 @@ fn of_the_lines(
             missing.push(MissingInAUnit::ProductNotOnTheChannel(product));
             continue;
         };
-        add_missing(&mut missing, &found.cost.missing);
+        add_missing(&mut missing, product, &found.cost.missing);
         let (price, vat_of_a_piece) = vat.of_a_piece(found);
         lines.push(UnitLine {
             product,
