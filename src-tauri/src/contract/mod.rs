@@ -132,10 +132,11 @@ pub use forecast_charges::{
 };
 pub use forecast_figures::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,
-    ChangeOfAYearShown, FigureCell, FigureLine, FigureLines, FigureRow, FigureTable, FigureTone,
-    ForecastToolbar, IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow,
-    SalesOfTheYearShown, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
-    ShownForecastYear, StatementPart, WhatChangesShown, WhatIsLeftShown,
+    ChangeOfAYearShown, DatedChangeSaid, DatedChangesSaid, FigureCell, FigureLine, FigureLines,
+    FigureRow, FigureTable, FigureTone, FirstMonthShown, ForecastToolbar, IncompleteCallout,
+    MissingOpens, MissingShown, SaleOfTheYearRow, SalesOfTheYearShown, ShownForecastCash,
+    ShownForecastSummary, ShownForecastThreeYears, ShownForecastYear, StatementPart,
+    WhatChangesShown, WhatIsLeftShown,
 };
 pub use forecast_investments::{
     AidAddition, AidChangeGiven, FinancingRow, FinancingRowOf, InvestmentAddition,

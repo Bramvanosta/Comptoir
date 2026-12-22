@@ -7,6 +7,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::forecast::{SaleWayKey, ShownCalendar};
+use super::forecast_charges::ChangeMonthShown;
 
 /// The tone a figure is shown in: as it is, good against the aim, warn for a bound or a figure
 /// under the aim, bad for a figure of trouble under zero; muted for a difference of a scenario
@@ -213,7 +214,8 @@ pub struct FigureCell {
 }
 
 /// A row of a table of figures: its label, its detail (`et amortissements`), its cells in the
-/// order of the columns, and whether it is a total.
+/// order of the columns, whether it is a total, and whether its cells are figures in the display
+/// face (`Par mois, objectif 1 800 €` over the three years), left out when they are not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FigureRow {
@@ -221,6 +223,9 @@ pub struct FigureRow {
     pub detail: Option<String>,
     pub cells: Vec<FigureCell>,
     pub total: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[specta(optional)]
+    pub figure: bool,
 }
 
 /// A table of figures: its title and subtitle, the heading of its first column, the headings of
@@ -282,16 +287,49 @@ pub struct ChangeOfAYearShown {
     pub value: String,
 }
 
-/// What the three years change: the sales of years 2 and 3, each on the year before, and the
-/// dated changes of the charges said (`Loyer à 450 € dès janv. 2029`, `aucune`), changed in
-/// Charges.
+/// The first month of the forecast as "Premier mois" shows it (CPT-27.29): its label, the month
+/// as the wire writes it (`2027-01`) and said (`janvier 2027`), and the months it may be changed
+/// to, those of the two years after today, the first month among them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FirstMonthShown {
+    pub label: String,
+    pub month: String,
+    pub shown: String,
+    pub choices: Vec<ChangeMonthShown>,
+}
+
+/// A dated change of a charge as "Charges datées" says it (`Loyer à 450 € dès janv. 2029`), and
+/// the charge it opens on Charges.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedChangeSaid {
+    pub charge_id: String,
+    pub said: String,
+}
+
+/// "Charges datées": its label, its detail (`se changent dans Charges`), each dated change of the
+/// charges in the order of the charges then of their months, and what it says without one
+/// (`aucune`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedChangesSaid {
+    pub label: String,
+    pub detail: String,
+    pub changes: Vec<DatedChangeSaid>,
+    pub none_said: String,
+}
+
+/// What the three years change: the first month, the sales of years 2 and 3, each on the year
+/// before, and the dated changes of the charges, changed in Charges.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WhatChangesShown {
     pub title: String,
+    pub first_month: FirstMonthShown,
     pub second_year: ChangeOfAYearShown,
     pub third_year: ChangeOfAYearShown,
-    pub dated_changes: FigureLine,
+    pub dated_changes: DatedChangesSaid,
 }
 
 /// The three years (`Previsionnel-trois-ans`): the toolbar, what changes over them, and the
