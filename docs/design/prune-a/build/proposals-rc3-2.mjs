@@ -7,7 +7,9 @@
 //   CPT-39. Appareils aligned with Établissement: the price of the kWh in the head as today, the
 //     appliances as a table like the fixed charges, the appliance selected shown and changed in the
 //     inspector, "Ajouter un appareil" under the table opening the new appliance in the inspector,
-//     as "Ajouter une charge" does; without an appliance, an empty state and no inspector.
+//     as "Ajouter une charge" does; without an appliance, an empty state and no inspector. Each
+//     appliance carries its icon, as a recipe or an article does: in its row, and in the head of
+//     the inspector, whose badge opens the grid of the catalogue.
 // Example data only: the appliances, their recipes and the kWh at 0,25 € are those of the example
 // data set (src-tauri/crates/example-data); the spending by month is made up for the example.
 import { X, T, B, sec, isec, field, tf, screen, label, sgroup, srow, toggle, glyph, NAV, scrRec } from "./screens.mjs";
@@ -91,13 +93,14 @@ const scrSpendingClosed = () => scrRec(settingsWindow("Assistant", assistantPane
 const scrSpendingOpen = () => scrRec(settingsWindow("Assistant", assistantPane(true, 9)));
 
 // ---------- CPT-39. Appareils, aligned with Établissement ----------
-// the five appliances of the example data set: name, power, utilisation, the recipes it serves in
+// the five appliances of the example data set: name, power, utilisation, the recipes it serves in,
+// and the icon its name suggests
 const APPS = [
-  ["Four ventilé", "6 kW", 60, "5 recettes"],
-  ["Plaque à induction", "3,5 kW", 100, "5 recettes"],
-  ["Batteur mélangeur", "0,8 kW", 100, "1 recette"],
-  ["Cellule de refroidissement", "1,2 kW", 100, null],
-  ["Bouilloire", "2 kW", 100, "1 recette"],
+  ["Four ventilé", "6 kW", 60, "5 recettes", "four"],
+  ["Plaque à induction", "3,5 kW", 100, "5 recettes", "plaque-cuisson"],
+  ["Batteur mélangeur", "0,8 kW", 100, "1 recette", "batteur"],
+  ["Cellule de refroidissement", "1,2 kW", 100, null, "cellule-refroidissement"],
+  ["Bouilloire", "2 kW", 100, "1 recette", "bouilloire"],
 ];
 // the oven's steps, each recipe with the time of its oven and its energy per batch at 0,25 € the kWh
 const OVEN = [
@@ -132,7 +135,7 @@ const appTable = (sel, adding) => T("div", { className: "pa-list" },
   T("table", { className: "pa-table" },
     T("thead", {}, T("tr", {}, T("th", {}, "Appareil"), T("th", { className: "is-end" }, "Puissance"), T("th", { style: { width: 168 } }, "Utilisation"), T("th", {}, "Sert dans"))),
     T("tbody", {}, APPS.map((a, i) => T("tr", { className: i === sel ? "is-selected" : undefined },
-      T("td", {}, T("span", { className: "pa-cell-name" }, X("Badge", { hue: "signal", icon: "flame" }), T("span", { className: "pa-row-text" }, T("b", {}, a[0])))),
+      T("td", {}, T("span", { className: "pa-cell-name" }, X("Badge", { hue: "signal", icon: a[4] }), T("span", { className: "pa-row-text" }, T("b", {}, a[0])))),
       T("td", { className: "is-end" }, T("span", { className: "pa-num" }, a[1])),
       T("td", {}, T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
         T("div", { style: { width: 104 } }, X("MarginBar", { value: a[2], max: 100, tone: "signal", label: `Utilisation ${a[2]} %` })),
@@ -141,9 +144,10 @@ const appTable = (sel, adding) => T("div", { className: "pa-list" },
   T("div", { className: "pa-row is-add", style: { borderTop: "1px solid var(--line)", ...(adding ? { background: "var(--selected)" } : {}) } }, X("Icon", { name: "plus", size: 16 }), T("span", {}, "Ajouter un appareil")));
 
 const UTIL_HINT = "La part du temps où il tire sa pleine puissance.";
-// the inspector: the appliance selected, changed in place as a charge is
+// the inspector: the appliance selected, changed in place as a charge is; its badge, its icon,
+// opens the grid of the catalogue as the badge of a recipe or an article does
 const appInspector = [
-  X("InspectorHeader", { hue: "signal", icon: "flame", title: "Four ventilé", subtitle: "6 kW à 60 %, sert dans 5 recettes" }),
+  X("InspectorHeader", { hue: "signal", icon: "four", title: "Four ventilé", subtitle: "6 kW à 60 %, sert dans 5 recettes" }),
   isec("L'appareil", "",
     field("Nom", tf("Four ventilé")),
     T("div", { style: { marginTop: 10 } }, X("FieldGrid", { columns: "1fr 1fr" },
@@ -153,7 +157,8 @@ const appInspector = [
   isec("Sert dans", "5 recettes, par fournée", X("Lines", {}, OVEN.map(([r, t, e]) => X("Line", { label: r, value: `${t}, ${e}` })))),
   isec("", "", T("div", {}, B("Supprimer l'appareil", { size: "small", icon: "trash-2" }))),
 ];
-// the new appliance, in the inspector as a new charge is
+// the new appliance, in the inspector as a new charge is: the flame until it is added, its name
+// then suggesting its icon, as the name of an article does
 const newInspector = [
   X("InspectorHeader", { hue: "signal", icon: "flame", title: "Nouvel appareil" }),
   isec("", "",
@@ -173,7 +178,7 @@ const scrAppNew = () => screen({ side: side(5), toolbar: toolbar(SUBTITLE),
   inspector: newInspector });
 const scrAppEmpty = () => screen({ side: side(0), toolbar: toolbar("Les appareils dont l'énergie se compte à l'étape"),
   content: [kwhHead,
-    sec("Appareils", "", X("Panel", {}, X("EmptyState", { marks: [{ hue: "signal", icon: "flame" }, { hue: "signal", icon: "cooking-pot" }, { hue: "signal", icon: "blend" }],
+    sec("Appareils", "", X("Panel", {}, X("EmptyState", { marks: [{ hue: "signal", icon: "four" }, { hue: "signal", icon: "plaque-cuisson" }, { hue: "signal", icon: "batteur" }],
       title: "Pas encore d'appareil",
       text: "Le four, la plaque, le batteur : ce qui tire de l'électricité le temps d'une étape. Chaque recette en paie l'énergie : puissance × durée de l'étape × utilisation × prix du kWh." },
       T("div", { style: { marginTop: 16 } }, B("Ajouter un appareil", { variant: "primary", icon: "plus" })))))] });
@@ -182,7 +187,7 @@ const scrAppEmpty = () => screen({ side: side(0), toolbar: toolbar("Les appareil
 export const RC3_2_PROPOSALS = [
   ["Reglages-depenses-ia-ferme", "CPT-38. Réglages, Assistant : les dépenses de lecture par IA, fermées", scrSpendingClosed, "La ligne « Ce mois-ci » devient « Dépenses de lecture par IA » : le mois, son montant et ses lectures dans sa phrase, plus de chiffre seul à droite. Le chevron ouvre les 12 derniers mois ; fermé par défaut. Sous la section, une seule note : ce qui part chez Anthropic. La fenêtre fait 600 sur 520, sa sous-fenêtre défile jusqu'à la section.", 1280, 800],
   ["Reglages-depenses-ia-ouvert", "CPT-38. Réglages, Assistant : les 12 derniers mois", scrSpendingOpen, "Ouverte, la ligne montre une barre par mois, de janvier à décembre, le mois en cours en framboise avec son montant ; les autres disent le leur au survol, avec leurs lectures (ici octobre). Un mois sans lecture garde un trait sur la ligne de base. Dessous, le total : environ 3,10 $ sur 12 mois, 23 lectures.", 1280, 800],
-  ["Appareils-table", "CPT-39. Appareils comme Établissement : la table et l'appareil choisi", scrAppTable, "La tête garde le prix du kWh et « Modifier dans les Réglages », puis les noms sans appareil. Les appareils passent en table, comme les charges fixes : Appareil, Puissance, Utilisation avec sa barre, Sert dans. Le premier est choisi à l'ouverture. L'inspecteur le montre et le modifie : nom, puissance et utilisation enregistrés en sortant du champ, ce que coûte une heure de son énergie, les recettes où il sert avec sa durée et son coût par fournée, et sa suppression (⌘⌫ et le bandeau Annuler, comme une charge).", 1280, 800],
-  ["Appareils-nouveau", "CPT-39. Appareils : Ajouter un appareil", scrAppNew, "« Ajouter un appareil » sous la table, ou « Nouvel appareil » dans la barre, ouvre le nouvel appareil dans l'inspecteur, comme « Ajouter une charge » : son nom (le focus), sa puissance, son utilisation à 100 % par défaut, Annuler et « Ajouter l'appareil ». Une fois ajouté, il est choisi dans la table. Le formulaire de trois champs au pied de la liste disparaît.", 1280, 800],
+  ["Appareils-table", "CPT-39. Appareils comme Établissement : la table et l'appareil choisi", scrAppTable, "La tête garde le prix du kWh et « Modifier dans les Réglages », puis les noms sans appareil. Les appareils passent en table, comme les charges fixes : Appareil, Puissance, Utilisation avec sa barre, Sert dans. Chaque appareil porte son icône, comme une recette ou un article ; son badge dans l'inspecteur ouvre la grille du catalogue pour en choisir une autre. Le premier est choisi à l'ouverture. L'inspecteur le montre et le modifie : nom, puissance et utilisation enregistrés en sortant du champ, ce que coûte une heure de son énergie, les recettes où il sert avec sa durée et son coût par fournée, et sa suppression (⌘⌫ et le bandeau Annuler, comme une charge).", 1280, 800],
+  ["Appareils-nouveau", "CPT-39. Appareils : Ajouter un appareil", scrAppNew, "« Ajouter un appareil » sous la table, ou « Nouvel appareil » dans la barre, ouvre le nouvel appareil dans l'inspecteur, comme « Ajouter une charge » : son nom (le focus), sa puissance, son utilisation à 100 % par défaut, Annuler et « Ajouter l'appareil ». Une fois ajouté, il prend l'icône que son nom propose, la flamme sinon, et il est choisi dans la table. Le formulaire de trois champs au pied de la liste disparaît.", 1280, 800],
   ["Appareils-vide", "CPT-39. Appareils sans appareil", scrAppEmpty, "Comme Établissement : avec des appareils, l'un est toujours choisi, et « Comment se compte l'énergie d'une étape » passe dans l'inspecteur de l'appareil (« Son énergie »). Sans appareil, pas d'inspecteur : un état vide dit ce qu'est un appareil et la formule, avec « Ajouter un appareil ».", 1280, 800],
 ];
