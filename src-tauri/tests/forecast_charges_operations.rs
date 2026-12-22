@@ -618,3 +618,61 @@ async fn the_charges_of_a_forecast_not_started_are_refused() {
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));
 }
+
+/// CPT-27.28: what the screen of the charges needs beside its fields: an amount kept outside its
+/// range said, the months a dated change may count from with the one proposed, and the sales a
+/// share of sales may be taken on.
+#[tokio::test]
+async fn cpt_27_28_the_inspector_says_a_kept_amount_outside_its_range_and_its_choices() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let rent = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_charge_inner(&ports, LOYER, None).await
+    )))
+    .expect("the rent read");
+    let outside = the_same(on_both!(on_sqlite, in_memory, |ports| {
+        let change = given(json!({
+            "kind": { "kind": "each_month", "low": "120", "kept": "300", "high": "240" }
+        }));
+        as_json(change_forecast_charge_inner(&ports, ELECTRICITE, change).await)
+    }))
+    .expect("the electricity changed");
+    let card = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_charge_inner(&ports, CARTE_BANCAIRE, None).await
+    )))
+    .expect("the card read");
+
+    assert_eq!(rent["kind"]["keptSaid"], Value::Null);
+    let choices = rent["kind"]["fromChoices"].as_array().expect("its months");
+    assert_eq!(choices.len(), 36);
+    assert_eq!(
+        (choices.first().cloned(), choices.last().cloned()),
+        (
+            Some(json!({ "month": "2027-01", "shown": "janv. 2027" })),
+            Some(json!({ "month": "2029-12", "shown": "d\u{E9}c. 2029" })),
+        )
+    );
+    assert_eq!(rent["kind"]["fromProposed"], json!("2028-01"));
+    assert_eq!(
+        outside["charge"]["kind"]["keptSaid"],
+        json!(format!(
+            "Hors de la fourchette, 120 \u{E0} {}.",
+            euros("240")
+        ))
+    );
+    let names: Vec<Value> = (card["kind"]["saleChoices"]
+        .as_array()
+        .expect("the sales")
+        .iter())
+    .map(|sale| sale["name"].clone())
+    .collect();
+    assert_eq!(
+        names,
+        [
+            json!("Salon de th\u{E9}"),
+            json!("March\u{E9} du samedi"),
+            json!("Brunch du dimanche"),
+            json!("Go\u{FB}ters d'entreprise"),
+        ]
+    );
+}

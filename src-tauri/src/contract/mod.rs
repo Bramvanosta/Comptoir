@@ -123,12 +123,12 @@ pub use forecast::{
     VisitorsAndBasketShown,
 };
 pub use forecast_charges::{
-    ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection, DatedChangeGiven,
-    DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven, EachYearShown,
-    ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown, ForecastChargeWritten,
-    ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven, ShownForecastCharge,
-    ShownForecastCharges, ShownStaffMember, StaffMemberAddition, StaffMemberChangeGiven,
-    StaffMemberWritten, StartGiven, StartShown,
+    ChangeMonthShown, ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection,
+    DatedChangeGiven, DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven,
+    EachYearShown, ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown,
+    ForecastChargeWritten, ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven,
+    ShownForecastCharge, ShownForecastCharges, ShownStaffMember, StaffMemberAddition,
+    StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown,
 };
 pub use forecast_figures::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,

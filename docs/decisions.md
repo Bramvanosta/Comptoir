@@ -2851,3 +2851,15 @@ Claude's calls of 2026-12-22, made while building CPT-27.12 where the decisions 
 - **The calendar of the base in a scenario.** A scenario changes no month: the days and the seasons shown and written are the base's, the lines those of the scenario chosen, read again after a write.
 - **The refusals in French.** Days refused `invalid_days` say "Écris de 0 aux jours du mois, entiers ou demis, comme 22 ou 22,5." on their field (G-27.12-2), which keeps what was typed; a season not written says why over the table.
 - **The names of the fields.** Each month's days are named "Jours ouverts en août" and its season "Saison en août : Été" for assistive technology, the screen showing the month in the head of its column.
+
+### The charges and the staff on Charges
+
+Claude's calls of 2026-12-22, made while building CPT-27.28 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **What the core adds to the inspector of a charge.** The inspector of a charge of each month or of each year says a kept amount outside its range, `keptSaid` ("Hors de la fourchette, 120 à 240 €."), and gives the months a dated change may start from, `fromChoices`, the 36 months of the three years, with `fromProposed`, the first month of the second year without a change, or the first free; the inspector of a share of sales lists every sale of the forecast, `saleChoices`, to choose those it is taken on (G-27.22-2, G-27.28-4).
+- **A dated change added.** "Ajouter un changement" opens a row, its month proposed by the core and its amount empty; it is sent once the amount is typed and its field left, and the row then shows as the core answers it. A change is not changed in place: removed with its trash button, it is added again (G-27.28-4).
+- **The icon of a row.** A row takes the icon of its section, the charges being named by the person (G-27.28-1).
+- **A charge or a person added.** "Ajouter une charge" and "Ajouter une personne" ask its name, and a person's description; the charge starts at 0 € "À estimer", of each year paid in the first month of the forecast, a share at 0 % of every sale, the start in cash only; the person at 0 € an hour and 0 h a month. Added, it is listed and selected (G-27.28-3).
+- **"Toi" in the inspector.** Each row of "Toi" opens one inspector of the settings, its sections titled as the rows: the rate and its base, the pay aimed for and when it is drawn, the hours; at a venue subject to VAT, the rate of the purchases and the period of payment (G-27.28-2). Written, Charges reads its charges and its settings again; it carries no source and no note, as decided on 2026-12-22. `?partie=toi` selects "Cotisations" and scrolls "Toi" into view.
+- **A helper opens its sale.** "Extra du brunch" opens Ventes at `?vente=` and its gathering, the sale that holds it; Ventes selects the sale its address names.
+- **A charge deleted.** "Supprimer" deletes at once behind the banner, the first charge then selected; "Annuler" brings it back last of its section (G-27.22-1). A write in a scenario changes the base, Charges then reading the scenario's charges again.

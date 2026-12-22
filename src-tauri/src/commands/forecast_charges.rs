@@ -36,12 +36,13 @@ use super::forecast::{
 };
 use super::input::{name_refused, typed_euros, typed_number_in};
 use crate::contract::{
-    ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection, DatedChangeGiven,
-    DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven, EachYearShown, ErrorDto,
-    ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown, ForecastChargeWritten,
-    ForecastLine, ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown, SharedSalesGiven,
-    ShownForecastCharge, ShownForecastCharges, ShownStaffMember, StaffMemberAddition,
-    StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown, sentence_of,
+    ChangeMonthShown, ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection,
+    DatedChangeGiven, DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven,
+    EachYearShown, ErrorDto, ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown,
+    ForecastChargeWritten, ForecastLine, ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown,
+    SharedSalesGiven, ShownForecastCharge, ShownForecastCharges, ShownStaffMember,
+    StaffMemberAddition, StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown,
+    sentence_of,
 };
 
 /// What a setting of "Toi" says while the person has not given it.
@@ -52,6 +53,12 @@ const TO_ESTIMATE: &str = "\u{E0} estimer";
 
 /// The months of a year, a whole one.
 const MONTHS_IN_A_YEAR: i64 = 12;
+
+/// The months of the three years of the forecast, which a dated change may count from.
+const MONTHS_OF_THE_THREE_YEARS: usize = 36;
+
+/// The months of the first year, after which a dated change added is proposed.
+const MONTHS_OF_THE_FIRST_YEAR: usize = 12;
 
 /// The rows of more than two months said from the first to the last.
 const MONTHS_SAID_ONE_BY_ONE: usize = 2;
@@ -93,6 +100,39 @@ pub(super) fn kept_said(amount: &Amount, source: AssumptionSource) -> String {
 /// The range of an estimate, none when its low and its high amounts are the same.
 pub(super) fn range_of(estimate: &Estimate) -> Option<String> {
     (estimate.low != estimate.high).then(|| shown_range_to_the_euro(&estimate.low, &estimate.high))
+}
+
+/// What an amount kept outside its range says: `Hors de la fourchette, 120 à 240 €.`, `None`
+/// within it.
+pub(super) fn kept_outside_said(estimate: &Estimate) -> Option<String> {
+    let outside = estimate.kept.compare(&estimate.low) == Sign::Negative
+        || estimate.kept.compare(&estimate.high) == Sign::Positive;
+    outside.then(|| {
+        let range = range_of(estimate).unwrap_or_else(|| shown_amount_to_the_euro(&estimate.low));
+        format!("Hors de la fourchette, {range}.")
+    })
+}
+
+/// The months of the three years from the first, each as the wire writes it and said short, and
+/// the one a dated change added proposes: the first month of the second year no change holds yet,
+/// else the first month none holds.
+fn change_months(first: Month, changes: &[DatedChange]) -> (Vec<ChangeMonthShown>, String) {
+    let months: Vec<Month> = (0..MONTHS_OF_THE_THREE_YEARS)
+        .filter_map(|at| first.after(at))
+        .collect();
+    let is_free = |month: &&Month| changes.iter().all(|change| change.from != **month);
+    let proposed = (months.iter().skip(MONTHS_OF_THE_FIRST_YEAR).find(is_free))
+        .or_else(|| months.iter().find(is_free))
+        .unwrap_or(&first);
+    (
+        (months.iter())
+            .map(|month| ChangeMonthShown {
+                month: month.to_string(),
+                shown: month_short(*month),
+            })
+            .collect(),
+        proposed.to_string(),
+    )
 }
 
 /// A dated change as a subtitle says it: `450 € dès janv. 2029`.
@@ -497,12 +537,17 @@ impl ChargesRead {
         let (subtitle, kind) = match charge.kind() {
             ChargeKind::EachMonth { estimate, changes } => {
                 let (low, high, kept) = estimated(estimate);
+                let (from_choices, from_proposed) =
+                    change_months(self.forecast.first_month(), changes);
                 (
                     "Charge de chaque mois",
                     ForecastChargeKindShown::EachMonth(EachMonthShown {
                         low,
                         high,
                         kept,
+                        kept_said: kept_outside_said(estimate),
+                        from_choices,
+                        from_proposed,
                         changes: (changes.iter())
                             .map(|change| DatedChangeShown {
                                 id: change.id.to_string(),
@@ -533,6 +578,7 @@ impl ChargesRead {
                         low,
                         high,
                         kept,
+                        kept_said: kept_outside_said(estimate),
                         month: *month,
                         month_shown: month_of_the_year(*month).to_string(),
                         is_a_tax: *is_a_tax,
@@ -544,6 +590,12 @@ impl ChargesRead {
                 ForecastChargeKindShown::ShareOfSales(ShareOfSalesShown {
                     rate: number(rate),
                     on_every_sale: *sales == SharedSales::Every,
+                    sale_choices: (self.sales.iter())
+                        .map(|sale| SharedSaleShown {
+                            id: sale.id().to_string(),
+                            name: sale.name().value().to_string(),
+                        })
+                        .collect(),
                     sales: match sales {
                         SharedSales::Every => Vec::new(),
                         SharedSales::Named(named) => (shared_sales(&self.sales, named).iter())
