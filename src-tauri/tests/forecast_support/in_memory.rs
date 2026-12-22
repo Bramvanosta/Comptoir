@@ -14,7 +14,7 @@ use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVen
 use comptoir_forecast::{
     ChannelId, FixedChargesOfTheVenue, ProductsForTheForecast, RecipeId,
     TargetHourlyRateOfTheVenue, VenueVat, list_charges, list_financing, list_investments,
-    list_sales, list_staff, read_forecast,
+    list_sales, list_scenarios, list_staff, read_forecast,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
@@ -87,7 +87,7 @@ impl InMemoryStation {
         let today = example_data().today;
         let (
             forecast,
-            (sales, charges, staff, investments, financing),
+            (sales, charges, staff, investments, financing, scenarios),
             products,
             fixed,
             vat,
@@ -107,6 +107,7 @@ impl InMemoryStation {
                     list_staff(ports.unit).await.expect("the staff read"),
                     (list_investments(ports.unit).await).expect("the investments read"),
                     (list_financing(ports.unit).await).expect("the financing read"),
+                    (list_scenarios(ports.unit).await).expect("the scenarios read"),
                 );
                 let mut copied = InMemoryProducts::default();
                 for channel in [
@@ -161,7 +162,8 @@ impl InMemoryStation {
                 .with_charges(charges)
                 .with_staff(staff)
                 .with_investments(investments)
-                .with_financing(financing),
+                .with_financing(financing)
+                .with_scenarios(scenarios),
             None => InMemoryForecast::default(),
         };
         let recorder = ChangeRecorder::new(

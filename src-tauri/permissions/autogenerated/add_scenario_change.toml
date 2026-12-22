@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-scenario-change"
+description = "Enables the add_scenario_change command without any pre-configured scope."
+commands.allow = ["add_scenario_change"]
+
+[[permission]]
+identifier = "deny-add-scenario-change"
+description = "Denies the add_scenario_change command without any pre-configured scope."
+commands.deny = ["add_scenario_change"]

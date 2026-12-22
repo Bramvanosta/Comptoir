@@ -231,6 +231,14 @@ const COMMANDS: &[&str] = &[
     "read_forecast_year",
     "read_forecast_cash",
     "read_forecast_three_years",
+    "list_scenarios",
+    "read_scenario",
+    "create_scenario",
+    "rename_scenario",
+    "delete_scenario",
+    "add_scenario_change",
+    "remove_scenario_change",
+    "read_sensitivity",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

@@ -21,6 +21,7 @@ mod forecast;
 mod forecast_charges;
 mod forecast_figures;
 mod forecast_investments;
+mod forecast_scenarios;
 mod full_costs;
 mod icons;
 mod invoices;
@@ -141,6 +142,12 @@ pub use forecast_investments::{
     InvestmentChangeGiven, InvestmentRow, InvestmentWritten, LoanAddition, LoanChangeGiven,
     LoanWritten, ShownFinancing, ShownInvestment, ShownInvestments, ShownLoan, TheStartShown,
     WhatPaysTheStart,
+};
+pub use forecast_scenarios::{
+    AmountGiven, AmountOfGiven, LineNumberGiven, MonthsGiven, NumberGiven, PercentageGiven,
+    SaleChangeGiven, SaleValueGiven, ScenarioCashShown, ScenarioChangeGiven, ScenarioChangeOf,
+    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown, ScenarioTab,
+    ShownScenario, ShownScenarios, ShownSensitivity,
 };
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,

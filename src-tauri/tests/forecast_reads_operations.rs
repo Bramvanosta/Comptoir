@@ -75,7 +75,7 @@ async fn ac1_the_summary_says_the_first_year_as_a_statement() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let summary = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_summary_inner(&ports).await
+        read_forecast_summary_inner(&ports, None).await
     )))
     .expect("the summary read");
 
@@ -148,7 +148,7 @@ async fn ac2_the_summary_says_its_break_even_what_is_left_and_what_it_rests_on()
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let summary = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_summary_inner(&ports).await
+        read_forecast_summary_inner(&ports, None).await
     )))
     .expect("the summary read");
 
@@ -277,7 +277,7 @@ async fn ac5_the_summary_with_a_cost_missing_says_its_bounds_and_what_is_missing
         let card = the_card_on(&added["sale"]["id"]);
         as_json(change_forecast_charge_inner(&ports, forecast_id::charge(8), given(card)).await)
             .expect("the card taken on it");
-        as_json(read_forecast_summary_inner(&ports).await)
+        as_json(read_forecast_summary_inner(&ports, None).await)
     }))
     .expect("the summary read");
 
@@ -358,8 +358,8 @@ async fn ac3_the_year_and_the_cash_plan_say_each_month() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let (year, cash) = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(read_forecast_year_inner(&ports).await),
-        as_json(read_forecast_cash_inner(&ports).await),
+        as_json(read_forecast_year_inner(&ports, None).await),
+        as_json(read_forecast_cash_inner(&ports, None).await),
     )));
     let (year, cash) = (year.expect("the year read"), cash.expect("the cash read"));
 
@@ -401,7 +401,7 @@ async fn ac3_the_year_and_the_cash_plan_say_each_month() {
 
     let (on_sqlite, in_memory) = the_two_stations(WITH_VAT).await;
     let cash = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_cash_inner(&ports).await
+        read_forecast_cash_inner(&ports, None).await
     )))
     .expect("the cash read");
     assert_eq!(cash["table"]["subtitle"], json!("en euros, TVA comprise"));
@@ -415,7 +415,7 @@ async fn ac4_the_three_years_say_what_changes_and_each_year() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let years = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_three_years_inner(&ports).await
+        read_forecast_three_years_inner(&ports, None).await
     )))
     .expect("the three years read");
 

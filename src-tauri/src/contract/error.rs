@@ -344,7 +344,8 @@ pub enum ErrorDto {
     InvalidRate { message: String, data: RefusedField },
     /// An amount, a count or hours of the forecast is below zero: the field it is on.
     InvalidAmount { message: String, data: RefusedField },
-    /// The change of the sales of a year is below -100 %: the field it is on.
+    /// The change of the sales of a year is below -100 %, or a change of a scenario sets a
+    /// percentage or a value below zero (CPT-27.24): the field it is on.
     InvalidChange { message: String, data: RefusedField },
     /// The days open of a month are not a whole or half number from 0 to the days of the month:
     /// the field it is on, `days`.
@@ -402,6 +403,13 @@ pub enum ErrorDto {
     InvalidLoan { message: String, data: RefusedField },
     /// No loan nor aid of the forecast has the identifier, or none of the kind asked.
     UnknownFinancing { message: String },
+    /// No scenario of the forecast has the identifier (CPT-27.24).
+    UnknownScenario { message: String },
+    /// A change of a scenario names a sale, a line, a charge, an investment or a loan the
+    /// forecast does not hold, or a value its way or its kind does not have.
+    NothingToChange { message: String },
+    /// Another change of the scenario changes the same value already.
+    AlreadyChanged { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

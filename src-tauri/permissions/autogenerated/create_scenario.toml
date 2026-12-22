@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-scenario"
+description = "Enables the create_scenario command without any pre-configured scope."
+commands.allow = ["create_scenario"]
+
+[[permission]]
+identifier = "deny-create-scenario"
+description = "Denies the create_scenario command without any pre-configured scope."
+commands.deny = ["create_scenario"]

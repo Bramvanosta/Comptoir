@@ -200,6 +200,14 @@
     "allow-read-forecast-year",
     "allow-read-forecast-cash",
     "allow-read-forecast-three-years",
+    "allow-list-scenarios",
+    "allow-read-scenario",
+    "allow-create-scenario",
+    "allow-rename-scenario",
+    "allow-delete-scenario",
+    "allow-add-scenario-change",
+    "allow-remove-scenario-change",
+    "allow-read-sensitivity",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

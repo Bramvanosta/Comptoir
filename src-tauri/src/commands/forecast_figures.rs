@@ -4,10 +4,11 @@
 //! rests on, and with a cost missing the callout of `Previsionnel-incomplet` and every bound; the
 //! year month by month (`Previsionnel-annee`), the cash plan with its lowest point said first
 //! (`Previsionnel-tresorerie`) and the three years (`Previsionnel-trois-ans`). Each reads the base
-//! scenario (`InTheScenario`) in as many statements whatever the number of the sales, and each
-//! figure, tone and sentence is written here: an amount to the euro, a figure of trouble under zero
-//! in the bad tone with its minus sign, a bound with "au moins" or "au plus" in the warn tone, and
-//! nothing said "hors taxes" at a venue not subject to VAT (Q-1103).
+//! scenario or the scenario given (`InTheScenario`, CPT-27.24) in as many statements whatever the
+//! number of the sales, and each figure, tone and sentence is written here: an amount to the
+//! euro, a figure of trouble under zero in the bad tone with its minus sign, a bound with "au
+//! moins" or "au plus" in the warn tone, and nothing said "hors taxes" at a venue not subject to
+//! VAT (Q-1103).
 
 use std::fmt::Display;
 
@@ -16,9 +17,10 @@ use comptoir_forecast::{
     ChargesOfTheYears, ContributionBase, Financing, FinancingKind, FinancingReading, Forecast,
     ForecastReading, InTheScenario, Investment, InvestmentReading, MissingInAUnit,
     MissingInTheForecast, MissingReason, ProductsForTheForecast, ResultFigures, ResultOfTheYears,
-    Sale, SaleId, SaleReading, SaleWay, SalesOfTheYear, SalesOfTheYearPorts, Season, StaffMember,
-    StaffReading, TargetHourlyRateOfTheVenue, VenueVat, YEARS, list_charges, list_financing,
-    list_investments, list_sales, list_staff, read_forecast, read_sales_of_the_year,
+    Sale, SaleId, SaleReading, SaleWay, SalesOfTheYear, SalesOfTheYearPorts, ScenarioReading,
+    Season, StaffMember, StaffReading, TargetHourlyRateOfTheVenue, VenueVat, YEARS, list_charges,
+    list_financing, list_investments, list_sales, list_scenarios, list_staff, read_forecast,
+    read_sales_of_the_year,
 };
 use comptoir_journal::WriteUnit;
 use comptoir_kernel::{
@@ -30,8 +32,8 @@ use comptoir_kernel::{
 use uuid::Uuid;
 
 use super::forecast::{
-    ForecastOperationPorts, ForecastStores, calendar_of, closed_said, database, month_name,
-    no_forecast, number, percent, reason_said, way_key, way_said,
+    ForecastOperationPorts, ForecastStores, calendar_of, closed_said, database, in_the_scenario_of,
+    month_name, no_forecast, number, percent, reason_said, way_key, way_said,
 };
 use super::forecast_charges::{change_said, lower_first};
 use crate::contract::{
@@ -193,9 +195,11 @@ fn counted(count: usize, singular: &str, plural: &str) -> String {
 
 // ---------- the forecast read ----------
 
-/// The forecast of the base scenario, read once with what it holds, and computed: its sales of the
-/// first year, its result and its cash plan over the three years.
+/// The forecast of the base scenario or of a scenario, read once with what it holds, and computed:
+/// its sales of the first year, its result and its cash plan over the three years.
 struct FiguresRead {
+    /// The name of the scenario read, none for the base scenario.
+    scenario: Option<String>,
     forecast: Forecast,
     sales: Vec<Sale>,
     year: SalesOfTheYear,
@@ -210,6 +214,7 @@ struct FiguresRead {
 
 async fn figures_read<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<FiguresRead, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -217,12 +222,19 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>
         + InvestmentReading<Error = E>
-        + FinancingReading<Error = E>,
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
-    let base = InTheScenario::base(ports.unit);
+    let base: InTheScenario<'_, U> = in_the_scenario_of(ports.unit, scenario).await?;
+    let scenario = match scenario {
+        Some(id) => (database(list_scenarios(ports.unit).await)?.into_iter())
+            .find(|one| Uuid::from(one.id()) == id)
+            .map(|one| one.name().value().to_string()),
+        None => None,
+    };
     let Some(forecast) = database(read_forecast(&base).await)? else {
         return Err(no_forecast());
     };
@@ -264,6 +276,7 @@ where
         subject_to_vat,
     });
     Ok(FiguresRead {
+        scenario,
         forecast,
         sales,
         year,
@@ -972,9 +985,10 @@ fn incomplete_callout(read: &FiguresRead) -> Option<IncompleteCallout> {
     })
 }
 
-/// The summary of the first year of the base scenario.
+/// The summary of the first year of the base scenario, or of the scenario given.
 pub async fn read_forecast_summary_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastSummary, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -982,7 +996,8 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>
         + InvestmentReading<Error = E>
-        + FinancingReading<Error = E>,
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
     U: WriteUnit<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
@@ -990,7 +1005,7 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    let read = figures_read(ports).await?;
+    let read = figures_read(ports, scenario).await?;
     let first = read.year_figures(0)?;
     let recipes_said = if read.cost_is_complete() {
         None
@@ -1003,7 +1018,10 @@ where
         ))
     };
     let incomplete = read.incomplete_sales().len();
-    let mut subtitle = "La premi\u{E8}re ann\u{E9}e, sc\u{E9}nario de base".to_string();
+    let mut subtitle = match &read.scenario {
+        Some(name) => format!("La premi\u{E8}re ann\u{E9}e, sc\u{E9}nario {name}"),
+        None => "La premi\u{E8}re ann\u{E9}e, sc\u{E9}nario de base".to_string(),
+    };
     if incomplete > 0 {
         subtitle.push_str(&format!(
             ", {}",
@@ -1134,9 +1152,10 @@ fn rows_of_the_year(read: &FiguresRead) -> Vec<FigureRow> {
     rows
 }
 
-/// The first year month by month of the base scenario: its calendar, each sale and what is left.
+/// The first year month by month of the base scenario or of the scenario given: its calendar, each sale and what is left.
 pub async fn read_forecast_year_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastYear, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -1144,14 +1163,15 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>
         + InvestmentReading<Error = E>
-        + FinancingReading<Error = E>,
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
     U: WriteUnit<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
-    let read = figures_read(ports).await?;
+    let read = figures_read(ports, scenario).await?;
     let first = read.year_figures(0)?;
     Ok(ShownForecastYear {
         toolbar: ForecastToolbar {
@@ -1329,9 +1349,11 @@ fn rows_of_the_cash(read: &FiguresRead) -> Vec<FigureRow> {
     rows
 }
 
-/// The cash plan of the first year of the base scenario, its lowest point said first.
+/// The cash plan of the first year of the base scenario or of the scenario given, its lowest
+/// point said first.
 pub async fn read_forecast_cash_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastCash, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -1339,14 +1361,15 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>
         + InvestmentReading<Error = E>
-        + FinancingReading<Error = E>,
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
     U: WriteUnit<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
-    let read = figures_read(ports).await?;
+    let read = figures_read(ports, scenario).await?;
     Ok(ShownForecastCash {
         toolbar: ForecastToolbar {
             title: the_year_said(
@@ -1535,10 +1558,11 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
     rows
 }
 
-/// The three years of the base scenario, the first month by month: what changes over them, and
+/// The three years of the base scenario or of the scenario given, the first month by month: what changes over them, and
 /// the figures year by year.
 pub async fn read_forecast_three_years_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastThreeYears, ErrorDto>
 where
     U: ForecastReading<Error = E>
@@ -1546,14 +1570,15 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>
         + InvestmentReading<Error = E>
-        + FinancingReading<Error = E>,
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
     U: WriteUnit<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
-    let read = figures_read(ports).await?;
+    let read = figures_read(ports, scenario).await?;
     let span = match (
         calendar_year_of(&read.forecast, 0),
         calendar_year_of(&read.forecast, YEARS - 1),
@@ -1582,6 +1607,7 @@ where
 #[cfg(feature = "desktop")]
 pub mod tauri_commands {
     use tauri::State;
+    use uuid::Uuid;
 
     use crate::contract::{
         ErrorDto, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
@@ -1600,9 +1626,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastSummary, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_summary_inner(&ports).await
+            super::read_forecast_summary_inner(&ports, scenario).await
         })
     }
 
@@ -1614,9 +1641,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastYear, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_year_inner(&ports).await
+            super::read_forecast_year_inner(&ports, scenario).await
         })
     }
 
@@ -1628,9 +1656,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastCash, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_cash_inner(&ports).await
+            super::read_forecast_cash_inner(&ports, scenario).await
         })
     }
 
@@ -1642,9 +1671,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastThreeYears, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_three_years_inner(&ports).await
+            super::read_forecast_three_years_inner(&ports, scenario).await
         })
     }
 }

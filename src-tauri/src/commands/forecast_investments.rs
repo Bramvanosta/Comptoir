@@ -14,11 +14,12 @@ use comptoir_forecast::{
     ChangeForecastPorts, ChangeForecastRequest, ChangeInvestmentRequest, Charge, ChargeKind,
     ChargeReading, Estimate, Financing, FinancingChange, FinancingId, FinancingKind,
     FinancingKindKey, FinancingOutcome, FinancingReading, FinancingRequest, Forecast,
-    ForecastChange, ForecastReading, Investment, InvestmentChange, InvestmentId, InvestmentOutcome,
-    InvestmentReading, InvestmentRequest, InvestmentWritePorts, JOURNALED_FINANCING,
-    JOURNALED_INVESTMENT, Month, TheStart, VenueVat, add_financing, add_investment,
-    change_financing, change_forecast, change_investment, delete_financing, delete_investment,
-    list_charges, list_financing, list_investments, read_forecast, read_the_start,
+    ForecastChange, ForecastReading, InTheScenario, Investment, InvestmentChange, InvestmentId,
+    InvestmentOutcome, InvestmentReading, InvestmentRequest, InvestmentWritePorts,
+    JOURNALED_FINANCING, JOURNALED_INVESTMENT, Month, ScenarioReading, TheStart, VenueVat,
+    add_financing, add_investment, change_financing, change_forecast, change_investment,
+    delete_financing, delete_investment, list_charges, list_financing, list_investments,
+    read_forecast, read_the_start,
 };
 use comptoir_journal::{WriteFailure, WriteUnit};
 use comptoir_kernel::{
@@ -27,9 +28,9 @@ use comptoir_kernel::{
 use uuid::Uuid;
 
 use super::forecast::{
-    ForecastOperationPorts, ForecastStores, database, forecast_refused, month_name, month_said,
-    no_forecast, number, on, percent, source_key, source_of, source_said, typed_month,
-    typed_percent,
+    ForecastOperationPorts, ForecastStores, database, forecast_refused, in_the_scenario_of,
+    month_name, month_said, no_forecast, number, on, percent, source_key, source_of, source_said,
+    typed_month, typed_percent,
 };
 use super::forecast_charges::{kept_said, lower_first, range_of, tone_of};
 use super::input::{name_refused, typed_euros};
@@ -64,19 +65,21 @@ struct InvestmentsRead {
     subject_to_vat: bool,
 }
 
-async fn investments_read<U, P, V, N, E>(
+/// The investments read on `read`, the base scenario or a scenario.
+async fn investments_read<R, U, P, V, N, E>(
+    read: &R,
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
 ) -> Result<InvestmentsRead, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + InvestmentReading<Error = E>,
+    R: ForecastReading<Error = E> + InvestmentReading<Error = E>,
     V: VenueVat<Error = E>,
     E: Display,
 {
-    if database(read_forecast(ports.unit).await)?.is_none() {
+    if database(read_forecast(read).await)?.is_none() {
         return Err(no_forecast());
     }
     Ok(InvestmentsRead {
-        investments: database(list_investments(ports.unit).await)?,
+        investments: database(list_investments(read).await)?,
         subject_to_vat: database(ports.venue.venue_is_subject_to_vat().await)?,
     })
 }
@@ -167,14 +170,19 @@ fn unknown_investment() -> ErrorDto {
 /// The investments of the forecast by category, with their words and the toolbar's subtitle.
 pub async fn list_investments_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownInvestments, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + InvestmentReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>,
     U::Stores: ForecastStores<E>,
     V: VenueVat<Error = E>,
     E: Display,
 {
-    Ok(investments_read(ports).await?.listed())
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    Ok(investments_read(&read, ports).await?.listed())
 }
 
 /// One investment's inspector: its amounts, its source, its depreciation, its note and its rate of
@@ -182,14 +190,19 @@ where
 pub async fn read_investment_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     id: Uuid,
+    scenario: Option<Uuid>,
 ) -> Result<ShownInvestment, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + InvestmentReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + InvestmentReading<Error = E>,
     U::Stores: ForecastStores<E>,
     V: VenueVat<Error = E>,
     E: Display,
 {
-    investments_read(ports).await?.inspector(id.into())
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    investments_read(&read, ports).await?.inspector(id.into())
 }
 
 async fn written_investment<U, P, V, N, E>(
@@ -201,7 +214,7 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    let read = investments_read(ports).await?;
+    let read = investments_read(&InTheScenario::base(ports.unit), ports).await?;
     Ok(InvestmentWritten {
         investment: read.inspector(id)?,
         investments: read.listed(),
@@ -368,7 +381,9 @@ where
     };
     let writes = InvestmentWritePorts { writes: ports.unit };
     investment_written(delete_investment(writes, request).await, "", "")?;
-    list_investments_inner(ports).await
+    Ok(investments_read(&InTheScenario::base(ports.unit), ports)
+        .await?
+        .listed())
 }
 
 // ---------- the financing ----------
@@ -395,27 +410,25 @@ struct FinancingRead {
     start: TheStart,
 }
 
-async fn financing_read<U, P, V, N, E>(
-    ports: &ForecastOperationPorts<'_, U, P, V, N>,
-) -> Result<FinancingRead, ErrorDto>
+/// The financing read on `read`, the base scenario or a scenario.
+async fn financing_read<R, E>(read: &R) -> Result<FinancingRead, ErrorDto>
 where
-    U: WriteUnit<Error = E>
-        + ForecastReading<Error = E>
+    R: ForecastReading<Error = E>
         + InvestmentReading<Error = E>
         + ChargeReading<Error = E>
         + FinancingReading<Error = E>,
     E: Display,
 {
-    let Some(forecast) = database(read_forecast(ports.unit).await)? else {
+    let Some(forecast) = database(read_forecast(read).await)? else {
         return Err(no_forecast());
     };
-    let Some(start) = database(read_the_start(ports.unit).await)? else {
+    let Some(start) = database(read_the_start(read).await)? else {
         return Err(no_forecast());
     };
     Ok(FinancingRead {
         forecast,
-        financing: database(list_financing(ports.unit).await)?,
-        charges: database(list_charges(ports.unit).await)?,
+        financing: database(list_financing(read).await)?,
+        charges: database(list_charges(read).await)?,
         start,
     })
 }
@@ -617,9 +630,11 @@ fn unknown_financing() -> ErrorDto {
 /// the needs at the start and what is left on the account.
 pub async fn read_financing_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownFinancing, ErrorDto>
 where
     U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
         + ForecastReading<Error = E>
         + InvestmentReading<Error = E>
         + ChargeReading<Error = E>
@@ -627,7 +642,8 @@ where
     U::Stores: ForecastStores<E>,
     E: Display,
 {
-    Ok(financing_read(ports).await?.shown())
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    Ok(financing_read(&read).await?.shown())
 }
 
 /// One loan's inspector: its amount, its rate, its months and its deferral, its payment and its
@@ -635,9 +651,11 @@ where
 pub async fn read_loan_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     id: Uuid,
+    scenario: Option<Uuid>,
 ) -> Result<ShownLoan, ErrorDto>
 where
     U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
         + ForecastReading<Error = E>
         + InvestmentReading<Error = E>
         + ChargeReading<Error = E>
@@ -645,7 +663,8 @@ where
     U::Stores: ForecastStores<E>,
     E: Display,
 {
-    financing_read(ports).await?.loan(id.into())
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    financing_read(&read).await?.loan(id.into())
 }
 
 async fn written_loan<U, P, V, N, E>(
@@ -660,7 +679,7 @@ where
         + FinancingReading<Error = E>,
     E: Display,
 {
-    let read = financing_read(ports).await?;
+    let read = financing_read(&InTheScenario::base(ports.unit)).await?;
     Ok(LoanWritten {
         loan: read.loan(id)?,
         financing: read.shown(),
@@ -691,7 +710,9 @@ where
     let writes = ChangeForecastPorts { writes: ports.unit };
     database(change_forecast(writes, request).await)?
         .map_err(|refusal| forecast_refused(&refusal, "daysOpen"))?;
-    read_financing_inner(ports).await
+    Ok(financing_read(&InTheScenario::base(ports.unit))
+        .await?
+        .shown())
 }
 
 /// A refusal of a loan or an aid as the typed error, on its field, the name typed telling why a
@@ -866,7 +887,9 @@ where
     };
     let writes = InvestmentWritePorts { writes: ports.unit };
     financing_written(delete_financing(writes, request).await, "")?;
-    read_financing_inner(ports).await
+    Ok(financing_read(&InTheScenario::base(ports.unit))
+        .await?
+        .shown())
 }
 
 /// Deletes a loan at once, undone from its banner or from Activité, and answers the financing read
@@ -914,7 +937,9 @@ where
     };
     let writes = InvestmentWritePorts { writes: ports.unit };
     financing_written(add_financing(writes, request).await, &addition.name)?;
-    read_financing_inner(ports).await
+    Ok(financing_read(&InTheScenario::base(ports.unit))
+        .await?
+        .shown())
 }
 
 /// Changes the fields given of an aid, each as typed, the others of its kind kept, and answers the
@@ -965,7 +990,9 @@ where
     };
     let writes = InvestmentWritePorts { writes: ports.unit };
     financing_written(change_financing(writes, request).await, &typed_name)?;
-    read_financing_inner(ports).await
+    Ok(financing_read(&InTheScenario::base(ports.unit))
+        .await?
+        .shown())
 }
 
 /// Deletes an aid at once, undone from its banner or from Activité, and answers the financing read
@@ -1011,9 +1038,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownInvestments, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::list_investments_inner(&ports).await
+            super::list_investments_inner(&ports, scenario).await
         })
     }
 
@@ -1026,9 +1054,10 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
         id: Uuid,
+        scenario: Option<Uuid>,
     ) -> Result<ShownInvestment, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_investment_inner(&ports, id).await
+            super::read_investment_inner(&ports, id, scenario).await
         })
     }
 
@@ -1086,9 +1115,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownFinancing, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_financing_inner(&ports).await
+            super::read_financing_inner(&ports, scenario).await
         })
     }
 
@@ -1101,9 +1131,10 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
         id: Uuid,
+        scenario: Option<Uuid>,
     ) -> Result<ShownLoan, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_loan_inner(&ports, id).await
+            super::read_loan_inner(&ports, id, scenario).await
         })
     }
 

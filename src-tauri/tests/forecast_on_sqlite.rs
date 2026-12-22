@@ -344,19 +344,19 @@ async fn statements_of_the_commands(station: &ForecastStation) -> [usize; 4] {
         |ports| {
             let (summary, of_the_summary) =
                 comptoir_sqlite::testing::statements::counted(async || {
-                    read_forecast_summary_inner(&ports).await
+                    read_forecast_summary_inner(&ports, None).await
                 })
                 .await;
             let (year, of_the_year) = comptoir_sqlite::testing::statements::counted(async || {
-                read_forecast_year_inner(&ports).await
+                read_forecast_year_inner(&ports, None).await
             })
             .await;
             let (cash, of_the_cash) = comptoir_sqlite::testing::statements::counted(async || {
-                read_forecast_cash_inner(&ports).await
+                read_forecast_cash_inner(&ports, None).await
             })
             .await;
             let (years, of_the_years) = comptoir_sqlite::testing::statements::counted(async || {
-                read_forecast_three_years_inner(&ports).await
+                read_forecast_three_years_inner(&ports, None).await
             })
             .await;
             assert!(

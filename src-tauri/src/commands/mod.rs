@@ -21,6 +21,7 @@ mod forecast;
 mod forecast_charges;
 mod forecast_figures;
 mod forecast_investments;
+mod forecast_scenarios;
 mod full_costs;
 mod icons;
 mod input;
@@ -134,6 +135,11 @@ pub use forecast_investments::{
     change_loan_inner, change_own_contribution_inner, delete_aid_inner, delete_investment_inner,
     delete_loan_inner, list_investments_inner, read_financing_inner, read_investment_inner,
     read_loan_inner,
+};
+pub use forecast_scenarios::{
+    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner, list_scenarios_inner,
+    read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
+    rename_scenario_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
@@ -498,6 +504,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast_figures::tauri_commands::read_forecast_year,
             forecast_figures::tauri_commands::read_forecast_cash,
             forecast_figures::tauri_commands::read_forecast_three_years,
+            forecast_scenarios::tauri_commands::list_scenarios,
+            forecast_scenarios::tauri_commands::read_scenario,
+            forecast_scenarios::tauri_commands::create_scenario,
+            forecast_scenarios::tauri_commands::rename_scenario,
+            forecast_scenarios::tauri_commands::delete_scenario,
+            forecast_scenarios::tauri_commands::add_scenario_change,
+            forecast_scenarios::tauri_commands::remove_scenario_change,
+            forecast_scenarios::tauri_commands::read_sensitivity,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

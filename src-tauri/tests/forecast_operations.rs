@@ -57,7 +57,7 @@ async fn ac1_the_forecast_not_started_says_what_it_needs_and_starts_in_january_2
     let (on_sqlite, in_memory) = the_two_stations(NOT_STARTED).await;
 
     let before = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_inner(&ports).await
+        read_forecast_inner(&ports, None).await
     )))
     .expect("the forecast read");
     let started = the_same(on_both!(on_sqlite, in_memory, |ports| {
@@ -137,7 +137,7 @@ async fn ac2_the_sales_of_the_example_data_are_listed_with_their_words_and_their
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let listed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_forecast_sales_inner(&ports).await
+        list_forecast_sales_inner(&ports, None).await
     )))
     .expect("the sales listed");
 
@@ -194,7 +194,7 @@ async fn ac2_the_sales_of_a_forecast_not_started_are_refused() {
     let (on_sqlite, in_memory) = the_two_stations(NOT_STARTED).await;
 
     let refused = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_forecast_sales_inner(&ports).await
+        list_forecast_sales_inner(&ports, None).await
     )));
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));
@@ -207,7 +207,7 @@ async fn ac3_the_inspector_of_the_salon_gives_its_visitors_its_basket_and_its_no
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let salon = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_sale_inner(&ports, SALON).await
+        read_forecast_sale_inner(&ports, SALON, None).await
     )))
     .expect("the salon read");
     let basket: Vec<Value> = (salon["way"]["basket"].as_array().expect("its basket").iter())
@@ -284,15 +284,15 @@ async fn ac4_the_market_deleted_then_undone_comes_back_whole() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let before = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(list_forecast_sales_inner(&ports).await),
-        as_json(read_forecast_sale_inner(&ports, MARCHE).await),
+        as_json(list_forecast_sales_inner(&ports, None).await),
+        as_json(read_forecast_sale_inner(&ports, MARCHE, None).await),
     )));
     let deleted = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
         delete_forecast_sale_inner(&ports, MARCHE).await
     )))
     .expect("the market deleted");
     let gone = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_sale_inner(&ports, MARCHE).await
+        read_forecast_sale_inner(&ports, MARCHE, None).await
     )));
     the_same(on_both!(on_sqlite, in_memory, |ports| {
         undo_forecast_deletion_inner(
@@ -304,8 +304,8 @@ async fn ac4_the_market_deleted_then_undone_comes_back_whole() {
         .expect("the deletion undone")
     }));
     let after = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(list_forecast_sales_inner(&ports).await),
-        as_json(read_forecast_sale_inner(&ports, MARCHE).await),
+        as_json(list_forecast_sales_inner(&ports, None).await),
+        as_json(read_forecast_sale_inner(&ports, MARCHE, None).await),
     )));
 
     assert_eq!(
@@ -340,7 +340,7 @@ async fn ac4_a_month_of_32_days_is_refused_invalid_days_on_days() {
         .await
     )));
     let calendar = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_calendar_inner(&ports).await
+        read_calendar_inner(&ports, None).await
     )))
     .expect("the calendar read");
 

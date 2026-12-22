@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rename-scenario"
+description = "Enables the rename_scenario command without any pre-configured scope."
+commands.allow = ["rename_scenario"]
+
+[[permission]]
+identifier = "deny-rename-scenario"
+description = "Denies the rename_scenario command without any pre-configured scope."
+commands.deny = ["rename_scenario"]
