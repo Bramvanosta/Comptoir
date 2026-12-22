@@ -5,6 +5,7 @@ use super::charge::Estimate;
 use super::charges_of_the_years::MONTHS_IN_THE_YEARS;
 use super::forecast::ForecastId;
 use super::month::{MONTHS_IN_A_YEAR, Month};
+use super::vat::{VAT_RATE_MESSAGE, is_a_vat_rate};
 
 identifier!(
     /// The identifier of an investment of the forecast, made by the core when it is added (UUID
@@ -40,11 +41,13 @@ pub enum InvestmentField {
     Source,
     Note,
     DepreciationYears,
+    /// The rate of VAT the investment carries, at a venue subject to VAT.
+    VatRate,
 }
 
 impl InvestmentField {
     /// Every field of an investment, in their order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::ForecastId,
         Self::Name,
         Self::Category,
@@ -54,6 +57,7 @@ impl InvestmentField {
         Self::Source,
         Self::Note,
         Self::DepreciationYears,
+        Self::VatRate,
     ];
 }
 
@@ -72,6 +76,8 @@ pub enum InvestmentOutcome {
     InvalidNote,
     /// `invalid_depreciation`: the depreciation period is of no year.
     InvalidDepreciation,
+    /// `invalid_vat_rate`: the rate of VAT is below zero, or 100 % or more.
+    InvalidVatRate,
     /// `name_taken`: another investment of the forecast has the name, whatever the case of its
     /// letters.
     NameTaken,
@@ -94,13 +100,15 @@ pub struct InvestmentDescription {
     pub note: Option<String>,
     /// The years it is depreciated over; none for an investment not depreciated.
     pub depreciation_years: Option<u32>,
+    /// In percent, 20 for 20 %.
+    pub vat_rate: Ratio,
 }
 
 /// What the venue buys to start (glossary, "Investment"; decisions.md, "The forecast, redrawn
 /// from a spreadsheet", choice 4): its name, unique among the investments whatever the case of its
 /// letters, its category, a low and a high estimate and the amount kept, which may lie outside
-/// them, its source, its note and the years it is depreciated over, none for an investment not
-/// depreciated. Its depreciation counts in the result, never in the cash plan. Never changed: a
+/// them, its source, its note, the years it is depreciated over, none for an investment not
+/// depreciated, and the rate of VAT it carries, which counts at a venue subject to VAT. Its depreciation counts in the result, never in the cash plan. Never changed: a
 /// change gives another investment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Investment {
@@ -112,6 +120,7 @@ pub struct Investment {
     source: AssumptionSource,
     note: Option<Note>,
     depreciation_years: Option<u32>,
+    vat_rate: Ratio,
 }
 
 impl Investment {
@@ -144,6 +153,10 @@ impl Investment {
             let outcome = InvestmentOutcome::InvalidDepreciation;
             return Err(refusal(outcome, DEPRECIATION_MESSAGE));
         }
+        if !is_a_vat_rate(&description.vat_rate) {
+            let outcome = InvestmentOutcome::InvalidVatRate;
+            return Err(refusal(outcome, VAT_RATE_MESSAGE));
+        }
         Ok(Self {
             id: description.id,
             forecast_id: description.forecast_id,
@@ -153,6 +166,7 @@ impl Investment {
             source: description.source,
             note,
             depreciation_years: description.depreciation_years,
+            vat_rate: description.vat_rate,
         })
     }
 
@@ -167,6 +181,7 @@ impl Investment {
             source: self.source,
             note: self.note.as_ref().map(|note| note.value().to_string()),
             depreciation_years: self.depreciation_years,
+            vat_rate: self.vat_rate.clone(),
         }
     }
 
@@ -207,6 +222,11 @@ impl Investment {
 
     pub fn note(&self) -> Option<&Note> {
         self.note.as_ref()
+    }
+
+    /// The rate of VAT the investment carries, in percent.
+    pub fn vat_rate(&self) -> &Ratio {
+        &self.vat_rate
     }
 
     /// The years it is depreciated over, none for an investment not depreciated.
@@ -293,6 +313,7 @@ impl Investment {
             InvestmentField::DepreciationYears => {
                 self.depreciation_years == other.depreciation_years
             }
+            InvestmentField::VatRate => self.vat_rate == other.vat_rate,
         }
     }
 }

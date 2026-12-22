@@ -76,6 +76,7 @@ impl Given {
         let ports = SalesOfTheYearPorts {
             forecast: &self.unit,
             products: &self.products,
+            venue: &InMemoryVenue::default(),
         };
         at_once(read_sales_of_the_year(ports))
             .unwrap_or_else(|e| panic!("the year: {e}"))

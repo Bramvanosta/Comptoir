@@ -9,7 +9,7 @@ use comptoir_kernel::{Amount, Ratio, Refusal};
 
 use super::forecast::no_forecast;
 use super::ports::{
-    ForecastRepository, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository,
+    ForecastRepository, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, VenueVat,
 };
 use super::sale_journal::JOURNALED_SALE;
 use crate::domain::assumption::AssumptionSource;
@@ -19,7 +19,7 @@ use crate::domain::sale::{
     ChannelId, MarketAmount, NAME_TAKEN_MESSAGE, Sale, SaleDescription, SaleField, SaleId,
     SaleOutcome, SaleWay,
 };
-use crate::domain::sale_unit::{SaleUnit, unit_of};
+use crate::domain::sale_unit::{SaleUnit, VatOnTheChannel, unit_on};
 
 /// The message of a channel none has.
 pub const UNKNOWN_CHANNEL_MESSAGE: &str = "no channel has this identifier";
@@ -380,15 +380,24 @@ pub struct SwitchMarketRequest {
     pub actor: Actor,
 }
 
+/// What switching a sale by market goes through: the write unit, the sales, the products of the
+/// forecast and the venue, whose VAT tells what the pieces bring.
+pub struct SwitchMarketPorts<'a, U, R, P, V> {
+    pub writes: &'a U,
+    pub sales: &'a R,
+    pub products: &'a P,
+    pub venue: &'a V,
+}
+
 /// Switches a sale by market between its pieces and one amount a market (decisions.md, "The
 /// forecast, redrawn from a spreadsheet", 19), and records the change of `oneAmount` as
 /// `change_sale` does. As one amount, the market brings what its pieces bring at the prices of its
-/// channel, at the cost rate of its pieces, their material, packaging, energy and flat amounts
+/// channel, without their VAT at a venue subject to it, at the cost rate of its pieces, their material, packaging, energy and flat amounts
 /// over what they bring ("The choices of the tickets of M4", 3); its pieces are kept as they were,
 /// and switched back it sells them again. A market forecast so already changes nothing. Refused
 /// `unknown_sale`, `not_a_market`, or as `change_sale` refuses its channel.
-pub async fn switch_market<U, R, P>(
-    ports: ChangeSalePorts<'_, U, R, P>,
+pub async fn switch_market<U, R, P, V>(
+    ports: SwitchMarketPorts<'_, U, R, P, V>,
     request: SwitchMarketRequest,
 ) -> Result<Written<SaleChanging>, WriteFailure<U::Error>>
 where
@@ -396,6 +405,7 @@ where
     U::Stores: SaleRepository<Error = U::Error>,
     R: SaleReading<Error = U::Error>,
     P: ProductsForTheForecast<Error = U::Error>,
+    V: VenueVat<Error = U::Error>,
 {
     let SwitchMarketRequest { id, to, actor } = request;
     let read = sale_read(ports.sales, id)
@@ -413,11 +423,14 @@ where
             channel_id: read.channel_id(),
             products,
         });
+    let vat = vat_on_the_channel(ports.products, ports.venue, read.channel_id())
+        .await
+        .map_err(WriteFailure::Failed)?;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let Some(before) = sale_for_change(stores, id).await? else {
             return Ok(Outcome::Undo(Err(unknown_sale())));
         };
-        let after = match switched(&before, to, products.as_ref()) {
+        let after = match switched(&before, to, products.as_ref(), &vat) {
             Ok(after) => after,
             Err(refused) => return Ok(Outcome::Undo(Err(refused))),
         };
@@ -431,6 +444,7 @@ fn switched(
     sale: &Sale,
     to: MarketForecast,
     products: Option<&ProductsRead>,
+    vat: &VatOnTheChannel,
 ) -> Result<Sale, Refusal<SaleOutcome>> {
     let SaleWay::ByMarket {
         pieces,
@@ -452,7 +466,7 @@ fn switched(
                     UNKNOWN_CHANNEL_MESSAGE,
                 ));
             };
-            let of_the_pieces: SaleUnit = unit_of(sale, &products.products, None);
+            let of_the_pieces: SaleUnit = unit_on(sale, &products.products, None, vat);
             Some(MarketAmount {
                 amount: of_the_pieces.value,
                 cost_rate: of_the_pieces.cost_rate.unwrap_or_else(Ratio::zero),
@@ -562,35 +576,58 @@ pub async fn list_sales<R: SaleReading>(sales: &R) -> Result<Vec<Sale>, R::Error
     sales.list_sales().await
 }
 
-/// What the unit of a sale is read through: the sales, and the products of the forecast.
-pub struct SaleUnitPorts<'a, R, P> {
+/// What the unit of a sale is read through: the sales, the products of the forecast and the
+/// venue, whose VAT tells what a unit brings.
+pub struct SaleUnitPorts<'a, R, P, V> {
     pub sales: &'a R,
     pub products: &'a P,
+    pub venue: &'a V,
 }
 
 /// The value and the cost of one unit of a sale (`unit_of`): a visitor, a market, a person or
 /// 100 €, from the products of its channel as they are now, and for a gathering the cost of a
-/// piece of its formula. A product no longer sold on the channel, or a formula no longer a recipe,
+/// piece of its formula, without the VAT at a venue subject to it, which the unit collects beside
+/// (`unit_on`). A product no longer sold on the channel, or a formula no longer a recipe,
 /// is said missing. Refused `unknown_sale`.
-pub async fn read_sale_unit<R, P>(
-    ports: SaleUnitPorts<'_, R, P>,
+pub async fn read_sale_unit<R, P, V>(
+    ports: SaleUnitPorts<'_, R, P, V>,
     id: SaleId,
 ) -> Result<Written<SaleUnit>, R::Error>
 where
     R: SaleReading,
     P: ProductsForTheForecast<Error = R::Error>,
+    V: VenueVat<Error = R::Error>,
 {
     let Some(sale) = sale_read(ports.sales, id).await? else {
         return Ok(Err(unknown_sale()));
     };
-    Ok(Ok(unit_read(ports.products, &sale).await?))
+    let vat = vat_on_the_channel(ports.products, ports.venue, sale.channel_id()).await?;
+    Ok(Ok(unit_read(ports.products, &sale, &vat).await?))
+}
+
+/// Whether the sales of a channel collect VAT, and its default rate when they do.
+pub(super) async fn vat_on_the_channel<P, V, E>(
+    products: &P,
+    venue: &V,
+    channel_id: ChannelId,
+) -> Result<VatOnTheChannel, E>
+where
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E>,
+{
+    if !venue.venue_is_subject_to_vat().await? {
+        return Ok(VatOnTheChannel::NotSubjectToVat);
+    }
+    let default_rate = products.default_vat_rate_of_channel(channel_id).await?;
+    Ok(VatOnTheChannel::SubjectToVat { default_rate })
 }
 
 /// The unit of a sale, from the products of its channel as they are now and the cost of its
-/// formula.
+/// formula, under the VAT of its channel.
 pub(super) async fn unit_read<P: ProductsForTheForecast>(
     products: &P,
     sale: &Sale,
+    vat: &VatOnTheChannel,
 ) -> Result<SaleUnit, P::Error> {
     let of_the_channel = products
         .products_of_channel(sale.channel_id())
@@ -600,5 +637,5 @@ pub(super) async fn unit_read<P: ProductsForTheForecast>(
         SaleWay::Gathering { formula, .. } => products.cost_of_a_recipe(*formula).await?,
         _ => None,
     };
-    Ok(unit_of(sale, &of_the_channel, formula.as_ref()))
+    Ok(unit_on(sale, &of_the_channel, formula.as_ref(), vat))
 }

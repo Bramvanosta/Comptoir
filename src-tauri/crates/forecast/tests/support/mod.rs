@@ -21,7 +21,7 @@ use comptoir_forecast::{
     FinancingKind, Forecast, ForecastDescription, ForecastId, Helper, Investment,
     InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost, Product,
     ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season, SharedSales,
-    StaffMember, StaffMemberDescription, StaffMemberId,
+    StaffMember, StaffMemberDescription, StaffMemberId, default_vat_rate,
 };
 use comptoir_kernel::{Amount, Ratio};
 use uuid::Uuid;
@@ -49,9 +49,10 @@ pub fn the_forecast_of_the_set() -> Forecast {
     let seasons: Vec<Option<Season>> = (forecast.calendar.iter())
         .map(|m| m.season.and_then(|season| Season::of_key(season.key())))
         .collect();
+    let first_month = Month::of(year, month).unwrap_or_else(|| panic!("the set's first month"));
     Forecast::define(ForecastDescription {
         id: forecast.id.into(),
-        first_month: Month::of(year, month).unwrap_or_else(|| panic!("the set's first month")),
+        first_month,
         contribution_rate: Some(settings.contribution_rate),
         contribution_base: match settings.contribution_base {
             ExampleContributionBase::Turnover => ContributionBase::Turnover,
@@ -66,6 +67,7 @@ pub fn the_forecast_of_the_set() -> Forecast {
             .try_into()
             .unwrap_or_else(|_| panic!("the set gives the seasons of twelve months")),
         own_contribution: forecast.financing.own_contribution,
+        ..Forecast::started(forecast.id.into(), first_month).description()
     })
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
@@ -401,6 +403,7 @@ fn charge_of(charge: &ExampleForecastCharge) -> Charge {
         kind: kind_of(&charge.kind),
         source: source_of(charge.source),
         note: charge.note.map(str::to_string),
+        vat_rate: default_vat_rate(),
     })
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
@@ -478,6 +481,7 @@ fn investment_of(investment: &ExampleInvestment) -> Investment {
         source: source_of(investment.source),
         note: investment.note.map(str::to_string),
         depreciation_years: investment.depreciation_years,
+        vat_rate: default_vat_rate(),
     })
     .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }

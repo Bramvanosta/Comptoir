@@ -1,7 +1,7 @@
 //! How the change journal keeps a charge and a person of the staff of the forecast. A charge is
 //! one object `forecast-charge`, with the fields every charge has (`forecastId`, `name`, `kind`,
-//! `source`, `note`) and those of its kind, each `null` on a charge of another kind; its dated
-//! changes are a field of it, each with its identifier, so that the undo of a write brings them
+//! `source`, `note`, `vatRate`) and those of its kind, each `null` on a charge of another kind;
+//! its dated changes are a field of it, each with its identifier, so that the undo of a write brings them
 //! back under their identifiers. A person of the staff is one object `forecast-staff-member`. An
 //! amount is in euros and a number in the exact wire form of a ratio, a month as `2029-01`, the
 //! hours the list of the twelve months.
@@ -38,6 +38,7 @@ pub(super) fn charge_field_name(field: ChargeField) -> &'static str {
         ChargeField::Kind => "kind",
         ChargeField::Source => "source",
         ChargeField::Note => "note",
+        ChargeField::VatRate => "vatRate",
         ChargeField::Low => "low",
         ChargeField::High => "high",
         ChargeField::Kept => "kept",
@@ -95,6 +96,7 @@ pub(super) struct FlatCharge {
     kind: Option<ChargeKindKey>,
     source: Option<AssumptionSource>,
     note: Option<String>,
+    vat_rate: Option<Ratio>,
     low: Option<Amount>,
     high: Option<Amount>,
     kept: Option<Amount>,
@@ -116,6 +118,7 @@ impl FlatCharge {
             kind: Some(description.kind.key()),
             source: Some(description.source),
             note: description.note,
+            vat_rate: Some(description.vat_rate),
             ..Self::default()
         };
         let mut estimated = |estimate: Estimate| {
@@ -161,6 +164,7 @@ impl FlatCharge {
             ChargeField::Kind => text(self.kind.map(|kind| kind.key().to_string())),
             ChargeField::Source => text(self.source.map(|source| source.key().to_string())),
             ChargeField::Note => text(self.note.clone()),
+            ChargeField::VatRate => journaled_ratio(self.vat_rate.as_ref()),
             ChargeField::Low => amount(&self.low),
             ChargeField::High => amount(&self.high),
             ChargeField::Kept => amount(&self.kept),
@@ -206,6 +210,7 @@ impl FlatCharge {
                 self.source = optional(is_null, || AssumptionSource::of_key(value.as_str()?))?;
             }
             ChargeField::Note => self.note = optional(is_null, || text_of(value))?,
+            ChargeField::VatRate => self.vat_rate = optional(is_null, || ratio_of(value))?,
             ChargeField::Low => self.low = optional(is_null, amount)?,
             ChargeField::High => self.high = optional(is_null, amount)?,
             ChargeField::Kept => self.kept = optional(is_null, amount)?,
@@ -258,6 +263,7 @@ impl FlatCharge {
             kind,
             source: self.source?,
             note: self.note,
+            vat_rate: self.vat_rate?,
         })
     }
 }

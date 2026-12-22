@@ -4,6 +4,7 @@ use super::calendar::{
     DAYS_MESSAGE, DaysOfTheMonths, SeasonsOfTheMonths, are_days_of, proposed_days, proposed_seasons,
 };
 use super::month::{MONTHS_IN_A_YEAR, Month};
+use super::vat::{VAT_RATE_MESSAGE, VatPeriod, default_purchases_vat_rate, is_a_vat_rate};
 
 identifier!(
     /// The identifier of the forecast, made by the core when it starts (UUID v7).
@@ -71,11 +72,15 @@ pub enum ForecastField {
     Seasons,
     /// What the person puts into the venue at the start, beside the loans and the aids.
     OwnContribution,
+    /// The rate of VAT of the purchases of the recipes, at a venue subject to VAT.
+    PurchasesVatRate,
+    /// How often the VAT due is paid, at a venue subject to VAT.
+    VatPeriod,
 }
 
 impl ForecastField {
     /// Every setting, in the order a change lists those that differ.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::FirstMonth,
         Self::ContributionRate,
         Self::ContributionBase,
@@ -86,6 +91,8 @@ impl ForecastField {
         Self::DaysOpen,
         Self::Seasons,
         Self::OwnContribution,
+        Self::PurchasesVatRate,
+        Self::VatPeriod,
     ];
 }
 
@@ -102,6 +109,8 @@ pub enum ForecastOutcome {
     /// `invalid_days`: the days open of a month are not a whole or half number from 0 to the days
     /// of the month.
     InvalidDays,
+    /// `invalid_vat_rate`: the rate of VAT of the purchases is below zero, or 100 % or more.
+    InvalidVatRate,
 }
 
 impl ForecastOutcome {
@@ -111,6 +120,7 @@ impl ForecastOutcome {
             Self::InvalidRate => ForecastField::ContributionRate,
             Self::InvalidAmount(field) | Self::InvalidChange(field) => field,
             Self::InvalidDays => ForecastField::DaysOpen,
+            Self::InvalidVatRate => ForecastField::PurchasesVatRate,
         }
     }
 }
@@ -140,6 +150,10 @@ pub struct ForecastDescription {
     pub seasons: SeasonsOfTheMonths,
     /// 0 € until the person gives it.
     pub own_contribution: Amount,
+    /// In percent, 5,5 % until the person gives another.
+    pub purchases_vat_rate: Ratio,
+    /// Each month until the person chooses each quarter.
+    pub vat_period: VatPeriod,
 }
 
 /// What a person changes of the forecast: only the settings given change. A rate, a pay or hours
@@ -156,6 +170,8 @@ pub struct ForecastChange {
     pub days_open: Option<DaysOfTheMonths>,
     pub seasons: Option<SeasonsOfTheMonths>,
     pub own_contribution: Option<Amount>,
+    pub purchases_vat_rate: Option<Ratio>,
+    pub vat_period: Option<VatPeriod>,
 }
 
 /// The forecast once changed, with the settings whose value differs.
@@ -170,7 +186,9 @@ pub struct ForecastChanging {
 /// the person gives and its base, the net pay they aim for each month, their hours of each month
 /// of the first year, the change of the sales of years 2 and 3, each on the year before, and its
 /// calendar, the days open and the season of each month of the first year, each month by its place
-/// from the first month, and the person's own contribution. The tool decides no rate. Never changed: a change gives another forecast.
+/// from the first month, and the person's own contribution; at a venue subject to VAT, the rate of
+/// VAT of the purchases of the recipes and how often the VAT due is paid. The tool decides no rate.
+/// Never changed: a change gives another forecast.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Forecast {
     id: ForecastId,
@@ -184,13 +202,16 @@ pub struct Forecast {
     days_open: DaysOfTheMonths,
     seasons: SeasonsOfTheMonths,
     own_contribution: Amount,
+    purchases_vat_rate: Ratio,
+    vat_period: VatPeriod,
 }
 
 impl Forecast {
     /// The forecast as it starts, from its first month: no contribution rate, on the turnover, no
     /// pay aimed for, no hours, the sales of years 2 and 3 as those of the year before, and the
     /// calendar it proposes, Monday to Friday of each month open, winter from October to April and
-    /// summer from May to September, and no own contribution.
+    /// summer from May to September, and no own contribution; the purchases at 5,5 % of VAT and
+    /// the VAT due paid each month (decisions.md, "The choices of the tickets of M4", 8).
     pub fn started(id: ForecastId, first_month: Month) -> Self {
         Self {
             id,
@@ -204,6 +225,8 @@ impl Forecast {
             days_open: proposed_days(first_month),
             seasons: proposed_seasons(first_month),
             own_contribution: Amount::zero(),
+            purchases_vat_rate: default_purchases_vat_rate(),
+            vat_period: VatPeriod::Month,
         }
     }
 
@@ -252,6 +275,11 @@ impl Forecast {
             ForecastOutcome::InvalidAmount(ForecastField::OwnContribution),
             OWN_CONTRIBUTION_MESSAGE,
         )?;
+        check(
+            is_a_vat_rate(&description.purchases_vat_rate),
+            ForecastOutcome::InvalidVatRate,
+            VAT_RATE_MESSAGE,
+        )?;
         Ok(Self {
             id: description.id,
             first_month: description.first_month,
@@ -264,6 +292,8 @@ impl Forecast {
             days_open: description.days_open,
             seasons: description.seasons,
             own_contribution: description.own_contribution,
+            purchases_vat_rate: description.purchases_vat_rate,
+            vat_period: description.vat_period,
         })
     }
 
@@ -281,6 +311,8 @@ impl Forecast {
             days_open: self.days_open.clone(),
             seasons: self.seasons,
             own_contribution: self.own_contribution.clone(),
+            purchases_vat_rate: self.purchases_vat_rate.clone(),
+            vat_period: self.vat_period,
         }
     }
 
@@ -335,6 +367,16 @@ impl Forecast {
     /// What the person puts into the venue at the start, 0 € until given.
     pub fn own_contribution(&self) -> &Amount {
         &self.own_contribution
+    }
+
+    /// The rate of VAT of the purchases of the recipes, in percent: 5,5 % until given.
+    pub fn purchases_vat_rate(&self) -> &Ratio {
+        &self.purchases_vat_rate
+    }
+
+    /// How often the VAT due is paid: each month until the person chooses each quarter.
+    pub fn vat_period(&self) -> VatPeriod {
+        self.vat_period
     }
 
     /// The days open of the first year, half days counted.
@@ -397,6 +439,10 @@ impl Forecast {
             days_open: change.days_open.unwrap_or(before.days_open),
             seasons: change.seasons.unwrap_or(before.seasons),
             own_contribution: change.own_contribution.unwrap_or(before.own_contribution),
+            purchases_vat_rate: change
+                .purchases_vat_rate
+                .unwrap_or(before.purchases_vat_rate),
+            vat_period: change.vat_period.unwrap_or(before.vat_period),
         })?;
         let changed_fields: Vec<ForecastField> = ForecastField::ALL
             .into_iter()
@@ -424,6 +470,8 @@ impl Forecast {
             ForecastField::DaysOpen => self.days_open == other.days_open,
             ForecastField::Seasons => self.seasons == other.seasons,
             ForecastField::OwnContribution => self.own_contribution == other.own_contribution,
+            ForecastField::PurchasesVatRate => self.purchases_vat_rate == other.purchases_vat_rate,
+            ForecastField::VatPeriod => self.vat_period == other.vat_period,
         }
     }
 }

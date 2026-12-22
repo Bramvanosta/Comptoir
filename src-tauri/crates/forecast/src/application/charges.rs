@@ -5,13 +5,13 @@
 //! lead of its write.
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Amount, Refusal};
+use comptoir_kernel::{Amount, Ratio, Refusal};
 
 use super::charge_journal::{JOURNALED_CHARGE, JOURNALED_STAFF_MEMBER};
 use super::forecast::NO_FORECAST_MESSAGE;
 use super::ports::{
     ChargeReading, ChargeRepository, ForecastReading, ForecastRepository, NamedAddition,
-    ProductsForTheForecast, SaleReading, SaleRepository, StaffReading, StaffRepository,
+    ProductsForTheForecast, SaleReading, SaleRepository, StaffReading, StaffRepository, VenueVat,
 };
 use super::sales::UNKNOWN_SALE_MESSAGE;
 use super::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
@@ -27,6 +27,7 @@ use crate::domain::staff::{
     STAFF_NAME_TAKEN_MESSAGE, StaffField, StaffMember, StaffMemberDescription, StaffMemberId,
     StaffOutcome,
 };
+use crate::domain::vat::default_vat_rate;
 
 /// The message of a charge none has.
 pub const UNKNOWN_CHARGE_MESSAGE: &str = "no charge of the forecast has this identifier";
@@ -89,6 +90,8 @@ pub struct AddChargeRequest {
     pub kind: ChargeKind,
     pub source: AssumptionSource,
     pub note: Option<String>,
+    /// In percent; none for the rate of VAT of a charge by default, 20 %.
+    pub vat_rate: Option<Ratio>,
     pub actor: Actor,
 }
 
@@ -114,6 +117,7 @@ where
         kind,
         source,
         note,
+        vat_rate,
         actor,
     } = request;
     // The forecast is read in the unit: until then, the charge is checked under a forecast of none.
@@ -124,6 +128,7 @@ where
         kind,
         source,
         note,
+        vat_rate: vat_rate.unwrap_or_else(default_vat_rate),
     }) {
         Ok(charge) => charge,
         Err(refused) => return Ok(Err(refused)),
@@ -159,6 +164,8 @@ pub struct ChargeChange {
     pub kind: Option<ChargeKind>,
     pub source: Option<AssumptionSource>,
     pub note: Option<Option<String>>,
+    /// In percent.
+    pub vat_rate: Option<Ratio>,
 }
 
 impl ChargeChange {
@@ -169,6 +176,7 @@ impl ChargeChange {
             kind: self.kind.clone().unwrap_or(before.kind),
             source: self.source.unwrap_or(before.source),
             note: self.note.clone().unwrap_or(before.note),
+            vat_rate: self.vat_rate.clone().unwrap_or(before.vat_rate),
             ..before
         })
     }
@@ -603,17 +611,19 @@ pub async fn list_staff<R: StaffReading>(staff: &R) -> Result<Vec<StaffMember>, 
 }
 
 /// What the charges and the staff over the three years are read through: the forecast, its sales,
-/// its charges and its staff, and the products of the forecast.
-pub struct ChargesOfTheYearsPorts<'a, R, P> {
+/// its charges and its staff, the products of the forecast and the venue, whose VAT tells what
+/// the sales bring.
+pub struct ChargesOfTheYearsPorts<'a, R, P, V> {
     pub forecast: &'a R,
     pub products: &'a P,
+    pub venue: &'a V,
 }
 
 /// Each charge and each person of the staff over the three years (`ChargesOfTheYears::of`), the
 /// shares of sales from the sales of each month of the first year as they are now; none before
 /// the forecast is started.
-pub async fn read_charges_of_the_years<R, P, E>(
-    ports: ChargesOfTheYearsPorts<'_, R, P>,
+pub async fn read_charges_of_the_years<R, P, V, E>(
+    ports: ChargesOfTheYearsPorts<'_, R, P, V>,
 ) -> Result<Option<ChargesOfTheYears>, E>
 where
     R: ForecastReading<Error = E>
@@ -621,6 +631,7 @@ where
         + ChargeReading<Error = E>
         + StaffReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E>,
 {
     let Some(forecast) = ports.forecast.find_forecast().await? else {
         return Ok(None);
@@ -628,6 +639,7 @@ where
     let sales_ports = SalesOfTheYearPorts {
         forecast: ports.forecast,
         products: ports.products,
+        venue: ports.venue,
     };
     let Some(sales) = read_sales_of_the_year(sales_ports).await? else {
         return Ok(None);

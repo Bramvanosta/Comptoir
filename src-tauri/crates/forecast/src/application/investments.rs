@@ -3,7 +3,7 @@
 //! as `forecast-investment` (`investment_journal.rs`), the investment the lead of its write.
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::Refusal;
+use comptoir_kernel::{Ratio, Refusal};
 
 use super::forecast::NO_FORECAST_MESSAGE;
 use super::investment_journal::JOURNALED_INVESTMENT;
@@ -17,6 +17,7 @@ use crate::domain::investment::{
     DepreciationOfTheYears, INVESTMENT_NAME_TAKEN_MESSAGE, Investment, InvestmentDescription,
     InvestmentField, InvestmentId, InvestmentOutcome, by_category,
 };
+use crate::domain::vat::default_vat_rate;
 
 /// The message of an investment none has.
 pub const UNKNOWN_INVESTMENT_MESSAGE: &str = "no investment of the forecast has this identifier";
@@ -75,6 +76,8 @@ pub struct AddInvestmentRequest {
     pub source: AssumptionSource,
     pub note: Option<String>,
     pub depreciation_years: Option<u32>,
+    /// In percent; none for the rate of VAT of an investment by default, 20 %.
+    pub vat_rate: Option<Ratio>,
     pub actor: Actor,
 }
 
@@ -100,6 +103,7 @@ where
         source,
         note,
         depreciation_years,
+        vat_rate,
         actor,
     } = request;
     // The forecast is read in the unit: until then, the investment is checked under none.
@@ -112,6 +116,7 @@ where
         source,
         note,
         depreciation_years,
+        vat_rate: vat_rate.unwrap_or_else(default_vat_rate),
     }) {
         Ok(investment) => investment,
         Err(refused) => return Ok(Err(refused)),
@@ -147,6 +152,8 @@ pub struct InvestmentChange {
     pub source: Option<AssumptionSource>,
     pub note: Option<Option<String>>,
     pub depreciation_years: Option<Option<u32>>,
+    /// In percent.
+    pub vat_rate: Option<Ratio>,
 }
 
 /// An investment once changed, with the fields whose value differs.
@@ -191,6 +198,7 @@ where
             source: change.source.unwrap_or(was.source),
             note: change.note.clone().unwrap_or(was.note.clone()),
             depreciation_years: change.depreciation_years.unwrap_or(was.depreciation_years),
+            vat_rate: change.vat_rate.clone().unwrap_or(was.vat_rate),
             ..was
         }) {
             Ok(after) => after,

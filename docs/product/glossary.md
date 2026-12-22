@@ -146,8 +146,14 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | What is left | ce qui te reste | The result before contributions minus the contributions: what the person can be paid, by month, on average and per hour over their hours, beside the target hourly rate | The drawings |
 | Break-even | seuil de rentabilité | The turnover of the first year at which what is left is nothing, without pay or with the pay aimed for, and the month the turnover added since the first month reaches it | |
 | Self-financing capacity | capacité d'autofinancement | What is left plus the depreciation | The cash |
+| Account | trésorerie ("fin du mois") | What the venue has at the beginning and the end of each month of the cash plan, from nothing before the start | The result |
 | Cash plan | plan de trésorerie | The account month by month over three years, what comes in and what goes out, with its lowest point, its highest and each year end | The income statement |
 | Financing plan | plan de financement | The needs and the resources of each year, and the change of the cash they give | The cash plan |
+| VAT collected | TVA collectée | At a venue subject to VAT, the VAT the sales of a month hold: what a product's price holds at its rate on its channel, and on an amount, a gathering and a market as one amount, typed excluding VAT, the default rate of their channel | The turnover, which is without it |
+| Deductible VAT | TVA déductible | At a venue subject to VAT, the VAT of what is paid in a month: the purchases of the recipes and the fees of the channels at the purchases VAT rate, each charge and each investment at its own rate, 20 % by default | The VAT rate of a product |
+| Purchases VAT rate | taux de TVA des achats | The one rate of VAT of the forecast for the purchases of the recipes, 5,5 % by default | The VAT rate of a channel |
+| VAT period | TVA chaque mois, chaque trimestre | How often the VAT due is paid: the month after each month, by default, or after each quarter of the calendar, in April, July, October and January | |
+| VAT due | TVA reversée | The VAT collected less the deductible VAT of a period, and the credit carried from before, paid the month after the period; below zero it is a credit, carried to the next payment | The taxes |
 | Income statement | compte de résultat | The result of each year as an accountant reads it, each line with its share of the turnover | The cash plan |
 | Purchases consumed | achats consommés | In the income statement, the material, the packaging and the energy of the pieces sold | The purchases of Achats |
 | Gross margin | marge brute | In the income statement, the turnover minus the purchases consumed | The margin on variable costs |

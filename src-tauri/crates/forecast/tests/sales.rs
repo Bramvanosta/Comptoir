@@ -8,12 +8,12 @@ mod support;
 use std::sync::Arc;
 
 use comptoir_example_data::rounded;
-use comptoir_forecast::testing::InMemoryProducts;
 use comptoir_forecast::testing::{InMemoryForecast, a_forecast};
+use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
     AddSalePorts, AddSaleRequest, AssumptionSource, BasketLine, ChangeSalePorts, ChangeSaleRequest,
     MarketForecast, MarketPieces, Sale, SaleChange, SaleChanging, SaleId, SaleOutcome, SaleRequest,
-    SaleUnit, SaleUnitPorts, SaleWay, SaleWritePorts, SwitchMarketRequest,
+    SaleUnit, SaleUnitPorts, SaleWay, SaleWritePorts, SwitchMarketPorts, SwitchMarketRequest,
     UndoForecastWriteOutcome, UndoForecastWritePorts, UndoForecastWriteRequest, WayKind, add_sale,
     change_sale, delete_sale, list_sales, read_sale_unit, switch_market, take_last_year_spread,
     undo_forecast_write,
@@ -37,6 +37,7 @@ type TheForecast = InMemoryWriteUnit<InMemoryForecast>;
 struct Given {
     unit: TheForecast,
     products: InMemoryProducts,
+    venue: InMemoryVenue,
 }
 
 impl Given {
@@ -51,6 +52,7 @@ impl Given {
         Self {
             unit: store.unit(recorder),
             products: the_products_of_the_set(),
+            venue: InMemoryVenue::default(),
         }
     }
 
@@ -69,6 +71,7 @@ impl Given {
         let ports = SaleUnitPorts {
             sales: &self.unit,
             products: &self.products,
+            venue: &self.venue,
         };
         at_once(read_sale_unit(ports, id))
             .unwrap_or_else(|e| panic!("the unit: {e}"))
@@ -98,10 +101,11 @@ impl Given {
     }
 
     fn switch(&self, id: SaleId, to: MarketForecast) -> SaleChanging {
-        let ports = ChangeSalePorts {
+        let ports = SwitchMarketPorts {
             writes: &self.unit,
             sales: &self.unit,
             products: &self.products,
+            venue: &self.venue,
         };
         let request = SwitchMarketRequest {
             id,

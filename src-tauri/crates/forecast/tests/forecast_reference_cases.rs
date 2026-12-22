@@ -2,7 +2,9 @@
 //! read by its parser (CPT-27.6 AC1 and AC4): every month of the first year and the year, line by
 //! line as "The result of the first year" writes it, then the three years as "Years 2 and 3" writes
 //! them, each figure computed exact by the use case and compared rounded to the decimals the file
-//! writes. Every figure is an example of a fictional tea room.
+//! writes; and the cash plan and the financing plan as "The loans and the cash plan of the first
+//! year" and "Years 2 and 3" write them (CPT-27.7 AC1 to AC3 and AC5). Every figure is an example
+//! of a fictional tea room.
 
 mod support;
 
@@ -11,9 +13,11 @@ use std::sync::Arc;
 use comptoir_example_data::{ForecastCase, ForecastValue, forecast_cases};
 use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
-    Month, ResultFigures, ResultOfTheYears, ResultPorts, read_result_of_the_years,
+    CashFlows, CashPlan, Month, ResultFigures, ResultOfTheYears, ResultPorts, read_cash_plan,
+    read_result_of_the_years,
 };
 use comptoir_journal::ChangeRecorder;
+use comptoir_journal::testing::InMemoryWriteUnit;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, at_once};
 use comptoir_kernel::{Amount, Ratio};
@@ -26,8 +30,8 @@ use support::{
 /// The time of the unit of these cases.
 const NOW: &str = "2026-12-22T09:00:00Z";
 
-/// The result of the forecast of the set, read through its use case.
-fn the_result() -> ResultOfTheYears {
+/// The forecast of the set in a unit of the store in memory.
+fn the_forecast_in_a_unit() -> InMemoryWriteUnit<InMemoryForecast> {
     let store = InMemoryForecast::holding(the_forecast_of_the_set())
         .with_sales(the_sales_of_the_set())
         .with_charges(the_charges_of_the_set())
@@ -39,7 +43,12 @@ fn the_result() -> ResultOfTheYears {
         Arc::new(IdsInOrder::default()),
         example_station(),
     );
-    let unit = store.unit(recorder);
+    store.unit(recorder)
+}
+
+/// The result of the forecast of the set, read through its use case.
+fn the_result() -> ResultOfTheYears {
+    let unit = the_forecast_in_a_unit();
     let ports = ResultPorts {
         forecast: &unit,
         products: &the_products_of_the_set(),
@@ -47,6 +56,19 @@ fn the_result() -> ResultOfTheYears {
     };
     at_once(read_result_of_the_years(ports))
         .unwrap_or_else(|e| panic!("the result: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"))
+}
+
+/// The cash plan of the forecast of the set, read through its use case.
+fn the_cash_plan() -> CashPlan {
+    let unit = the_forecast_in_a_unit();
+    let ports = ResultPorts {
+        forecast: &unit,
+        products: &the_products_of_the_set(),
+        venue: &the_venue_of_the_set(),
+    };
+    at_once(read_cash_plan(ports))
+        .unwrap_or_else(|e| panic!("the cash plan: {e}"))
         .unwrap_or_else(|| panic!("the forecast is started"))
 }
 
@@ -254,4 +276,160 @@ fn the_break_even_is_the_reference_case() {
         written("Missing to the break-even with pay"),
         missing.euros()
     ));
+}
+
+/// The flows of a month of the cash plan as the columns of the reference cases name them.
+fn cash_columns(flows: &CashFlows) -> Vec<(&'static str, Amount)> {
+    vec![
+        ("Start", flows.start.clone()),
+        ("Aid", flows.aids.clone()),
+        ("Sales", flows.sales.clone()),
+        ("Variable costs", flows.variable_costs.clone()),
+        ("Staff", flows.staff.clone()),
+        ("Charges", flows.charges.clone()),
+        ("Contributions", flows.contributions.clone()),
+        ("Interest", flows.interest.clone()),
+        ("Capital", flows.capital.clone()),
+        ("Drawings", flows.drawings.clone()),
+        ("Flow", flows.flow()),
+    ]
+}
+
+/// A month the reference cases write, as the core names it.
+fn month_written(value: Option<&ForecastValue>) -> Option<Month> {
+    let written = value?.month()?;
+    Month::of(written.year, written.month)
+}
+
+/// CPT-27.7 AC1 and AC5: each month of the first year's cash plan is the line the reference cases
+/// write, what comes in and goes out and the account at its end; the start, the lowest and the
+/// highest month and the end of the year are the figures they write.
+#[test]
+fn each_month_of_the_first_year_s_cash_plan_is_the_reference_case() {
+    let plan = the_cash_plan();
+    let case = the_case("The loans and the cash plan of the first year");
+    let table = case
+        .table("Month")
+        .unwrap_or_else(|| panic!("the case holds the cash plan"));
+
+    assert_eq!(table.rows.len(), 12);
+    let mut differing = Vec::new();
+    for row in &table.rows {
+        let month = month_written(row.first()).unwrap_or_else(|| panic!("a line of a month"));
+        let of_the_plan = plan
+            .month(month)
+            .unwrap_or_else(|| panic!("the cash plan has {month}"));
+        let mut computed = cash_columns(&of_the_plan.flows);
+        computed.push(("End", of_the_plan.end.clone()));
+        for (column, amount) in computed {
+            let cell = table
+                .cell(row, column)
+                .unwrap_or_else(|| panic!("the case writes {column}"));
+            if !writes(cell, amount.euros()) {
+                differing.push(format!("{month} {column}: {amount:?}"));
+            }
+        }
+    }
+    let figure = |label: &str| {
+        case.figure(label)
+            .unwrap_or_else(|| panic!("the case writes {label}"))
+    };
+    let (lowest, highest) = (plan.lowest(0), plan.highest(0));
+    let lacking = || panic!("the first year has its months");
+    let first = plan.months.first().unwrap_or_else(lacking);
+    let end = (plan.end_of_the_year(0)).unwrap_or_else(|| panic!("the first year ends"));
+    for (label, amount) in [
+        ("Start", &first.flows.start),
+        ("Lowest", &lowest.unwrap_or_else(lacking).end),
+        ("Highest", &highest.unwrap_or_else(lacking).end),
+        ("End of the year", end),
+    ] {
+        if !writes(figure(label), amount.euros()) {
+            differing.push(format!("{label}: {amount:?}"));
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+    assert_eq!(
+        lowest.map(|month| month.month),
+        month_written(Some(figure("Lowest month")))
+    );
+    assert_eq!(
+        highest.map(|month| month.month),
+        month_written(Some(figure("Highest month")))
+    );
+}
+
+/// CPT-27.7 AC3: the financing plan of each year is the table the reference cases write, its
+/// needs, its resources and the change of the cash.
+#[test]
+fn the_financing_plan_is_the_reference_case() {
+    let plan = the_cash_plan();
+    let case = the_case("The loans and the cash plan of the first year");
+    let table = case
+        .table("Financing plan")
+        .unwrap_or_else(|| panic!("the case holds the financing plan"));
+
+    let mut differing = Vec::new();
+    for (year, column) in ["Year 1", "Year 2", "Year 3"].into_iter().enumerate() {
+        let of_the_year = &plan.financing_plan[year];
+        for (label, amount) in [
+            ("Investments", of_the_year.investments.clone()),
+            ("Deposit and stock", of_the_year.deposit_and_stock.clone()),
+            ("Capital repaid", of_the_year.capital_repaid.clone()),
+            ("Drawings", of_the_year.drawings.clone()),
+            ("Needs", of_the_year.needs()),
+            ("Own contribution", of_the_year.own_contribution.clone()),
+            ("Loans", of_the_year.loans.clone()),
+            ("Aids", of_the_year.aids.clone()),
+            (
+                "Self-financing capacity",
+                of_the_year.self_financing_capacity.clone(),
+            ),
+            ("Resources", of_the_year.resources()),
+            ("Change of the cash", of_the_year.change_of_the_cash()),
+        ] {
+            let row = (table.rows_of(label).first().copied())
+                .unwrap_or_else(|| panic!("the financing plan writes {label}"));
+            let cell = table
+                .cell(row, column)
+                .unwrap_or_else(|| panic!("the financing plan has {column}"));
+            if !writes(cell, amount.euros()) {
+                differing.push(format!("{column} {label}: {amount:?}"));
+            }
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+}
+
+/// CPT-27.7 AC2: the cash plan of each of the three years has the lowest month, its account then
+/// and the end the reference cases write.
+#[test]
+fn the_cash_of_the_three_years_is_the_reference_case() {
+    let plan = the_cash_plan();
+    let case = the_case("Years 2 and 3");
+    let table = case
+        .table("Year")
+        .unwrap_or_else(|| panic!("the case holds the years"));
+
+    let mut differing = Vec::new();
+    for (year, row) in table.rows.iter().enumerate() {
+        let lowest = plan
+            .lowest(year)
+            .unwrap_or_else(|| panic!("the year {year} has its months"));
+        let end = plan
+            .end_of_the_year(year)
+            .unwrap_or_else(|| panic!("the year {year} ends"));
+        let cell = |column: &str| {
+            table
+                .cell(row, column)
+                .unwrap_or_else(|| panic!("the case writes {column}"))
+        };
+        if !writes(cell("Lowest"), lowest.end.euros()) || !writes(cell("End"), end.euros()) {
+            differing.push(format!("year {year}: {:?} {end:?}", lowest.end));
+        }
+        if Some(lowest.month) != month_written(Some(cell("Lowest month"))) {
+            differing.push(format!("year {year}: lowest in {}", lowest.month));
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
 }

@@ -53,6 +53,9 @@ pub struct ResultFigures {
     pub interest: Amount,
     /// The person's contributions, on the turnover of the period or a share of the year's result.
     pub contributions: Amount,
+    /// The VAT the sales collect beside their turnover at a venue subject to VAT, out of the
+    /// result, for the cash plan; nothing otherwise.
+    pub vat_collected: Amount,
 }
 
 impl ResultFigures {
@@ -71,6 +74,7 @@ impl ResultFigures {
             depreciation: Amount::zero(),
             interest: Amount::zero(),
             contributions: Amount::zero(),
+            vat_collected: Amount::zero(),
         }
     }
 
@@ -90,6 +94,7 @@ impl ResultFigures {
             depreciation: self.depreciation.plus(&other.depreciation),
             interest: self.interest.plus(&other.interest),
             contributions: self.contributions.plus(&other.contributions),
+            vat_collected: self.vat_collected.plus(&other.vat_collected),
         }
     }
 
@@ -499,6 +504,8 @@ impl MonthFigures<'_> {
             let turnover = of_the_month.turnover.times(self.factor);
             figures.turnover = figures.turnover.plus(&turnover);
             figures.sales.push((sale.sale, turnover));
+            figures.vat_collected =
+                (figures.vat_collected).plus(&of_the_month.vat.times(self.factor));
             figures.material = (figures.material).plus(&of_the_month.cost.times(self.factor));
             figures.flat_amounts =
                 (figures.flat_amounts).plus(&of_the_month.flat_amounts.times(self.factor));

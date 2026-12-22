@@ -25,6 +25,7 @@ use super::{
     InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
     a_forecast_id, a_sale, a_staff_member,
 };
+use crate::VatPeriod;
 use crate::{
     AddChargeChangeRequest, AddChargeRequest, AddStaffMemberRequest, CHARGE_OBJECT_KIND,
     ChangeStaffMemberRequest, Charge, ChargeKind, ChargeReading, ChargeRepository, ChargeRequest,
@@ -181,6 +182,7 @@ fn a_forecast_with_every_setting() -> Forecast {
         .changing_the_years_by(Ratio::from(12), Ratio::of(-55, 10))
         .open(the_days_of_every_setting(), the_seasons_of_every_setting())
         .putting_in(Amount::of_cents(800_050))
+        .paying_the_vat(Ratio::from(10), VatPeriod::Quarter)
         .build()
 }
 
@@ -479,6 +481,8 @@ pub async fn starts_the_forecast_journaled_with_every_setting<H: ForecastHarness
                     seasons_value(&the_seasons_proposed_from_january_2027())
                 ),
                 FieldChange::created("ownContribution", ratio("0", "1")),
+                FieldChange::created("purchasesVatRate", ratio("11", "2")),
+                FieldChange::created("vatPeriod", json!("month")),
             ]
         )]
     );
@@ -502,6 +506,8 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
         days_open: Some(every.days_open().clone()),
         seasons: Some(*every.seasons()),
         own_contribution: Some(every.own_contribution().clone()),
+        purchases_vat_rate: Some(every.purchases_vat_rate().clone()),
+        vat_period: Some(every.vat_period()),
     };
     let first = changed(&harness, change.clone()).await;
     let again = changed(&harness, change).await;
@@ -553,6 +559,8 @@ pub async fn changes_the_settings_journaled_before_and_after<H: ForecastHarness>
                     seasons_value(&the_seasons_of_every_setting())
                 ),
                 FieldChange::changed("ownContribution", ratio("0", "1"), ratio("16001", "2")),
+                FieldChange::changed("purchasesVatRate", ratio("11", "2"), ratio("10", "1")),
+                FieldChange::changed("vatPeriod", json!("month"), json!("quarter")),
             ]
         ))
     );
@@ -1218,6 +1226,7 @@ pub async fn adds_changes_and_deletes_a_charge_and_a_person_journaled<H: Forecas
                 kind: description.kind,
                 source: description.source,
                 note: description.note,
+                vat_rate: None,
                 actor: the_person(),
             },
         )
@@ -1262,6 +1271,7 @@ pub async fn adds_changes_and_deletes_a_charge_and_a_person_journaled<H: Forecas
         "kind",
         "source",
         "note",
+        "vatRate",
         "low",
         "high",
         "kept",
@@ -1562,6 +1572,7 @@ pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness
             source: description.source,
             note: description.note,
             depreciation_years: description.depreciation_years,
+            vat_rate: None,
             actor: the_person(),
         },
     );
@@ -1572,6 +1583,7 @@ pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness
             id: added.id(),
             change: InvestmentChange {
                 depreciation_years: Some(Some(7)),
+                vat_rate: Some(Ratio::of(11, 2)),
                 ..InvestmentChange::default()
             },
             actor: the_person(),
@@ -1586,6 +1598,7 @@ pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness
 
     assert_eq!(added, oven);
     assert_eq!(changed.investment.depreciation_years(), Some(7));
+    assert_eq!(changed.investment.vat_rate(), &Ratio::of(11, 2));
     assert_eq!(deleted, changed.investment);
     assert!(investments(&harness).await.is_empty());
     let every_field = names(&[
@@ -1598,12 +1611,16 @@ pub async fn adds_changes_and_deletes_an_investment_journaled<H: ForecastHarness
         "source",
         "note",
         "depreciationYears",
+        "vatRate",
     ]);
     assert_eq!(
         journaled_of(&harness, INVESTMENT_OBJECT_KIND).await,
         [
             (ChangeAction::Created, every_field.clone()),
-            (ChangeAction::Changed, names(&["depreciationYears"])),
+            (
+                ChangeAction::Changed,
+                names(&["depreciationYears", "vatRate"])
+            ),
             (ChangeAction::Deleted, every_field),
         ]
     );
