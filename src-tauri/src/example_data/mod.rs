@@ -5,8 +5,10 @@
 //! appliance are linked to it as they are added, then the articles, the prices no invoice gives,
 //! the invoices recorded in their order (CPT-29.12), each dropped, read as its file prints it, its
 //! lines linked by a person and recorded, so that a price an invoice gives has it as its source,
-//! then the recipes, then the channels and what they sell. Each object is under the set's identifier, every entry of the
-//! change journal naming the system `example-data`. The set's today is the day of the load: the
+//! then the recipes, then the channels and what they sell, then the forecast (`forecast.rs`).
+//! Each object is under the set's identifier, every entry of the change journal naming the system
+//! `example-data`. Two options leave the forecast out and make the venue not subject to VAT
+//! (`LoadOptions`, CPT-27.20). The set's today is the day of the load: the
 //! clock starts at noon of that day at the station and today at the station answers it, so the
 //! price that waits, dated the day after, is accepted whatever the day the load runs.
 //!
@@ -23,6 +25,8 @@
 //!
 //! Never shipped: the binary is outside `src/bin/` and the feature is never turned on by the
 //! release, the example data being a test crate (tests/dependency_rules.rs).
+
+mod forecast;
 
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
@@ -70,6 +74,7 @@ use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
 use uuid::Uuid;
 
 use crate::adapters::{ShellTime, SystemClock, UuidV7Generator, system_time_zone};
+use crate::forecast::ForecastOfTheStation;
 use crate::purchasing::{Purchasing, SqliteFailure};
 use crate::recipes::Recipes;
 use crate::startup::{OpenedData, opened_with_its_station};
@@ -77,6 +82,26 @@ use crate::venue::{VatOfTheVenue, VenueSettings};
 
 /// The name of the system that writes the example data, which every entry of its load names.
 pub use crate::journal::EXAMPLE_DATA_LOADER as LOADER;
+
+/// What a load writes of the set (CPT-27.20): its forecast or not, and its venue as the set gives
+/// it, subject to VAT, or made not subject to VAT through the venue's own use case, as the figures
+/// of the forecast's reference cases read it (decisions.md, "The choices of the tickets of M4").
+/// `load-example-data` takes them as `--without-forecast` and `--without-vat`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadOptions {
+    pub forecast: bool,
+    pub subject_to_vat: bool,
+}
+
+impl Default for LoadOptions {
+    /// The whole set, its venue as the set gives it.
+    fn default() -> Self {
+        Self {
+            forecast: true,
+            subject_to_vat: true,
+        }
+    }
+}
 
 /// What a load did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +164,7 @@ pub async fn load_example_data_into(
     folder: &Path,
     own: &Path,
     set: &ExampleData,
+    options: LoadOptions,
 ) -> Result<Loaded, LoadFailure> {
     if is_the_same_folder(folder, own) {
         return Err(LoadFailure::OwnFolder(folder.to_path_buf()));
@@ -152,7 +178,7 @@ pub async fn load_example_data_into(
         if let Schema::Older { found, known } | Schema::Newer { found, known } = schema {
             return Err(LoadFailure::OtherSchema { found, known });
         }
-        return match other_data_in(&data, set) {
+        return match other_data_in(&data, set, options) {
             None => Ok(Loaded::AlreadyThere),
             Some(why) => Err(LoadFailure::OtherData(why)),
         };
@@ -163,7 +189,7 @@ pub async fn load_example_data_into(
         opened_with_its_station(folder, &system_time_zone(), Some(set.today))
             .await
             .map_err(LoadFailure::Failed)?;
-    let loaded = load_example_data(&database, station, set).await;
+    let loaded = load_example_data_with(&database, station, set, options).await;
     database.close().await;
     loaded
 }
@@ -180,30 +206,47 @@ fn is_the_same_folder(folder: &Path, own: &Path) -> bool {
     resolved(folder) == resolved(own)
 }
 
-/// Loads `set` into `database`, of `station`, unless it holds the set already; refuses a database
-/// holding other data before writing anything. The venue the core made is named as the set names
-/// it; a database without a venue keeps none.
+/// Loads the whole `set` into `database`, of `station`, its venue as the set gives it
+/// (`load_example_data_with`).
 pub async fn load_example_data(
     database: &Database,
     station: StationId,
     set: &ExampleData,
+) -> Result<Loaded, LoadFailure> {
+    load_example_data_with(database, station, set, LoadOptions::default()).await
+}
+
+/// Loads `set` into `database`, of `station`, as `options` ask, unless it holds what they load
+/// already; refuses a database holding other data before writing anything. The venue the core made
+/// is named as the set names it; a database without a venue keeps none.
+pub async fn load_example_data_with(
+    database: &Database,
+    station: StationId,
+    set: &ExampleData,
+    options: LoadOptions,
 ) -> Result<Loaded, LoadFailure> {
     let held = database
         .held_data()
         .await
         .map_err(|e| LoadFailure::Failed(format!("the database could not be read: {e}")))?;
     if !held.is_empty() {
-        return match other_data_in(&held, set) {
+        return match other_data_in(&held, set, options) {
             None => Ok(Loaded::AlreadyThere),
             Some(why) => Err(LoadFailure::OtherData(why)),
         };
     }
-    Loader::on(database, station, set).await?.load(set).await?;
+    let loader = Loader::on(database, station, set).await?;
+    loader.load(set, options).await?;
     Ok(Loaded::Written)
 }
 
-/// Every identifier of the set, each object's.
+/// Every identifier of the whole set, each object's, its forecast's among them.
 pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
+    identifiers_loaded(set, LoadOptions::default())
+}
+
+/// Every identifier a load of `set` as `options` ask writes, each object's.
+pub fn identifiers_loaded(set: &ExampleData, options: LoadOptions) -> BTreeSet<String> {
     let suppliers = set.suppliers.iter().map(|supplier| supplier.id);
     let articles = set.articles.iter().map(|article| article.id);
     let offers = set.offers.iter().map(|offer| offer.id);
@@ -229,6 +272,11 @@ pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
         std::iter::once(invoice.id).chain(invoice.lines.iter().map(|line| line.id))
     });
     let labels = set.labels_confirmed().into_iter().map(|label| label.id);
+    let forecast = if options.forecast {
+        forecast::identifiers_of_the_forecast(&set.forecast)
+    } else {
+        Vec::new()
+    };
     suppliers
         .chain(articles)
         .chain(offers)
@@ -244,14 +292,15 @@ pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
         .chain(sales)
         .chain(invoices)
         .chain(labels)
+        .chain(forecast)
         .map(|id| id.to_string())
         .collect()
 }
 
-/// Why a database that holds data does not hold the set, or `None` when it holds every object of
-/// the set and no other, whatever its change journal holds.
-fn other_data_in(held: &HeldData, set: &ExampleData) -> Option<String> {
-    let of_the_set = identifiers_of(set);
+/// Why a database that holds data does not hold the set as `options` load it, or `None` when it
+/// holds every object of it and no other, whatever its change journal holds.
+fn other_data_in(held: &HeldData, set: &ExampleData, options: LoadOptions) -> Option<String> {
+    let of_the_set = identifiers_loaded(set, options);
     let not_of_the_set: Vec<_> = held
         .rows
         .iter()
@@ -309,6 +358,17 @@ fn said(row: &HeldRow) -> String {
         "invoice_file" => "the file of the invoice",
         "invoice_line" => "the line of an invoice",
         "invoice_label" => "the label confirmed",
+        "forecast" | "forecast_month" => "the forecast",
+        "forecast_sale" | "forecast_sale_month" => "the sale of the forecast",
+        "forecast_basket_line" => "the line of a basket",
+        "forecast_market_pieces" => "the pieces of a market",
+        "forecast_charge" | "forecast_charge_sale" => "the charge of the forecast",
+        "forecast_charge_change" => "the dated change of a charge",
+        "forecast_staff_member" | "forecast_staff_month" => "the staff member",
+        "forecast_investment" => "the investment",
+        "forecast_financing" => "the loan or the aid",
+        "forecast_scenario" => "the scenario",
+        "forecast_scenario_change" | "forecast_scenario_change_month" => "the change of a scenario",
         other => return format!("a row of the table {other}, {}", row.id),
     };
     format!("{word} {}", row.id)
@@ -356,6 +416,7 @@ struct Loader {
     purchasing: Purchasing,
     recipes: Recipes,
     venue: VenueSettings,
+    forecast: ForecastOfTheStation,
     ids: TheSetsIdentifier,
     /// The clock of the set's today, at which each invoice's file comes.
     clock: Arc<dyn Clock>,
@@ -391,6 +452,14 @@ impl Loader {
             station,
             Arc::clone(&clock),
             Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+            actor.clone(),
+        );
+        let forecast = ForecastOfTheStation::on(
+            database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
             station_time,
             actor.clone(),
         );
@@ -405,12 +474,13 @@ impl Loader {
             purchasing,
             recipes,
             venue,
+            forecast,
             ids: TheSetsIdentifier::default(),
             clock,
         })
     }
 
-    async fn load(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+    async fn load(&self, set: &ExampleData, options: LoadOptions) -> Result<(), LoadFailure> {
         self.load_the_settings_of_the_venue(set).await?;
         for supplier in &set.suppliers {
             let request = CreateSupplierRequest {
@@ -501,6 +571,12 @@ impl Loader {
         }
         for sale in &set.sales {
             self.sell(sale).await?;
+        }
+        if options.forecast {
+            self.load_the_forecast(set).await?;
+        }
+        if !options.subject_to_vat {
+            self.make_the_venue_not_subject_to_vat().await?;
         }
         Ok(())
     }
@@ -675,12 +751,37 @@ impl Loader {
     /// its zone left as the core made it (decision of 2026-12-18); a database without a venue keeps
     /// none.
     async fn name_the_venue(&self, set: &ExampleData) -> Result<(), LoadFailure> {
-        let request = ChangeVenueRequest {
-            change: VenueChange {
+        self.change_the_venue(
+            "the name of the venue",
+            VenueChange {
                 name: Some(set.venue.name.to_string()),
                 time_zone: None,
                 subject_to_vat: None,
             },
+        )
+        .await
+    }
+
+    /// Makes the venue not subject to VAT once the set is written, through the change a person
+    /// makes of it: the prices the invoices gave stay those of a venue subject to VAT, excluding
+    /// tax, as the reference cases of the forecast read them (CPT-27.19); a database without a
+    /// venue keeps none.
+    async fn make_the_venue_not_subject_to_vat(&self) -> Result<(), LoadFailure> {
+        self.change_the_venue(
+            "the VAT of the venue",
+            VenueChange {
+                name: None,
+                time_zone: None,
+                subject_to_vat: Some(false),
+            },
+        )
+        .await
+    }
+
+    /// The change of the venue the core made; none for a database without a venue.
+    async fn change_the_venue(&self, object: &str, change: VenueChange) -> Result<(), LoadFailure> {
+        let request = ChangeVenueRequest {
+            change,
             actor: self.actor(),
         };
         let ports = self.venue.ports().await;
@@ -689,12 +790,10 @@ impl Loader {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(refusal)) if refusal.outcome == ChangeVenueOutcome::NoVenue => Ok(()),
             Ok(Err(refusal)) => Err(LoadFailure::Refused {
-                object: "the name of the venue".to_string(),
+                object: object.to_string(),
                 message: refusal.message,
             }),
-            Err(failure) => Err(LoadFailure::Failed(format!(
-                "the name of the venue: {failure}"
-            ))),
+            Err(failure) => Err(LoadFailure::Failed(format!("{object}: {failure}"))),
         }
     }
 

@@ -1090,6 +1090,7 @@ async fn the_binary_on_the_example_data_reads_the_venue_named_as_the_set_names_i
         &folder.path().join("data"),
         Path::new("/nowhere"),
         &set,
+        comptoir_lib::example_data::LoadOptions::default(),
     )
     .await
     .expect("the set loaded");
