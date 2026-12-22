@@ -212,8 +212,9 @@ function InvoiceLines({
  * new supplier the invoice then takes (decided by Bram on 2026-12-18, "The choices of the tickets of
  * M5", 10). Each choice is sent to the core, which matches the lines again. An invoice without a
  * supplier whose reading read one the station does not have proposes it first, "Créer « Crèmerie
- * exemple »" (example), which creates it under that name and gives it to the invoice (decided by
- * Bram on 2026-12-21, "The supplier an invoice names").
+ * exemple »" (example), which opens the same sheet on the name read, selected, to keep or to change;
+ * created, the invoice takes it (decided by Bram on 2026-12-21, "The supplier an invoice names",
+ * renamed before it is created at the acceptance of 0.3.0-rc.3, CPT-28).
  */
 function SupplierPopUp({
   invoiceId,
@@ -231,6 +232,8 @@ function SupplierPopUp({
   const sending = useSending();
   const suppliers = useAskedListing(() => desktopApi.listSuppliers());
   const [isCreating, setIsCreating] = useState(false);
+  // The name the sheet opens on: the supplier read, or none for "Nouveau fournisseur".
+  const [nameRead, setNameRead] = useState<string | undefined>(undefined);
   const trigger = useRef<HTMLElement>(null);
   const label = t("purchasing.invoice.supplier");
   const shown = fields.supplierShown ?? t("purchasing.invoice.chooseSupplier");
@@ -244,19 +247,6 @@ function SupplierPopUp({
       return;
     }
     onRefused(said(answer));
-  }
-
-  // The supplier the reading read, created under its name as read and given to the invoice.
-  async function createRead(name: string): Promise<void> {
-    const created = await sending(() =>
-      sent(() => answerOrError(desktopApi.createSupplier({ name, note: "" }))),
-    );
-    if (!("data" in created)) {
-      onRefused(said(created));
-      return;
-    }
-    suppliers.readAgain();
-    await choose(created.data.id);
   }
 
   const listed = suppliers.listed?.suppliers;
@@ -294,8 +284,10 @@ function SupplierPopUp({
         ]}
         onChoose={(value) => {
           if (value === SUPPLIER_READ && read !== null) {
-            void createRead(read);
+            setNameRead(read);
+            setIsCreating(true);
           } else if (value === NEW_SUPPLIER) {
+            setNameRead(undefined);
             setIsCreating(true);
           } else if (value !== fields.supplierId) {
             void choose(value);
@@ -306,6 +298,7 @@ function SupplierPopUp({
         isOpen={isCreating}
         onOpenChange={setIsCreating}
         opener={trigger}
+        {...(nameRead === undefined ? {} : { nameRead })}
         onCreated={(supplier) => {
           suppliers.readAgain();
           void choose(supplier.id);

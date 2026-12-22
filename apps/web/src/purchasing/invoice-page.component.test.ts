@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type {
   ProposedArticle,
@@ -522,7 +522,6 @@ test("CPT-29.7 AC5: Nouveau fournisseur opens the sheet of a new supplier, and t
   await checkScreen(page);
 });
 
-/** EX-2041 read without a supplier, the reading having read one as given. */
 /** The invoice without a supplier, the name it writes, and the one the core says to create. */
 function withoutASupplier(written: string, toCreate: string | null): ShownInvoiceRead {
   return {
@@ -538,20 +537,61 @@ function withoutASupplier(written: string, toCreate: string | null): ShownInvoic
   };
 }
 
-test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not have proposes first to create the supplier read, which the invoice then takes", async ({
+/** The name the reading read on EX-2041 without a supplier, as the invoice writes it (example). */
+const NAME_READ = "ETS FROMAGERIE EXEMPLE";
+
+/** The pop-up of the supplier of EX-2041 without one, its reading having read `NAME_READ`. */
+async function openThePopUpOfTheNameRead(page: Page, state: string): Promise<void> {
+  await openTheInvoice(page, state, withoutASupplier(NAME_READ, NAME_READ));
+  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
+}
+
+/** Chooses "Créer « ETS FROMAGERIE EXEMPLE »" in the pop-up open, which opens the sheet. */
+async function chooseTheNameRead(page: Page): Promise<Locator> {
+  await page.getByRole("menuitem", { name: `Créer « ${NAME_READ} »` }).click();
+  const sheet = page.getByRole("dialog", { name: "Nouveau fournisseur" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Whether the whole text of the name of the sheet is selected. */
+const isAllSelected = (input: HTMLElement | SVGElement) =>
+  input instanceof HTMLInputElement &&
+  input.value.length > 0 &&
+  input.selectionStart === 0 &&
+  input.selectionEnd === input.value.length;
+
+test("Recette 0.3.0-rc.3 CPT-28: Créer « … », first in the pop-up, opens the sheet of a new supplier on the name read, selected, and creates nothing yet", async ({
   page,
 }) => {
-  await openTheInvoice(
-    page,
-    "supplier-read",
-    withoutASupplier("Fromagerie exemple", "Fromagerie exemple"),
-  );
-  await mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" }).click();
-  const create = page.getByRole("menuitem", { name: "Créer « Fromagerie exemple »" });
+  await openThePopUpOfTheNameRead(page, "supplier-read");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveAccessibleName(
-    "Créer « Fromagerie exemple »",
+    `Créer « ${NAME_READ} »`,
   );
   await checkScreen(page);
+
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: NAME_READ, note: "" }],
+    answer: { id: "10000000-0000-4000-8000-000000000008", name: NAME_READ, note: null },
+  });
+  const sheet = await chooseTheNameRead(page);
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+
+  await expect(name).toHaveValue(NAME_READ);
+  await expect(name).toBeFocused();
+  expect(await name.evaluate(isAllSelected)).toBe(true);
+  await expect(sheet.getByRole("button", { name: "Annuler" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Créer le fournisseur" })).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await keepScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: the supplier read, renamed in the sheet, is created under the name typed, and the invoice takes it", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-renamed");
+  const sheet = await chooseTheNameRead(page);
 
   const created = {
     id: "10000000-0000-4000-8000-000000000008",
@@ -584,13 +624,68 @@ test("Recette 0.3.0-rc.2 CPT-28: an invoice whose supplier the station does not 
     subtitle: "Fromagerie exemple, 28 nov. 2026, 4 lignes à relier",
     fields: { ...EX_2041_READ.fields, supplierId: created.id, supplierShown: created.name },
   });
-  await create.click();
+  // The name read is selected: what is typed replaces it.
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Fromagerie exemple");
+  await expect(name).toHaveValue("Fromagerie exemple");
+  await sheet.getByRole("button", { name: "Créer le fournisseur" }).click();
 
+  await expect(sheet).toHaveCount(0);
   await expect(
     mainOf(page).getByRole("button", { name: "Fournisseur, Fromagerie exemple" }),
   ).toHaveText("Fromagerie exemple");
+  await expect(toolbarOf(page)).toContainText("Fromagerie exemple, 28 nov. 2026");
   expect(asked).toHaveLength(1);
   expect(given).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: Annuler closes the sheet of the supplier read and creates nothing, the invoice still without a supplier", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-cancelled");
+  const asked = answerCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: NAME_READ, note: "" }],
+    answer: { id: "10000000-0000-4000-8000-000000000008", name: NAME_READ, note: null },
+  });
+  const sheet = await chooseTheNameRead(page);
+
+  await sheet.getByRole("button", { name: "Annuler" }).click();
+
+  await expect(sheet).toHaveCount(0);
+  const popUp = mainOf(page).getByRole("button", { name: "Fournisseur, Fournisseur à choisir" });
+  await expect(popUp).toBeFocused();
+  expect(asked).toHaveLength(0);
+  await checkScreen(page);
+});
+
+test("Recette 0.3.0-rc.3 CPT-28: a name another supplier has is refused on the field, the sheet open and the invoice without a supplier", async ({
+  page,
+}) => {
+  await openThePopUpOfTheNameRead(page, "supplier-read-name-used");
+  const sheet = await chooseTheNameRead(page);
+  const refused = failCommand(page, {
+    command: "createSupplier",
+    arguments: [{ name: "LAITERIE EXEMPLE", note: "" }],
+    refusal: {
+      kind: "supplier_name_already_used",
+      message: "An example of a message.",
+      data: { supplier: { id: "10000000-0000-4000-8000-000000000002", name: "Laiterie exemple" } },
+    },
+  });
+  const name = sheet.getByRole("textbox", { name: "Nom", exact: true });
+
+  await name.fill("LAITERIE EXEMPLE");
+  await sheet.getByRole("button", { name: "Créer le fournisseur" }).click();
+
+  await expect(name).toHaveAccessibleDescription(
+    "Ce nom est déjà celui du fournisseur « Laiterie exemple ».",
+  );
+  await expect(name).toBeFocused();
+  await expect(sheet).toBeVisible();
+  expect(refused).toHaveLength(1);
   await checkScreen(page);
 });
 

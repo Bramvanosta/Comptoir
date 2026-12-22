@@ -11,7 +11,14 @@ import {
   SheetWidth,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type RefObject, type SubmitEvent, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type RefObject,
+  type SubmitEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto, Supplier, SupplierCreation } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
@@ -50,28 +57,39 @@ function refusalOf(t: TFunction, failure: ErrorDto): Refusal {
 }
 
 /**
- * The form of the sheet, mounted as the sheet opens, so that it opens empty: the name, then a note
- * if the person wants one. The name is sent as typed; a refusal of the core, a name left empty or
+ * The form of the sheet, mounted as the sheet opens, so that it opens empty, or on the name read on
+ * an invoice, selected so that typing replaces it: the name, then a note if the person wants one. The name is sent as typed; a refusal of the core, a name left empty or
  * that is no name among them, is said on the field it names, which takes the focus, any other
  * failure under the fields. It is sent once, whatever the times it is asked while it is under way.
  */
 function CreationForm({
   nameInput,
+  nameRead,
   onCreated,
   onCancel,
 }: {
   readonly nameInput: RefObject<HTMLElement | null>;
+  readonly nameRead: string | undefined;
   readonly onCreated: (supplier: Supplier) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(nameRead ?? "");
   const [note, setNote] = useState("");
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isCreating, setIsCreating] = useState(false);
   // Read at once by a second submission: the state above is only known at the next render.
   const isUnderWay = useRef(false);
   const noteInput = useRef<HTMLElement>(null);
+  const isNameRead = nameRead !== undefined;
+
+  // The name read, selected as the sheet opens: the effects of the form run before the sheet's,
+  // whose focus on the name keeps the selection.
+  useEffect(() => {
+    if (isNameRead && nameInput.current instanceof HTMLInputElement) {
+      nameInput.current.select();
+    }
+  }, [isNameRead, nameInput]);
 
   async function create(creation: SupplierCreation): Promise<void> {
     isUnderWay.current = true;
@@ -157,11 +175,18 @@ export type SupplierCreationSheetProps = {
    * the supplier of an invoice, whose "Nouveau fournisseur" opens it (CPT-29.7).
    */
   readonly opener?: RefObject<HTMLElement | null>;
+  /**
+   * The name the reading of an invoice read and no supplier of the station has: the sheet opens on
+   * it, selected, to keep or to change before the supplier is created (acceptance of 0.3.0-rc.3,
+   * CPT-28).
+   */
+  readonly nameRead?: string;
 };
 
 /**
  * "Nouveau fournisseur", the button of the toolbar, and the sheet it opens under the toolbar, its
- * name focused: the supplier by its name and, if the person wants, a note. Created, the sheet
+ * name focused, empty or the name read on an invoice: the supplier by its name and, if the person
+ * wants, a note. Created, the sheet
  * closes on the supplier; cancelled, or with Escape, the focus goes back to the button, or to the
  * control it was opened from.
  */
@@ -170,6 +195,7 @@ export function SupplierCreationSheet({
   onOpenChange,
   onCreated,
   opener,
+  nameRead,
 }: SupplierCreationSheetProps): ReactElement {
   const { t } = useTranslation();
   const nameInput = useRef<HTMLElement>(null);
@@ -192,6 +218,7 @@ export function SupplierCreationSheet({
     >
       <CreationForm
         nameInput={nameInput}
+        nameRead={nameRead}
         onCreated={(supplier) => {
           onOpenChange(false);
           onCreated(supplier);

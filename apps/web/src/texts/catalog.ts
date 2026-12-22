@@ -970,7 +970,8 @@ export const catalog = {
       supplierNamed: "Fournisseur, {{supplier}}",
       // The pop-up of an invoice whose supplier is still to choose: the core's own words for it.
       chooseSupplier: "Fournisseur à choisir",
-      // The supplier the reading read, which the station does not have, created from the pop-up.
+      // The supplier the reading read, which the station does not have: the sheet of a new supplier
+      // opens on its name, to keep or to change.
       createSupplierRead: "Créer « {{supplier}} »",
       newSupplier: "Nouveau fournisseur",
       number: "Numéro",
