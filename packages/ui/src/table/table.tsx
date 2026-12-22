@@ -8,9 +8,19 @@ import { RateTone } from "../marks/marks.tsx";
 export const ColumnAlign = { Start: "start", End: "end" } as const;
 export type ColumnAlign = (typeof ColumnAlign)[keyof typeof ColumnAlign];
 
+/**
+ * How wide a column may grow or narrow: a column of names keeps room for about twenty characters
+ * of its name beside its badge, however wide the others are; a bounded column draws a tag no wider
+ * than its bound, cut with an ellipsis, so that it never takes the room of the names.
+ */
+export const ColumnWidth = { Name: "name", Bounded: "bounded" } as const;
+export type ColumnWidth = (typeof ColumnWidth)[keyof typeof ColumnWidth];
+
 export type TableColumn = {
   readonly label: string;
   readonly align?: ColumnAlign;
+  /** Without it, the column takes the width the table gives it. */
+  readonly width?: ColumnWidth;
 };
 
 export type TableRow = {
@@ -105,7 +115,12 @@ export function Table({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.label} scope="col" data-align={column.align}>
+              <th
+                key={column.label}
+                scope="col"
+                data-align={column.align}
+                data-width={column.width}
+              >
                 {column.label}
               </th>
             ))}
@@ -135,8 +150,12 @@ export function Table({
                   })}
             >
               {row.cells.map((cell, column) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column, and the columns do not move.
-                <td key={column} data-align={columns[column]?.align}>
+                <td
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column, and the columns do not move.
+                  key={column}
+                  data-align={columns[column]?.align}
+                  data-width={columns[column]?.width}
+                >
                   {cell}
                 </td>
               ))}

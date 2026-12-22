@@ -1,11 +1,33 @@
-import { ColumnAlign, NameCell, PriceCell, Rate, RateTone, RowText, Table } from "@comptoir/ui";
+import {
+  ColumnAlign,
+  ColumnWidth,
+  NameCell,
+  PriceCell,
+  Rate,
+  RateTone,
+  RowText,
+  Table,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownArticle } from "../api/bindings.ts";
+import type { NoUnitPriceKind, ShownArticle } from "../api/bindings.ts";
 import { badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
 import { isOld } from "./old-prices.ts";
-import { REASONS } from "./unit-price-reasons.ts";
+import { REASONS, REASONS_IN_THE_TABLE } from "./unit-price-reasons.ts";
+
+/**
+ * Why an article has no unit price, in a tag: shortened where the whole would take the room of the
+ * names ("Poids manquant"), its whole text under the pointer, where the bound of its column may
+ * also cut it, and to assistive technology.
+ */
+function reasonTag(t: TFunction, reason: NoUnitPriceKind): ReactNode {
+  return (
+    <Rate tone={RateTone.Warn} whole={t(REASONS[reason])}>
+      {t(REASONS_IN_THE_TABLE[reason])}
+    </Rate>
+  );
+}
 
 /**
  * The preferred offer of an article: its supplier, then its pack under it, its size written by the
@@ -14,9 +36,7 @@ import { REASONS } from "./unit-price-reasons.ts";
  */
 function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): ReactNode {
   if (preferredOffer === null) {
-    return unitPrice.outcome === "priced" ? null : (
-      <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
-    );
+    return unitPrice.outcome === "priced" ? null : reasonTag(t, unitPrice.reason);
   }
   const { supplierName, packName, packSize, variantName } = preferredOffer;
   const pack =
@@ -58,9 +78,7 @@ function priceCell(
       />
     );
   }
-  return preferredOffer === null ? null : (
-    <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
-  );
+  return preferredOffer === null ? null : reasonTag(t, unitPrice.reason);
 }
 
 /**
@@ -123,9 +141,13 @@ export function ArticlesTable({
     <Table
       label={t("purchasing.tabs.articles")}
       columns={[
-        { label: t("purchasing.articles.column.article") },
+        { label: t("purchasing.articles.column.article"), width: ColumnWidth.Name },
         { label: t("purchasing.articles.column.preferredOffer") },
-        { label: t("purchasing.articles.column.price"), align: ColumnAlign.End },
+        {
+          label: t("purchasing.articles.column.price"),
+          align: ColumnAlign.End,
+          width: ColumnWidth.Bounded,
+        },
       ]}
       rows={rows}
       {...(selected === undefined ? {} : { selected })}

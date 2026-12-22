@@ -125,6 +125,25 @@
   margin-left: var(--space-12);
 }
 
+/* A column of names keeps room for about twenty characters of the name beside its badge of 32:
+   the table narrows its other columns first. */
+.ui-table td[data-width="name"] > .ui-cell-name {
+  min-width: calc(32px + var(--space-12) + 20ch);
+}
+
+/* A bounded column draws its tag as wide as what it says up to its bound, past which the tag is
+   cut with an ellipsis: the table never makes the column wider for it, nor narrower. */
+.ui-table td[data-width="bounded"] .ui-rate {
+  width: max-content;
+  max-width: 216px;
+}
+
+.ui-table td[data-width="bounded"] .ui-rate-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* An offer, its name lighter than the name of a row. */
 .ui-cell-offer > b {
   font-weight: 500;

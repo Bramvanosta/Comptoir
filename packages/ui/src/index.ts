@@ -258,6 +258,7 @@ export {
 export { StepMove, StepRow, type StepRowProps, type StepTime } from "./step-row/step-row.tsx";
 export {
   ColumnAlign,
+  ColumnWidth,
   FigureCell,
   NameCell,
   OfferCell,

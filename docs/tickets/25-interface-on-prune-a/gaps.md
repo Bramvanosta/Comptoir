@@ -1391,3 +1391,10 @@ Asked by Bram at the acceptance of 0.3.0-rc.2 (remarks of Retouche): each entry 
 - Followed: The change Bram asked at the acceptance of 0.3.0-rc.2 (decisions.md, "The settings of the venue in Réglages"), with the five recommendations he accepted. The data and the writes are the core's as before: no command was added but the pane of `open_settings`.
 - Mockup: ../../design/prune-a/proposals-cpt35/Etablissement-charges-light-1280.png, ../../design/prune-a/proposals-cpt35/Etablissement-vide-light-1280.png, ../../design/prune-a/proposals-cpt35/Appareils-kwh-resume-light-1280.png, ../../design/prune-a/proposals-cpt35/Reglages-etablissement-light-1280.png
 - Built: the CI artifact `component-screenshots`, profitability-venue-default-light-1280.png, profitability-venue-empty-light-1280.png, profitability-appliances-default-light-1280.png, settings-venue-default-light-600.png
+
+### G-rc3-45
+- Ticket: Acceptance of 0.3.0-rc.3, CPT-45, a missing weight in the table of Articles
+- Gap: The table says a missing weight "Poids manquant", whichever weight it is, its whole text ("Poids d'un litre manquant", "Poids d'une pièce manquant") under the pointer and to assistive technology; the inspector says it whole, as before. The column Article keeps room for about twenty characters of the name beside its badge, and a tag of the column Prix is never wider than its bound, cut with an ellipsis past it, its whole text under the pointer. `Articles` draws every reason in its tag whole ("Aucune offre"); no mockup draws a missing weight in the table.
+- Followed: The change Bram asked at the acceptance of 0.3.0-rc.3 (decisions.md, "A missing weight in the table of Articles"): with "Poids d'un litre manquant" in the column Prix, the column Article narrowed to a few letters of the name.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: the CI artifact `component-screenshots`, articles-list-missing-weight-light-1280.png

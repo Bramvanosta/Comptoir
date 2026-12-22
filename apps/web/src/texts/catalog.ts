@@ -1238,6 +1238,9 @@ export const catalog = {
       noPrice: "Aucun prix",
       missingPieceWeight: "Poids d'une pièce manquant",
       missingLitreWeight: "Poids d'un litre manquant",
+      // A missing weight in the table of the articles, its whole text under the pointer and to
+      // assistive technology (acceptance of 0.3.0-rc.3, CPT-45).
+      missingWeight: "Poids manquant",
       packDoesNotConvert: "Conditionnement non convertible",
       loadFailed: "Les articles n'ont pas pu être chargés.",
       search: "Chercher un article",

@@ -8,13 +8,29 @@ export type RateProps = {
   readonly tone?: RateTone;
   /** The rate as the core writes it: "72 %". */
   readonly children: ReactNode;
+  /**
+   * What the pill says whole, for a pill that shows it shortened or that its place may cut: shown
+   * under the pointer, and read by assistive technology in place of what the pill shows when the
+   * two differ.
+   */
+  readonly whole?: string;
 };
 
-/** Prune A's `Rate`: a rate in a pill, its figures aligned. */
-export function Rate({ tone = RateTone.Plain, children }: RateProps): ReactElement {
-  return (
-    <span className="ui-rate" data-tone={tone}>
-      {children}
+/**
+ * Prune A's `Rate`: a rate in a pill, its figures aligned. What it says is cut with an ellipsis
+ * in a bounded column of a table (`ColumnWidth.Bounded`).
+ */
+export function Rate({ tone = RateTone.Plain, children, whole }: RateProps): ReactElement {
+  return whole === undefined || children === whole ? (
+    <span className="ui-rate" data-tone={tone} title={whole}>
+      <span className="ui-rate-text">{children}</span>
+    </span>
+  ) : (
+    <span className="ui-rate" data-tone={tone} title={whole}>
+      <span className="ui-rate-text" aria-hidden>
+        {children}
+      </span>
+      <span className="ui-rate-whole">{whole}</span>
     </span>
   );
 }

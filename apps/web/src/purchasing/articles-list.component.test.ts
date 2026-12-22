@@ -162,10 +162,67 @@ test("CPT-06.5 AC1: each article without a price says why, on top, and each grou
     /Minoterie exemple\s*sac de 25 kg/u,
   );
   await expect(cellsOf(page, "Beurre exemple").nth(2)).toHaveText("Aucun prix");
-  await expect(cellsOf(page, "Crème exemple").nth(2)).toHaveText("Poids d'une pièce manquant");
-  await expect(cellsOf(page, "Lait exemple").nth(2)).toHaveText("Poids d'un litre manquant");
+  // A missing weight is shortened in the table, said whole under the pointer and to assistive
+  // technology (CPT-45).
+  for (const [name, whole] of [
+    ["Crème exemple", "Poids d'une pièce manquant"],
+    ["Lait exemple", "Poids d'un litre manquant"],
+  ] as const) {
+    const tag = cellsOf(page, name).nth(2).getByTitle(whole);
+    await expect(tag.getByText("Poids manquant", { exact: true })).toBeVisible();
+    await expect(cellsOf(page, name).nth(2)).toHaveAccessibleName(whole);
+  }
   await expect(cellsOf(page, "Sirop exemple").nth(1)).toHaveText(/Grossiste exemple\s*6 pièces/u);
   await expect(cellsOf(page, "Sirop exemple").nth(2)).toHaveText("Conditionnement non convertible");
+});
+
+test("Recette 0.3.0-rc.3, CPT-45: the column of the names keeps room for about twenty characters beside a missing weight, which the table says short, and no tag of the prices is cut", async ({
+  page,
+}) => {
+  const long = "Concentré exemple d'infusion de thé noir aux épices";
+  const someWithoutPrice = [
+    article(1).named(long).notPriced("missing_litre_weight").build(),
+    article(2).named("Crème exemple").notPriced("missing_piece_weight").build(),
+    article(3)
+      .named("Sirop exemple")
+      .offeredBy("Grossiste exemple", "6 pièces", null)
+      .notPriced("pack_does_not_convert")
+      .build(),
+    article(4).named("Farine exemple").build(),
+  ];
+  listing(page, someWithoutPrice, countsOf(4, 3));
+  await openTheArticles(page, "missing-weight");
+
+  const price = cellsOf(page, long).nth(2);
+  await expect(price.getByText("Poids manquant", { exact: true })).toBeVisible();
+  await expect(price.getByTitle("Poids d'un litre manquant")).toBeVisible();
+  await expect(price).toHaveAccessibleName("Poids d'un litre manquant");
+  // The name keeps about twenty characters: more than "Concentré exemple d".
+  const name = rowNamed(page, long).locator("td:first-child b");
+  const shown = await name.evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    font: getComputedStyle(element).font,
+  }));
+  const twentyCharacters = await page.evaluate(
+    ({ font, text }) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (context === null) {
+        return Number.POSITIVE_INFINITY;
+      }
+      context.font = font;
+      return context.measureText(text).width;
+    },
+    { font: shown.font, text: long.slice(0, 18) },
+  );
+  expect(shown.width).toBeGreaterThanOrEqual(twentyCharacters);
+  // No tag of the prices is cut by the bound of its column.
+  const cut = await table(page)
+    .locator(".ui-rate-text")
+    .evaluateAll((texts) =>
+      texts.filter((text) => text.scrollWidth > text.clientWidth).map((text) => text.textContent),
+    );
+  expect(cut).toEqual([]);
+  await keepScreen(page);
 });
 
 test("when the core fails to give the articles, the screen says so and asks again on demand", async ({
