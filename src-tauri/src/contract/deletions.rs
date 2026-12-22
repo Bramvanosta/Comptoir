@@ -31,6 +31,8 @@ pub enum DeletedKind {
     Channel,
     /// An appliance no step used (CPT-16.20).
     Appliance,
+    /// A sale of the forecast (CPT-27.21).
+    ForecastSale,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-calendar-month"
+description = "Enables the change_calendar_month command without any pre-configured scope."
+commands.allow = ["change_calendar_month"]
+
+[[permission]]
+identifier = "deny-change-calendar-month"
+description = "Denies the change_calendar_month command without any pre-configured scope."
+commands.deny = ["change_calendar_month"]

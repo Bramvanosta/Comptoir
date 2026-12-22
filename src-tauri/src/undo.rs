@@ -4,12 +4,15 @@
 //! created with the steps of its name, and a write of one context that another must follow, an
 //! offer moved to another article and two articles merged. Each context undoes its own entries
 //! through its own rules (`undo_purchasing_entries`, `undo_recipes_entries`,
-//! `undo_profitability_entries`), in one write unit of the one database whose stores are those of
-//! the three contexts, journaled as the undo of the write, so that its undo brings it back. No
+//! `undo_profitability_entries`, `undo_forecast_entries`), in one write unit of the one database whose stores are those of
+//! the contexts, journaled as the undo of the write, so that its undo brings it back. No
 //! context reads the store of another: they meet here, through the ports the app crate gives them.
 //! A write that holds an invoice, its recording or the undo of one, is Purchasing's whole: undone
 //! through the rules of a recording (CPT-29.17).
 
+use comptoir_forecast::{
+    FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, undo_forecast_entries,
+};
 use comptoir_journal::{
     Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
     UnitOfADeletion, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo,
@@ -49,6 +52,8 @@ pub enum UndoWriteOutcome {
     Recipes(UndoRecipesWriteOutcome),
     /// Profitability refuses its part: a channel that sells, a charge left without an amount.
     Profitability(UndoProfitabilityWriteOutcome),
+    /// The forecast refuses its part: a sale whose name another has taken since (CPT-27.21).
+    Forecast(UndoForecastWriteOutcome),
     /// The write holds a request alone, its asking or, `refusal`, its refusal: a request is
     /// decided, never undone (CPT-16.11).
     Request { refusal: bool },
@@ -78,7 +83,8 @@ pub(crate) fn owned() -> Vec<OwnedBy> {
     let of_each = PURCHASING_OWNED
         .iter()
         .chain(&RECIPES_OWNED)
-        .chain(&PROFITABILITY_OWNED);
+        .chain(&PROFITABILITY_OWNED)
+        .chain(&FORECAST_OWNED);
     of_each.copied().chain([PINNED_ON_AN_OFFER_MOVED]).collect()
 }
 
@@ -88,6 +94,7 @@ enum Context {
     Purchasing,
     Recipes,
     Profitability,
+    Forecast,
 }
 
 fn context_of(entry: &ChangeEntry) -> Option<Context> {
@@ -98,6 +105,8 @@ fn context_of(entry: &ChangeEntry) -> Option<Context> {
         Some(Context::Recipes)
     } else if PROFITABILITY_KINDS.contains(&kind) {
         Some(Context::Profitability)
+    } else if FORECAST_KINDS.contains(&kind) {
+        Some(Context::Forecast)
     } else {
         None
     }
@@ -328,6 +337,14 @@ async fn undone_across(
                     _ => None,
                 },
                 UndoWriteOutcome::Profitability,
+            ),
+            Context::Forecast => part(
+                undo_forecast_entries(stores, entries, run).await?,
+                |outcome| match outcome {
+                    UndoForecastWriteOutcome::Undo(undo) => Some(undo.clone()),
+                    _ => None,
+                },
+                UndoWriteOutcome::Forecast,
             ),
         };
         if let Outcome::Undo(refusal) = done {

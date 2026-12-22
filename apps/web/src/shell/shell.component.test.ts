@@ -327,6 +327,7 @@ function answerTheVenue(page: Page, venueName: string | null): void {
     purchasing: { articlesShown: "0", suppliersShown: "0", invoicesShown: "0" },
     profitability: { channelsShown: "0", appliancesShown: "0" },
     activity: { requestsShown: "0" },
+    forecast: null,
   };
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebar });
 }

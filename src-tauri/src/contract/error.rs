@@ -336,6 +336,43 @@ pub enum ErrorDto {
         message: String,
         data: OperationNotAccepted,
     },
+    /// The station has started its forecast already: it keeps one (CPT-27.21).
+    ForecastAlreadyStarted { message: String },
+    /// The station has not started its forecast yet.
+    NoForecast { message: String },
+    /// A rate of the forecast is below zero, or 100 % or more: the field it is on.
+    InvalidRate { message: String, data: RefusedField },
+    /// An amount, a count or hours of the forecast is below zero: the field it is on.
+    InvalidAmount { message: String, data: RefusedField },
+    /// The change of the sales of a year is below -100 %: the field it is on.
+    InvalidChange { message: String, data: RefusedField },
+    /// The days open of a month are not a whole or half number from 0 to the days of the month:
+    /// the field it is on, `days`.
+    InvalidDays { message: String, data: RefusedField },
+    /// The rate of VAT of the purchases is below zero, or 100 % or more: the field it is on.
+    InvalidVatRate { message: String, data: RefusedField },
+    /// The month is not one of the first year of the forecast: the field it is on, `month`.
+    MonthNotInTheYear { message: String, data: RefusedField },
+    /// The helper of a gathering has no name, or a name or a description that is not one line.
+    InvalidHelper { message: String, data: RefusedField },
+    /// The shares of the months do not make 100 %, or are below zero: the field they are on.
+    SharesNotWhole { message: String, data: RefusedField },
+    /// A product is listed twice in a basket or at a market: the field it is on.
+    ProductListedTwice { message: String, data: RefusedField },
+    /// Another object of its kind has the name, whatever the case of its letters: the field it is
+    /// on, `name`.
+    NameTaken { message: String, data: RefusedField },
+    /// A product of a basket or of a market is not sold on the channel of the sale: the field it
+    /// is on.
+    ProductNotOnTheChannel { message: String, data: RefusedField },
+    /// No recipe of the station is the formula of the gathering: the field it is on, `formulaId`.
+    UnknownFormula { message: String, data: RefusedField },
+    /// No sale of the forecast has the identifier.
+    UnknownSale { message: String },
+    /// The sale is not forecast by market: it is not switched.
+    NotAMarket { message: String },
+    /// The sale has no spread of last year to take.
+    NoLastYearSpread { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a

@@ -361,6 +361,7 @@ const sidebarSaying = (requestsShown: string): Sidebar => ({
   purchasing: { articlesShown: "17", suppliersShown: "4", invoicesShown: "0" },
   profitability: { channelsShown: "2", appliancesShown: "2" },
   activity: { requestsShown },
+  forecast: null,
 });
 
 const answerTheRequests = (page: Page, answer: ShownRequests) =>

@@ -191,6 +191,17 @@ const COMMANDS: &[&str] = &[
     "record_invoice",
     "read_spending",
     "read_spending_of_supplier",
+    "read_forecast",
+    "start_forecast",
+    "change_forecast",
+    "list_forecast_sales",
+    "read_forecast_sale",
+    "add_forecast_sale",
+    "change_forecast_sale",
+    "switch_forecast_market",
+    "delete_forecast_sale",
+    "read_calendar",
+    "change_calendar_month",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

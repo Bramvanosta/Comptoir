@@ -1,6 +1,7 @@
 //! What the journal is read with, from the public entries of the contexts whose objects it tells:
 //! the one place where the kinds of objects of every context meet for their names.
 
+use comptoir_forecast::{FORECAST_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND};
 use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference, ToldReference};
 use comptoir_profitability::{
     APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
@@ -64,6 +65,16 @@ const DELETED_BY_A_REQUEST: [(&str, &str); 17] = [
 /// the contexts journal them (`Journaled`); a new journaled kind adds its naming here, and
 /// `tests/journal_namings.rs` names its entries through the context.
 pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
+    // The forecast by its first month, which nothing says: a station keeps one; a sale of the
+    // forecast by its name (CPT-27.21).
+    KindNaming {
+        kind: FORECAST_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("firstMonth"),
+    },
+    KindNaming {
+        kind: FORECAST_SALE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
     KindNaming {
         kind: ARTICLE_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),

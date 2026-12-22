@@ -74,7 +74,8 @@ pub(crate) fn reason_of_a_write(outcome: &UndoWriteOutcome) -> UndoReason {
         UndoWriteOutcome::Undo(undo) => reason_of_the_undo(undo),
         UndoWriteOutcome::Purchasing(_)
         | UndoWriteOutcome::Recipes(_)
-        | UndoWriteOutcome::Profitability(_) => UndoReason::RefusedSince,
+        | UndoWriteOutcome::Profitability(_)
+        | UndoWriteOutcome::Forecast(_) => UndoReason::RefusedSince,
         UndoWriteOutcome::Request { .. } => UndoReason::NotUndoable,
     }
 }
@@ -355,6 +356,7 @@ fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
         JournalSaid::FixedChargeAmount => names.charge.clone(),
         JournalSaid::Sale | JournalSaid::SalePackaging => names.channel.clone(),
         JournalSaid::Invoice => format!("Facture {}", names.name),
+        JournalSaid::Forecast => "Pr\u{E9}visionnel".to_string(),
         JournalSaid::Other => String::new(),
         _ => names.name.clone(),
     }
@@ -378,6 +380,7 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
             | JournalSaid::FixedChargeAmount
             | JournalSaid::Request
             | JournalSaid::Invoice
+            | JournalSaid::ForecastSale
     );
     let its_own = matches!(
         said,
@@ -408,6 +411,9 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
         );
     let [masculine, feminine_one] = match action {
         ChangeAction::Created if said == JournalSaid::Sale => ["Mis en vente", "Mise en vente"],
+        ChangeAction::Created if said == JournalSaid::Forecast => {
+            ["Commenc\u{E9}", "Commenc\u{E9}e"]
+        }
         ChangeAction::Created if its_own => ["Cr\u{E9}\u{E9}", "Cr\u{E9}\u{E9}e"],
         ChangeAction::Created if dated => ["Fix\u{E9}", "Fix\u{E9}e"],
         ChangeAction::Created => ["Ajout\u{E9}", "Ajout\u{E9}e"],
@@ -1340,6 +1346,8 @@ mod tests {
             | JournalSaid::KwhPrice => ["fix\u{E9}", "corrig\u{E9}", "retir\u{E9}"],
             JournalSaid::Sale => ["mis en vente", "modifi\u{E9}", "arr\u{EA}t\u{E9}"],
             JournalSaid::Invoice => ["ajout\u{E9}", "enregistr\u{E9}", "supprim\u{E9}"],
+            JournalSaid::Forecast => ["commenc\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
+            JournalSaid::ForecastSale => ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
             JournalSaid::Request => return None,
         };
         Some(match action {
@@ -1373,6 +1381,8 @@ mod tests {
             JournalSaid::SalePackaging,
             JournalSaid::Request,
             JournalSaid::Invoice,
+            JournalSaid::Forecast,
+            JournalSaid::ForecastSale,
             JournalSaid::Other,
         ];
         for said in every {

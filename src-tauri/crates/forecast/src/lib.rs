@@ -100,7 +100,8 @@ pub use application::scenarios::{
 };
 pub use application::undo_write::{
     FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
-    UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
+    UndoForecastWriteRequest, UndoSaleDeletionRequest, undo_forecast_entries, undo_forecast_write,
+    undo_sale_deletion,
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};

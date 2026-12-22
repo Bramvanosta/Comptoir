@@ -1,10 +1,11 @@
-//! The read of the sidebar: the name of the venue, and the counts under Recettes, under Achats and
-//! under Rentabilité (its channels and its appliances), written, read together so the sidebar shows them whichever area is open. Recipes,
+//! The read of the sidebar: the name of the venue, and the counts under Recettes, under Achats,
+//! under Rentabilité (its channels and its appliances) and under Prévisionnel, written, read together so the sidebar shows them whichever area is open. Recipes,
 //! Profitability and Purchasing meet here.
 
 use std::fmt::Display;
 use std::path::Path;
 
+use comptoir_forecast::{ForecastReading, SaleReading, list_sales, read_forecast};
 use comptoir_kernel::shown_number;
 use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
 use comptoir_purchasing::{ArticleReading, InvoiceListing, OfferReading};
@@ -17,8 +18,8 @@ use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
 use super::venue::venue_name_of;
 use crate::contract::{
-    ActivityInTheSidebar, ArticleFilter, CountedParts, ErrorDto, ProfitabilityInTheSidebar,
-    PurchasingInTheSidebar, Sidebar,
+    ActivityInTheSidebar, ArticleFilter, CountedParts, ErrorDto, ForecastInTheSidebar,
+    ProfitabilityInTheSidebar, PurchasingInTheSidebar, Sidebar,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
@@ -30,13 +31,17 @@ use crate::station_preferences::StationPreferencesFiles;
 /// Rentabilité, the number of the channels and of the appliances; beside Activité, the number of
 /// the requests waiting for the person (CPT-16.11); beside Factures, the number of the invoices to
 /// read or to review (CPT-29.13, decisions.md, "The choices of the tickets of M5", 12); each count
-/// written.
-pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E>(
+/// written; under Prévisionnel once it is started, the number of its sales beside Ventes
+/// (CPT-27.21).
+pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E, F>(
     purchasing: &PurchasingPorts<'_, U, A, Q, B>,
     full_costs: &FullCostsPorts<'_, P, R, I, L, V, E>,
+    forecast: &F,
     shown_on: ShownOn,
 ) -> Result<Sidebar, ErrorDto>
 where
+    F: ForecastReading + SaleReading<Error = <F as ForecastReading>::Error>,
+    <F as ForecastReading>::Error: Display,
     U: PurchasingUnit<E> + RequestReading<Error = E> + InvoiceListing<Error = E>,
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
@@ -81,6 +86,16 @@ where
         .count();
     let invoices_count =
         u64::try_from(invoices_count).expect("invoices are added one by one: far fewer than 2^64");
+    let forecast = match read_forecast(forecast).await.map_err(ErrorDto::database)? {
+        Some(_) => {
+            let sales = list_sales(forecast).await.map_err(ErrorDto::database)?;
+            let sales = u64::try_from(sales.len()).expect("sales are added one by one");
+            Some(ForecastInTheSidebar {
+                sales_shown: shown_number(sales),
+            })
+        }
+        None => None,
+    };
     Ok(Sidebar {
         venue_name: venue_name_of(venue).await?,
         recipes: recipes_counted,
@@ -96,6 +111,7 @@ where
         activity: ActivityInTheSidebar {
             requests_shown: shown_number(waiting_count.into()),
         },
+        forecast,
     })
 }
 
@@ -126,6 +142,7 @@ pub mod tauri_commands {
     use super::ShownOn;
     use crate::contract::{ErrorDto, Sidebar};
     use crate::export::folder_of_the_data;
+    use crate::forecast::ForecastOfTheStation;
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
@@ -140,11 +157,13 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
         venue: State<'_, VenueSettings>,
+        forecast: State<'_, ForecastOfTheStation>,
     ) -> Result<Sidebar, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         let venue = venue.ports().await;
         let full_costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let shown_on = ShownOn::kept_in(folder_of_the_data(database.inner()));
-        super::read_sidebar_inner(&purchasing, &full_costs, shown_on).await
+        let forecast = forecast.ports().await;
+        super::read_sidebar_inner(&purchasing, &full_costs, forecast.unit, shown_on).await
     }
 }

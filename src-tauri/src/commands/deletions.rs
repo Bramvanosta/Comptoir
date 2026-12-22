@@ -34,6 +34,8 @@ pub enum DeletionOf {
     Purchasing(DeletedPurchasingObject),
     Recipes(DeletedRecipesObject),
     Profitability(DeletedProfitabilityObject),
+    /// A sale of the forecast.
+    Forecast(comptoir_forecast::SaleId),
 }
 
 /// The context a deletion to undo belongs to, with what it removed.
@@ -77,6 +79,7 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
         DeletedKind::Appliance => {
             DeletionOf::Profitability(DeletedProfitabilityObject::Appliance(id.into()))
         }
+        DeletedKind::ForecastSale => DeletionOf::Forecast(id.into()),
     }
 }
 
@@ -151,7 +154,7 @@ fn answered<E: Display>(
     undone.map_err(|refusal| not_undone(&refusal.message, reason_of_the_undo(&refusal.outcome)))
 }
 
-fn not_undone(message: &str, reason: UndoReason) -> ErrorDto {
+pub(super) fn not_undone(message: &str, reason: UndoReason) -> ErrorDto {
     ErrorDto::DeletionNotUndone {
         message: sentence_of(message),
         data: DeletionNotUndone {
@@ -169,6 +172,7 @@ pub mod tauri_commands {
 
     use super::{DeletionOf, deletion_of};
     use crate::contract::{DeletionToUndo, ErrorDto};
+    use crate::forecast::ForecastOfTheStation;
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes;
     use crate::venue::VenueSettings;
@@ -180,6 +184,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
+        forecast: State<'_, ForecastOfTheStation>,
         deletion: DeletionToUndo,
     ) -> Result<(), ErrorDto> {
         match deletion_of(deletion) {
@@ -191,6 +196,10 @@ pub mod tauri_commands {
             }
             DeletionOf::Profitability(object) => {
                 super::undo_profitability_deletion_inner(&venue.ports().await, object).await
+            }
+            DeletionOf::Forecast(sale) => {
+                let ports = forecast.ports().await;
+                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, sale).await
             }
         }
     }

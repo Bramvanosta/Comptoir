@@ -195,6 +195,12 @@ pub fn shown_amount_in_a_sentence(amount: &Amount) -> String {
     format!("{whole}{EURO}")
 }
 
+/// An amount in euros rounded to the euro, half away from zero, as a figure of the forecast is
+/// written: `29 908 €`, `1 035 €`.
+pub fn shown_amount_to_the_euro(amount: &Amount) -> String {
+    format!("{}{EURO}", shown_decimal(amount.euros(), 0))
+}
+
 /// An amount in euros rounded to the cent without its symbol, as a field holds it for a person to
 /// change: `9,40`.
 pub fn shown_amount_value(amount: &Amount) -> String {
@@ -318,6 +324,12 @@ pub fn shown_percent(percent: &Ratio) -> String {
 /// breaks, as French writes it: `5,3 %`.
 pub fn shown_percentage(percent: &Ratio) -> String {
     format!("{}{PERCENT_SIGN}", shown_percent(percent))
+}
+
+/// A percentage rounded half away from zero to the unit, with its sign after a space that never
+/// breaks, as a share of the forecast is written: `4 %`, `14 %`.
+pub fn shown_percentage_to_the_unit(percent: &Ratio) -> String {
+    format!("{}{PERCENT_SIGN}", shown_decimal(percent, 0))
 }
 
 /// The value of a quantity rounded to three decimals, the zeros after them dropped: `2,5`.

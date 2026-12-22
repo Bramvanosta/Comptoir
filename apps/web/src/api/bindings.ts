@@ -494,6 +494,28 @@ export const commands = {
 	readSpending: (month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpending | null, ErrorDto>(__TAURI_INVOKE("read_spending", { month, period }, options)),
 	/**  The spending of one supplier: `read_spending_of_supplier_inner`. */
 	readSpendingOfSupplier: (supplierId: string, month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpendingOfSupplier | null, ErrorDto>(__TAURI_INVOKE("read_spending_of_supplier", { supplierId, month, period }, options)),
+	/**  The forecast, or what it needs before it starts. */
+	readForecast: (options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("read_forecast", undefined, options)),
+	/**  Starts the forecast from the month given, January after today by default. */
+	startForecast: (firstMonth: string | null, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("start_forecast", { firstMonth }, options)),
+	/**  Changes the settings given of the forecast. */
+	changeForecast: (change: ForecastChangeGiven, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("change_forecast", { change }, options)),
+	/**  The sales of the forecast with their words. */
+	listForecastSales: (options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("list_forecast_sales", undefined, options)),
+	/**  One sale's inspector. */
+	readForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSale, ErrorDto>(__TAURI_INVOKE("read_forecast_sale", { id }, options)),
+	/**  Adds a sale. */
+	addForecastSale: (addition: ForecastSaleAddition, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("add_forecast_sale", { addition }, options)),
+	/**  Changes a sale. */
+	changeForecastSale: (id: string, change: ForecastSaleChange, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("change_forecast_sale", { id, change }, options)),
+	/**  Switches a market between its pieces and one amount. */
+	switchForecastMarket: (id: string, to: MarketForecastKey, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("switch_forecast_market", { id, to }, options)),
+	/**  Deletes a sale. */
+	deleteForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("delete_forecast_sale", { id }, options)),
+	/**  The calendar of the first year. */
+	readCalendar: (options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("read_calendar", undefined, options)),
+	/**  Changes a month of the calendar. */
+	changeCalendarMonth: (month: string, change: CalendarMonthChange, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("change_calendar_month", { month, change }, options)),
 };
 
 /* Types */
@@ -518,6 +540,30 @@ export type ActivityInTheSidebar = {
  *  telling two apart, `blue` for an assistant, `grey` for the system.
  */
 export type ActorHue = "slate" | "blue" | "grey";
+
+/**
+ *  An amount over the year as typed: its shares of each month in percent, last year's shares when
+ *  given.
+ */
+export type AmountOverTheYearGiven = {
+	amount: string,
+	shares: string[],
+	hoursPer100Euros: string,
+	lastYearShares: string[] | null,
+};
+
+/**
+ *  A sale forecast as an amount over the year: its amount, its shares of each month in percent and
+ *  their total said, last year's shares, its hours for each 100 € sold, and the lines of its cost.
+ */
+export type AmountOverTheYearShown = {
+	amount: string,
+	shares: string[],
+	sharesTotal: string,
+	lastYearShares: string[] | null,
+	hoursPer100Euros: string,
+	lines: ForecastLine[],
+};
 
 /**  The appearance chosen for the window: Automatique follows the system, Clair and Sombre hold it. */
 export type Appearance = "automatic" | "light" | "dark";
@@ -794,6 +840,9 @@ export type AssistantSettings = {
 	keyEnding: string | null,
 };
 
+/**  Where an assumption of the forecast comes from. */
+export type AssumptionSourceKey = "measured" | "contract" | "quote" | "survey" | "estimated" | "to_estimate";
+
 /**
  *  A recipe the recipe of the sheet nests, as the sheet lists it under the bases to prepare: the
  *  identifier of its component and of that recipe, which the sheet links to, its category, `null`
@@ -808,6 +857,54 @@ export type BaseOnASheet = {
 	icon: string,
 	nameShown: string,
 	quantityShown: string,
+};
+
+/**
+ *  A sale by market as typed: its pieces product by product, its one amount a market, `null` while
+ *  it is forecast product by product, its placement and the markets of each month of the first
+ *  year.
+ */
+export type ByMarketGiven = {
+	pieces: ProductLineGiven[],
+	oneAmount: MarketAmountGiven | null,
+	placement: string,
+	markets: string[],
+};
+
+/**
+ *  A sale forecast by market: product by product or as one amount, its pieces, its one amount and
+ *  its cost rate as the fields hold them, `null` while it has none, its placement, its markets of
+ *  each month of the first year, and the lines of a market.
+ */
+export type ByMarketShown = {
+	asOneAmount: boolean,
+	pieces: ForecastProductLine[],
+	oneAmount: string | null,
+	costRate: string | null,
+	placement: string,
+	markets: string[],
+	lines: ForecastLine[],
+};
+
+/**
+ *  A month of the calendar: as the wire writes it (`2027-08`), its name (`août`), its days open as
+ *  the field holds them, its season, and what a closed month says.
+ */
+export type CalendarMonth = {
+	month: string,
+	name: string,
+	daysOpen: string,
+	season: SeasonKey | null,
+	seasonShown: string,
+};
+
+/**
+ *  What changes a month of the calendar: its days open as typed, half days counted, and its
+ *  season, `null` for a month closed.
+ */
+export type CalendarMonthChange = {
+	days: string,
+	season: SeasonKey | null,
 };
 
 /**  The tone of a callout: one that warns, or one that informs. */
@@ -1043,6 +1140,9 @@ export type ComponentProposals = {
 	proposalsShown: string,
 };
 
+/**  What the contributions are worked out on. */
+export type ContributionBaseKey = "turnover" | "result";
+
 /**  A conversion an article can hold: what a piece of it weighs, or what a litre of it weighs. */
 export type Conversion = "pieceWeight" | "litreWeight";
 
@@ -1148,7 +1248,9 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  A channel that sold nothing (CPT-16.20). */
 "channel" | 
 /**  An appliance no step used (CPT-16.20). */
-"appliance";
+"appliance" | 
+/**  A sale of the forecast (CPT-27.21). */
+"forecast_sale";
 
 /**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
@@ -1615,7 +1717,50 @@ export type ErrorDto =
  *  The operation of the request refuses at its acceptance, as its command refuses: nothing is
  *  written, the request still waits.
  */
-{ kind: "operation_refused"; message: string; data: OperationNotAccepted };
+{ kind: "operation_refused"; message: string; data: OperationNotAccepted } | 
+/**  The station has started its forecast already: it keeps one (CPT-27.21). */
+{ kind: "forecast_already_started"; message: string } | 
+/**  The station has not started its forecast yet. */
+{ kind: "no_forecast"; message: string } | 
+/**  A rate of the forecast is below zero, or 100 % or more: the field it is on. */
+{ kind: "invalid_rate"; message: string; data: RefusedField } | 
+/**  An amount, a count or hours of the forecast is below zero: the field it is on. */
+{ kind: "invalid_amount"; message: string; data: RefusedField } | 
+/**  The change of the sales of a year is below -100 %: the field it is on. */
+{ kind: "invalid_change"; message: string; data: RefusedField } | 
+/**
+ *  The days open of a month are not a whole or half number from 0 to the days of the month:
+ *  the field it is on, `days`.
+ */
+{ kind: "invalid_days"; message: string; data: RefusedField } | 
+/**  The rate of VAT of the purchases is below zero, or 100 % or more: the field it is on. */
+{ kind: "invalid_vat_rate"; message: string; data: RefusedField } | 
+/**  The month is not one of the first year of the forecast: the field it is on, `month`. */
+{ kind: "month_not_in_the_year"; message: string; data: RefusedField } | 
+/**  The helper of a gathering has no name, or a name or a description that is not one line. */
+{ kind: "invalid_helper"; message: string; data: RefusedField } | 
+/**  The shares of the months do not make 100 %, or are below zero: the field they are on. */
+{ kind: "shares_not_whole"; message: string; data: RefusedField } | 
+/**  A product is listed twice in a basket or at a market: the field it is on. */
+{ kind: "product_listed_twice"; message: string; data: RefusedField } | 
+/**
+ *  Another object of its kind has the name, whatever the case of its letters: the field it is
+ *  on, `name`.
+ */
+{ kind: "name_taken"; message: string; data: RefusedField } | 
+/**
+ *  A product of a basket or of a market is not sold on the channel of the sale: the field it
+ *  is on.
+ */
+{ kind: "product_not_on_the_channel"; message: string; data: RefusedField } | 
+/**  No recipe of the station is the formula of the gathering: the field it is on, `formulaId`. */
+{ kind: "unknown_formula"; message: string; data: RefusedField } | 
+/**  No sale of the forecast has the identifier. */
+{ kind: "unknown_sale"; message: string } | 
+/**  The sale is not forecast by market: it is not switched. */
+{ kind: "not_a_market"; message: string } | 
+/**  The sale has no spread of last year to take. */
+{ kind: "no_last_year_spread"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -1734,6 +1879,157 @@ export type FixedChargeRenaming = {
 };
 
 /**
+ *  What changes the forecast: only the settings given change, each as typed; a rate, a pay or
+ *  hours given as `null` are taken away.
+ */
+export type ForecastChangeGiven = {
+	firstMonth?: string,
+	contributionRate?: string | null,
+	contributionBase?: ContributionBaseKey,
+	netPayAimedFor?: string | null,
+	hours?: string[] | null,
+	changeOfTheSecondYear?: string,
+	changeOfTheThirdYear?: string,
+	ownContribution?: string,
+	purchasesVatRate?: string,
+	vatPeriod?: VatPeriodKey,
+};
+
+/**
+ *  Under Prévisionnel in the sidebar, once the forecast is started: the number of its sales,
+ *  written, beside "Ventes".
+ */
+export type ForecastInTheSidebar = {
+	salesShown: string,
+};
+
+/**  A line of a figure: its label, its detail, and its value written. */
+export type ForecastLine = {
+	label: string,
+	detail: string | null,
+	value: string,
+};
+
+/**  What a cost of a sale leaves out, as a line says it, with the article to give a price to. */
+export type ForecastMissing = {
+	label: string,
+	detail: string,
+	articleId: string | null,
+};
+
+/**
+ *  A need of the forecast before it starts: its title, what it says beneath (`14 sur 15`), whether
+ *  it is ready, the word beside it when it is (`prêt`), the action that gives it when it is not
+ *  (`Voir la recette incomplète`), and the recipe that action opens.
+ */
+export type ForecastNeed = {
+	key: ForecastNeedKey,
+	title: string,
+	said: string,
+	ready: boolean,
+	readyShown: string | null,
+	action: string | null,
+	recipeId: string | null,
+};
+
+/**  What a need of the forecast is about, in the order `Previsionnel-vide` lists them. */
+export type ForecastNeedKey = "recipes" | "channels" | "fixed_charges" | "vat" | "contributions";
+
+/**
+ *  The forecast before it starts: the toolbar's subtitle, the title and the text of the empty
+ *  page, the label of its start with its year, the first month it starts on as the wire writes it,
+ *  and its needs.
+ */
+export type ForecastNotStarted = {
+	toolbarSubtitle: string,
+	title: string,
+	text: string,
+	startLabel: string,
+	firstMonth: string,
+	needs: ForecastNeed[],
+};
+
+/**
+ *  A product of a basket or of a market: its line identifier, the product, its quantity or its
+ *  pieces as the field holds them, and its line as the inspector writes it (`1 Thé vert sencha`,
+ *  `coût 0,18 €`, `4,50 €`).
+ */
+export type ForecastProductLine = {
+	id: string,
+	product: SoldProduct,
+	quantity: string,
+	line: ForecastLine,
+};
+
+/**
+ *  What adds a sale: its name, its channel, its way, its source, its note and what it sold last
+ *  year, as typed.
+ */
+export type ForecastSaleAddition = {
+	name: string,
+	channelId: string,
+	way: SaleWayGiven,
+	source: AssumptionSourceKey,
+	note: string | null,
+	lastYear: string | null,
+};
+
+/**
+ *  What changes a sale: only the fields given change; a note or last year given as `null` is
+ *  taken away.
+ */
+export type ForecastSaleChange = {
+	name?: string,
+	channelId?: string,
+	way?: SaleWayGiven,
+	source?: AssumptionSourceKey,
+	note?: string | null,
+	lastYear?: string | null,
+};
+
+/**  What a sale holds, told apart by its way. */
+export type ForecastSaleWayShown = {
+	kind: "visitors_and_basket",
+} & VisitorsAndBasketShown | {
+	kind: "by_market",
+} & ByMarketShown | {
+	kind: "gathering",
+} & GatheringShown | {
+	kind: "amount_over_the_year",
+} & AmountOverTheYearShown;
+
+/**  What a write of a sale answers: the sales listed again, and the sale's inspector. */
+export type ForecastSaleWritten = {
+	sales: ShownForecastSales,
+	sale: ShownForecastSale,
+};
+
+/**
+ *  The settings of a forecast started, each as its field holds it (`13`, `1800,00`) and written
+ *  (`13 %`, `1 800 €`), `null` until given; the first month as the wire writes it and said
+ *  (`janvier 2027`); whether the venue is subject to VAT; and the settings it still misses, by
+ *  their field.
+ */
+export type ForecastStarted = {
+	id: string,
+	firstMonth: string,
+	firstMonthShown: string,
+	contributionRate: string | null,
+	contributionRateShown: string | null,
+	contributionBase: ContributionBaseKey,
+	netPayAimedFor: string | null,
+	netPayAimedForShown: string | null,
+	hours: string[] | null,
+	changeOfTheSecondYear: string,
+	changeOfTheThirdYear: string,
+	ownContribution: string,
+	purchasesVatRate: string,
+	vatPeriod: VatPeriodKey,
+	subjectToVat: boolean,
+	missing: string[],
+};
+
+/**
  *  What a result opens or runs: a recipe, a category, an article by its identifier, or an action
  *  with its keys written (`⌘N`), `null` when it has none.
  */
@@ -1755,6 +2051,34 @@ export type FoundIcons = {
 /**  A part of the full cost of a recipe, in the order the panel lists them. */
 export type FullCostPartKind = "material" | "labour" | "energy" | "workshop";
 
+/**  A gathering as typed. */
+export type GatheringGiven = {
+	pricePerPerson: string,
+	peopleInWinter: string,
+	peopleInSummer: string,
+	formulaId: string,
+	dates: string[],
+	hoursPerDate: string,
+	helper: HelperGiven | null,
+};
+
+/**
+ *  A sale forecast as a gathering: its price, its people of each season, its formula and what it
+ *  says (`1,78 € par personne, 6 h de travail par date`), its dates of each month, its hours a
+ *  date and its helper.
+ */
+export type GatheringShown = {
+	pricePerPerson: string,
+	peopleInWinter: string,
+	peopleInSummer: string,
+	formulaId: string,
+	formulaName: string | null,
+	formulaSaid: string,
+	dates: string[],
+	hoursPerDate: string,
+	helper: HelperShown | null,
+};
+
 /**  A group with its title (`Recettes`) and its results, in their order. */
 export type GroupOfResults = {
 	group: ResultGroup,
@@ -1767,6 +2091,20 @@ export type GroupOfResults = {
  *  for its own.
  */
 export type HeldStanding = "past" | "current" | "waiting";
+
+/**  The helper of a gathering as typed. */
+export type HelperGiven = {
+	name: string,
+	description: string | null,
+	costPerDate: string,
+};
+
+/**  The helper of a gathering, as its fields hold it. */
+export type HelperShown = {
+	name: string,
+	description: string | null,
+	costPerDate: string,
+};
 
 /**
  *  What corrects dated production hours: their hours per week and their weeks per year as typed.
@@ -2058,7 +2396,11 @@ export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purcha
 /**  A request of an assistant, its asking or its refusal, said by `verbShown` (CPT-16.11). */
 "request" | 
 /**  An invoice, recorded or put back to review (CPT-29.17), named by its number. */
-"invoice" | "other";
+"invoice" | 
+/**  The forecast, started or changed (CPT-27.21), named by nothing: a station keeps one. */
+"forecast" | 
+/**  A sale of the forecast, named by its name (CPT-27.21). */
+"forecastSale" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -2132,6 +2474,21 @@ export type LinkedStep = {
 };
 
 /**
+ *  A sale as the list of the sales shows it: its name, its subtitle as the mockups write it, its
+ *  way, its tag (its way said, or `Coût incomplet`) and the tone of the tag, and its turnover of
+ *  the first year to the euro.
+ */
+export type ListedForecastSale = {
+	id: string,
+	name: string,
+	subtitle: string,
+	way: SaleWayKey,
+	tag: string,
+	tagTone: SaleTagTone,
+	turnover: string,
+};
+
+/**
  *  Where a margin stands against the target of its channel (Q-1009): reached at the target or
  *  above, under it, incomplete when the cost misses something, without a target on the channel, or
  *  without a VAT rate, so that the margin is not known.
@@ -2152,6 +2509,15 @@ export type MarkOfTheAxis = {
 	isFirstOfAMonth: boolean,
 	drawnYear: number,
 };
+
+/**  One amount a market as typed, with its cost rate in percent. */
+export type MarketAmountGiven = {
+	amount: string,
+	costRate: string,
+};
+
+/**  How a market is forecast once switched: product by product, or as one amount. */
+export type MarketForecastKey = "product_by_product" | "one_amount";
 
 /**  The word of a line without a cost. */
 export type Missing = "missing";
@@ -2552,6 +2918,16 @@ export type PricedLineOnItsPage = {
 
 /**  What a product is: a recipe, or an article resold as it is. */
 export type ProductKind = "recipe" | "article";
+
+/**
+ *  A product of a basket as typed: the line it was, absent for a new one, the product and its
+ *  quantity a visitor (`1`, `0,5`).
+ */
+export type ProductLineGiven = {
+	id?: string,
+	product: SoldProduct,
+	quantity: string,
+};
 
 /**
  *  A product a channel may sell and does not sell yet, as the search under its table proposes it:
@@ -3377,6 +3753,23 @@ export type SaleCreation = {
 	packaging: TypedPackaging[],
 };
 
+/**  The tone of the tag of a sale: its way, or a cost that leaves something out. */
+export type SaleTagTone = "outline" | "warn";
+
+/**  How a sale is forecast, as typed, told apart by its way. */
+export type SaleWayGiven = {
+	kind: "visitors_and_basket",
+} & VisitorsAndBasketGiven | {
+	kind: "by_market",
+} & ByMarketGiven | {
+	kind: "gathering",
+} & GatheringGiven | {
+	kind: "amount_over_the_year",
+} & AmountOverTheYearGiven;
+
+/**  How a sale is forecast. */
+export type SaleWayKey = "visitors_and_basket" | "by_market" | "gathering" | "amount_over_the_year";
+
 /**
  *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
  *  shown says which apply (`enable_menu_items`).
@@ -3417,6 +3810,9 @@ export type SearchResult = {
 export type SearchResults = {
 	groups: GroupOfResults[],
 };
+
+/**  A season of the calendar of the forecast. */
+export type SeasonKey = "winter" | "summer";
 
 /**  What changes the price including tax of a product on a channel: the price as typed. */
 export type SellingPriceChange = {
@@ -3564,6 +3960,17 @@ export type ShownArticles = {
 	 *  window counts those grown old.
 	 */
 	daysOldOfEveryPrice: number[],
+};
+
+/**
+ *  The calendar of the first year: its months, its days open and its months open said
+ *  (`251 jours ouverts, 11 mois`), and the closed months said (`janvier fermé`, `ouvert toute
+ *  l'année`).
+ */
+export type ShownCalendar = {
+	months: CalendarMonth[],
+	daysSaid: string,
+	closedSaid: string,
 };
 
 /**
@@ -3828,6 +4235,42 @@ export type ShownFixedCharges = {
 	totalSaid: string,
 	charges: ShownFixedCharge[],
 	workshopHourlyCost: ShownWorkshopHourlyCost,
+};
+
+/**  The forecast of the station: what it needs before it starts, or its settings once started. */
+export type ShownForecast = {
+	state: "not_started",
+} & ForecastNotStarted | {
+	state: "started",
+} & ForecastStarted;
+
+/**
+ *  One sale's inspector: its name, its channel, its subtitle (`Fréquentation × panier moyen`), its
+ *  way and what it holds, its turnover of the first year to the cent, its source and its note, what
+ *  it sold last year, and what its cost leaves out.
+ */
+export type ShownForecastSale = {
+	id: string,
+	name: string,
+	channelId: string,
+	channelName: string | null,
+	subtitle: string,
+	way: ForecastSaleWayShown,
+	turnover: string,
+	source: AssumptionSourceKey,
+	sourceShown: string,
+	note: string | null,
+	lastYear: string | null,
+	missing: ForecastMissing[],
+};
+
+/**
+ *  The sales of the forecast in the order they were added, with the toolbar's subtitle
+ *  (`54 614 € prévus sur 2027`); none before the forecast starts.
+ */
+export type ShownForecastSales = {
+	toolbarSubtitle: string,
+	sales: ListedForecastSale[],
 };
 
 /**
@@ -4980,8 +5423,8 @@ export type ShownWriteToUndo = {
 };
 
 /**
- *  The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats and
- *  of Rentabilité with their counts written, read together.
+ *  The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats, of
+ *  Rentabilité and of Prévisionnel with their counts written, read together.
  */
 export type Sidebar = {
 	venueName: string | null,
@@ -4989,6 +5432,8 @@ export type Sidebar = {
 	purchasing: PurchasingInTheSidebar,
 	profitability: ProfitabilityInTheSidebar,
 	activity: ActivityInTheSidebar,
+	/**  Under Prévisionnel, its entries once the forecast is started: `null` before. */
+	forecast: ForecastInTheSidebar | null,
 };
 
 /**  A product sold on a channel, by its kind and the identifier of its recipe or its article. */
@@ -5427,6 +5872,9 @@ export type VariantsCreation = {
 	litreWeight?: TypedQuantity,
 };
 
+/**  How often the VAT due is paid. */
+export type VatPeriodKey = "month" | "quarter";
+
 /**
  *  A choice of the pop-up of VAT of a product on a channel: as it is written
  *  (`5,5 %, celle du canal`, `10 %`), the rate to send as typed to choose it (`10`, empty for the
@@ -5452,6 +5900,26 @@ export type VenueChange = {
 
 /**  A setting of the venue a cost may miss, which the panel opens to type it. */
 export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
+
+/**  A sale by visitors and a basket as typed. */
+export type VisitorsAndBasketGiven = {
+	visitorsInWinter: string,
+	visitorsInSummer: string,
+	basket: ProductLineGiven[],
+};
+
+/**
+ *  A sale forecast by visitors and a basket: its visitors a day of each season as the fields hold
+ *  them, what they make over the year (`3 762 clients sur les 251 jours ouverts de l'année.`), the
+ *  products of its basket and its total (`Panier moyen`).
+ */
+export type VisitorsAndBasketShown = {
+	visitorsInWinter: string,
+	visitorsInSummer: string,
+	visitorsSaid: string,
+	basket: ForecastProductLine[],
+	total: ForecastLine,
+};
 
 /**
  *  What the write did to an object its row shows whole: added it, or removed it, which the row

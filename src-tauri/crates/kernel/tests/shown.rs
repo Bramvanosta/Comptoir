@@ -10,11 +10,12 @@ use comptoir_kernel::{
     Amount, CalendarDay, DrawnPart, Duration, Quantity, Ratio, Unit, UnitPrice, drawn_bar,
     joined_in_french, listed_in_french, said_day, said_day_beside, share_for_drawing, shown_amount,
     shown_amount_in_a_sentence, shown_amount_of_a_bill, shown_amount_of_a_bill_value,
-    shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit, shown_count,
-    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes, shown_month,
-    shown_month_of_the_year, shown_number, shown_per_reference_unit, shown_percent,
-    shown_percentage, shown_quantity, shown_quantity_value, shown_reference_unit, shown_share,
-    shown_unit, shown_unit_price, shown_unit_price_amount, shown_weight, shown_with_its_noun,
+    shown_amount_per_reference_unit, shown_amount_to_the_euro, shown_amount_value,
+    shown_by_reference_unit, shown_count, shown_day, shown_day_beside, shown_day_of_the_year,
+    shown_duration, shown_minutes, shown_month, shown_month_of_the_year, shown_number,
+    shown_per_reference_unit, shown_percent, shown_percentage, shown_percentage_to_the_unit,
+    shown_quantity, shown_quantity_value, shown_reference_unit, shown_share, shown_unit,
+    shown_unit_price, shown_unit_price_amount, shown_weight, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -749,4 +750,26 @@ fn recette_m2_4_a_weight_is_written_in_grams_under_a_kilogram_and_in_kilograms_f
         shown_weight(&Quantity::of(exact(2, 1), Unit::Piece)),
         "2 pi\u{E8}ces"
     );
+}
+
+#[test]
+fn a_figure_of_the_forecast_is_rounded_to_the_euro_half_away_from_zero() {
+    assert_eq!(
+        shown_amount_to_the_euro(&euros(2_990_790, 100)),
+        format!("29{GROUPS}908{BEFORE_THE_EURO}\u{20AC}")
+    );
+    assert_eq!(
+        shown_amount_to_the_euro(&euros(1, 2)),
+        format!("1{BEFORE_THE_EURO}\u{20AC}")
+    );
+    assert_eq!(
+        shown_amount_to_the_euro(&euros(-1, 2)),
+        format!("-1{BEFORE_THE_EURO}\u{20AC}")
+    );
+}
+
+#[test]
+fn a_share_of_the_forecast_is_a_whole_percentage() {
+    assert_eq!(shown_percentage_to_the_unit(&exact(14, 1)), "14\u{A0}%");
+    assert_eq!(shown_percentage_to_the_unit(&exact(9, 2)), "5\u{A0}%");
 }

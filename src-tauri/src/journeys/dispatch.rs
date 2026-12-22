@@ -61,6 +61,12 @@ use crate::commands::{
     set_target_hourly_rate_inner,
 };
 use crate::commands::{
+    add_forecast_sale_inner, change_calendar_month_inner, change_forecast_inner,
+    change_forecast_sale_inner, delete_forecast_sale_inner, list_forecast_sales_inner,
+    read_calendar_inner, read_forecast_inner, read_forecast_sale_inner, start_forecast_inner,
+    switch_forecast_market_inner,
+};
+use crate::commands::{
     add_packaging_inner, change_channel_inner, change_packaging_quantity_inner,
     change_product_vat_rate_inner, change_selling_price_inner, choose_packaging_inner,
     create_channel_inner, delete_appliance_inner, delete_channel_inner, list_channels_inner,
@@ -104,6 +110,7 @@ use crate::commands::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner
 use crate::commands::{read_purchases_of_supplier_inner, read_supplier_report_inner};
 use crate::commands::{read_spending_inner, read_spending_of_supplier_inner};
 use crate::contract::ErrorDto;
+use crate::forecast_ports;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::purchasing::WhatFollowsADoseInTheContexts;
 use crate::recipes::IngredientsOfPurchasing;
@@ -223,6 +230,10 @@ routes! { shell;
             DeletionOf::Profitability(object) => {
                 undo_profitability_deletion_inner(&shell.venue.ports().await, object).await
             }
+            DeletionOf::Forecast(sale) => {
+                let ports = shell.forecast.ports().await;
+                crate::commands::undo_forecast_deletion_inner(ports.unit, ports.actor, sale).await
+            }
         })
     };
     "list_offers_of_article" (article_id) => {
@@ -284,7 +295,8 @@ routes! { shell;
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         let shown_on = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database));
-        answer(read_sidebar_inner(&purchasing, &ports, shown_on).await)
+        let forecast = shell.forecast.ports().await;
+        answer(read_sidebar_inner(&purchasing, &ports, forecast.unit, shown_on).await)
     };
     "start_export" () => answer(Ok::<(), ErrorDto>(()));
     "start_import" () => answer(Ok::<(), ErrorDto>(()));
@@ -875,6 +887,39 @@ routes! { shell;
         let time = ports.station_time;
         answer(read_spending_of_supplier_inner(ports.unit, &venue, time, supplier_id, month, period).await)
     };
+    "read_forecast" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_inner(&ports).await)
+    });
+    "start_forecast" (first_month) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(start_forecast_inner(&ports, first_month).await)
+    });
+    "change_forecast" (change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_forecast_inner(&ports, change).await)
+    });
+    "list_forecast_sales" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_forecast_sales_inner(&ports).await)
+    });
+    "read_forecast_sale" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_sale_inner(&ports, id).await)
+    });
+    "add_forecast_sale" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_forecast_sale_inner(&ports, addition).await)
+    });
+    "change_forecast_sale" (id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_forecast_sale_inner(&ports, id, change).await)
+    });
+    "switch_forecast_market" (id, to) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(switch_forecast_market_inner(&ports, id, to).await)
+    });
+    "delete_forecast_sale" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_forecast_sale_inner(&ports, id).await)
+    });
+    "read_calendar" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_calendar_inner(&ports).await)
+    });
+    "change_calendar_month" (month, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(change_calendar_month_inner(&ports, month, change).await)
+    });
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

@@ -92,6 +92,17 @@ describe("a change of the venue and its settings", () => {
     expect(said(recording)).toBe("a enregistré la facture EX-2041");
   });
 
+  it("CPT-27.21 AC4: a sale of the forecast deleted is said by its name, the forecast by nothing", () => {
+    const deleted = aShownChange()
+      .saying("forecastSale", "deleted", { name: "Marché du samedi" })
+      .build();
+    const started = aShownChange().saying("forecast", "created", { name: "2027-01" }).build();
+
+    expect(said(deleted)).toBe("a supprimé la vente Marché du samedi");
+    expect(saidVerb(texts.t, started)).toBe("a commencé le prévisionnel");
+    expect(saidObject(started)).toBe("");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

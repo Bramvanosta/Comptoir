@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-forecast"
+description = "Enables the read_forecast command without any pre-configured scope."
+commands.allow = ["read_forecast"]
+
+[[permission]]
+identifier = "deny-read-forecast"
+description = "Denies the read_forecast command without any pre-configured scope."
+commands.deny = ["read_forecast"]

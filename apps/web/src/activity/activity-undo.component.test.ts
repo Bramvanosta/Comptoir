@@ -232,6 +232,7 @@ const SIDEBAR: Sidebar = {
   purchasing: { articlesShown: "17", suppliersShown: "4", invoicesShown: "0" },
   profitability: { channelsShown: "2", appliancesShown: "2" },
   activity: { requestsShown: "1" },
+  forecast: null,
 };
 
 const answerTheChanges = (page: Page, changes: readonly ShownJournalChange[]) =>
