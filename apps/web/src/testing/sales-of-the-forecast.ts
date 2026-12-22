@@ -2138,7 +2138,10 @@ export const ON_THE_MARKET: ProductsSoldOnChannel = {
   subjectToVat: false,
 };
 
-/** The market switched to one amount: 349,00 € a market at 25 % of variable costs. */
+/**
+ * The market switched to one amount: 349,00 € a market, the exact cost rate of its pieces shown to
+ * the unit, 25 %, and 86,44 € of variable costs.
+ */
 export const MARCHE_AS_ONE_AMOUNT: ForecastSaleWritten = {
   sale: {
     channelId: "97000000-0000-4000-8000-000000000003",
@@ -2165,7 +2168,7 @@ export const MARCHE_AS_ONE_AMOUNT: ForecastSaleWritten = {
         {
           detail: "25 %",
           label: "Coûts variables",
-          value: "− 87,25 €",
+          value: "− 86,44 €",
         },
         {
           detail: "frais du canal Marché",
@@ -2272,6 +2275,143 @@ export const MARCHE_AS_ONE_AMOUNT: ForecastSaleWritten = {
       },
     ],
     toolbarSubtitle: "54 614 € prévus sur 2027",
+  },
+};
+
+/** The market as one amount, 400 typed alone: its exact rate kept, 99,07 € of variable costs. */
+export const MARCHE_AT_400: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000003",
+    channelName: "Marché",
+    id: "d2000000-0000-4000-8000-000000000002",
+    lastYear: null,
+    missing: [],
+    name: "Marché du samedi",
+    note: "D'après deux marchés d'essai",
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Par marché, canal Marché",
+    turnover: "17 600,00 €",
+    way: {
+      asOneAmount: true,
+      costRate: "25",
+      kind: "by_market",
+      lines: [
+        {
+          detail: null,
+          label: "Ventes",
+          value: "400,00 €",
+        },
+        {
+          detail: "25 %",
+          label: "Coûts variables",
+          value: "− 99,07 €",
+        },
+        {
+          detail: "frais du canal Marché",
+          label: "Emplacement",
+          value: "− 30,00 €",
+        },
+      ],
+      markets: ["0", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4", "4"],
+      oneAmount: "400,00",
+      pieces: [
+        {
+          id: "d4000000-0000-4000-8000-000000000001",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "24",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000005",
+            kind: "recipe",
+          },
+          quantity: "24",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000002",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "40",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000008",
+            kind: "recipe",
+          },
+          quantity: "40",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000003",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "30",
+            value: "0,00 €",
+          },
+          product: {
+            id: "60000000-0000-4000-8000-000000000011",
+            kind: "recipe",
+          },
+          quantity: "30",
+        },
+        {
+          id: "d4000000-0000-4000-8000-000000000004",
+          line: {
+            detail: "plus vendu sur ce canal",
+            label: "20",
+            value: "0,00 €",
+          },
+          product: {
+            id: "20000000-0000-4000-8000-000000000012",
+            kind: "article",
+          },
+          quantity: "20",
+        },
+      ],
+      placement: "30,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 400,00 € par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "17 600 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "5 350 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "56 858 € prévus sur 2027",
   },
 };
 

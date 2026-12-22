@@ -29,7 +29,7 @@ use comptoir_journal::{
 use comptoir_kernel::{
     AT_LEAST, Amount, IdGenerator, Ratio, Refusal, Sign, StationTime, shown_amount,
     shown_amount_in_a_sentence, shown_amount_to_the_euro, shown_amount_value, shown_count,
-    shown_number, shown_percentage_to_the_unit, shown_quantity_value,
+    shown_number, shown_number_to_the_unit, shown_percentage_to_the_unit, shown_quantity_value,
 };
 use uuid::Uuid;
 
@@ -42,10 +42,10 @@ use crate::contract::{
     ForecastChangeGiven, ForecastLine, ForecastMissing, ForecastNeed, ForecastNeedKey,
     ForecastNotStarted, ForecastProductLine, ForecastSaleAddition, ForecastSaleChange,
     ForecastSaleWayShown, ForecastSaleWritten, ForecastStarted, GatheringGiven, GatheringShown,
-    HelperShown, ListedForecastSale, MarketForecastKey, ProductKind, ProductLineGiven,
-    RefusedField, SaleTagTone, SaleWayGiven, SaleWayKey, SeasonKey, ShownCalendar, ShownForecast,
-    ShownForecastSale, ShownForecastSales, SoldProduct, UndoReason, VatPeriodKey,
-    VisitorsAndBasketGiven, VisitorsAndBasketShown, sentence_of,
+    HelperShown, ListedForecastSale, MarketAmountGiven, MarketForecastKey, ProductKind,
+    ProductLineGiven, RefusedField, SaleTagTone, SaleWayGiven, SaleWayKey, SeasonKey,
+    ShownCalendar, ShownForecast, ShownForecastSale, ShownForecastSales, SoldProduct, UndoReason,
+    VatPeriodKey, VisitorsAndBasketGiven, VisitorsAndBasketShown, sentence_of,
 };
 use crate::forecast::{ForecastNeedsReading, WhatTheForecastNeeds};
 
@@ -1162,7 +1162,8 @@ where
                     one_amount: one_amount
                         .as_ref()
                         .map(|one| shown_amount_value(&one.amount)),
-                    cost_rate: one_amount.as_ref().map(|one| number(&one.cost_rate)),
+                    cost_rate: (one_amount.as_ref())
+                        .map(|one| shown_number_to_the_unit(&one.cost_rate)),
                     placement: shown_amount_value(placement),
                     markets: markets.iter().map(number).collect(),
                     lines: totals,
@@ -1395,7 +1396,11 @@ fn hours(field: &str, text: &str) -> Result<Ratio, ErrorDto> {
 }
 
 /// The way of a sale as typed, its lines new given an identifier.
-fn way_of(given: SaleWayGiven, ids: &dyn IdGenerator) -> Result<SaleWay, ErrorDto> {
+fn way_of(
+    given: SaleWayGiven,
+    ids: &dyn IdGenerator,
+    kept_rate: Option<&Ratio>,
+) -> Result<SaleWay, ErrorDto> {
     Ok(match given {
         SaleWayGiven::VisitorsAndBasket(VisitorsAndBasketGiven {
             visitors_in_winter,
@@ -1430,7 +1435,13 @@ fn way_of(given: SaleWayGiven, ids: &dyn IdGenerator) -> Result<SaleWay, ErrorDt
                 .map(|one| -> Result<MarketAmount, ErrorDto> {
                     Ok(MarketAmount {
                         amount: typed_euros("oneAmount", &one.amount)?,
-                        cost_rate: typed_percent("oneAmount", &one.cost_rate)?,
+                        cost_rate: match (one.cost_rate, kept_rate) {
+                            (None, Some(kept)) => kept.clone(),
+                            // No rate typed and none kept is the rate left empty.
+                            (typed, _) => {
+                                typed_percent("oneAmount", typed.as_deref().unwrap_or_default())?
+                            }
+                        },
                     })
                 })
                 .transpose()?,
@@ -1504,7 +1515,7 @@ where
         id: ports.ids.new_id().into(),
         name: addition.name.clone(),
         channel_id: addition.channel_id.into(),
-        way: way_of(addition.way, ports.ids)?,
+        way: way_of(addition.way, ports.ids, None)?,
         source: source_of(addition.source),
         note: addition.note,
         last_year: (addition.last_year)
@@ -1537,12 +1548,15 @@ where
 {
     let products = products_field(change.way.as_ref());
     let typed_name = change.name.clone().unwrap_or_default();
+    let kept_rate = kept_cost_rate(ports, id, change.way.as_ref()).await?;
     let request = ChangeSaleRequest {
         id: id.into(),
         change: SaleChange {
             name: change.name,
             channel_id: change.channel_id.map(Into::into),
-            way: change.way.map(|way| way_of(way, ports.ids)).transpose()?,
+            way: (change.way)
+                .map(|way| way_of(way, ports.ids, kept_rate.as_ref()))
+                .transpose()?,
             source: change.source.map(source_of),
             note: change.note,
             last_year: (change.last_year)
@@ -1562,6 +1576,40 @@ where
         products,
     )?;
     written_sale(ports, id.into()).await
+}
+
+/// The cost rate the sale keeps as one amount a market, read only when the way given has one amount
+/// with no rate typed: its rate is then kept exact, its field showing it to the unit.
+async fn kept_cost_rate<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    way: Option<&SaleWayGiven>,
+) -> Result<Option<Ratio>, ErrorDto>
+where
+    U: SaleReading<Error = E>,
+    E: Display,
+{
+    let Some(SaleWayGiven::ByMarket(ByMarketGiven {
+        one_amount: Some(MarketAmountGiven {
+            cost_rate: None, ..
+        }),
+        ..
+    })) = way
+    else {
+        return Ok(None);
+    };
+    let sales = database(ports.unit.list_sales().await)?;
+    let id = SaleId::from(id);
+    Ok(sales
+        .iter()
+        .find(|sale| sale.id() == id)
+        .and_then(|sale| match sale.way() {
+            SaleWay::ByMarket {
+                one_amount: Some(one),
+                ..
+            } => Some(one.cost_rate.clone()),
+            _ => None,
+        }))
 }
 
 /// Switches a sale by market between its pieces and one amount a market, and answers the sales

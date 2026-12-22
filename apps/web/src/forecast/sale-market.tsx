@@ -242,6 +242,8 @@ function OneAmount({
   const { t } = useTranslation();
   const { refusal, change } = useSaleChange(sale, onAnswered);
   const amount = way.oneAmount ?? "";
+  // The rate to the unit, as the core shows it: the exact rate it keeps is written again only when
+  // the person types another one (`costRate: null` keeps it).
   const rate = way.costRate ?? "";
   const [left, setLeft] = useState<"amount" | "rate">("amount");
   const refused = errorOn(refusal, "oneAmount");
@@ -256,7 +258,7 @@ function OneAmount({
           onLeft={(typed) => {
             setLeft("amount");
             void change({
-              way: { ...marketGiven(way), oneAmount: { amount: typed, costRate: rate } },
+              way: { ...marketGiven(way), oneAmount: { amount: typed, costRate: null } },
             });
           }}
         />

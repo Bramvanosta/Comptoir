@@ -439,18 +439,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-/// A rate in percent rounded half away from zero to the whole percent, as its field shows it:
-/// 24,77 % is 25 % (decisions.md, "The market and the gatherings on Ventes").
-fn to_the_whole_percent(rate: &Ratio) -> Ratio {
-    // An amount of `rate` hundredths of a euro, rounded to the cent, is the rate to the percent.
-    let hundredths = rate
-        .divided_by(&Ratio::from(100))
-        .unwrap_or_else(|_| Ratio::zero());
-    Ratio::of(Amount::of_euros(hundredths).rounded_to_cents(), 1)
-}
-
-/// The sale by market forecast as asked, its one amount that of its pieces, at their cost rate
-/// to the whole percent.
+/// The sale by market forecast as asked, its one amount that of its pieces.
 fn switched(
     sale: &Sale,
     to: MarketForecast,
@@ -480,9 +469,7 @@ fn switched(
             let of_the_pieces: SaleUnit = unit_on(sale, &products.products, None, vat);
             Some(MarketAmount {
                 amount: of_the_pieces.value,
-                cost_rate: to_the_whole_percent(
-                    &of_the_pieces.cost_rate.unwrap_or_else(Ratio::zero),
-                ),
+                cost_rate: of_the_pieces.cost_rate.unwrap_or_else(Ratio::zero),
             })
         }
     };

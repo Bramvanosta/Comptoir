@@ -241,7 +241,7 @@ pub struct VisitorsAndBasketShown {
 }
 
 /// A sale forecast by market: product by product or as one amount, its pieces, its one amount and
-/// its cost rate as the fields hold them, `null` while it has none, its placement, its markets of
+/// its cost rate as the fields hold them, the rate to the unit, `null` while it has none, its placement, its markets of
 /// each month of the first year, and the lines of a market.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -360,12 +360,13 @@ pub struct VisitorsAndBasketGiven {
     pub basket: Vec<ProductLineGiven>,
 }
 
-/// One amount a market as typed, with its cost rate in percent.
+/// One amount a market as typed, with its cost rate in percent, `null` to keep the exact rate the
+/// sale has, its field showing it only to the unit.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct MarketAmountGiven {
     pub amount: String,
-    pub cost_rate: String,
+    pub cost_rate: Option<String>,
 }
 
 /// A sale by market as typed: its pieces product by product, its one amount a market, `null` while

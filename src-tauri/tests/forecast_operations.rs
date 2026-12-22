@@ -456,12 +456,12 @@ fn labels_and_values(lines: &Value) -> Vec<(String, String)> {
 }
 
 /// CPT-27.27: the market gives the price of a piece of each of its products and the lines of a
-/// market with the typographic minus; switched to one amount, 349,00 € at 25 % of variable costs,
-/// the rate of its pieces to the whole percent, the row "4 par mois, 349,00 € par marché";
-/// switched back, its pieces as they were. The brunch says what its helper is and where it is
-/// counted.
+/// market with the typographic minus; switched to one amount, 349,00 € with the exact rate of its
+/// pieces, its field showing 25 and its variable costs 86,44 €, the row "4 par mois, 349,00 € par
+/// marché"; switched back, its pieces as they were. The brunch says what its helper is and where it
+/// is counted.
 #[tokio::test]
-async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amount_at_25() {
+async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amount() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let market = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
@@ -522,7 +522,7 @@ async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amo
         labels_and_values(&way["lines"]),
         [
             line("Ventes", "349,00\u{A0}\u{20AC}"),
-            line("Co\u{FB}ts variables", "\u{2212}\u{A0}87,25\u{A0}\u{20AC}"),
+            line("Co\u{FB}ts variables", "\u{2212}\u{A0}86,44\u{A0}\u{20AC}"),
             line("Emplacement", "\u{2212}\u{A0}30,00\u{A0}\u{20AC}"),
         ]
     );
@@ -534,5 +534,62 @@ async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amo
     assert_eq!(
         brunch["way"]["helperSaid"],
         json!("une personne en salle, 5 h. Compt\u{E9} dans le personnel.")
+    );
+}
+
+/// The market as one amount, its pieces, placement and markets given back as the screen holds them,
+/// with the amount and the rate given.
+fn one_amount_given(way: &Value, amount: &str, cost_rate: Option<&str>) -> Value {
+    let pieces: Vec<Value> = (way["pieces"].as_array().expect("its pieces").iter())
+        .map(|line| json!({ "id": line["id"], "product": line["product"], "quantity": line["quantity"] }))
+        .collect();
+    json!({
+        "way": {
+            "kind": "by_market",
+            "pieces": pieces,
+            "oneAmount": { "amount": amount, "costRate": cost_rate },
+            "placement": way["placement"],
+            "markets": way["markets"],
+        },
+    })
+}
+
+/// The variable costs of a market as the inspector shows them.
+fn variable_costs(written: &Value) -> Value {
+    written["sale"]["way"]["lines"][1]["value"].clone()
+}
+
+/// CPT-27.27: the market as one amount, its amount changed alone keeps the exact rate of its
+/// pieces, 24,77 % and not the 25 its field shows: 400,00 € cost 99,07 €, not 100,00 €; a rate
+/// typed is the rate written, 30 % of 400,00 € is 120,00 €.
+#[tokio::test]
+async fn cpt_27_27_the_amount_of_a_market_changed_alone_keeps_its_exact_rate() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let one_amount = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        switch_forecast_market_inner(&ports, MARCHE, MarketForecastKey::OneAmount).await
+    )))
+    .expect("the market as one amount");
+    let way = one_amount["sale"]["way"].clone();
+    let amount_alone = one_amount_given(&way, "400", None);
+    let changed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        change_forecast_sale_inner(&ports, MARCHE, given(amount_alone.clone())).await
+    )))
+    .expect("the amount changed");
+    let rate_typed = one_amount_given(&way, "400", Some("30"));
+    let typed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        change_forecast_sale_inner(&ports, MARCHE, given(rate_typed.clone())).await
+    )))
+    .expect("the rate typed");
+
+    assert_eq!(changed["sale"]["way"]["costRate"], json!("25"));
+    assert_eq!(
+        variable_costs(&changed),
+        json!("\u{2212}\u{A0}99,07\u{A0}\u{20AC}")
+    );
+    assert_eq!(typed["sale"]["way"]["costRate"], json!("30"));
+    assert_eq!(
+        variable_costs(&typed),
+        json!("\u{2212}\u{A0}120,00\u{A0}\u{20AC}")
     );
 }

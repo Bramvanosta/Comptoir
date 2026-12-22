@@ -14,6 +14,7 @@ import {
   CAFE_TAKEN_OUT,
   MARCHE,
   MARCHE_AS_ONE_AMOUNT,
+  MARCHE_AT_400,
   MARCHE_BY_ITS_PIECES,
   ON_THE_MARKET,
   RECIPES,
@@ -184,7 +185,7 @@ test("CPT-27.27 AC2 AC5: Montant par marché gives the market 349,00 € a marke
   ]);
   await expect(lines.locator(".ui-line-value")).toHaveText([
     `349,00${NBSP}€`,
-    `${MINUS}87,25${NBSP}€`,
+    `${MINUS}86,44${NBSP}€`,
     `${MINUS}30,00${NBSP}€`,
   ]);
   await expect(rowOf(page, "Marché du samedi")).toContainText(
@@ -210,6 +211,54 @@ test("CPT-27.27 AC2 AC5: Montant par marché gives the market 349,00 € a marke
   }
   await expect(rowOf(page, "Marché du samedi")).toContainText("4 par mois, 114 pièces par marché");
   expect(back).toEqual([[MARCHE.id, "product_by_product"]]);
+  await checkScreen(page);
+});
+
+test("CPT-27.27 AC2: an amount typed alone sends no rate, the core keeping the exact rate its field shows to the unit; the rate's field left as it was writes nothing", async ({
+  page,
+}) => {
+  await onTheMarket(page, "market-amount-typed");
+
+  const inspector = inspectorOf(page, "Marché du samedi");
+  answerCommand(page, {
+    command: "switchForecastMarket",
+    arguments: [MARCHE.id, "one_amount"],
+    answer: MARCHE_AS_ONE_AMOUNT,
+  });
+  await inspector.getByRole("radio", { name: "Montant par marché" }).click();
+  const rate = inspector.getByRole("textbox", { name: "Coûts variables" });
+  await rate.focus();
+  await rate.blur();
+
+  const way = marketOf(MARCHE_AS_ONE_AMOUNT.sale);
+  const typed = answerCommand(page, {
+    command: "changeForecastSale",
+    arguments: [
+      MARCHE.id,
+      {
+        way: {
+          kind: "by_market",
+          pieces: way.pieces.map(({ id, product, quantity }) => ({ id, product, quantity })),
+          oneAmount: { amount: "400", costRate: null },
+          placement: way.placement,
+          markets: [...way.markets],
+        },
+      },
+    ],
+    answer: MARCHE_AT_400,
+  });
+  const amount = inspector.getByRole("textbox", { name: "Montant par marché" });
+  await amount.fill("400");
+  await amount.blur();
+
+  const lines = inspector.locator(".forecast-market-lines .ui-line");
+  await expect(lines.locator(".ui-line-value")).toHaveText([
+    `400,00${NBSP}€`,
+    `${MINUS}99,07${NBSP}€`,
+    `${MINUS}30,00${NBSP}€`,
+  ]);
+  await expect(rate).toHaveValue("25");
+  expect(typed).toHaveLength(1);
   await checkScreen(page);
 });
 

@@ -267,22 +267,20 @@ fn adds_a_sale_after_the_others() {
 
 // AC3: a market switched, the unit of a gathering and of an amount, last year's spread.
 
-/// AC3: the market switched to one amount keeps 349,00 € and the cost rate of its pieces, 24,8 %,
-/// to the whole percent as its field shows it, 25 % (CPT-27.27); switched back, its pieces are as
-/// they were.
+/// AC3: the market switched to one amount keeps 349,00 € and the cost rate of its pieces, 24,8 %;
+/// switched back, its pieces are as they were.
 #[test]
 fn switches_the_market_to_one_amount_and_back_to_its_pieces() {
     let given = Given::the_set();
     let before = given.sale(marche());
-    let of_the_pieces = given.unit_of(marche()).cost_rate;
 
     let to_one_amount = given.switch(marche(), MarketForecast::OneAmount);
     let unit = given.unit_of(marche());
 
     assert_eq!(unit.value.euros(), &Ratio::from(349));
-    assert_eq!(of_the_pieces, Some(Ratio::of(864_402, 34_900)));
     let rate = unit.cost_rate.clone().unwrap_or_else(Ratio::zero);
-    assert_eq!(rate, Ratio::from(25));
+    assert_eq!(rounded(&rate, 1), Ratio::of(248, 10));
+    assert_eq!(rate, Ratio::of(864_402, 34_900));
     let SaleWay::ByMarket {
         one_amount: Some(one),
         ..

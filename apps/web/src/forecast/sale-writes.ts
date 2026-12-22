@@ -155,13 +155,15 @@ export function amountGiven(way: AmountOverTheYearShown): SaleWayGiven & {
   };
 }
 
-/** A sale by market as the core holds it, given back as typed, its one amount `null` for none. */
+/**
+ * A sale by market as the core holds it, given back as typed, its one amount `null` for none and
+ * its cost rate `null`, the core keeping the exact rate its field shows only to the unit.
+ */
 export function marketGiven(way: ByMarketShown): SaleWayGiven & { readonly kind: "by_market" } {
   return {
     kind: "by_market",
     pieces: linesGiven(way.pieces),
-    oneAmount:
-      way.oneAmount === null ? null : { amount: way.oneAmount, costRate: way.costRate ?? "0" },
+    oneAmount: way.oneAmount === null ? null : { amount: way.oneAmount, costRate: null },
     placement: way.placement,
     markets: [...way.markets],
   };
