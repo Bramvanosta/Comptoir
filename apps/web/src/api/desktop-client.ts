@@ -33,6 +33,7 @@ import {
   type ComponentProposals,
   type CountedParts,
   commands,
+  type DatedChangeGiven,
   type DeletionToUndo,
   type DraftCreation,
   type ErrorDto,
@@ -41,6 +42,10 @@ import {
   type FixedChargeAmountAddition,
   type FixedChargeCreation,
   type FixedChargeRenaming,
+  type ForecastChangeGiven,
+  type ForecastChargeAddition,
+  type ForecastChargeChange,
+  type ForecastChargeWritten,
   type ForecastSaleAddition,
   type ForecastSaleChange,
   type ForecastSaleWritten,
@@ -108,12 +113,14 @@ import {
   type ShownArticleDosed,
   type ShownArticleMerge,
   type ShownArticles,
+  type ShownCalendar,
   type ShownChannel,
   type ShownChannels,
   type ShownChannelsOfARecipe,
   type ShownFixedCharges,
-  type ShownCalendar,
   type ShownForecast,
+  type ShownForecastCharge,
+  type ShownForecastCharges,
   type ShownForecastSale,
   type ShownForecastSales,
   type ShownForecastSummary,
@@ -139,6 +146,7 @@ import {
   type ShownScenarios,
   type ShownSpending,
   type ShownSpendingOfSupplier,
+  type ShownStaffMember,
   type ShownSupplierReport,
   type ShownSuppliers,
   type ShownTimeZone,
@@ -148,6 +156,9 @@ import {
   type Sidebar,
   type SoldProduct,
   type SpendingPeriodGiven,
+  type StaffMemberAddition,
+  type StaffMemberChangeGiven,
+  type StaffMemberWritten,
   type StationPreferences,
   type StepCostsOnItsPage,
   type StepMove,
@@ -835,6 +846,47 @@ export const desktopApi = {
    */
   readForecastYear: (scenario: string | null): Promise<ShownForecastYear> =>
     answered(() => commands.readForecastYear(scenario)),
+  /** Changes the settings given of the forecast, as typed ("Toi"); answers its settings. */
+  changeForecast: (change: ForecastChangeGiven): Promise<ShownForecast> =>
+    answered(() => commands.changeForecast(change)),
+  /**
+   * The charges by kind, "Toi", the staff and the helpers (CPT-27.22), of the base scenario or of
+   * the scenario given, with the toolbar's subtitle.
+   */
+  listForecastCharges: (scenario: string | null): Promise<ShownForecastCharges> =>
+    answered(() => commands.listForecastCharges(scenario)),
+  /** One charge's inspector, of the base scenario or of the scenario given. */
+  readForecastCharge: (id: string, scenario: string | null): Promise<ShownForecastCharge> =>
+    answered(() => commands.readForecastCharge(id, scenario)),
+  /** Adds a charge as typed; answers the charges listed again with its inspector. */
+  addForecastCharge: (addition: ForecastChargeAddition): Promise<ForecastChargeWritten> =>
+    answered(() => commands.addForecastCharge(addition)),
+  /** Changes the fields given of a charge, as typed; answers the charges and its inspector. */
+  changeForecastCharge: (
+    id: string,
+    change: ForecastChargeChange,
+  ): Promise<ForecastChargeWritten> => answered(() => commands.changeForecastCharge(id, change)),
+  /** Gives a charge of each month another amount from a month on; answers it again. */
+  addChargeChange: (chargeId: string, change: DatedChangeGiven): Promise<ForecastChargeWritten> =>
+    answered(() => commands.addChargeChange(chargeId, change)),
+  /** Takes a dated change from a charge; answers it again. */
+  removeChargeChange: (chargeId: string, changeId: string): Promise<ForecastChargeWritten> =>
+    answered(() => commands.removeChargeChange(chargeId, changeId)),
+  /** Deletes a charge at once, undone from its banner; answers the charges left. */
+  deleteForecastCharge: (id: string): Promise<ShownForecastCharges> =>
+    answered(() => commands.deleteForecastCharge(id)),
+  /** One person's inspector, of the base scenario or of the scenario given. */
+  readStaffMember: (id: string, scenario: string | null): Promise<ShownStaffMember> =>
+    answered(() => commands.readStaffMember(id, scenario)),
+  /** Adds a person of the staff paid by the hour; answers the charges and their inspector. */
+  addStaffMember: (addition: StaffMemberAddition): Promise<StaffMemberWritten> =>
+    answered(() => commands.addStaffMember(addition)),
+  /** Changes the fields given of a person of the staff; answers the charges and their inspector. */
+  changeStaffMember: (id: string, change: StaffMemberChangeGiven): Promise<StaffMemberWritten> =>
+    answered(() => commands.changeStaffMember(id, change)),
+  /** Deletes a person of the staff at once, undone from its banner; answers the charges left. */
+  deleteStaffMember: (id: string): Promise<ShownForecastCharges> =>
+    answered(() => commands.deleteStaffMember(id)),
   /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
   listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
   /**

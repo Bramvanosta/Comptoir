@@ -91,27 +91,42 @@ pub struct DatedChangeShown {
     pub amount_shown: String,
 }
 
+/// A month a dated change may count from, as the wire writes it (`2029-01`) and said
+/// (`janv. 2029`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeMonthShown {
+    pub month: String,
+    pub shown: String,
+}
+
 /// A charge of each month in its inspector: its low, high and kept amounts as their fields hold
-/// them, its dated changes in the order of their months, and what they say (`400 € jusque-là.`,
-/// `null` without a change).
+/// them, what an amount kept outside its range says (`Hors de la fourchette, 120 à 240 €.`,
+/// `null` within it), its dated changes in the order of their months, and what they say
+/// (`400 € jusque-là.`, `null` without a change); the months of the three years a change may count
+/// from, and the one a change added proposes, the first of the second year not yet changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EachMonthShown {
     pub low: String,
     pub high: String,
     pub kept: String,
+    pub kept_said: Option<String>,
     pub changes: Vec<DatedChangeShown>,
     pub changes_said: Option<String>,
+    pub from_choices: Vec<ChangeMonthShown>,
+    pub from_proposed: String,
 }
 
-/// A charge of each year in its inspector: its amounts, its month from 1, January, said
-/// (`décembre`), and whether it is a tax.
+/// A charge of each year in its inspector: its amounts, what an amount kept outside its range
+/// says, its month from 1, January, said (`décembre`), and whether it is a tax.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EachYearShown {
     pub low: String,
     pub high: String,
     pub kept: String,
+    pub kept_said: Option<String>,
     pub month: u32,
     pub month_shown: String,
     pub is_a_tax: bool,
@@ -125,14 +140,16 @@ pub struct SharedSaleShown {
     pub name: String,
 }
 
-/// A share of sales in its inspector: its rate in percent as its field holds it, and whether it is
-/// taken on every sale or on those named, those deleted since left out.
+/// A share of sales in its inspector: its rate in percent as its field holds it, whether it is
+/// taken on every sale or on those named, those deleted since left out, and the sales of the
+/// forecast to choose from, in their order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShareOfSalesShown {
     pub rate: String,
     pub on_every_sale: bool,
     pub sales: Vec<SharedSaleShown>,
+    pub sale_choices: Vec<SharedSaleShown>,
 }
 
 /// A charge of the start in its inspector: its amount, and whether it is a charge of the first

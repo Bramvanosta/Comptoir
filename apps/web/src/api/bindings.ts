@@ -1159,6 +1159,15 @@ export type CategoryOffered = {
 export type CauseAction = { kind: "give_price"; articleId: string } | { kind: "link"; name: string } | { kind: "type_setting"; setting: VenueSettingShown } | { kind: "none" };
 
 /**
+ *  A month a dated change may count from, as the wire writes it (`2029-01`) and said
+ *  (`janv. 2029`).
+ */
+export type ChangeMonthShown = {
+	month: string,
+	shown: string,
+};
+
+/**
  *  A change of the years as its field shows it: its label (`Ventes 2028, sur 2027`) and its value
  *  as the field holds it, in percent (`8`).
  */
@@ -1715,15 +1724,20 @@ export type EachMonthGiven = {
 
 /**
  *  A charge of each month in its inspector: its low, high and kept amounts as their fields hold
- *  them, its dated changes in the order of their months, and what they say (`400 € jusque-là.`,
- *  `null` without a change).
+ *  them, what an amount kept outside its range says (`Hors de la fourchette, 120 à 240 €.`,
+ *  `null` within it), its dated changes in the order of their months, and what they say
+ *  (`400 € jusque-là.`, `null` without a change); the months of the three years a change may count
+ *  from, and the one a change added proposes, the first of the second year not yet changed.
  */
 export type EachMonthShown = {
 	low: string,
 	high: string,
 	kept: string,
+	keptSaid: string | null,
 	changes: DatedChangeShown[],
 	changesSaid: string | null,
+	fromChoices: ChangeMonthShown[],
+	fromProposed: string,
 };
 
 /**
@@ -1739,13 +1753,14 @@ export type EachYearGiven = {
 };
 
 /**
- *  A charge of each year in its inspector: its amounts, its month from 1, January, said
- *  (`décembre`), and whether it is a tax.
+ *  A charge of each year in its inspector: its amounts, what an amount kept outside its range
+ *  says, its month from 1, January, said (`décembre`), and whether it is a tax.
  */
 export type EachYearShown = {
 	low: string,
 	high: string,
 	kept: string,
+	keptSaid: string | null,
 	month: number,
 	monthShown: string,
 	isATax: boolean,
@@ -4639,13 +4654,15 @@ export type ShareOfSalesGiven = {
 };
 
 /**
- *  A share of sales in its inspector: its rate in percent as its field holds it, and whether it is
- *  taken on every sale or on those named, those deleted since left out.
+ *  A share of sales in its inspector: its rate in percent as its field holds it, whether it is
+ *  taken on every sale or on those named, those deleted since left out, and the sales of the
+ *  forecast to choose from, in their order.
  */
 export type ShareOfSalesShown = {
 	rate: string,
 	onEverySale: boolean,
 	sales: SharedSaleShown[],
+	saleChoices: SharedSaleShown[],
 };
 
 /**  A sale a share of sales is taken on, by its identifier and its name. */
