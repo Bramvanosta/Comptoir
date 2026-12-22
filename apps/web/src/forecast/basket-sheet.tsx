@@ -74,9 +74,13 @@ function BasketForm({
     () => desktopApi.readProductsSoldOnChannel(sale.channelId, EVERY_PART),
     { atOnce: sale.channelId },
   );
-  const [quantities, setQuantities] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(way.basket.map((line) => [keyOf(line), line.quantity])),
-  );
+  const [quantities, setQuantities] = useState<Readonly<Record<string, string>>>(() => {
+    const held: Record<string, string> = {};
+    for (const line of way.basket) {
+      held[keyOf(line)] = line.quantity;
+    }
+    return held;
+  });
   const [refusal, setRefusal] = useState<SaleRefusal | undefined>(undefined);
   const { isSending, send } = useSaleWrite();
   const products = sold.listed?.products ?? [];
