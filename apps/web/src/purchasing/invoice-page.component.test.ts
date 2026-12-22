@@ -448,6 +448,38 @@ test("Recette 0.3.0-rc.1 CPT-12, reopened: while its reading is under way, a ban
   await expect(sweep).toHaveCount(0);
 });
 
+test("Recette 0.3.0-rc.3 CPT-12: while its reading is under way, La facture shows a bar under each of its four labels, as the rows of the lines, and its fields once it is read", async ({
+  page,
+}) => {
+  await openTheInvoice(page, "under-reading-fields", EX_2041_UNDER_READING);
+
+  const fields = mainOf(page).locator(".invoice-fields");
+  await expect(fields.locator(".ui-label")).toHaveText([
+    "Fournisseur",
+    "Numéro",
+    "Prix valables à partir du",
+    "Montant HT",
+  ]);
+  const bars = fields.locator(".invoice-field-being-read");
+  await expect(bars).toHaveCount(4);
+  for (const bar of await bars.all()) {
+    await expect(bar).toHaveAttribute("aria-hidden", "true");
+    await expect(bar).toHaveCSS("animation-name", "invoice-breathe");
+    expect((await bar.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  }
+  const lineBar = mainOf(page).locator(".invoice-lines-being-read .invoice-bar").first();
+  await expect(bars.first()).toHaveCSS(
+    "background-color",
+    await lineBar.evaluate((bar) => getComputedStyle(bar).backgroundColor),
+  );
+  await keepScreen(page);
+
+  answerTheInvoice(page, EX_2041_READ);
+  await dataChanged(page);
+  await expect(bars).toHaveCount(0);
+  await expect(fields.getByRole("textbox", { name: "Numéro" })).toBeVisible();
+});
+
 test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion, the band and the rows stand still", async ({
   page,
 }) => {
@@ -458,6 +490,10 @@ test("Recette 0.3.0-rc.1 CPT-12, reopened: for a person who asks for less motion
   await expect(sweep).toBeVisible();
   await expect(sweep).toHaveCSS("animation-name", "none");
   await expect(mainOf(page).locator(".invoice-line-being-read").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(mainOf(page).locator(".invoice-field-being-read").first()).toHaveCSS(
     "animation-name",
     "none",
   );

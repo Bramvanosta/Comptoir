@@ -2613,6 +2613,7 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-12 reopened)
 
 - **A band over the page.** While the invoice is to read and its reading never failed, a band of light sweeps down the picture of its page in the inspector, from top to bottom and again, its lower edge in lavender, the colour of what the reading by AI marks. For a person who asks for less motion it does not move: the page stays veiled in that light.
 - **Rows in place of the lines.** "Lignes" shows four rows drawn as bars where the badge, the label and the price will be, breathing slowly, without the count of the lines nor their total, until the reading ends and the invoice is read again; for a person who asks for less motion they stand still. Both are hidden from assistive technology, which the subtitle tells. The gap from the mockups is G-rc3-12 (`tickets/29-invoice-reading/gaps.md`).
+- **Bars in place of the fields.** Added by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-12): "La facture" showed its four labels with nothing under them, which read as an error. Under each label a bar as high as a field stands where its value will be, drawn and breathing as the rows of the lines, hidden from assistive technology as they are, until the reading ends.
 
 ### The note of the file of an invoice
 

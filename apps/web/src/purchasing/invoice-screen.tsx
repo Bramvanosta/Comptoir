@@ -319,10 +319,24 @@ function FieldRead({ label, value }: { readonly label: string; readonly value: s
 }
 
 /**
+ * A field of an invoice whose reading is under way (acceptance of 0.3.0-rc.3, CPT-12): its label
+ * over a bar where its value will be, drawn as the rows that stand in for the lines, hidden from
+ * assistive technology, which the subtitle tells that the reading is under way.
+ */
+function FieldBeingRead({ label }: { readonly label: string }): ReactElement {
+  return (
+    <div className="invoice-field-read">
+      <span className="ui-label">{label}</span>
+      <span className="invoice-field-being-read" aria-hidden="true" />
+    </div>
+  );
+}
+
+/**
  * "La facture" (`M5-lecture`): the supplier, the number, the day prices count from, typed in French
  * as every day, and the amount under the core's heading ("Montant HT", "Montant" at a venue not
  * subject to VAT), each change sent to the core, which matches the lines again; read alone once
- * the invoice is recorded.
+ * the invoice is recorded, and a bar in place of each value while its reading is under way.
  */
 function InvoiceFields({
   invoice,
@@ -342,7 +356,14 @@ function InvoiceFields({
       <SectionHeader title={t("purchasing.invoice.fields")} />
       <Panel>
         <div className="invoice-fields">
-          {fields.canChange ? (
+          {invoice.state === "to_read" ? (
+            <>
+              <FieldBeingRead label={t("purchasing.invoice.supplier")} />
+              <FieldBeingRead label={t("purchasing.invoice.number")} />
+              <FieldBeingRead label={t("purchasing.invoice.date")} />
+              <FieldBeingRead label={fields.amountHeading} />
+            </>
+          ) : fields.canChange ? (
             <>
               <SupplierPopUp
                 invoiceId={invoice.id}
