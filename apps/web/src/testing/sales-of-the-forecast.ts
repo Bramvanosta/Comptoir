@@ -204,7 +204,7 @@ export const MARCHE: ShownForecastSale = {
   },
 };
 
-/** The inspector of the brunch, which CPT-27.27 shows whole. */
+/** The inspector of the brunch, its formula, its dates and its helper (CPT-27.27). */
 export const BRUNCH: ShownForecastSale = {
   channelId: "97000000-0000-4000-8000-000000000001",
   channelName: "Salon de thé",
@@ -227,6 +227,7 @@ export const BRUNCH: ShownForecastSale = {
       description: "une personne en salle, 5 h",
       name: "Extra du brunch",
     },
+    helperSaid: "une personne en salle, 5 h. Compté dans le personnel.",
     hoursPerDate: "6",
     kind: "gathering",
     peopleInSummer: "26",
@@ -584,6 +585,7 @@ export const GOUTER_ADDED: ForecastSaleWritten = {
       formulaName: "Formule brunch",
       formulaSaid: "1,78 € par personne, 0 h de travail par date",
       helper: null,
+      helperSaid: "Si quelqu'un t'aide à chaque date. Compté dans le personnel.",
       hoursPerDate: "0",
       kind: "gathering",
       peopleInSummer: "10",
@@ -2693,5 +2695,80 @@ export const CAFE_TAKEN_OUT: ForecastSaleWritten = {
       },
     ],
     toolbarSubtitle: "54 614 € prévus sur 2027",
+  },
+};
+
+/** The brunch once 3 dates are typed in July. */
+export const BRUNCH_JULY_3: ForecastSaleWritten = {
+  sale: {
+    channelId: "97000000-0000-4000-8000-000000000001",
+    channelName: "Salon de thé",
+    id: "d2000000-0000-4000-8000-000000000003",
+    lastYear: null,
+    missing: [],
+    name: "Brunch du dimanche",
+    note: null,
+    source: "estimated",
+    sourceShown: "Estimé",
+    subtitle: "Rendez-vous, canal Salon de thé",
+    turnover: "6 650,00 €",
+    way: {
+      dates: ["0", "1", "1", "1", "1", "1", "3", "1", "1", "1", "1", "1"],
+      formulaId: "60000000-0000-4000-8000-000000000015",
+      formulaName: "Formule brunch",
+      formulaSaid: "1,78 € par personne, 6 h de travail par date",
+      helper: {
+        costPerDate: "70,00",
+        description: "une personne en salle, 5 h",
+        name: "Extra du brunch",
+      },
+      helperSaid: "une personne en salle, 5 h. Compté dans le personnel.",
+      hoursPerDate: "6",
+      kind: "gathering",
+      peopleInSummer: "26",
+      peopleInWinter: "14",
+      pricePerPerson: "25,00",
+    },
+  },
+  sales: {
+    sales: [
+      {
+        id: "d2000000-0000-4000-8000-000000000001",
+        name: "Salon de thé",
+        subtitle: "12 clients par jour l'hiver, 18 l'été, panier de 7,95 €",
+        tag: "Fréquentation × panier",
+        tagTone: "outline",
+        turnover: "29 908 €",
+        way: "visitors_and_basket",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000002",
+        name: "Marché du samedi",
+        subtitle: "4 par mois, 114 pièces par marché",
+        tag: "Par marché",
+        tagTone: "outline",
+        turnover: "15 356 €",
+        way: "by_market",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000003",
+        name: "Brunch du dimanche",
+        subtitle: "Chaque mois, 14 l'hiver, 26 l'été, à 25 €",
+        tag: "Rendez-vous",
+        tagTone: "outline",
+        turnover: "6 650 €",
+        way: "gathering",
+      },
+      {
+        id: "d2000000-0000-4000-8000-000000000004",
+        name: "Goûters d'entreprise",
+        subtitle: "4 000 € sur l'année, surtout en juillet",
+        tag: "Montant sur l'année",
+        tagTone: "outline",
+        turnover: "4 000 €",
+        way: "amount_over_the_year",
+      },
+    ],
+    toolbarSubtitle: "55 914 € prévus sur 2027",
   },
 };

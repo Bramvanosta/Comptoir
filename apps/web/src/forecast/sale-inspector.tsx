@@ -36,6 +36,7 @@ import {
   SaleLine,
   useSaleChange,
 } from "./sale-fields.tsx";
+import { GatheringParts } from "./sale-gathering.tsx";
 import { MarketParts } from "./sale-market.tsx";
 import { amountGiven, visitorsGiven } from "./sale-writes.ts";
 import { InspectorSection } from "./summary-parts.tsx";
@@ -328,8 +329,8 @@ function SourceAndNote({
 
 /**
  * The inspector of the sale selected (CPT-27.11, CPT-27.27): its header and its menu; what it is
- * made of, by its way: the visitors and their basket, the market or an amount over the year (the
- * gatherings come with the second step of CPT-27.27); then where it comes from. Every figure and sentence is the
+ * made of, by its way: the visitors and their basket, the market, the gathering or an amount over
+ * the year; then where it comes from. Every figure and sentence is the
  * core's; a field is written once it is left, its refusal said on it.
  */
 export function SaleInspector({
@@ -364,6 +365,9 @@ export function SaleInspector({
       ) : null}
       {way.kind === "by_market" ? (
         <MarketParts key={held} sale={sale} way={way} months={months} onAnswered={onAnswered} />
+      ) : null}
+      {way.kind === "gathering" ? (
+        <GatheringParts key={held} sale={sale} way={way} months={months} onAnswered={onAnswered} />
       ) : null}
       {way.kind === "amount_over_the_year" ? (
         <AmountParts

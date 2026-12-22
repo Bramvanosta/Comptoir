@@ -2560,7 +2560,8 @@ export type GatheringGiven = {
 /**
  *  A sale forecast as a gathering: its price, its people of each season, its formula and what it
  *  says (`1,78 € par personne, 6 h de travail par date`), its dates of each month, its hours a
- *  date and its helper.
+ *  date, its helper and what is said of it (`une personne en salle, 5 h. Compté dans le
+ *  personnel.`).
  */
 export type GatheringShown = {
 	pricePerPerson: string,
@@ -2572,6 +2573,7 @@ export type GatheringShown = {
 	dates: string[],
 	hoursPerDate: string,
 	helper: HelperShown | null,
+	helperSaid: string,
 };
 
 /**  A group with its title (`Recettes`) and its results, in their order. */

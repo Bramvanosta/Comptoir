@@ -266,7 +266,8 @@ pub struct HelperShown {
 
 /// A sale forecast as a gathering: its price, its people of each season, its formula and what it
 /// says (`1,78 € par personne, 6 h de travail par date`), its dates of each month, its hours a
-/// date and its helper.
+/// date, its helper and what is said of it (`une personne en salle, 5 h. Compté dans le
+/// personnel.`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GatheringShown {
@@ -279,6 +280,7 @@ pub struct GatheringShown {
     pub dates: Vec<String>,
     pub hours_per_date: String,
     pub helper: Option<HelperShown>,
+    pub helper_said: String,
 }
 
 /// A sale forecast as an amount over the year: its amount and the label of its field (`2027`),

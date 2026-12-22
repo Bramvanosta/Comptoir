@@ -1,31 +1,41 @@
 import type { Page } from "@playwright/test";
-import type { ByMarketShown, ProductLineGiven, ShownForecastSale } from "../api/bindings.ts";
+import type {
+  ByMarketShown,
+  GatheringShown,
+  ProductLineGiven,
+  ShownForecastSale,
+} from "../api/bindings.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import { answerTheForecast } from "../testing/forecast-of-the-example.ts";
 import {
+  BRUNCH,
+  BRUNCH_JULY_3,
   CAFE_ADDED,
   CAFE_TAKEN_OUT,
   MARCHE,
   MARCHE_AS_ONE_AMOUNT,
   MARCHE_BY_ITS_PIECES,
   ON_THE_MARKET,
+  RECIPES,
 } from "../testing/sales-of-the-forecast.ts";
 import {
   checkScreen,
   expect,
   keepScreen,
+  nameTheScreen,
   openScreen,
   Screen,
   test,
 } from "../testing/stage.ts";
 
-// Examples: the market of Ventes on the fictional example data of M4, its venue
-// made not subject to VAT, as the core answers it on the set's today
+// Examples: the market and the brunch of Ventes on the fictional example data of M4, its venue
+// made not subject to VAT, as the core answers them on the set's today
 // (src/testing/sales-of-the-forecast.ts).
 
 const NBSP = " ";
 const MINUS = `−${NBSP}`;
 const EVERY_PART = { labour: true, energy: true, workshop: true };
+const EVERY_RECIPE = { search: "", toLookAt: false, categoryId: null };
 const CAFE_CREME = { kind: "recipe", id: "60000000-0000-4000-8000-000000000012" } as const;
 
 const mainOf = (page: Page) => page.getByRole("main");
@@ -40,6 +50,14 @@ const inspectorOf = (page: Page, name: string) => page.getByRole("region", { nam
 function marketOf(sale: ShownForecastSale): ByMarketShown {
   if (sale.way.kind !== "by_market") {
     throw new Error(`${sale.name} is not forecast by market.`);
+  }
+  return sale.way;
+}
+
+/** The brunch's way, a gathering. */
+function gatheringOf(sale: ShownForecastSale): GatheringShown {
+  if (sale.way.kind !== "gathering") {
+    throw new Error(`${sale.name} is not a gathering.`);
   }
   return sale.way;
 }
@@ -240,5 +258,92 @@ test("CPT-27.27 AC3 AC5: Ajouter un produit lists the products of Marché not ye
   await expect(inspector.getByRole("textbox", { name: "Pièces de Café crème" })).toHaveCount(0);
   await expect(lines.first()).toContainText(`349,00${NBSP}€`);
   expect(takenOut).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("CPT-27.27 AC4 AC5: the brunch says its price, its people of each season, its formula with what it costs a person and the hours of a date, a date each month but January and its helper; 3 dates in July move the row and the toolbar", async ({
+  page,
+}) => {
+  answerTheForecast(page);
+  answerCommand(page, {
+    command: "readForecastSale",
+    arguments: [BRUNCH.id, null],
+    answer: BRUNCH,
+  });
+  answerCommand(page, {
+    command: "listRecipes",
+    arguments: [EVERY_RECIPE, null, EVERY_PART],
+    answer: RECIPES,
+  });
+  await openScreen(page, { screen: Screen.ForecastSales, state: "gathering" });
+  await rowOf(page, "Brunch du dimanche").getByRole("button").click();
+
+  const inspector = inspectorOf(page, "Brunch du dimanche");
+  await expect(inspector).toContainText("Rendez-vous, canal Salon de thé");
+  await expect(inspector).toContainText("Chaque datele prix par personne, les participants");
+  await expect(inspector.getByRole("textbox", { name: "Prix" })).toHaveValue("25,00");
+  await expect(inspector.getByRole("textbox", { name: "Hiver" })).toHaveValue("14");
+  await expect(inspector.getByRole("textbox", { name: "Été" })).toHaveValue("26");
+  await expect(inspector.getByRole("button", { name: "Formule : Formule brunch" })).toBeVisible();
+  await expect(inspector).toContainText(`1,78${NBSP}€ par personne, 6 h de travail par date`);
+  await expect(inspector.getByRole("textbox", { name: "Travail par date" })).toHaveValue("6");
+  const dates = inspector.locator(".forecast-months").getByRole("textbox");
+  for (const [at, count] of [
+    "0",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+  ].entries()) {
+    await expect(dates.nth(at)).toHaveValue(count);
+  }
+  await expect(inspector).toContainText("L'extraà chaque date");
+  await expect(inspector.getByRole("textbox", { name: "Coût par date" })).toHaveValue("70,00");
+  await expect(inspector).toContainText("une personne en salle, 5 h. Compté dans le personnel.");
+  await keepScreen(page);
+
+  await inspector.getByRole("button", { name: "Formule : Formule brunch" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Formule brunch" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  nameTheScreen(page, { screen: Screen.ForecastSales, state: "gathering-formula" });
+  await checkScreen(page);
+  await page.keyboard.press("Escape");
+
+  const way = gatheringOf(BRUNCH);
+  const july = answerCommand(page, {
+    command: "changeForecastSale",
+    arguments: [
+      BRUNCH.id,
+      {
+        way: {
+          kind: "gathering",
+          pricePerPerson: way.pricePerPerson,
+          peopleInWinter: way.peopleInWinter,
+          peopleInSummer: way.peopleInSummer,
+          formulaId: way.formulaId,
+          dates: ["0", "1", "1", "1", "1", "1", "3", "1", "1", "1", "1", "1"],
+          hoursPerDate: way.hoursPerDate,
+          helper: way.helper,
+        },
+      },
+    ],
+    answer: BRUNCH_JULY_3,
+  });
+  const inJuly = inspector.getByRole("textbox", { name: "juil" });
+  await inJuly.fill("3");
+  await inJuly.blur();
+  await expect(rowOf(page, "Brunch du dimanche")).toContainText(`6 650${NBSP}€`);
+  await expect(mainOf(page)).toContainText(`55 914${NBSP}€ prévus sur 2027`);
+  await expect(inspector.getByRole("textbox", { name: "juil" })).toHaveValue("3");
+  expect(july).toHaveLength(1);
   await checkScreen(page);
 });

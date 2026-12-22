@@ -1973,6 +1973,22 @@ export const catalog = {
         markets: "Marchés",
         perMonth: "par mois",
       },
+      // The gathering (CPT-27.27, `Previsionnel-ventes-rdv`).
+      gathering: {
+        title: "Chaque date",
+        meta: "le prix par personne, les participants",
+        price: "Prix",
+        winter: "Hiver",
+        summer: "Été",
+        formula: "Formule",
+        hours: "Travail par date",
+        dates: "Les dates",
+        perMonth: "par mois",
+        helper: "L'extra",
+        eachDate: "à chaque date",
+        costPerDate: "Coût par date",
+        helperNamed: "Extra, {{sale}}",
+      },
       cost: {
         title: "Son coût",
         incomplete: "incomplet",

@@ -1,8 +1,8 @@
 //! The operations of the forecast (CPT-27.21) on the example data of a fictional tea room, its
 //! venue made not subject to VAT: what it needs before it starts and its start (AC1), its sales
 //! listed with their words (AC2), the inspector of the salon and a change of its visitors (AC3),
-//! the deletion of the market undone and a month of the calendar refused (AC4); the market as
-//! Ventes shows it (CPT-27.27). Each on SQLite as
+//! the deletion of the market undone and a month of the calendar refused (AC4); the market and
+//! the brunch as Ventes shows them (CPT-27.27). Each on SQLite as
 //! the application composes it, then in memory: the forecast, the products of its channels, the
 //! venue and what it needs copied from SQLite into the stores in memory, every answer the same.
 
@@ -37,6 +37,7 @@ const NOT_STARTED: LoadOptions = LoadOptions {
 
 const SALON: Uuid = forecast_id::sale(1);
 const MARCHE: Uuid = forecast_id::sale(2);
+const BRUNCH: Uuid = forecast_id::sale(3);
 const GOUTERS: Uuid = forecast_id::sale(4);
 
 /// Each need as the screen lists it: its title, what it says, ready or not, and its action.
@@ -457,7 +458,8 @@ fn labels_and_values(lines: &Value) -> Vec<(String, String)> {
 /// CPT-27.27: the market gives the price of a piece of each of its products and the lines of a
 /// market with the typographic minus; switched to one amount, 349,00 € at 25 % of variable costs,
 /// the rate of its pieces to the whole percent, the row "4 par mois, 349,00 € par marché";
-/// switched back, its pieces as they were.
+/// switched back, its pieces as they were. The brunch says what its helper is and where it is
+/// counted.
 #[tokio::test]
 async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amount_at_25() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
@@ -474,6 +476,10 @@ async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amo
         switch_forecast_market_inner(&ports, MARCHE, MarketForecastKey::ProductByProduct).await
     )))
     .expect("the market by its pieces");
+    let brunch = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_sale_inner(&ports, BRUNCH, None).await
+    )))
+    .expect("the brunch read");
 
     let line = |label: &str, value: &str| (label.to_string(), value.to_string());
     let piece_prices: Vec<(String, String)> = (market["way"]["pieces"]
@@ -525,4 +531,8 @@ async fn cpt_27_27_the_market_gives_the_price_of_a_piece_and_switches_to_one_amo
         json!("4 par mois, 349,00\u{A0}\u{20AC} par march\u{E9}")
     );
     assert_eq!(pieces["sale"], market, "back to its pieces as they were");
+    assert_eq!(
+        brunch["way"]["helperSaid"],
+        json!("une personne en salle, 5 h. Compt\u{E9} dans le personnel.")
+    );
 }

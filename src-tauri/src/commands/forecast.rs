@@ -185,6 +185,20 @@ fn taken(amount: &Amount) -> String {
     }
 }
 
+/// What the inspector says of the helper of a gathering, or of none: its description, then where
+/// it is counted.
+fn helper_said(helper: Option<&Helper>) -> String {
+    const COUNTED: &str = "Compt\u{E9} dans le personnel.";
+    match helper {
+        None => format!("Si quelqu'un t'aide \u{E0} chaque date. {COUNTED}"),
+        Some(Helper {
+            description: Some(description),
+            ..
+        }) => format!("{description}. {COUNTED}"),
+        Some(_) => COUNTED.to_string(),
+    }
+}
+
 /// The name of a calendar month.
 pub(super) fn month_name(month: Month) -> &'static str {
     let at = usize::try_from(month.month()).expect("a month fits a usize");
@@ -1187,6 +1201,7 @@ where
                         description: helper.description.clone(),
                         cost_per_date: shown_amount_value(&helper.cost_per_date),
                     }),
+                    helper_said: helper_said(helper.as_deref()),
                 }),
             )
         }
