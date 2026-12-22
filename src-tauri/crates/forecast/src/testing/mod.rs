@@ -21,7 +21,8 @@ use crate::{
     InvestmentReading, InvestmentRepository, Month, NamedAddition, OfTheMonths,
     ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
     SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember,
-    StaffMemberDescription, StaffMemberId, StaffReading, StaffRepository, VenueFixedCharge,
+    StaffMemberDescription, StaffMemberId, StaffReading, StaffRepository,
+    TargetHourlyRateOfTheVenue, VenueFixedCharge,
 };
 
 /// The identifier of the example forecast.
@@ -539,10 +540,11 @@ impl FinancingReading for InMemoryWriteUnit<InMemoryForecast> {
 }
 
 /// The fixed charges of the venue in memory: each its name and what it counts for a month from
-/// each day it is given, in the order given.
+/// each day it is given, in the order given; and its target hourly rate from each day it is given.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryVenue {
     fixed_charges: Vec<(String, Vec<(CalendarDay, Amount)>)>,
+    target_hourly_rates: Vec<(CalendarDay, Amount)>,
 }
 
 impl InMemoryVenue {
@@ -551,6 +553,31 @@ impl InMemoryVenue {
     pub fn charging(mut self, name: &str, per_month_from: Vec<(CalendarDay, Amount)>) -> Self {
         self.fixed_charges.push((name.to_string(), per_month_from));
         self
+    }
+
+    /// This target hourly rate from the day, after those given, in the order of their days.
+    pub fn valuing_an_hour(mut self, from: CalendarDay, rate: Amount) -> Self {
+        self.target_hourly_rates.push((from, rate));
+        self
+    }
+}
+
+/// What a value given from each day, in the order of their days, is on a day: the latest from
+/// that day or before.
+fn on_the_day(amounts: &[(CalendarDay, Amount)], day: CalendarDay) -> Option<Amount> {
+    (amounts.iter().rev())
+        .find(|(from, _)| from.compare(&day) != Sign::Positive)
+        .map(|(_, amount)| amount.clone())
+}
+
+impl TargetHourlyRateOfTheVenue for InMemoryVenue {
+    type Error = InMemoryFailure;
+
+    async fn target_hourly_rate_on(
+        &self,
+        day: CalendarDay,
+    ) -> Result<Option<Amount>, InMemoryFailure> {
+        Ok(on_the_day(&self.target_hourly_rates, day))
     }
 }
 
@@ -561,16 +588,11 @@ impl FixedChargesOfTheVenue for InMemoryVenue {
         &self,
         day: CalendarDay,
     ) -> Result<Vec<VenueFixedCharge>, InMemoryFailure> {
-        let on_the_day = |amounts: &[(CalendarDay, Amount)]| {
-            (amounts.iter().rev())
-                .find(|(from, _)| from.compare(&day) != Sign::Positive)
-                .map(|(_, per_month)| per_month.clone())
-        };
         Ok((self.fixed_charges.iter())
             .filter_map(|(name, amounts)| {
                 Some(VenueFixedCharge {
                     name: name.clone(),
-                    per_month: on_the_day(amounts)?,
+                    per_month: on_the_day(amounts, day)?,
                 })
             })
             .collect())

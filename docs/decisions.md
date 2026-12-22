@@ -2510,6 +2510,15 @@ Claude's calls, 2026-12-22, for CPT-27.5; Bram can reverse each.
 - An aid is paid in a month of the three years from the first month, checked when it is written (`invalid_month`, on adding it or changing its kind); a first month changed later may leave an aid outside them, then paid in none of their months, and the undo of a write does not check it.
 - The start needs the amounts kept of the investments and every charge of the start, in cash only and as a charge (12 500 € and 1 650 € in the set); it is paid by the own contribution and the amounts of the loans, whatever their deferrals (22 000 €); what is left on the account at the start is their difference, below zero when the needs are more (7 850 €). The aids are given with their months, outside the start.
 
+### The result of the forecast
+
+Claude's calls, 2026-12-22, for CPT-27.6; Bram can reverse each.
+
+- The result is computed over the thirty-six months from the first month: each month of years 2 and 3 sells each sale's figures of the same month of the first year, its turnover, its material and its channel fees, times the changes of the years since (108 % then 108 % × 105 % in the set), its helpers paid at the same dates; the shares of sales are taken on those sales, the charges of each month as dated, the staff at the hours of the first year, the person's hours the same each year. A year is its twelve months added.
+- A charge of each year counts a twelfth of its amount kept each month of each year in the result, as the reference cases do; the start that is a charge counts in the first month.
+- A contribution rate not given counts as 0 %, the forecast naming it missing as it does; without the person's hours there is no figure an hour, and without a pay aimed for no figure beside it.
+- The target hourly rate is read through a port of its own, `TargetHourlyRateOfTheVenue`, on the first day of the forecast, as the fixed charges of the venue are; none when the venue has none on that day.
+
 ### The assistant installed from Settings
 
 Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-31), shown the entry of Réglages, Assistant, to paste "sous mcpServers" in the assistant's configuration, a file Claude Desktop no longer shows. Claude Desktop installs a local stdio server as a Desktop Extension, a `.mcpb` file, by a double-click on it, a drag into its window or Settings, Extensions, Advanced settings, Install Extension, each of which opens its install screen ([Build a desktop extension with MCPB](https://claude.com/docs/connectors/building/mcpb.md), [Add an unlisted connector](https://claude.com/docs/connectors/custom/add-unlisted.md), read on 2026-12-21); no link installs one. A plugin is not the way for Claude Desktop: the local MCP servers of plugins are ignored in Claude's chat ([Plugins, platform support](https://claude.com/docs/plugins/platform-support.md)). This replaces the configuration by hand of CPT-20.2 and the entry of "The window Réglages" as the way to Claude.

@@ -440,24 +440,26 @@ pub fn the_staff_of_the_set() -> Vec<StaffMember> {
 }
 
 /// The fixed charges of the venue of the set in memory, each with what it counts for a month from
-/// each of its days, a yearly amount a twelfth: 1 035 € a month on the set's today.
+/// each of its days, a yearly amount a twelfth: 1 035 € a month on the set's today; and its target
+/// hourly rate from each of its days, 20,00 € from 1 November 2026.
 pub fn the_venue_of_the_set() -> InMemoryVenue {
     let twelfth = Ratio::of(1, 12);
-    example_data()
-        .fixed_charges
-        .iter()
-        .fold(InMemoryVenue::default(), |venue, charge| {
-            let amounts = (charge.amounts.iter())
-                .map(|amount| {
-                    let per_month = match amount.period {
-                        ExampleChargePeriod::Month => amount.amount.clone(),
-                        ExampleChargePeriod::Year => amount.amount.times(&twelfth),
-                    };
-                    (amount.date, per_month)
-                })
-                .collect();
-            venue.charging(charge.name, amounts)
-        })
+    let data = example_data();
+    let rated = (data.target_hourly_rates.iter()).fold(InMemoryVenue::default(), |venue, rate| {
+        venue.valuing_an_hour(rate.date, rate.amount.clone())
+    });
+    data.fixed_charges.iter().fold(rated, |venue, charge| {
+        let amounts = (charge.amounts.iter())
+            .map(|amount| {
+                let per_month = match amount.period {
+                    ExampleChargePeriod::Month => amount.amount.clone(),
+                    ExampleChargePeriod::Year => amount.amount.times(&twelfth),
+                };
+                (amount.date, per_month)
+            })
+            .collect();
+        venue.charging(charge.name, amounts)
+    })
 }
 
 /// The identifier of the investment of the set at its place, from 1: "Machine à café, d'occasion"
