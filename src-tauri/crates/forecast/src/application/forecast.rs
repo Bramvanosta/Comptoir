@@ -1,7 +1,7 @@
 //! The use cases of the forecast: started, read and changed, each write journaled as `forecast`
 //! with its fields `firstMonth`, `contributionRate`, `contributionBase`, `netPayAimedFor`,
 //! `hours`, `changeOfTheSecondYear`, `changeOfTheThirdYear`, its calendar, `daysOpen` and
-//! `seasons`, and `ownContribution`.
+//! `seasons`, `ownContribution`, `purchasesVatRate` and `vatPeriod`, `month` or `quarter`.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
@@ -42,6 +42,8 @@ fn name_of(field: ForecastField) -> &'static str {
         ForecastField::DaysOpen => "daysOpen",
         ForecastField::Seasons => "seasons",
         ForecastField::OwnContribution => "ownContribution",
+        ForecastField::PurchasesVatRate => "purchasesVatRate",
+        ForecastField::VatPeriod => "vatPeriod",
     }
 }
 
@@ -49,7 +51,8 @@ fn name_of(field: ForecastField) -> &'static str {
 /// amount in euros and a change in their exact wire form, `null` for none, the key of the base,
 /// the hours as the list of the twelve months in their exact wire form, or `null`, the days open as
 /// the list of the twelve months in their exact wire form, and the seasons as the list of the keys
-/// of the twelve months, `null` for a month without one; the own contribution in euros.
+/// of the twelve months, `null` for a month without one; the own contribution in euros; the rate
+/// of VAT of the purchases in its exact wire form and the key of the period of the VAT.
 fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
     match field {
         ForecastField::FirstMonth => json!(forecast.first_month().to_string()),
@@ -80,6 +83,8 @@ fn value_of(forecast: &Forecast, field: ForecastField) -> Value {
         ForecastField::OwnContribution => {
             journaled_ratio(Some(forecast.own_contribution().euros()))
         }
+        ForecastField::PurchasesVatRate => journaled_ratio(Some(forecast.purchases_vat_rate())),
+        ForecastField::VatPeriod => json!(forecast.vat_period().key()),
     }
 }
 
@@ -194,6 +199,8 @@ pub enum ChangeForecastOutcome {
     /// `invalid_days`: the days open of a month are not a whole or half number from 0 to the days
     /// of the month.
     InvalidDays,
+    /// `invalid_vat_rate`: the rate of VAT of the purchases is below zero, or 100 % or more.
+    InvalidVatRate,
     /// `month_not_in_the_year`: the month is not one of the first year of the forecast.
     MonthNotInTheYear,
     /// `no_forecast`: the station has not started its forecast.
@@ -207,6 +214,7 @@ impl ChangeForecastOutcome {
             Self::InvalidRate => Some(ForecastField::ContributionRate),
             Self::InvalidAmount(field) | Self::InvalidChange(field) => Some(field),
             Self::InvalidDays => Some(ForecastField::DaysOpen),
+            Self::InvalidVatRate => Some(ForecastField::PurchasesVatRate),
             Self::MonthNotInTheYear | Self::NoForecast => None,
         }
     }
@@ -219,6 +227,7 @@ impl From<ForecastOutcome> for ChangeForecastOutcome {
             ForecastOutcome::InvalidAmount(field) => Self::InvalidAmount(field),
             ForecastOutcome::InvalidChange(field) => Self::InvalidChange(field),
             ForecastOutcome::InvalidDays => Self::InvalidDays,
+            ForecastOutcome::InvalidVatRate => Self::InvalidVatRate,
         }
     }
 }

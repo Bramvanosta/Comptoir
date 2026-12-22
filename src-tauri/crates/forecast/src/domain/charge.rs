@@ -4,6 +4,7 @@ use super::assumption::{AssumptionSource, Note};
 use super::forecast::ForecastId;
 use super::month::{MONTHS_IN_A_YEAR, Month};
 use super::sale::SaleId;
+use super::vat::{VAT_RATE_MESSAGE, default_vat_rate, is_a_vat_rate};
 
 identifier!(
     /// The identifier of a charge of the forecast, made by the core when it is added (UUID v7).
@@ -182,6 +183,8 @@ pub enum ChargeField {
     Kind,
     Source,
     Note,
+    /// The rate of VAT the charge carries, at a venue subject to VAT.
+    VatRate,
     Low,
     High,
     Kept,
@@ -196,21 +199,23 @@ pub enum ChargeField {
 
 impl ChargeField {
     /// The fields every charge has, in their order.
-    pub const COMMON: [Self; 5] = [
+    pub const COMMON: [Self; 6] = [
         Self::ForecastId,
         Self::Name,
         Self::Kind,
         Self::Source,
         Self::Note,
+        Self::VatRate,
     ];
 
     /// Every field of a charge, the order of the journal's names.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::ForecastId,
         Self::Name,
         Self::Kind,
         Self::Source,
         Self::Note,
+        Self::VatRate,
         Self::Low,
         Self::High,
         Self::Kept,
@@ -238,6 +243,8 @@ pub enum ChargeOutcome {
     InvalidName,
     /// `invalid_note`: the note is not one (`Note::parse`).
     InvalidNote,
+    /// `invalid_vat_rate`: the rate of VAT is below zero, or 100 % or more.
+    InvalidVatRate,
     /// `invalid_amount`: an amount below zero, on its field.
     InvalidAmount(ChargeField),
     /// `invalid_range`: the low estimate is above the high one.
@@ -274,11 +281,13 @@ pub struct ChargeDescription {
     pub kind: ChargeKind,
     pub source: AssumptionSource,
     pub note: Option<String>,
+    /// In percent, 20 for 20 %.
+    pub vat_rate: Ratio,
 }
 
 /// A charge of the forecast (glossary, "Charge of each month", "Charge of each year", "Share of
 /// sales", "Start"): its name, unique in the forecast whatever the case of its letters, its kind,
-/// its source and its note. The forecast keeps its own charges, of a venue that may not be open
+/// its source, its note and the rate of VAT it carries, which counts at a venue subject to VAT. The forecast keeps its own charges, of a venue that may not be open
 /// yet (decisions.md, "The choices of the tickets of M4", 7). Never changed: a change gives
 /// another charge.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -289,18 +298,23 @@ pub struct Charge {
     kind: ChargeKind,
     source: AssumptionSource,
     note: Option<Note>,
+    vat_rate: Ratio,
 }
 
 impl Charge {
     /// The charge a description defines, its name and its note made what they keep and its dated
     /// changes put in the order of their months, or the refusal of its first field that is not
-    /// one: the name, the note, then the fields of its kind in their order. Whether the sales of a
+    /// one: the name, the note, the rate of VAT, then the fields of its kind in their order.
+    /// Whether the sales of a
     /// share are some of the forecast and its name free, its use cases read.
     pub fn define(description: ChargeDescription) -> Result<Self, Refusal<ChargeOutcome>> {
         let name = Name::parse(&description.name, "the name of a charge")
             .map_err(|refused| refusal(ChargeOutcome::InvalidName, refused.message))?;
         let note = Note::parse(description.note.as_deref())
             .map_err(|refused| refusal(ChargeOutcome::InvalidNote, refused.message))?;
+        if !is_a_vat_rate(&description.vat_rate) {
+            return Err(refusal(ChargeOutcome::InvalidVatRate, VAT_RATE_MESSAGE));
+        }
         let kind = defined_kind(description.kind)?;
         Ok(Self {
             id: description.id,
@@ -309,6 +323,7 @@ impl Charge {
             kind,
             source: description.source,
             note,
+            vat_rate: description.vat_rate,
         })
     }
 
@@ -321,11 +336,17 @@ impl Charge {
             kind: self.kind.clone(),
             source: self.source,
             note: self.note.as_ref().map(|note| note.value().to_string()),
+            vat_rate: self.vat_rate.clone(),
         }
     }
 
     pub fn id(&self) -> ChargeId {
         self.id
+    }
+
+    /// The rate of VAT the charge carries, in percent.
+    pub fn vat_rate(&self) -> &Ratio {
+        &self.vat_rate
     }
 
     pub fn forecast_id(&self) -> ForecastId {
@@ -486,6 +507,7 @@ impl Charge {
             ChargeField::Kind => self.kind.key() == other.kind.key(),
             ChargeField::Source => self.source == other.source,
             ChargeField::Note => self.note == other.note,
+            ChargeField::VatRate => self.vat_rate == other.vat_rate,
             _ => kind_field(&self.kind, field) == kind_field(&other.kind, field),
         }
     }
@@ -658,7 +680,8 @@ impl Charge {
     /// The charge of each month a forecast started proposes for a fixed charge of the venue
     /// (decisions.md, "The choices of the tickets of M4", 7): its name, what it counts for a month
     /// on the first day of the forecast as its low, kept and high amounts, no change, estimated,
-    /// without a note. Refused as a definition is, a name that is not one.
+    /// without a note, at the rate of VAT of a charge by default. Refused as a definition is, a
+    /// name that is not one.
     pub fn proposed(
         id: ChargeId,
         forecast_id: ForecastId,
@@ -674,6 +697,7 @@ impl Charge {
             },
             source: AssumptionSource::Estimated,
             note: None,
+            vat_rate: default_vat_rate(),
         })
     }
 }

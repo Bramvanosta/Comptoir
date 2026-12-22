@@ -3,7 +3,8 @@
 //! the venue unless the person chooses another; the contribution rate the person gives, on the
 //! turnover or on the result as their status says, the tool deciding none; the net pay they aim
 //! for each month; their hours of each month of the first year; and the change of the sales of
-//! years 2 and 3, each on the year before. Every assumption carries its source, measured,
+//! years 2 and 3, each on the year before; at a venue subject to VAT, the rate of VAT of its
+//! purchases and whether the VAT due is paid each month or each quarter. Every assumption carries its source, measured,
 //! contract, quote, survey, estimated or to estimate, and may carry a note of several lines. Its
 //! sales, each the way it is sold: visitors and a basket, by market, a gathering or an amount over
 //! the year, on a channel, and the value and the cost of one unit of each, from the products
@@ -17,15 +18,17 @@
 //! years, the first month by month: the margin on variable costs, the result before contributions,
 //! the contributions and what is left, beside the net pay aimed for and the target hourly rate of
 //! the venue, the income statement of each year and the break-even of the first. Its cash plan, the
-//! account month by month over the three years from the start, and the financing plan of each
-//! year. Its application:
+//! account month by month over the three years from the start, with the VAT collected, deductible
+//! and paid at a venue subject to it, each charge and each investment carrying its rate, and the
+//! financing plan of each year. Its application:
 //! the use cases that start the forecast, proposing the venue's fixed charges, read and change it
 //! and a month of its calendar, each write journaled as `forecast`, those of its sales, journaled
 //! as `forecast-sale`, of its charges and its staff, journaled as `forecast-charge` and
 //! `forecast-staff-member`, of its investments, journaled as `forecast-investment`, of its loans
 //! and aids, journaled as `forecast-financing`, the start read, the sales of the year, the charges
-//! of the years, the result and the cash plan read, and the undo of a write of the forecast, through its ports,
-//! the forecast written in a unit and read outside one.
+//! of the years, the result and the cash plan read, and the undo of a write of the forecast,
+//! through its ports, the forecast written in a unit and read outside one, the venue telling
+//! whether it is subject to VAT.
 
 mod application;
 mod domain;
@@ -66,16 +69,17 @@ pub use application::ports::{
     ChargeReading, ChargeRepository, FinancingReading, FinancingRepository, FixedChargesOfTheVenue,
     ForecastAddition, ForecastReading, ForecastRepository, InvestmentReading, InvestmentRepository,
     NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
-    StaffRepository, TargetHourlyRateOfTheVenue,
+    StaffRepository, TargetHourlyRateOfTheVenue, VenueVat,
 };
 pub use application::result::{ResultPorts, read_cash_plan, read_result_of_the_years};
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
 pub use application::sales::{
     AddSalePorts, AddSaleRequest, ChangeSalePorts, ChangeSaleRequest, MarketForecast,
     NO_LAST_YEAR_SPREAD_MESSAGE, NOT_A_MARKET_MESSAGE, NOT_ON_THE_CHANNEL_MESSAGE, SaleChange,
-    SaleChanging, SaleRequest, SaleUnitPorts, SaleWritePorts, SwitchMarketRequest,
-    UNKNOWN_CHANNEL_MESSAGE, UNKNOWN_FORMULA_MESSAGE, UNKNOWN_SALE_MESSAGE, add_sale, change_sale,
-    delete_sale, list_sales, read_sale_unit, switch_market, take_last_year_spread,
+    SaleChanging, SaleRequest, SaleUnitPorts, SaleWritePorts, SwitchMarketPorts,
+    SwitchMarketRequest, UNKNOWN_CHANNEL_MESSAGE, UNKNOWN_FORMULA_MESSAGE, UNKNOWN_SALE_MESSAGE,
+    add_sale, change_sale, delete_sale, list_sales, read_sale_unit, switch_market,
+    take_last_year_spread,
 };
 pub use application::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
 pub use application::undo_write::{
@@ -84,7 +88,7 @@ pub use application::undo_write::{
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};
-pub use domain::cash_plan::{CashFlows, CashMonth, CashPlan, FinancingPlanYear};
+pub use domain::cash_plan::{CashFlows, CashMonth, CashPlan, CashPlanOf, FinancingPlanYear};
 pub use domain::charge::{
     CHARGE_AMOUNT_MESSAGE, CHARGE_NAME_TAKEN_MESSAGE, Charge, ChargeChangeId, ChargeDescription,
     ChargeField, ChargeId, ChargeKind, ChargeKindKey, ChargeOutcome, DatedChange, Estimate,
@@ -124,10 +128,15 @@ pub use domain::sale::{
     WayKind,
 };
 pub use domain::sale_unit::{
-    MissingInAUnit, SaleUnit, SaleUnitKind, UnitLine, mean_cost_rate, unit_of,
+    MissingInAUnit, SaleUnit, SaleUnitKind, UnitLine, VatOnTheChannel, mean_cost_rate, unit_of,
+    unit_on,
 };
 pub use domain::sales_of_the_year::{MonthOfTheSales, SaleFigures, SaleOfTheYear, SalesOfTheYear};
 pub use domain::staff::{
     STAFF_AMOUNT_MESSAGE, STAFF_NAME_TAKEN_MESSAGE, StaffField, StaffMember,
     StaffMemberDescription, StaffMemberId, StaffOutcome,
+};
+pub use domain::vat::{
+    VAT_RATE_MESSAGE, VatOfTheMonth, VatPeriod, default_purchases_vat_rate, default_vat_rate,
+    is_a_vat_rate, vat_of_the_months, vat_on,
 };

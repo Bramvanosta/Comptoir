@@ -21,8 +21,11 @@ pub struct SaleFigures {
     pub units: Option<Ratio>,
     /// The dates of a gathering held; none for the other ways.
     pub dates: Option<Ratio>,
-    /// At the prices as typed.
+    /// At the prices as typed, without their VAT at a venue subject to it.
     pub turnover: Amount,
+    /// The VAT the sales collect beside their turnover at a venue subject to VAT; nothing
+    /// otherwise.
+    pub vat: Amount,
     /// The material, the packaging and the energy; for an amount over the year, its turnover at
     /// its cost rate.
     pub cost: Amount,
@@ -40,6 +43,7 @@ impl SaleFigures {
             units,
             dates,
             turnover: Amount::zero(),
+            vat: Amount::zero(),
             cost: Amount::zero(),
             flat_amounts: Amount::zero(),
             placement: Amount::zero(),
@@ -58,6 +62,7 @@ impl SaleFigures {
             units: count(&self.units, &other.units),
             dates: count(&self.dates, &other.dates),
             turnover: self.turnover.plus(&other.turnover),
+            vat: self.vat.plus(&other.vat),
             cost: self.cost.plus(&other.cost),
             flat_amounts: self.flat_amounts.plus(&other.flat_amounts),
             placement: self.placement.plus(&other.placement),
@@ -208,6 +213,7 @@ fn scaled(unit: &SaleUnit, units: &Ratio) -> SaleFigures {
         units: Some(units.clone()),
         dates: None,
         turnover: unit.value.times(units),
+        vat: unit.vat.times(units),
         cost: unit.cost.times(units),
         flat_amounts: unit.flat_amounts.times(units),
         placement: unit.placement.times(units),

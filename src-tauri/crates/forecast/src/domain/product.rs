@@ -50,12 +50,23 @@ pub struct ProductForTheForecast {
 impl ProductForTheForecast {
     /// The cost of a piece over its price, in percent; none for a product at no price.
     pub fn cost_rate(&self) -> Option<Ratio> {
-        let rate = self
-            .cost
-            .whole()
-            .euros()
-            .divided_by(self.price.euros())
-            .ok()?;
+        self.cost_rate_over(&self.price)
+    }
+
+    /// The price of a piece without its VAT, at its rate: 6,90 € at 10 % is 69/11 €.
+    pub fn price_excluding_vat(&self) -> Amount {
+        let factor = Ratio::one().plus(&self.vat_rate.times(&Ratio::of(1, WHOLE_PERCENT)));
+        (self.price.divided_by(&factor)).unwrap_or_else(|_| self.price.clone())
+    }
+
+    /// The cost of a piece over its price without its VAT, in percent, at a venue subject to VAT,
+    /// where the costs are without it; none for a product at no price.
+    pub fn cost_rate_excluding_vat(&self) -> Option<Ratio> {
+        self.cost_rate_over(&self.price_excluding_vat())
+    }
+
+    fn cost_rate_over(&self, price: &Amount) -> Option<Ratio> {
+        let rate = self.cost.whole().euros().divided_by(price.euros()).ok()?;
         Some(rate.times(&Ratio::from(WHOLE_PERCENT)))
     }
 }

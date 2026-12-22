@@ -5,13 +5,13 @@ use super::financing::list_financing;
 use super::investments::list_investments;
 use super::ports::{
     ChargeReading, FinancingReading, ForecastReading, InvestmentReading, ProductsForTheForecast,
-    SaleReading, StaffReading, TargetHourlyRateOfTheVenue,
+    SaleReading, StaffReading, TargetHourlyRateOfTheVenue, VenueVat,
 };
 use super::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
-use crate::domain::cash_plan::CashPlan;
+use crate::domain::cash_plan::{CashPlan, CashPlanOf};
 use crate::domain::charge::Charge;
 use crate::domain::charges_of_the_years::ChargesOfTheYears;
-use crate::domain::financing::{Financing, TheStart};
+use crate::domain::financing::Financing;
 use crate::domain::forecast::Forecast;
 use crate::domain::investment::Investment;
 use crate::domain::result::ResultOfTheYears;
@@ -35,6 +35,7 @@ struct TheForecastRead {
     investments: Vec<Investment>,
     financing: Vec<Financing>,
     result: ResultOfTheYears,
+    subject_to_vat: bool,
 }
 
 async fn the_forecast_read<R, P, V, E>(
@@ -48,7 +49,7 @@ where
         + InvestmentReading<Error = E>
         + FinancingReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
-    V: TargetHourlyRateOfTheVenue<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
 {
     let Some(forecast) = ports.forecast.find_forecast().await? else {
         return Ok(None);
@@ -56,10 +57,12 @@ where
     let sales_ports = SalesOfTheYearPorts {
         forecast: ports.forecast,
         products: ports.products,
+        venue: ports.venue,
     };
     let Some(sales) = read_sales_of_the_year(sales_ports).await? else {
         return Ok(None);
     };
+    let subject_to_vat = ports.venue.venue_is_subject_to_vat().await?;
     let charges = list_charges(ports.forecast).await?;
     let staff = list_staff(ports.forecast).await?;
     let investments = list_investments(ports.forecast).await?;
@@ -85,11 +88,12 @@ where
         investments,
         financing,
         result,
+        subject_to_vat,
     }))
 }
 
 /// The result of the forecast over its three years (`ResultOfTheYears::of`), from its sales as the
-/// products of their channels are now, beside the target hourly rate of the venue on the first day
+/// products of their channels are now, without their VAT at a venue subject to it, beside the target hourly rate of the venue on the first day
 /// of the forecast; none before the forecast is started.
 pub async fn read_result_of_the_years<R, P, V, E>(
     ports: ResultPorts<'_, R, P, V>,
@@ -102,7 +106,7 @@ where
         + InvestmentReading<Error = E>
         + FinancingReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
-    V: TargetHourlyRateOfTheVenue<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
 {
     Ok(the_forecast_read(ports).await?.map(|read| read.result))
 }
@@ -121,24 +125,20 @@ where
         + InvestmentReading<Error = E>
         + FinancingReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
-    V: TargetHourlyRateOfTheVenue<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E> + VenueVat<Error = E>,
 {
     let Some(read) = the_forecast_read(ports).await? else {
         return Ok(None);
     };
     let of_the_years =
         ChargesOfTheYears::of(&read.forecast, &read.charges, &read.staff, &read.sales);
-    let the_start = TheStart::of(
-        &read.forecast,
-        &read.investments,
-        &read.charges,
-        &read.financing,
-    );
-    Ok(Some(CashPlan::of(
-        &read.forecast,
-        &read.result,
-        &of_the_years,
-        &read.financing,
-        &the_start,
-    )))
+    Ok(Some(CashPlan::of(CashPlanOf {
+        forecast: &read.forecast,
+        result: &read.result,
+        of_the_years: &of_the_years,
+        charges: &read.charges,
+        investments: &read.investments,
+        financing: &read.financing,
+        subject_to_vat: read.subject_to_vat,
+    })))
 }

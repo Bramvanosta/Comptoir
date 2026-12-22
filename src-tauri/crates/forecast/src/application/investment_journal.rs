@@ -1,7 +1,7 @@
 //! How the change journal keeps an investment, a loan and an aid of the forecast. An investment
 //! is one object `forecast-investment`, with its fields `forecastId`, `name`, `category`, `low`,
-//! `high`, `kept`, `source`, `note` and `depreciationYears`, `null` for an investment not
-//! depreciated. A loan and an aid are one object `forecast-financing`, with the fields each has
+//! `high`, `kept`, `source`, `note`, `depreciationYears`, `null` for an investment not
+//! depreciated, and `vatRate`. A loan and an aid are one object `forecast-financing`, with the fields each has
 //! (`forecastId`, `name`, `kind`, `source`, `note`, `amount`) and those of its kind, each `null`
 //! on the other kind: `yearlyRate`, `months` and `deferral` of a loan, `month` of an aid, as
 //! `2027-04`. An amount and a rate are in the exact wire form of a ratio, an amount in euros.
@@ -35,6 +35,7 @@ pub(super) fn investment_field_name(field: InvestmentField) -> &'static str {
         InvestmentField::Source => "source",
         InvestmentField::Note => "note",
         InvestmentField::DepreciationYears => "depreciationYears",
+        InvestmentField::VatRate => "vatRate",
     }
 }
 
@@ -62,6 +63,7 @@ pub(super) struct FlatInvestment {
     source: Option<AssumptionSource>,
     note: Option<String>,
     depreciation_years: Option<u32>,
+    vat_rate: Option<Ratio>,
 }
 
 impl FlatInvestment {
@@ -77,6 +79,7 @@ impl FlatInvestment {
             source: Some(description.source),
             note: description.note,
             depreciation_years: description.depreciation_years,
+            vat_rate: Some(description.vat_rate),
         }
     }
 
@@ -94,6 +97,7 @@ impl FlatInvestment {
             InvestmentField::DepreciationYears => self
                 .depreciation_years
                 .map_or(Value::Null, |years| json!(years)),
+            InvestmentField::VatRate => journaled_ratio(self.vat_rate.as_ref()),
         }
     }
 
@@ -119,6 +123,7 @@ impl FlatInvestment {
                 self.depreciation_years =
                     optional(is_null, || u32::try_from(value.as_u64()?).ok())?;
             }
+            InvestmentField::VatRate => self.vat_rate = optional(is_null, || ratio_of(value))?,
         }
         Some(())
     }
@@ -139,6 +144,7 @@ impl FlatInvestment {
             source: self.source?,
             note: self.note,
             depreciation_years: self.depreciation_years,
+            vat_rate: self.vat_rate?,
         })
     }
 }

@@ -12,6 +12,7 @@ use comptoir_kernel::{Amount, CalendarDay, Ratio, Sign};
 use uuid::Uuid;
 
 use crate::domain::calendar::{proposed_days, proposed_seasons};
+use crate::domain::vat::{VatPeriod, default_purchases_vat_rate, default_vat_rate};
 use crate::{
     AssumptionSource, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind, ChargeReading,
     ChargeRepository, ContributionBase, DaysOfTheMonths, Estimate, Financing, FinancingDescription,
@@ -22,7 +23,7 @@ use crate::{
     ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
     SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember,
     StaffMemberDescription, StaffMemberId, StaffReading, StaffRepository,
-    TargetHourlyRateOfTheVenue, VenueFixedCharge,
+    TargetHourlyRateOfTheVenue, VenueFixedCharge, VenueVat,
 };
 
 /// The identifier of the example forecast.
@@ -49,6 +50,8 @@ pub fn a_forecast() -> ForecastBuilder {
         days_open: proposed_days(first_month),
         seasons: proposed_seasons(first_month),
         own_contribution: Amount::zero(),
+        purchases_vat_rate: default_purchases_vat_rate(),
+        vat_period: VatPeriod::Month,
     })
 }
 
@@ -101,6 +104,13 @@ impl ForecastBuilder {
 
     pub fn putting_in(mut self, own_contribution: Amount) -> Self {
         self.0.own_contribution = own_contribution;
+        self
+    }
+
+    /// With the rate of VAT of the purchases, in percent, and how often the VAT due is paid.
+    pub fn paying_the_vat(mut self, purchases_vat_rate: Ratio, period: VatPeriod) -> Self {
+        self.0.purchases_vat_rate = purchases_vat_rate;
+        self.0.vat_period = period;
         self
     }
 
@@ -540,11 +550,13 @@ impl FinancingReading for InMemoryWriteUnit<InMemoryForecast> {
 }
 
 /// The fixed charges of the venue in memory: each its name and what it counts for a month from
-/// each day it is given, in the order given; and its target hourly rate from each day it is given.
+/// each day it is given, in the order given; its target hourly rate from each day it is given; and
+/// whether it is subject to VAT.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryVenue {
     fixed_charges: Vec<(String, Vec<(CalendarDay, Amount)>)>,
     target_hourly_rates: Vec<(CalendarDay, Amount)>,
+    subject_to_vat: bool,
 }
 
 impl InMemoryVenue {
@@ -559,6 +571,20 @@ impl InMemoryVenue {
     pub fn valuing_an_hour(mut self, from: CalendarDay, rate: Amount) -> Self {
         self.target_hourly_rates.push((from, rate));
         self
+    }
+
+    /// Subject to VAT, as a venue made by the core is; a venue in memory is not until then.
+    pub fn subject_to_vat(mut self) -> Self {
+        self.subject_to_vat = true;
+        self
+    }
+}
+
+impl VenueVat for InMemoryVenue {
+    type Error = InMemoryFailure;
+
+    async fn venue_is_subject_to_vat(&self) -> Result<bool, InMemoryFailure> {
+        Ok(self.subject_to_vat)
     }
 }
 
@@ -618,6 +644,7 @@ pub fn a_charge() -> ChargeBuilder {
         },
         source: AssumptionSource::Contract,
         note: None,
+        vat_rate: default_vat_rate(),
     })
 }
 
@@ -646,6 +673,12 @@ impl ChargeBuilder {
 
     pub fn noted(mut self, note: &str) -> Self {
         self.0.note = Some(note.to_string());
+        self
+    }
+
+    /// At this rate of VAT, in percent.
+    pub fn taxed_at(mut self, vat_rate: Ratio) -> Self {
+        self.0.vat_rate = vat_rate;
         self
     }
 
@@ -728,6 +761,7 @@ pub fn an_investment() -> InvestmentBuilder {
         source: AssumptionSource::Quote,
         note: None,
         depreciation_years: Some(5),
+        vat_rate: default_vat_rate(),
     })
 }
 
@@ -762,6 +796,12 @@ impl InvestmentBuilder {
 
     pub fn noted(mut self, note: &str) -> Self {
         self.0.note = Some(note.to_string());
+        self
+    }
+
+    /// At this rate of VAT, in percent.
+    pub fn taxed_at(mut self, vat_rate: Ratio) -> Self {
+        self.0.vat_rate = vat_rate;
         self
     }
 
@@ -830,6 +870,7 @@ impl FinancingBuilder {
 pub struct InMemoryProducts {
     channels: Vec<(ChannelId, Vec<ProductForTheForecast>)>,
     recipes: Vec<RecipeCost>,
+    default_vat_rates: Vec<(ChannelId, Ratio)>,
 }
 
 impl InMemoryProducts {
@@ -845,6 +886,13 @@ impl InMemoryProducts {
     /// The cost of a piece of a recipe too.
     pub fn costing(mut self, recipe: RecipeCost) -> Self {
         self.recipes.push(recipe);
+        self
+    }
+
+    /// The default rate of VAT of the channel, in percent, in the place of the one it had.
+    pub fn taxing(mut self, channel_id: ChannelId, rate: Ratio) -> Self {
+        self.default_vat_rates.retain(|(id, _)| *id != channel_id);
+        self.default_vat_rates.push((channel_id, rate));
         self
     }
 }
@@ -866,5 +914,13 @@ impl ProductsForTheForecast for InMemoryProducts {
     ) -> Result<Option<RecipeCost>, InMemoryFailure> {
         let found = self.recipes.iter().find(|cost| cost.recipe == recipe_id);
         Ok(found.cloned())
+    }
+
+    async fn default_vat_rate_of_channel(
+        &self,
+        channel_id: ChannelId,
+    ) -> Result<Option<Ratio>, InMemoryFailure> {
+        let found = (self.default_vat_rates.iter()).find(|(id, _)| *id == channel_id);
+        Ok(found.map(|(_, rate)| rate.clone()))
     }
 }

@@ -30,6 +30,7 @@ use crate::domain::investment::InvestmentOutcome;
 use crate::domain::month::Month;
 use crate::domain::sale::{Sale, SaleField, SaleOutcome};
 use crate::domain::staff::StaffOutcome;
+use crate::domain::vat::VatPeriod;
 
 /// Why the undo of a write of the forecast is refused: a refusal of the undo, or the refusal of
 /// the change back of what it changed, by the rules of the forecast.
@@ -413,6 +414,13 @@ fn change_of(entry: &ChangeEntry) -> Result<ForecastChange, Refusal<UndoOutcome>
             }
             ForecastField::OwnContribution => {
                 change.own_contribution = Some(Amount::of_euros(before.ratio(name)?));
+            }
+            ForecastField::PurchasesVatRate => {
+                change.purchases_vat_rate = Some(before.ratio(name)?);
+            }
+            ForecastField::VatPeriod => {
+                let period = VatPeriod::of_key(before.text(name)?).ok_or_else(unreadable)?;
+                change.vat_period = Some(period);
             }
         }
     }

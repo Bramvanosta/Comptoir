@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use comptoir_kernel::{Amount, CalendarDay};
+use comptoir_kernel::{Amount, CalendarDay, Ratio};
 
 use crate::domain::charge::{Charge, ChargeId, VenueFixedCharge};
 use crate::domain::financing::{Financing, FinancingId};
@@ -123,6 +123,24 @@ pub trait ProductsForTheForecast {
         &self,
         recipe_id: RecipeId,
     ) -> impl Future<Output = Result<Option<RecipeCost>, Self::Error>>;
+
+    /// The default rate of VAT of the channel, in percent, which its amounts over the year, its
+    /// gatherings and its markets as one amount collect at a venue subject to VAT; none for a
+    /// channel without one, and when no channel has the identifier.
+    fn default_vat_rate_of_channel(
+        &self,
+        channel_id: ChannelId,
+    ) -> impl Future<Output = Result<Option<Ratio>, Self::Error>>;
+}
+
+/// Whether the venue is subject to VAT, read from Profitability (the app crate fulfils it,
+/// CPT-27.20): at a venue subject to it, the turnover is without VAT and the cash plan collects
+/// and deducts it and pays the VAT due (decisions.md, "The forecast, redrawn from a spreadsheet",
+/// choice 8).
+pub trait VenueVat {
+    type Error;
+
+    fn venue_is_subject_to_vat(&self) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// What adding a charge or a person of the staff gives.

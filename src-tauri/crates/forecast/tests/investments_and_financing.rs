@@ -141,6 +141,7 @@ fn an_investment_to_add(name: &str, category: &str, years: Option<u32>) -> AddIn
         source: AssumptionSource::Estimated,
         note: None,
         depreciation_years: years,
+        vat_rate: None,
         actor: Actor::Person,
     }
 }

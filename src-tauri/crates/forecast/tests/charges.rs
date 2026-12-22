@@ -1,4 +1,5 @@
-//! The charges and the staff of the forecast through their use cases (CPT-27.4 AC1, AC4 and AC5):
+//! The charges and the staff of the forecast through their use cases (CPT-27.4 AC1, AC4 and AC5),
+//! and the rates of VAT of a charge, journaled (CPT-27.7 AC4):
 //! listed by kind, proposed from the fixed charges of the venue when the forecast starts, refused,
 //! deleted and undone, on the store in memory holding the forecast of the example data, its sales,
 //! its charges and its staff, the products and the fixed charges of the set in memory. Every
@@ -11,17 +12,18 @@ use std::sync::Arc;
 use comptoir_example_data::forecast_id;
 use comptoir_forecast::testing::{InMemoryForecast, InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
-    AddChargeRequest, AssumptionSource, ChangeStaffMemberRequest, Charge, ChargeChanging,
-    ChargeKind, ChargeKindKey, ChargeOutcome, ChargeRequest, ChargeWritePorts,
-    ChargesOfTheYearsPorts, Estimate, Forecast, RemoveChargeChangeRequest, StaffMember,
-    StaffMemberChange, StaffMemberRequest, StartForecastPorts, StartForecastRequest,
-    UndoForecastWriteOutcome, UndoForecastWritePorts, UndoForecastWriteRequest, add_charge,
-    change_staff_member, delete_charge, delete_staff_member, list_charges, list_staff,
-    read_charges_of_the_years, remove_charge_change, start_forecast, undo_forecast_write,
+    AddChargeRequest, AssumptionSource, CHARGE_OBJECT_KIND, ChangeChargeRequest,
+    ChangeStaffMemberRequest, Charge, ChargeChange, ChargeChanging, ChargeKind, ChargeKindKey,
+    ChargeOutcome, ChargeRequest, ChargeWritePorts, ChargesOfTheYearsPorts, Estimate, Forecast,
+    RemoveChargeChangeRequest, StaffMember, StaffMemberChange, StaffMemberRequest,
+    StartForecastPorts, StartForecastRequest, UndoForecastWriteOutcome, UndoForecastWritePorts,
+    UndoForecastWriteRequest, add_charge, change_charge, change_staff_member, delete_charge,
+    delete_staff_member, list_charges, list_staff, read_charges_of_the_years, remove_charge_change,
+    start_forecast, undo_forecast_write,
 };
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_once};
-use comptoir_journal::{Actor, ChangeRecorder, WriteId};
+use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, WriteId, journaled_ratio};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Ratio, Refusal};
 use support::{
@@ -156,6 +158,7 @@ fn a_charge_to_add(estimate: Estimate) -> AddChargeRequest {
         },
         source: AssumptionSource::Quote,
         note: None,
+        vat_rate: None,
         actor: Actor::Person,
     }
 }
@@ -239,6 +242,7 @@ fn lists_the_staff_of_the_set() {
     let ports = ChargesOfTheYearsPorts {
         forecast: &given.unit,
         products: &given.products,
+        venue: &given.venue,
     };
     let years = at_once(read_charges_of_the_years(ports))
         .unwrap_or_else(|e| panic!("the years: {e}"))
@@ -315,6 +319,83 @@ fn refuses_a_low_estimate_above_the_high_one_and_keeps_an_amount_outside() {
     assert!(kept.is_outside_its_range());
     assert_eq!(kept.estimate().map(|e| e.kept.clone()), Some(euros(60)));
     assert!(!given.charge("Électricité et eau").is_outside_its_range());
+}
+
+// CPT-27.7 AC4: the rate of VAT of a charge.
+
+/// CPT-27.7 AC4: a charge added without a rate of VAT carries the default 20 % and is created with
+/// it in the journal; a rate of 100 % is refused and writes nothing; changed to 10 %, the journal
+/// keeps `vatRate` before and after; the undo of the write brings 20 % back.
+#[test]
+fn a_charge_carries_its_rate_of_vat_journaled() {
+    let given = Given::the_set();
+    let estimate = Estimate::exactly(euros(40));
+
+    let added = given
+        .add(a_charge_to_add(estimate.clone()))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let created = given.unit.recorded();
+    let created = created.last().expect("the creation");
+    let rate_created = (created.entry.fields().iter()).find(|field| field.name() == "vatRate");
+    let entries = given.entries();
+    let refused = given.add(AddChargeRequest {
+        name: "Assurance exemple".to_string(),
+        vat_rate: Some(Ratio::from(100)),
+        ..a_charge_to_add(estimate)
+    });
+
+    assert_eq!(added.vat_rate(), &Ratio::from(20));
+    assert_eq!(
+        rate_created.and_then(|field| field.after()),
+        Some(&journaled_ratio(Some(&Ratio::from(20))))
+    );
+    assert_eq!(
+        refused.map_err(|refusal| refusal.outcome),
+        Err(ChargeOutcome::InvalidVatRate)
+    );
+    assert_eq!(given.entries(), entries);
+
+    let changed = at_once(change_charge(
+        given.ports(),
+        ChangeChargeRequest {
+            id: added.id(),
+            change: ChargeChange {
+                vat_rate: Some(Ratio::from(10)),
+                ..ChargeChange::default()
+            },
+            actor: Actor::Person,
+        },
+    ))
+    .unwrap_or_else(|e| panic!("the change: {e}"))
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    let recorded = given.unit.recorded();
+    let entry = &recorded.last().expect("the change").entry;
+    let fields: Vec<(&str, Option<&serde_json::Value>, Option<&serde_json::Value>)> =
+        (entry.fields().iter())
+            .map(|field| (field.name(), field.before(), field.after()))
+            .collect();
+
+    assert_eq!(changed.charge.vat_rate(), &Ratio::from(10));
+    assert_eq!(
+        (entry.object_kind(), entry.action()),
+        (CHARGE_OBJECT_KIND, ChangeAction::Changed)
+    );
+    assert_eq!(
+        fields,
+        [(
+            "vatRate",
+            Some(&journaled_ratio(Some(&Ratio::from(20)))),
+            Some(&journaled_ratio(Some(&Ratio::from(10)))),
+        )]
+    );
+
+    given
+        .undo(given.latest_write())
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(
+        given.charge("Internet exemple").vat_rate(),
+        &Ratio::from(20)
+    );
 }
 
 // AC5: deleted and undone.

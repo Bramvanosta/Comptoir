@@ -2,6 +2,7 @@ use comptoir_kernel::{Amount, Ratio, Sign};
 
 use super::product::{ProductForTheForecast, RecipeCost};
 use super::sale::{Product, RecipeId, Sale, SaleWay};
+use super::vat::vat_on;
 
 /// A whole, in percent.
 const WHOLE_PERCENT: i64 = 100;
@@ -31,6 +32,52 @@ impl SaleUnitKind {
     }
 }
 
+/// Whether the sales of a channel collect VAT (decisions.md, "The choices of the tickets of M4"):
+/// not at a venue not subject to it; at one subject to it, each product at its rate on the channel,
+/// and an amount over the year, a gathering and a market as one amount at the default rate of the
+/// channel, none for a channel without one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VatOnTheChannel {
+    NotSubjectToVat,
+    SubjectToVat {
+        /// In percent; none for a channel without a default rate.
+        default_rate: Option<Ratio>,
+    },
+}
+
+impl VatOnTheChannel {
+    /// The VAT the default rate of the channel collects on an amount without it; nothing at a
+    /// venue not subject to VAT or on a channel without a default rate.
+    fn on_an_amount(&self, amount: &Amount) -> Amount {
+        match self {
+            Self::SubjectToVat {
+                default_rate: Some(rate),
+            } => vat_on(amount, rate),
+            Self::SubjectToVat { default_rate: None } | Self::NotSubjectToVat => Amount::zero(),
+        }
+    }
+
+    /// What a piece of a product brings without its VAT, and the VAT it collects.
+    fn of_a_piece(&self, product: &ProductForTheForecast) -> (Amount, Amount) {
+        match self {
+            Self::NotSubjectToVat => (product.price.clone(), Amount::zero()),
+            Self::SubjectToVat { .. } => {
+                let excluding = product.price_excluding_vat();
+                let vat = product.price.minus(&excluding);
+                (excluding, vat)
+            }
+        }
+    }
+
+    /// The cost rate of a product: over its price without its VAT at a venue subject to it.
+    fn cost_rate_of(&self, product: &ProductForTheForecast) -> Option<Ratio> {
+        match self {
+            Self::NotSubjectToVat => product.cost_rate(),
+            Self::SubjectToVat { .. } => product.cost_rate_excluding_vat(),
+        }
+    }
+}
+
 /// What a unit of a sale lacks to be complete.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MissingInAUnit {
@@ -51,8 +98,10 @@ pub struct UnitLine {
     pub product: Product,
     pub name: String,
     pub quantity: Ratio,
-    /// At the price of the channel as typed.
+    /// At the price of the channel as typed, without its VAT at a venue subject to it.
     pub value: Amount,
+    /// The VAT its price holds at a venue subject to VAT; nothing otherwise.
+    pub vat: Amount,
     /// The material, the packaging and the energy.
     pub cost: Amount,
     pub flat_amounts: Amount,
@@ -61,13 +110,16 @@ pub struct UnitLine {
 }
 
 /// The value and the cost of one unit of a sale (glossary, "Forecast sale"), every figure exact:
-/// what it brings at the prices as typed; its cost, the material, the packaging and the energy, or
+/// what it brings at the prices as typed, without their VAT at a venue subject to it, and the VAT
+/// it collects; its cost, the material, the packaging and the energy, or
 /// for an amount its value at its cost rate; the flat amounts of its pieces and the placement of a
 /// market, the fees of its channel; and its working time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SaleUnit {
     pub kind: SaleUnitKind,
     pub value: Amount,
+    /// The VAT the unit collects at a venue subject to VAT, beside its value; nothing otherwise.
+    pub vat: Amount,
     pub cost: Amount,
     pub flat_amounts: Amount,
     pub placement: Amount,
@@ -84,18 +136,31 @@ pub struct SaleUnit {
     pub missing: Vec<MissingInAUnit>,
 }
 
-/// The unit of a sale, from the products of its channel and, for a gathering, the cost of its
-/// formula, none when no recipe has its identifier.
+/// The unit of a sale at a venue not subject to VAT, from the products of its channel and, for a
+/// gathering, the cost of its formula, none when no recipe has its identifier.
 pub fn unit_of(
     sale: &Sale,
     products: &[ProductForTheForecast],
     formula: Option<&RecipeCost>,
 ) -> SaleUnit {
+    unit_on(sale, products, formula, &VatOnTheChannel::NotSubjectToVat)
+}
+
+/// The unit of a sale under the VAT of its channel: at a venue subject to VAT, a product brings
+/// its price without its VAT and collects the VAT it holds, and an amount over the year, a
+/// gathering and a market as one amount, typed without VAT as every amount of the forecast is,
+/// collect the default rate of the channel on top.
+pub fn unit_on(
+    sale: &Sale,
+    products: &[ProductForTheForecast],
+    formula: Option<&RecipeCost>,
+    vat: &VatOnTheChannel,
+) -> SaleUnit {
     match sale.way() {
         SaleWay::VisitorsAndBasket { basket, .. } => {
             let given: Vec<(Product, &Ratio)> =
                 basket.iter().map(|l| (l.product, &l.quantity)).collect();
-            of_the_lines(SaleUnitKind::Visitor, &given, products)
+            of_the_lines(SaleUnitKind::Visitor, &given, products, vat)
         }
         SaleWay::ByMarket {
             pieces,
@@ -105,7 +170,7 @@ pub fn unit_of(
         } => {
             let given: Vec<(Product, &Ratio)> =
                 pieces.iter().map(|p| (p.product, &p.pieces)).collect();
-            let of_the_pieces = of_the_lines(SaleUnitKind::Market, &given, products);
+            let of_the_pieces = of_the_lines(SaleUnitKind::Market, &given, products, vat);
             let unit = SaleUnit {
                 placement: placement.clone(),
                 ..of_the_pieces
@@ -114,6 +179,7 @@ pub fn unit_of(
                 None => unit,
                 Some(one) => SaleUnit {
                     value: one.amount.clone(),
+                    vat: vat.on_an_amount(&one.amount),
                     cost: one.amount.times(&percent(&one.cost_rate)),
                     flat_amounts: Amount::zero(),
                     cost_rate: Some(one.cost_rate.clone()),
@@ -130,6 +196,7 @@ pub fn unit_of(
         } => SaleUnit {
             kind: SaleUnitKind::Person,
             value: price_per_person.clone(),
+            vat: vat.on_an_amount(price_per_person),
             cost: formula.map_or_else(Amount::zero, RecipeCost::of_a_piece),
             flat_amounts: Amount::zero(),
             placement: Amount::zero(),
@@ -146,7 +213,7 @@ pub fn unit_of(
             ..
         } => {
             let value = Amount::of_euros(Ratio::from(EUROS_OF_THE_UNIT_OF_AN_AMOUNT));
-            let cost_rate = mean_cost_rate(products);
+            let cost_rate = mean_cost_rate_under(products, vat);
             let cost = cost_rate
                 .as_ref()
                 .map_or_else(Amount::zero, |rate| value.times(&percent(rate)));
@@ -156,6 +223,7 @@ pub fn unit_of(
             }
             SaleUnit {
                 kind: SaleUnitKind::HundredEuros,
+                vat: vat.on_an_amount(&value),
                 value,
                 cost,
                 flat_amounts: Amount::zero(),
@@ -172,6 +240,15 @@ pub fn unit_of(
 /// The mean of the cost rates of the products of a channel, each counted once (decisions.md, "The
 /// choices of the tickets of M4", 3), in percent; none when no product has a price.
 pub fn mean_cost_rate(products: &[ProductForTheForecast]) -> Option<Ratio> {
+    mean_cost_rate_under(products, &VatOnTheChannel::NotSubjectToVat)
+}
+
+/// The mean of the cost rates of the products of a channel, each over its price without its VAT
+/// at a venue subject to it.
+fn mean_cost_rate_under(
+    products: &[ProductForTheForecast],
+    vat: &VatOnTheChannel,
+) -> Option<Ratio> {
     let mut counted: Vec<Product> = Vec::new();
     let mut rates: Vec<Ratio> = Vec::new();
     for product in products {
@@ -179,7 +256,7 @@ pub fn mean_cost_rate(products: &[ProductForTheForecast]) -> Option<Ratio> {
             continue;
         }
         counted.push(product.product);
-        rates.extend(product.cost_rate());
+        rates.extend(vat.cost_rate_of(product));
     }
     let total = rates.iter().fold(Ratio::zero(), |sum, rate| sum.plus(rate));
     total.divided_by(&Ratio::from(rates.len())).ok()
@@ -209,6 +286,7 @@ fn of_the_lines(
     kind: SaleUnitKind,
     given: &[(Product, &Ratio)],
     products: &[ProductForTheForecast],
+    vat: &VatOnTheChannel,
 ) -> SaleUnit {
     let mut lines = Vec::new();
     let mut missing = Vec::new();
@@ -218,11 +296,13 @@ fn of_the_lines(
             continue;
         };
         add_missing(&mut missing, &found.cost.missing);
+        let (price, vat_of_a_piece) = vat.of_a_piece(found);
         lines.push(UnitLine {
             product,
             name: found.name.clone(),
             quantity: quantity.clone(),
-            value: found.price.times(quantity),
+            value: price.times(quantity),
+            vat: vat_of_a_piece.times(quantity),
             cost: found.cost.before_the_fees().times(quantity),
             flat_amounts: found.cost.flat_amount.times(quantity),
             working_time: found.cost.working_time.times(quantity),
@@ -233,8 +313,9 @@ fn of_the_lines(
             .iter()
             .fold(Amount::zero(), |total, line| total.plus(part(line)))
     };
-    let (value, cost, flat_amounts) = (
+    let (value, vat, cost, flat_amounts) = (
         sum(|line| &line.value),
+        sum(|line| &line.vat),
         sum(|line| &line.cost),
         sum(|line| &line.flat_amounts),
     );
@@ -251,6 +332,7 @@ fn of_the_lines(
     SaleUnit {
         kind,
         value,
+        vat,
         cost,
         flat_amounts,
         placement: Amount::zero(),
