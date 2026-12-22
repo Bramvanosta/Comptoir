@@ -30,9 +30,9 @@ use crate::{
     ChangeStaffMemberRequest, Charge, ChargeKind, ChargeReading, ChargeRepository, ChargeRequest,
     ChargeWritePorts, DatedChange, Estimate, FixedChargesOfTheVenue, NamedAddition,
     RemoveChargeChangeRequest, STAFF_MEMBER_OBJECT_KIND, SharedSales, StaffMember,
-    StaffMemberChange, StaffMemberRequest, StaffReading, StaffRepository, add_charge,
-    add_charge_change, add_staff_member, change_staff_member, delete_charge, delete_staff_member,
-    remove_charge_change,
+    StaffMemberChange, StaffMemberRequest, StaffReading, StaffRepository,
+    TargetHourlyRateOfTheVenue, add_charge, add_charge_change, add_staff_member,
+    change_staff_member, delete_charge, delete_staff_member, remove_charge_change,
 };
 use crate::{
     AddFinancingRequest, ChangeFinancingRequest, FINANCING_OBJECT_KIND, Financing, FinancingChange,
@@ -89,8 +89,12 @@ pub trait ForecastHarness: Sized {
     /// The products of the forecast a case gives, as the adapter answers them.
     fn products(&self, given: InMemoryProducts)
     -> impl ProductsForTheForecast<Error = Self::Error>;
-    /// The fixed charges of the venue a case gives, as the adapter answers them.
-    fn venue(&self, given: InMemoryVenue) -> impl FixedChargesOfTheVenue<Error = Self::Error>;
+    /// The fixed charges and the target hourly rate of the venue a case gives, as the adapter
+    /// answers them.
+    fn venue(
+        &self,
+        given: InMemoryVenue,
+    ) -> impl FixedChargesOfTheVenue<Error = Self::Error> + TargetHourlyRateOfTheVenue<Error = Self::Error>;
 }
 
 /// The harness of the forecast in memory, written through the in-memory write unit of the
@@ -129,7 +133,11 @@ impl ForecastHarness for InMemory {
         given
     }
 
-    fn venue(&self, given: InMemoryVenue) -> impl FixedChargesOfTheVenue<Error = InMemoryFailure> {
+    fn venue(
+        &self,
+        given: InMemoryVenue,
+    ) -> impl FixedChargesOfTheVenue<Error = InMemoryFailure>
+    + TargetHourlyRateOfTheVenue<Error = InMemoryFailure> {
         given
     }
 }
@@ -1416,6 +1424,32 @@ pub async fn starts_the_forecast_proposing_the_fixed_charges_of_the_venue<H: For
     assert!(writes.iter().all(|write| *write == writes[0]));
 }
 
+/// The target hourly rate of the venue on a day is the latest from that day or before: 18 € on
+/// 1 October 2026, 20 € on 1 January 2027 rather than the 22 € of March, none before the first.
+pub async fn reads_the_target_hourly_rate_of_the_venue_on_a_day<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let given = InMemoryVenue::default()
+        .valuing_an_hour(day("2026-09-01"), euros(18))
+        .valuing_an_hour(day("2026-11-01"), euros(20))
+        .valuing_an_hour(day("2027-03-01"), euros(22));
+    let venue = harness.venue(given);
+
+    let mut read = Vec::new();
+    for on in ["2026-08-31", "2026-10-01", "2027-01-01", "2027-03-01"] {
+        read.push(
+            venue
+                .target_hourly_rate_on(day(on))
+                .await
+                .unwrap_or_else(|e| panic!("the rate: {e}")),
+        );
+    }
+
+    assert_eq!(
+        read,
+        [None, Some(euros(18)), Some(euros(20)), Some(euros(22))]
+    );
+}
+
 // The investments.
 
 async fn investments<H: ForecastHarness>(harness: &H) -> Vec<Investment> {
@@ -1762,6 +1796,7 @@ macro_rules! forecast_contract {
             replaces_and_removes_only_the_charge_and_the_person_that_have_their_identifier,
             adds_changes_and_deletes_a_charge_and_a_person_journaled,
             starts_the_forecast_proposing_the_fixed_charges_of_the_venue,
+            reads_the_target_hourly_rate_of_the_venue_on_a_day,
             keeps_replaces_and_removes_the_investments_in_their_order,
             adds_changes_and_deletes_an_investment_journaled,
             keeps_replaces_and_removes_the_loans_and_the_aids_in_their_order,

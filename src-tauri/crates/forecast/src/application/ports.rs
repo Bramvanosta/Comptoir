@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use comptoir_kernel::CalendarDay;
+use comptoir_kernel::{Amount, CalendarDay};
 
 use crate::domain::charge::{Charge, ChargeId, VenueFixedCharge};
 use crate::domain::financing::{Financing, FinancingId};
@@ -225,6 +225,19 @@ pub trait FixedChargesOfTheVenue {
         &self,
         day: CalendarDay,
     ) -> impl Future<Output = Result<Vec<VenueFixedCharge>, Self::Error>>;
+}
+
+/// The target hourly rate of the venue, read from Profitability (the app crate fulfils it,
+/// CPT-27.20), beside which the result sets what is left for each of the person's hours
+/// (decisions.md, "The forecast, redrawn from a spreadsheet", choice 6).
+pub trait TargetHourlyRateOfTheVenue {
+    type Error;
+
+    /// What an hour of work is valued at on the day; none when the venue has no rate then.
+    fn target_hourly_rate_on(
+        &self,
+        day: CalendarDay,
+    ) -> impl Future<Output = Result<Option<Amount>, Self::Error>>;
 }
 
 /// The investments of the forecast as a use case reads them outside any write unit.

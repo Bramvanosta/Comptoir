@@ -5,6 +5,7 @@ pub mod forecast;
 pub mod investment_journal;
 pub mod investments;
 pub mod ports;
+pub mod result;
 pub mod sale_journal;
 pub mod sales;
 pub mod sales_of_the_year;
