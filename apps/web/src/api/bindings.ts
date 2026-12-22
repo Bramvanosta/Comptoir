@@ -3927,28 +3927,50 @@ export type ReadingPhoto = {
 	jpeg: string,
 };
 
+/**  One month of the spending on reading, as its bar says it. */
+export type ReadingsOfAMonth = {
+	/**  Its name under its bar: `oct.`. */
+	nameShown: string,
+	/**  Its name and its year, over what hovering its bar says: `octobre 2026`. */
+	monthShown: string,
+	/**  Its cost and its readings: `environ 0,69 $, 5 lectures`, `aucune lecture`. */
+	said: string,
+	/**  Its cost over the bar of the month of today: `0,52 $`, `< 0,01 $`; none without a reading. */
+	costShown: string | null,
+	/**
+	 *  How high its bar is drawn on a bar of 100, the month that cost the most at 100, a number of
+	 *  SVG: `"75.36"`. A month with readings is drawn at least at 5; none without a reading, whose
+	 *  bar is a stroke on the baseline.
+	 */
+	drawn: string | null,
+};
+
 /**
- *  The readings by AI of the month at the station, as the row "Ce mois-ci" of Réglages, Assistant
- *  says them, and their figures.
+ *  The spending on reading by AI at the station, as the row "Dépenses de lecture par IA" of
+ *  Réglages, Assistant says it (acceptance of 0.3.0-rc.3, CPT-38): the month of today, then the
+ *  twelve months it ends.
  */
 export type ReadingsOfTheMonth = {
-	/**  How many readings the month holds. */
+	/**  How many readings the month of today holds. */
 	count: number,
 	/**
-	 *  What the row says under its name: `12 lectures en décembre, la dernière aujourd'hui à
-	 *  14:12`, `1 lecture en décembre, hier à 09:40`, `Aucune lecture en décembre`.
+	 *  What the row says under its name, in dollars as Anthropic bills them: `Décembre : environ
+	 *  0,52 $, 4 lectures, la dernière hier à 11:38`, `Décembre : environ 0,05 $, 1 lecture, hier
+	 *  à 09:40`, `Décembre : aucune lecture`.
 	 */
 	said: string,
 	/**
-	 *  Their cost at the right of the row, in dollars as Anthropic bills them: `environ 0,94 $`,
-	 *  `moins de 0,01 $`; none without a reading.
-	 */
-	costShown: string | null,
-	/**
-	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"940000"`),
+	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"520000"`),
 	 *  which a number of TypeScript could not always hold.
 	 */
 	costInMillionthsOfADollar: string,
+	/**  The twelve months that end with the month of today, the oldest first: always twelve. */
+	months: ReadingsOfAMonth[],
+	/**
+	 *  What is said under the months: `environ 3,10 $ sur 12 mois, 23 lectures`, `Aucune lecture
+	 *  sur 12 mois`.
+	 */
+	totalSaid: string,
 };
 
 /**

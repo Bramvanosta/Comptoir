@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type {
   AssistantSettings,
   JournalActors,
+  ReadingsOfAMonth,
   ReadingsOfTheMonth,
   ShownJournalPage,
 } from "../api/bindings.ts";
@@ -24,19 +25,90 @@ const ASSISTANT = anAssistantActor("Assistant exemple");
 const PERSON = aPersonActor(THIS_STATION, "Ce poste");
 const ENTRY =
   '"comptoir": {\n  "command": "/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp"\n}';
-// Examples: the readings by AI of the month, as the core says them, those of the mockup; and a
-// month without one.
-const TWELVE: ReadingsOfTheMonth = {
-  count: 12,
-  said: "12 lectures en décembre, la dernière aujourd'hui à 14:12",
-  costShown: "environ 0,94\u00a0$",
-  costInMillionthsOfADollar: "940000",
+// Examples: the spending on reading by AI, as the core says it, that of the mockup
+// (proposals-rc3-2.mjs, CPT-38): reading turned on in May, nothing read in August, December
+// running; and twelve months without a reading.
+const SHORT = [
+  "janv.",
+  "févr.",
+  "mars",
+  "avr.",
+  "mai",
+  "juin",
+  "juil.",
+  "août",
+  "sept.",
+  "oct.",
+  "nov.",
+  "déc.",
+];
+const FULL = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+const SPENT = [
+  null,
+  null,
+  null,
+  null,
+  "0,22",
+  "0,31",
+  "0,29",
+  null,
+  "0,56",
+  "0,69",
+  "0,51",
+  "0,52",
+];
+const READ = [0, 0, 0, 0, 2, 2, 2, 0, 4, 5, 4, 4];
+const DRAWN = [
+  null,
+  null,
+  null,
+  null,
+  "31.88",
+  "44.93",
+  "42.03",
+  null,
+  "81.16",
+  "100",
+  "73.91",
+  "75.36",
+];
+const monthsOf = (spent: readonly (string | null)[]): ReadingsOfAMonth[] =>
+  SHORT.map((nameShown, index) => {
+    const cost = spent[index] ?? null;
+    return {
+      nameShown,
+      monthShown: `${FULL[index]} 2026`,
+      said: cost === null ? "aucune lecture" : `environ ${cost}\u00a0$, ${READ[index]} lectures`,
+      costShown: cost === null ? null : `${cost}\u00a0$`,
+      drawn: cost === null ? null : (DRAWN[index] ?? null),
+    };
+  });
+const SPENDING: ReadingsOfTheMonth = {
+  count: 4,
+  said: "Décembre\u202f: environ 0,52\u00a0$, 4 lectures, la dernière hier à 11:38",
+  costInMillionthsOfADollar: "520000",
+  months: monthsOf(SPENT),
+  totalSaid: "environ 3,10\u00a0$ sur 12 mois, 23 lectures",
 };
 const NONE: ReadingsOfTheMonth = {
   count: 0,
-  said: "Aucune lecture en décembre",
-  costShown: null,
+  said: "Décembre\u202f: aucune lecture",
   costInMillionthsOfADollar: "0",
+  months: monthsOf(SPENT.map(() => null)),
+  totalSaid: "Aucune lecture sur 12 mois",
 };
 // What leaves the Mac, the only note under the rows (acceptance of rc.3, CPT-37).
 const LEAVES =
@@ -87,7 +159,7 @@ async function openWith(
   settings: AssistantSettings,
   state: string,
   actors: JournalActors = ACTORS,
-  readings: ReadingsOfTheMonth = settings.on ? TWELVE : NONE,
+  readings: ReadingsOfTheMonth = settings.on ? SPENDING : NONE,
 ): Promise<void> {
   answerCommand(page, {
     command: "readAppearance",
@@ -130,51 +202,123 @@ test("CPT-25.28 AC2, CPT-31: Assistant matches its mockup: the last change an as
   await keepScreen(page);
 });
 
-/** The row of the readings of the month. */
-const theMonth = (page: Page) => page.locator(".settings-row").filter({ hasText: "Ce mois-ci" });
+/** The row of the spending on reading. */
+const theSpending = (page: Page) =>
+  page.locator(".settings-row").filter({ hasText: "Dépenses de lecture par IA" });
+const theChevron = (page: Page) =>
+  page.getByRole("button", { name: /Afficher les 12 derniers mois|Masquer les mois/u });
+const theMonths = (page: Page) =>
+  page.getByRole("list", { name: "Dépenses de lecture par IA, mois par mois" });
 
-test("Recette rc.5 K: under the key, the month's readings, the last one, their cost in dollars at the right, and what leaves the Mac", async ({
+test("Acceptance rc.3 CPT-38: Dépenses de lecture par IA says the month, its amount and its readings, closed, with what leaves the Mac under it", async ({
   page,
 }) => {
-  await openWith(page, KEPT, "readings");
+  await openWith(page, KEPT, "spending-closed");
 
-  const row = theMonth(page);
-  await expect(row).toContainText("12 lectures en décembre, la dernière aujourd'hui à 14:12");
-  await expect(row.locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  const row = theSpending(page);
+  await expect(row).toContainText(
+    "Décembre\u202f: environ 0,52\u00a0$, 4 lectures, la dernière hier à 11:38",
+  );
+  await expect(page.getByText("Ce mois-ci", { exact: true })).toHaveCount(0);
+  await expect(theChevron(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(theChevron(page)).toHaveAccessibleName("Afficher les 12 derniers mois");
+  await expect(theMonths(page)).toHaveCount(0);
   await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
   await expect(page.getByText(LEAVES, { exact: true })).toBeVisible();
   const key = page.locator(".settings-row").filter({ hasText: "Clé API Anthropic" });
   expect(await roomDown(key, row)).toBe(0);
-  const name = await row.getByText("Ce mois-ci", { exact: true }).boundingBox();
-  const figure = await row.locator(".settings-figure").boundingBox();
-  expect(figure?.x ?? 0).toBeGreaterThan((name?.x ?? 0) + 300);
+  const name = await row.getByText("Dépenses de lecture par IA", { exact: true }).boundingBox();
+  const chevron = await theChevron(page).boundingBox();
+  expect(chevron?.x ?? 0).toBeGreaterThan((name?.x ?? 0) + 300);
+  await page.getByText(LEAVES, { exact: true }).scrollIntoViewIfNeeded();
+  await keepScreen(page);
 });
 
-test("Recette rc.5 K: with no reading this month, the row says so, with no cost nor the hint of the price", async ({
+test("Acceptance rc.3 CPT-38: the chevron opens the twelve months as bars, today's in raspberry with its amount, a month without a reading a stroke, and the total", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "spending-open");
+
+  await theChevron(page).click();
+
+  await expect(theChevron(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(theChevron(page)).toHaveAccessibleName("Masquer les mois");
+  const months = theMonths(page).getByRole("listitem");
+  await expect(months).toHaveCount(12);
+  await expect(months.nth(9)).toHaveText(/octobre 2026\u202f: environ 0,69\u00a0\$, 5 lectures/u);
+  await expect(months.nth(7)).toHaveText(/août 2026\u202f: aucune lecture/u);
+  const december = months.nth(11);
+  await expect(december.locator(".settings-month-cost")).toHaveText("0,52\u00a0$");
+  await expect(page.locator(".settings-month-cost")).toHaveCount(1);
+  await expect(december.locator("rect")).toHaveCSS("fill", "rgb(184, 54, 92)");
+  await expect(months.nth(9).locator("rect")).toHaveCSS("fill", "rgb(58, 31, 61)");
+  await expect(months.nth(7).locator(".settings-month-stroke")).toBeVisible();
+  await expect(months.nth(7).locator("rect")).toHaveCount(0);
+  const october = await months.nth(9).locator("svg").boundingBox();
+  const november = await months.nth(10).locator("svg").boundingBox();
+  expect(october?.y ?? 0).toBeCloseTo(november?.y ?? 0, 0);
+  await expect(page.getByText("environ 3,10\u00a0$ sur 12 mois, 23 lectures")).toBeVisible();
+  await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
+  await expect(page.locator(".settings-month-tip").first()).toBeHidden();
+  await page.getByText(LEAVES, { exact: true }).scrollIntoViewIfNeeded();
+  await keepScreen(page);
+});
+
+test("Acceptance rc.3 CPT-38: hovering a month says its amount and its readings, and nothing more", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "spending-hover");
+  await theChevron(page).click();
+  await page.getByText(LEAVES, { exact: true }).scrollIntoViewIfNeeded();
+
+  await theMonths(page).getByRole("listitem").nth(9).hover();
+
+  const tip = page.locator(".settings-month-tip").filter({ visible: true });
+  await expect(tip).toHaveCount(1);
+  await expect(tip).toHaveText("octobre 2026environ 0,69\u00a0$, 5 lectures");
+  await keepScreen(page);
+});
+
+test("Acceptance rc.3 CPT-38: the months are closed again each time the pane opens", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "spending-reopened");
+  await theChevron(page).click();
+  await expect(theMonths(page)).toBeVisible();
+
+  await page.getByRole("tab", { name: "Général" }).click();
+  await page.getByRole("tab", { name: "Assistant" }).click();
+
+  await expect(theChevron(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(theMonths(page)).toHaveCount(0);
+});
+
+test("Acceptance rc.3 CPT-38: with no reading in twelve months, the row says so and every month is a stroke", async ({
   page,
 }) => {
   await openWith(page, KEPT, "no-reading", ACTORS, NONE);
 
-  await expect(theMonth(page)).toContainText("Aucune lecture en décembre");
-  await expect(theMonth(page).locator(".settings-figure")).toHaveCount(0);
-  await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
+  await expect(theSpending(page)).toContainText("Décembre\u202f: aucune lecture");
+  await theChevron(page).click();
+  await expect(page.locator(".settings-month-stroke")).toHaveCount(12);
+  await expect(page.locator(".settings-month-cost")).toHaveCount(0);
+  await expect(page.getByText("Aucune lecture sur 12 mois")).toBeVisible();
   await keepScreen(page);
 });
 
-test("Recette rc.5 K: with the reading off, the month's readings stay said", async ({ page }) => {
-  await openWith(page, OFF, "off-with-readings", ACTORS, TWELVE);
+test("Recette rc.5 K: with the reading off, the spending stays said", async ({ page }) => {
+  await openWith(page, OFF, "off-with-readings", ACTORS, SPENDING);
 
-  await expect(theMonth(page)).toContainText("12 lectures en décembre");
-  await expect(theMonth(page).locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  await expect(theSpending(page)).toContainText("Décembre\u202f: environ 0,52\u00a0$, 4 lectures");
   await checkScreen(page);
 });
 
-test("Recette rc.5 K: with the reading off and no reading this month, the pane says nothing of them", async ({
+test("Recette rc.5 K: with the reading off and no reading in twelve months, the pane says nothing of them", async ({
   page,
 }) => {
   await openWith(page, OFF, "off-without-readings");
 
-  await expect(theMonth(page)).toHaveCount(0);
+  await expect(theSpending(page)).toHaveCount(0);
   await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
 });
 

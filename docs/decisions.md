@@ -2882,3 +2882,11 @@ Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-38 and CPT-3
 - **The spending on reading, month by month (CPT-38).** In Réglages, Assistant, the row "Ce mois-ci" becomes "Dépenses de lecture par IA": the month, its amount and its readings in its sentence, and a disclosure that opens on the last twelve months as bars, always twelve, the current month in raspberry with its amount. Another month says its amount and its readings on hover, and nothing more: no note on which amount is right. The disclosure is closed each time Réglages opens.
 - **The appliances as a table (CPT-39).** Appareils is laid out as Établissement: the price of the kWh in the head, the appliances as a table (Appareil, Puissance, Utilisation, Sert dans), the appliance selected shown and changed in the inspector, "Ajouter un appareil" opening the new appliance in the inspector; without an appliance, an empty state and no inspector. "Sert dans" keeps the cost per batch of each recipe.
 - **An icon for each appliance.** An appliance carries an icon, as recipes and articles do, chosen and proposed the same way; the icons an appliance needs and the catalogue lacks are drawn and added to it.
+
+### The spending on reading, month by month
+
+Claude's calls of 2026-12-22, made while building CPT-38 of the acceptance of 0.3.0-rc.3 where the decision and the mockups leave a detail open; Bram can reverse each.
+
+- **When the row shows.** "Dépenses de lecture par IA" shows while the reading is on; once off, while the twelve months hold a reading, as "Ce mois-ci" did for its month.
+- **A month that cost less than a cent.** Its sentence says "moins de 0,01 $", as the month did; over the bar of the month of today, "< 0,01 $". A month with readings is drawn at least at a twentieth of the month that cost the most, so that it shows above the stroke of a month without one.
+- **The tip at the edges.** What hovering the first two months or the two before the month of today says stands on the side of its month rather than centred on it, so that it stays in the pane.

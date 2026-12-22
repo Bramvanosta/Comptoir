@@ -71,7 +71,7 @@ pub use articles::{
     ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight,
     UsesAsAnIngredient, UsesOfAnArticle,
 };
-pub use assistant::{AssistantSettings, ReadingsOfTheMonth};
+pub use assistant::{AssistantSettings, ReadingsOfAMonth, ReadingsOfTheMonth};
 pub use categories::{
     Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
     CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
