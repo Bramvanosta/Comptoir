@@ -76,6 +76,18 @@ export const tokens = {
       ...hue("grey", "#8a8a8a", "The system as an actor."),
       ...hue("signal", "#e0a12b", "To look at, incomplete, appliances (energy)."),
       ...hue("red", "#c2410c", "The badge of a deletion."),
+      // The colours of a venue (CPT-27.25): the logo is an icon in white on one of them, and the PDF dossier
+      // takes it for its cover, its rules and its charts. The same in both themes, as paper is; each dark
+      // enough for white on it at 4.5:1 at least, and its grey, printed in black and white (the luma
+      // 0.299 R + 0.587 G + 0.114 B), at 4.5:1 at least against the white of the page.
+      c("venue-plum", "#5b2350", undefined, "The venue's colour Prune, the first of the set and the one of a venue that has none: white on it 11.66:1, its grey in black and white (#393939) 11.55:1 against white paper."),
+      c("venue-raspberry", "#a3294f", undefined, "The venue's colour Framboise: white on it 7.03:1, its grey in black and white (#525252) 7.81:1 against white paper."),
+      c("venue-brick", "#a0361c", undefined, "The venue's colour Brique: white on it 6.91:1, its grey in black and white (#535353) 7.69:1 against white paper."),
+      c("venue-caramel", "#8a5a12", undefined, "The venue's colour Caramel: white on it 5.91:1, its grey in black and white (#606060) 6.29:1 against white paper."),
+      c("venue-olive", "#5e6118", undefined, "The venue's colour Olive: white on it 6.56:1, its grey in black and white (#585858) 7.11:1 against white paper."),
+      c("venue-forest", "#2e6b45", undefined, "The venue's colour Sapin: white on it 6.35:1, its grey in black and white (#545454) 7.57:1 against white paper."),
+      c("venue-teal", "#136a73", undefined, "The venue's colour Canard: white on it 6.29:1, its grey in black and white (#515151) 7.94:1 against white paper."),
+      c("venue-navy", "#2a4f8f", undefined, "The venue's colour Marine: white on it 8.04:1, its grey in black and white (#4b4b4b) 8.72:1 against white paper."),
     ],
   },
   type: {
