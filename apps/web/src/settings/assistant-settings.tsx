@@ -475,9 +475,6 @@ function ReadingByAi({ read }: { readonly read: ReadingRead }): ReactElement {
           {failure}
         </p>
       )}
-      {readings.costShown === null ? null : (
-        <p className="settings-hint">{t("settings.assistant.atThePrice")}</p>
-      )}
       <p className="settings-hint">{t("settings.assistant.leaves")}</p>
     </SettingsSection>
   );

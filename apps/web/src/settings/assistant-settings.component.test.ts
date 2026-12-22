@@ -38,8 +38,10 @@ const NONE: ReadingsOfTheMonth = {
   costShown: null,
   costInMillionthsOfADollar: "0",
 };
-const AT_THE_PRICE =
-  "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.";
+// What leaves the Mac, the only note under the rows (acceptance of rc.3, CPT-37).
+const LEAVES =
+  "À chaque lecture que tu demandes, Comptoir envoie à Anthropic le fichier à lire et les noms de tes articles et de tes recettes. Jamais tes prix, tes coûts ni ton journal.";
+const NO_LONGER_SAID = "La facture fait foi";
 
 // The person acted last, then the assistant: the pane names the assistant, not the first actor.
 const ACTORS: JournalActors = {
@@ -131,7 +133,7 @@ test("CPT-25.28 AC2, CPT-31: Assistant matches its mockup: the last change an as
 /** The row of the readings of the month. */
 const theMonth = (page: Page) => page.locator(".settings-row").filter({ hasText: "Ce mois-ci" });
 
-test("Recette rc.5 K: under the key, the month's readings, the last one, their cost in dollars at the right, and where the bill is", async ({
+test("Recette rc.5 K: under the key, the month's readings, the last one, their cost in dollars at the right, and what leaves the Mac", async ({
   page,
 }) => {
   await openWith(page, KEPT, "readings");
@@ -139,7 +141,8 @@ test("Recette rc.5 K: under the key, the month's readings, the last one, their c
   const row = theMonth(page);
   await expect(row).toContainText("12 lectures en décembre, la dernière aujourd'hui à 14:12");
   await expect(row.locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
-  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toBeVisible();
+  await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
+  await expect(page.getByText(LEAVES, { exact: true })).toBeVisible();
   const key = page.locator(".settings-row").filter({ hasText: "Clé API Anthropic" });
   expect(await roomDown(key, row)).toBe(0);
   const name = await row.getByText("Ce mois-ci", { exact: true }).boundingBox();
@@ -154,7 +157,7 @@ test("Recette rc.5 K: with no reading this month, the row says so, with no cost 
 
   await expect(theMonth(page)).toContainText("Aucune lecture en décembre");
   await expect(theMonth(page).locator(".settings-figure")).toHaveCount(0);
-  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
   await keepScreen(page);
 });
 
@@ -172,7 +175,7 @@ test("Recette rc.5 K: with the reading off and no reading this month, the pane s
   await openWith(page, OFF, "off-without-readings");
 
   await expect(theMonth(page)).toHaveCount(0);
-  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(NO_LONGER_SAID, { exact: false })).toHaveCount(0);
 });
 
 test("CPT-25.28 AC2: before any assistant has changed anything, the pane says so", async ({
@@ -262,7 +265,7 @@ test("CPT-24.2 AC1, CPT-25.28 AC3: without a key the switch is off, no field sho
 
   await expect(theSwitch(page)).toHaveAttribute("aria-checked", "false");
   await expect(theKey(page)).toHaveCount(0);
-  await expect(page.getByText("Part du Mac", { exact: false })).toBeVisible();
+  await expect(page.getByText(LEAVES, { exact: true })).toBeVisible();
   await keepScreen(page);
 });
 

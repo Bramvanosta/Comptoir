@@ -671,7 +671,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 
 ### G-25.28-9
 - Ticket: CPT-25.28
-- Gap: What leaves the Mac says IA1's truth, "Part du Mac, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.", where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
+- Gap: What leaves the Mac says IA1's truth, "À chaque lecture que tu demandes, Comptoir envoie à Anthropic le fichier à lire et les noms de tes articles et de tes recettes. Jamais tes prix, tes coûts ni ton journal." (worded again at the acceptance of rc.3, CPT-37, which also removed the note on the price of the readings), where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
 - Followed: Keep the sentence true to what leaves, in the mockup's form; it changes with the features of the AI that send more.
 - Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
 - Built: evidence/25.28/settings-assistant-default-light-600.png
