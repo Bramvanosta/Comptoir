@@ -2830,3 +2830,15 @@ Claude's calls of 2026-12-22, made while building CPT-27.11 where the decisions 
 - **The refusals in French.** The core's refusals are said on the field they name, by their kind: "Écris une valeur de 0 ou plus." for a figure below zero, "Les mois font 100 % en tout, chacun 0 % ou plus." under the shares, and the like for a name, a product or a sale gone.
 - **The kit.** `SheetWidth.Choices` (620 points, the mockup's sheet) and the hook `useRadioGroup`, exported for the four ways drawn as cards.
 
+### The market and the gatherings on Ventes
+
+Claude's calls of 2026-12-22, made while building CPT-27.27 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **The rate of a market switched, to the whole percent.** Switched to one amount, a market keeps the cost rate of its pieces rounded half away from zero to the whole percent, as its field shows it and the mockup writes it: 25 % in the set rather than 24,77 %, so 87,25 € of variable costs a market rather than 86,44 €. A rate kept exact would be shown rounded, and the next write of the amount would give it the rounded value without a word.
+- **The price of a piece.** A row of a market says the price of one piece on its channel ("5,00 €"), the line of a basket what it brings; the lines of a sale write what they take with the typographic minus of the forecast ("− 30,00 €"), as the summary does.
+- **A product added, a product taken out.** "Ajouter un produit" lists the products of the channel not yet on the stall, each with its price (G-27.27-2); the one chosen takes a row, its field focused, written once its pieces are typed and the field left, gone if it is left empty. Pieces set to 0, or emptied, take their product out.
+- **The one amount refused.** The core refuses the amount and the rate of a market on one field, `oneAmount`; the screen says the refusal on the one of the two left last.
+- **The hours of a gathering.** "Travail par date", beside "Formule" (G-27.27-1), gives the hours a date that the formula's sentence says.
+- **The helper of a gathering.** "Coût par date" alone is drawn: a cost typed where there was no helper adds one named "Extra, " then the sale's name, without a description; its cost emptied takes it away. The core says what the helper is and where it is counted ("une personne en salle, 5 h. Compté dans le personnel."), or "Si quelqu'un t'aide à chaque date. Compté dans le personnel." without one, as the mockup writes them.
+- **The placement in the inspector.** No mockup draws a field of the placement in the inspector of a market: it is typed in "Ajouter une vente" and said on its line, "Emplacement" "frais du canal Marché".
+- **A meta under its title.** A section of the inspector whose meta does not fit beside its title puts it under it, as "Chaque date" has it, rather than squeezing the title.

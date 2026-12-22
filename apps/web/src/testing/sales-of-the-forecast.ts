@@ -10,8 +10,9 @@ import type {
 } from "../api/bindings.ts";
 // Examples: the sales of the forecast of the fictional example data of M4 (CPT-27.19), its venue
 // made not subject to VAT, as the core answers them on the set's today, 30 November 2026 (CPT-27.21,
-// CPT-27.11), dumped once from the core on SQLite by a test not committed: the list, each sale's
-// inspector, the calendar, the writes of the criteria of CPT-27.11, and what the sheets read.
+// CPT-27.11, CPT-27.27), dumped once from the core on SQLite by a test not committed: the list,
+// each sale's inspector, the calendar, the writes of the criteria of CPT-27.11 and CPT-27.27, and
+// what the sheets and the inspector read.
 
 /** The four sales of the example data listed, the toolbar their total over 2027. */
 export const SALES: ShownForecastSales = {
