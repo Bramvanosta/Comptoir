@@ -1,5 +1,5 @@
 //! The operations of the appliances of the venue: list them in the order of their names; create an
-//! appliance, rename it, and change its power or its utilisation. Each write answers the appliance
+//! appliance, rename it, and change its power, its utilisation or its icon. Each write answers the appliance
 //! as it is after it. An appliance created or renamed links the steps of its name in its unit
 //! (CPT-11.9). An appliance no step uses is deleted, refused while steps use it, naming their
 //! recipes (CPT-16.20).
@@ -10,9 +10,10 @@ use comptoir_journal::{Entries, Outcome, WriteFailure};
 use comptoir_kernel::{Ratio, Refusal, Sign, shown_quantity_value};
 use comptoir_profitability::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceAddition, ApplianceDescription,
-    ApplianceOutcome, AppliancePorts, ChangeApplianceRequest, DeleteApplianceOutcome,
-    DeleteAppliancePorts, DeleteApplianceRequest, RecipesUsingAnAppliance, change_appliance,
-    create_appliance_in_a_unit, delete_appliance, read_appliances, rename_appliance_in_a_unit,
+    ApplianceFieldsGiven, ApplianceOutcome, AppliancePorts, ChangeApplianceRequest,
+    DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest, RecipesUsingAnAppliance,
+    change_appliance, create_appliance_in_a_unit, delete_appliance, read_appliances,
+    rename_appliance_in_a_unit,
 };
 use uuid::Uuid;
 
@@ -46,6 +47,7 @@ pub(super) fn shown_appliance(appliance: &Appliance) -> ShownAppliance {
         power_value,
         utilisation,
         utilisation_value,
+        icon: appliance.icon().as_str().to_string(),
     }
 }
 
@@ -90,6 +92,7 @@ where
         name: creation.name.clone(),
         power,
         utilisation: utilisation.clone(),
+        icon: None,
     };
     let appliance = Appliance::define(description)
         .map_err(|refusal| refused(&refusal, &creation.name, utilisation.as_ref()))?;
@@ -139,8 +142,8 @@ where
     written(renamed, &renaming.name, None)
 }
 
-/// Changes the power or the utilisation of an appliance, the field not given keeping its value,
-/// journaled with the actor of the ports.
+/// Changes the power, the utilisation or the icon of an appliance, each field not given keeping its
+/// value, journaled with the actor of the ports.
 pub async fn change_appliance_inner<U, L, E>(
     ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
@@ -162,8 +165,11 @@ where
         .transpose()?;
     let request = ChangeApplianceRequest {
         id: id.into(),
-        power,
-        utilisation: utilisation.clone(),
+        given: ApplianceFieldsGiven {
+            power,
+            utilisation: utilisation.clone(),
+            icon: change.icon,
+        },
         actor: ports.actor.clone(),
     };
     let changed = change_appliance(AppliancePorts { writes: ports.unit }, request).await;
@@ -259,6 +265,7 @@ pub(super) fn refused(
             };
             ErrorDto::refused_as_typed("utilisation", reason, message)
         }
+        ApplianceOutcome::InvalidIcon => ErrorDto::invalid_input("icon", message),
         ApplianceOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
             message: sentence_of(message),
             data: RefusedField {
@@ -310,7 +317,8 @@ pub mod tauri_commands {
         super::rename_appliance_inner(&venue.ports().await, id, renaming).await
     }
 
-    /// Changes the power or the utilisation of an appliance.
+    /// Changes the power, the utilisation or the icon of an appliance.
+
     #[tauri::command]
     #[specta::specta]
     pub async fn change_appliance(

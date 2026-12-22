@@ -14,9 +14,9 @@ use super::{AppliancesHarness, recorder};
 use crate::testing::{InMemoryRecipesUsingAppliances, an_appliance, an_appliance_id};
 use crate::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, APPLIANCE_OBJECT_KIND, Appliance, ApplianceAddition,
-    ApplianceField, ApplianceOutcome, AppliancePorts, ApplianceReading, ApplianceRenaming,
-    ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest, CreateApplianceRequest,
-    DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
+    ApplianceField, ApplianceFieldsGiven, ApplianceOutcome, AppliancePorts, ApplianceReading,
+    ApplianceRenaming, ApplianceRepository, ApplianceWithIdsPorts, ChangeApplianceRequest,
+    CreateApplianceRequest, DeleteApplianceOutcome, DeleteAppliancePorts, DeleteApplianceRequest,
     POWER_NOT_ABOVE_ZERO_MESSAGE, RecipeUsingAnAppliance, RenameApplianceRequest,
     UTILISATION_MESSAGE, change_appliance, create_appliance, delete_appliance, read_appliances,
     rename_appliance,
@@ -142,13 +142,25 @@ async fn changed<H: AppliancesHarness>(
     number: u16,
     (power, utilisation): (Option<Ratio>, Option<Ratio>),
 ) -> Written<Appliance> {
+    let given = ApplianceFieldsGiven {
+        power,
+        utilisation,
+        icon: None,
+    };
+    given_to(harness, number, given).await
+}
+
+async fn given_to<H: AppliancesHarness>(
+    harness: &H,
+    number: u16,
+    given: ApplianceFieldsGiven,
+) -> Written<Appliance> {
     let ports = AppliancePorts {
         writes: harness.unit(),
     };
     let request = ChangeApplianceRequest {
         id: an_appliance_id(number),
-        power,
-        utilisation,
+        given,
         actor: the_person(),
     };
     change_appliance(ports, request)
@@ -305,9 +317,9 @@ pub async fn renames_an_appliance_unless_another_has_the_name_and_says_when_none
     assert_eq!(appliances(&harness).await, [in_capitals, hob]);
 }
 
-/// The power and the utilisation of an appliance replaced say so, its name kept as it was; an
-/// appliance none has says it was not, and nothing changes.
-pub async fn replaces_the_power_and_the_utilisation_of_an_appliance_and_says_when_none_has_its_identifier<
+/// The power, the utilisation and the icon of an appliance replaced say so, its name kept as it
+/// was; an appliance none has says it was not, and nothing changes.
+pub async fn replaces_the_power_the_utilisation_and_the_icon_of_an_appliance_and_says_when_none_has_its_identifier<
     H: AppliancesHarness,
 >() {
     let harness = harness::<H>().await;
@@ -316,6 +328,7 @@ pub async fn replaces_the_power_and_the_utilisation_of_an_appliance_and_says_whe
         .named("Un autre nom exemple")
         .of_power(Ratio::of(11, 2))
         .used_at(whole(60))
+        .with_icon("bouilloire")
         .build();
     let unknown = an_appliance().with_id(an_appliance_id(9)).build();
 
@@ -333,6 +346,7 @@ pub async fn replaces_the_power_and_the_utilisation_of_an_appliance_and_says_whe
         .named("Four ventilé exemple")
         .of_power(Ratio::of(11, 2))
         .used_at(whole(60))
+        .with_icon("bouilloire")
         .build();
     assert_eq!(appliances(&harness).await, [expected]);
 }
@@ -395,6 +409,7 @@ pub async fn creates_an_appliance_at_full_utilisation_journaled_with_every_field
                     FieldChange::created("name", json!("Four ventilé")),
                     FieldChange::created("power", ratio("6", "1")),
                     FieldChange::created("utilisation", ratio("100", "1")),
+                    FieldChange::created("icon", json!("four")),
                 ]
             ),
             appliance_entry(
@@ -404,6 +419,7 @@ pub async fn creates_an_appliance_at_full_utilisation_journaled_with_every_field
                     FieldChange::created("name", json!("Batteur exemple")),
                     FieldChange::created("power", ratio("7", "2")),
                     FieldChange::created("utilisation", ratio("125", "2")),
+                    FieldChange::created("icon", json!("batteur")),
                 ]
             ),
         ]
@@ -463,6 +479,47 @@ pub async fn renames_and_changes_an_appliance_journaled_before_and_after_and_rec
                 )]
             ),
         ]
+    );
+}
+
+/// An appliance whose name suggests no icon takes the flame; its icon changed alone is read again,
+/// the journal holding it before and after, its name kept and the same icon given recording
+/// nothing; a key none of the catalogue is refused on its field, and nothing is written.
+pub async fn changes_the_icon_of_an_appliance_journaled_and_refuses_a_key_none_of_the_catalogue<
+    H: AppliancesHarness,
+>() {
+    let harness = harness::<H>().await;
+    let first = accepted(created(&harness, 1, "Exemple 42", (whole(2), None)).await);
+    let icon = |key: &str| ApplianceFieldsGiven {
+        icon: Some(key.to_string()),
+        ..ApplianceFieldsGiven::default()
+    };
+
+    let after = accepted(given_to(&harness, 1, icon("bouilloire")).await);
+    accepted(given_to(&harness, 1, icon("bouilloire")).await);
+    let refused = given_to(&harness, 1, icon("Bouilloire")).await;
+
+    assert_eq!(first.icon().as_str(), "flame");
+    let expected = an_appliance()
+        .named("Exemple 42")
+        .of_power(whole(2))
+        .with_icon("bouilloire")
+        .build();
+    assert_eq!(after, expected);
+    assert_eq!(appliances(&harness).await, [expected]);
+    let refusal = refused.expect_err("a key none of the catalogue");
+    assert_eq!(refusal.outcome.field(), Some(ApplianceField::Icon));
+    assert_eq!(
+        journaled(&harness).await[1..],
+        [appliance_entry(
+            1,
+            ChangeAction::Changed,
+            vec![FieldChange::changed(
+                "icon",
+                json!("flame"),
+                json!("bouilloire")
+            )]
+        )]
     );
 }
 
@@ -587,6 +644,7 @@ pub async fn deletes_an_appliance_no_step_uses_journaled_and_refuses_one_steps_u
                 FieldChange::deleted("name", json!("Cellule exemple")),
                 FieldChange::deleted("power", ratio("6", "5")),
                 FieldChange::deleted("utilisation", ratio("100", "1")),
+                FieldChange::deleted("icon", json!("cellule-refroidissement")),
             ]
         )]
     );
@@ -603,10 +661,12 @@ macro_rules! appliances_contract {
             removes_an_appliance_and_says_when_none_has_its_identifier,
             refuses_an_appliance_whose_name_another_has_whatever_its_accents_and_case,
             renames_an_appliance_unless_another_has_the_name_and_says_when_none_has_its_identifier,
-            replaces_the_power_and_the_utilisation_of_an_appliance_and_says_when_none_has_its_identifier,
+            replaces_the_power_the_utilisation_and_the_icon_of_an_appliance_and_says_when_none_has_its_identifier,
             keeps_neither_an_appliance_nor_an_entry_when_the_work_fails_after_both,
             creates_an_appliance_at_full_utilisation_journaled_with_every_field,
             renames_and_changes_an_appliance_journaled_before_and_after_and_records_nothing_for_what_it_had,
+            changes_the_icon_of_an_appliance_journaled_and_refuses_a_key_none_of_the_catalogue,
+
             refuses_a_power_not_above_zero_a_utilisation_out_of_bounds_and_a_name_taken_on_their_fields,
             deletes_an_appliance_no_step_uses_journaled_and_refuses_one_steps_use_naming_their_recipes,
         );

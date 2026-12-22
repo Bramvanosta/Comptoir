@@ -50,7 +50,8 @@ impl RecipesUsingTheAppliance {
 }
 
 /// An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
-/// (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).
+/// (`6`), its utilisation written (`60 %`) and as its field holds it (`60`), and the key of its icon
+/// in the catalogue (`four`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownAppliance {
@@ -60,6 +61,7 @@ pub struct ShownAppliance {
     pub power_value: String,
     pub utilisation: String,
     pub utilisation_value: String,
+    pub icon: String,
 }
 
 /// What creates an appliance: its name, its rated power in kW (`6`, `3,5 kW`) and its utilisation
@@ -79,8 +81,9 @@ pub struct ApplianceRenaming {
     pub name: String,
 }
 
-/// What changes the power or the utilisation of an appliance, as typed: only the fields given
-/// change, its name has its own command.
+/// What changes the power, the utilisation or the icon of an appliance, as typed or chosen: only
+/// the fields given change, its name has its own command. The icon is the key of one of the
+/// catalogue (`bouilloire`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct ApplianceChange {
@@ -90,6 +93,9 @@ pub struct ApplianceChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub utilisation: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
 /// A dated price of the kWh as its history shows it: its amount written as the bill gives it
@@ -172,14 +178,34 @@ pub struct ShownNameWithoutAnAppliance {
     pub steps: Vec<ShownStepHoldingAName>,
 }
 
-/// An appliance as Appareils shows it: the appliance, the recipes that use it said (`Sert dans
-/// 5 recettes`, `Ne sert dans aucune recette`), and where its utilisation is drawn on a bar of 100,
-/// as a number of SVG (`60`, `62.5`).
+/// A recipe whose steps use an appliance, as the inspector of Appareils lists it: the recipe by its
+/// identifier and its name, and the time of its steps on the appliance with the energy they cost a
+/// batch at the price of the kWh of today (`12 min, 0,18 €`), the time alone without a price.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownUseOfAnAppliance {
+    pub recipe_id: String,
+    pub name: String,
+    pub said: String,
+}
+
+/// An appliance as Appareils shows it: the appliance; the recipes that use it said (`Sert dans
+/// 5 recettes`, `Ne sert dans aucune recette`), and as its column counts them (`5 recettes`,
+/// `aucune recette`); what the head of its inspector says under its name (`6 kW à 60 %, sert dans
+/// 5 recettes`); what an hour of it draws and costs at the price of the kWh of today (`Une heure de
+/// marche : 6 kW × 60 % = 3,6 kWh, soit 0,90 € à 0,25 € le kWh. …`); the recipes that use it, in
+/// the order of their names, and what they are said with (`5 recettes, par fournée`), `null` for
+/// none; and where its utilisation is drawn on a bar of 100, as a number of SVG (`60`, `62.5`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplianceOnItsPage {
     pub appliance: ShownAppliance,
     pub uses_shown: String,
+    pub recipes_shown: String,
+    pub said: String,
+    pub hour_said: String,
+    pub uses: Vec<ShownUseOfAnAppliance>,
+    pub uses_meta: Option<String>,
     pub utilisation_drawn: String,
 }
 

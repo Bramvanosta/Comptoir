@@ -51,6 +51,7 @@ const applianceOf = (
   powerValue: power.replace(",", "."),
   utilisation: `${utilisation}${NBSP}%`,
   utilisationValue: utilisation,
+  icon: "flame",
 });
 
 // The four appliances of the venue of the mockups, in the order of their names, as the core lists them.

@@ -1,3 +1,4 @@
+use comptoir_icons::{IconKey, suggested_for};
 use comptoir_kernel::{Name, Ratio, Refusal, Sign, folded_for_a_search, in_french_order};
 
 identifier!(
@@ -11,12 +12,17 @@ const SAID_OF_THE_NAME: &str = "the name of an appliance";
 /// The utilisation of an appliance whose own is not given, in percent: its whole rated power.
 pub const FULL_UTILISATION_PERCENT: i32 = 100;
 
-/// The fields of an appliance a person types, which a refusal is about.
+/// The icon of an appliance whose name suggests none: the flame, which the energy of a step
+/// carries.
+pub const ICON_OF_AN_APPLIANCE: &str = "flame";
+
+/// The fields of an appliance a person gives, which a refusal is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ApplianceField {
     Name,
     Power,
     Utilisation,
+    Icon,
 }
 
 /// Why a write of an appliance is refused.
@@ -31,6 +37,8 @@ pub enum ApplianceOutcome {
     InvalidPower,
     /// `invalid_utilisation`: the utilisation is zero or below, or above 100 %.
     InvalidUtilisation,
+    /// `invalid_icon`: the key is none of the catalogue of the icons.
+    InvalidIcon,
     /// `unknown_appliance`: no appliance has the identifier.
     UnknownAppliance,
 }
@@ -42,6 +50,7 @@ impl ApplianceOutcome {
             Self::InvalidName | Self::NameAlreadyUsed => Some(ApplianceField::Name),
             Self::InvalidPower => Some(ApplianceField::Power),
             Self::InvalidUtilisation => Some(ApplianceField::Utilisation),
+            Self::InvalidIcon => Some(ApplianceField::Icon),
             Self::UnknownAppliance => None,
         }
     }
@@ -58,6 +67,10 @@ pub const POWER_NOT_ABOVE_ZERO_MESSAGE: &str =
 /// The message of a utilisation of zero or below, or above 100 %.
 pub const UTILISATION_MESSAGE: &str =
     "the utilisation of an appliance is above 0 % and 100 % at most, such as 60 %";
+
+fn invalid_icon_message(key: &str) -> String {
+    format!("the icon \"{key}\" is none of the catalogue")
+}
 
 pub fn unknown_appliance_message(id: ApplianceId) -> String {
     format!("no appliance has the identifier {id}")
@@ -79,10 +92,13 @@ pub struct ApplianceDescription {
     pub power: Ratio,
     /// The utilisation in percent, above 0 and 100 at most; 100 when none is given.
     pub utilisation: Option<Ratio>,
+    /// The key of its icon in the catalogue; the one its name suggests when none is given, or the
+    /// flame.
+    pub icon: Option<String>,
 }
 
-/// An appliance once its power and its utilisation are changed: the appliance after, and which
-/// of the two fields differ, none when both are those it had.
+/// An appliance once its power, its utilisation or its icon are changed: the appliance after, and
+/// which of the fields differ, none when each is the one it had.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApplianceChange {
     pub appliance: Appliance,
@@ -92,13 +108,15 @@ pub struct ApplianceChange {
 /// A main machine of the venue whose energy is computed per step: a name, which belongs to one
 /// appliance whatever its accents and the case of its letters, its rated power in kW, above zero,
 /// and its utilisation, the share of that power it draws on average, in percent, above 0 and 100
-/// at most, 100 until it is known. Never changed: a change gives another appliance.
+/// at most, 100 until it is known; and an icon of the catalogue, which its name suggests when it is
+/// defined without one, as an article's does. Never changed: a change gives another appliance.
 #[derive(Debug, Clone)]
 pub struct Appliance {
     id: ApplianceId,
     name: Name,
     power: Ratio,
     utilisation: Ratio,
+    icon: IconKey,
 }
 
 /// Two appliances are equal when every field is, the name as it is written: `Name` alone is equal
@@ -109,26 +127,33 @@ impl PartialEq for Appliance {
             && self.name.value() == other.name.value()
             && self.power == other.power
             && self.utilisation == other.utilisation
+            && self.icon == other.icon
     }
 }
 
 impl Eq for Appliance {}
 
 impl Appliance {
-    /// The appliance a description defines, 100 % of utilisation unless one is given, or the
-    /// refusal of a name that is not one of one line, then of a power of zero or below, then of
-    /// a utilisation of zero or below or above 100 %. A refusal never repeats the name.
+    /// The appliance a description defines, 100 % of utilisation unless one is given, with the icon
+    /// its name suggests unless one is given, or the flame; or the refusal of a name that is not
+    /// one of one line, then of a power of zero or below, then of a utilisation of zero or below or
+    /// above 100 %, then of a key none of the catalogue. A refusal never repeats the name.
     pub fn define(description: ApplianceDescription) -> Result<Self, Refusal<ApplianceOutcome>> {
         let name = name_of(&description.name)?;
         let utilisation = description
             .utilisation
             .unwrap_or_else(|| Ratio::of(FULL_UTILISATION_PERCENT, 1));
         let (power, utilisation) = power_and_utilisation(description.power, utilisation)?;
+        let icon = match description.icon {
+            Some(key) => icon_of(&key)?,
+            None => suggested_for(name.value()).unwrap_or_else(default_icon),
+        };
         Ok(Self {
             id: description.id,
             name,
             power,
             utilisation,
+            icon,
         })
     }
 
@@ -163,6 +188,11 @@ impl Appliance {
         &self.utilisation
     }
 
+    /// The icon of the appliance, a key of the catalogue.
+    pub fn icon(&self) -> IconKey {
+        self.icon
+    }
+
     /// The share of its rated power the appliance draws on average, exact: its utilisation
     /// divided by a hundred, 3/5 for 60 %.
     pub fn share_of_its_power(&self) -> Ratio {
@@ -171,7 +201,8 @@ impl Appliance {
     }
 
     /// This appliance under another name, and whether its name as written differs: a change of
-    /// the case of its letters is a change. Refused when the text is not a name.
+    /// the case of its letters is a change. A new name keeps the icon. Refused when the text is not
+    /// a name.
     pub fn renamed(&self, name: &str) -> Result<(Self, bool), Refusal<ApplianceOutcome>> {
         let name = name_of(name)?;
         let differs = name.value() != self.name.value();
@@ -184,18 +215,22 @@ impl Appliance {
         ))
     }
 
-    /// This appliance with another power and utilisation, its name kept, and which of the two
-    /// differ: none when both are those it had, however they are written. Refused when the power
-    /// is zero or below, then when the utilisation is zero or below or above 100 %.
-    pub fn with_power_and_utilisation(
+    /// This appliance with another power, utilisation and icon, its name kept, and which of them
+    /// differ: none when each is the one it had, however the numbers are written. Refused when the
+    /// power is zero or below, then when the utilisation is zero or below or above 100 %, then
+    /// when the key of the icon is none of the catalogue.
+    pub fn with_power_utilisation_and_icon(
         &self,
         power: Ratio,
         utilisation: Ratio,
+        icon: &str,
     ) -> Result<ApplianceChange, Refusal<ApplianceOutcome>> {
         let (power, utilisation) = power_and_utilisation(power, utilisation)?;
+        let icon = icon_of(icon)?;
         let changed_fields: Vec<ApplianceField> = [
             (ApplianceField::Power, power != self.power),
             (ApplianceField::Utilisation, utilisation != self.utilisation),
+            (ApplianceField::Icon, icon != self.icon),
         ]
         .into_iter()
         .filter_map(|(field, differs)| differs.then_some(field))
@@ -204,6 +239,7 @@ impl Appliance {
             appliance: Self {
                 power,
                 utilisation,
+                icon,
                 ..self.clone()
             },
             changed_fields,
@@ -237,6 +273,19 @@ pub(crate) fn power_and_utilisation(
         return refused(ApplianceOutcome::InvalidUtilisation, UTILISATION_MESSAGE);
     }
     Ok((power, utilisation))
+}
+
+/// The icon of the catalogue that has the key, or the refusal of a key none has.
+fn icon_of(key: &str) -> Result<IconKey, Refusal<ApplianceOutcome>> {
+    IconKey::of(key).ok_or_else(|| Refusal {
+        outcome: ApplianceOutcome::InvalidIcon,
+        message: invalid_icon_message(key),
+    })
+}
+
+/// The flame, the icon of an appliance whose name suggests none.
+fn default_icon() -> IconKey {
+    IconKey::of(ICON_OF_AN_APPLIANCE).expect("the flame is in the catalogue")
 }
 
 fn name_of(text: &str) -> Result<Name, Refusal<ApplianceOutcome>> {

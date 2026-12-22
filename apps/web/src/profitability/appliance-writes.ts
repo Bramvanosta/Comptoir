@@ -89,22 +89,23 @@ export function firstRefused<Field extends string>(
  */
 export function useWrite(): {
   readonly isSending: boolean;
-  readonly send: (
-    ...writes: readonly (() => Promise<unknown>)[]
-  ) => Promise<Sent<unknown, ErrorDto> | undefined>;
+  readonly send: <Data>(
+    ...writes: readonly (() => Promise<Data>)[]
+  ) => Promise<Sent<Data | undefined, ErrorDto> | undefined>;
 } {
   const [isSending, setIsSending] = useState(false);
   // Read at once by a second submission: the state above is only known at the next render.
   const isUnderWay = useRef(false);
-  async function send(
-    ...writes: readonly (() => Promise<unknown>)[]
-  ): Promise<Sent<unknown, ErrorDto> | undefined> {
+  async function send<Data>(
+    ...writes: readonly (() => Promise<Data>)[]
+  ): Promise<Sent<Data | undefined, ErrorDto> | undefined> {
     if (isUnderWay.current) {
       return undefined;
     }
     isUnderWay.current = true;
     setIsSending(true);
-    let done: Sent<unknown, ErrorDto> = { data: undefined };
+    // The answer of the last write, nothing before the first.
+    let done: Sent<Data | undefined, ErrorDto> = { data: undefined };
     for (const write of writes) {
       done = await sent(() => answerOrError(write()));
       if (!("data" in done)) {

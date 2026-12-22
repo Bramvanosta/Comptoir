@@ -36,7 +36,7 @@ const GROUPS: readonly [string, ...string[]] = [
   "Fêtes et saisons",
   "Allergènes",
 ];
-const ICONS_OF_THE_CATALOGUE = 177;
+const ICONS_OF_THE_CATALOGUE = 183;
 
 /** Answers the core's search of the icons for a text with these icons, from now on. */
 const searching = (page: Page, text: string, icons: readonly FoundIcon[]) =>

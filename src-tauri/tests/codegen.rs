@@ -193,9 +193,9 @@ fn cpt_11_8_ac2_the_bindings_carry_the_commands_of_the_appliances_and_of_the_kwh
         assert!(bindings.contains(&call), "the bindings do not call {call}");
     }
     for name in [
-        "export type ShownAppliance = {\n\tid: string,\n\tname: string,\n\tpower: string,\n\tpowerValue: string,\n\tutilisation: string,\n\tutilisationValue: string,\n};",
+        "export type ShownAppliance = {\n\tid: string,\n\tname: string,\n\tpower: string,\n\tpowerValue: string,\n\tutilisation: string,\n\tutilisationValue: string,\n\ticon: string,\n};",
         "export type ApplianceCreation = {\n\tname: string,\n\tpower: string,\n\tutilisation: string,\n};",
-        "export type ApplianceChange = {\n\tpower?: string,\n\tutilisation?: string,\n};",
+        "export type ApplianceChange = {\n\tpower?: string,\n\tutilisation?: string,\n\ticon?: string,\n};",
         "export type ShownKwhPrice = {\n\tday: string,\n\tamount: string | null,\n\tvalues: ShownKwhPriceValue[],\n};",
         "export type KwhPriceSetting = {\n\tdate: string,\n\tamount: string,\n};",
         "\"appliance_name_already_used\"",

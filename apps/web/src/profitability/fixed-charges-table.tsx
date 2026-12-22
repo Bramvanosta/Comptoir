@@ -62,13 +62,15 @@ function rowOf(t: TFunction, charge: ShownFixedCharge): TableRow {
  * "Charges fixes" on Établissement (`Etablissement-charges`): their total per month, then the table
  * of the charges, each its name and what is said under it, its amount with its period, its share
  * per month and the day of its amount; the charge selected is the one of the inspector, the arrows
- * moving the selection, and "Ajouter une charge" under them. Without a charge, the empty state and
+ * moving the selection, and "Ajouter une charge" under them, drawn as selected while the new charge
+ * is written. Without a charge, the empty state and
  * its "Ajouter une charge" (`Etablissement-vide`). Every figure and sentence is the core's.
  */
 export function FixedChargesTable({
   charges,
   shown,
   selected,
+  isAdding,
   onSelect,
   onAdd,
 }: {
@@ -76,6 +78,8 @@ export function FixedChargesTable({
   /** The charges shown: those of the core but those hidden behind the banner of a deletion. */
   readonly shown: readonly ShownFixedCharge[];
   readonly selected: string | undefined;
+  /** A charge is created in the inspector: "Ajouter une charge" is drawn as selected. */
+  readonly isAdding: boolean;
   readonly onSelect: (id: string) => void;
   readonly onAdd: () => void;
 }): ReactElement {
@@ -116,7 +120,7 @@ export function FixedChargesTable({
         rows={shown.map((charge) => rowOf(t, charge))}
         {...(selected === undefined ? {} : { selected })}
         onSelect={onSelect}
-        add={{ label: t("profitability.venue.charges.add"), onAdd }}
+        add={{ label: t("profitability.venue.charges.add"), onAdd, isActive: isAdding }}
       />
     </Section>
   );

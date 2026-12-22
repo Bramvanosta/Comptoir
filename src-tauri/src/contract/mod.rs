@@ -61,7 +61,7 @@ pub use appliances::{
     ApplianceChange, ApplianceCreation, ApplianceEnergyCheck, ApplianceOnItsPage,
     ApplianceRenaming, AppliancesOnTheirPage, KwhPriceCorrection, KwhPriceOnTheAppliances,
     KwhPriceSetting, RecipesUsingTheAppliance, ShownAppliance, ShownApplianceEnergy, ShownKwhPrice,
-    ShownKwhPriceValue, ShownNameWithoutAnAppliance, ShownStepHoldingAName,
+    ShownKwhPriceValue, ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownUseOfAnAppliance,
 };
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,

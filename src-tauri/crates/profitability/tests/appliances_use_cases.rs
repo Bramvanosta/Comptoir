@@ -14,10 +14,10 @@ use comptoir_kernel::{Ratio, Refusal};
 use comptoir_profitability::testing::{InMemoryAppliances, an_appliance_id};
 use comptoir_profitability::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, APPLIANCE_OBJECT_KIND, Appliance, ApplianceField,
-    ApplianceOutcome, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, POWER_NOT_ABOVE_ZERO_MESSAGE, RenameApplianceRequest,
-    UTILISATION_MESSAGE, change_appliance, create_appliance, read_appliances, rename_appliance,
-    unknown_appliance_message,
+    ApplianceFieldsGiven, ApplianceOutcome, AppliancePorts, ApplianceWithIdsPorts,
+    ChangeApplianceRequest, CreateApplianceRequest, POWER_NOT_ABOVE_ZERO_MESSAGE,
+    RenameApplianceRequest, UTILISATION_MESSAGE, change_appliance, create_appliance,
+    read_appliances, rename_appliance, unknown_appliance_message,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -86,8 +86,11 @@ fn change(
 ) -> Written<Appliance> {
     let request = ChangeApplianceRequest {
         id: an_appliance_id(number),
-        power,
-        utilisation,
+        given: ApplianceFieldsGiven {
+            power,
+            utilisation,
+            icon: None,
+        },
         actor: Actor::Person,
     };
     written(at_once(change_appliance(
@@ -162,6 +165,7 @@ fn ac1_an_appliance_created_as_four_ventile_of_6_kw_is_read_at_100_percent_and_t
                 FieldChange::created("name", json!("Four ventilé")),
                 FieldChange::created("power", ratio("6", "1")),
                 FieldChange::created("utilisation", ratio("100", "1")),
+                FieldChange::created("icon", json!("four")),
             ]
         )
     );

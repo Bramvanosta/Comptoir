@@ -1,5 +1,5 @@
-/* Appareils on Prune A (CPT-11.6): the names without an appliance, the appliances and their forms,
-   and the inspector of the price of the kWh. */
+/* Appareils on Prune A (CPT-11.6, acceptance of 0.3.0-rc.3, CPT-39): the price of the kWh, the
+   names without an appliance, and the utilisation of a row of the table. */
 
 /* A name without an appliance in the callout: its text, then its two buttons, 12 points apart,
    and what a link not done says under them. */
@@ -34,45 +34,21 @@
   margin-top: var(--space-8);
 }
 
-/* The bar of a row's utilisation, 112 points wide, and its figure, 40 wide at its end. */
+/* The utilisation of a row: its bar, 104 points wide, then its figure, 10 points after it. */
+.appliance-utilisation-cell {
+  display: flex;
+  align-items: center;
+}
+
 .appliance-bar {
   display: block;
-  width: 112px;
+  width: 104px;
+  margin-right: var(--space-10);
 }
 
 .appliance-utilisation {
-  width: 40px;
-  color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
-}
-
-/* The form of an appliance in its row: the name, the power, the utilisation and the actions, as
-   Prune A's `FieldGrid` "2fr 1fr 1fr auto" lays them, their controls on one line. */
-.appliance-form {
-  flex: 1;
-  min-width: 0;
-}
-
-.appliance-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  grid-column-gap: var(--space-12);
-  align-items: end;
-}
-
-.appliance-actions {
-  display: flex;
-}
-
-.appliance-actions > :not(:first-child) {
-  margin-left: var(--space-8);
-}
-
-/* A figure typed at the end of its field, as Prune A aligns it. */
-.appliance-figure .ui-input {
-  text-align: right;
 }
 
 /* What the core refused for the whole form, or did not answer. */
@@ -116,14 +92,4 @@
   color: var(--muted);
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
-}
-
-/* The inspector: "Comment se compte l'énergie d'une étape", as Prune A's `InspectorSection`. */
-.appliances-inspector-section {
-  min-width: 0;
-}
-
-/* The computation of a step, 12 points from the texts around it. */
-.appliances-example {
-  margin: var(--space-12) 0;
 }

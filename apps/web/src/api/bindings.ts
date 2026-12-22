@@ -356,7 +356,7 @@ export const commands = {
 	createAppliance: (creation: ApplianceCreation, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("create_appliance", { creation }, options)),
 	/**  Renames an appliance. */
 	renameAppliance: (id: string, renaming: ApplianceRenaming, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("rename_appliance", { id, renaming }, options)),
-	/**  Changes the power or the utilisation of an appliance. */
+	/**  Changes the power, the utilisation or the icon of an appliance. */
 	changeAppliance: (id: string, change: ApplianceChange, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("change_appliance", { id, change }, options)),
 	/**  Deletes an appliance no step uses. */
 	deleteAppliance: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_appliance", { id }, options)),
@@ -704,12 +704,14 @@ export type AppearanceSetting = {
 };
 
 /**
- *  What changes the power or the utilisation of an appliance, as typed: only the fields given
- *  change, its name has its own command.
+ *  What changes the power, the utilisation or the icon of an appliance, as typed or chosen: only
+ *  the fields given change, its name has its own command. The icon is the key of one of the
+ *  catalogue (`bouilloire`).
  */
 export type ApplianceChange = {
 	power?: string,
 	utilisation?: string,
+	icon?: string,
 };
 
 /**
@@ -740,13 +742,22 @@ export type ApplianceOfAStep = {
 };
 
 /**
- *  An appliance as Appareils shows it: the appliance, the recipes that use it said (`Sert dans
- *  5 recettes`, `Ne sert dans aucune recette`), and where its utilisation is drawn on a bar of 100,
- *  as a number of SVG (`60`, `62.5`).
+ *  An appliance as Appareils shows it: the appliance; the recipes that use it said (`Sert dans
+ *  5 recettes`, `Ne sert dans aucune recette`), and as its column counts them (`5 recettes`,
+ *  `aucune recette`); what the head of its inspector says under its name (`6 kW à 60 %, sert dans
+ *  5 recettes`); what an hour of it draws and costs at the price of the kWh of today (`Une heure de
+ *  marche : 6 kW × 60 % = 3,6 kWh, soit 0,90 € à 0,25 € le kWh. …`); the recipes that use it, in
+ *  the order of their names, and what they are said with (`5 recettes, par fournée`), `null` for
+ *  none; and where its utilisation is drawn on a bar of 100, as a number of SVG (`60`, `62.5`).
  */
 export type ApplianceOnItsPage = {
 	appliance: ShownAppliance,
 	usesShown: string,
+	recipesShown: string,
+	said: string,
+	hourSaid: string,
+	uses: ShownUseOfAnAppliance[],
+	usesMeta: string | null,
 	utilisationDrawn: string,
 };
 
@@ -4701,7 +4712,8 @@ export type SharedSalesGiven = { kind: "every" } | { kind: "named"; sales: strin
 
 /**
  *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
- *  (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).
+ *  (`6`), its utilisation written (`60 %`) and as its field holds it (`60`), and the key of its icon
+ *  in the catalogue (`four`).
  */
 export type ShownAppliance = {
 	id: string,
@@ -4710,6 +4722,7 @@ export type ShownAppliance = {
 	powerValue: string,
 	utilisation: string,
 	utilisationValue: string,
+	icon: string,
 };
 
 /**
@@ -6360,6 +6373,17 @@ export type ShownUnitPrice =
 daysOld: number; sinceShown: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
 ({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never; sinceShown?: never };
+
+/**
+ *  A recipe whose steps use an appliance, as the inspector of Appareils lists it: the recipe by its
+ *  identifier and its name, and the time of its steps on the appliance with the energy they cost a
+ *  batch at the price of the kWh of today (`12 min, 0,18 €`), the time alone without a price.
+ */
+export type ShownUseOfAnAppliance = {
+	recipeId: string,
+	name: string,
+	said: string,
+};
 
 /**
  *  A value of an object, written, before and after the write: `Prix`, `9,40 €`, `9,70 €`; `null`

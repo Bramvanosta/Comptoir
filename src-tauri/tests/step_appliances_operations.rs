@@ -116,9 +116,9 @@ async fn ac1_four_ventile_created_links_the_steps_naming_it_in_one_unit_journale
             "appliance",
             oven.to_string().as_str(),
             ChangeAction::Created,
-            3
+            4
         ),
-        "the appliance created with its three fields"
+        "the appliance created with its four fields"
     );
     assert_eq!(
         journaled[1..],

@@ -12,7 +12,8 @@ use std::fmt::Display;
 
 use comptoir_kernel::{
     CalendarDay, Duration, Ratio, Sign, joined_in_french, listed_in_french, said_day,
-    share_for_drawing, shown_amount, shown_amount_of_a_bill, shown_duration, shown_number,
+    share_for_drawing, shown_amount, shown_amount_of_a_bill, shown_count, shown_duration,
+    shown_number, shown_quantity_value,
 };
 use comptoir_profitability::{
     Appliance, ApplianceId, ApplianceReading, ApplianceUse, CostOfAStep, CostsOfTheSteps, Dated,
@@ -35,8 +36,8 @@ use crate::contract::{
     ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, CountedParts, ErrorDto,
     ExactAppliance, ExactAppliances, KwhPriceOnTheAppliances, Ratio as ExactRatio,
     ShownApplianceEnergy, ShownCostOfAStep, ShownNameWithoutAnAppliance, ShownStepHoldingAName,
-    ShownTimeOfTheSteps, StepCostOnItsPage, StepCostsOnItsPage, TypedRefusal,
-    UnknownApplianceOfAStep, WithExact, sentence_of,
+    ShownTimeOfTheSteps, ShownUseOfAnAppliance, StepCostOnItsPage, StepCostsOnItsPage,
+    TypedRefusal, UnknownApplianceOfAStep, WithExact, sentence_of,
 };
 use crate::profitability::{AppliancesById, FullCostsPorts, appliances_of, step_to_cost};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
@@ -424,15 +425,120 @@ fn subtitle_of(count: usize) -> String {
     }
 }
 
+/// The recipes that use an appliance, counted as the column "Sert dans" of Appareils says them:
+/// `5 recettes`, `aucune recette`.
+fn recipes_counted(count: usize) -> String {
+    match count {
+        0 => "aucune recette".to_string(),
+        _ => shown_count(
+            u64::try_from(count).expect("recipes fit a u64"),
+            "recette",
+            "recettes",
+        ),
+    }
+}
+
+/// The recipes that use an appliance, said within a sentence: `sert dans 5 recettes`.
+fn serves_in(count: usize) -> String {
+    match count {
+        0 => "ne sert dans aucune recette".to_string(),
+        _ => format!("sert dans {}", recipes_counted(count)),
+    }
+}
+
 /// The recipes that use an appliance, said: `Sert dans 5 recettes`.
 fn uses_said(count: usize) -> String {
-    match count {
-        0 => "Ne sert dans aucune recette".to_string(),
-        1 => "Sert dans 1 recette".to_string(),
-        _ => format!(
-            "Sert dans {} recettes",
-            shown_number(u64::try_from(count).expect("recipes fit a u64"))
+    let said = serves_in(count);
+    let mut letters = said.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
+/// What an hour of an appliance draws, and costs at the price of the kWh of today, as its
+/// inspector says it: `Une heure de marche : 6 kW × 60 % = 3,6 kWh, soit 0,90 € à 0,25 € le kWh.
+/// Chaque étape qui le nomme en paie sa durée.`
+fn hour_said(appliance: &Appliance, price: Option<&KwhPrice>) -> String {
+    let kwh = appliance.power().times(&appliance.share_of_its_power());
+    let drawn = format!(
+        "Une heure de marche : {} \u{D7} {} = {}\u{A0}kWh",
+        shown_with(appliance.power(), KILOWATTS).0,
+        shown_with(appliance.utilisation(), PERCENT).0,
+        shown_quantity_value(&kwh)
+    );
+    let cost = match price {
+        Some(price) => format!(
+            ", soit {} \u{E0} {} le kWh.",
+            shown_amount(&price.amount().times(&kwh)),
+            shown_amount_of_a_bill(price.amount())
         ),
+        None => ", sans prix du kWh pour la compter.".to_string(),
+    };
+    format!("{drawn}{cost} Chaque \u{E9}tape qui le nomme en paie sa dur\u{E9}e.")
+}
+
+/// The recipes whose steps use an appliance, in the order of their names, each with the time of
+/// its steps on it and the energy they cost a batch at the price of the kWh of today, the time
+/// alone without a price.
+fn uses_of(
+    appliance: &Appliance,
+    steps: &[&recipes::StepUsingAnAppliance],
+    price: Option<&KwhPrice>,
+) -> Vec<ShownUseOfAnAppliance> {
+    let mut times: Vec<(&recipes::NamedRecipe, Duration)> = Vec::new();
+    for step in steps {
+        match times
+            .iter_mut()
+            .find(|(recipe, _)| recipe.id == step.recipe.id)
+        {
+            Some((_, time)) => *time = time.plus(step.time),
+            None => times.push((&step.recipe, step.time)),
+        }
+    }
+    times
+        .into_iter()
+        .map(|(recipe, time)| {
+            let said = match price {
+                Some(price) => format!(
+                    "{}, {}",
+                    shown_duration(&time),
+                    shown_amount(&price.amount().times(&kwh_of(appliance, time)))
+                ),
+                None => shown_duration(&time),
+            };
+            ShownUseOfAnAppliance {
+                recipe_id: recipe.id.to_string(),
+                name: recipe.name.clone(),
+                said,
+            }
+        })
+        .collect()
+}
+
+/// An appliance as Appareils shows it, with the steps that use it, in the order of the names of
+/// their recipes, at the price of the kWh of today.
+fn appliance_on_its_page(
+    appliance: &Appliance,
+    steps: &[&recipes::StepUsingAnAppliance],
+    count: usize,
+    price: Option<&KwhPrice>,
+) -> ApplianceOnItsPage {
+    let shown = shown_appliance(appliance);
+    let said = format!(
+        "{} \u{E0} {}, {}",
+        shown.power,
+        shown.utilisation,
+        serves_in(count)
+    );
+    ApplianceOnItsPage {
+        uses_shown: uses_said(count),
+        recipes_shown: recipes_counted(count),
+        said,
+        hour_said: hour_said(appliance, price),
+        uses: uses_of(appliance, steps, price),
+        uses_meta: (count > 0).then(|| format!("{}, par fourn\u{E9}e", recipes_counted(count))),
+        utilisation_drawn: utilisation_drawn(appliance.utilisation()),
+        appliance: shown,
     }
 }
 
@@ -535,13 +641,16 @@ where
         .iter()
         .map(|appliance| {
             let id = recipes::ApplianceId::from(Uuid::from(appliance.id()));
-            ApplianceOnItsPage {
-                appliance: shown_appliance(appliance),
-                uses_shown: uses_said(steps.recipes_using.get(&id).copied().unwrap_or(0)),
-                utilisation_drawn: utilisation_drawn(appliance.utilisation()),
-            }
+            let using: Vec<&recipes::StepUsingAnAppliance> = steps
+                .using_an_appliance
+                .iter()
+                .filter(|step| step.appliance_id == id)
+                .collect();
+            let count = steps.recipes_using.get(&id).copied().unwrap_or(0);
+            appliance_on_its_page(appliance, &using, count, value_of(&price).ok())
         })
         .collect();
+
     // The step whose energy is highest, the first in the order of the recipes among equals.
     let mut highest: Option<(&recipes::StepUsingAnAppliance, &Appliance, Ratio)> = None;
     for step in &steps.using_an_appliance {

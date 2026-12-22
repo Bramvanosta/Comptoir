@@ -56,6 +56,11 @@
   border-top: 1px solid var(--line);
 }
 
+/* The row that adds while what it adds is written beside the table, as a selected row is drawn. */
+.ui-table-add[data-active] {
+  background: var(--selected);
+}
+
 /* While its last row searches, what it proposes drops out of the table: the table no longer clips
    what it holds, its head keeping its corners inside the border. */
 .ui-table[data-searching] {

@@ -53,16 +53,21 @@ const channelChoice = (page: Page, name: string) =>
   mainOf(page).getByRole("radiogroup", { name: "Canal" }).getByRole("radio", { name });
 const channelMenu = (page: Page, name: string) =>
   toolbarOf(page).getByRole("button", { name: `Autres actions, le canal ${name}` });
-const applianceMenu = (page: Page, name: string) =>
-  mainOf(page).getByRole("button", { name: `Actions de ${name}` });
+const applianceRow = (page: Page, name: string) =>
+  mainOf(page)
+    .getByRole("table", { name: "Appareils" })
+    .locator("tbody tr")
+    .filter({ has: page.locator(".ui-row-text > b", { hasText: new RegExp(`^${name}$`, "u") }) });
+const deleteTheAppliance = (page: Page) =>
+  page
+    .getByRole("region", { name: "Appareil" })
+    .getByRole("button", { name: "Supprimer l'appareil" });
 const menuOf = (page: Page) => page.getByRole("menu");
 const entry = (page: Page, name: string) => page.getByRole("menuitem", { name });
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const sheetOf = (page: Page) => page.getByRole("alertdialog");
 const rowNames = (page: Page) =>
-  mainOf(page)
-    .getByRole("list", { name: "Appareils" })
-    .locator(".ui-row:not([data-sunken]) .ui-row-text > b");
+  mainOf(page).getByRole("table", { name: "Appareils" }).locator("tbody .ui-row-text > b");
 const sidebarEntry = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Navigation" })
@@ -522,22 +527,7 @@ async function openTheAppliances(page: Page, state: string): Promise<void> {
   await openScreen(page, { screen: Screen.Appliance, state });
 }
 
-test("CPT-16.22 AC4: the menu … of an appliance holds Modifier l'appareil and Supprimer l'appareil with ⌘⌫, as in Appareil-menu-supprimer", async ({
-  page,
-}) => {
-  await openTheAppliances(page, "menu-delete");
-
-  await applianceMenu(page, CHILLER.name).click();
-
-  await expect(menuOf(page).getByRole("menuitem")).toHaveText([
-    "Modifier l'appareil",
-    "Supprimer l'appareil⌘⌫",
-  ]);
-  await entry(page, "Supprimer l'appareil").hover();
-  await keepScreen(page);
-});
-
-test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behind its banner and Annuler brings it back; Four ventilé, which steps use, opens the sheet that names its recipes, nothing written", async ({
+test("CPT-16.22 AC4, CPT-39: the cooling cell, which no step uses, deleted from its inspector, leaves the table behind its banner and Annuler brings it back, selected; Four ventilé, which steps use, opens the sheet that names its recipes, nothing written", async ({
   page,
 }) => {
   await openTheAppliances(page, "deleted");
@@ -553,8 +543,8 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
   });
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebarCounting("3") });
 
-  await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil").click();
+  await applianceRow(page, CHILLER.name).click();
+  await deleteTheAppliance(page).click();
 
   await expect(banner(page)).toContainText("Appareil Cellule de refroidissement supprimé");
   await expect(rowNames(page)).toHaveText([
@@ -566,7 +556,7 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
     "3 appareils dont l'énergie se compte à l'étape",
   );
   await expect(sidebarEntry(page, "Appareils")).toHaveText("Appareils3");
-  await expect(applianceMenu(page, OVEN.name)).toBeFocused();
+  await expect(applianceRow(page, "Batteur mélangeur")).toHaveAttribute("aria-current", "true");
   expect(deleted).toHaveLength(1);
   await checkScreen(page);
 
@@ -580,7 +570,8 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
   await banner(page).getByRole("button", { name: "Annuler", exact: true }).click();
 
   await expect(rowNames(page)).toHaveText(APPLIANCES.map(({ appliance }) => appliance.name));
-  await expect(applianceMenu(page, CHILLER.name)).toBeFocused();
+  await expect(applianceRow(page, CHILLER.name)).toHaveAttribute("aria-current", "true");
+  await expect(applianceRow(page, CHILLER.name)).toBeFocused();
   expect(undone).toHaveLength(1);
 
   const refused = failCommand(page, {
@@ -588,8 +579,8 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
     arguments: [OVEN.id],
     refusal: { kind: "appliance_in_use", message: MESSAGE, data: OVEN_IN_USE },
   });
-  await applianceMenu(page, OVEN.name).click();
-  await entry(page, "Supprimer l'appareil").click();
+  await applianceRow(page, OVEN.name).click();
+  await deleteTheAppliance(page).click();
 
   const sheet = sheetOf(page);
   await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(
@@ -608,12 +599,12 @@ test("CPT-16.22 AC4: the cooling cell, which no step uses, leaves the list behin
 
   await expect(sheetOf(page)).toHaveCount(0);
   await expect(rowNames(page)).toHaveText(APPLIANCES.map(({ appliance }) => appliance.name));
-  await expect(applianceMenu(page, OVEN.name)).toBeFocused();
+  await expect(deleteTheAppliance(page)).toBeFocused();
   await expect(banner(page)).toHaveCount(0);
   expect(refused).toHaveLength(1);
 });
 
-test("CPT-16.22: ⌘⌫ deletes the appliance whose … has the focus, once while the core has not answered, and nothing when no … has it", async ({
+test("CPT-16.22, CPT-39: ⌘⌫ deletes the appliance selected, once while the core has not answered, and nothing while a field has the focus", async ({
   page,
 }) => {
   await openTheAppliances(page, "deleted-by-the-keys");
@@ -629,17 +620,20 @@ test("CPT-16.22: ⌘⌫ deletes the appliance whose … has the focus, once whil
   });
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebarCounting("3") });
 
-  await mainOf(page).getByRole("textbox", { name: "Nouvel appareil" }).focus();
+  await applianceRow(page, CHILLER.name).click();
+  await page
+    .getByRole("region", { name: "Appareil" })
+    .getByRole("textbox", { name: "Nom" })
+    .focus();
   await chooseInTheMenu(page, "delete");
   await nextFrames(page);
   expect(held.received).toHaveLength(0);
   expect(commandsCalledBy(page)).not.toContain("delete_appliance");
-  await applianceMenu(page, CHILLER.name).focus();
+  await applianceRow(page, CHILLER.name).focus();
   await chooseInTheMenu(page, "delete");
   await expect.poll(() => held.received.length).toBe(1);
   await chooseInTheMenu(page, "delete");
-  await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil").click();
+  await deleteTheAppliance(page).click();
   held.release();
   await held.handedBack();
 
@@ -648,16 +642,16 @@ test("CPT-16.22: ⌘⌫ deletes the appliance whose … has the focus, once whil
   expect(held.received).toHaveLength(1);
 });
 
-test("CPT-16.22: a deletion of an appliance the core does not answer is said under the list, and the appliance stays", async ({
+test("CPT-16.22: a deletion of an appliance the core does not answer is said under the table, and the appliance stays", async ({
   page,
 }) => {
   await openTheAppliances(page, "not-deleted");
   failToReachCommand(page, { command: "deleteAppliance", arguments: [CHILLER.id] });
 
-  await applianceMenu(page, CHILLER.name).click();
-  await entry(page, "Supprimer l'appareil").click();
+  await applianceRow(page, CHILLER.name).click();
+  await deleteTheAppliance(page).click();
 
-  await expect(mainOf(page).getByRole("alert")).toHaveText(
+  await expect(mainOf(page).locator(".ui-content").getByRole("alert")).toHaveText(
     "L'appareil Cellule de refroidissement n'a pas été supprimé. Comptoir ne répond pas. Réessaie dans un instant.",
   );
   await expect(rowNames(page)).toHaveText(APPLIANCES.map(({ appliance }) => appliance.name));
@@ -670,10 +664,18 @@ test("CPT-16.22: a deletion of an appliance the core does not answer is said und
     arguments: [{ name: "Laminoir", power: "0,75", utilisation: "40 %" }],
     answer: laminoir,
   });
-  const form = mainOf(page).getByRole("form", { name: "Nouvel appareil" });
-  await form.getByRole("textbox", { name: "Nouvel appareil" }).fill("Laminoir");
+  answerCommand(page, {
+    command: "readAppliancesPage",
+    arguments: [],
+    answer: { ...THE_APPLIANCES, appliances: [...APPLIANCES] },
+  });
+  await mainOf(page).getByRole("button", { name: "Nouvel appareil" }).click();
+  const form = page.getByRole("region", { name: "Appareil" }).getByRole("form", {
+    name: "Nouvel appareil",
+  });
+  await form.getByRole("textbox", { name: "Nom" }).fill("Laminoir");
   await form.getByRole("textbox", { name: "Puissance" }).fill("0,75");
   await form.getByRole("textbox", { name: "Utilisation" }).fill("40 %");
-  await form.getByRole("button", { name: "Ajouter" }).click();
-  await expect(mainOf(page).getByRole("alert")).toHaveCount(0);
+  await form.getByRole("button", { name: "Ajouter l'appareil" }).click();
+  await expect(mainOf(page).locator(".ui-content").getByRole("alert")).toHaveCount(0);
 });

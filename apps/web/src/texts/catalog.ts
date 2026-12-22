@@ -45,6 +45,7 @@ export const catalog = {
   icons: {
     ofTheRecipe: "Icône de la recette",
     ofTheArticle: "Icône de l'article",
+    ofTheAppliance: "Icône de l'appareil",
     // The name of the badge, which shows the icon alone: `Icône : Tartelette`.
     badge: "Icône\u202f: {{name}}",
     search: "Chercher une icône",
@@ -812,32 +813,37 @@ export const catalog = {
       link: "Relier à un appareil",
       create: "Créer cet appareil",
       linkFailed: "{{name}} n'a pas été relié. {{why}}",
-      // The appliances.
+      // The table of the appliances (acceptance of 0.3.0-rc.3, CPT-39), or its empty state.
       title: "Appareils",
       meta: "la puissance de la plaque signalétique",
+      applianceColumn: "Appareil",
+      servesIn: "Sert dans",
+      addAppliance: "Ajouter un appareil",
+      empty: "Pas encore d'appareil",
+      emptyText:
+        "Le four, la plaque, le batteur\u202f: ce qui tire de l'électricité le temps d'une étape. Chaque recette en paie l'énergie\u202f: puissance × durée de l'étape × utilisation × prix du kWh.",
       // The bar of a row, said with the core's figure: `Utilisation 60 %`.
       utilisationBar: "Utilisation {{utilisation}}",
-      actions: "Actions de {{name}}",
-      edit: "Modifier l'appareil",
       // Its deletion behind its banner (CPT-16.22), and the sheet of a deletion the core refused,
       // under its sentence.
       delete: "Supprimer l'appareil",
       deleted: "Appareil {{name}} supprimé",
       cannotBeDeleted: "{{name}} ne peut pas être supprimé",
       notDeleted: "L'appareil {{name}} n'a pas été supprimé. {{why}}",
-      // The form of a new appliance, the last row of the list, and of an appliance changed.
+      // The appliance selected in the inspector, each field saved once left, and the new one.
+      inspector: "Appareil",
+      theAppliance: "L'appareil",
       name: "Nom",
       power: "Puissance",
       powerPlaceholder: "kW",
+      powerHint: "Celle de sa plaque signalétique.",
       utilisation: "Utilisation",
+      utilisationHint: "La part du temps où il tire sa pleine puissance.",
       // The utilisation of a new appliance until another is typed, as the core writes 100 %.
       utilisationGiven: "100\u00a0%",
-      add: "Ajouter",
+      addTheAppliance: "Ajouter l'appareil",
       adding: "Ajout en cours",
-      editing: "Modification de {{name}}",
       cancel: "Annuler",
-      save: "Enregistrer",
-      saving: "Enregistrement en cours",
       nameMissing: "Écris le nom de l'appareil.",
       nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
       nameTaken: "Un autre appareil porte déjà ce nom.",
@@ -852,12 +858,6 @@ export const catalog = {
       kwhHeld: "{{held}}, dans Réglages, Établissement",
       kwhMissing: "Prix du kWh à donner, dans Réglages, Établissement",
       kwhMissingSaid: "Sans lui, l'énergie des étapes n'est pas comptée.",
-      // The inspector: how the energy of a step is counted.
-      inspector: "Énergie d'une étape",
-      howCounted: "Comment se compte l'énergie d'une étape",
-      formula: "Puissance × durée de l'étape × utilisation × prix du kWh.",
-      utilisationSaid:
-        "L'utilisation dit quelle part du temps l'appareil tire sa pleine puissance : un four chaud ne chauffe pas en continu. Seuls les appareils principaux sont ici ; le reste de l'électricité est dans les charges fixes.",
     },
     // The popover that creates the appliance of a name a step holds, its power and its
     // utilisation: from the reading of a photo (CPT-11.11) and from a step (CPT-11.7).

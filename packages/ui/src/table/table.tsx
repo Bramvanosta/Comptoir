@@ -48,6 +48,8 @@ export type TableProps = {
     readonly icon?: Icon;
     readonly onAdd: () => void;
     readonly search?: ReactNode;
+    /** What it adds is being written in the inspector: the row drawn as a selected row is. */
+    readonly isActive?: boolean;
   };
 };
 
@@ -143,7 +145,12 @@ export function Table({
         </tbody>
       </table>
       {add === undefined ? null : add.search === undefined ? (
-        <button type="button" className="ui-row-add ui-table-add" onClick={add.onAdd}>
+        <button
+          type="button"
+          className="ui-row-add ui-table-add"
+          data-active={add.isActive === true ? "" : undefined}
+          onClick={add.onAdd}
+        >
           <AddIcon />
           <span className="ui-row-add-text">{add.label}</span>
         </button>

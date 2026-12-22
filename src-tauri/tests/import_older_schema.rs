@@ -1009,6 +1009,40 @@ async fn cpt_11_5_ac5_a_database_before_the_appliance_of_a_step_keeps_every_name
     opened.close().await;
 }
 
+/// The icon of each appliance, by its name, as the table holds it.
+async fn appliance_icons_kept(database: &Database) -> Vec<(String, Option<String>)> {
+    sqlx::query_as("SELECT name, icon FROM appliance ORDER BY name")
+        .fetch_all(database.pool())
+        .await
+        .expect("the icons of the appliances")
+}
+
+/// CPT-39: an appliance of a database before the icon of an appliance has the icon its name
+/// suggests once opened or imported: the oven, its own.
+#[tokio::test]
+async fn cpt_39_an_appliance_of_a_database_before_its_icon_has_the_icon_its_name_suggests_once_opened_or_imported()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_appliance_of_a_step(folder.path()).await;
+    let station = an_empty_station().await;
+    let opened_folder = TempDir::new().expect("a data folder");
+    std::fs::copy(&file, opened_folder.path().join("comptoir.db")).expect("the older database");
+
+    station
+        .database
+        .import_into_empty(&file, import_day())
+        .await
+        .expect("the import");
+    let opened = Database::open(opened_folder.path())
+        .await
+        .expect("the older database, migrated");
+
+    let icons = vec![("Four ventilé".to_string(), Some("four".to_string()))];
+    assert_eq!(appliance_icons_kept(&station.database).await, icons);
+    assert_eq!(appliance_icons_kept(&opened).await, icons);
+    opened.close().await;
+}
+
 /// The recipes and the articles of the older export, each by its identifier and its name, as the
 /// file holds them.
 async fn rows_of_the_older_export(file: &Path) -> Vec<(&'static str, Vec<(String, String)>)> {

@@ -238,8 +238,13 @@ export function VenueScreen(): ReactElement {
         <FixedChargesTable
           charges={charges}
           shown={shown}
-          selected={selected?.id}
-          onSelect={setChosen}
+          // While a charge is created, no row is selected: the row that adds is, as it is drawn.
+          selected={isCreating ? undefined : selected?.id}
+          isAdding={isCreating}
+          onSelect={(id) => {
+            setIsCreating(false);
+            setChosen(id);
+          }}
           onAdd={() => setIsCreating(true)}
         />
       </Columns>

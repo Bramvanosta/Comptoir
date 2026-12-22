@@ -27,15 +27,22 @@ async fn the_page(station: &StationOfM2) -> Value {
 }
 
 /// An appliance as the screen shows it, without its identifier: its name, its power and its
-/// utilisation, and the recipes that use it said.
-fn appliance(name: &str, power: &str, utilisation: &str, uses: &str) -> Value {
+/// utilisation, its icon, and the recipes that use it said and counted.
+fn appliance(
+    (name, icon): (&str, &str),
+    power: &str,
+    utilisation: &str,
+    (uses, recipes): (&str, &str),
+) -> Value {
     json!({
         "name": name,
         "power": format!("{power}{NBSP}kW"),
         "powerValue": power,
         "utilisation": format!("{utilisation}{NBSP}%"),
         "utilisationValue": utilisation,
+        "icon": icon,
         "uses": uses,
+        "recipes": recipes,
         "drawn": utilisation,
     })
 }
@@ -53,6 +60,7 @@ fn appliances_of(page: &Value) -> Vec<Value> {
                 .expect("an appliance")
                 .remove("id");
             appliance["uses"] = shown["usesShown"].clone();
+            appliance["recipes"] = shown["recipesShown"].clone();
             appliance["drawn"] = shown["utilisationDrawn"].clone();
             appliance
         })
@@ -93,24 +101,34 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
         appliances_of(&page),
         vec![
             appliance(
-                "Batteur m\u{E9}langeur",
+                ("Batteur m\u{E9}langeur", "batteur"),
                 "0,8",
                 "100",
-                "Sert dans 1 recette"
+                ("Sert dans 1 recette", "1 recette")
             ),
-            appliance("Bouilloire", "2", "100", "Sert dans 1 recette"),
             appliance(
-                "Cellule de refroidissement",
+                ("Bouilloire", "bouilloire"),
+                "2",
+                "100",
+                ("Sert dans 1 recette", "1 recette")
+            ),
+            appliance(
+                ("Cellule de refroidissement", "cellule-refroidissement"),
                 "1,2",
                 "100",
-                "Ne sert dans aucune recette"
+                ("Ne sert dans aucune recette", "aucune recette")
             ),
-            appliance("Four ventil\u{E9}", "6", "60", "Sert dans 5 recettes"),
             appliance(
-                "Plaque \u{E0} induction",
+                ("Four ventil\u{E9}", "four"),
+                "6",
+                "60",
+                ("Sert dans 5 recettes", "5 recettes")
+            ),
+            appliance(
+                ("Plaque \u{E0} induction", "plaque-cuisson"),
                 "3,5",
                 "100",
-                "Sert dans 5 recettes"
+                ("Sert dans 5 recettes", "5 recettes")
             ),
         ]
     );
@@ -146,5 +164,81 @@ async fn cpt_11_10_ac4_without_a_price_of_the_kwh_the_screen_answers_neither_pri
         (page["kwhPrice"].clone(), page["exampleStep"].clone()),
         (Value::Null, Value::Null)
     );
-    assert_eq!(page["appliances"], priced["appliances"]);
+    assert_eq!(appliances_of(&page), appliances_of(&priced));
+    let oven = &page["appliances"][3];
+    assert_eq!(
+        oven["hourSaid"],
+        json!(format!(
+            "Une heure de marche : 6{NBSP}kW \u{D7} 60{NBSP}% = 3,6{NBSP}kWh, sans prix du kWh \
+             pour la compter. Chaque \u{E9}tape qui le nomme en paie sa dur\u{E9}e."
+        ))
+    );
+    assert_eq!(oven["uses"][0]["said"], json!("12 min"));
+}
+
+/// CPT-39: the inspector of an appliance as the core writes it: what its head says under its
+/// name, what an hour of it costs, and the recipes that use it in the order of their names, each
+/// with the time of its steps on it and their energy per batch; nothing for an appliance none uses.
+#[tokio::test]
+async fn cpt_39_the_inspector_of_an_appliance_is_written_by_the_core() {
+    let station = the_example_of_m2();
+
+    let page = the_page(&station).await;
+
+    let oven = &page["appliances"][3];
+    assert_eq!(
+        oven["said"],
+        json!(format!("6{NBSP}kW \u{E0} 60{NBSP}%, sert dans 5 recettes"))
+    );
+    assert_eq!(
+        oven["hourSaid"],
+        json!(format!(
+            "Une heure de marche : 6{NBSP}kW \u{D7} 60{NBSP}% = 3,6{NBSP}kWh, soit \
+             0,90{NBSP}\u{20AC} \u{E0} 0,25{NBSP}\u{20AC} le kWh. Chaque \u{E9}tape qui le nomme \
+             en paie sa dur\u{E9}e."
+        ))
+    );
+    assert_eq!(oven["usesMeta"], json!("5 recettes, par fourn\u{E9}e"));
+    let uses: Vec<(&Value, &Value)> = oven["uses"]
+        .as_array()
+        .expect("the recipes of the oven")
+        .iter()
+        .map(|used| (&used["name"], &used["said"]))
+        .collect();
+    assert_eq!(
+        uses,
+        [
+            (
+                &json!("Cookie chocolat noisette"),
+                &json!(format!("12 min, 0,18{NBSP}\u{20AC}"))
+            ),
+            (
+                &json!("Financier noisette"),
+                &json!(format!("15 min, 0,23{NBSP}\u{20AC}"))
+            ),
+            (
+                &json!("Flan vanille"),
+                &json!(format!("50 min, 0,75{NBSP}\u{20AC}"))
+            ),
+            (
+                &json!("Paris-brest individuel"),
+                &json!(format!("40 min, 0,60{NBSP}\u{20AC}"))
+            ),
+            (
+                &json!("Tartelette citron meringu\u{E9}e"),
+                &json!(format!("25 min, 0,38{NBSP}\u{20AC}"))
+            ),
+        ]
+    );
+    let chiller = &page["appliances"][2];
+    assert_eq!(
+        (chiller["uses"].clone(), chiller["usesMeta"].clone()),
+        (json!([]), Value::Null)
+    );
+    assert_eq!(
+        chiller["said"],
+        json!(format!(
+            "1,2{NBSP}kW \u{E0} 100{NBSP}%, ne sert dans aucune recette"
+        ))
+    );
 }

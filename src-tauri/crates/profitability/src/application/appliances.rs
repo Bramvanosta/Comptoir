@@ -1,8 +1,10 @@
-//! The use cases of the appliances of the venue: create an appliance, rename it, change its power
-//! and its utilisation, delete one no step uses (CPT-16.20), and read the appliances. Its
+//! The use cases of the appliances of the venue: create an appliance, rename it, change its power,
+//! its utilisation and its icon, delete one no step uses (CPT-16.20), and read the appliances. Its
 //! deletion, and the undo of its creation (CPT-16.8), are undone back under its identifier. Each
-//! write is journaled as `appliance` with its fields `name`, `power`, in kW, and `utilisation`, in
-//! percent, the two numbers in the exact wire form of a ratio.
+//! write is journaled as `appliance` with its fields `name`, `power`, in kW, `utilisation`, in
+//! percent, the two numbers in the exact wire form of a ratio, and `icon`, the key of its icon; an
+//! entry kept before the icon holds none, and an appliance it brings back takes the icon its name
+//! suggests.
 
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, UndoOutcome, ValuesBefore, WriteFailure, WriteUnit,
@@ -24,10 +26,11 @@ use crate::domain::appliance::{
 pub const APPLIANCE_OBJECT_KIND: &str = "appliance";
 
 /// Every field of an appliance, in the order the change journal lists them.
-const APPLIANCE_FIELDS: [ApplianceField; 3] = [
+const APPLIANCE_FIELDS: [ApplianceField; 4] = [
     ApplianceField::Name,
     ApplianceField::Power,
     ApplianceField::Utilisation,
+    ApplianceField::Icon,
 ];
 
 fn field_name(field: ApplianceField) -> &'static str {
@@ -35,17 +38,19 @@ fn field_name(field: ApplianceField) -> &'static str {
         ApplianceField::Name => "name",
         ApplianceField::Power => "power",
         ApplianceField::Utilisation => "utilisation",
+        ApplianceField::Icon => "icon",
     }
 }
 
 /// The value of a field of an appliance as the change journal keeps it: its name as it is
 /// written, its power in kW and its utilisation in percent, each in the exact wire form of a
-/// ratio.
+/// ratio, and the key of its icon.
 fn field_value(appliance: &Appliance, field: ApplianceField) -> Value {
     match field {
         ApplianceField::Name => json!(appliance.name().value()),
         ApplianceField::Power => journaled_ratio(Some(appliance.power())),
         ApplianceField::Utilisation => journaled_ratio(Some(appliance.utilisation())),
+        ApplianceField::Icon => json!(appliance.icon().as_str()),
     }
 }
 
@@ -116,6 +121,7 @@ where
         name,
         power,
         utilisation,
+        icon: None,
     };
     let appliance = match Appliance::define(description) {
         Ok(appliance) => appliance,
@@ -212,23 +218,32 @@ pub async fn rename_appliance_in_a_unit<S: ApplianceRepository>(
     Ok(Ok(after))
 }
 
-/// The power and the utilisation a person gives an appliance, its name kept, and who changes it,
-/// as the change journal names it.
+/// The fields a change gives an appliance, its name kept: each not given keeps the value it had.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ApplianceFieldsGiven {
+    /// The rated power, in kW.
+    pub power: Option<Ratio>,
+    /// The utilisation, in percent.
+    pub utilisation: Option<Ratio>,
+    /// The key of its icon in the catalogue.
+    pub icon: Option<String>,
+}
+
+/// The power, the utilisation and the icon a person gives an appliance, its name kept, and who
+/// changes it, as the change journal names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChangeApplianceRequest {
     pub id: ApplianceId,
-    /// The rated power, in kW; the one it had when none is given.
-    pub power: Option<Ratio>,
-    /// The utilisation, in percent; the one it had when none is given.
-    pub utilisation: Option<Ratio>,
+    pub given: ApplianceFieldsGiven,
     pub actor: Actor,
 }
 
-/// Changes the power and the utilisation of an appliance, its name kept, and records in the
-/// change journal the fields whose value differs, each with its value before and after, both as
-/// one unit. A field not given keeps the value it had. A change that changes nothing keeps
-/// nothing and records nothing; a power of zero or below, or a utilisation of zero or below or
-/// above 100 %, is refused on its field, and nothing is written. Gives the appliance after.
+/// Changes the power, the utilisation or the icon of an appliance, its name kept, and records in
+/// the change journal the fields whose value differs, each with its value before and after, both
+/// as one unit. A field not given keeps the value it had. A change that changes nothing keeps
+/// nothing and records nothing; a power of zero or below, a utilisation of zero or below or above
+/// 100 %, or a key none of the catalogue, is refused on its field, and nothing is written. Gives
+/// the appliance after.
 pub async fn change_appliance<U>(
     ports: AppliancePorts<'_, U>,
     request: ChangeApplianceRequest,
@@ -237,26 +252,20 @@ where
     U: WriteUnit,
     U::Stores: ApplianceRepository<Error = U::Error>,
 {
-    let ChangeApplianceRequest {
-        id,
-        power,
-        utilisation,
-        actor,
-    } = request;
+    let ChangeApplianceRequest { id, given, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        change_with_its_entry(stores, entries, id, power.clone(), utilisation.clone()).await
+        change_with_its_entry(stores, entries, id, given.clone()).await
     };
     ports.writes.run(&actor, work).await
 }
 
-/// Changes the power and the utilisation of an appliance and records the fields that differ, as
-/// `change_appliance` does, through the stores of a unit.
+/// Changes the power, the utilisation or the icon of an appliance and records the fields that
+/// differ, as `change_appliance` does, through the stores of a unit.
 pub(super) async fn change_with_its_entry<S>(
     stores: &mut S,
     entries: &mut Entries,
     id: ApplianceId,
-    power: Option<Ratio>,
-    utilisation: Option<Ratio>,
+    given: ApplianceFieldsGiven,
 ) -> Result<Outcome<Written<Appliance>>, S::Error>
 where
     S: ApplianceRepository,
@@ -264,9 +273,14 @@ where
     let Some(before) = stores.find_appliance_for_change(id).await? else {
         return Ok(Outcome::Undo(Err(unknown_appliance(id))));
     };
-    let power = power.unwrap_or_else(|| before.power().clone());
-    let utilisation = utilisation.unwrap_or_else(|| before.utilisation().clone());
-    let change = match before.with_power_and_utilisation(power, utilisation) {
+    let power = given.power.unwrap_or_else(|| before.power().clone());
+    let utilisation = given
+        .utilisation
+        .unwrap_or_else(|| before.utilisation().clone());
+    let icon = given
+        .icon
+        .unwrap_or_else(|| before.icon().as_str().to_string());
+    let change = match before.with_power_utilisation_and_icon(power, utilisation, &icon) {
         Ok(change) => change,
         Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
     };
@@ -390,7 +404,8 @@ pub(super) async fn remove_with_its_entry<S: ApplianceRepository>(
 
 /// Brings back an appliance removed, under its identifier, with the value every field had, and
 /// records its creation, through the stores of a unit: the undo of the undo of its creation
-/// (CPT-16.8). Refused as `name_taken` when another appliance has its name since; a deletion that
+/// (CPT-16.8). An entry kept before the icon holds none: the appliance takes the one its name
+/// suggests. Refused as `name_taken` when another appliance has its name since; a deletion that
 /// does not hold what an appliance is, as `unreadable`.
 pub(super) async fn restore_with_its_entry<S: ApplianceRepository>(
     stores: &mut S,
@@ -403,6 +418,7 @@ pub(super) async fn restore_with_its_entry<S: ApplianceRepository>(
             name: before.text("name")?.to_string(),
             power: before.ratio("power")?,
             utilisation: Some(before.ratio("utilisation")?),
+            icon: before.optional_text("icon")?.map(str::to_string),
         };
         Appliance::define(description)
             .map_err(|refusal| undo_refused(UndoOutcome::Unreadable, refusal.message))

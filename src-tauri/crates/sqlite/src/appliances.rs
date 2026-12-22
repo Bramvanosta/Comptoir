@@ -1,4 +1,5 @@
-//! The appliances of Profitability on SQLite, in the table `appliance` (migration 0023), read back
+//! The appliances of Profitability on SQLite, in the table `appliance` (migrations 0023 and 0041,
+//! its icon), read back
 //! through the domain: a row the domain refuses, a utilisation above 100 % among them, is a
 //! corrupted one, whose read fails rather than give a value half read. A unit holds the lock of
 //! writing from its first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read.
@@ -6,16 +7,24 @@
 use comptoir_kernel::{Ratio, RatioWireForm};
 use comptoir_profitability::{
     Appliance, ApplianceAddition, ApplianceDescription, ApplianceId, ApplianceReading,
-    ApplianceRenaming, ApplianceRepository,
+    ApplianceRenaming, ApplianceRepository, ICON_OF_AN_APPLIANCE,
 };
 use sqlx::{Executor, Sqlite};
 
 use crate::rows::{corrupted, id_of};
 use crate::{SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 
-/// The columns of an appliance: its identifier, its name, and the two of its power and of its
-/// utilisation.
-type ApplianceRow = (String, String, String, String, String, String);
+/// The columns of an appliance: its identifier, its name, the two of its power and of its
+/// utilisation, and its icon.
+type ApplianceRow = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+);
 
 /// The statement that reads appliances, its columns in the order of `ApplianceRow`, followed by
 /// what it is given: a literal, so that sqlx takes it as a statement written in the code.
@@ -23,7 +32,7 @@ macro_rules! select_appliances {
     ($rest:literal) => {
         concat!(
             "SELECT id, name, power_numerator, power_denominator, utilisation_numerator, ",
-            "utilisation_denominator FROM appliance ",
+            "utilisation_denominator, icon FROM appliance ",
             $rest
         )
     };
@@ -31,7 +40,7 @@ macro_rules! select_appliances {
 
 /// The appliance a row holds, through the domain.
 fn appliance_of(row: ApplianceRow) -> Result<Appliance, sqlx::Error> {
-    let (id, name, power_numerator, power_denominator, numerator, denominator) = row;
+    let (id, name, power_numerator, power_denominator, numerator, denominator, icon) = row;
     // The identifier first: a failure that names the appliance names an identifier the domain
     // takes, never the text of a row kept past the checks.
     let id: ApplianceId = id_of("appliance", &id)?.into();
@@ -51,6 +60,9 @@ fn appliance_of(row: ApplianceRow) -> Result<Appliance, sqlx::Error> {
         name,
         power,
         utilisation: Some(utilisation),
+        // Null only between the migration that made the column and the icons given after it: the
+        // domain then gives the one the name suggests, as they are given.
+        icon,
     };
     Appliance::define(description).map_err(|refusal| said(&refusal.message))
 }
@@ -111,7 +123,7 @@ impl ApplianceRepository for SqliteStores {
         let utilisation = RatioWireForm::of(appliance.utilisation());
         let done = sqlx::query(
             "INSERT INTO appliance (id, name, folded_name, power_numerator, power_denominator, \
-             utilisation_numerator, utilisation_denominator) VALUES (?, ?, ?, ?, ?, ?, ?) \
+             utilisation_numerator, utilisation_denominator, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (folded_name) DO NOTHING",
         )
         .bind(appliance.id().to_string())
@@ -121,6 +133,7 @@ impl ApplianceRepository for SqliteStores {
         .bind(power.denominator)
         .bind(utilisation.numerator)
         .bind(utilisation.denominator)
+        .bind(appliance.icon().as_str())
         .execute(self.connection())
         .await?;
         Ok(if done.rows_affected() == 1 {
@@ -165,18 +178,19 @@ impl ApplianceRepository for SqliteStores {
         })
     }
 
-    /// The power and the utilisation alone: the name has its own write.
+    /// The power, the utilisation and the icon: the name has its own write.
     async fn replace_appliance(&mut self, appliance: &Appliance) -> Result<bool, sqlx::Error> {
         let power = RatioWireForm::of(appliance.power());
         let utilisation = RatioWireForm::of(appliance.utilisation());
         let done = sqlx::query(
             "UPDATE appliance SET power_numerator = ?, power_denominator = ?, \
-             utilisation_numerator = ?, utilisation_denominator = ? WHERE id = ?",
+             utilisation_numerator = ?, utilisation_denominator = ?, icon = ? WHERE id = ?",
         )
         .bind(power.numerator)
         .bind(power.denominator)
         .bind(utilisation.numerator)
         .bind(utilisation.denominator)
+        .bind(appliance.icon().as_str())
         .bind(appliance.id().to_string())
         .execute(self.connection())
         .await?;
@@ -192,4 +206,39 @@ impl ApplianceRepository for SqliteStores {
             .await?;
         Ok(done.rows_affected() == 1)
     }
+}
+
+/// Gives each appliance kept without an icon, one kept before its column (migration 41), the icon
+/// its name suggests, or the flame, in one unit: run as the database opens after its migrations
+/// and as an import brings an export to the current schema. Changes nothing of an appliance that
+/// has one, and journals nothing: no person changed the appliance. Does nothing when the table has
+/// no such column, as under the migrations of a test.
+pub(crate) async fn give_each_appliance_its_icon(
+    connection: &mut sqlx::SqliteConnection,
+) -> Result<(), sqlx::Error> {
+    use sqlx::Connection;
+
+    let mut unit = connection.begin().await?;
+    let has_the_column: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('appliance') WHERE name = 'icon')",
+    )
+    .fetch_one(&mut *unit)
+    .await?;
+    if !has_the_column {
+        return Ok(());
+    }
+    let without: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, name FROM appliance WHERE icon IS NULL")
+            .fetch_all(&mut *unit)
+            .await?;
+    for (id, name) in without {
+        let icon = comptoir_icons::suggested_for(&name)
+            .map_or(ICON_OF_AN_APPLIANCE, comptoir_icons::IconKey::as_str);
+        sqlx::query("UPDATE appliance SET icon = ? WHERE id = ?")
+            .bind(icon)
+            .bind(&id)
+            .execute(&mut *unit)
+            .await?;
+    }
+    unit.commit().await
 }
