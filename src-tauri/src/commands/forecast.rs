@@ -39,13 +39,15 @@ use super::undo::reason_of_the_undo;
 use crate::contract::{
     AmountOverTheYearGiven, AmountOverTheYearShown, AssumptionSourceKey, ByMarketGiven,
     ByMarketShown, CalendarMonth, CalendarMonthChange, ContributionBaseKey, ErrorDto,
+    ExactForecastSale, ExactForecastSales, ExactListedSale, ExactSaleLine, ExactSaleUnit,
     ForecastChangeGiven, ForecastLine, ForecastMissing, ForecastNeed, ForecastNeedKey,
     ForecastNotStarted, ForecastProductLine, ForecastSaleAddition, ForecastSaleChange,
     ForecastSaleWayShown, ForecastSaleWritten, ForecastStarted, GatheringGiven, GatheringShown,
     HelperShown, ListedForecastSale, MarketAmountGiven, MarketForecastKey, ProductKind,
-    ProductLineGiven, RefusedField, SaleTagTone, SaleWayGiven, SaleWayKey, SeasonKey,
-    ShownCalendar, ShownForecast, ShownForecastSale, ShownForecastSales, SoldProduct, UndoReason,
-    VatPeriodKey, VisitorsAndBasketGiven, VisitorsAndBasketShown, sentence_of,
+    ProductLineGiven, Ratio as ExactRatio, RefusedField, SaleTagTone, SaleWayGiven, SaleWayKey,
+    SeasonKey, ShownCalendar, ShownForecast, ShownForecastSale, ShownForecastSales, SoldProduct,
+    UndoReason, VatPeriodKey, VisitorsAndBasketGiven, VisitorsAndBasketShown, WithExact,
+    sentence_of,
 };
 use crate::forecast::{ForecastNeedsReading, WhatTheForecastNeeds};
 
@@ -838,6 +840,59 @@ impl SalesRead {
             .map_or_else(Amount::zero, |sale| sale.year().turnover)
     }
 
+    /// The exact turnover of the first year and of each sale, in the order of the list.
+    fn exact_listed(&self) -> ExactForecastSales {
+        let total = (self.year.as_ref()).map_or_else(Amount::zero, SalesOfTheYear::turnover);
+        ExactForecastSales {
+            turnover: ExactRatio::of(total.euros()),
+            sales: (self.sales.iter())
+                .map(|(sale, _)| ExactListedSale {
+                    turnover: ExactRatio::of(self.turnover_of(sale.id()).euros()),
+                })
+                .collect(),
+        }
+    }
+
+    /// The exact figures of one sale's inspector: its turnover, its unit and each line of its
+    /// basket or its market, a line no longer on the channel worth nothing as its line says.
+    fn exact_inspector(&self, id: SaleId) -> Option<ExactForecastSale> {
+        let (sale, unit) = self.sales.iter().find(|(sale, _)| sale.id() == id)?;
+        let lines: Vec<(Uuid, Product)> = match sale.way() {
+            SaleWay::VisitorsAndBasket { basket, .. } => (basket.iter())
+                .map(|line| (Uuid::from(line.id), line.product))
+                .collect(),
+            SaleWay::ByMarket { pieces, .. } => (pieces.iter())
+                .map(|line| (Uuid::from(line.id), line.product))
+                .collect(),
+            SaleWay::Gathering { .. } | SaleWay::AmountOverTheYear { .. } => Vec::new(),
+        };
+        let exact = |amount: &Amount| ExactRatio::of(amount.euros());
+        Some(ExactForecastSale {
+            turnover: exact(&self.turnover_of(id)),
+            unit: unit.as_ref().map(|unit| ExactSaleUnit {
+                value: exact(&unit.value),
+                cost: exact(&unit.cost),
+                working_time: unit.working_time.as_ref().map(ExactRatio::of),
+                cost_rate: unit.cost_rate.as_ref().map(ExactRatio::of),
+            }),
+            lines: (lines.iter())
+                .map(|(line_id, product)| {
+                    let found = (unit.as_ref())
+                        .and_then(|unit| unit.lines.iter().find(|line| line.product == *product));
+                    let (value, cost) = found.map_or_else(
+                        || (Amount::zero(), Amount::zero()),
+                        |line| (line.value.clone(), line.cost.clone()),
+                    );
+                    ExactSaleLine {
+                        id: line_id.to_string(),
+                        value: exact(&value),
+                        cost: exact(&cost),
+                    }
+                })
+                .collect(),
+        })
+    }
+
     fn listed(&self) -> ShownForecastSales {
         let total = (self.year.as_ref()).map_or_else(Amount::zero, SalesOfTheYear::turnover);
         let first_month = self.forecast.first_month();
@@ -895,8 +950,34 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
+    Ok(list_forecast_sales_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The sales as `list_forecast_sales_inner` lists them, with the exact turnover of the first year
+/// and of each sale beside them (CPT-27.17).
+pub async fn list_forecast_sales_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastSales, ExactForecastSales>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
+    N: ForecastNeedsReading<Error = E>,
+    E: Display,
+{
     let read = in_the_scenario_of(ports.unit, scenario).await?;
-    Ok(sales_read(&read, ports).await?.listed())
+    let read = sales_read(&read, ports).await?;
+    Ok(WithExact {
+        shown: read.listed(),
+        exact: read.exact_listed(),
+    })
 }
 
 /// The sales of the base scenario, as a write answers them.
@@ -1292,10 +1373,39 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
+    Ok(read_forecast_sale_with_exact_inner(ports, id, scenario)
+        .await?
+        .shown)
+}
+
+/// One sale's inspector as `read_forecast_sale_inner` reads it, with the exact values of its
+/// turnover, its unit and its lines beside it (CPT-27.17).
+pub async fn read_forecast_sale_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastSale, ExactForecastSale>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
+    N: ForecastNeedsReading<Error = E>,
+    E: Display,
+{
     let in_the_scenario = in_the_scenario_of(ports.unit, scenario).await?;
     let read = sales_read(&in_the_scenario, ports).await?;
     let channels = database(ports.around.channel_names().await)?;
-    inspector(&read, id.into(), ports.products, &channels).await
+    let shown = inspector(&read, id.into(), ports.products, &channels).await?;
+    let exact = read
+        .exact_inspector(id.into())
+        .ok_or_else(|| ErrorDto::UnknownSale {
+            message: sentence_of(comptoir_forecast::UNKNOWN_SALE_MESSAGE),
+        })?;
+    Ok(WithExact { shown, exact })
 }
 
 async fn written_sale<U, P, V, N, E>(

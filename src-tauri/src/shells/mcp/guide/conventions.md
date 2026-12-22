@@ -9,8 +9,8 @@ and a price of the kWh exclude tax, a selling price includes it.
 
 An exact number is answered as `{"numerator", "denominator", "rounded"}`: compute with the ratio,
 quote `rounded`, a text rounded to the hundredth, half away from zero. The tools of profitability
-answer each figure written as the application shows it (`3,74 €`, `40,3 %`, `1 h 12`) and, under
-`exact`, its exact value.
+and of the forecast answer each figure written as the application shows it (`3,74 €`, `40,3 %`,
+`1 h 12`) and, under `exact`, its exact value.
 
 ## Dates and ages
 
@@ -21,7 +21,7 @@ say so and ask whether a newer one exists.
 ## Pages
 
 A list answers fifty objects at most and `next`; ask the next page with `after` set to it, until
-`next` is `null`.
+`next` is `null`. The lists of the forecast take `pageSize`, from 1 to 50, for smaller pages.
 
 ## Identifiers and arguments
 

@@ -35,14 +35,16 @@ use super::forecast::{
     typed_percent,
 };
 use super::input::{name_refused, typed_euros, typed_number_in};
+use crate::contract::Ratio as ExactRatio;
 use crate::contract::{
     ChangeMonthShown, ChargeKindGiven, ChargeRow, ChargeRowOf, ChargeValueTone, ChargesSection,
     DatedChangeGiven, DatedChangeShown, EachMonthGiven, EachMonthShown, EachYearGiven,
-    EachYearShown, ErrorDto, ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown,
+    EachYearShown, ErrorDto, ExactForecastCharges, ExactListedCharge, ExactListedStaffMember,
+    ExactStaffMember, ForecastChargeAddition, ForecastChargeChange, ForecastChargeKindShown,
     ForecastChargeWritten, ForecastLine, ShareOfSalesGiven, ShareOfSalesShown, SharedSaleShown,
     SharedSalesGiven, ShownForecastCharge, ShownForecastCharges, ShownStaffMember,
     StaffMemberAddition, StaffMemberChangeGiven, StaffMemberWritten, StartGiven, StartShown,
-    sentence_of,
+    WithExact, sentence_of,
 };
 
 /// What a setting of "Toi" says while the person has not given it.
@@ -376,11 +378,8 @@ impl ChargesRead {
             ),
             None => "net par mois".to_string(),
         };
-        let hours = forecast.hours().map(|hours| {
-            let year = (hours.iter()).fold(Ratio::zero(), |total, hours| total.plus(hours));
-            let a_month = year.times(&Ratio::of(1, MONTHS_IN_A_YEAR));
-            format!("{} h", shown_number_to_the_unit(&a_month))
-        });
+        let hours = (self.hours_a_month())
+            .map(|a_month| format!("{} h", shown_number_to_the_unit(&a_month)));
         let mut rows = vec![
             setting(
                 ChargeRowOf::Contributions,
@@ -473,6 +472,53 @@ impl ChargesRead {
             })
         });
         members.chain(helpers).collect()
+    }
+
+    /// The person's hours of a month on average over the year, none until they are typed.
+    fn hours_a_month(&self) -> Option<Ratio> {
+        self.forecast.hours().map(|hours| {
+            let year = (hours.iter()).fold(Ratio::zero(), |total, hours| total.plus(hours));
+            year.times(&Ratio::of(1, MONTHS_IN_A_YEAR))
+        })
+    }
+
+    /// The exact values of the charges listed: what the first year pays, each charge's amount
+    /// kept or rate, the person's hours of a month and each person of the staff.
+    fn exact_listed(&self) -> ExactForecastCharges {
+        let exact = |amount: &Amount| ExactRatio::of(amount.euros());
+        ExactForecastCharges {
+            of_the_first_year: exact(&self.of_the_first_year()),
+            charges: (self.charges.iter())
+                .map(|charge| ExactListedCharge {
+                    id: charge.id().to_string(),
+                    value: match charge.kind() {
+                        ChargeKind::EachMonth { estimate, .. }
+                        | ChargeKind::EachYear { estimate, .. } => exact(&estimate.kept),
+                        ChargeKind::ShareOfSales { rate, .. } => ExactRatio::of(rate),
+                        ChargeKind::Start { amount, .. } => exact(amount),
+                    },
+                })
+                .collect(),
+            hours_a_month: self.hours_a_month().as_ref().map(ExactRatio::of),
+            staff: (self.staff.iter())
+                .map(|member| ExactListedStaffMember {
+                    id: member.id().to_string(),
+                    hourly_cost: exact(member.hourly_cost()),
+                    year: exact(&member.cost_of_the_year()),
+                })
+                .collect(),
+        }
+    }
+
+    /// The exact values of one person's inspector: their hours and their cost over the year.
+    fn exact_member(&self, id: StaffMemberId) -> Result<ExactStaffMember, ErrorDto> {
+        let Some(member) = self.staff.iter().find(|member| member.id() == id) else {
+            return Err(unknown_staff_member());
+        };
+        Ok(ExactStaffMember {
+            hours_of_the_year: ExactRatio::of(&member.hours_of_the_year()),
+            cost_of_the_year: ExactRatio::of(member.cost_of_the_year().euros()),
+        })
     }
 
     fn listed(&self) -> ShownForecastCharges {
@@ -690,11 +736,34 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    Ok(
-        charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports)
-            .await?
-            .listed(),
-    )
+    Ok(list_forecast_charges_with_exact_inner(ports, scenario)
+        .await?
+        .shown)
+}
+
+/// The charges as `list_forecast_charges_inner` lists them, with the exact values of their figures
+/// beside them (CPT-27.17).
+pub async fn list_forecast_charges_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownForecastCharges, ExactForecastCharges>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
+    let read = charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports).await?;
+    Ok(WithExact {
+        shown: read.listed(),
+        exact: read.exact_listed(),
+    })
 }
 
 /// One charge's inspector: its amounts, its dated changes, its source, its note and its rate of
@@ -1036,9 +1105,35 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports)
+    Ok(read_staff_member_with_exact_inner(ports, id, scenario)
         .await?
-        .member(id.into())
+        .shown)
+}
+
+/// One person's inspector as `read_staff_member_inner` reads it, with the exact values of their
+/// year beside it (CPT-27.17).
+pub async fn read_staff_member_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+    scenario: Option<Uuid>,
+) -> Result<WithExact<ShownStaffMember, ExactStaffMember>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
+    let read = charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports).await?;
+    Ok(WithExact {
+        shown: read.member(id.into())?,
+        exact: read.exact_member(id.into())?,
+    })
 }
 
 async fn written_member<U, P, V, N, E>(

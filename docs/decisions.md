@@ -2947,3 +2947,11 @@ Claude's calls of 2026-12-22, made while building CPT-27.14 where the decisions 
 - **The menu of a scenario.** With a scenario chosen, "…" in the toolbar renames or deletes it; deleted, the base is chosen and the banner's "Annuler" brings it back chosen, with its changes (G-27.14-3).
 - **The scenario chosen here.** The base or the scenario chosen on Scénarios is the one every screen of the area reads, as "Scénario" chooses it there; a scenario created is chosen.
 - **The icon of a change.** It is that of what it changes (G-27.14-2).
+
+### The forecast read by the assistant
+
+Claude's calls of 2026-12-22, made while building CPT-27.17 where the decisions and the ticket leave a detail open; Bram can reverse each.
+
+- **What `exact` holds.** Each figure Comptoir computes and writes rounded, by the identifier of what it belongs to or the label of its line or row, with the sign it is written with ("− 6 198 €" is below zero). A value the person typed (a price, the days open of a month, a charge's amount kept) is answered as its field holds it, which is exact, and has no `exact`: `read_forecast`, `read_calendar`, `read_forecast_charge` and `list_scenarios` have none, nor the shares and the days of "Sur quoi il repose".
+- **The size of a page.** `list_forecast_sales`, `list_investments` and `list_scenarios` take `pageSize`, from 1 to 50, fifty when it is left out, with `after` and `next` as every list; `list_forecast_charges` answers its sections whole, as Charges shows them.
+- **The scenario.** Each tool whose command takes a scenario takes `scenario`, left out for the base, `null` refused as every field only left out; `read_scenario` takes it as `id`.

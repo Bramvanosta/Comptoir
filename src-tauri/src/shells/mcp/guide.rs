@@ -25,16 +25,18 @@ pub enum Topic {
     Purchasing,
     Recipes,
     Profitability,
+    Forecast,
 }
 
 impl Topic {
     /// Every topic, `start` first.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Start,
         Self::Conventions,
         Self::Purchasing,
         Self::Recipes,
         Self::Profitability,
+        Self::Forecast,
     ];
 
     /// The name the tool takes it by.
@@ -45,6 +47,7 @@ impl Topic {
             Self::Purchasing => "purchasing",
             Self::Recipes => "recipes",
             Self::Profitability => "profitability",
+            Self::Forecast => "forecast",
         }
     }
 
@@ -56,6 +59,7 @@ impl Topic {
             Self::Purchasing => include_str!("guide/purchasing.md"),
             Self::Recipes => include_str!("guide/recipes.md"),
             Self::Profitability => include_str!("guide/profitability.md"),
+            Self::Forecast => include_str!("guide/forecast.md"),
         };
         text.replace("{product}", PRODUCT_NAME)
     }
@@ -67,8 +71,9 @@ impl Topic {
 #[schemars(crate = "rmcp::schemars")]
 pub struct GuideInput {
     /// `start` (where to start, the topics and the order of what a full cost needs),
-    /// `conventions` (the rules every tool follows), `purchasing`, `recipes` or `profitability`
-    /// (what the tools of the domain do and do not do yet); left out of the call, it is `start`.
+    /// `conventions` (the rules every tool follows), `purchasing`, `recipes`, `profitability` or
+    /// `forecast` (what the tools of the domain do and do not do yet); left out of the call, it is
+    /// `start`.
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "Topic")]
     pub topic: Option<Topic>,
@@ -88,7 +93,7 @@ impl ComptoirMcp {
         name = "guide",
         input_schema = input_schema_of::<GuideInput>(),
         title = "Guide of the tools",
-        description = "How to work with these tools, by topic (`topic`): `start`, the default, says what the application holds, lists the other topics and the order in which to fill in what a full cost needs; `conventions` the rules every tool follows (numbers, dates and ages, pages, identifiers, refusals, the change journal); `purchasing`, `recipes` and `profitability` what the tools of each domain read and write, how its figures are made, and what they do not do yet. Call it first. Read only.",
+        description = "How to work with these tools, by topic (`topic`): `start`, the default, says what the application holds, lists the other topics and the order in which to fill in what a full cost needs; `conventions` the rules every tool follows (numbers, dates and ages, pages, identifiers, refusals, the change journal); `purchasing`, `recipes`, `profitability` and `forecast` what the tools of each domain read and write, how its figures are made, and what they do not do yet. Call it first. Read only.",
         annotations(
             title = "Guide of the tools",
             read_only_hint = true,

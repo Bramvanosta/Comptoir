@@ -3,8 +3,9 @@
 {product} is the management tool of a tea room, running on this station. Its tools read and write
 what the person keeps in it: the articles it buys, their suppliers, offers and purchase prices; its
 recipes, their components and steps; the settings of the venue, its fixed charges and appliances;
-the channels it sells on, with a selling price for each product; and from all of it the full cost
-of each recipe and its margin on each channel. `about` gives the version and this station.
+the channels it sells on, with a selling price for each product; from all of it the full cost
+of each recipe and its margin on each channel; and the forecast of the venue over three years,
+whose every figure {product} computes. `about` gives the version and this station.
 
 ## The topics of this guide
 
@@ -18,6 +19,8 @@ Call `guide` with `topic` set to one of them:
 - `recipes`: recipes, categories, components, steps, and the material cost.
 - `profitability`: the venue and its settings, fixed charges, appliances, channels, selling prices,
   the full cost and the margins.
+- `forecast`: the forecast over three years, its sales, charges, investments and financing, its
+  result, its cash plan and its scenarios, read as {product} computes them.
 
 ## The order of what a full cost needs
 
@@ -45,6 +48,9 @@ or channel of the same name.
 No tool deletes a category: when the person needs it, say they make it in the application. A
 dated value typed wrong is corrected on its own day (`correct_target_hourly_rate`, for example); a
 value that changes from a new day is set from that day.
+
+The forecast is read, not written: a person starts it and changes it on Prévisionnel in the
+application, and exports its workbook and its dossier there.
 
 An invoice is read and recorded by a person in the application: the tools read the invoices
 recorded and the spending (`read_invoice`, `read_spending`), but none sends a file to be read nor

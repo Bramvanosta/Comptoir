@@ -16,6 +16,7 @@ mod deletions;
 mod doses;
 mod error;
 mod exact;
+mod exact_forecast;
 mod exports;
 mod forecast;
 mod forecast_charges;
@@ -109,6 +110,14 @@ pub use exact::{
     ExactPurchasePriceOfALine, ExactPurchasesOfSupplier, ExactRecipeCostChanged, ExactSpending,
     ExactSpendingOfSupplier, ExactSupplierReport, ExactSupplierSpending, ExactWorkSettings,
     ExactWorkshopHourlyCost, ProductsSoldOnChannelWithExact, WithExact,
+};
+pub use exact_forecast::{
+    ExactBreakEven, ExactFigureLine, ExactFigureRow, ExactFigureTable, ExactFinancing,
+    ExactFinancingRow, ExactForecastCash, ExactForecastCharges, ExactForecastSale,
+    ExactForecastSales, ExactForecastSummary, ExactInvestment, ExactInvestments, ExactListedCharge,
+    ExactListedInvestment, ExactListedSale, ExactListedStaffMember, ExactLoan, ExactLowestCash,
+    ExactSaleLine, ExactSaleOfTheYear, ExactSaleUnit, ExactScenario, ExactStaffMember,
+    ExactWhatIsLeft,
 };
 pub use exports::LastExportShown;
 pub use forecast::{

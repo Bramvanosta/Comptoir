@@ -126,6 +126,28 @@ pub const M3_READING_TOOLS: [(&str, &str); 6] = [
 /// (CPT-29.10).
 pub const M5_READING_TOOLS: [&str; 3] = ["list_invoices", "read_invoice", "read_spending"];
 
+/// The reading tools of the forecast, each named in the topic `forecast` (CPT-27.17).
+pub const FORECAST_READING_TOOLS: [&str; 18] = [
+    "read_forecast",
+    "read_calendar",
+    "list_forecast_sales",
+    "read_forecast_sale",
+    "list_forecast_charges",
+    "read_forecast_charge",
+    "read_staff_member",
+    "list_investments",
+    "read_investment",
+    "read_financing",
+    "read_loan",
+    "read_forecast_summary",
+    "read_forecast_year",
+    "read_forecast_cash",
+    "read_forecast_three_years",
+    "list_scenarios",
+    "read_scenario",
+    "read_sensitivity",
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

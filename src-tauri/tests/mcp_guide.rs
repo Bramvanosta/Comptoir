@@ -5,7 +5,10 @@
 mod mcp_support;
 
 use comptoir_lib::shells::mcp::guide::Topic;
-use mcp_support::{CLIENT_NAME, called, client_on, closed, data_at_the_current_schema, refusal_of};
+use mcp_support::{
+    CLIENT_NAME, FORECAST_READING_TOOLS, called, client_on, closed, data_at_the_current_schema,
+    refusal_of,
+};
 use rmcp::model::ContentBlock;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -64,4 +67,28 @@ async fn cpt_14_15_ac3_a_topic_the_guide_does_not_have_is_refused_on_topic() {
         assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
         assert_eq!(refusal["data"]["field"], "topic", "{refusal}");
     }
+}
+
+/// CPT-27.17 AC5: the guide answers the topic `forecast`, which names every reading tool of the
+/// forecast and says that the figures are Comptoir's, and `start` names it.
+#[tokio::test]
+async fn cpt_27_17_ac5_the_guide_answers_the_topic_forecast_naming_its_tools() {
+    let folder = TempDir::new().expect("a temporary folder");
+    data_at_the_current_schema(folder.path()).await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let forecast = text_of(&client, json!({"topic": "forecast"})).await;
+    let start = text_of(&client, json!({})).await;
+    closed(client).await;
+
+    assert_eq!(forecast, Topic::Forecast.text());
+    for tool in FORECAST_READING_TOOLS {
+        assert!(forecast.contains(&format!("`{tool}`")), "{tool}");
+    }
+    let product = comptoir_lib::PRODUCT_NAME;
+    assert!(
+        forecast.contains(&format!("{product} computes every figure")),
+        "{forecast}"
+    );
+    assert!(start.contains("`forecast`"), "{start}");
 }

@@ -32,13 +32,14 @@ use super::forecast::{
 };
 use super::forecast_charges::lower_first;
 use super::input::{name_refused, typed_euros, typed_number};
+use crate::contract::Ratio as ExactRatio;
 use crate::contract::{
-    AgainstTheAim, ErrorDto, FigureCell, FigureLine, FigureRow, FigureTable, FigureTone,
-    ForecastToolbar, SaleValueGiven, ScenarioCashShown, ScenarioChangeGiven, ScenarioChangeOf,
-    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown,
-    ScenarioSaleValue, ScenarioSubject, ScenarioTab, ScenarioValueChoice, ScenarioValueTyped,
-    ShownBaseScenario, ShownScenario, ShownScenarioChoices, ShownScenarios, ShownSensitivity,
-    sentence_of,
+    AgainstTheAim, ErrorDto, ExactFigureRow, ExactFigureTable, ExactLowestCash, ExactScenario,
+    FigureCell, FigureLine, FigureRow, FigureTable, FigureTone, ForecastToolbar, SaleValueGiven,
+    ScenarioCashShown, ScenarioChangeGiven, ScenarioChangeOf, ScenarioChangeRow,
+    ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown, ScenarioSaleValue, ScenarioSubject,
+    ScenarioTab, ScenarioValueChoice, ScenarioValueTyped, ShownBaseScenario, ShownScenario,
+    ShownScenarioChoices, ShownScenarios, ShownSensitivity, WithExact, sentence_of,
 };
 
 /// The bound of a figure at most.
@@ -170,8 +171,12 @@ fn compared_row(
     }
 }
 
-/// The comparison of a scenario with the base on the first year, as `Comparé à la base` writes it.
-fn comparison_table(name: &str, comparison: &ScenarioComparison) -> FigureTable {
+/// The comparison of a scenario with the base on the first year, as `Comparé à la base` writes it,
+/// and the exact values of each row: the base's, the scenario's and their difference.
+fn comparison_table(
+    name: &str,
+    comparison: &ScenarioComparison,
+) -> (FigureTable, ExactFigureTable) {
     let bounds = &comparison.bounds;
     let each = |bound: fn(Bounds) -> Bound| (bound(bounds.base), bound(bounds.scenario));
     let exact = (Bound::Exact, Bound::Exact);
@@ -179,7 +184,14 @@ fn comparison_table(name: &str, comparison: &ScenarioComparison) -> FigureTable 
         base: comparison.lowest_cash.base.amount.clone(),
         scenario: comparison.lowest_cash.scenario.amount.clone(),
     };
-    FigureTable {
+    let compared = [
+        &comparison.turnover,
+        &comparison.variable_costs,
+        &comparison.contributions,
+        &comparison.left_a_month,
+        &lowest,
+    ];
+    let table = FigureTable {
         title: "Compar\u{E9} \u{E0} la base".to_string(),
         subtitle: "la premi\u{E8}re ann\u{E9}e".to_string(),
         // Named for assistive technology, as the head of Sur 3 ans: the mockup draws it empty.
@@ -226,7 +238,19 @@ fn comparison_table(name: &str, comparison: &ScenarioComparison) -> FigureTable 
                 true,
             ),
         ],
-    }
+    };
+    let exact = ExactFigureTable {
+        rows: (table.rows.iter().zip(compared))
+            .map(|(row, figure)| ExactFigureRow {
+                label: row.label.clone(),
+                cells: [&figure.base, &figure.scenario, &figure.difference()]
+                    .into_iter()
+                    .map(|amount| ExactRatio::of(amount.euros()))
+                    .collect(),
+            })
+            .collect(),
+    };
+    (table, exact)
 }
 
 // ---------- the scenarios ----------
@@ -639,6 +663,29 @@ where
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
+    Ok(read_scenario_with_exact_inner(ports, id).await?.shown)
+}
+
+/// One scenario as `read_scenario_inner` reads it, with the exact values of its comparison, what it
+/// leaves a month and its lowest cash beside it (CPT-27.17).
+pub async fn read_scenario_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+) -> Result<WithExact<ShownScenario, ExactScenario>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>
+        + ScenarioReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
     let id = ScenarioId::from(id);
     let beside = scenario_done(read_scenario(ports.unit, id).await, "", "")?;
     let result_ports = ResultPorts {
@@ -661,14 +708,24 @@ where
         lowest_cash: comparison.lowest_cash.scenario.clone(),
         bounds: comparison.bounds.scenario,
     };
-    Ok(ShownScenario {
+    let (table, exact_table) = comparison_table(&name, &comparison);
+    let exact = ExactScenario {
+        comparison: exact_table,
+        left_a_month: ExactRatio::of(figures.left_a_month.euros()),
+        lowest: ExactLowestCash {
+            month: figures.lowest_cash.month.to_string(),
+            amount: ExactRatio::of(figures.lowest_cash.amount.euros()),
+        },
+    };
+    let shown = ShownScenario {
         id: beside.scenario.id().to_string(),
         scenarios: scenarios_shown(&scenarios),
         changes: changes_shown(&base, &beside.changes),
-        comparison: comparison_table(&name, &comparison),
+        comparison: table,
         inspector: inspector(&name, &figures, pay.as_ref(), CASH_OF_A_SCENARIO),
         name,
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 // ---------- the base chosen ----------
@@ -1201,6 +1258,21 @@ where
 
 // ---------- the sensitivity ----------
 
+/// The exact values of a row of the sensitivity, by its label.
+fn exact_sensitivity_row(row: &FigureRow, figures: &FiguresOfTheFirstYear) -> ExactFigureRow {
+    ExactFigureRow {
+        label: row.label.clone(),
+        cells: [
+            &figures.turnover,
+            &figures.left_a_month,
+            &figures.lowest_cash.amount,
+        ]
+        .into_iter()
+        .map(|amount| ExactRatio::of(amount.euros()))
+        .collect(),
+    }
+}
+
 /// A row of the sensitivity: its label, and the turnover, what is left a month and the lowest cash
 /// of its first year.
 fn sensitivity_row(label: String, figures: &FiguresOfTheFirstYear, total: bool) -> FigureRow {
@@ -1249,6 +1321,27 @@ where
     V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
     E: Display,
 {
+    Ok(read_sensitivity_with_exact_inner(ports).await?.shown)
+}
+
+/// The sensitivity as `read_sensitivity_inner` reads it, with the exact value of each cell of its
+/// table beside it (CPT-27.17).
+pub async fn read_sensitivity_with_exact_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+) -> Result<WithExact<ShownSensitivity, ExactFigureTable>, ErrorDto>
+where
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + TargetHourlyRateOfTheVenue<Error = E>,
+    E: Display,
+{
     let result_ports = ResultPorts {
         forecast: ports.unit,
         products: ports.products,
@@ -1258,23 +1351,27 @@ where
         return Err(no_forecast());
     };
     let whole = Ratio::from(WHOLE_PERCENT);
-    let mut rows = Vec::new();
+    let mut written = Vec::new();
     let mut base_written = false;
     for sales_at in &sensitivity.sales_at {
         if !base_written && sales_at.percentage.minus(&whole).sign() == Sign::Positive {
-            rows.push(sensitivity_row("Base".to_string(), &sensitivity.base, true));
+            written.push(("Base".to_string(), &sensitivity.base, true));
             base_written = true;
         }
-        rows.push(sensitivity_row(
-            varied_said(&sales_at.percentage),
-            &sales_at.figures,
-            false,
-        ));
+        written.push((varied_said(&sales_at.percentage), &sales_at.figures, false));
     }
     if !base_written {
-        rows.push(sensitivity_row("Base".to_string(), &sensitivity.base, true));
+        written.push(("Base".to_string(), &sensitivity.base, true));
     }
-    Ok(ShownSensitivity {
+    let rows: Vec<FigureRow> = (written.iter())
+        .map(|(label, figures, total)| sensitivity_row(label.clone(), figures, *total))
+        .collect();
+    let exact = ExactFigureTable {
+        rows: (rows.iter().zip(&written))
+            .map(|(row, (_, figures, _))| exact_sensitivity_row(row, figures))
+            .collect(),
+    };
+    let shown = ShownSensitivity {
         table: FigureTable {
             title: "Si les ventes varient".to_string(),
             subtitle: "la premi\u{E8}re ann\u{E9}e".to_string(),
@@ -1289,7 +1386,8 @@ where
         text: "Clients, volumes, participants et montants varient ensemble\u{202F}; les charges \
                restent les m\u{EA}mes."
             .to_string(),
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// The Tauri commands of the scenarios and the sensitivity, each its operation on the forecast of

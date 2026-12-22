@@ -25,10 +25,10 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, DELETION_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
-    PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS, actors_journaled,
-    answered, called, client_on, closed, entries_journaled, json_of, refusal_of, within,
-    without_rounded,
+    CLIENT_NAME, DELETION_TOOLS, FORECAST_READING_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS,
+    M5_READING_TOOLS, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS,
+    actors_journaled, answered, called, client_on, closed, entries_journaled, json_of, refusal_of,
+    within, without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -217,7 +217,8 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
     // tests/mcp_profitability_reading_tools.rs, its writing tools, the guide, the tools of the
     // deletions, those that write in one call, the reading tools of M3 and those of the invoices
-    // and the spending (CPT-29.10) by tests/mcp_tool_schemas.rs.
+    // and the spending (CPT-29.10) and the reading tools of the forecast (CPT-27.17) by
+    // tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
         name != "guide"
             && !RECIPES_TOOLS.contains(&name.as_str())
@@ -225,6 +226,7 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
             && !IN_ONE_CALL_TOOLS.contains(&name.as_str())
             && !M3_READING_TOOLS.iter().any(|(reading, _)| reading == name)
             && !M5_READING_TOOLS.contains(&name.as_str())
+            && !FORECAST_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_WRITING_TOOLS
                 .iter()

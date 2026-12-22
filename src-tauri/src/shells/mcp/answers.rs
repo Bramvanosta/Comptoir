@@ -218,15 +218,33 @@ pub fn page_of<T>(
     objects: Vec<T>,
     after: Option<&str>,
 ) -> Result<(Vec<T>, Option<String>), ErrorDto> {
+    page_of_size(objects, after, OBJECTS_PER_PAGE)
+}
+
+/// A page of a list of `size` objects at most, as `page_of` reads it.
+pub fn page_of_size<T>(
+    objects: Vec<T>,
+    after: Option<&str>,
+    size: usize,
+) -> Result<(Vec<T>, Option<String>), ErrorDto> {
     let skipped = skipped_of(after)?;
     let total = objects.len();
-    let page: Vec<T> = objects
-        .into_iter()
-        .skip(skipped)
-        .take(OBJECTS_PER_PAGE)
-        .collect();
+    let page: Vec<T> = objects.into_iter().skip(skipped).take(size).collect();
     let next = next_of(skipped, page.len(), total);
     Ok((page, next))
+}
+
+/// The size of a page asked, from 1 to fifty, fifty when it is left out: refused on `pageSize`
+/// otherwise.
+pub fn page_size_of(asked: Option<u32>) -> Result<usize, ErrorDto> {
+    match asked.map(usize::try_from) {
+        None => Ok(OBJECTS_PER_PAGE),
+        Some(Ok(size)) if (1..=OBJECTS_PER_PAGE).contains(&size) => Ok(size),
+        Some(_) => Err(ErrorDto::invalid_input(
+            "pageSize",
+            "the size of a page is a whole number from 1 to 50",
+        )),
+    }
 }
 
 /// How many objects come before the page whose mark is `after`, none for the first page: a
@@ -399,6 +417,26 @@ mod tests {
         assert_eq!((exactly.len(), none), (50, None));
         let (beyond, none) = page_of(objects, Some("500")).expect("a page");
         assert_eq!((beyond, none), (Vec::new(), None));
+    }
+
+    #[test]
+    fn a_page_of_two_holds_two_objects_and_a_size_outside_one_to_fifty_is_refused() {
+        let objects: Vec<usize> = (0..4).collect();
+
+        let (first, next) = page_of_size(objects.clone(), None, 2).expect("a page");
+        let (second, last) = page_of_size(objects, next.as_deref(), 2).expect("a page");
+
+        assert_eq!((first, next.as_deref()), (vec![0, 1], Some("2")));
+        assert_eq!((second, last), (vec![2, 3], None));
+        assert_eq!(page_size_of(None).expect("fifty"), OBJECTS_PER_PAGE);
+        assert_eq!(page_size_of(Some(50)).expect("fifty"), 50);
+        for refused in [0, 51] {
+            let refusal = page_size_of(Some(refused)).expect_err("refused");
+            assert_eq!(
+                serde_json::to_value(refusal).expect("JSON")["data"]["field"],
+                "pageSize"
+            );
+        }
     }
 
     #[test]

@@ -13,7 +13,7 @@ use std::path::Path;
 use comptoir_lib::shells::mcp::ComptoirMcp;
 use comptoir_lib::shells::mcp::guide::Topic;
 use mcp_support::{
-    DELETION_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
+    DELETION_TOOLS, FORECAST_READING_TOOLS, IN_ONE_CALL_TOOLS, M3_READING_TOOLS, M5_READING_TOOLS,
     PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS,
 };
 
@@ -229,7 +229,8 @@ fn cpt_14_15_ac1_the_guide_is_read_only_and_takes_one_of_its_topics_or_nothing()
                 "conventions",
                 "purchasing",
                 "recipes",
-                "profitability"
+                "profitability",
+                "forecast"
             ]
         );
         let schema_text = schema.to_string();
@@ -585,4 +586,91 @@ fn cpt_29_10_ac3_the_tools_of_the_invoices_are_named_in_purchasing_and_start_say
         .nth(1)
         .expect("what the tools do not do yet");
     assert!(not_yet.contains(said), "{not_yet}");
+}
+
+/// CPT-27.17 AC1: each reading tool of the forecast has a title, `readOnlyHint` true,
+/// `destructiveHint` false, `idempotentHint` true and `openWorldHint` false, in the tools listed
+/// and in the committed snapshot, and is named in the topic `forecast`. That every tool named is
+/// listed and every tool listed named is `cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other`.
+#[test]
+fn cpt_27_17_ac1_the_reading_tools_of_the_forecast_are_read_only_and_named_in_forecast() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for name in FORECAST_READING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], true, "{name}");
+            assert_eq!(annotations["destructiveHint"], false, "{name}");
+            assert_eq!(annotations["idempotentHint"], true, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+    let named = quoted_in(&Topic::Forecast.text());
+    for name in FORECAST_READING_TOOLS {
+        assert!(named.contains(name), "{name} in forecast");
+    }
+}
+
+/// CPT-27.17 AC1: each reading tool of the forecast whose command takes a scenario takes
+/// `scenario`, an identifier that may be left out, in the tools listed and in the committed
+/// snapshot; `read_scenario` takes the scenario as `id`, and the sensitivity reads the base alone.
+#[test]
+fn cpt_27_17_ac1_each_reading_tool_of_the_forecast_takes_a_scenario_where_its_command_does() {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for name in FORECAST_READING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let schema = &tool["inputSchema"];
+            let scenario = &schema["properties"]["scenario"];
+            let takes_it = !["list_scenarios", "read_scenario", "read_sensitivity"].contains(&name);
+            assert_eq!(scenario.is_object(), takes_it, "{name}: {schema}");
+            if takes_it {
+                assert_eq!(
+                    (&scenario["type"], &scenario["format"]),
+                    (&serde_json::json!("string"), &serde_json::json!("uuid")),
+                    "{name}"
+                );
+                let required = schema["required"].as_array().cloned().unwrap_or_default();
+                assert!(!required.contains(&serde_json::json!("scenario")), "{name}");
+            }
+        }
+    }
+}
+
+/// CPT-27.17 AC5: the topic `forecast` names the reading tools of the forecast and says that
+/// Comptoir computes every figure, which the assistant reads and adds up none itself; `start`
+/// says the forecast among what the tools read and names the topic.
+#[test]
+fn cpt_27_17_ac5_the_topic_forecast_says_the_figures_are_comptoirs() {
+    let forecast = Topic::Forecast.text();
+    let named = quoted_in(&forecast);
+    for name in FORECAST_READING_TOOLS {
+        assert!(named.contains(name), "{name} in forecast");
+    }
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let product = comptoir_lib::PRODUCT_NAME;
+    let said = flat(&forecast);
+    assert!(
+        said.contains(&format!("## {product} computes every figure")),
+        "{said}"
+    );
+    assert!(
+        said.contains("never add up, subtract or spread a figure yourself"),
+        "{said}"
+    );
+    let start = Topic::Start.text();
+    assert!(quoted_in(&start).contains("forecast"), "{start}");
+    assert!(
+        flat(&start).contains("the forecast of the venue over three years"),
+        "{start}"
+    );
 }

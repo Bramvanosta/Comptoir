@@ -9,6 +9,7 @@
 mod costs_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod full_costs_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
 mod mcp_example_support;
 mod mcp_support;
 
