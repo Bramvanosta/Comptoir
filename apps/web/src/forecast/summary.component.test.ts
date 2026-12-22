@@ -244,7 +244,21 @@ test("CPT-27.10 AC4 AC5: with Commandes de fêtes added, the callout comes first
   await saysNoTaxes(page);
   await keepScreen(page);
 
-  // "Donner un prix" opens the purée de framboise on Articles.
+  // "Donner un prix" opens the purée de framboise on Articles, the test ending once Articles
+  // shows, so that what it reads is answered whenever it asks.
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "", type: null, without: null }],
+    answer: {
+      articles: [],
+      count: 0,
+      countShown: "0 article",
+      withoutPriceShown: null,
+      keptShown: "0 article",
+      daysOldOfEveryPrice: [],
+    },
+  });
   await callout.getByRole("button", { name: "Donner un prix : Purée de framboise" }).click();
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${PUREE_DE_FRAMBOISE}$`, "u"));
+  await expect(mainOf(page).getByRole("heading", { level: 1 })).toHaveText("Articles");
 });
