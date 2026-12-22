@@ -148,3 +148,78 @@
 .forecast-hours {
   margin: var(--space-12) 0 var(--space-8);
 }
+
+/* Ventes (CPT-27.11), as `Previsionnel-ventes` and `Previsionnel-ventes-montant` draw it. The
+   header of a sale in the inspector: its badge, its name and its way, and its menu. */
+.forecast-sale-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.forecast-sale-head > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.forecast-sale-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.forecast-sale-title {
+  margin: 0;
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
+  word-break: break-word;
+}
+
+.forecast-sale-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+.forecast-sale-head > :last-child:not(.forecast-sale-names) {
+  flex: none;
+  margin-left: var(--space-8);
+}
+
+.forecast-sale-action {
+  margin-top: 10px;
+}
+
+/* The fields of the twelve months, six a line. */
+.forecast-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-gap: var(--space-12) var(--space-12);
+}
+
+.forecast-spread-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.forecast-sale-refusal {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.forecast-source {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.forecast-isec .ui-field + .ui-text {
+  margin-top: var(--space-8);
+}

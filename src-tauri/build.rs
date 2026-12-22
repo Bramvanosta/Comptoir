@@ -199,6 +199,7 @@ const COMMANDS: &[&str] = &[
     "add_forecast_sale",
     "change_forecast_sale",
     "switch_forecast_market",
+    "take_last_year_spread",
     "delete_forecast_sale",
     "read_calendar",
     "change_calendar_month",

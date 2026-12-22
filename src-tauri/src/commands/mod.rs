@@ -118,7 +118,8 @@ pub use forecast::{
     ForecastOperationPorts, ForecastStores, add_forecast_sale_inner, change_calendar_month_inner,
     change_forecast_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
     list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
-    start_forecast_inner, switch_forecast_market_inner, undo_forecast_deletion_inner,
+    start_forecast_inner, switch_forecast_market_inner, take_last_year_spread_inner,
+    undo_forecast_deletion_inner,
 };
 pub use forecast_charges::{
     add_charge_change_inner, add_forecast_charge_inner, add_staff_member_inner,
@@ -472,6 +473,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             forecast::tauri_commands::add_forecast_sale,
             forecast::tauri_commands::change_forecast_sale,
             forecast::tauri_commands::switch_forecast_market,
+            forecast::tauri_commands::take_last_year_spread,
             forecast::tauri_commands::delete_forecast_sale,
             forecast::tauri_commands::read_calendar,
             forecast::tauri_commands::change_calendar_month,
