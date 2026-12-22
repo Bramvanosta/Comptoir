@@ -510,6 +510,8 @@ export const commands = {
 	changeForecastSale: (id: string, change: ForecastSaleChange, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("change_forecast_sale", { id, change }, options)),
 	/**  Switches a market between its pieces and one amount. */
 	switchForecastMarket: (id: string, to: MarketForecastKey, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("switch_forecast_market", { id, to }, options)),
+	/**  Gives an amount over the year last year's spread. */
+	takeLastYearSpread: (id: string, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("take_last_year_spread", { id }, options)),
 	/**  Deletes a sale. */
 	deleteForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("delete_forecast_sale", { id }, options)),
 	/**  The calendar of the first year. */
@@ -672,11 +674,16 @@ export type AmountOverTheYearGiven = {
 };
 
 /**
- *  A sale forecast as an amount over the year: its amount, its shares of each month in percent and
- *  their total said, last year's shares, its hours for each 100 € sold, and the lines of its cost.
+ *  A sale forecast as an amount over the year: its amount and the label of its field (`2027`),
+ *  last year's label (`2026, pour mémoire`), its shares of each month in percent and their total
+ *  said, last year's shares and what takes them (`Reprendre 2026`), its hours for each 100 € sold,
+ *  and the lines of its cost.
  */
 export type AmountOverTheYearShown = {
 	amount: string,
+	yearShown: string,
+	lastYearShown: string,
+	takeLastYear: string,
 	shares: string[],
 	sharesTotal: string,
 	lastYearShares: string[] | null,
@@ -1044,12 +1051,14 @@ export type ByMarketShown = {
 };
 
 /**
- *  A month of the calendar: as the wire writes it (`2027-08`), its name (`août`), its days open as
- *  the field holds them, its season, and what a closed month says.
+ *  A month of the calendar: as the wire writes it (`2027-08`), its name (`août`), the label of
+ *  the field of a month (`janv`, `août`), its days open as the field holds them, its season, and
+ *  what a closed month says.
  */
 export type CalendarMonth = {
 	month: string,
 	name: string,
+	label: string,
 	daysOpen: string,
 	season: SeasonKey | null,
 	seasonShown: string,

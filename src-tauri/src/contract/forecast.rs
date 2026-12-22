@@ -281,12 +281,17 @@ pub struct GatheringShown {
     pub helper: Option<HelperShown>,
 }
 
-/// A sale forecast as an amount over the year: its amount, its shares of each month in percent and
-/// their total said, last year's shares, its hours for each 100 € sold, and the lines of its cost.
+/// A sale forecast as an amount over the year: its amount and the label of its field (`2027`),
+/// last year's label (`2026, pour mémoire`), its shares of each month in percent and their total
+/// said, last year's shares and what takes them (`Reprendre 2026`), its hours for each 100 € sold,
+/// and the lines of its cost.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AmountOverTheYearShown {
     pub amount: String,
+    pub year_shown: String,
+    pub last_year_shown: String,
+    pub take_last_year: String,
     pub shares: Vec<String>,
     pub shares_total: String,
     pub last_year_shares: Option<Vec<String>>,
@@ -462,13 +467,15 @@ pub enum MarketForecastKey {
     OneAmount,
 }
 
-/// A month of the calendar: as the wire writes it (`2027-08`), its name (`août`), its days open as
-/// the field holds them, its season, and what a closed month says.
+/// A month of the calendar: as the wire writes it (`2027-08`), its name (`août`), the label of
+/// the field of a month (`janv`, `août`), its days open as the field holds them, its season, and
+/// what a closed month says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarMonth {
     pub month: String,
     pub name: String,
+    pub label: String,
     pub days_open: String,
     pub season: Option<SeasonKey>,
     pub season_shown: String,

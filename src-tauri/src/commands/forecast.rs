@@ -21,7 +21,7 @@ use comptoir_forecast::{
     UndoForecastDeletionRequest, UndoForecastWriteOutcome, UndoForecastWritePorts, VatPeriod,
     VenueVat, WayKind, add_sale, change_forecast, change_month, change_sale, delete_sale,
     in_the_scenario, list_sales, read_forecast, read_sale_unit, read_sales_of_the_year,
-    start_forecast, switch_market, undo_forecast_deletion,
+    start_forecast, switch_market, take_last_year_spread, undo_forecast_deletion,
 };
 use comptoir_journal::{
     Actor, DeletionReading, LatestWriteReading, WriteFailure, WriteToUndoReading, WriteUnit,
@@ -63,6 +63,23 @@ const MONTH_NAMES: [&str; 12] = [
     "octobre",
     "novembre",
     "d\u{E9}cembre",
+];
+
+/// The months of the year as the field of a month labels them, from January, as the mockups of
+/// the forecast write them over the fields of each month.
+const MONTH_LABELS: [&str; 12] = [
+    "janv",
+    "f\u{E9}vr",
+    "mars",
+    "avr",
+    "mai",
+    "juin",
+    "juil",
+    "ao\u{FB}t",
+    "sept",
+    "oct",
+    "nov",
+    "d\u{E9}c",
 ];
 
 /// The months a gathering holds dates in from which it is said to hold them each month: every
@@ -167,6 +184,32 @@ fn taken(amount: &Amount) -> String {
 pub(super) fn month_name(month: Month) -> &'static str {
     let at = usize::try_from(month.month()).expect("a month fits a usize");
     MONTH_NAMES[at - 1]
+}
+
+/// The label of the field of a calendar month.
+fn month_label(month: Month) -> &'static str {
+    let at = usize::try_from(month.month()).expect("a month fits a usize");
+    MONTH_LABELS[at - 1]
+}
+
+/// What the fields of an amount over the year are labelled by, the year of the forecast and the
+/// one before it: `2027`, `2026, pour mémoire` and `Reprendre 2026` for a forecast that starts in
+/// January; the first year and the year before it otherwise, the first year then spanning two.
+fn years_of_an_amount(first_month: Month) -> (String, String, String) {
+    if first_month.month() == 1 {
+        let before = first_month.year() - 1;
+        (
+            first_month.year().to_string(),
+            format!("{before}, pour m\u{E9}moire"),
+            format!("Reprendre {before}"),
+        )
+    } else {
+        (
+            "Premi\u{E8}re ann\u{E9}e".to_string(),
+            "L'ann\u{E9}e d'avant, pour m\u{E9}moire".to_string(),
+            "Reprendre l'ann\u{E9}e d'avant".to_string(),
+        )
+    }
 }
 
 /// A month and its year as a sentence says it: `janvier 2027`.
@@ -1153,10 +1196,15 @@ where
                     }
                 },
             );
+            let (year_shown, last_year_shown, take_last_year) =
+                years_of_an_amount(read.forecast.first_month());
             (
                 format!("Montant sur l'ann\u{E9}e, {on_the_channel}"),
                 ForecastSaleWayShown::AmountOverTheYear(AmountOverTheYearShown {
                     amount: shown_amount_value(amount),
+                    year_shown,
+                    last_year_shown,
+                    take_last_year,
                     shares: shares.iter().map(number).collect(),
                     shares_total: format!(
                         "total {}",
@@ -1548,6 +1596,29 @@ where
     list_forecast_sales_inner(ports, None).await
 }
 
+/// Gives an amount over the year the shares of last year's spread ("Reprendre 2026"), and answers
+/// the sales listed again with its inspector.
+pub async fn take_last_year_spread_inner<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    id: Uuid,
+) -> Result<ForecastSaleWritten, ErrorDto>
+where
+    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U::Stores: ForecastStores<E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
+    N: ForecastNeedsReading<Error = E>,
+    E: Display,
+{
+    let request = SaleRequest {
+        id: id.into(),
+        actor: ports.actor.clone(),
+    };
+    let writes = SaleWritePorts { writes: ports.unit };
+    sale_written(take_last_year_spread(writes, request).await, "", "shares")?;
+    written_sale(ports, id.into()).await
+}
+
 /// Undoes the deletion of a sale, a charge or a person of the staff of the forecast from its
 /// banner.
 pub async fn undo_forecast_deletion_inner<U, E>(
@@ -1632,6 +1703,7 @@ pub(super) fn calendar_of(forecast: &Forecast) -> ShownCalendar {
             .map(|at| CalendarMonth {
                 month: months[at].to_string(),
                 name: month_name(months[at]).to_string(),
+                label: month_label(months[at]).to_string(),
                 days_open: number(&days[at]),
                 season: seasons[at].map(season_key),
                 season_shown: match seasons[at] {
@@ -1816,6 +1888,21 @@ pub mod tauri_commands {
     ) -> Result<ForecastSaleWritten, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
             super::switch_forecast_market_inner(&ports, id, to).await
+        })
+    }
+
+    /// Gives an amount over the year last year's spread.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn take_last_year_spread(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        forecast: State<'_, ForecastOfTheStation>,
+        id: Uuid,
+    ) -> Result<ForecastSaleWritten, ErrorDto> {
+        crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
+            super::take_last_year_spread_inner(&ports, id).await
         })
     }
 

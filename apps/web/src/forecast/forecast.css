@@ -127,7 +127,7 @@
 .forecast-aim {
   display: flex;
   align-items: center;
-  margin-top: 10px;
+  margin-top: var(--space-10);
 }
 
 .forecast-aim > * + * {
@@ -135,7 +135,7 @@
 }
 
 .forecast-missing {
-  margin-top: 10px;
+  margin-top: var(--space-10);
 }
 
 .forecast-isec-text {
@@ -147,4 +147,166 @@
 
 .forecast-hours {
   margin: var(--space-12) 0 var(--space-8);
+}
+
+/* Ventes (CPT-27.11), as `Previsionnel-ventes` and `Previsionnel-ventes-montant` draw it. The
+   header of a sale in the inspector: its badge, its name and its way, and its menu. */
+.forecast-sale-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.forecast-sale-head > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.forecast-sale-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.forecast-sale-title {
+  margin: 0;
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
+  word-break: break-word;
+}
+
+.forecast-sale-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  word-break: break-word;
+}
+
+.forecast-sale-head > :last-child:not(.forecast-sale-names) {
+  flex: none;
+  margin-left: var(--space-8);
+}
+
+.forecast-sale-action {
+  margin-top: var(--space-10);
+}
+
+/* The fields of the twelve months, six a line. */
+.forecast-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-gap: var(--space-12) var(--space-12);
+}
+
+.forecast-spread-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-10);
+}
+
+.forecast-sale-refusal {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.forecast-source {
+  display: flex;
+  margin-bottom: var(--space-10);
+}
+
+.forecast-isec .ui-field + .ui-text {
+  margin-top: var(--space-8);
+}
+
+/* "Ajouter une vente" (`Previsionnel-vente-nouvelle`): the name a little wider than its channel,
+   the four ways as cards two a line, the one chosen in the accent, and the fields of the way. */
+.forecast-new-sale-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-gap: var(--space-12);
+}
+
+.forecast-ways {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-gap: var(--space-8);
+}
+
+.forecast-way {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.forecast-way > svg {
+  flex: none;
+  margin-right: var(--space-10);
+  width: 16px;
+  height: 16px;
+}
+
+.forecast-way[data-checked] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+/* The ring of the focus while the keyboard moves it, as the kit's choices draw it. */
+.ui-keys-focus .forecast-way:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.forecast-way-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.forecast-way-text b {
+  font-weight: 600;
+  font-size: var(--body-size);
+}
+
+.forecast-way-text small {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.forecast-way-fields {
+  margin-top: var(--space-16);
+}
+
+.forecast-gathering-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+  grid-gap: var(--space-12);
+  align-items: start;
+}
+
+.forecast-way-fields .forecast-months {
+  margin-top: var(--space-12);
+}
+
+/* The turnover of a sale at the end of its row, after its tag, strong. */
+.forecast-sale-turnover {
+  min-width: 76px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }

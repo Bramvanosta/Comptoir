@@ -168,6 +168,7 @@
     "allow-add-forecast-sale",
     "allow-change-forecast-sale",
     "allow-switch-forecast-market",
+    "allow-take-last-year-spread",
     "allow-delete-forecast-sale",
     "allow-read-calendar",
     "allow-change-calendar-month",

@@ -95,6 +95,8 @@ export const Screen = {
   Appliance: { name: "appliance", path: Path.Appliances },
   // Prévisionnel (CPT-27.10), its screenshots named as the evidence: `forecast-<state>`.
   Forecast: { name: "forecast", path: Path.Forecast },
+  // Ventes (CPT-27.11), its screenshots named as the evidence: `forecast-sales-<state>`.
+  ForecastSales: { name: "forecast-sales", path: Path.ForecastSales },
   ActivityList: { name: "activity-list", path: Path.Activity },
   // Activité with the requests to validate (CPT-16.4), its screenshots named as the evidence.
   Activity: { name: "activity", path: Path.Activity },

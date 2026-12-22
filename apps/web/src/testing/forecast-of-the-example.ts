@@ -8,6 +8,14 @@ import type {
   Sidebar,
 } from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
+import {
+  CALENDAR,
+  CALENDAR_OF_PRUDENT,
+  SALES,
+  SALES_OF_PRUDENT,
+  SALON,
+  SALON_OF_PRUDENT,
+} from "./sales-of-the-forecast.ts";
 
 // Examples: the forecast of the fictional example data of M4 (CPT-27.19), its venue made not
 // subject to VAT, as the core answers it on the set's today, 30 November 2026 (CPT-27.21 to
@@ -889,5 +897,30 @@ export function answerTheForecast(page: Page, base: ShownForecastSummary = SUMMA
     command: "readForecastSummary",
     arguments: [PRUDENT],
     answer: SUMMARY_OF_PRUDENT,
+  });
+  answerTheSalesOf(page, null);
+  answerTheSalesOf(page, PRUDENT);
+}
+
+/**
+ * Ventes of the base, `null`, or of "Prudent": its sales, its calendar and the inspector of the
+ * salon, the first sale.
+ */
+export function answerTheSalesOf(page: Page, scenario: string | null): void {
+  const isBase = scenario === null;
+  answerCommand(page, {
+    command: "listForecastSales",
+    arguments: [scenario],
+    answer: isBase ? SALES : SALES_OF_PRUDENT,
+  });
+  answerCommand(page, {
+    command: "readCalendar",
+    arguments: [scenario],
+    answer: isBase ? CALENDAR : CALENDAR_OF_PRUDENT,
+  });
+  answerCommand(page, {
+    command: "readForecastSale",
+    arguments: [SALON.id, scenario],
+    answer: isBase ? SALON : SALON_OF_PRUDENT,
   });
 }

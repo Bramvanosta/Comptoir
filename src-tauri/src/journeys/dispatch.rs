@@ -76,7 +76,7 @@ use crate::commands::{
     add_forecast_sale_inner, change_calendar_month_inner, change_forecast_inner,
     change_forecast_sale_inner, delete_forecast_sale_inner, list_forecast_sales_inner,
     read_calendar_inner, read_forecast_inner, read_forecast_sale_inner, start_forecast_inner,
-    switch_forecast_market_inner,
+    switch_forecast_market_inner, take_last_year_spread_inner,
 };
 use crate::commands::{
     add_packaging_inner, change_channel_inner, change_packaging_quantity_inner,
@@ -933,6 +933,9 @@ routes! { shell;
     });
     "switch_forecast_market" (id, to) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(switch_forecast_market_inner(&ports, id, to).await)
+    });
+    "take_last_year_spread" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(take_last_year_spread_inner(&ports, id).await)
     });
     "delete_forecast_sale" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_forecast_sale_inner(&ports, id).await)

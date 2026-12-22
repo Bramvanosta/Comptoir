@@ -217,7 +217,7 @@ export function SalesShown({ sales }: { readonly sales: SalesOfTheYearShown }): 
 }
 
 /** Prune A's `InspectorSection`: a hairline above it but for the first, its header, what it holds. */
-function InspectorSection({
+export function InspectorSection({
   title,
   meta,
   children,

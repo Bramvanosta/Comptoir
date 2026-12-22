@@ -40,6 +40,9 @@ import {
   type FixedChargeAmountAddition,
   type FixedChargeCreation,
   type FixedChargeRenaming,
+  type ForecastSaleAddition,
+  type ForecastSaleChange,
+  type ForecastSaleWritten,
   type FoundIcons,
   type HoursCorrection,
   type HoursSetting,
@@ -107,7 +110,10 @@ import {
   type ShownChannels,
   type ShownChannelsOfARecipe,
   type ShownFixedCharges,
+  type ShownCalendar,
   type ShownForecast,
+  type ShownForecastSale,
+  type ShownForecastSales,
   type ShownForecastSummary,
   type ShownFullCost,
   type ShownInvoiceLineChange,
@@ -784,6 +790,30 @@ export const desktopApi = {
    */
   readForecastSummary: (scenario: string | null): Promise<ShownForecastSummary> =>
     answered(() => commands.readForecastSummary(scenario)),
+  /**
+   * The sales of the forecast in the order they were added, with the toolbar's subtitle, of the
+   * base scenario or of the scenario given (CPT-27.21).
+   */
+  listForecastSales: (scenario: string | null): Promise<ShownForecastSales> =>
+    answered(() => commands.listForecastSales(scenario)),
+  /** One sale's inspector, of the base scenario or of the scenario given. */
+  readForecastSale: (id: string, scenario: string | null): Promise<ShownForecastSale> =>
+    answered(() => commands.readForecastSale(id, scenario)),
+  /** Adds a sale as typed; answers the sales listed again with its inspector. */
+  addForecastSale: (addition: ForecastSaleAddition): Promise<ForecastSaleWritten> =>
+    answered(() => commands.addForecastSale(addition)),
+  /** Changes the fields given of a sale, as typed; answers the sales and its inspector. */
+  changeForecastSale: (id: string, change: ForecastSaleChange): Promise<ForecastSaleWritten> =>
+    answered(() => commands.changeForecastSale(id, change)),
+  /** Gives an amount over the year last year's spread ("Reprendre 2026"). */
+  takeLastYearSpread: (id: string): Promise<ForecastSaleWritten> =>
+    answered(() => commands.takeLastYearSpread(id)),
+  /** Deletes a sale at once, undone from its banner; answers the sales left. */
+  deleteForecastSale: (id: string): Promise<ShownForecastSales> =>
+    answered(() => commands.deleteForecastSale(id)),
+  /** The calendar of the first year, its months labelled, of the base or of the scenario given. */
+  readCalendar: (scenario: string | null): Promise<ShownCalendar> =>
+    answered(() => commands.readCalendar(scenario)),
   /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
   listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
   /**

@@ -26,6 +26,8 @@ export const SheetWidth = {
   Sale: "560",
   Setting: "580",
   Consequences: "600",
+  /** A name and its setting over choices drawn as cards, two a line: a new sale of a forecast. */
+  Choices: "620",
   Form: "640",
   Rows: "660",
   Wide: "980",

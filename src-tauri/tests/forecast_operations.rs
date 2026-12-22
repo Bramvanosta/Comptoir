@@ -13,7 +13,7 @@ use comptoir_forecast::{DAYS_MESSAGE, DeletedForecastObject, SaleId};
 use comptoir_lib::commands::{
     change_calendar_month_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
     list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
-    start_forecast_inner, undo_forecast_deletion_inner,
+    start_forecast_inner, take_last_year_spread_inner, undo_forecast_deletion_inner,
 };
 use comptoir_lib::contract::sentence_of;
 use comptoir_lib::example_data::LoadOptions;
@@ -35,6 +35,7 @@ const NOT_STARTED: LoadOptions = LoadOptions {
 
 const SALON: Uuid = forecast_id::sale(1);
 const MARCHE: Uuid = forecast_id::sale(2);
+const GOUTERS: Uuid = forecast_id::sale(4);
 
 /// Each need as the screen lists it: its title, what it says, ready or not, and its action.
 fn needs_of(forecast: &Value) -> Vec<(String, String, bool, Value)> {
@@ -363,5 +364,77 @@ async fn ac4_a_month_of_32_days_is_refused_invalid_days_on_days() {
             &json!("janvier ferm\u{E9}"),
             &json!("26")
         )
+    );
+}
+
+/// CPT-27.11: the inspector of "Goûters d'entreprise" labels its fields by the years of the
+/// forecast, "Reprendre 2026" gives it last year's spread, and the calendar labels the field of
+/// each month; the salon, which has no spread of last year, is refused it.
+#[tokio::test]
+async fn cpt_27_11_the_gouters_take_the_spread_of_2026_and_the_months_label_their_fields() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let gouters = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_sale_inner(&ports, GOUTERS, None).await
+    )))
+    .expect("the gouters read");
+    let taken = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        take_last_year_spread_inner(&ports, GOUTERS).await
+    )))
+    .expect("the spread of 2026 taken");
+    let refused = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        take_last_year_spread_inner(&ports, SALON).await
+    )));
+    let calendar = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_calendar_inner(&ports, None).await
+    )))
+    .expect("the calendar read");
+
+    let way = &gouters["way"];
+    assert_eq!(
+        (
+            &way["yearShown"],
+            &way["lastYearShown"],
+            &way["takeLastYear"]
+        ),
+        (
+            &json!("2027"),
+            &json!("2026, pour m\u{E9}moire"),
+            &json!("Reprendre 2026")
+        )
+    );
+    assert_eq!(
+        taken["sale"]["way"]["shares"],
+        json!([
+            "0", "4", "4", "5", "8", "10", "15", "13", "12", "9", "8", "12"
+        ])
+    );
+    assert_eq!(
+        taken["sale"]["way"]["sharesTotal"],
+        json!("total 100\u{A0}%")
+    );
+    assert_eq!(
+        refused.expect_err("refused")["kind"],
+        json!("no_last_year_spread")
+    );
+    let labels: Vec<&str> = (calendar["months"].as_array().expect("its months").iter())
+        .map(|month| month["label"].as_str().expect("a label"))
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "janv",
+            "f\u{E9}vr",
+            "mars",
+            "avr",
+            "mai",
+            "juin",
+            "juil",
+            "ao\u{FB}t",
+            "sept",
+            "oct",
+            "nov",
+            "d\u{E9}c"
+        ]
     );
 }

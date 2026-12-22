@@ -226,6 +226,11 @@ export {
   type ProposalFieldProps,
 } from "./proposal-field/proposal-field.tsx";
 export {
+  type RadioGroup,
+  type RadioGroupChoice,
+  useRadioGroup,
+} from "./radio-group/radio-group.ts";
+export {
   Section,
   SectionHeader,
   type SectionHeaderProps,

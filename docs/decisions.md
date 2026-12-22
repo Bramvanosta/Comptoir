@@ -2817,3 +2817,16 @@ Claude's calls of 2026-12-22, made while building CPT-27.10 where the decisions 
 - **What a cost missing opens.** "Donner un prix" opens the article on Articles, "Voir la recette" the recipe, a missing setting Réglages on Établissement, a sale Ventes; each button is named with what it gives for assistive technology ("Donner un prix : Purée de framboise").
 - **The entries before their screens.** The eight entries after Synthèse show the toolbar of the area over an empty content until their tickets (gap G-27.10-6).
 - **A content that scrolls takes the focus.** Synthèse holds nothing focusable when no cost is missing, so its content takes the focus itself, named by its title, as a focusable inspector does: `Content` gains `focusableAs`.
+
+### The screens of the sales
+
+Claude's calls of 2026-12-22, made while building CPT-27.11 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **"Reprendre 2026" on the commands.** The core gains `take_last_year_spread`, which gives an amount over the year last year's shares and answers the sale and the list as every write does; a sale without last year's shares shows no button.
+- **The labels of an amount from the core.** The core writes the label of the year's field ("2027"), of last year's ("2026, pour mémoire") and of the button ("Reprendre 2026"), "Première année" and "L'année d'avant" when the forecast does not start in January, and the short name of each month (`label`, "janv" to "déc") for the twelve fields.
+- **A new sale.** It starts "À estimer", without a note or last year's amount; the way chosen first is "Fréquentation × panier", the channel and the formula the first listed. A figure typed once for a month, the dates and the markets, is given to each month open and 0 to a month closed; the participants are those of both seasons; a basket and the pieces of a market start empty, to fill from the inspector; a gathering starts without hours or helper and an amount without hours, which their inspector gives (CPT-27.27). Added, the sale is listed and selected.
+- **The menu of a sale.** "…" at the end of the inspector's header (G-27.11-2): "Renommer" opens a sheet with "Nom"; "Supprimer" deletes at once behind the banner, the first sale then selected, and "Annuler" brings it back last (G-27.21-1), Ventes reading its sales again.
+- **A field written in a scenario.** A write changes the base, as the commands do; while a scenario is chosen, Ventes reads its sales and the sale again rather than showing the base's answer.
+- **The refusals in French.** The core's refusals are said on the field they name, by their kind: "Écris une valeur de 0 ou plus." for a figure below zero, "Les mois font 100 % en tout, chacun 0 % ou plus." under the shares, and the like for a name, a product or a sale gone.
+- **The kit.** `SheetWidth.Choices` (620 points, the mockup's sheet) and the hook `useRadioGroup`, exported for the four ways drawn as cards.
+

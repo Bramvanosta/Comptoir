@@ -667,6 +667,7 @@ fn cpt_27_21_ac5_the_bindings_carry_the_forecast_its_sales_its_calendar_and_thei
         "addForecastSale: (addition: ForecastSaleAddition, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"add_forecast_sale\", { addition }, options))",
         "changeForecastSale: (id: string, change: ForecastSaleChange, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"change_forecast_sale\", { id, change }, options))",
         "switchForecastMarket: (id: string, to: MarketForecastKey, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"switch_forecast_market\", { id, to }, options))",
+        "takeLastYearSpread: (id: string, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE(\"take_last_year_spread\", { id }, options))",
         "deleteForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE(\"delete_forecast_sale\", { id }, options))",
         "readCalendar: (scenario: string | null, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE(\"read_calendar\", { scenario }, options))",
         "changeCalendarMonth: (month: string, change: CalendarMonthChange, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE(\"change_calendar_month\", { month, change }, options))",
