@@ -23,6 +23,7 @@ import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { withoutPointerEvents } from "../testing/without-pointer-events.ts";
 
 // Examples, on the fictional tart and entremets of the mockups of M2 (Recette-etape-appareil,
 // Recette-etape-inconnu, Recette-etape-creer-appareil): the core is the test's, in the stage, and
@@ -380,4 +381,19 @@ test("CPT-11.7 AC4: Créer « Four à sole » with 9 kW says the energy of the s
       ["create_appliance", "change_step", "read_recipe"].includes(command),
     ),
   ).toEqual(["read_recipe", "create_appliance", "create_appliance", "change_step", "read_recipe"]);
+});
+
+test("High Sierra: without pointer events, the appliance the pointer moves over is the one Enter would choose", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  await openTheTart(page, "step-appliance");
+  await timesOf(page, "2").click();
+  await popUpOf(page, "2").click();
+  const chooser = chooserOf(page, "2");
+  await expect(chooser.getByRole("option", { selected: true })).toContainText("Four ventilé");
+
+  await chooser.getByRole("option", { name: /^Batteur mélangeur/u }).hover();
+
+  await expect(chooser.getByRole("option", { selected: true })).toContainText("Batteur");
 });

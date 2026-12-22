@@ -13,6 +13,7 @@ import { useElementRef } from "../element-ref/element-ref.ts";
 import type { Icon } from "../icons.tsx";
 import { Align, Side, useLayer } from "../layer/layer.ts";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
+import { whenPointerMoves } from "../pointer/pointer.ts";
 import { useLetters, valueAfterKey, Walk } from "../roving/roving.ts";
 import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.tsx";
 
@@ -251,12 +252,12 @@ export function Menu({
                           focused?.value === value && focused.isByKeyboard ? "" : undefined
                         }
                         onFocus={() => setFocused({ value, isByKeyboard: isByKeyboard.current })}
-                        onPointerMove={(event) => {
+                        {...whenPointerMoves<HTMLDivElement>((event) => {
                           if (event.currentTarget !== document.activeElement) {
                             isByKeyboard.current = false;
                             event.currentTarget.focus();
                           }
-                        }}
+                        })}
                         onKeyDown={(event) => onEntryKey(event, value)}
                         onClick={() => choose(value)}
                       >

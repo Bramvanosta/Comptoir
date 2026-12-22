@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { KEYS_FOCUS_CLASS } from "./focus-ring/keys-focus.ts";
 import { expect } from "./harness/testing/focus-ring.ts";
 import { openView, test } from "./harness/testing/gallery.ts";
+import { withoutPointerEvents } from "./harness/testing/without-pointer-events.ts";
 
 /** Waits until the focus is on an element inside the one given. */
 async function expectFocusIn(element: Locator): Promise<void> {
@@ -467,19 +468,6 @@ test("CPT-25.5 AC4: a context menu open is walked with the arrows over its separ
   await expect(told).toHaveText("imprimer");
   await expect(trigger).toBeFocused();
 });
-
-/**
- * Makes the page as the WebKit of High Sierra, that of Safari 11.1, which has no pointer events:
- * no `PointerEvent`, and none of its events reaches the page, a press being only `mousedown`.
- */
-async function withoutPointerEvents(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    Reflect.deleteProperty(window, "PointerEvent");
-    for (const type of ["pointerdown", "pointerup", "pointermove", "pointerover", "pointerout"]) {
-      window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
-    }
-  });
-}
 
 test("CPT-44: in a WebKit without pointer events, as that of High Sierra, a menu and a popover open close on a press outside", async ({
   page,

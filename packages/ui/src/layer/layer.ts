@@ -9,6 +9,7 @@ import {
 } from "@floating-ui/dom";
 import { createFocusTrap } from "focus-trap";
 import { type FocusableElement, focusable, tabbable } from "tabbable";
+import { hasPointerEvents } from "../pointer/pointer.ts";
 import { holdScroll } from "./scroll-hold.ts";
 import {
   type RefCallback,
@@ -311,7 +312,7 @@ function isInside(layer: OpenLayer, node: Node): boolean {
 export function pressEventsOf(
   view: Window | null,
 ): readonly ("pointerdown" | "mousedown" | "touchstart")[] {
-  return view !== null && "PointerEvent" in view ? ["pointerdown"] : ["mousedown", "touchstart"];
+  return hasPointerEvents(view) ? ["pointerdown"] : ["mousedown", "touchstart"];
 }
 
 type Opened = {

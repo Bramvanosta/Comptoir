@@ -1,4 +1,12 @@
-import { Badge, BadgeSize, Button, ButtonSize, Popover, TriggerLook } from "@comptoir/ui";
+import {
+  Badge,
+  BadgeSize,
+  Button,
+  ButtonSize,
+  Popover,
+  TriggerLook,
+  whenPointerMoves,
+} from "@comptoir/ui";
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -148,7 +156,7 @@ function ArticleSearch({
               className="ui-proposal"
               aria-selected={highlighted === article.id}
               data-highlighted={highlighted === article.id ? "" : undefined}
-              onPointerMove={() => setActive(article.id)}
+              {...whenPointerMoves(() => setActive(article.id))}
               onClick={() => choose(article.id)}
             >
               <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Line} />
