@@ -23,11 +23,19 @@ import { undoneOrSaid } from "../removal/undo-deletion.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { refusedOn, useChargeWrite } from "./charge-writes.ts";
 
+/** The refusals of a deletion that say it was deleted already. */
+const GONE: readonly string[] = [
+  "unknown_charge",
+  "unknown_staff_member",
+  "unknown_investment",
+  "unknown_financing",
+];
+
 /** The entries of the menu "…" of a charge or a person. */
 const Action = { Rename: "rename", Delete: "delete" } as const;
 
-/** What a charge or a person is, as its menu writes and deletes it. */
-export type Named<Written> = {
+/** What a charge or a person is, as its menu writes and deletes it; an investment, a loan or an aid as well, `Left` what is left of them. */
+export type Named<Written, Left = ShownForecastCharges> = {
   readonly id: string;
   readonly name: string;
   /** Their description, for a person; `undefined` for a charge, which has none. */
@@ -35,7 +43,7 @@ export type Named<Written> = {
   /** Sends the name and the description typed. */
   readonly rename: (name: string, description: string | null) => Promise<Written>;
   /** Deletes at once, answering what is left. */
-  readonly remove: () => Promise<ShownForecastCharges>;
+  readonly remove: () => Promise<Left>;
   /** What brings it back from the change journal. */
   readonly undo: DeletionToUndo;
   /** What the banner says once it is deleted: `Charge supprimée : Assurances.` */
@@ -47,12 +55,12 @@ export type Named<Written> = {
  * description of now: sent once as typed, the sheet closes on the core's answer; a refusal is
  * said on its field.
  */
-function RenameForm<Written>({
+function RenameForm<Written, Left>({
   named,
   onRenamed,
   onCancel,
 }: {
-  readonly named: Named<Written>;
+  readonly named: Named<Written, Left>;
   readonly onRenamed: (written: Written) => void;
   readonly onCancel: () => void;
 }): ReactElement {
@@ -109,16 +117,16 @@ function RenameForm<Written>({
  * at a time, behind the banner whose "Annuler" brings it back from the change journal, Charges
  * reading its charges again (G-27.22-1).
  */
-export function ChargeMenu<Written>({
+export function ChargeMenu<Written, Left = ShownForecastCharges>({
   named,
   onRenamed,
   onDeleted,
   onSaid,
 }: {
-  readonly named: Named<Written>;
+  readonly named: Named<Written, Left>;
   readonly onRenamed: (written: Written) => void;
-  /** It is deleted, the charges left as the core answered them. */
-  readonly onDeleted: (charges: ShownForecastCharges | undefined) => void;
+  /** It is deleted, what is left as the core answered it; `undefined` when it was gone already. */
+  readonly onDeleted: (left: Left | undefined) => void;
   /** Says why a deletion did not go through, or nothing when one is asked again. */
   readonly onSaid: (said: string | undefined) => void;
 }): ReactElement {
@@ -159,10 +167,7 @@ export function ChargeMenu<Written>({
       answered.current.onDeleted(deleted.data);
       return;
     }
-    if (
-      "failure" in deleted &&
-      (deleted.failure.kind === "unknown_charge" || deleted.failure.kind === "unknown_staff_member")
-    ) {
+    if ("failure" in deleted && GONE.includes(deleted.failure.kind)) {
       answered.current.onDeleted(undefined);
       return;
     }

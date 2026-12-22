@@ -199,7 +199,7 @@ export function NoteSection({
 }
 
 /** A refusal said for the whole of a part, when it names no field of it. */
-function RefusalSaid({
+export function RefusalSaid({
   refusal,
   fields,
 }: {

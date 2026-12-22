@@ -282,6 +282,44 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
       page.getByRole("region", { name: "Loyer" }).getByRole("textbox", { name: "À partir de" }),
     ).toHaveValue("janv. 2029");
   });
+
+  test("CPT-27.13 AC3: on Financement, 14 150 € of needs at the start, the four rows and 7 850 € left on the account; the honour loan selected gives 4 000, 0 %, 48 and 6 months, 83,33 € a month from August 2027 and no interest", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/financement`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Financement");
+    await expect(main).toContainText(`14${NNBSP}150${NBSP}€ de besoins au départ`);
+    const list = main.getByRole("list", { name: "Ce qui le paie" });
+    await expect(list.locator(".ui-row-text b")).toHaveText([
+      "Apport",
+      "Emprunt bancaire",
+      "Prêt d'honneur",
+      "Aide à la création",
+    ]);
+    await expect(
+      main.locator(".ui-line").filter({ hasText: "Reste sur le compte au départ" }),
+    ).toContainText(`7${NNBSP}850${NBSP}€`);
+
+    await list
+      .getByRole("listitem")
+      .filter({ has: page.locator(".ui-row-text b", { hasText: "Prêt d'honneur" }) })
+      .getByRole("button")
+      .click();
+    const loan = page.getByRole("region", { name: "Prêt d'honneur" });
+    await expect(loan.getByRole("textbox", { name: "Montant" })).toHaveValue(`4${NNBSP}000,00`);
+    await expect(loan.getByRole("textbox", { name: "Taux" })).toHaveValue("0");
+    await expect(loan.getByRole("textbox", { name: "Durée" })).toHaveValue("48");
+    await expect(loan.getByRole("textbox", { name: "Différé" })).toHaveValue("6");
+    const payment = loan.locator(".ui-line").filter({ hasText: "Par mois" });
+    await expect(payment).toContainText("dès août 2027");
+    await expect(payment).toContainText(`83,33${NBSP}€`);
+    await expect(
+      loan.locator(".ui-line").filter({ hasText: "Intérêts sur la durée" }),
+    ).toContainText(`0${NBSP}€`);
+    await checkAndKeepScreen(page, { screen: "forecast", state: "financing" });
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({
