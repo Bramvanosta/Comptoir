@@ -1,4 +1,4 @@
-//! The result of the forecast over its three years, read outside any unit.
+//! The result and the cash plan of the forecast over its three years, read outside any unit.
 
 use super::charges::{list_charges, list_staff};
 use super::financing::list_financing;
@@ -8,22 +8,38 @@ use super::ports::{
     SaleReading, StaffReading, TargetHourlyRateOfTheVenue,
 };
 use super::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
+use crate::domain::cash_plan::CashPlan;
+use crate::domain::charge::Charge;
+use crate::domain::charges_of_the_years::ChargesOfTheYears;
+use crate::domain::financing::{Financing, TheStart};
+use crate::domain::forecast::Forecast;
+use crate::domain::investment::Investment;
 use crate::domain::result::ResultOfTheYears;
+use crate::domain::sales_of_the_year::SalesOfTheYear;
+use crate::domain::staff::StaffMember;
 
-/// What the result is read through: the forecast and what it holds, the products of the forecast,
-/// and the venue's target hourly rate.
+/// What the result and the cash plan are read through: the forecast and what it holds, the
+/// products of the forecast, and the venue.
 pub struct ResultPorts<'a, R, P, V> {
     pub forecast: &'a R,
     pub products: &'a P,
     pub venue: &'a V,
 }
 
-/// The result of the forecast over its three years (`ResultOfTheYears::of`), from its sales as the
-/// products of their channels are now, beside the target hourly rate of the venue on the first day
-/// of the forecast; none before the forecast is started.
-pub async fn read_result_of_the_years<R, P, V, E>(
+/// The forecast whole as the result and the cash plan read it.
+struct TheForecastRead {
+    forecast: Forecast,
+    sales: SalesOfTheYear,
+    charges: Vec<Charge>,
+    staff: Vec<StaffMember>,
+    investments: Vec<Investment>,
+    financing: Vec<Financing>,
+    result: ResultOfTheYears,
+}
+
+async fn the_forecast_read<R, P, V, E>(
     ports: ResultPorts<'_, R, P, V>,
-) -> Result<Option<ResultOfTheYears>, E>
+) -> Result<Option<TheForecastRead>, E>
 where
     R: ForecastReading<Error = E>
         + SaleReading<Error = E>
@@ -52,7 +68,7 @@ where
         Some(day) => ports.venue.target_hourly_rate_on(day).await?,
         None => None,
     };
-    Ok(Some(ResultOfTheYears::of(
+    let result = ResultOfTheYears::of(
         &forecast,
         &sales,
         &charges,
@@ -60,5 +76,69 @@ where
         &investments,
         &financing,
         target_hourly_rate,
+    );
+    Ok(Some(TheForecastRead {
+        forecast,
+        sales,
+        charges,
+        staff,
+        investments,
+        financing,
+        result,
+    }))
+}
+
+/// The result of the forecast over its three years (`ResultOfTheYears::of`), from its sales as the
+/// products of their channels are now, beside the target hourly rate of the venue on the first day
+/// of the forecast; none before the forecast is started.
+pub async fn read_result_of_the_years<R, P, V, E>(
+    ports: ResultPorts<'_, R, P, V>,
+) -> Result<Option<ResultOfTheYears>, E>
+where
+    R: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E>,
+{
+    Ok(the_forecast_read(ports).await?.map(|read| read.result))
+}
+
+/// The cash plan and the financing plan of the forecast over its three years (`CashPlan::of`),
+/// from its result, its charges in their months, its loans and aids and its start; none before
+/// the forecast is started.
+pub async fn read_cash_plan<R, P, V, E>(
+    ports: ResultPorts<'_, R, P, V>,
+) -> Result<Option<CashPlan>, E>
+where
+    R: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>
+        + InvestmentReading<Error = E>
+        + FinancingReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: TargetHourlyRateOfTheVenue<Error = E>,
+{
+    let Some(read) = the_forecast_read(ports).await? else {
+        return Ok(None);
+    };
+    let of_the_years =
+        ChargesOfTheYears::of(&read.forecast, &read.charges, &read.staff, &read.sales);
+    let the_start = TheStart::of(
+        &read.forecast,
+        &read.investments,
+        &read.charges,
+        &read.financing,
+    );
+    Ok(Some(CashPlan::of(
+        &read.forecast,
+        &read.result,
+        &of_the_years,
+        &read.financing,
+        &the_start,
     )))
 }

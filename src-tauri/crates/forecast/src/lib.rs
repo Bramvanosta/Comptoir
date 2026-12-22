@@ -16,13 +16,15 @@
 //! aids; and its start, what it needs and what is left on the account. Its result over the three
 //! years, the first month by month: the margin on variable costs, the result before contributions,
 //! the contributions and what is left, beside the net pay aimed for and the target hourly rate of
-//! the venue, the income statement of each year and the break-even of the first. Its application:
+//! the venue, the income statement of each year and the break-even of the first. Its cash plan, the
+//! account month by month over the three years from the start, and the financing plan of each
+//! year. Its application:
 //! the use cases that start the forecast, proposing the venue's fixed charges, read and change it
 //! and a month of its calendar, each write journaled as `forecast`, those of its sales, journaled
 //! as `forecast-sale`, of its charges and its staff, journaled as `forecast-charge` and
 //! `forecast-staff-member`, of its investments, journaled as `forecast-investment`, of its loans
 //! and aids, journaled as `forecast-financing`, the start read, the sales of the year, the charges
-//! of the years and the result read, and the undo of a write of the forecast, through its ports,
+//! of the years, the result and the cash plan read, and the undo of a write of the forecast, through its ports,
 //! the forecast written in a unit and read outside one.
 
 mod application;
@@ -66,7 +68,7 @@ pub use application::ports::{
     NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
     StaffRepository, TargetHourlyRateOfTheVenue,
 };
-pub use application::result::{ResultPorts, read_result_of_the_years};
+pub use application::result::{ResultPorts, read_cash_plan, read_result_of_the_years};
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
 pub use application::sales::{
     AddSalePorts, AddSaleRequest, ChangeSalePorts, ChangeSaleRequest, MarketForecast,
@@ -82,6 +84,7 @@ pub use application::undo_write::{
 };
 pub use domain::assumption::{AssumptionSource, Note, NoteOutcome};
 pub use domain::calendar::{DAYS_MESSAGE, DaysOfTheMonths, Season, SeasonsOfTheMonths};
+pub use domain::cash_plan::{CashFlows, CashMonth, CashPlan, FinancingPlanYear};
 pub use domain::charge::{
     CHARGE_AMOUNT_MESSAGE, CHARGE_NAME_TAKEN_MESSAGE, Charge, ChargeChangeId, ChargeDescription,
     ChargeField, ChargeId, ChargeKind, ChargeKindKey, ChargeOutcome, DatedChange, Estimate,

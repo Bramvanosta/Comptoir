@@ -28,6 +28,7 @@ macro_rules! identifier {
 
 pub mod assumption;
 pub mod calendar;
+pub mod cash_plan;
 pub mod charge;
 pub mod charges_of_the_years;
 pub mod financing;

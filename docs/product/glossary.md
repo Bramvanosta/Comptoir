@@ -146,6 +146,7 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | What is left | ce qui te reste | The result before contributions minus the contributions: what the person can be paid, by month, on average and per hour over their hours, beside the target hourly rate | The drawings |
 | Break-even | seuil de rentabilité | The turnover of the first year at which what is left is nothing, without pay or with the pay aimed for, and the month the turnover added since the first month reaches it | |
 | Self-financing capacity | capacité d'autofinancement | What is left plus the depreciation | The cash |
+| Account | trésorerie ("fin du mois") | What the venue has at the beginning and the end of each month of the cash plan, from nothing before the start | The result |
 | Cash plan | plan de trésorerie | The account month by month over three years, what comes in and what goes out, with its lowest point, its highest and each year end | The income statement |
 | Financing plan | plan de financement | The needs and the resources of each year, and the change of the cash they give | The cash plan |
 | Income statement | compte de résultat | The result of each year as an accountant reads it, each line with its share of the turnover | The cash plan |
