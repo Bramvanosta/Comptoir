@@ -362,11 +362,26 @@ fn object_named(said: JournalSaid, names: &JournalNamesShown) -> String {
     }
 }
 
-/// What was done to the object a title names, as the participle of the verb its line says,
+/// Whether a title shows an aid: its first word is `Aide`, whatever the case of its letters.
+fn shows_an_aid(title: &str) -> bool {
+    title
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| word.to_lowercase() == "aide")
+}
+
+/// What was done to the object `title` names, as the participle of the verb its line says,
 /// agreeing with what the title shows: a recipe, a component (by its recipe), a step, a category,
-/// a fixed charge and its amount, and a request are feminine; a setting by its day, a sale and a
-/// packaging by their channel, and every other object are masculine. An undo is `Annulé`.
-fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'static str {
+/// a fixed charge and its amount, a request, an invoice, a sale, a charge and a person of the
+/// forecast are feminine, and a loan or an aid of the forecast whose title shows an aid
+/// (`Aide à la création`); a setting by its day, a sale and a packaging by their channel, an
+/// investment, a loan, and every other object are masculine. An undo is `Annulé`.
+fn done_said(
+    said: JournalSaid,
+    action: ChangeAction,
+    is_an_undo: bool,
+    title: &str,
+) -> &'static str {
     if is_an_undo {
         return "Annul\u{E9}";
     }
@@ -383,9 +398,7 @@ fn done_said(said: JournalSaid, action: ChangeAction, is_an_undo: bool) -> &'sta
             | JournalSaid::ForecastSale
             | JournalSaid::ForecastCharge
             | JournalSaid::ForecastStaffMember
-            | JournalSaid::ForecastInvestment
-            | JournalSaid::ForecastFinancing
-    );
+    ) || (said == JournalSaid::ForecastFinancing && shows_an_aid(title));
     let its_own = matches!(
         said,
         JournalSaid::Article
@@ -1116,9 +1129,10 @@ where
     let undoes = listed.entry.undoes();
     let lead_said = said_of(lead.entry.object_kind());
     let names = names_shown(lead.entry.object_kind(), &lead.object_names);
+    let title = object_named(lead_said, &names);
     let subtitle = format!(
         "{} par {} {}",
-        done_said(lead_said, lead.entry.action(), undoes.is_some()),
+        done_said(lead_said, lead.entry.action(), undoes.is_some(), &title),
         actor_in_a_sentence(&actor),
         when_said(journal.station_time, &listed.at_the_station)
     );
@@ -1126,7 +1140,7 @@ where
         write: write.to_string(),
         undoes: undoes.map(|undone| undone.to_string()),
         icon: icon_in(&icons, icon_of_the_title(lead)),
-        title: object_named(lead_said, &names),
+        title,
         subtitle,
         undone_shown: format!("Changement de {} annul\u{E9}", actor_in_a_sentence(&actor)),
         objects,
@@ -1408,7 +1422,7 @@ mod tests {
                 let Some(verb) = verb_of_the_line(said, action) else {
                     continue;
                 };
-                let done = done_said(said, action, false).to_lowercase();
+                let done = done_said(said, action, false, "").to_lowercase();
                 // The participle, masculine, or feminine with its `e`.
                 let agrees = done == verb
                     || done == format!("{verb}e")
@@ -1421,20 +1435,65 @@ mod tests {
     #[test]
     fn a_setting_by_its_day_and_a_sale_by_its_channel_take_the_masculine() {
         assert_eq!(
-            done_said(JournalSaid::ProductionHours, ChangeAction::Created, false),
+            done_said(
+                JournalSaid::ProductionHours,
+                ChangeAction::Created,
+                false,
+                ""
+            ),
             "Fix\u{E9}"
         );
         assert_eq!(
-            done_said(JournalSaid::Sale, ChangeAction::Deleted, false),
+            done_said(JournalSaid::Sale, ChangeAction::Deleted, false, ""),
             "Arr\u{EA}t\u{E9}"
         );
         assert_eq!(
-            done_said(JournalSaid::Component, ChangeAction::Changed, false),
+            done_said(JournalSaid::Component, ChangeAction::Changed, false, ""),
             "Modifi\u{E9}e"
         );
         assert_eq!(
-            done_said(JournalSaid::Sale, ChangeAction::Created, true),
+            done_said(JournalSaid::Sale, ChangeAction::Created, true, ""),
             "Annul\u{E9}"
+        );
+    }
+
+    #[test]
+    fn an_investment_and_a_loan_take_the_masculine_and_an_aid_the_feminine() {
+        assert_eq!(
+            done_said(
+                JournalSaid::ForecastInvestment,
+                ChangeAction::Deleted,
+                false,
+                "Machine \u{E0} caf\u{E9}, d'occasion"
+            ),
+            "Supprim\u{E9}"
+        );
+        assert_eq!(
+            done_said(
+                JournalSaid::ForecastFinancing,
+                ChangeAction::Changed,
+                false,
+                "Pr\u{EA}t d'honneur"
+            ),
+            "Modifi\u{E9}"
+        );
+        assert_eq!(
+            done_said(
+                JournalSaid::ForecastFinancing,
+                ChangeAction::Deleted,
+                false,
+                "Aide \u{E0} la cr\u{E9}ation"
+            ),
+            "Supprim\u{E9}e"
+        );
+        assert_eq!(
+            done_said(
+                JournalSaid::ForecastFinancing,
+                ChangeAction::Created,
+                false,
+                "aide exemple"
+            ),
+            "Ajout\u{E9}e"
         );
     }
 }
