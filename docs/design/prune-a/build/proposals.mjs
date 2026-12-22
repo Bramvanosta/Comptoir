@@ -4,11 +4,13 @@
 import { RC3_2_PROPOSALS } from "./proposals-rc3-2.mjs";
 import { RC5_PROPOSALS } from "./proposals-rc5.mjs";
 import { RC3_PROPOSALS } from "./proposals-rc3.mjs";
+import { RC3_3_PROPOSALS } from "./proposals-rc3-3.mjs";
 import { CPT20_PROPOSALS } from "./proposals-cpt20.mjs";
 import { CPT35_PROPOSALS } from "./proposals-cpt35.mjs";
 import { CPT36_PROPOSALS } from "./proposals-cpt36.mjs";
 
 export const PROPOSALS = [
+  ...RC3_3_PROPOSALS,
   ...RC3_2_PROPOSALS,
   ...CPT36_PROPOSALS,
   ...CPT35_PROPOSALS,
