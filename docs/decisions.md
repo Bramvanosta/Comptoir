@@ -2863,3 +2863,12 @@ Claude's calls of 2026-12-22, made while building CPT-27.28 where the decisions 
 - **"Toi" in the inspector.** Each row of "Toi" opens one inspector of the settings, its sections titled as the rows: the rate and its base, the pay aimed for and when it is drawn, the hours; at a venue subject to VAT, the rate of the purchases and the period of payment (G-27.28-2). Written, Charges reads its charges and its settings again; it carries no source and no note, as decided on 2026-12-22. `?partie=toi` selects "Cotisations" and scrolls "Toi" into view.
 - **A helper opens its sale.** "Extra du brunch" opens Ventes at `?vente=` and its gathering, the sale that holds it; Ventes selects the sale its address names.
 - **A charge deleted.** "Supprimer" deletes at once behind the banner, the first charge then selected; "Annuler" brings it back last of its section (G-27.22-1). A write in a scenario changes the base, Charges then reading the scenario's charges again.
+
+### The base product, its form as the variant
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-40), shown a line of broken biscuits, "BISCUIT EXEMPLE BRISURE 2-10 MM PQT 1 KG" (example), proposed as the article "Brisures de biscuit exemple" with the variant "2-10 MM". It makes precise "The right box for every part of a line" of "The reading fills the article, its variant and the offer" (2026-12-21).
+
+- **The article is the base product.** "Biscuit exemple", without the form it comes in.
+- **The variant is what changes its use in a recipe.** A form, such as brisures, poudre or entier, or else a size or a percentage when that is what differs: "Brisures" for the line above, the dimensions of the box for "BOITE CARREE BLANCHE 18x08 MOD PQ50" (example), which keeps giving the article "Boîte carrée" and the variant "18x08". The variant is written cleanly, in sentence case as a recipe writes it ("Brisures", not "BRISURE"), its figures as printed.
+- **A finer detail goes to the note of the offer.** What does not change the use, such as a grain size, goes to the details of the offer, in its note before the reference of the supplier: "2-10 mm" for the line above, "2-10 mm, réf. BX-0210" (example) when it prints one.
+- The reading is told so (`question_of` in `src-tauri/src/assistant/invoice_reading.rs`), its instructions pinned by `recette_0_3_0_rc_3_cpt_40_the_article_is_the_base_product_its_form_the_variant_a_grain_size_the_note`.
