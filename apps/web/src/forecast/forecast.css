@@ -551,11 +551,11 @@
    before it: wider than the "€" the room after a value of `Field` is kept for, as recipes keep
    it for "min", one space between them. */
 .forecast-duration-field input.ui-input[data-after] {
-  padding-right: calc(var(--space-10) + 3ch);
+  padding-right: calc(var(--space-10) + 3ch + var(--space-4));
 }
 
 .forecast-duration-field[data-unit="mois"] input.ui-input[data-after] {
-  padding-right: calc(var(--space-10) + 4ch);
+  padding-right: calc(var(--space-10) + 4ch + var(--space-4));
 }
 
 /* A rate, "0 %" as the mockup writes it: a space between the figure and its "%", which is wider
