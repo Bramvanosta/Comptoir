@@ -9,7 +9,8 @@ use specta::Type;
 use super::forecast::{SaleWayKey, ShownCalendar};
 
 /// The tone a figure is shown in: as it is, good against the aim, warn for a bound or a figure
-/// under the aim, bad for a figure of trouble under zero.
+/// under the aim, bad for a figure of trouble under zero; muted for a difference of a scenario
+/// that is none, or a change neither better nor worse (CPT-27.24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum FigureTone {
@@ -17,6 +18,7 @@ pub enum FigureTone {
     Good,
     Warn,
     Bad,
+    Muted,
 }
 
 /// The toolbar of a screen of the forecast: its title (`Synthèse 2027`) and its subtitle.

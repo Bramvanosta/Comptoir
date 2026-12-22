@@ -266,6 +266,8 @@ pub enum JournalSaid {
     ForecastInvestment,
     /// A loan or an aid of the forecast, named by its name (CPT-27.32).
     ForecastFinancing,
+    /// A scenario of the forecast, named by its name (CPT-27.24).
+    ForecastScenario,
     Other,
 }
 

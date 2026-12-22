@@ -1,7 +1,9 @@
 //! What the undo of a deletion reads of the change journal on SQLite, inside its write unit: the
 //! entries of the write that deleted an object, while that deletion is the latest entry of it.
 
-use comptoir_journal::{ChangeAction, DeletionReading, UnitOfADeletion};
+use comptoir_journal::{
+    ChangeAction, DeletionReading, JournalWrite, LatestWriteReading, UnitOfADeletion,
+};
 
 use crate::journal_reading::EntryRow;
 use crate::write_reading::write_of_the_row;
@@ -35,5 +37,25 @@ impl DeletionReading for SqliteStores {
         }
         let write = write_of_the_row(self.connection(), latest).await?;
         Ok(Some(UnitOfADeletion::of(write)))
+    }
+}
+
+impl LatestWriteReading for SqliteStores {
+    type Error = sqlx::Error;
+
+    async fn latest_write_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<JournalWrite>, sqlx::Error> {
+        let latest: Option<EntryRow> = sqlx::query_as(LATEST_OF_THE_OBJECT)
+            .bind(object_kind)
+            .bind(object_id)
+            .fetch_optional(self.connection())
+            .await?;
+        match latest {
+            Some(latest) => Ok(Some(write_of_the_row(self.connection(), latest).await?)),
+            None => Ok(None),
+        }
     }
 }

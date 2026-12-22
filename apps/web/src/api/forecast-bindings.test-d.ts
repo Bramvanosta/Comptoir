@@ -36,6 +36,8 @@ import type {
   MissingOpens,
   SaleTagTone,
   SaleWayKey,
+  ScenarioChangeGiven,
+  ScenarioChangeOf,
   SeasonKey,
   ShownCalendar,
   ShownFinancing,
@@ -51,6 +53,9 @@ import type {
   ShownInvestment,
   ShownInvestments,
   ShownLoan,
+  ShownScenario,
+  ShownScenarios,
+  ShownSensitivity,
   ShownStaffMember,
   Sidebar,
   StaffMemberAddition,
@@ -180,6 +185,7 @@ describe("the commands of the forecast", () => {
     expectTypeOf<ForecastInTheSidebar>().toEqualTypeOf<{
       salesShown: string;
       investmentsShown: string;
+      scenariosShown: string;
     }>();
   });
 });
@@ -351,9 +357,59 @@ describe("the commands of the investments and the financing", () => {
     expectTypeOf<
       Answer<typeof commands.readForecastThreeYears>
     >().toEqualTypeOf<ShownForecastThreeYears>();
-    expectTypeOf<FigureTone>().toEqualTypeOf<"plain" | "good" | "warn" | "bad">();
+    expectTypeOf<FigureTone>().toEqualTypeOf<"plain" | "good" | "warn" | "bad" | "muted">();
     expectTypeOf<CashCalloutTone>().toEqualTypeOf<"info" | "bad">();
     expectTypeOf<MissingOpens>().toEqualTypeOf<"article" | "recipe" | "settings" | "sale">();
     expectTypeOf<ShownForecastSummary["incomplete"]>().toEqualTypeOf<IncompleteCallout | null>();
+  });
+});
+
+// CPT-27.24 AC5: the scenarios and the sensitivity of the forecast on the commands, generated
+// from the core. The toolbar lists the scenarios; a scenario is read with what it changes and its
+// comparison with the base, created, renamed and deleted, given a change or one taken away; the
+// sensitivity is read; every read of the forecast takes a scenario, the base for `null`; each
+// refusal is a member of the typed error.
+
+describe("the commands of the scenarios and the sensitivity", () => {
+  it("CPT-27.24 AC5: the scenarios are listed, read, created, renamed and deleted", () => {
+    expectTypeOf<Answer<typeof commands.listScenarios>>().toEqualTypeOf<ShownScenarios>();
+    expectTypeOf<Answer<typeof commands.readScenario>>().toEqualTypeOf<ShownScenario>();
+    expectTypeOf<Parameters<typeof commands.createScenario>[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.createScenario>>().toEqualTypeOf<ShownScenario>();
+    expectTypeOf<Parameters<typeof commands.renameScenario>[1]>().toEqualTypeOf<string>();
+    expectTypeOf<Answer<typeof commands.renameScenario>>().toEqualTypeOf<ShownScenario>();
+    expectTypeOf<Answer<typeof commands.deleteScenario>>().toEqualTypeOf<ShownScenarios>();
+    expectTypeOf<Failure<typeof commands.createScenario>>().toEqualTypeOf<ErrorDto>();
+  });
+
+  it("CPT-27.24 AC5: a change is added to a scenario and removed from it", () => {
+    expectTypeOf<
+      Parameters<typeof commands.addScenarioChange>[1]
+    >().toEqualTypeOf<ScenarioChangeGiven>();
+    expectTypeOf<Answer<typeof commands.addScenarioChange>>().toEqualTypeOf<ShownScenario>();
+    expectTypeOf<Answer<typeof commands.removeScenarioChange>>().toEqualTypeOf<ShownScenario>();
+    expectTypeOf<ScenarioChangeGiven["of"]>().toEqualTypeOf<
+      "every_sale" | "sale" | "charge" | "investment" | "loan" | "net_pay_aimed_for"
+    >();
+    expectTypeOf<ScenarioChangeOf>().toEqualTypeOf<
+      "every_sale" | "sale" | "charge" | "investment" | "loan" | "net_pay_aimed_for"
+    >();
+  });
+
+  it("CPT-27.24 AC5: the sensitivity is read, and each read of the forecast takes a scenario", () => {
+    expectTypeOf<Answer<typeof commands.readSensitivity>>().toEqualTypeOf<ShownSensitivity>();
+    expectTypeOf<Parameters<typeof commands.readForecastSummary>[0]>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<Parameters<typeof commands.readLoan>[1]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-27.24 AC5: each refusal of a scenario is a member of the typed error", () => {
+    expectTypeOf<"unknown_scenario">().toExtend<Kind>();
+    expectTypeOf<"nothing_to_change">().toExtend<Kind>();
+    expectTypeOf<"already_changed">().toExtend<Kind>();
+    expectTypeOf<"invalid_change">().toExtend<Kind>();
+    expectTypeOf<"unknown_change">().toExtend<Kind>();
+    expectTypeOf<"name_taken">().toExtend<Kind>();
   });
 });

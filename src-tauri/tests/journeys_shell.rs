@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
+use comptoir_example_data::forecast_id;
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
@@ -57,6 +58,7 @@ use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
 use comptoir_lib::commands::{
     list_invoices_inner, read_invoice_files_inner, retry_invoice_reading_inner,
 };
+use comptoir_lib::commands::{list_scenarios_inner, read_scenario_inner, read_sensitivity_inner};
 use comptoir_lib::commands::{
     read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
     read_forecast_year_inner,
@@ -71,6 +73,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use uuid::Uuid;
 
 /// The page of an example of a built interface.
 const PAGE: &str = "<!doctype html><title>An example of a page</title>";
@@ -3655,7 +3658,9 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
     let gouters = comptoir_example_data::forecast_id::sale(4);
 
     let forecast = invoke(address, "read_forecast", &json!({})).await;
-    let forecast_read = on_the_forecast!(shell, |ports| as_json(read_forecast_inner(&ports).await));
+    let forecast_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_inner(&ports, None).await
+    ));
     let started_again = invoke(address, "start_forecast", &json!({ "firstMonth": null })).await;
     let started_again_by_the_operation = on_the_forecast!(shell, |ports| as_json(
         start_forecast_inner(&ports, None).await
@@ -3666,14 +3671,16 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
         &json!({ "change": { "contributionRate": "14" } }),
     )
     .await;
-    let changed_read = on_the_forecast!(shell, |ports| as_json(read_forecast_inner(&ports).await));
+    let changed_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_inner(&ports, None).await
+    ));
     let listed = invoke(address, "list_forecast_sales", &json!({})).await;
     let listed_read = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_sales_inner(&ports).await
+        list_forecast_sales_inner(&ports, None).await
     ));
     let the_salon = invoke(address, "read_forecast_sale", &json!({ "id": salon })).await;
     let the_salon_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_sale_inner(&ports, salon).await
+        read_forecast_sale_inner(&ports, salon, None).await
     ));
     let added = invoke(
         address,
@@ -3699,8 +3706,8 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
     let added_id: uuid::Uuid =
         serde_json::from_value(added.json()["sale"]["id"].clone()).expect("its identifier");
     let added_read = on_the_forecast!(shell, |ports| (
-        as_json(list_forecast_sales_inner(&ports).await),
-        as_json(read_forecast_sale_inner(&ports, added_id).await),
+        as_json(list_forecast_sales_inner(&ports, None).await),
+        as_json(read_forecast_sale_inner(&ports, added_id, None).await),
     ));
     let renamed = invoke(
         address,
@@ -3709,7 +3716,7 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
     )
     .await;
     let renamed_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_sale_inner(&ports, added_id).await
+        read_forecast_sale_inner(&ports, added_id, None).await
     ));
     let switched = invoke(
         address,
@@ -3718,14 +3725,16 @@ async fn cpt_27_21_ac5_each_command_of_the_forecast_asked_over_the_loopback_answ
     )
     .await;
     let switched_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_sale_inner(&ports, market).await
+        read_forecast_sale_inner(&ports, market, None).await
     ));
     let deleted = invoke(address, "delete_forecast_sale", &json!({ "id": gouters })).await;
     let deleted_read = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_sales_inner(&ports).await
+        list_forecast_sales_inner(&ports, None).await
     ));
     let calendar = invoke(address, "read_calendar", &json!({})).await;
-    let calendar_read = on_the_forecast!(shell, |ports| as_json(read_calendar_inner(&ports).await));
+    let calendar_read = on_the_forecast!(shell, |ports| as_json(
+        read_calendar_inner(&ports, None).await
+    ));
     let thirty_two = invoke(
         address,
         "change_calendar_month",
@@ -3796,11 +3805,11 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
 
     let listed = invoke(address, "list_forecast_charges", &json!({})).await;
     let listed_read = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     ));
     let the_rent = invoke(address, "read_forecast_charge", &json!({ "id": rent })).await;
     let the_rent_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_charge_inner(&ports, rent).await
+        read_forecast_charge_inner(&ports, rent, None).await
     ));
     let removed = invoke(
         address,
@@ -3809,7 +3818,7 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     )
     .await;
     let removed_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_charge_inner(&ports, rent).await
+        read_forecast_charge_inner(&ports, rent, None).await
     ));
     let added_change = invoke(
         address,
@@ -3846,7 +3855,7 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     let added_id: uuid::Uuid =
         serde_json::from_value(added.json()["charge"]["id"].clone()).expect("its identifier");
     let added_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_charge_inner(&ports, added_id).await
+        read_forecast_charge_inner(&ports, added_id, None).await
     ));
     let changed = invoke(
         address,
@@ -3855,7 +3864,7 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     )
     .await;
     let changed_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_charge_inner(&ports, added_id).await
+        read_forecast_charge_inner(&ports, added_id, None).await
     ));
     let deleted = invoke(
         address,
@@ -3864,11 +3873,11 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     )
     .await;
     let deleted_read = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     ));
     let member = invoke(address, "read_staff_member", &json!({ "id": summer_help })).await;
     let member_read = on_the_forecast!(shell, |ports| as_json(
-        read_staff_member_inner(&ports, summer_help).await
+        read_staff_member_inner(&ports, summer_help, None).await
     ));
     let added_member = invoke(
         address,
@@ -3892,15 +3901,15 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
     )
     .await;
     let changed_member_read = on_the_forecast!(shell, |ports| as_json(
-        read_staff_member_inner(&ports, member_id).await
+        read_staff_member_inner(&ports, member_id, None).await
     ));
     let deleted_member = invoke(address, "delete_staff_member", &json!({ "id": member_id })).await;
     let deleted_member_read = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     ));
     let unknown = invoke(address, "read_staff_member", &json!({ "id": rent })).await;
     let unknown_by_the_operation = on_the_forecast!(shell, |ports| as_json(
-        read_staff_member_inner(&ports, rent).await
+        read_staff_member_inner(&ports, rent, None).await
     ));
     let not_a_rate = invoke(
         address,
@@ -3953,7 +3962,7 @@ async fn cpt_27_22_ac5_each_command_of_the_charges_asked_over_the_loopback_answe
         .await
     ));
     let charges_after = on_the_forecast!(shell, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     ));
     let removed_again = on_the_forecast!(shell, |ports| as_json(
         remove_charge_change_inner(&ports, rent, change).await
@@ -4032,11 +4041,12 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
     let aid = comptoir_example_data::forecast_id::aid(1);
 
     let listed = invoke(address, "list_investments", &json!({})).await;
-    let listed_read =
-        on_the_forecast!(shell, |ports| as_json(list_investments_inner(&ports).await));
+    let listed_read = on_the_forecast!(shell, |ports| as_json(
+        list_investments_inner(&ports, None).await
+    ));
     let the_machine = invoke(address, "read_investment", &json!({ "id": machine })).await;
     let the_machine_read = on_the_forecast!(shell, |ports| as_json(
-        read_investment_inner(&ports, machine).await
+        read_investment_inner(&ports, machine, None).await
     ));
     let added = invoke(
         address,
@@ -4051,7 +4061,7 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
     let added_id: uuid::Uuid =
         serde_json::from_value(added.json()["investment"]["id"].clone()).expect("its identifier");
     let added_read = on_the_forecast!(shell, |ports| as_json(
-        read_investment_inner(&ports, added_id).await
+        read_investment_inner(&ports, added_id, None).await
     ));
     let changed = invoke(
         address,
@@ -4060,11 +4070,12 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
     )
     .await;
     let changed_read = on_the_forecast!(shell, |ports| as_json(
-        read_investment_inner(&ports, added_id).await
+        read_investment_inner(&ports, added_id, None).await
     ));
     let deleted = invoke(address, "delete_investment", &json!({ "id": laptop })).await;
-    let deleted_read =
-        on_the_forecast!(shell, |ports| as_json(list_investments_inner(&ports).await));
+    let deleted_read = on_the_forecast!(shell, |ports| as_json(
+        list_investments_inner(&ports, None).await
+    ));
     let no_year = invoke(
         address,
         "change_investment",
@@ -4080,18 +4091,22 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
         .await
     ));
     let financing = invoke(address, "read_financing", &json!({})).await;
-    let financing_read =
-        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let financing_read = on_the_forecast!(shell, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    ));
     let the_bank = invoke(address, "read_loan", &json!({ "id": bank })).await;
-    let the_bank_read =
-        on_the_forecast!(shell, |ports| as_json(read_loan_inner(&ports, bank).await));
+    let the_bank_read = on_the_forecast!(shell, |ports| as_json(
+        read_loan_inner(&ports, bank, None).await
+    ));
     let own = invoke(
         address,
         "change_own_contribution",
         &json!({ "amount": "9000" }),
     )
     .await;
-    let own_read = on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let own_read = on_the_forecast!(shell, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    ));
     let loan_added = invoke(
         address,
         "add_loan",
@@ -4110,7 +4125,7 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
     )
     .await;
     let loan_changed_read = on_the_forecast!(shell, |ports| as_json(
-        read_loan_inner(&ports, loan_id).await
+        read_loan_inner(&ports, loan_id, None).await
     ));
     let no_month = invoke(
         address,
@@ -4127,8 +4142,9 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
         .await
     ));
     let loan_deleted = invoke(address, "delete_loan", &json!({ "id": loan_id })).await;
-    let loan_deleted_read =
-        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let loan_deleted_read = on_the_forecast!(shell, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    ));
     let aid_added = invoke(
         address,
         "add_aid",
@@ -4144,14 +4160,16 @@ async fn cpt_27_32_ac5_each_command_of_the_investments_and_the_financing_asked_o
         &json!({ "id": aid, "change": { "amount": "1800" } }),
     )
     .await;
-    let aid_changed_read =
-        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let aid_changed_read = on_the_forecast!(shell, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    ));
     let aid_deleted = invoke(address, "delete_aid", &json!({ "id": aid })).await;
-    let aid_deleted_read =
-        on_the_forecast!(shell, |ports| as_json(read_financing_inner(&ports).await));
+    let aid_deleted_read = on_the_forecast!(shell, |ports| as_json(
+        read_financing_inner(&ports, None).await
+    ));
     let unknown = invoke(address, "read_loan", &json!({ "id": machine })).await;
     let unknown_by_the_operation = on_the_forecast!(shell, |ports| as_json(
-        read_loan_inner(&ports, machine).await
+        read_loan_inner(&ports, machine, None).await
     ));
     let investment_refused = on_the_forecast!(shell, |ports| as_json(
         add_investment_inner(
@@ -4278,19 +4296,19 @@ async fn cpt_27_23_ac1_to_ac4_the_forecast_computed_asked_over_the_loopback_answ
 
     let summary = invoke(address, "read_forecast_summary", &json!({})).await;
     let summary_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_summary_inner(&ports).await
+        read_forecast_summary_inner(&ports, None).await
     ));
     let year = invoke(address, "read_forecast_year", &json!({})).await;
     let year_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_year_inner(&ports).await
+        read_forecast_year_inner(&ports, None).await
     ));
     let cash = invoke(address, "read_forecast_cash", &json!({})).await;
     let cash_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_cash_inner(&ports).await
+        read_forecast_cash_inner(&ports, None).await
     ));
     let years = invoke(address, "read_forecast_three_years", &json!({})).await;
     let years_read = on_the_forecast!(shell, |ports| as_json(
-        read_forecast_three_years_inner(&ports).await
+        read_forecast_three_years_inner(&ports, None).await
     ));
 
     assert_eq!(
@@ -4316,5 +4334,74 @@ async fn cpt_27_23_ac1_to_ac4_the_forecast_computed_asked_over_the_loopback_answ
     assert_eq!(
         years_read["table"]["columns"],
         json!(["2027", "2028", "2029"])
+    );
+}
+
+/// CPT-27.24 AC5: the scenarios, a scenario, the sensitivity and the summary of a scenario asked
+/// over the loopback answer as their operations do; a change removed answers the scenario as it
+/// reads after, and a refusal is the typed error.
+#[tokio::test]
+async fn cpt_27_24_ac5_the_scenarios_asked_over_the_loopback_answer_as_their_operations_do() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+    let prudent = forecast_id::scenario(1);
+
+    let listed = invoke(address, "list_scenarios", &json!({})).await;
+    let listed_read = on_the_forecast!(shell, |ports| as_json(list_scenarios_inner(&ports).await));
+    let scenario = invoke(address, "read_scenario", &json!({ "id": prudent })).await;
+    let scenario_read = on_the_forecast!(shell, |ports| as_json(
+        read_scenario_inner(&ports, prudent).await
+    ));
+    let summary = invoke(
+        address,
+        "read_forecast_summary",
+        &json!({ "scenario": prudent }),
+    )
+    .await;
+    let summary_read = on_the_forecast!(shell, |ports| as_json(
+        read_forecast_summary_inner(&ports, Some(prudent)).await
+    ));
+    let sensitivity = invoke(address, "read_sensitivity", &json!({})).await;
+    let sensitivity_read =
+        on_the_forecast!(shell, |ports| as_json(read_sensitivity_inner(&ports).await));
+
+    assert_eq!((listed.status, listed.json()), (200, listed_read));
+    assert_eq!((scenario.status, scenario.json()), (200, scenario_read));
+    assert_eq!(
+        (summary.status, summary.json()),
+        (200, summary_read.clone())
+    );
+    assert_eq!(
+        summary_read["toolbar"]["subtitle"],
+        json!("La premi\u{E8}re ann\u{E9}e, sc\u{E9}nario Prudent")
+    );
+    assert_eq!(
+        (sensitivity.status, sensitivity.json()),
+        (200, sensitivity_read)
+    );
+
+    let removed = invoke(
+        address,
+        "remove_scenario_change",
+        &json!({ "scenarioId": prudent, "changeId": forecast_id::scenario_change(2) }),
+    )
+    .await;
+    let after = on_the_forecast!(shell, |ports| as_json(
+        read_scenario_inner(&ports, prudent).await
+    ));
+    assert_eq!((removed.status, removed.json()), (200, after));
+
+    let taken = invoke(address, "create_scenario", &json!({ "name": "Ambitieux" })).await;
+    assert_eq!(taken.status, 422);
+    assert_eq!(taken.json()["kind"], json!("name_taken"));
+    let unknown = invoke(
+        address,
+        "read_forecast_year",
+        &json!({ "scenario": Uuid::nil() }),
+    )
+    .await;
+    assert_eq!(
+        (unknown.status, unknown.json()["kind"].clone()),
+        (422, json!("unknown_scenario"))
     );
 }

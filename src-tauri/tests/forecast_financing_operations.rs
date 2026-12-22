@@ -97,7 +97,7 @@ async fn ac1_the_investments_are_listed_with_their_words() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let listed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_investments_inner(&ports).await
+        list_investments_inner(&ports, None).await
     )))
     .expect("the investments listed");
 
@@ -162,7 +162,7 @@ async fn ac1_the_inspector_of_the_coffee_machine_says_its_year() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let machine = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_investment_inner(&ports, MACHINE_A_CAFE).await
+        read_investment_inner(&ports, MACHINE_A_CAFE, None).await
     )))
     .expect("the machine read");
 
@@ -252,8 +252,8 @@ async fn an_investment_added_changed_and_deleted() {
     .expect("the investment changed");
     let deleted = on_each!(|ports, id| as_json(delete_investment_inner(&ports, id).await))
         .expect("the investment deleted");
-    let gone =
-        on_each!(|ports, id| as_json(read_investment_inner(&ports, id).await)).expect_err("gone");
+    let gone = on_each!(|ports, id| as_json(read_investment_inner(&ports, id, None).await))
+        .expect_err("gone");
 
     assert_eq!(
         said(row(&added["investments"], "Batteur exemple")),
@@ -347,7 +347,7 @@ async fn at_a_venue_subject_to_vat_each_investment_has_its_rate() {
     let (on_sqlite, in_memory) = the_two_stations(WITH_VAT).await;
 
     let listed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_investments_inner(&ports).await
+        list_investments_inner(&ports, None).await
     )))
     .expect("the investments listed");
     let changed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
@@ -386,7 +386,7 @@ async fn the_investments_of_a_forecast_not_started_are_refused() {
     let (on_sqlite, in_memory) = the_two_stations(NOT_STARTED).await;
 
     let refused = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_investments_inner(&ports).await
+        list_investments_inner(&ports, None).await
     )));
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));
@@ -415,7 +415,7 @@ async fn ac2_the_financing_says_the_needs_and_what_pays_them() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let financing = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_financing_inner(&ports).await
+        read_financing_inner(&ports, None).await
     )))
     .expect("the financing read");
 
@@ -515,11 +515,11 @@ async fn ac3_a_loan_says_what_it_costs() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let bank = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_loan_inner(&ports, EMPRUNT_BANCAIRE).await
+        read_loan_inner(&ports, EMPRUNT_BANCAIRE, None).await
     )))
     .expect("the bank loan read");
     let honour = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_loan_inner(&ports, PRET_D_HONNEUR).await
+        read_loan_inner(&ports, PRET_D_HONNEUR, None).await
     )))
     .expect("the honour loan read");
     let without_deferral = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
@@ -620,7 +620,7 @@ async fn ac4_a_loan_of_no_month_is_refused_on_its_months() {
         refused
     }));
     let an_aid_as_a_loan = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_loan_inner(&ports, AIDE_A_LA_CREATION).await
+        read_loan_inner(&ports, AIDE_A_LA_CREATION, None).await
     )))
     .expect_err("an aid is no loan");
 
@@ -766,9 +766,9 @@ async fn ac4_an_investment_and_an_aid_deleted_come_back_by_their_banner() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let before = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(read_investment_inner(&ports, MACHINE_A_CAFE).await),
-        as_json(list_investments_inner(&ports).await),
-        as_json(read_financing_inner(&ports).await),
+        as_json(read_investment_inner(&ports, MACHINE_A_CAFE, None).await),
+        as_json(list_investments_inner(&ports, None).await),
+        as_json(read_financing_inner(&ports, None).await),
     )));
     let (investments, financing) = the_same(on_both!(on_sqlite, in_memory, |ports| (
         as_json(delete_investment_inner(&ports, MACHINE_A_CAFE).await),
@@ -785,9 +785,9 @@ async fn ac4_an_investment_and_an_aid_deleted_come_back_by_their_banner() {
         }
     }));
     let after = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(read_investment_inner(&ports, MACHINE_A_CAFE).await),
-        as_json(list_investments_inner(&ports).await),
-        as_json(read_financing_inner(&ports).await),
+        as_json(read_investment_inner(&ports, MACHINE_A_CAFE, None).await),
+        as_json(list_investments_inner(&ports, None).await),
+        as_json(read_financing_inner(&ports, None).await),
     )));
 
     let investments = investments.expect("the machine deleted");
@@ -811,7 +811,7 @@ async fn the_financing_of_a_forecast_not_started_is_refused() {
     let (on_sqlite, in_memory) = the_two_stations(NOT_STARTED).await;
 
     let refused = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_financing_inner(&ports).await
+        read_financing_inner(&ports, None).await
     )));
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));

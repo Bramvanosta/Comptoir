@@ -8,8 +8,8 @@ pub mod contract;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryJournal, InMemoryWriteUnit};
 use comptoir_journal::{
-    ChangeRecorder, DeletionReading, OwnedBy, UnitOfADeletion, WriteId, WriteToUndo,
-    WriteToUndoReading,
+    ChangeRecorder, DeletionReading, JournalWrite, LatestWriteReading, OwnedBy, UnitOfADeletion,
+    WriteId, WriteToUndo, WriteToUndoReading,
 };
 use comptoir_kernel::{Amount, CalendarDay, Ratio, Sign};
 use uuid::Uuid;
@@ -336,6 +336,19 @@ impl DeletionReading for InMemoryForecast {
         self.journal
             .unit_of_the_deletion_of(object_kind, object_id)
             .await
+    }
+}
+
+/// The journal of the unit, read inside it.
+impl LatestWriteReading for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn latest_write_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<JournalWrite>, InMemoryFailure> {
+        self.journal.latest_write_of(object_kind, object_id).await
     }
 }
 

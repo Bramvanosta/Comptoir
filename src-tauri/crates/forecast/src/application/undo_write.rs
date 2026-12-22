@@ -2,9 +2,9 @@
 //! of the forecast extends to its objects.
 
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
-    ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo,
-    undo_refused, unless_it_wrote_nothing,
+    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, JournalWrite, LatestWriteReading,
+    Outcome, OwnedBy, UndoOutcome, ValuesBefore, WriteFailure, WriteId, WriteToUndoReading,
+    WriteUnit, nothing_to_undo, undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::{Amount, Refusal};
 use serde_json::Value;
@@ -31,7 +31,7 @@ use crate::domain::forecast::{
 use crate::domain::investment::{InvestmentId, InvestmentOutcome};
 use crate::domain::month::Month;
 use crate::domain::sale::{Sale, SaleField, SaleId, SaleOutcome};
-use crate::domain::scenario::ScenarioOutcome;
+use crate::domain::scenario::{ScenarioChangeId, ScenarioId, ScenarioOutcome};
 use crate::domain::staff::{StaffMemberId, StaffOutcome};
 use crate::domain::vat::VatPeriod;
 
@@ -169,7 +169,8 @@ where
 }
 
 /// What a deletion undone from its banner removed: a sale, a charge, a person of the staff, an
-/// investment, or a loan or an aid of the forecast, by its identifier.
+/// investment, a loan or an aid, or a scenario of the forecast, by its identifier; or a change of
+/// a scenario (CPT-27.24), by its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeletedForecastObject {
     Sale(SaleId),
@@ -177,7 +178,13 @@ pub enum DeletedForecastObject {
     StaffMember(StaffMemberId),
     Investment(InvestmentId),
     Financing(FinancingId),
+    Scenario(ScenarioId),
+    ScenarioChange(ScenarioChangeId),
 }
+
+/// The kind of a change of a scenario as the refusal of its undo names it: a change is no object
+/// of the journal, its scenario is.
+const SCENARIO_CHANGE_KIND: &str = "forecast-scenario-change";
 
 impl DeletedForecastObject {
     /// The kind of the object as the change journal names it, and its identifier.
@@ -188,8 +195,34 @@ impl DeletedForecastObject {
             Self::StaffMember(id) => (STAFF_MEMBER_OBJECT_KIND, id.to_string()),
             Self::Investment(id) => (INVESTMENT_OBJECT_KIND, id.to_string()),
             Self::Financing(id) => (FINANCING_OBJECT_KIND, id.to_string()),
+            Self::Scenario(id) => (SCENARIO_OBJECT_KIND, id.to_string()),
+            Self::ScenarioChange(id) => (SCENARIO_CHANGE_KIND, id.to_string()),
         }
     }
+}
+
+/// Whether the change of a scenario identified `change` is in a list of changes as the journal
+/// keeps it.
+fn holds_the_change(changes: Option<&Value>, change: &str) -> bool {
+    (changes.and_then(Value::as_array)).is_some_and(|changes| {
+        (changes.iter()).any(|one| one.get("id").and_then(Value::as_str) == Some(change))
+    })
+}
+
+/// Whether a write removed the change `change` from the scenario `scenario`: its entry of the
+/// scenario changed its changes from a list that held it to one that does not.
+fn removed_the_change(write: &JournalWrite, scenario: &str, change: &str) -> bool {
+    (write.entries().iter()).any(|recorded| {
+        let entry = &recorded.entry;
+        entry.object_kind() == SCENARIO_OBJECT_KIND
+            && entry.object_id() == scenario
+            && entry.action() == ChangeAction::Changed
+            && (entry.fields().iter()).any(|field| {
+                field.name() == "changes"
+                    && holds_the_change(field.before(), change)
+                    && !holds_the_change(field.after(), change)
+            })
+    })
 }
 
 /// The deletion a person undoes from its banner, by what it removed, and who undoes it, as the
@@ -201,10 +234,13 @@ pub struct UndoForecastDeletionRequest {
 }
 
 /// Undoes the deletion of a sale (CPT-27.21), a charge or a person of the staff (CPT-27.22), an
-/// investment, a loan or an aid (CPT-27.32) from its banner: the write that deleted it, read
-/// inside the unit, is undone whole as `undo_forecast_write` undoes it, journaled as its undo, a
-/// charge coming back with its dated changes under their identifiers. Refused `nothing_to_undo` when the journal holds no deletion
-/// of the object, or when it came back since.
+/// investment, a loan or an aid (CPT-27.32), or a scenario (CPT-27.24) from its banner: the write
+/// that deleted it, read inside the unit, is undone whole as `undo_forecast_write` undoes it,
+/// journaled as its undo, a charge coming back with its dated changes and a scenario with its
+/// changes under their identifiers. Refused `nothing_to_undo` when the journal holds no deletion
+/// of the object, or when it came back since. A change removed from a scenario (CPT-27.24) comes
+/// back the same way, by the write that removed it, while that write is the latest of its
+/// scenario; refused `nothing_to_undo` otherwise.
 pub async fn undo_forecast_deletion<U>(
     ports: UndoForecastWritePorts<'_, U>,
     request: UndoForecastDeletionRequest,
@@ -219,15 +255,35 @@ where
         + FinancingRepository<Error = U::Error>
         + ScenarioRepository<Error = U::Error>
         + WriteToUndoReading<Error = U::Error>
-        + DeletionReading<Error = U::Error>,
+        + DeletionReading<Error = U::Error>
+        + LatestWriteReading<Error = U::Error>,
 {
     let UndoForecastDeletionRequest { object, actor } = request;
     let (kind, id) = object.told();
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(unit) = stores.unit_of_the_deletion_of(kind, &id).await? else {
+        let write = match object {
+            DeletedForecastObject::ScenarioChange(_) => {
+                let mut removal = None;
+                for scenario in stores.find_scenarios_for_change().await? {
+                    let scenario = scenario.id().to_string();
+                    let latest = stores
+                        .latest_write_of(SCENARIO_OBJECT_KIND, &scenario)
+                        .await?;
+                    if let Some(latest) = latest
+                        && removed_the_change(&latest, &scenario, &id)
+                    {
+                        removal = Some(latest.id());
+                        break;
+                    }
+                }
+                removal
+            }
+            _ => (stores.unit_of_the_deletion_of(kind, &id).await?).map(|unit| unit.write()),
+        };
+        let Some(write) = write else {
             return Ok(undone_with(nothing_to_undo(kind, &id)));
         };
-        let done = undo_with_their_entries(stores, entries, unit.write()).await?;
+        let done = undo_with_their_entries(stores, entries, write).await?;
         Ok(unless_it_wrote_nothing(entries, done, refused))
     };
     ports.writes.run(&actor, work).await

@@ -6,7 +6,8 @@ use std::fmt::Display;
 use std::path::Path;
 
 use comptoir_forecast::{
-    ForecastReading, InvestmentReading, SaleReading, list_investments, list_sales, read_forecast,
+    ForecastReading, InvestmentReading, SaleReading, ScenarioReading, list_investments, list_sales,
+    list_scenarios, read_forecast,
 };
 use comptoir_kernel::shown_number;
 use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
@@ -44,7 +45,8 @@ pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E, F>(
 where
     F: ForecastReading
         + SaleReading<Error = <F as ForecastReading>::Error>
-        + InvestmentReading<Error = <F as ForecastReading>::Error>,
+        + InvestmentReading<Error = <F as ForecastReading>::Error>
+        + ScenarioReading<Error = <F as ForecastReading>::Error>,
     <F as ForecastReading>::Error: Display,
     U: PurchasingUnit<E> + RequestReading<Error = E> + InvoiceListing<Error = E>,
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
@@ -99,9 +101,13 @@ where
                 .map_err(ErrorDto::database)?;
             let investments =
                 u64::try_from(investments.len()).expect("investments are added one by one");
+            let scenarios = list_scenarios(forecast).await.map_err(ErrorDto::database)?;
+            let scenarios =
+                u64::try_from(scenarios.len()).expect("scenarios are created one by one");
             Some(ForecastInTheSidebar {
                 sales_shown: shown_number(sales),
                 investments_shown: shown_number(investments),
+                scenarios_shown: shown_number(scenarios),
             })
         }
         None => None,

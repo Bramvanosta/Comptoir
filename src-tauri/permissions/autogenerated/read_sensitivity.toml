@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-sensitivity"
+description = "Enables the read_sensitivity command without any pre-configured scope."
+commands.allow = ["read_sensitivity"]
+
+[[permission]]
+identifier = "deny-read-sensitivity"
+description = "Denies the read_sensitivity command without any pre-configured scope."
+commands.deny = ["read_sensitivity"]

@@ -5,7 +5,7 @@ use std::task::{Context, Poll, Waker};
 
 use serde_json::Value;
 
-use crate::application::deletion_reading::DeletionReading;
+use crate::application::deletion_reading::{DeletionReading, LatestWriteReading};
 use crate::application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
     UndoOfAWrite, ValueAsked, WritesAsked,
@@ -90,6 +90,26 @@ impl DeletionReading for InMemoryJournal {
             .filter(|latest| latest.entry.action() == ChangeAction::Deleted)
             .and_then(|latest| JournalWrite::of_the_entry(latest.recording_number, &recorded))
             .map(UnitOfADeletion::of))
+    }
+}
+
+// Read inside a unit, which holds the lock of the stores: no unit records an entry meanwhile.
+impl LatestWriteReading for InMemoryJournal {
+    type Error = InMemoryFailure;
+
+    async fn latest_write_of(
+        &mut self,
+        object_kind: &str,
+        object_id: &str,
+    ) -> Result<Option<JournalWrite>, InMemoryFailure> {
+        let recorded = self.lock();
+        let latest = recorded.iter().rev().find(|recorded| {
+            recorded.entry.object_kind() == object_kind && recorded.entry.object_id() == object_id
+        });
+        Ok(
+            latest
+                .and_then(|latest| JournalWrite::of_the_entry(latest.recording_number, &recorded)),
+        )
     }
 }
 

@@ -12,17 +12,20 @@ use comptoir_forecast::{
     ChangeForecastPorts, ChangeForecastRequest, ChangeMonthRequest, ChangeSalePorts,
     ChangeSaleRequest, ChargeRepository, ContributionBase, DeletedForecastObject,
     FinancingRepository, FixedChargesOfTheVenue, Forecast, ForecastChange, ForecastReading,
-    ForecastRepository, Helper, InvestmentRepository, JOURNALED_FORECAST, JOURNALED_SALE,
-    MarketAmount, MarketForecast, MarketPieces, MissingInAUnit, MissingReason, Month, Product,
-    ProductsForTheForecast, Sale, SaleChange, SaleId, SaleOutcome, SaleReading, SaleRepository,
-    SaleRequest, SaleUnit, SaleUnitPorts, SaleWay, SaleWritePorts, SalesOfTheYear,
-    SalesOfTheYearPorts, ScenarioRepository, Season, StaffRepository, StartForecastPorts,
-    StartForecastRequest, SwitchMarketPorts, SwitchMarketRequest, UndoForecastDeletionRequest,
-    UndoForecastWriteOutcome, UndoForecastWritePorts, VatPeriod, VenueVat, WayKind, add_sale,
-    change_forecast, change_month, change_sale, delete_sale, list_sales, read_forecast,
-    read_sale_unit, read_sales_of_the_year, start_forecast, switch_market, undo_forecast_deletion,
+    ForecastRepository, Helper, InTheScenario, InvestmentRepository, JOURNALED_FORECAST,
+    JOURNALED_SALE, MarketAmount, MarketForecast, MarketPieces, MissingInAUnit, MissingReason,
+    Month, Product, ProductsForTheForecast, Sale, SaleChange, SaleId, SaleOutcome, SaleReading,
+    SaleRepository, SaleRequest, SaleUnit, SaleUnitPorts, SaleWay, SaleWritePorts, SalesOfTheYear,
+    SalesOfTheYearPorts, ScenarioId, ScenarioReading, ScenarioRepository, Season, StaffRepository,
+    StartForecastPorts, StartForecastRequest, SwitchMarketPorts, SwitchMarketRequest,
+    UndoForecastDeletionRequest, UndoForecastWriteOutcome, UndoForecastWritePorts, VatPeriod,
+    VenueVat, WayKind, add_sale, change_forecast, change_month, change_sale, delete_sale,
+    in_the_scenario, list_sales, read_forecast, read_sale_unit, read_sales_of_the_year,
+    start_forecast, switch_market, undo_forecast_deletion,
 };
-use comptoir_journal::{Actor, DeletionReading, WriteFailure, WriteToUndoReading, WriteUnit};
+use comptoir_journal::{
+    Actor, DeletionReading, LatestWriteReading, WriteFailure, WriteToUndoReading, WriteUnit,
+};
 use comptoir_kernel::{
     AT_LEAST, Amount, IdGenerator, Ratio, Refusal, Sign, StationTime, shown_amount,
     shown_amount_in_a_sentence, shown_amount_to_the_euro, shown_amount_value, shown_count,
@@ -84,6 +87,7 @@ pub trait ForecastStores<E>:
     + ScenarioRepository<Error = E>
     + WriteToUndoReading<Error = E>
     + DeletionReading<Error = E>
+    + LatestWriteReading<Error = E>
 {
 }
 
@@ -97,6 +101,7 @@ impl<E, S> ForecastStores<E> for S where
         + ScenarioRepository<Error = E>
         + WriteToUndoReading<Error = E>
         + DeletionReading<Error = E>
+        + LatestWriteReading<Error = E>
 {
 }
 
@@ -185,21 +190,47 @@ pub(super) fn no_forecast() -> ErrorDto {
     }
 }
 
+fn unknown_scenario() -> ErrorDto {
+    ErrorDto::UnknownScenario {
+        message: sentence_of(comptoir_forecast::UNKNOWN_SCENARIO_MESSAGE),
+    }
+}
+
+/// The forecast as a read takes it (CPT-27.24): the base scenario for none, or as the scenario of
+/// the identifier changes it (`InTheScenario`); refused `unknown_scenario` when no scenario has it.
+pub(super) async fn in_the_scenario_of<U, E>(
+    unit: &U,
+    scenario: Option<Uuid>,
+) -> Result<InTheScenario<'_, U>, ErrorDto>
+where
+    U: ScenarioReading<Error = E>,
+    E: Display,
+{
+    database(in_the_scenario(unit, scenario.map(ScenarioId::from)).await)?
+        .map_err(|_| unknown_scenario())
+}
+
 // ---------- the forecast ----------
 
-/// The forecast of the station, or what it needs before it starts.
+/// The forecast of the station, or what it needs before it starts; its settings as the base
+/// scenario holds them, or as the scenario given changes them.
 pub async fn read_forecast_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecast, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    match database(read_forecast(ports.unit).await)? {
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    match database(read_forecast(&read).await)? {
         Some(forecast) => {
             let subject_to_vat = database(ports.venue.venue_is_subject_to_vat().await)?;
             Ok(ShownForecast::Started(started(&forecast, subject_to_vat)))
@@ -356,7 +387,10 @@ pub async fn start_forecast_inner<U, P, V, N, E>(
     first_month: Option<String>,
 ) -> Result<ShownForecast, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
@@ -382,7 +416,7 @@ where
             message: sentence_of(&refusal.message),
         }
     })?;
-    read_forecast_inner(ports).await
+    read_forecast_inner(ports, None).await
 }
 
 pub(super) fn typed_month(field: &str, text: &str) -> Result<Month, ErrorDto> {
@@ -501,7 +535,10 @@ pub async fn change_forecast_inner<U, P, V, N, E>(
     change: ForecastChangeGiven,
 ) -> Result<ShownForecast, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
@@ -516,7 +553,7 @@ where
     let writes = ChangeForecastPorts { writes: ports.unit };
     database(change_forecast(writes, request).await)?
         .map_err(|refusal| forecast_refused(&refusal, "daysOpen"))?;
-    read_forecast_inner(ports).await
+    read_forecast_inner(ports, None).await
 }
 
 // ---------- the sales ----------
@@ -694,25 +731,25 @@ struct SalesRead {
     year: Option<SalesOfTheYear>,
 }
 
-async fn sales_read<U, P, V, N, E>(
+/// The sales read on `read`, the base scenario or a scenario.
+async fn sales_read<R, U, P, V, N, E>(
+    read: &R,
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
 ) -> Result<SalesRead, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
-    U::Stores: ForecastStores<E>,
+    R: ForecastReading<Error = E> + SaleReading<Error = E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
-    N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    let Some(forecast) = database(read_forecast(ports.unit).await)? else {
+    let Some(forecast) = database(read_forecast(read).await)? else {
         return Err(no_forecast());
     };
-    let listed = database(list_sales(ports.unit).await)?;
+    let listed = database(list_sales(read).await)?;
     let mut sales = Vec::with_capacity(listed.len());
     for sale in listed {
         let unit_ports = SaleUnitPorts {
-            sales: ports.unit,
+            sales: read,
             products: ports.products,
             venue: ports.venue,
         };
@@ -720,7 +757,7 @@ where
         sales.push((sale, unit));
     }
     let year_ports = SalesOfTheYearPorts {
-        forecast: ports.unit,
+        forecast: read,
         products: ports.products,
         venue: ports.venue,
     };
@@ -779,19 +816,38 @@ impl SalesRead {
     }
 }
 
-/// The sales of the forecast with their words, and the toolbar's subtitle.
+/// The sales of the forecast with their words, and the toolbar's subtitle, of the base scenario
+/// or of the scenario given.
 pub async fn list_forecast_sales_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastSales, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    Ok(sales_read(ports).await?.listed())
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    Ok(sales_read(&read, ports).await?.listed())
+}
+
+/// The sales of the base scenario, as a write answers them.
+async fn base_sales_read<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+) -> Result<SalesRead, ErrorDto>
+where
+    U: ForecastReading<Error = E> + SaleReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
+    E: Display,
+{
+    sales_read(&InTheScenario::base(ports.unit), ports).await
 }
 
 fn sold_product(product: Product) -> SoldProduct {
@@ -1143,20 +1199,25 @@ where
 }
 
 /// One sale's inspector: its fields, its unit with its lines and its total, its source and its
-/// note.
+/// note, of the base scenario or of the scenario given.
 pub async fn read_forecast_sale_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     id: Uuid,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastSale, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    let read = sales_read(ports).await?;
+    let in_the_scenario = in_the_scenario_of(ports.unit, scenario).await?;
+    let read = sales_read(&in_the_scenario, ports).await?;
     let channels = database(ports.around.channel_names().await)?;
     inspector(&read, id.into(), ports.products, &channels).await
 }
@@ -1173,7 +1234,7 @@ where
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    let read = sales_read(ports).await?;
+    let read = base_sales_read(ports).await?;
     let channels = database(ports.around.channel_names().await)?;
     let sale = inspector(&read, id, ports.products, &channels).await?;
     Ok(ForecastSaleWritten {
@@ -1468,7 +1529,10 @@ pub async fn delete_forecast_sale_inner<U, P, V, N, E>(
     id: Uuid,
 ) -> Result<ShownForecastSales, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
@@ -1481,7 +1545,7 @@ where
     };
     let writes = SaleWritePorts { writes: ports.unit };
     sale_written(delete_sale(writes, request).await, "", "basket")?;
-    list_forecast_sales_inner(ports).await
+    list_forecast_sales_inner(ports, None).await
 }
 
 /// Undoes the deletion of a sale, a charge or a person of the staff of the forecast from its
@@ -1520,19 +1584,25 @@ fn season_key(season: Season) -> SeasonKey {
     }
 }
 
-/// The calendar of the first year.
+/// The calendar of the first year, of the base scenario or of the scenario given, which changes no
+/// month of it.
 pub async fn read_calendar_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownCalendar, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
     N: ForecastNeedsReading<Error = E>,
     E: Display,
 {
-    let Some(forecast) = database(read_forecast(ports.unit).await)? else {
+    let read = in_the_scenario_of(ports.unit, scenario).await?;
+    let Some(forecast) = database(read_forecast(&read).await)? else {
         return Err(no_forecast());
     };
     Ok(calendar_of(&forecast))
@@ -1584,7 +1654,10 @@ pub async fn change_calendar_month_inner<U, P, V, N, E>(
     change: CalendarMonthChange,
 ) -> Result<ShownCalendar, ErrorDto>
 where
-    U: WriteUnit<Error = E> + ForecastReading<Error = E> + SaleReading<Error = E>,
+    U: WriteUnit<Error = E>
+        + ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ScenarioReading<Error = E>,
     U::Stores: ForecastStores<E>,
     P: ProductsForTheForecast<Error = E>,
     V: VenueVat<Error = E> + FixedChargesOfTheVenue<Error = E>,
@@ -1603,7 +1676,7 @@ where
     let writes = ChangeForecastPorts { writes: ports.unit };
     database(change_month(writes, request).await)?
         .map_err(|refusal| forecast_refused(&refusal, "days"))?;
-    read_calendar_inner(ports).await
+    read_calendar_inner(ports, None).await
 }
 
 /// The Tauri commands of the forecast, each its operation on the forecast of the application read
@@ -1631,9 +1704,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecast, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_inner(&ports).await
+            super::read_forecast_inner(&ports, scenario).await
         })
     }
 
@@ -1675,9 +1749,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastSales, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::list_forecast_sales_inner(&ports).await
+            super::list_forecast_sales_inner(&ports, scenario).await
         })
     }
 
@@ -1690,9 +1765,10 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
         id: Uuid,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastSale, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_sale_inner(&ports, id).await
+            super::read_forecast_sale_inner(&ports, id, scenario).await
         })
     }
 
@@ -1766,9 +1842,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownCalendar, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_calendar_inner(&ports).await
+            super::read_calendar_inner(&ports, scenario).await
         })
     }
 

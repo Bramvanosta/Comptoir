@@ -495,15 +495,15 @@ export const commands = {
 	/**  The spending of one supplier: `read_spending_of_supplier_inner`. */
 	readSpendingOfSupplier: (supplierId: string, month: string | null, period: SpendingPeriodGiven, options?: InvokeOptions) => typedError<ShownSpendingOfSupplier | null, ErrorDto>(__TAURI_INVOKE("read_spending_of_supplier", { supplierId, month, period }, options)),
 	/**  The forecast, or what it needs before it starts. */
-	readForecast: (options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("read_forecast", undefined, options)),
+	readForecast: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("read_forecast", { scenario }, options)),
 	/**  Starts the forecast from the month given, January after today by default. */
 	startForecast: (firstMonth: string | null, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("start_forecast", { firstMonth }, options)),
 	/**  Changes the settings given of the forecast. */
 	changeForecast: (change: ForecastChangeGiven, options?: InvokeOptions) => typedError<ShownForecast, ErrorDto>(__TAURI_INVOKE("change_forecast", { change }, options)),
 	/**  The sales of the forecast with their words. */
-	listForecastSales: (options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("list_forecast_sales", undefined, options)),
+	listForecastSales: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("list_forecast_sales", { scenario }, options)),
 	/**  One sale's inspector. */
-	readForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSale, ErrorDto>(__TAURI_INVOKE("read_forecast_sale", { id }, options)),
+	readForecastSale: (id: string, scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastSale, ErrorDto>(__TAURI_INVOKE("read_forecast_sale", { id, scenario }, options)),
 	/**  Adds a sale. */
 	addForecastSale: (addition: ForecastSaleAddition, options?: InvokeOptions) => typedError<ForecastSaleWritten, ErrorDto>(__TAURI_INVOKE("add_forecast_sale", { addition }, options)),
 	/**  Changes a sale. */
@@ -513,13 +513,13 @@ export const commands = {
 	/**  Deletes a sale. */
 	deleteForecastSale: (id: string, options?: InvokeOptions) => typedError<ShownForecastSales, ErrorDto>(__TAURI_INVOKE("delete_forecast_sale", { id }, options)),
 	/**  The calendar of the first year. */
-	readCalendar: (options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("read_calendar", undefined, options)),
+	readCalendar: (scenario: string | null, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("read_calendar", { scenario }, options)),
 	/**  Changes a month of the calendar. */
 	changeCalendarMonth: (month: string, change: CalendarMonthChange, options?: InvokeOptions) => typedError<ShownCalendar, ErrorDto>(__TAURI_INVOKE("change_calendar_month", { month, change }, options)),
 	/**  The charges by kind, "Toi", the staff and the helpers. */
-	listForecastCharges: (options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("list_forecast_charges", undefined, options)),
+	listForecastCharges: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("list_forecast_charges", { scenario }, options)),
 	/**  One charge's inspector. */
-	readForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharge, ErrorDto>(__TAURI_INVOKE("read_forecast_charge", { id }, options)),
+	readForecastCharge: (id: string, scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastCharge, ErrorDto>(__TAURI_INVOKE("read_forecast_charge", { id, scenario }, options)),
 	/**  Adds a charge. */
 	addForecastCharge: (addition: ForecastChargeAddition, options?: InvokeOptions) => typedError<ForecastChargeWritten, ErrorDto>(__TAURI_INVOKE("add_forecast_charge", { addition }, options)),
 	/**  Changes a charge. */
@@ -531,7 +531,7 @@ export const commands = {
 	/**  Deletes a charge. */
 	deleteForecastCharge: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("delete_forecast_charge", { id }, options)),
 	/**  One person's inspector. */
-	readStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownStaffMember, ErrorDto>(__TAURI_INVOKE("read_staff_member", { id }, options)),
+	readStaffMember: (id: string, scenario: string | null, options?: InvokeOptions) => typedError<ShownStaffMember, ErrorDto>(__TAURI_INVOKE("read_staff_member", { id, scenario }, options)),
 	/**  Adds a person of the staff paid by the hour. */
 	addStaffMember: (addition: StaffMemberAddition, options?: InvokeOptions) => typedError<StaffMemberWritten, ErrorDto>(__TAURI_INVOKE("add_staff_member", { addition }, options)),
 	/**  Changes a person of the staff. */
@@ -539,9 +539,9 @@ export const commands = {
 	/**  Deletes a person of the staff. */
 	deleteStaffMember: (id: string, options?: InvokeOptions) => typedError<ShownForecastCharges, ErrorDto>(__TAURI_INVOKE("delete_staff_member", { id }, options)),
 	/**  The investments by category. */
-	listInvestments: (options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE("list_investments", undefined, options)),
+	listInvestments: (scenario: string | null, options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE("list_investments", { scenario }, options)),
 	/**  One investment's inspector. */
-	readInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestment, ErrorDto>(__TAURI_INVOKE("read_investment", { id }, options)),
+	readInvestment: (id: string, scenario: string | null, options?: InvokeOptions) => typedError<ShownInvestment, ErrorDto>(__TAURI_INVOKE("read_investment", { id, scenario }, options)),
 	/**  Adds an investment. */
 	addInvestment: (addition: InvestmentAddition, options?: InvokeOptions) => typedError<InvestmentWritten, ErrorDto>(__TAURI_INVOKE("add_investment", { addition }, options)),
 	/**  Changes an investment. */
@@ -549,9 +549,9 @@ export const commands = {
 	/**  Deletes an investment. */
 	deleteInvestment: (id: string, options?: InvokeOptions) => typedError<ShownInvestments, ErrorDto>(__TAURI_INVOKE("delete_investment", { id }, options)),
 	/**  The own contribution, the loans and the aids, and the start. */
-	readFinancing: (options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("read_financing", undefined, options)),
+	readFinancing: (scenario: string | null, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("read_financing", { scenario }, options)),
 	/**  One loan's inspector. */
-	readLoan: (id: string, options?: InvokeOptions) => typedError<ShownLoan, ErrorDto>(__TAURI_INVOKE("read_loan", { id }, options)),
+	readLoan: (id: string, scenario: string | null, options?: InvokeOptions) => typedError<ShownLoan, ErrorDto>(__TAURI_INVOKE("read_loan", { id, scenario }, options)),
 	/**  Changes the own contribution. */
 	changeOwnContribution: (amount: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("change_own_contribution", { amount }, options)),
 	/**  Adds a loan. */
@@ -567,13 +567,29 @@ export const commands = {
 	/**  Deletes an aid. */
 	deleteAid: (id: string, options?: InvokeOptions) => typedError<ShownFinancing, ErrorDto>(__TAURI_INVOKE("delete_aid", { id }, options)),
 	/**  The summary of the first year. */
-	readForecastSummary: (options?: InvokeOptions) => typedError<ShownForecastSummary, ErrorDto>(__TAURI_INVOKE("read_forecast_summary", undefined, options)),
+	readForecastSummary: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastSummary, ErrorDto>(__TAURI_INVOKE("read_forecast_summary", { scenario }, options)),
 	/**  The first year month by month. */
-	readForecastYear: (options?: InvokeOptions) => typedError<ShownForecastYear, ErrorDto>(__TAURI_INVOKE("read_forecast_year", undefined, options)),
+	readForecastYear: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastYear, ErrorDto>(__TAURI_INVOKE("read_forecast_year", { scenario }, options)),
 	/**  The cash plan of the first year. */
-	readForecastCash: (options?: InvokeOptions) => typedError<ShownForecastCash, ErrorDto>(__TAURI_INVOKE("read_forecast_cash", undefined, options)),
+	readForecastCash: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastCash, ErrorDto>(__TAURI_INVOKE("read_forecast_cash", { scenario }, options)),
 	/**  The three years. */
-	readForecastThreeYears: (options?: InvokeOptions) => typedError<ShownForecastThreeYears, ErrorDto>(__TAURI_INVOKE("read_forecast_three_years", undefined, options)),
+	readForecastThreeYears: (scenario: string | null, options?: InvokeOptions) => typedError<ShownForecastThreeYears, ErrorDto>(__TAURI_INVOKE("read_forecast_three_years", { scenario }, options)),
+	/**  The scenarios of the forecast. */
+	listScenarios: (options?: InvokeOptions) => typedError<ShownScenarios, ErrorDto>(__TAURI_INVOKE("list_scenarios", undefined, options)),
+	/**  One scenario. */
+	readScenario: (id: string, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("read_scenario", { id }, options)),
+	/**  Creates a scenario. */
+	createScenario: (name: string, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("create_scenario", { name }, options)),
+	/**  Renames a scenario. */
+	renameScenario: (id: string, name: string, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("rename_scenario", { id, name }, options)),
+	/**  Deletes a scenario. */
+	deleteScenario: (id: string, options?: InvokeOptions) => typedError<ShownScenarios, ErrorDto>(__TAURI_INVOKE("delete_scenario", { id }, options)),
+	/**  Adds a change to a scenario. */
+	addScenarioChange: (scenarioId: string, change: ScenarioChangeGiven, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("add_scenario_change", { scenarioId, change }, options)),
+	/**  Removes a change of a scenario. */
+	removeScenarioChange: (scenarioId: string, changeId: string, options?: InvokeOptions) => typedError<ShownScenario, ErrorDto>(__TAURI_INVOKE("remove_scenario_change", { scenarioId, changeId }, options)),
+	/**  The sensitivity of the base scenario. */
+	readSensitivity: (options?: InvokeOptions) => typedError<ShownSensitivity, ErrorDto>(__TAURI_INVOKE("read_sensitivity", undefined, options)),
 };
 
 /* Types */
@@ -628,6 +644,20 @@ export type AidChangeGiven = {
 	month?: string,
 	source?: AssumptionSourceKey,
 	note?: string | null,
+};
+
+/**  An amount as typed. */
+export type AmountGiven = {
+	amount: string,
+};
+
+/**
+ *  The amount kept of a charge or of an investment, or the amount of a loan, a change sets, as
+ *  typed, with the identifier of what it changes.
+ */
+export type AmountOfGiven = {
+	id: string,
+	amount: string,
 };
 
 /**
@@ -1481,7 +1511,11 @@ export type DeletedKind = "article" | "variant" | "offer" | "purchase_price" | "
 /**  An investment of the forecast (CPT-27.32). */
 "forecast_investment" | 
 /**  A loan or an aid of the forecast (CPT-27.32). */
-"forecast_financing";
+"forecast_financing" | 
+/**  A scenario of the forecast, with its changes (CPT-27.24). */
+"forecast_scenario" | 
+/**  A change removed from a scenario of the forecast, by its own identifier (CPT-27.24). */
+"forecast_scenario_change";
 
 /**  The reason of a refused undo, and its sentence as the core writes it, which the screen says. */
 export type DeletionNotUndone = {
@@ -2005,7 +2039,10 @@ export type ErrorDto =
 { kind: "invalid_rate"; message: string; data: RefusedField } | 
 /**  An amount, a count or hours of the forecast is below zero: the field it is on. */
 { kind: "invalid_amount"; message: string; data: RefusedField } | 
-/**  The change of the sales of a year is below -100 %: the field it is on. */
+/**
+ *  The change of the sales of a year is below -100 %, or a change of a scenario sets a
+ *  percentage or a value below zero (CPT-27.24): the field it is on.
+ */
 { kind: "invalid_change"; message: string; data: RefusedField } | 
 /**
  *  The days open of a month are not a whole or half number from 0 to the days of the month:
@@ -2074,7 +2111,16 @@ export type ErrorDto =
  */
 { kind: "invalid_loan"; message: string; data: RefusedField } | 
 /**  No loan nor aid of the forecast has the identifier, or none of the kind asked. */
-{ kind: "unknown_financing"; message: string };
+{ kind: "unknown_financing"; message: string } | 
+/**  No scenario of the forecast has the identifier (CPT-27.24). */
+{ kind: "unknown_scenario"; message: string } | 
+/**
+ *  A change of a scenario names a sale, a line, a charge, an investment or a loan the
+ *  forecast does not hold, or a value its way or its kind does not have.
+ */
+{ kind: "nothing_to_change"; message: string } | 
+/**  Another change of the scenario changes the same value already. */
+{ kind: "already_changed"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -2185,9 +2231,10 @@ export type FigureTable = {
 
 /**
  *  The tone a figure is shown in: as it is, good against the aim, warn for a bound or a figure
- *  under the aim, bad for a figure of trouble under zero.
+ *  under the aim, bad for a figure of trouble under zero; muted for a difference of a scenario
+ *  that is none, or a change neither better nor worse (CPT-27.24).
  */
-export type FigureTone = "plain" | "good" | "warn" | "bad";
+export type FigureTone = "plain" | "good" | "warn" | "bad" | "muted";
 
 /**
  *  A row of what pays the start, as the mockup writes it: what it is, the identifier of its loan
@@ -2325,11 +2372,13 @@ export type ForecastChargeWritten = {
 
 /**
  *  Under Prévisionnel in the sidebar, once the forecast is started: the number of its sales,
- *  written, beside "Ventes", and of its investments beside "Investissements" (CPT-27.32).
+ *  written, beside "Ventes", of its investments beside "Investissements" (CPT-27.32), and of its
+ *  scenarios beside "Scénarios" (CPT-27.24).
  */
 export type ForecastInTheSidebar = {
 	salesShown: string,
 	investmentsShown: string,
+	scenariosShown: string,
 };
 
 /**  A line of a figure: its label, its detail, and its value written. */
@@ -2916,7 +2965,9 @@ export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purcha
 /**  An investment of the forecast, named by its name (CPT-27.32). */
 "forecastInvestment" | 
 /**  A loan or an aid of the forecast, named by its name (CPT-27.32). */
-"forecastFinancing" | "other";
+"forecastFinancing" | 
+/**  A scenario of the forecast, named by its name (CPT-27.24). */
+"forecastScenario" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -2949,6 +3000,15 @@ export type LastExportShown = {
 	dayShown: string,
 	file: string,
 	fileName: string,
+};
+
+/**
+ *  The quantity of a line of a basket or the pieces of a product at a market, as typed, with the
+ *  identifier of its line.
+ */
+export type LineNumberGiven = {
+	lineId: string,
+	number: string,
 };
 
 /**
@@ -3118,6 +3178,11 @@ export type MissingShown = {
 	id: string | null,
 };
 
+/**  The twelve months of a sale as typed, from the first month: its markets or its dates. */
+export type MonthsGiven = {
+	months: string[],
+};
+
 /**
  *  What links a name without an appliance to an appliance of the venue: the name as the steps hold
  *  it, whatever its accents and case, and the identifier of the appliance.
@@ -3181,6 +3246,11 @@ export type NoUnitPriceReason = "no_offer" | "no_price";
 
 /**  The word of a unit price that is none. */
 export type NotPriced = "not_priced";
+
+/**  A number of a sale as typed: visitors a day, participants. */
+export type NumberGiven = {
+	number: string,
+};
 
 /**
  *  An offer: a supplier and a pack for one article. `packName` is `null` when the pack has no
@@ -3407,6 +3477,11 @@ export type PackagingQuantityChange = {
 
 /**  An action "Aller à" runs, which the interface does as its button or its menu item does. */
 export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
+
+/**  A percentage of every sale as typed (`80 %`). */
+export type PercentageGiven = {
+	percentage: string,
+};
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
@@ -4308,6 +4383,12 @@ export type ResultGroup = "recipes" | "articles" | "actions";
  */
 export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
 
+/**  A change of one sale: the sale, and the value it sets. */
+export type SaleChangeGiven = {
+	saleId: string,
+	value: SaleValueGiven,
+};
+
 /**
  *  What sells a product on a channel, all kept at once: the product, its price including tax as
  *  typed (`3,50`, `3,50 €`), its VAT rate of its own as typed (`10 %`), blank to take the default
@@ -4338,6 +4419,27 @@ export type SaleOfTheYearRow = {
 /**  The tone of the tag of a sale: its way, or a cost that leaves something out. */
 export type SaleTagTone = "outline" | "warn";
 
+/**  The value of one sale a change sets, told apart by what it is. */
+export type SaleValueGiven = {
+	of: "visitors_in_winter",
+} & NumberGiven | {
+	of: "visitors_in_summer",
+} & NumberGiven | {
+	of: "basket_line",
+} & LineNumberGiven | {
+	of: "market_pieces",
+} & LineNumberGiven | {
+	of: "markets",
+} & MonthsGiven | {
+	of: "people_in_winter",
+} & NumberGiven | {
+	of: "people_in_summer",
+} & NumberGiven | {
+	of: "dates",
+} & MonthsGiven | {
+	of: "amount",
+} & AmountGiven;
+
 /**  How a sale is forecast, as typed, told apart by its way. */
 export type SaleWayGiven = {
 	kind: "visitors_and_basket",
@@ -4356,6 +4458,96 @@ export type SaleWayKey = "visitors_and_basket" | "by_market" | "gathering" | "am
 export type SalesOfTheYearShown = {
 	title: string,
 	rows: SaleOfTheYearRow[],
+};
+
+/**
+ *  "La trésorerie" in the inspector of a scenario: its title, its subtitle (`prudent`), its lowest
+ *  point (`Au plus bas, fin décembre`, `281 €`) and what it says.
+ */
+export type ScenarioCashShown = {
+	title: string,
+	subtitle: string,
+	lowest: FigureLine,
+	text: string,
+};
+
+/**  What a change of a scenario sets, as typed, told apart by what it is about. */
+export type ScenarioChangeGiven = {
+	of: "every_sale",
+} & PercentageGiven | {
+	of: "sale",
+} & SaleChangeGiven | {
+	of: "charge",
+} & AmountOfGiven | {
+	of: "investment",
+} & AmountOfGiven | {
+	of: "loan",
+} & AmountOfGiven | {
+	of: "net_pay_aimed_for",
+} & AmountGiven;
+
+/**
+ *  What a change of a scenario is about: every sale, one sale, a charge, an investment, a loan,
+ *  or the net pay aimed for.
+ */
+export type ScenarioChangeOf = "every_sale" | "sale" | "charge" | "investment" | "loan" | "net_pay_aimed_for";
+
+/**
+ *  A row of "Ce qui change", as the mockup writes it: the identifier of the change, what it is
+ *  about and the identifier of its sale, charge, investment or loan (`null` for every sale and
+ *  the pay), the way of its sale (`null` otherwise), its title (`Goûters d'entreprise`), its
+ *  subtitle (`montant sur l'année`), the value of the base (`4 000 €`, `null` when the base no
+ *  longer holds what it changes), the value it sets (`3 000 €`), and the tone of the change, good
+ *  when it is better for the person, bad when worse, muted when neither.
+ */
+export type ScenarioChangeRow = {
+	id: string,
+	of: ScenarioChangeOf,
+	objectId: string | null,
+	way: SaleWayKey | null,
+	title: string,
+	subtitle: string,
+	before: string | null,
+	after: string,
+	tone: FigureTone,
+};
+
+/**
+ *  "Ce qui change": its title, its subtitle (`2 changements`) and each change in the order it was
+ *  made.
+ */
+export type ScenarioChangesShown = {
+	title: string,
+	subtitle: string,
+	rows: ScenarioChangeRow[],
+};
+
+/**  The inspector of a scenario: what is left a month, and the cash. */
+export type ScenarioInspector = {
+	left: ScenarioLeftShown,
+	cash: ScenarioCashShown,
+};
+
+/**
+ *  "Ce qui te reste" in the inspector of a scenario: its title, its subtitle (`par mois,
+ *  prudent`), what is left a month (`836 €`) and its tone, and what it is against the pay aimed
+ *  for (`964 € sous l'objectif`), `null` without a pay aimed for or with a cost missing.
+ */
+export type ScenarioLeftShown = {
+	title: string,
+	subtitle: string,
+	value: string,
+	tone: FigureTone,
+	againstTheAim: AgainstTheAim | null,
+};
+
+/**
+ *  A scenario as the toolbar's segmented control names it, after "Base": its identifier and its
+ *  name.
+ */
+export type ScenarioTab = {
+	id: string,
+	name: string,
 };
 
 /**
@@ -5882,6 +6074,40 @@ export type ShownSale = {
 	vatRate: string | null,
 	vatRateValue: string | null,
 	packaging: ShownPackaging[],
+};
+
+/**
+ *  One scenario as `Previsionnel-scenario` draws it: its identifier and its name, the scenarios of
+ *  the toolbar, what it changes, its comparison with the base on the first year (`Comparé à la
+ *  base`, the base's, the scenario's and the difference of each line, `aucun` for none), and its
+ *  inspector.
+ */
+export type ShownScenario = {
+	id: string,
+	name: string,
+	scenarios: ShownScenarios,
+	changes: ScenarioChangesShown,
+	comparison: FigureTable,
+	inspector: ScenarioInspector,
+};
+
+/**
+ *  The scenarios of the forecast: the toolbar's title and subtitle (`Scénarios`, `2 scénarios à
+ *  côté de la base`), and each scenario in the order it was created.
+ */
+export type ShownScenarios = {
+	toolbar: ForecastToolbar,
+	scenarios: ScenarioTab[],
+};
+
+/**
+ *  What the pay and the cash become when the sales vary: the first year of the base scenario and
+ *  with every sale at 80, 90, 110 and 120 %, each row its turnover, what is left a month and its
+ *  lowest cash, and what it says.
+ */
+export type ShownSensitivity = {
+	table: FigureTable,
+	text: string,
 };
 
 /**

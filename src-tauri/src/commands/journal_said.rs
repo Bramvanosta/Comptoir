@@ -7,7 +7,7 @@
 
 use comptoir_forecast::{
     CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FINANCING_OBJECT_KIND, FORECAST_OBJECT_KIND,
-    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, SCENARIO_OBJECT_KIND,
     STAFF_MEMBER_OBJECT_KIND,
 };
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
@@ -148,7 +148,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 27] = [
+static KINDS: [Kind; 28] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -486,6 +486,13 @@ static KINDS: [Kind; 27] = [
         ],
         named_by: Some("name"),
     },
+    // A scenario of the forecast is said by its name, its changes said by nothing (CPT-27.24).
+    Kind {
+        kind: SCENARIO_OBJECT_KIND,
+        said: JournalSaid::ForecastScenario,
+        fields: &[NAME],
+        named_by: Some("name"),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -532,6 +539,7 @@ pub(super) fn counted_as(said: JournalSaid) -> (&'static str, &'static str) {
         JournalSaid::ForecastStaffMember => ("personne", "personnes"),
         JournalSaid::ForecastInvestment => ("investissement", "investissements"),
         JournalSaid::ForecastFinancing => ("financement", "financements"),
+        JournalSaid::ForecastScenario => ("sc\u{E9}nario", "sc\u{E9}narios"),
         JournalSaid::Other => ("objet", "objets"),
     }
 }

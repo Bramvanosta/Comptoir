@@ -11,7 +11,7 @@ mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
-pub use application::deletion_reading::DeletionReading;
+pub use application::deletion_reading::{DeletionReading, LatestWriteReading};
 pub use application::journal_reading::{
     ActorWithItsWrites, ChangeJournalReading, EntriesAsked, EntryNamingValues, NamingField,
     UndoOfAWrite, ValueAsked, WritesAsked,

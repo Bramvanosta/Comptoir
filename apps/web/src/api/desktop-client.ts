@@ -323,6 +323,9 @@ const KINDS_OF_THE_CORE = {
   unknown_investment: "unknown_investment",
   invalid_loan: "invalid_loan",
   unknown_financing: "unknown_financing",
+  unknown_scenario: "unknown_scenario",
+  nothing_to_change: "nothing_to_change",
+  already_changed: "already_changed",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

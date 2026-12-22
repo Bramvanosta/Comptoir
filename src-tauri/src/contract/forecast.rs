@@ -495,10 +495,12 @@ pub struct CalendarMonthChange {
 }
 
 /// Under Prévisionnel in the sidebar, once the forecast is started: the number of its sales,
-/// written, beside "Ventes", and of its investments beside "Investissements" (CPT-27.32).
+/// written, beside "Ventes", of its investments beside "Investissements" (CPT-27.32), and of its
+/// scenarios beside "Scénarios" (CPT-27.24).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ForecastInTheSidebar {
     pub sales_shown: String,
     pub investments_shown: String,
+    pub scenarios_shown: String,
 }

@@ -84,7 +84,7 @@ async fn ac1_the_charges_are_listed_by_kind_with_their_words() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let listed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     )))
     .expect("the charges listed");
 
@@ -170,7 +170,7 @@ async fn ac1_the_inspector_of_the_rent_says_its_change() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let rent = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_charge_inner(&ports, LOYER).await
+        read_forecast_charge_inner(&ports, LOYER, None).await
     )))
     .expect("the rent read");
 
@@ -204,7 +204,7 @@ async fn ac2_toi_says_what_the_person_gives() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let listed = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     )))
     .expect("the charges listed");
 
@@ -388,8 +388,8 @@ async fn ac3_the_staff_and_the_helper_with_their_words() {
     let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
 
     let (listed, member) = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(list_forecast_charges_inner(&ports).await),
-        as_json(read_staff_member_inner(&ports, RENFORT).await),
+        as_json(list_forecast_charges_inner(&ports, None).await),
+        as_json(read_staff_member_inner(&ports, RENFORT, None).await),
     )));
     let (listed, member) = (listed.expect("the charges"), member.expect("the member"));
 
@@ -522,8 +522,8 @@ async fn ac4_at_a_venue_subject_to_vat_each_charge_has_its_rate() {
     let (on_sqlite, in_memory) = the_two_stations(WITH_VAT).await;
 
     let (listed, card) = the_same(on_both!(on_sqlite, in_memory, |ports| (
-        as_json(list_forecast_charges_inner(&ports).await),
-        as_json(read_forecast_charge_inner(&ports, CARTE_BANCAIRE).await),
+        as_json(list_forecast_charges_inner(&ports, None).await),
+        as_json(read_forecast_charge_inner(&ports, CARTE_BANCAIRE, None).await),
     )));
     let (listed, card) = (listed.expect("the charges"), card.expect("the card"));
 
@@ -579,14 +579,14 @@ async fn ac4_a_charge_deleted_comes_back_with_its_changes() {
     let (on_sqlite, in_memory) = the_two_stations(WITH_VAT).await;
 
     let before = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_charge_inner(&ports, LOYER).await
+        read_forecast_charge_inner(&ports, LOYER, None).await
     )));
     let deleted = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
         delete_forecast_charge_inner(&ports, LOYER).await
     )))
     .expect("the rent deleted");
     let gone = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_charge_inner(&ports, LOYER).await
+        read_forecast_charge_inner(&ports, LOYER, None).await
     )));
     the_same(on_both!(on_sqlite, in_memory, |ports| {
         undo_forecast_deletion_inner(
@@ -598,7 +598,7 @@ async fn ac4_a_charge_deleted_comes_back_with_its_changes() {
         .expect("the deletion undone")
     }));
     let after = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        read_forecast_charge_inner(&ports, LOYER).await
+        read_forecast_charge_inner(&ports, LOYER, None).await
     )));
 
     assert!(!titles(&deleted, "eachMonth").contains(&"Loyer".to_string()));
@@ -613,7 +613,7 @@ async fn the_charges_of_a_forecast_not_started_are_refused() {
     let (on_sqlite, in_memory) = the_two_stations(NOT_STARTED).await;
 
     let refused = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
-        list_forecast_charges_inner(&ports).await
+        list_forecast_charges_inner(&ports, None).await
     )));
 
     assert_eq!(refused.expect_err("refused")["kind"], json!("no_forecast"));

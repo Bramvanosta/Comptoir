@@ -1355,7 +1355,8 @@ mod tests {
             | JournalSaid::ForecastCharge
             | JournalSaid::ForecastStaffMember
             | JournalSaid::ForecastInvestment
-            | JournalSaid::ForecastFinancing => ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
+            | JournalSaid::ForecastFinancing
+            | JournalSaid::ForecastScenario => ["ajout\u{E9}", "modifi\u{E9}", "supprim\u{E9}"],
             JournalSaid::Request => return None,
         };
         Some(match action {
@@ -1395,6 +1396,7 @@ mod tests {
             JournalSaid::ForecastStaffMember,
             JournalSaid::ForecastInvestment,
             JournalSaid::ForecastFinancing,
+            JournalSaid::ForecastScenario,
             JournalSaid::Other,
         ];
         for said in every {

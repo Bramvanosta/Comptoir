@@ -41,6 +41,10 @@ pub enum DeletedKind {
     ForecastInvestment,
     /// A loan or an aid of the forecast (CPT-27.32).
     ForecastFinancing,
+    /// A scenario of the forecast, with its changes (CPT-27.24).
+    ForecastScenario,
+    /// A change removed from a scenario of the forecast, by its own identifier (CPT-27.24).
+    ForecastScenarioChange,
 }
 
 /// The deletion "Annuler" undoes: the kind of what it removed and its identifier.

@@ -13,12 +13,12 @@ use comptoir_forecast::{
     ChangeChargeRequest, ChangeStaffMemberRequest, Charge, ChargeChange, ChargeChangeId,
     ChargeField, ChargeFigures, ChargeId, ChargeKind, ChargeOutcome, ChargeReading,
     ChargeWritePorts, ChargesOfTheYears, ContributionBase, DatedChange, Estimate, Forecast,
-    ForecastReading, JOURNALED_CHARGE, JOURNALED_STAFF_MEMBER, Month, ProductsForTheForecast,
-    RemoveChargeChangeRequest, Sale, SaleId, SaleReading, SaleWay, SalesOfTheYear,
-    SalesOfTheYearPorts, SharedSales, StaffMember, StaffMemberChange, StaffMemberId,
-    StaffMemberRequest, StaffOutcome, StaffReading, VatPeriod, VenueVat, add_charge,
-    add_charge_change, add_staff_member, change_charge, change_staff_member, delete_charge,
-    delete_staff_member, list_charges, list_sales, list_staff, read_forecast,
+    ForecastReading, InTheScenario, JOURNALED_CHARGE, JOURNALED_STAFF_MEMBER, Month,
+    ProductsForTheForecast, RemoveChargeChangeRequest, Sale, SaleId, SaleReading, SaleWay,
+    SalesOfTheYear, SalesOfTheYearPorts, ScenarioReading, SharedSales, StaffMember,
+    StaffMemberChange, StaffMemberId, StaffMemberRequest, StaffOutcome, StaffReading, VatPeriod,
+    VenueVat, add_charge, add_charge_change, add_staff_member, change_charge, change_staff_member,
+    delete_charge, delete_staff_member, list_charges, list_sales, list_staff, read_forecast,
     read_sales_of_the_year, remove_charge_change,
 };
 use comptoir_journal::{WriteFailure, WriteUnit};
@@ -30,8 +30,9 @@ use comptoir_kernel::{
 use uuid::Uuid;
 
 use super::forecast::{
-    ForecastOperationPorts, ForecastStores, database, month_name, month_said, no_forecast, number,
-    on, percent, source_key, source_of, source_said, twelve, typed_month, typed_percent,
+    ForecastOperationPorts, ForecastStores, database, in_the_scenario_of, month_name, month_said,
+    no_forecast, number, on, percent, source_key, source_of, source_said, twelve, typed_month,
+    typed_percent,
 };
 use super::input::{name_refused, typed_euros, typed_number_in};
 use crate::contract::{
@@ -146,12 +147,13 @@ struct ChargesRead {
     subject_to_vat: bool,
 }
 
-async fn charges_read<U, P, V, N, E>(
+/// The charges read on `read`, the base scenario or a scenario.
+async fn charges_read<R, U, P, V, N, E>(
+    read: &R,
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
 ) -> Result<ChargesRead, ErrorDto>
 where
-    U: WriteUnit<Error = E>
-        + ForecastReading<Error = E>
+    R: ForecastReading<Error = E>
         + SaleReading<Error = E>
         + ChargeReading<Error = E>
         + StaffReading<Error = E>,
@@ -159,11 +161,11 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    let Some(forecast) = database(read_forecast(ports.unit).await)? else {
+    let Some(forecast) = database(read_forecast(read).await)? else {
         return Err(no_forecast());
     };
     let year_ports = SalesOfTheYearPorts {
-        forecast: ports.unit,
+        forecast: read,
         products: ports.products,
         venue: ports.venue,
     };
@@ -172,12 +174,28 @@ where
     };
     Ok(ChargesRead {
         forecast,
-        charges: database(list_charges(ports.unit).await)?,
-        staff: database(list_staff(ports.unit).await)?,
-        sales: database(list_sales(ports.unit).await)?,
+        charges: database(list_charges(read).await)?,
+        staff: database(list_staff(read).await)?,
+        sales: database(list_sales(read).await)?,
         year,
         subject_to_vat: database(ports.venue.venue_is_subject_to_vat().await)?,
     })
+}
+
+/// The charges of the base scenario, as a write answers them.
+async fn base_charges_read<U, P, V, N, E>(
+    ports: &ForecastOperationPorts<'_, U, P, V, N>,
+) -> Result<ChargesRead, ErrorDto>
+where
+    U: ForecastReading<Error = E>
+        + SaleReading<Error = E>
+        + ChargeReading<Error = E>
+        + StaffReading<Error = E>,
+    P: ProductsForTheForecast<Error = E>,
+    V: VenueVat<Error = E>,
+    E: Display,
+{
+    charges_read(&InTheScenario::base(ports.unit), ports).await
 }
 
 impl ChargesRead {
@@ -606,9 +624,11 @@ fn unknown_staff_member() -> ErrorDto {
 /// the toolbar's subtitle.
 pub async fn list_forecast_charges_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastCharges, ErrorDto>
 where
     U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
         + ForecastReading<Error = E>
         + SaleReading<Error = E>
         + ChargeReading<Error = E>
@@ -618,7 +638,11 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    Ok(charges_read(ports).await?.listed())
+    Ok(
+        charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports)
+            .await?
+            .listed(),
+    )
 }
 
 /// One charge's inspector: its amounts, its dated changes, its source, its note and its rate of
@@ -626,9 +650,11 @@ where
 pub async fn read_forecast_charge_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     id: Uuid,
+    scenario: Option<Uuid>,
 ) -> Result<ShownForecastCharge, ErrorDto>
 where
     U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
         + ForecastReading<Error = E>
         + SaleReading<Error = E>
         + ChargeReading<Error = E>
@@ -638,7 +664,9 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    charges_read(ports).await?.inspector(id.into())
+    charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports)
+        .await?
+        .inspector(id.into())
 }
 
 async fn written_charge<U, P, V, N, E>(
@@ -656,7 +684,7 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    let read = charges_read(ports).await?;
+    let read = base_charges_read(ports).await?;
     Ok(ForecastChargeWritten {
         charge: read.inspector(id)?,
         charges: read.listed(),
@@ -933,7 +961,7 @@ where
     };
     let writes = ChargeWritePorts { writes: ports.unit };
     charge_written(delete_charge(writes, request).await, "")?;
-    list_forecast_charges_inner(ports).await
+    Ok(base_charges_read(ports).await?.listed())
 }
 
 // ---------- the staff ----------
@@ -942,9 +970,11 @@ where
 pub async fn read_staff_member_inner<U, P, V, N, E>(
     ports: &ForecastOperationPorts<'_, U, P, V, N>,
     id: Uuid,
+    scenario: Option<Uuid>,
 ) -> Result<ShownStaffMember, ErrorDto>
 where
     U: WriteUnit<Error = E>
+        + ScenarioReading<Error = E>
         + ForecastReading<Error = E>
         + SaleReading<Error = E>
         + ChargeReading<Error = E>
@@ -954,7 +984,9 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    charges_read(ports).await?.member(id.into())
+    charges_read(&in_the_scenario_of(ports.unit, scenario).await?, ports)
+        .await?
+        .member(id.into())
 }
 
 async fn written_member<U, P, V, N, E>(
@@ -972,7 +1004,7 @@ where
     V: VenueVat<Error = E>,
     E: Display,
 {
-    let read = charges_read(ports).await?;
+    let read = base_charges_read(ports).await?;
     Ok(StaffMemberWritten {
         member: read.member(id)?,
         charges: read.listed(),
@@ -1108,7 +1140,7 @@ where
     };
     let writes = ChargeWritePorts { writes: ports.unit };
     staff_written(delete_staff_member(writes, request).await, "")?;
-    list_forecast_charges_inner(ports).await
+    Ok(base_charges_read(ports).await?.listed())
 }
 
 /// The Tauri commands of the charges and the staff of the forecast, each its operation on the
@@ -1136,9 +1168,10 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastCharges, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::list_forecast_charges_inner(&ports).await
+            super::list_forecast_charges_inner(&ports, scenario).await
         })
     }
 
@@ -1151,9 +1184,10 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
         id: Uuid,
+        scenario: Option<Uuid>,
     ) -> Result<ShownForecastCharge, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_forecast_charge_inner(&ports, id).await
+            super::read_forecast_charge_inner(&ports, id, scenario).await
         })
     }
 
@@ -1244,9 +1278,10 @@ pub mod tauri_commands {
         venue: State<'_, VenueSettings>,
         forecast: State<'_, ForecastOfTheStation>,
         id: Uuid,
+        scenario: Option<Uuid>,
     ) -> Result<ShownStaffMember, ErrorDto> {
         crate::forecast_ports!(purchasing, recipes, venue, forecast, |ports| {
-            super::read_staff_member_inner(&ports, id).await
+            super::read_staff_member_inner(&ports, id, scenario).await
         })
     }
 
