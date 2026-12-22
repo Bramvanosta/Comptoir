@@ -58,7 +58,10 @@ use comptoir_lib::commands::{list_changes_inner, list_shown_changes_inner};
 use comptoir_lib::commands::{
     list_invoices_inner, read_invoice_files_inner, retry_invoice_reading_inner,
 };
-use comptoir_lib::commands::{list_scenarios_inner, read_scenario_inner, read_sensitivity_inner};
+use comptoir_lib::commands::{
+    list_scenario_choices_inner, list_scenarios_inner, read_base_scenario_inner,
+    read_scenario_inner, read_sensitivity_inner,
+};
 use comptoir_lib::commands::{
     read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
     read_forecast_year_inner,
@@ -4403,5 +4406,34 @@ async fn cpt_27_24_ac5_the_scenarios_asked_over_the_loopback_answer_as_their_ope
     assert_eq!(
         (unknown.status, unknown.json()["kind"].clone()),
         (422, json!("unknown_scenario"))
+    );
+}
+
+/// CPT-27.14: the base chosen on Scénarios and what a change can set, asked over the loopback,
+/// answer as their operations do.
+#[tokio::test]
+async fn cpt_27_14_the_base_and_the_choices_asked_over_the_loopback_answer_as_their_operations_do()
+{
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_the_example_data_on_a_venue(folder.path()).await;
+
+    let base = invoke(address, "read_base_scenario", &json!({})).await;
+    let base_read = on_the_forecast!(shell, |ports| as_json(
+        read_base_scenario_inner(&ports).await
+    ));
+    let choices = invoke(address, "list_scenario_choices", &json!({})).await;
+    let choices_read = on_the_forecast!(shell, |ports| as_json(
+        list_scenario_choices_inner(&ports).await
+    ));
+
+    assert_eq!((base.status, base.json()), (200, base_read.clone()));
+    assert_eq!(
+        (choices.status, choices.json()),
+        (200, choices_read.clone())
+    );
+    assert_eq!(base_read["changes"]["subtitle"], json!("aucun changement"));
+    assert_eq!(
+        choices_read["subjects"][0]["title"],
+        json!("Toutes les ventes")
     );
 }

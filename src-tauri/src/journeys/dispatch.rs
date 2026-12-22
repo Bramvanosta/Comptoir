@@ -85,7 +85,8 @@ use crate::commands::{
     read_channel_inner, remove_packaging_inner, sell_product_inner, stop_selling_inner,
 };
 use crate::commands::{
-    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner, list_scenarios_inner,
+    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner,
+    list_scenario_choices_inner, list_scenarios_inner, read_base_scenario_inner,
     read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
     rename_scenario_inner,
 };
@@ -1056,6 +1057,12 @@ routes! { shell;
     });
     "read_sensitivity" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(read_sensitivity_inner(&ports).await)
+    });
+    "read_base_scenario" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_base_scenario_inner(&ports).await)
+    });
+    "list_scenario_choices" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_scenario_choices_inner(&ports).await)
     });
 }
 

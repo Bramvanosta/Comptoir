@@ -147,8 +147,9 @@ pub use forecast_investments::{
 pub use forecast_scenarios::{
     AmountGiven, AmountOfGiven, LineNumberGiven, MonthsGiven, NumberGiven, PercentageGiven,
     SaleChangeGiven, SaleValueGiven, ScenarioCashShown, ScenarioChangeGiven, ScenarioChangeOf,
-    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown, ScenarioTab,
-    ShownScenario, ShownScenarios, ShownSensitivity,
+    ScenarioChangeRow, ScenarioChangesShown, ScenarioInspector, ScenarioLeftShown,
+    ScenarioSaleValue, ScenarioSubject, ScenarioTab, ScenarioValueChoice, ScenarioValueTyped,
+    ShownBaseScenario, ShownScenario, ShownScenarioChoices, ShownScenarios, ShownSensitivity,
 };
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,

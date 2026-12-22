@@ -14,7 +14,7 @@ use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
     ChangeOfAScenario, Compared, FiguresOfTheFirstYear, LowestCash, Month, ResultPorts, Sale,
     SaleValue, SaleWay, ScenarioChange, ScenarioChanges, ScenarioComparison, ScenarioId,
-    Sensitivity, read_scenario_comparison, read_sensitivity,
+    Sensitivity, read_base_figures, read_scenario_comparison, read_sensitivity,
 };
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
@@ -297,4 +297,25 @@ fn the_sensitivity_of_the_base() {
             (Ratio::from(120), (written(215_050), written(673_533))),
         ]
     );
+}
+
+/// CPT-27.14: the base chosen on Scénarios reads its own figures, those the comparison of
+/// "Prudent" and the sensitivity give the base: 1 516,99 € left a month, 5 753,90 € at the lowest.
+#[test]
+fn the_figures_of_the_base_are_those_of_the_comparison_and_the_sensitivity() {
+    let unit = the_forecast_in_a_unit();
+    let ports = ResultPorts {
+        forecast: &unit,
+        products: &the_products_of_the_set(),
+        venue: &the_venue_of_the_set(),
+    };
+    let base = at_once(read_base_figures(ports))
+        .unwrap_or_else(|e| panic!("the base: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"));
+
+    assert_eq!(left_and_lowest(&base), (written(151_699), written(575_390)));
+    assert_eq!(base, the_sensitivity().base);
+    let prudent = compared_with_the_base(prudent());
+    assert_eq!(base.turnover, prudent.turnover.base);
+    assert_eq!(base.lowest_cash, prudent.lowest_cash.base);
 }

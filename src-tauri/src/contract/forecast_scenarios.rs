@@ -131,6 +131,81 @@ pub struct ShownSensitivity {
     pub text: String,
 }
 
+/// The base chosen on `Previsionnel-scenario` (CPT-27.14): the scenarios of the toolbar, "Ce qui
+/// change" without a change and what it says of the base, and the inspector of the base, what it
+/// leaves a month and its lowest cash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownBaseScenario {
+    pub scenarios: ShownScenarios,
+    pub changes: ScenarioChangesShown,
+    pub said: String,
+    pub inspector: ScenarioInspector,
+}
+
+/// Which value of a sale a change sets, as `SaleValueGiven` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioSaleValue {
+    VisitorsInWinter,
+    VisitorsInSummer,
+    BasketLine,
+    MarketPieces,
+    Markets,
+    PeopleInWinter,
+    PeopleInSummer,
+    Dates,
+    Amount,
+}
+
+/// How the value a change sets is typed: a percentage, a number, a figure for each month, an
+/// amount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioValueTyped {
+    Percentage,
+    Number,
+    Months,
+    Amount,
+}
+
+/// A value a change can set, as "Ajouter un changement" offers it: which value of a sale (`null`
+/// but for a sale), the identifier of its line of a basket or of a market (`null` otherwise), what
+/// it is (`clients par jour en hiver`, `montant sur l'année`, as a row of "Ce qui change" says it),
+/// its value in the base (`35`, `4 000 €`, `100 %`, `à donner`, the sum of the twelve months for
+/// the markets and the dates) and how it is typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScenarioValueChoice {
+    pub sale_value: Option<ScenarioSaleValue>,
+    pub line_id: Option<String>,
+    pub label: String,
+    pub before: String,
+    pub typed: ScenarioValueTyped,
+}
+
+/// What a change can be about: every sale, a sale, a charge, an investment, a loan or the pay
+/// aimed for, the identifier of what it is (`null` for every sale and the pay), the way of a sale,
+/// its title as a row of "Ce qui change" says it, and the values a change of it can set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScenarioSubject {
+    pub of: ScenarioChangeOf,
+    pub object_id: Option<String>,
+    pub way: Option<SaleWayKey>,
+    pub title: String,
+    pub values: Vec<ScenarioValueChoice>,
+}
+
+/// What a change of a scenario can set (CPT-27.14): every sale by a percentage, then each sale,
+/// each charge with an amount, each investment, each loan and the pay aimed for, in the order of
+/// their screens, each value beside its value in the base.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownScenarioChoices {
+    pub subjects: Vec<ScenarioSubject>,
+}
+
 /// A percentage of every sale as typed (`80 %`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
