@@ -467,3 +467,41 @@ test("CPT-25.5 AC4: a context menu open is walked with the arrows over its separ
   await expect(told).toHaveText("imprimer");
   await expect(trigger).toBeFocused();
 });
+
+/**
+ * Makes the page as the WebKit of High Sierra, that of Safari 11.1, which has no pointer events:
+ * no `PointerEvent`, and none of its events reaches the page, a press being only `mousedown`.
+ */
+async function withoutPointerEvents(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "PointerEvent");
+    for (const type of ["pointerdown", "pointerup", "pointermove", "pointerover", "pointerout"]) {
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+    }
+  });
+}
+
+test("CPT-44: in a WebKit without pointer events, as that of High Sierra, a menu and a popover open close on a press outside", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  const menuView = await openView(page, { component: "overlays", state: "menu" });
+  expect(await page.evaluate(() => "PointerEvent" in window)).toBe(false);
+  const menuButton = menuView.getByRole("button", { name: "Autres actions" });
+  const menu = page.getByRole("menu");
+  await menuButton.click();
+  await expect(menu).toBeVisible();
+  const box = await menuView.boundingBox();
+  await page.mouse.click((box?.x ?? 0) + 4, (box?.y ?? 0) + (box?.height ?? 0) - 4);
+  await expect(menu).toBeHidden();
+  await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+
+  const popoverView = await openView(page, { component: "overlays", state: "popover-at-the-edge" });
+  const trigger = popoverView.getByRole("button", { name: "Tartes et flans" });
+  const popover = page.getByRole("dialog", { name: "Catégorie de la recette" });
+  await trigger.click();
+  await expect(popover).toBeVisible();
+  await popoverView.getByText("Une note à côté de la catégorie.").click();
+  await expect(popover).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
