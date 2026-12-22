@@ -16,32 +16,33 @@ use comptoir_forecast::{
     AssumptionSource, Bound, CashMonth, CashPlan, CashPlanOf, Charge, ChargeKind, ChargeReading,
     ChargesOfTheYears, ContributionBase, Financing, FinancingKind, FinancingReading, Forecast,
     ForecastReading, InTheScenario, Investment, InvestmentReading, MissingInAUnit,
-    MissingInTheForecast, MissingReason, ProductsForTheForecast, ResultFigures, ResultOfTheYears,
-    Sale, SaleId, SaleReading, SaleWay, SalesOfTheYear, SalesOfTheYearPorts, ScenarioReading,
-    Season, StaffMember, StaffReading, TargetHourlyRateOfTheVenue, VenueVat, YEARS, list_charges,
-    list_financing, list_investments, list_sales, list_scenarios, list_staff, read_forecast,
-    read_sales_of_the_year,
+    MissingInTheForecast, MissingReason, Month, ProductsForTheForecast, ResultFigures,
+    ResultOfTheYears, Sale, SaleId, SaleReading, SaleWay, SalesOfTheYear, SalesOfTheYearPorts,
+    ScenarioReading, Season, StaffMember, StaffReading, TargetHourlyRateOfTheVenue, VenueVat,
+    YEARS, list_charges, list_financing, list_investments, list_sales, list_scenarios, list_staff,
+    read_forecast, read_sales_of_the_year,
 };
 use comptoir_journal::WriteUnit;
 use comptoir_kernel::{
-    AT_LEAST, Amount, BEFORE_A_COLON, Ratio, Sign, listed_in_french, share_for_drawing,
-    shown_amount, shown_amount_in_a_sentence, shown_amount_to_the_euro, shown_count, shown_day,
-    shown_month, shown_number, shown_number_to_the_unit, shown_percentage,
+    AT_LEAST, Amount, BEFORE_A_COLON, CalendarDay, Ratio, Sign, listed_in_french,
+    share_for_drawing, shown_amount, shown_amount_in_a_sentence, shown_amount_to_the_euro,
+    shown_count, shown_day, shown_month, shown_number, shown_number_to_the_unit, shown_percentage,
     shown_percentage_to_the_unit, shown_share,
 };
 use uuid::Uuid;
 
 use super::forecast::{
     ForecastOperationPorts, ForecastStores, calendar_of, closed_said, database, in_the_scenario_of,
-    month_name, no_forecast, number, percent, reason_said, way_key, way_said,
+    month_name, month_said, no_forecast, number, percent, reason_said, way_key, way_said,
 };
 use super::forecast_charges::{change_said, lower_first};
 use crate::contract::{
     AgainstTheAim, BreakEvenMark, BreakEvenShown, BusiestMonthShown, CashCallout, CashCalloutTone,
-    ChangeOfAYearShown, ErrorDto, FigureCell, FigureLine, FigureLines, FigureRow, FigureTable,
-    FigureTone, ForecastToolbar, IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow,
-    SalesOfTheYearShown, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
-    ShownForecastYear, StatementPart, WhatChangesShown, WhatIsLeftShown,
+    ChangeMonthShown, ChangeOfAYearShown, DatedChangeSaid, DatedChangesSaid, ErrorDto, FigureCell,
+    FigureLine, FigureLines, FigureRow, FigureTable, FigureTone, FirstMonthShown, ForecastToolbar,
+    IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow, SalesOfTheYearShown,
+    ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears, ShownForecastYear,
+    StatementPart, WhatChangesShown, WhatIsLeftShown,
 };
 use crate::forecast::ForecastNeedsReading;
 
@@ -159,6 +160,7 @@ fn row(label: &str, detail: Option<String>, cells: Vec<FigureCell>) -> FigureRow
         detail,
         cells,
         total: false,
+        figure: false,
     }
 }
 
@@ -1417,6 +1419,9 @@ where
 
 // ---------- the three years ----------
 
+/// The months "Premier mois" proposes: those of the two years after today.
+const MONTHS_OF_TWO_YEARS: usize = 24;
+
 /// The heading of a year from 0: its calendar year (`2028`), or `Année 2` when the years span two.
 fn year_heading(read: &FiguresRead, year: usize) -> String {
     calendar_year_of(&read.forecast, year).map_or_else(
@@ -1425,9 +1430,25 @@ fn year_heading(read: &FiguresRead, year: usize) -> String {
     )
 }
 
-/// What the three years change: the sales of years 2 and 3, each on the year before, and the
-/// dated changes of the charges of each month.
-fn what_changes(read: &FiguresRead) -> WhatChangesShown {
+/// The months the first month may be changed to: the 24 of the two years after today, from
+/// January after it, the first month first when it is not among them.
+fn first_month_choices(first: Month, today: CalendarDay) -> Vec<ChangeMonthShown> {
+    let from = Month::january_after(today);
+    let months: Vec<Month> = (0..MONTHS_OF_TWO_YEARS)
+        .filter_map(|at| from.after(at))
+        .collect();
+    let kept = (!months.contains(&first)).then_some(first);
+    (kept.into_iter().chain(months))
+        .map(|month| ChangeMonthShown {
+            month: month.to_string(),
+            shown: month_said(month),
+        })
+        .collect()
+}
+
+/// What the three years change: the first month, the sales of years 2 and 3, each on the year
+/// before, and the dated changes of the charges, each opening its charge.
+fn what_changes(read: &FiguresRead, today: CalendarDay) -> WhatChangesShown {
     let on = |year: usize| match calendar_year_of(&read.forecast, year) {
         Some(_) => format!(
             "Ventes {}, sur {}",
@@ -1440,15 +1461,23 @@ fn what_changes(read: &FiguresRead) -> WhatChangesShown {
             year
         ),
     };
-    let dated: Vec<String> = (read.charges.iter())
+    let first = read.forecast.first_month();
+    let changes: Vec<DatedChangeSaid> = (read.charges.iter())
         .flat_map(|charge| {
-            (charge.changes().iter()).map(move |change| {
-                format!("{} \u{E0} {}", charge.name().value(), change_said(change))
+            (charge.changes().iter()).map(move |change| DatedChangeSaid {
+                charge_id: charge.id().to_string(),
+                said: format!("{} \u{E0} {}", charge.name().value(), change_said(change)),
             })
         })
         .collect();
     WhatChangesShown {
         title: "Ce que tu fais \u{E9}voluer".to_string(),
+        first_month: FirstMonthShown {
+            label: "Premier mois".to_string(),
+            month: first.to_string(),
+            shown: month_said(first),
+            choices: first_month_choices(first, today),
+        },
         second_year: ChangeOfAYearShown {
             label: on(1),
             value: number(read.forecast.change_of_the_second_year()),
@@ -1457,15 +1486,12 @@ fn what_changes(read: &FiguresRead) -> WhatChangesShown {
             label: on(2),
             value: number(read.forecast.change_of_the_third_year()),
         },
-        dated_changes: line(
-            "Charges dat\u{E9}es",
-            Some("se changent dans Charges".to_string()),
-            if dated.is_empty() {
-                "aucune".to_string()
-            } else {
-                dated.join(", ")
-            },
-        ),
+        dated_changes: DatedChangesSaid {
+            label: "Charges dat\u{E9}es".to_string(),
+            detail: "se changent dans Charges".to_string(),
+            changes,
+            none_said: "aucune".to_string(),
+        },
     }
 }
 
@@ -1528,14 +1554,13 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
             bound_word(contributions),
             each(&|figures| out(&figures.contributions), false, contributions),
         ),
-        FigureRow {
-            total: true,
-            ..row(
-                "Ce qui te reste",
-                bound_word(left),
-                each(&ResultFigures::left, true, left),
-            )
-        },
+        // Drawn as the mockup draws it, without the weight of a total: the month below it is the
+        // figure of the three years.
+        row(
+            "Ce qui te reste",
+            bound_word(left),
+            each(&ResultFigures::left, true, left),
+        ),
     ]);
     let pay = read.result.net_pay_aimed_for.as_ref();
     let a_month: Vec<FigureCell> = (years.iter())
@@ -1558,14 +1583,17 @@ fn rows_of_the_years(read: &FiguresRead) -> Vec<FigureRow> {
             }
         })
         .collect();
-    rows.push(row(
-        &match read.pay_said() {
-            Some(pay) => format!("Par mois, objectif {pay}"),
-            None => "Par mois".to_string(),
-        },
-        bound_word(left),
-        a_month,
-    ));
+    rows.push(FigureRow {
+        figure: true,
+        ..row(
+            &match read.pay_said() {
+                Some(pay) => format!("Par mois, objectif {pay}"),
+                None => "Par mois".to_string(),
+            },
+            bound_word(left),
+            a_month,
+        )
+    });
     rows.push(row(
         "Tr\u{E9}sorerie en fin d'ann\u{E9}e",
         bound_word(cash),
@@ -1616,11 +1644,12 @@ where
             title: "Sur 3 ans".to_string(),
             subtitle: format!("{span}, la premi\u{E8}re mois par mois"),
         },
-        what_changes: what_changes(&read),
+        what_changes: what_changes(&read, ports.station_time.today()),
         table: FigureTable {
             title: "Ann\u{E9}e par ann\u{E9}e".to_string(),
             subtitle: in_euros(&read, "en euros hors taxes", "en euros"),
-            head: String::new(),
+            // The mockup leaves the head empty: the screen hides it, assistive technology reads it.
+            head: "Les chiffres".to_string(),
             columns: (0..YEARS).map(|year| year_heading(&read, year)).collect(),
             rows: rows_of_the_years(&read),
         },

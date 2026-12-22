@@ -4,7 +4,6 @@ import {
   Field,
   FieldType,
   Menu,
-  RowText,
   Section,
   SectionHeader,
   Table,
@@ -17,7 +16,6 @@ import { useTranslation } from "react-i18next";
 import type {
   CalendarMonth,
   ErrorDto,
-  FigureRow,
   ScenarioTab,
   SeasonKey,
   ShownCalendar,
@@ -27,6 +25,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { figureRow, RowLabel } from "./figure-rows.tsx";
 import { ForecastEntry, useForecastInTheSidebar } from "./forecast-entries.tsx";
 import { ForecastToolbar } from "./forecast-toolbar.tsx";
 import { scenarioToRead, useScenarioChosen } from "./scenario-chosen.tsx";
@@ -76,45 +75,6 @@ function refusalOf(t: TFunction, notDone: NotDone): string {
     default:
       return t("forecast.year.refused.failed");
   }
-}
-
-/** The label of a row as the core writes it, its detail under it, a total in its weight. */
-function RowLabel({
-  label,
-  detail,
-  isTotal = false,
-}: {
-  readonly label: string;
-  readonly detail: string | null;
-  readonly isTotal?: boolean;
-}): ReactElement {
-  return (
-    <span className="forecast-year-label" data-total={isTotal ? "" : undefined}>
-      <RowText title={label} {...(detail === null ? {} : { subtitle: detail })} />
-    </span>
-  );
-}
-
-/** A row of figures of the core: each month its text in its tone, a total in its weight. */
-function figureRow(row: FigureRow, at: number): TableRow {
-  const isTotal = row.total ? "" : undefined;
-  return {
-    id: `row-${at}`,
-    cells: [
-      <RowLabel key="label" label={row.label} detail={row.detail} isTotal={row.total} />,
-      ...row.cells.map((cell, month) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its month, and the months do not move.
-          key={month}
-          className="forecast-year-figure"
-          data-tone={cell.tone}
-          data-total={isTotal}
-        >
-          {cell.text}
-        </span>
-      )),
-    ],
-  };
 }
 
 /**

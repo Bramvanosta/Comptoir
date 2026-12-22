@@ -88,6 +88,10 @@ function saidOf(t: TFunction, failure: ErrorDto): string {
       );
     case "invalid_month":
       return t("forecast.charges.refused.month");
+    case "invalid_change":
+      return t("forecast.charges.refused.change");
+    case "invalid_days":
+      return t("forecast.charges.refused.firstMonthDays");
     case "unknown_investment":
       return t("forecast.charges.refused.investmentGone");
     case "unknown_financing":

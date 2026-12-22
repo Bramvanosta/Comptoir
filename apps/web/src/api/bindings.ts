@@ -1476,6 +1476,15 @@ export type DatedChangeGiven = {
 };
 
 /**
+ *  A dated change of a charge as "Charges datées" says it (`Loyer à 450 € dès janv. 2029`), and
+ *  the charge it opens on Charges.
+ */
+export type DatedChangeSaid = {
+	chargeId: string,
+	said: string,
+};
+
+/**
  *  A dated change of a charge of each month: its identifier, the month it counts from as the wire
  *  writes it (`2029-01`) and said (`janv. 2029`), and its amount as its field holds it and written
  *  (`450 €`).
@@ -1486,6 +1495,18 @@ export type DatedChangeShown = {
 	fromShown: string,
 	amount: string,
 	amountShown: string,
+};
+
+/**
+ *  "Charges datées": its label, its detail (`se changent dans Charges`), each dated change of the
+ *  charges in the order of the charges then of their months, and what it says without one
+ *  (`aucune`).
+ */
+export type DatedChangesSaid = {
+	label: string,
+	detail: string,
+	changes: DatedChangeSaid[],
+	noneSaid: string,
 };
 
 /**
@@ -2228,13 +2249,15 @@ export type FigureLines = {
 
 /**
  *  A row of a table of figures: its label, its detail (`et amortissements`), its cells in the
- *  order of the columns, and whether it is a total.
+ *  order of the columns, whether it is a total, and whether its cells are figures in the display
+ *  face (`Par mois, objectif 1 800 €` over the three years), left out when they are not.
  */
 export type FigureRow = {
 	label: string,
 	detail: string | null,
 	cells: FigureCell[],
 	total: boolean,
+	figure?: boolean,
 };
 
 /**  A figure with what it is a figure of: `0,50 €`, `de moins par kg`. */
@@ -2279,6 +2302,18 @@ export type FinancingRow = {
 
 /**  What a row of the financing is: the own contribution, a loan or an aid. */
 export type FinancingRowOf = "own_contribution" | "loan" | "aid";
+
+/**
+ *  The first month of the forecast as "Premier mois" shows it (CPT-27.29): its label, the month
+ *  as the wire writes it (`2027-01`) and said (`janvier 2027`), and the months it may be changed
+ *  to, those of the two years after today, the first month among them.
+ */
+export type FirstMonthShown = {
+	label: string,
+	month: string,
+	shown: string,
+	choices: ChangeMonthShown[],
+};
 
 /**
  *  The first offer of an article created with it: its supplier, its pack as typed, and the amount
@@ -7053,15 +7088,15 @@ export type VisitorsAndBasketShown = {
 };
 
 /**
- *  What the three years change: the sales of years 2 and 3, each on the year before, and the
- *  dated changes of the charges said (`Loyer à 450 € dès janv. 2029`, `aucune`), changed in
- *  Charges.
+ *  What the three years change: the first month, the sales of years 2 and 3, each on the year
+ *  before, and the dated changes of the charges, changed in Charges.
  */
 export type WhatChangesShown = {
 	title: string,
+	firstMonth: FirstMonthShown,
 	secondYear: ChangeOfAYearShown,
 	thirdYear: ChangeOfAYearShown,
-	datedChanges: FigureLine,
+	datedChanges: DatedChangesSaid,
 };
 
 /**

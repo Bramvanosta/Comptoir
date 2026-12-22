@@ -459,6 +459,14 @@
   background: var(--selected);
 }
 
+.ui-callout[data-tone="bad"] {
+  background: var(--bad-soft);
+}
+
+.ui-callout[data-tone="bad"] .ui-callout-title {
+  color: var(--bad);
+}
+
 .ui-callout[data-compact] {
   padding: var(--space-12) var(--space-16);
 }

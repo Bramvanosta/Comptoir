@@ -29,7 +29,7 @@ import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
-import { Path } from "../routes/paths.ts";
+import { ForecastChargesParameter, Path } from "../routes/paths.ts";
 import { type Added, type AddedTo, ChargeAdditionSheet } from "./charge-addition-sheet.tsx";
 import { badgeOf, CHARGES_PARTS, ChargesPart } from "./charge-badge.ts";
 import { ChargeInspector } from "./charge-inspector.tsx";
@@ -182,7 +182,9 @@ export function ForecastChargesScreen(): ReactElement {
   const charges = list.shown;
   const opensOnYou = parameters.get(PART_PARAMETER) === YOU_PARAMETER;
   const [selectedKey, setSelectedKey] = useState<string | undefined>(
-    opensOnYou ? "toi-contributions" : undefined,
+    opensOnYou
+      ? "toi-contributions"
+      : (parameters.get(ForecastChargesParameter.Charge) ?? undefined),
   );
   const [addingTo, setAddingTo] = useState<AddedTo | undefined>(undefined);
   // Why a deletion did not go through, said over the tables.

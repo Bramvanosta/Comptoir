@@ -164,6 +164,7 @@ fn compared_row(
             difference_cell(&figure.difference(), better, both_exact),
         ],
         total: false,
+        figure: false,
     }
 }
 
@@ -907,6 +908,7 @@ fn sensitivity_row(label: String, figures: &FiguresOfTheFirstYear, total: bool) 
             cell(&figures.lowest_cash.amount, true, bounds.of_the_cash()),
         ],
         total,
+        figure: false,
     }
 }
 

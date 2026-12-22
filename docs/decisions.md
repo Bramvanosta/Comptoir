@@ -2875,3 +2875,13 @@ Claude's calls of 2026-12-22, made while building CPT-27.13 where the decisions 
 - **The depreciation and the durations.** "Sur" emptied leaves an investment not depreciated; a number of years, months or a deferral that is not whole is refused on its field before it is sent.
 - **The inspector selected first.** Investissements selects its first investment and Financement its first row, the own contribution, whose inspector gives its amount alone (G-27.13-4); a loan's inspector shows no source, as the mockup draws it.
 - **Said in Activité.** An investment and a loan are written in the masculine ("Supprimé"), an aid in the feminine ("Supprimée"), the financing being told apart by its name, whose first word is "Aide".
+
+### The cash plan and the three years on Trésorerie and Sur 3 ans
+
+Claude's calls of 2026-12-22, made while building CPT-27.29 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **"Premier mois".** A pop-up of the 24 months of the two years after today, from January after it, as a forecast is started on (decision 14 of "The choices of the tickets of M4"); a first month outside them is listed first, before them. Chosen, it is written at once, and Sur 3 ans reads the years again; a month that would then have more days open than it has days is refused on the field (G-27.29-1).
+- **The changes of the years.** Each field holds the change as the core holds it, "8" with "%" after it, written once left; a change under − 100 % is refused on its field, "Écris une évolution de −100 % ou plus, comme 8 ou −5." (G-27.29-5).
+- **The dated changes open their charge.** The core gives each dated change with the charge it changes (`datedChanges.changes`, `chargeId`); each is a link, drawn as the mockup's text, to Charges at `?charge=<id>`, which selects that charge (G-27.29-6).
+- **The figures of the three years.** A row of figures (`figure`) is drawn in the display face, "Par mois, objectif 1 800 €" alone; "Ce qui te reste" over the three years is not a total, as the mockup draws it. The first column of "Année par année" is named "Les chiffres" for assistive technology, the screen leaving it unseen as the mockup draws its head empty.
+- **The callout under zero.** It is in the bad tone the ticket names, a tone `Callout` gains in the kit (`CalloutTone.Bad`), where the mockup draws the warn tone (G-27.29-4).

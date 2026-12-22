@@ -2089,6 +2089,13 @@ export const catalog = {
         failed: "Le mois n'a pas été modifié. Réessaie dans un instant.",
       },
     },
+    // Trésorerie and Sur 3 ans (CPT-27.29): every figure, row and sentence is the core's.
+    cash: {
+      loadFailed: "La trésorerie n'a pas pu être lue.",
+    },
+    threeYears: {
+      loadFailed: "Les trois années n'ont pas pu être lues.",
+    },
     // Charges (CPT-27.28): the words of its frame and of the fields of its inspectors; every
     // figure, row and sentence of a charge is the core's.
     charges: {
@@ -2197,6 +2204,9 @@ export const catalog = {
         deferral: "Écris un différé de 0 à 24 mois.",
         yearlyRate: "Écris un taux de 0\u00a0% ou plus.",
         month: "Choisis un mois des trois années.",
+        change: "Écris une évolution de \u2212100\u00a0% ou plus, comme 8 ou \u22125.",
+        firstMonthDays:
+          "Un mois aurait plus de jours ouverts qu'il n'a de jours\u202f: change d'abord ses jours dans L'année.",
         investmentGone: "Cet investissement n'existe plus.",
         financingGone: "Ce prêt ou cette aide n'existe plus.",
         unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,

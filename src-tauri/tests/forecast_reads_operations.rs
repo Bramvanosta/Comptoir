@@ -11,8 +11,9 @@ mod forecast_support;
 
 use comptoir_example_data::{channel_id, forecast_id, recipe_id};
 use comptoir_lib::commands::{
-    add_forecast_sale_inner, change_forecast_charge_inner, read_forecast_cash_inner,
-    read_forecast_summary_inner, read_forecast_three_years_inner, read_forecast_year_inner,
+    add_forecast_sale_inner, change_forecast_charge_inner, change_forecast_inner,
+    read_forecast_cash_inner, read_forecast_summary_inner, read_forecast_three_years_inner,
+    read_forecast_year_inner,
 };
 use comptoir_lib::example_data::LoadOptions;
 use forecast_support::in_memory::{
@@ -472,8 +473,40 @@ async fn ac4_the_three_years_say_what_changes_and_each_year() {
         json!("2027 \u{E0} 2029, la premi\u{E8}re mois par mois")
     );
     assert_eq!(
-        years["whatChanges"]["datedChanges"]["value"],
-        json!(format!("Loyer \u{E0} {} d\u{E8}s janv. 2029", euros("450")))
+        years["whatChanges"]["datedChanges"],
+        json!({
+            "label": "Charges dat\u{E9}es",
+            "detail": "se changent dans Charges",
+            "changes": [{
+                "chargeId": forecast_id::charge(1).to_string(),
+                "said": format!("Loyer \u{E0} {} d\u{E8}s janv. 2029", euros("450")),
+            }],
+            "noneSaid": "aucune",
+        })
+    );
+    // CPT-27.29: the first month, changed among the 24 months of the two years after today, the
+    // set's 30 November 2026.
+    let first = &years["whatChanges"]["firstMonth"];
+    assert_eq!(
+        (
+            first["label"].clone(),
+            first["month"].clone(),
+            first["shown"].clone()
+        ),
+        (
+            json!("Premier mois"),
+            json!("2027-01"),
+            json!("janvier 2027")
+        )
+    );
+    let choices = first["choices"].as_array().expect("its choices");
+    assert_eq!(choices.len(), 24);
+    assert_eq!(
+        (choices[0].clone(), choices[23].clone()),
+        (
+            json!({"month": "2027-01", "shown": "janvier 2027"}),
+            json!({"month": "2028-12", "shown": "d\u{E9}cembre 2028"}),
+        )
     );
     assert_eq!(
         (
@@ -487,6 +520,7 @@ async fn ac4_the_three_years_say_what_changes_and_each_year() {
     );
     let table = &years["table"];
     assert_eq!(table["columns"], json!(["2027", "2028", "2029"]));
+    assert_eq!(table["head"], json!("Les chiffres"));
     let text = |label: &str| -> Vec<Value> {
         cells(row(table, label))
             .into_iter()
@@ -512,6 +546,18 @@ async fn ac4_the_three_years_say_what_changes_and_each_year() {
             (json!(euros("1 922")), json!("good")),
         ]
     );
+    // CPT-27.29: the month against the pay aimed for drawn as figures, what is left not a total,
+    // as the mockup draws them; the other rows say nothing of figures.
+    let a_month = row(table, &format!("Par mois, objectif {}", euros("1 800")));
+    assert_eq!(
+        (a_month["figure"].clone(), a_month["total"].clone()),
+        (json!(true), json!(false))
+    );
+    let left = row(table, "Ce qui te reste");
+    assert_eq!(
+        (left["figure"].clone(), left["total"].clone()),
+        (Value::Null, json!(false))
+    );
     assert_eq!(
         text("Tr\u{E9}sorerie en fin d'ann\u{E9}e"),
         vec![
@@ -519,5 +565,31 @@ async fn ac4_the_three_years_say_what_changes_and_each_year() {
             json!(euros("8 030")),
             json!(euros("9 060"))
         ]
+    );
+}
+
+/// CPT-27.29: a first month past the two years after today is proposed first, before the 24
+/// months of those years, and the years follow it.
+#[tokio::test]
+async fn a_first_month_past_the_two_years_is_proposed_before_them() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let years = the_same(on_both!(on_sqlite, in_memory, |ports| {
+        as_json(change_forecast_inner(&ports, given(json!({"firstMonth": "2029-03"}))).await)
+            .expect("the first month changed");
+        as_json(read_forecast_three_years_inner(&ports, None).await)
+    }))
+    .expect("the three years read");
+
+    let first = &years["whatChanges"]["firstMonth"];
+    assert_eq!(first["shown"], json!("mars 2029"));
+    let choices = first["choices"].as_array().expect("its choices");
+    assert_eq!(choices.len(), 25);
+    assert_eq!(
+        (choices[0].clone(), choices[1]["month"].clone()),
+        (
+            json!({"month": "2029-03", "shown": "mars 2029"}),
+            json!("2027-01")
+        )
     );
 }

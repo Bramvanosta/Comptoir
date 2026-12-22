@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
+import { ForecastCashScreen } from "../forecast/cash-screen.tsx";
 import { ForecastChargesScreen } from "../forecast/charges-screen.tsx";
 import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
 import { ForecastFinancingScreen } from "../forecast/financing-screen.tsx";
@@ -7,6 +8,7 @@ import { ForecastEntry } from "../forecast/forecast-entries.tsx";
 import { ForecastInvestmentsScreen } from "../forecast/investments-screen.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
+import { ForecastThreeYearsScreen } from "../forecast/three-years-screen.tsx";
 import { ForecastYearScreen } from "../forecast/year-screen.tsx";
 import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
 import { ChannelsScreen } from "../profitability/channels-screen.tsx";
@@ -124,18 +126,27 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastFinancingScreen />,
   },
-  ...(
-    [
-      [Path.ForecastCash, ForecastEntry.Cash],
-      [Path.ForecastThreeYears, ForecastEntry.ThreeYears],
-      [Path.ForecastScenarios, ForecastEntry.Scenarios],
-    ] as const
-  ).map(([path, entry]) => ({
-    path,
+  // Trésorerie, the account month by month and its lowest point said first (CPT-27.29).
+  {
+    path: Path.ForecastCash,
     area: Area.Forecast,
     isSplit: true,
-    element: <ForecastEntryScreen key={entry} entry={entry} />,
-  })),
+    element: <ForecastCashScreen />,
+  },
+  // Sur 3 ans, what changes over the years and the figures year by year (CPT-27.29).
+  {
+    path: Path.ForecastThreeYears,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastThreeYearsScreen />,
+  },
+  // Scénarios, its toolbar until its screen (CPT-27.14).
+  {
+    path: Path.ForecastScenarios,
+    area: Area.Forecast,
+    isSplit: true,
+    element: <ForecastEntryScreen key={ForecastEntry.Scenarios} entry={ForecastEntry.Scenarios} />,
+  },
   // Activité, its content, and the inspector of a request once one is selected (CPT-16.21).
   { path: Path.Activity, area: Area.Activity, isSplit: true, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.

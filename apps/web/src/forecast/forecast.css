@@ -563,3 +563,88 @@
 .forecast-rate-field input.ui-input[data-after] {
   padding-right: calc(var(--space-10) + var(--space-16));
 }
+
+/* Trésorerie (CPT-27.29), as `Previsionnel-tresorerie` draws it: the lowest point first, then the
+   account month by month in the table of L'année, its figures in the size of the text. */
+.forecast-cash-callout {
+  margin-bottom: var(--space-32);
+}
+
+.forecast-cash .forecast-year-figure {
+  font-size: 13px;
+}
+
+/* Sur 3 ans (CPT-27.29), as `Previsionnel-trois-ans` draws it: "Premier mois" (gap G-27.29-1), the
+   change of each year in a field 96 points wide, then the dated changes, each opening its charge. */
+.forecast-changes {
+  display: grid;
+  grid-template-columns: 180px 180px 180px minmax(0, 1fr);
+  grid-column-gap: var(--space-16);
+  align-items: start;
+}
+
+.forecast-change-year .ui-input-with-after,
+.forecast-change-year .ui-field > .ui-input {
+  width: 96px;
+}
+
+.forecast-dated-changes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-dated-changes li {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: 13px;
+}
+
+.forecast-dated-changes .forecast-isec-text {
+  margin-top: var(--space-4);
+}
+
+/* A dated change reads as the mockup's text, and opens its charge. */
+.forecast-dated-change {
+  color: inherit;
+  text-decoration: none;
+}
+
+.forecast-dated-change:hover {
+  text-decoration: underline;
+}
+
+.forecast-changes-refusal {
+  margin: var(--space-4) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The years in columns 180 points wide, the labels at the weight of the text; the first column
+   named for assistive technology alone, as the mockup leaves its head empty. */
+.forecast-years .ui-table > table {
+  table-layout: fixed;
+}
+
+.forecast-years .ui-table th:first-child {
+  color: transparent;
+}
+
+.forecast-years .ui-table th + th {
+  box-sizing: border-box;
+  width: 180px;
+}
+
+.forecast-years .forecast-year-label .ui-row-text > b {
+  font-weight: 400;
+}
+
+.forecast-years .ui-table td {
+  padding: var(--space-12) var(--space-16);
+}
+
+.forecast-years .forecast-year-figure {
+  font-size: 13px;
+}
