@@ -2890,3 +2890,10 @@ Claude's calls of 2026-12-22, made while building CPT-38 of the acceptance of 0.
 - **When the row shows.** "Dépenses de lecture par IA" shows while the reading is on; once off, while the twelve months hold a reading, as "Ce mois-ci" did for its month.
 - **A month that cost less than a cent.** Its sentence says "moins de 0,01 $", as the month did; over the bar of the month of today, "< 0,01 $". A month with readings is drawn at least at a twentieth of the month that cost the most, so that it shows above the stroke of a month without one.
 - **The tip at the edges.** What hovering the first two months or the two before the month of today says stands on the side of its month rather than centred on it, so that it stays in the pane.
+
+### The channels of a recipe in a carousel
+
+Decided by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-43), shown the proposals `Recette-canaux-*` of `docs/design/prune-a/build/proposals-rc3-3.mjs`.
+
+- **The sold channels in a carousel.** "Par canal" shows two channel cards side by side; the arrows at the end of its title line move them one card per click, beside "1 et 2 sur 3". At an end, its arrow is dimmed. One sold channel shows alone, at half width, with no arrow and no count.
+- **The unsold channels on one line.** A channel the recipe is not sold on is no longer an empty card: one line under the cards names them, "Pas vendue en Événement" (example), with "Lui donner un prix".
