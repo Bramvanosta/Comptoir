@@ -112,6 +112,16 @@ fn numbers_said(numbers: &[usize]) -> String {
 /// The lines after this one, still to link, that propose the article of its name in another
 /// variant: their numbers and their variants, in the order of the invoice.
 fn later_variants_of(line: &InvoiceLine, around: &AroundTheLine<'_>) -> Vec<(usize, String)> {
+    let place = around.places.get(&line.id()).copied().unwrap_or(0);
+    other_variants_of(line, around)
+        .into_iter()
+        .filter(|(number, _)| *number > place)
+        .collect()
+}
+
+/// The other lines, before and after this one, still to link, that propose the article of its
+/// name in another variant: their numbers and their variants, in the order of the invoice.
+fn other_variants_of(line: &InvoiceLine, around: &AroundTheLine<'_>) -> Vec<(usize, String)> {
     let Some(proposal) = line.proposal() else {
         return Vec::new();
     };
@@ -122,8 +132,7 @@ fn later_variants_of(line: &InvoiceLine, around: &AroundTheLine<'_>) -> Vec<(usi
         .invoice
         .lines()
         .iter()
-        .skip_while(|other| other.id() != line.id())
-        .skip(1)
+        .filter(|other| other.id() != line.id())
         .filter(|other| other.link().is_to_link())
         .filter_map(|other| {
             let theirs = other.proposal()?;
@@ -557,9 +566,10 @@ pub(super) fn shown_proposal(
         .variant
         .as_ref()
         .map(|variant| variant.value().to_string());
-    let later = later_variants_of(line, around);
-    let variant_said = (!later.is_empty()).then(|| {
-        let numbers: Vec<usize> = later.iter().map(|(number, _)| *number).collect();
+    // Every other line of the group, before and after this one (acceptance of rc.3, CPT-41).
+    let others = other_variants_of(line, around);
+    let variant_said = (!others.is_empty()).then(|| {
+        let numbers: Vec<usize> = others.iter().map(|(number, _)| *number).collect();
         let lines = the_lines(&numbers);
         if numbers.len() == 1 {
             format!("{lines} ajoute l'autre variante.")
