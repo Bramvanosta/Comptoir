@@ -440,7 +440,10 @@ impl ChargesRead {
             ),
             you: section(
                 "Toi",
-                Some("ce que tu donnes, Comptoir ne d\u{E9}cide aucun taux".to_string()),
+                Some(format!(
+                    "ce que tu donnes, {} ne d\u{E9}cide aucun taux",
+                    crate::PRODUCT_NAME
+                )),
                 self.you(),
             ),
             staff: section(

@@ -238,9 +238,7 @@ describe("the commands of the charges and the staff", () => {
       Parameters<typeof commands.changeStaffMember>[1]
     >().toEqualTypeOf<StaffMemberChangeGiven>();
     expectTypeOf<Answer<typeof commands.changeStaffMember>>().toEqualTypeOf<StaffMemberWritten>();
-    expectTypeOf<
-      Answer<typeof commands.deleteStaffMember>
-    >().toEqualTypeOf<ShownForecastCharges>();
+    expectTypeOf<Answer<typeof commands.deleteStaffMember>>().toEqualTypeOf<ShownForecastCharges>();
   });
 
   it("CPT-27.22 AC5: every refusal of the charges and the staff is a member of the typed error", () => {
