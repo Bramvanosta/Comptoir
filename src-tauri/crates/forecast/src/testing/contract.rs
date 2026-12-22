@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::a_loan;
+use super::a_scenario;
 use super::an_investment;
 use super::{
     InMemoryForecast, InMemoryProducts, InMemoryVenue, a_channel_id, a_charge, a_forecast,
@@ -56,6 +57,12 @@ use crate::{
     SaleWritePorts, Season, StartForecastPorts, StartForecastRequest, add_sale, change_sale,
     delete_sale, start_forecast,
 };
+use crate::{
+    AddScenarioChangeRequest, ChangeOfAScenario, CreateScenarioRequest,
+    RemoveScenarioChangeRequest, RenameScenarioRequest, SCENARIO_OBJECT_KIND, SaleValue, Scenario,
+    ScenarioChange, ScenarioReading, ScenarioRepository, ScenarioRequest, ScenarioWritePorts,
+    add_scenario_change, create_scenario, delete_scenario, remove_scenario_change, rename_scenario,
+};
 use comptoir_journal::testing::TheseIds;
 use comptoir_kernel::CalendarDay;
 
@@ -70,7 +77,8 @@ pub trait ForecastHarness: Sized {
         + ChargeRepository<Error = Self::Error>
         + StaffRepository<Error = Self::Error>
         + InvestmentRepository<Error = Self::Error>
-        + FinancingRepository<Error = Self::Error>;
+        + FinancingRepository<Error = Self::Error>
+        + ScenarioRepository<Error = Self::Error>;
     /// The write unit, which also reads outside any unit.
     type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
         + ForecastReading<Error = Self::Error>
@@ -78,7 +86,8 @@ pub trait ForecastHarness: Sized {
         + ChargeReading<Error = Self::Error>
         + StaffReading<Error = Self::Error>
         + InvestmentReading<Error = Self::Error>
-        + FinancingReading<Error = Self::Error>;
+        + FinancingReading<Error = Self::Error>
+        + ScenarioReading<Error = Self::Error>;
 
     /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
     async fn new(recorder: ChangeRecorder) -> Self;
@@ -1790,6 +1799,228 @@ pub async fn adds_changes_and_deletes_a_loan_journaled<H: ForecastHarness>() {
     );
 }
 
+// The scenarios.
+
+async fn scenarios<H: ForecastHarness>(harness: &H) -> Vec<Scenario> {
+    harness
+        .unit()
+        .list_scenarios()
+        .await
+        .unwrap_or_else(|e| panic!("the scenarios: {e}"))
+}
+
+fn a_change(count: u128, change: ScenarioChange) -> ChangeOfAScenario {
+    ChangeOfAScenario {
+        id: id(count).into(),
+        change,
+    }
+}
+
+/// A change of every kind and of every value of a sale, each with a value of its own, so that an
+/// adapter that loses one or mixes two up fails.
+fn a_change_of_every_kind() -> Vec<ChangeOfAScenario> {
+    let sale = |count: u128, value: SaleValue| ScenarioChange::OfASale {
+        sale: id(count).into(),
+        value,
+    };
+    vec![
+        a_change(
+            0xc1,
+            ScenarioChange::EverySale {
+                percentage: Ratio::of(175, 2),
+            },
+        ),
+        a_change(0xc2, sale(1, SaleValue::VisitorsInWinter(Ratio::of(19, 2)))),
+        a_change(0xc3, sale(1, SaleValue::VisitorsInSummer(Ratio::from(21)))),
+        a_change(
+            0xc4,
+            sale(
+                1,
+                SaleValue::BasketLine {
+                    line: id(0x11).into(),
+                    quantity: Ratio::of(3, 4),
+                },
+            ),
+        ),
+        a_change(
+            0xc5,
+            sale(
+                2,
+                SaleValue::MarketPieces {
+                    line: id(0x21).into(),
+                    pieces: Ratio::from(18),
+                },
+            ),
+        ),
+        a_change(0xc6, sale(2, SaleValue::Markets(Box::new(months_from(2))))),
+        a_change(0xc7, sale(3, SaleValue::PeopleInWinter(Ratio::from(11)))),
+        a_change(0xc8, sale(3, SaleValue::PeopleInSummer(Ratio::from(23)))),
+        a_change(0xc9, sale(3, SaleValue::Dates(Box::new(months_from(1))))),
+        a_change(0xca, sale(4, SaleValue::Amount(Amount::of_cents(300_050)))),
+        a_change(
+            0xcb,
+            ScenarioChange::ChargeKept {
+                charge: id(0x51).into(),
+                kept: euros(420),
+            },
+        ),
+        a_change(
+            0xcc,
+            ScenarioChange::InvestmentKept {
+                investment: id(0x81).into(),
+                kept: euros(950),
+            },
+        ),
+        a_change(
+            0xcd,
+            ScenarioChange::LoanAmount {
+                loan: id(0x91).into(),
+                amount: euros(8_000),
+            },
+        ),
+        a_change(0xce, ScenarioChange::NetPayAimedFor { pay: euros(1_500) }),
+    ]
+}
+
+/// Keeps two scenarios, one with a change of every kind, and reads each back as it was created,
+/// in their order, outside a unit and for a change; one whose name another has, whatever the case
+/// of its letters, is refused as a value. A replacement or a removal of one none has says so and
+/// changes nothing; one of a scenario kept replaces it in its place with its changes, or removes it
+/// alone.
+pub async fn keeps_replaces_and_removes_the_scenarios_in_their_order<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    let prudent = a_scenario()
+        .with_id(id(0xb1).into())
+        .changing(a_change_of_every_kind())
+        .build();
+    let ambitious = a_scenario()
+        .with_id(id(0xb2).into())
+        .named("Ambitieux exemple")
+        .build();
+    let twin = a_scenario()
+        .with_id(id(0xb9).into())
+        .named("PRUDENT exemple")
+        .build();
+    let none = a_scenario().with_id(id(0xb8).into()).build();
+    let prudent_changed = a_scenario()
+        .with_id(id(0xb1).into())
+        .named("Prudent revu exemple")
+        .changing(a_change_of_every_kind().into_iter().rev().skip(1).collect())
+        .build();
+    assert!(scenarios(&harness).await.is_empty());
+
+    let (additions, before, for_a_change) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_forecast(&a_forecast().build()).await?;
+        let before = (
+            stores.replace_scenario(&none).await?,
+            stores.remove_scenario(none.id()).await?,
+        );
+        let mut additions = Vec::new();
+        for scenario in [&prudent, &ambitious, &twin] {
+            additions.push(stores.add_scenario(scenario).await?);
+        }
+        Ok((additions, before, stores.find_scenarios_for_change().await?))
+    })
+    .await;
+    let kept = scenarios(&harness).await;
+    let changed = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let replaced = stores.replace_scenario(&prudent_changed).await?;
+        Ok((replaced, stores.remove_scenario(ambitious.id()).await?))
+    })
+    .await;
+
+    assert_eq!(
+        additions,
+        [
+            NamedAddition::Added,
+            NamedAddition::Added,
+            NamedAddition::NameTaken
+        ]
+    );
+    assert_eq!(before, (false, false));
+    assert_eq!(for_a_change, [prudent.clone(), ambitious.clone()]);
+    assert_eq!(kept, [prudent, ambitious]);
+    assert_eq!(changed, (true, true));
+    assert_eq!(scenarios(&harness).await, [prudent_changed]);
+}
+
+/// A scenario created, given two changes, renamed, relieved of a change and deleted through its
+/// use cases is kept as each says, its entries holding every field when created and deleted, those
+/// that differ when changed, the changes with their identifiers.
+pub async fn creates_changes_and_deletes_a_scenario_journaled<H: ForecastHarness>() {
+    let harness = harness::<H>().await;
+    started(&harness).await;
+    let ports = || ScenarioWritePorts {
+        writes: harness.unit(),
+    };
+    let scenario = a_scenario().build();
+    let at_80 = a_change(
+        0xc1,
+        ScenarioChange::EverySale {
+            percentage: Ratio::from(80),
+        },
+    );
+    let pay = a_change(0xc2, ScenarioChange::NetPayAimedFor { pay: euros(1_500) });
+    let added_to = |change: ChangeOfAScenario| AddScenarioChangeRequest {
+        scenario: scenario.id(),
+        change,
+        actor: the_person(),
+    };
+
+    let request = CreateScenarioRequest {
+        id: scenario.id(),
+        name: "Prudent exemple".to_string(),
+        actor: the_person(),
+    };
+    let created = kept("the creation", create_scenario(ports(), request).await);
+    kept(
+        "a change",
+        add_scenario_change(ports(), added_to(at_80.clone())).await,
+    );
+    kept(
+        "another",
+        add_scenario_change(ports(), added_to(pay.clone())).await,
+    );
+    let request = RenameScenarioRequest {
+        id: scenario.id(),
+        name: "Prudent revu exemple".to_string(),
+        actor: the_person(),
+    };
+    kept("the new name", rename_scenario(ports(), request).await);
+    let request = RemoveScenarioChangeRequest {
+        scenario: scenario.id(),
+        change: at_80.id,
+        actor: the_person(),
+    };
+    let removed = kept(
+        "the removal",
+        remove_scenario_change(ports(), request).await,
+    );
+    let request = ScenarioRequest {
+        id: scenario.id(),
+        actor: the_person(),
+    };
+    let deleted = kept("the deletion", delete_scenario(ports(), request).await);
+
+    assert_eq!(created, scenario);
+    assert_eq!(removed.name().value(), "Prudent revu exemple");
+    assert_eq!(removed.changes(), [pay]);
+    assert_eq!(deleted, removed);
+    assert!(scenarios(&harness).await.is_empty());
+    let every_field = names(&["forecastId", "name", "changes"]);
+    assert_eq!(
+        journaled_of(&harness, SCENARIO_OBJECT_KIND).await,
+        [
+            (ChangeAction::Created, every_field.clone()),
+            (ChangeAction::Changed, names(&["changes"])),
+            (ChangeAction::Changed, names(&["changes"])),
+            (ChangeAction::Changed, names(&["name"])),
+            (ChangeAction::Changed, names(&["changes"])),
+            (ChangeAction::Deleted, every_field),
+        ]
+    );
+}
+
 /// The tests of every case of this suite for a harness: `forecast_contract!(Harness, #[test] with
 /// at_once)` or `forecast_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1818,6 +2049,8 @@ macro_rules! forecast_contract {
             adds_changes_and_deletes_an_investment_journaled,
             keeps_replaces_and_removes_the_loans_and_the_aids_in_their_order,
             adds_changes_and_deletes_a_loan_journaled,
+            keeps_replaces_and_removes_the_scenarios_in_their_order,
+            creates_changes_and_deletes_a_scenario_journaled,
         );
     };
 }

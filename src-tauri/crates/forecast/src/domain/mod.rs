@@ -40,5 +40,7 @@ pub mod result;
 pub mod sale;
 pub mod sale_unit;
 pub mod sales_of_the_year;
+pub mod scenario;
+pub mod scenario_figures;
 pub mod staff;
 pub mod vat;

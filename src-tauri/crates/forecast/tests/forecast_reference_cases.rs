@@ -3,8 +3,10 @@
 //! line as "The result of the first year" writes it, then the three years as "Years 2 and 3" writes
 //! them, each figure computed exact by the use case and compared rounded to the decimals the file
 //! writes; and the cash plan and the financing plan as "The loans and the cash plan of the first
-//! year" and "Years 2 and 3" write them (CPT-27.7 AC1 to AC3 and AC5). Every figure is an example
-//! of a fictional tea room.
+//! year" and "Years 2 and 3" write them (CPT-27.7 AC1 to AC3 and AC5); and the first year of the
+//! base, of each scenario of the set and of the sensitivity as "Scenarios, the sensitivity and an
+//! incomplete cost" writes them (CPT-27.8 AC2 and AC3). Every figure is an example of a fictional
+//! tea room.
 
 mod support;
 
@@ -13,8 +15,8 @@ use std::sync::Arc;
 use comptoir_example_data::{ForecastCase, ForecastValue, forecast_cases};
 use comptoir_forecast::testing::InMemoryForecast;
 use comptoir_forecast::{
-    CashFlows, CashPlan, Month, ResultFigures, ResultOfTheYears, ResultPorts, read_cash_plan,
-    read_result_of_the_years,
+    CashFlows, CashPlan, InTheScenario, Month, ResultFigures, ResultOfTheYears, ResultPorts,
+    SENSITIVITY_PERCENTAGES, ScenarioChanges, read_cash_plan, read_result_of_the_years,
 };
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::InMemoryWriteUnit;
@@ -24,7 +26,7 @@ use comptoir_kernel::{Amount, Ratio};
 use support::{
     the_charges_of_the_set, the_financing_of_the_set, the_forecast_of_the_set,
     the_investments_of_the_set, the_products_of_the_set, the_sales_of_the_set,
-    the_staff_of_the_set, the_venue_of_the_set,
+    the_scenarios_of_the_set, the_staff_of_the_set, the_venue_of_the_set,
 };
 
 /// The time of the unit of these cases.
@@ -37,7 +39,8 @@ fn the_forecast_in_a_unit() -> InMemoryWriteUnit<InMemoryForecast> {
         .with_charges(the_charges_of_the_set())
         .with_staff(the_staff_of_the_set())
         .with_investments(the_investments_of_the_set())
-        .with_financing(the_financing_of_the_set());
+        .with_financing(the_financing_of_the_set())
+        .with_scenarios(the_scenarios_of_the_set());
     let recorder = ChangeRecorder::new(
         Arc::new(FixedClock::at(time(NOW))),
         Arc::new(IdsInOrder::default()),
@@ -429,6 +432,101 @@ fn the_cash_of_the_three_years_is_the_reference_case() {
         }
         if Some(lowest.month) != month_written(Some(cell("Lowest month"))) {
             differing.push(format!("year {year}: lowest in {}", lowest.month));
+        }
+    }
+    assert!(differing.is_empty(), "{differing:#?}");
+}
+
+/// The result and the cash plan of the forecast of the set as changes make it, read through their
+/// use cases on the forecast in the scenario.
+fn the_result_and_the_cash_plan_changed_by(
+    changes: ScenarioChanges,
+) -> (ResultOfTheYears, CashPlan) {
+    let unit = the_forecast_in_a_unit();
+    let in_the_scenario = InTheScenario::changed_by(&unit, changes);
+    let products = the_products_of_the_set();
+    let venue = the_venue_of_the_set();
+    let ports = || ResultPorts {
+        forecast: &in_the_scenario,
+        products: &products,
+        venue: &venue,
+    };
+    let result = at_once(read_result_of_the_years(ports()))
+        .unwrap_or_else(|e| panic!("the result: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"));
+    let plan = at_once(read_cash_plan(ports()))
+        .unwrap_or_else(|e| panic!("the cash plan: {e}"))
+        .unwrap_or_else(|| panic!("the forecast is started"));
+    (result, plan)
+}
+
+/// CPT-27.8 AC2 and AC3: the first year of the base, of "Prudent" and "Ambitieux" and of every
+/// sale at 80, 90, 110 and 120 % is the line the reference cases write: its turnover, its variable
+/// costs, its contributions, what it leaves in the year and a month, its lowest cash and its month,
+/// and its break-even without pay and with the pay aimed for.
+#[test]
+fn the_first_year_of_each_scenario_and_of_the_sensitivity_is_the_reference_case() {
+    let case = the_case("Scenarios, the sensitivity and an incomplete cost");
+    let table = case
+        .table("Scenario")
+        .unwrap_or_else(|| panic!("the case holds the scenarios"));
+    let mut lines: Vec<(String, ScenarioChanges)> =
+        vec![("Base".to_string(), ScenarioChanges::default())];
+    for scenario in the_scenarios_of_the_set() {
+        lines.push((
+            scenario.name().value().to_string(),
+            ScenarioChanges::of(&scenario),
+        ));
+    }
+    for percentage in SENSITIVITY_PERCENTAGES {
+        let changes = ScenarioChanges::every_sale_at(Ratio::from(percentage));
+        lines.push((format!("Sales at {percentage} %"), changes));
+    }
+
+    let mut differing = Vec::new();
+    for (line, changes) in lines {
+        let row = (table.rows_of(&line).first().copied())
+            .unwrap_or_else(|| panic!("the case writes {line}"));
+        let (result, plan) = the_result_and_the_cash_plan_changed_by(changes);
+        let first = result.year(0).unwrap_or_else(|| panic!("the first year"));
+        let lowest = plan
+            .lowest(0)
+            .unwrap_or_else(|| panic!("the first year's months"));
+        let lacking = || panic!("the first year breaks even");
+        for (column, amount) in [
+            ("Turnover", first.turnover.clone()),
+            ("Variable costs", first.variable_costs()),
+            ("Contributions", first.contributions.clone()),
+            ("Left", first.left()),
+            (
+                "Left a month",
+                result.left_a_month(0).unwrap_or_else(|| panic!("a month")),
+            ),
+            ("Lowest", lowest.end.clone()),
+            (
+                "Break-even without pay",
+                result
+                    .break_even_without_pay()
+                    .unwrap_or_else(lacking)
+                    .turnover,
+            ),
+            (
+                "Break-even with pay",
+                result
+                    .break_even_with_pay()
+                    .unwrap_or_else(lacking)
+                    .turnover,
+            ),
+        ] {
+            let cell = table
+                .cell(row, column)
+                .unwrap_or_else(|| panic!("the case writes {column}"));
+            if !writes(cell, amount.euros()) {
+                differing.push(format!("{line} {column}: {amount:?}"));
+            }
+        }
+        if Some(lowest.month) != month_written(table.cell(row, "Lowest month")) {
+            differing.push(format!("{line}: lowest in {}", lowest.month));
         }
     }
     assert!(differing.is_empty(), "{differing:#?}");

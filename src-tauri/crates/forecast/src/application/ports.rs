@@ -8,6 +8,7 @@ use crate::domain::forecast::{Forecast, ForecastId};
 use crate::domain::investment::{Investment, InvestmentId};
 use crate::domain::product::{ProductForTheForecast, RecipeCost};
 use crate::domain::sale::{ChannelId, RecipeId, Sale, SaleId};
+use crate::domain::scenario::{Scenario, ScenarioId};
 use crate::domain::staff::{StaffMember, StaffMemberId};
 
 /// What starting the forecast gives.
@@ -339,5 +340,46 @@ pub trait FinancingRepository {
     fn remove_financing(
         &mut self,
         id: FinancingId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+}
+
+/// The scenarios of the forecast as a use case reads them outside any write unit.
+pub trait ScenarioReading {
+    type Error;
+
+    /// The scenarios of the forecast, in the order they were created, each with its changes in the
+    /// order they were made; one brought back by an undo comes after those kept.
+    fn list_scenarios(&self) -> impl Future<Output = Result<Vec<Scenario>, Self::Error>>;
+}
+
+/// The scenarios of the forecast as a use case writes them, a port of the stores of a write unit.
+pub trait ScenarioRepository {
+    type Error;
+
+    /// The scenarios as they are now, in the order they were created, kept from any other change
+    /// until the unit ends.
+    fn find_scenarios_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<Scenario>, Self::Error>>;
+
+    /// Keeps the scenario after the others, with its changes, unless another has its name,
+    /// whatever the case of its letters.
+    fn add_scenario(
+        &mut self,
+        scenario: &Scenario,
+    ) -> impl Future<Output = Result<NamedAddition, Self::Error>>;
+
+    /// Keeps the scenario in the place of the one that has its identifier, its changes those it
+    /// holds, and says whether it did: `false` when none has it.
+    fn replace_scenario(
+        &mut self,
+        scenario: &Scenario,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the scenario that has the identifier with its changes, and says whether it did:
+    /// `false` when none has it.
+    fn remove_scenario(
+        &mut self,
+        id: ScenarioId,
     ) -> impl Future<Output = Result<bool, Self::Error>>;
 }

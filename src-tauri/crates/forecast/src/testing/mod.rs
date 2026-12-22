@@ -1,5 +1,5 @@
 //! For tests only (feature `test-support`): the builders of a forecast, of a sale, of a charge, of
-//! a person of the staff, of an investment and of a loan or an aid, valid by default and changed by one call, their store in memory,
+//! a person of the staff, of an investment, of a loan or an aid and of a scenario, valid by default and changed by one call, their store in memory,
 //! written through the in-memory write unit of the journal, which it reads inside a unit, the
 //! products of the forecast and the fixed charges of the venue in memory, and the contract suite
 //! every adapter of its ports passes.
@@ -14,16 +14,17 @@ use uuid::Uuid;
 use crate::domain::calendar::{proposed_days, proposed_seasons};
 use crate::domain::vat::{VatPeriod, default_purchases_vat_rate, default_vat_rate};
 use crate::{
-    AssumptionSource, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind, ChargeReading,
-    ChargeRepository, ContributionBase, DaysOfTheMonths, Estimate, Financing, FinancingDescription,
-    FinancingId, FinancingKind, FinancingReading, FinancingRepository, FixedChargesOfTheVenue,
-    Forecast, ForecastAddition, ForecastDescription, ForecastId, ForecastReading,
-    ForecastRepository, HoursOfTheMonths, Investment, InvestmentDescription, InvestmentId,
-    InvestmentReading, InvestmentRepository, Month, NamedAddition, OfTheMonths,
-    ProductForTheForecast, ProductsForTheForecast, RecipeCost, RecipeId, Sale, SaleAddition,
-    SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay, SeasonsOfTheMonths, StaffMember,
-    StaffMemberDescription, StaffMemberId, StaffReading, StaffRepository,
-    TargetHourlyRateOfTheVenue, VenueFixedCharge, VenueVat,
+    AssumptionSource, ChangeOfAScenario, ChannelId, Charge, ChargeDescription, ChargeId,
+    ChargeKind, ChargeReading, ChargeRepository, ContributionBase, DaysOfTheMonths, Estimate,
+    Financing, FinancingDescription, FinancingId, FinancingKind, FinancingReading,
+    FinancingRepository, FixedChargesOfTheVenue, Forecast, ForecastAddition, ForecastDescription,
+    ForecastId, ForecastReading, ForecastRepository, HoursOfTheMonths, Investment,
+    InvestmentDescription, InvestmentId, InvestmentReading, InvestmentRepository, Month,
+    NamedAddition, OfTheMonths, ProductForTheForecast, ProductsForTheForecast, RecipeCost,
+    RecipeId, Sale, SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository, SaleWay,
+    Scenario, ScenarioDescription, ScenarioId, ScenarioReading, ScenarioRepository,
+    SeasonsOfTheMonths, StaffMember, StaffMemberDescription, StaffMemberId, StaffReading,
+    StaffRepository, TargetHourlyRateOfTheVenue, VenueFixedCharge, VenueVat,
 };
 
 /// The identifier of the example forecast.
@@ -212,6 +213,7 @@ pub struct InMemoryForecast {
     staff: Vec<StaffMember>,
     investments: Vec<Investment>,
     financing: Vec<Financing>,
+    scenarios: Vec<Scenario>,
     journal: InMemoryJournal,
 }
 
@@ -250,6 +252,11 @@ impl InMemoryForecast {
     /// The store with these loans and aids too, in their order, as if units had added them.
     pub fn with_financing(self, financing: Vec<Financing>) -> Self {
         Self { financing, ..self }
+    }
+
+    /// The store with these scenarios too, in their order, as if units had created them.
+    pub fn with_scenarios(self, scenarios: Vec<Scenario>) -> Self {
+        Self { scenarios, ..self }
     }
 
     /// The unit that writes into this store, which reads the journal the unit records into, and
@@ -546,6 +553,51 @@ impl FinancingReading for InMemoryWriteUnit<InMemoryForecast> {
 
     async fn list_financing(&self) -> Result<Vec<Financing>, InMemoryFailure> {
         Ok(self.stores().financing)
+    }
+}
+
+impl ScenarioRepository for InMemoryForecast {
+    type Error = InMemoryFailure;
+
+    async fn find_scenarios_for_change(&mut self) -> Result<Vec<Scenario>, InMemoryFailure> {
+        Ok(self.scenarios.clone())
+    }
+
+    async fn add_scenario(
+        &mut self,
+        scenario: &Scenario,
+    ) -> Result<NamedAddition, InMemoryFailure> {
+        if (self.scenarios.iter()).any(|kept| kept.name() == scenario.name()) {
+            return Ok(NamedAddition::NameTaken);
+        }
+        self.scenarios.push(scenario.clone());
+        Ok(NamedAddition::Added)
+    }
+
+    async fn replace_scenario(&mut self, scenario: &Scenario) -> Result<bool, InMemoryFailure> {
+        let found = (self.scenarios.iter_mut()).find(|kept| kept.id() == scenario.id());
+        match found {
+            Some(kept) => {
+                *kept = scenario.clone();
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn remove_scenario(&mut self, id: ScenarioId) -> Result<bool, InMemoryFailure> {
+        let before = self.scenarios.len();
+        self.scenarios.retain(|kept| kept.id() != id);
+        Ok(self.scenarios.len() < before)
+    }
+}
+
+/// The scenarios as the units committed them, read outside any unit.
+impl ScenarioReading for InMemoryWriteUnit<InMemoryForecast> {
+    type Error = InMemoryFailure;
+
+    async fn list_scenarios(&self) -> Result<Vec<Scenario>, InMemoryFailure> {
+        Ok(self.stores().scenarios)
     }
 }
 
@@ -861,6 +913,47 @@ impl FinancingBuilder {
     /// The loan or the aid, or a panic: a builder builds none the domain refuses.
     pub fn build(self) -> Financing {
         Financing::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// The identifier of the example scenario.
+pub fn a_scenario_id() -> ScenarioId {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0db1).into()
+}
+
+/// An example scenario, valid as it is, of the example forecast: "Prudent exemple", without a
+/// change. `a_scenario().named("…").changing(changes).build()`.
+pub fn a_scenario() -> ScenarioBuilder {
+    ScenarioBuilder(ScenarioDescription {
+        id: a_scenario_id(),
+        forecast_id: a_forecast_id(),
+        name: "Prudent exemple".to_string(),
+        changes: Vec::new(),
+    })
+}
+
+pub struct ScenarioBuilder(ScenarioDescription);
+
+impl ScenarioBuilder {
+    pub fn with_id(mut self, id: ScenarioId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    /// With these changes, in their order.
+    pub fn changing(mut self, changes: Vec<ChangeOfAScenario>) -> Self {
+        self.0.changes = changes;
+        self
+    }
+
+    /// The scenario, or a panic: a builder builds no scenario the domain refuses.
+    pub fn build(self) -> Scenario {
+        Scenario::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 

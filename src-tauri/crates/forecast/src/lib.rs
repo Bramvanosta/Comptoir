@@ -20,12 +20,15 @@
 //! the venue, the income statement of each year and the break-even of the first. Its cash plan, the
 //! account month by month over the three years from the start, with the VAT collected, deductible
 //! and paid at a venue subject to it, each charge and each investment carrying its rate, and the
-//! financing plan of each year. Its application:
+//! financing plan of each year. Its scenarios, each a name and its changes, every sale's units at a
+//! percentage applied on top of the values set on a sale, a charge, an investment, a loan or the
+//! pay, each change beside what the base scenario holds. Its application:
 //! the use cases that start the forecast, proposing the venue's fixed charges, read and change it
 //! and a month of its calendar, each write journaled as `forecast`, those of its sales, journaled
 //! as `forecast-sale`, of its charges and its staff, journaled as `forecast-charge` and
 //! `forecast-staff-member`, of its investments, journaled as `forecast-investment`, of its loans
-//! and aids, journaled as `forecast-financing`, the start read, the sales of the year, the charges
+//! and aids, journaled as `forecast-financing`, of its scenarios and their changes, journaled as
+//! `forecast-scenario`, the start read, the sales of the year, the charges
 //! of the years, the result and the cash plan read, and the undo of a write of the forecast,
 //! through its ports, the forecast written in a unit and read outside one, the venue telling
 //! whether it is subject to VAT.
@@ -68,8 +71,9 @@ pub use application::investments::{
 pub use application::ports::{
     ChargeReading, ChargeRepository, FinancingReading, FinancingRepository, FixedChargesOfTheVenue,
     ForecastAddition, ForecastReading, ForecastRepository, InvestmentReading, InvestmentRepository,
-    NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository, StaffReading,
-    StaffRepository, TargetHourlyRateOfTheVenue, VenueVat,
+    NamedAddition, ProductsForTheForecast, SaleAddition, SaleReading, SaleRepository,
+    ScenarioReading, ScenarioRepository, StaffReading, StaffRepository, TargetHourlyRateOfTheVenue,
+    VenueVat,
 };
 pub use application::result::{ResultPorts, read_cash_plan, read_result_of_the_years};
 pub use application::sale_journal::{JOURNALED_SALE, SALE_OBJECT_KIND};
@@ -82,6 +86,16 @@ pub use application::sales::{
     take_last_year_spread,
 };
 pub use application::sales_of_the_year::{SalesOfTheYearPorts, read_sales_of_the_year};
+pub use application::scenario_figures::{
+    InTheScenario, in_the_scenario, read_scenario_comparison, read_sensitivity,
+};
+pub use application::scenario_journal::{JOURNALED_SCENARIO, SCENARIO_OBJECT_KIND};
+pub use application::scenarios::{
+    AddScenarioChangeRequest, CreateScenarioRequest, RemoveScenarioChangeRequest,
+    RenameScenarioRequest, ScenarioBesideTheBase, ScenarioRequest, ScenarioWritePorts,
+    UNKNOWN_SCENARIO_MESSAGE, add_scenario_change, create_scenario, delete_scenario,
+    list_scenarios, read_scenario, remove_scenario_change, rename_scenario,
+};
 pub use application::undo_write::{
     FORECAST_KINDS, FORECAST_OWNED, UndoForecastWriteOutcome, UndoForecastWritePorts,
     UndoForecastWriteRequest, undo_forecast_entries, undo_forecast_write,
@@ -132,6 +146,16 @@ pub use domain::sale_unit::{
     unit_on,
 };
 pub use domain::sales_of_the_year::{MonthOfTheSales, SaleFigures, SaleOfTheYear, SalesOfTheYear};
+pub use domain::scenario::{
+    ALREADY_CHANGED_MESSAGE, BaseScenario, ChangeBesideTheBase, ChangeOfAScenario,
+    INVALID_CHANGE_MESSAGE, NOTHING_TO_CHANGE_MESSAGE, SCENARIO_NAME_TAKEN_MESSAGE, SaleValue,
+    Scenario, ScenarioChange, ScenarioChangeId, ScenarioChanges, ScenarioDescription,
+    ScenarioField, ScenarioId, ScenarioOutcome, ScenarioValue, UNKNOWN_SCENARIO_CHANGE_MESSAGE,
+};
+pub use domain::scenario_figures::{
+    Compared, FiguresOfTheFirstYear, LowestCash, SENSITIVITY_PERCENTAGES, SalesAt,
+    ScenarioComparison, Sensitivity,
+};
 pub use domain::staff::{
     STAFF_AMOUNT_MESSAGE, STAFF_NAME_TAKEN_MESSAGE, StaffField, StaffMember,
     StaffMemberDescription, StaffMemberId, StaffOutcome,

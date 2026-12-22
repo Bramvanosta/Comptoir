@@ -11,16 +11,18 @@
 use comptoir_example_data::{
     ExampleAid, ExampleChargeKind, ExampleChargePeriod, ExampleContributionBase, ExampleData,
     ExampleEstimate, ExampleForecastCharge, ExampleForecastSale, ExampleInvestment, ExampleLoan,
-    ExampleMonth, ExampleProduct, ExampleSaleWay, ExampleSharedSales, ExampleSource, ExampleStaff,
-    ForecastValue, example_data, forecast_cases, forecast_id,
+    ExampleMonth, ExampleProduct, ExampleSaleWay, ExampleScenario, ExampleScenarioChange,
+    ExampleSharedSales, ExampleSource, ExampleStaff, ForecastValue, example_data, forecast_cases,
+    forecast_id,
 };
 use comptoir_forecast::testing::{InMemoryProducts, InMemoryVenue};
 use comptoir_forecast::{
-    AssumptionSource, BasketLine, ChannelId, Charge, ChargeDescription, ChargeId, ChargeKind,
-    ContributionBase, DatedChange, Estimate, Financing, FinancingDescription, FinancingId,
-    FinancingKind, Forecast, ForecastDescription, ForecastId, Helper, Investment,
+    AssumptionSource, BasketLine, ChangeOfAScenario, ChannelId, Charge, ChargeDescription,
+    ChargeId, ChargeKind, ContributionBase, DatedChange, Estimate, Financing, FinancingDescription,
+    FinancingId, FinancingKind, Forecast, ForecastDescription, ForecastId, Helper, Investment,
     InvestmentDescription, InvestmentId, MarketPieces, Month, OfTheMonths, PieceCost, Product,
-    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleWay, Season, SharedSales,
+    ProductForTheForecast, RecipeCost, Sale, SaleDescription, SaleId, SaleValue, SaleWay, Scenario,
+    ScenarioChange, ScenarioChangeId, ScenarioDescription, ScenarioId, Season, SharedSales,
     StaffMember, StaffMemberDescription, StaffMemberId, default_vat_rate,
 };
 use comptoir_kernel::{Amount, Ratio};
@@ -546,4 +548,53 @@ pub fn the_financing_of_the_set() -> Vec<Financing> {
     let financing = example_data().forecast.financing;
     let loans = financing.loans.iter().map(loan_of);
     loans.chain(financing.aids.iter().map(aid_of)).collect()
+}
+
+/// "Prudent", the first scenario of the set.
+pub fn prudent() -> ScenarioId {
+    forecast_id::scenario(1).into()
+}
+
+/// "Ambitieux", the second scenario of the set.
+pub fn ambitieux() -> ScenarioId {
+    forecast_id::scenario(2).into()
+}
+
+/// The change of a scenario of the set at its place, from 1: "Prudent" sets every sale at 80 %
+/// first, then the goûters at 3 000 €, the second.
+pub fn change_of_the_set(count: u128) -> ScenarioChangeId {
+    forecast_id::scenario_change(count).into()
+}
+
+fn scenario_of(scenario: &ExampleScenario) -> Scenario {
+    let changes = (scenario.changes.iter())
+        .map(|one| ChangeOfAScenario {
+            id: one.id.into(),
+            change: match &one.change {
+                ExampleScenarioChange::EverySale { percentage } => ScenarioChange::EverySale {
+                    percentage: percentage.clone(),
+                },
+                ExampleScenarioChange::AmountOfASale { sale_id, amount } => {
+                    ScenarioChange::OfASale {
+                        sale: (*sale_id).into(),
+                        value: SaleValue::Amount(amount.clone()),
+                    }
+                }
+            },
+        })
+        .collect();
+    Scenario::define(ScenarioDescription {
+        id: scenario.id.into(),
+        forecast_id: the_forecast_id(),
+        name: scenario.name.to_string(),
+        changes,
+    })
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The two scenarios of the forecast of the set, "Prudent" then "Ambitieux".
+pub fn the_scenarios_of_the_set() -> Vec<Scenario> {
+    (example_data().forecast.scenarios.iter())
+        .map(scenario_of)
+        .collect()
 }
