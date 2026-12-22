@@ -1,6 +1,6 @@
 //! The exact values beside the figures of the forecast (CPT-27.17): what the reading tools of the
 //! local MCP server answer next to an answer of the screens of Prévisionnel, each amount, rate and
-//! number of hours Comptoir computes and writes rounded given as an exact ratio, which the server
+//! number of hours the core computes and writes rounded given as an exact ratio, which the server
 //! gives with its decimal text rounded to the hundredth. A value the person typed is answered as
 //! its field holds it, which is exact, and has none here. Each amount keeps the sign it is written
 //! with (`− 6 198 €` is below zero). The interface never reads them: they cross to the assistant

@@ -1,9 +1,9 @@
 //! The reading tools of the forecast (CPT-27.17), each named after the command of its screen of
 //! Prévisionnel and calling the same operation (CPT-27.21 to CPT-27.24, CPT-27.32), in its
-//! `*_with_exact_inner` form where it writes figures Comptoir computes: every figure, tone and
+//! `*_with_exact_inner` form where it writes figures the core computes: every figure, tone and
 //! sentence as the screen shows it, and under `exact` the exact value of each figure computed.
 //! Each takes the scenario its command takes, the base when it is left out. The lists answer by
-//! page, fifty or the size asked, with `after` and `next`. Comptoir computes every figure: the
+//! page, fifty or the size asked, with `after` and `next`. The core computes every figure: the
 //! assistant reads them and adds up none itself (decisions.md, "The forecast, redrawn from a
 //! spreadsheet", 21). They write nothing; the writing tools are CPT-27.34's.
 
@@ -269,7 +269,7 @@ impl ComptoirMcp {
         name = "read_forecast_sale",
         input_schema = input_schema_of::<ObjectInAScenarioInput>(),
         title = "A sale of the forecast",
-        description = "One sale of the forecast (`id`), in the scenario asked (`scenario`, the base when left out), as its inspector on Ventes shows it: its name, its channel, its source and its note, last year's figure, its turnover over the first year at the cent, its way (`way`) with each value as its field holds it (exact) and the lines Comptoir computes from the recipes and the prices of its channel (a basket or the pieces of a market, line by line, each with its cost; a gathering's formula; an amount's cost rate), and what its cost misses (`missing`). `exact` gives the turnover, the unit (what a basket, a market, a person of a gathering or an amount brings and costs, its working time in minutes, its cost rate in percent) and each line by its `id`, what it brings and costs for its quantity, as exact numbers, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
+        description = "One sale of the forecast (`id`), in the scenario asked (`scenario`, the base when left out), as its inspector on Ventes shows it: its name, its channel, its source and its note, last year's figure, its turnover over the first year at the cent, its way (`way`) with each value as its field holds it (exact) and the lines the core computes from the recipes and the prices of its channel (a basket or the pieces of a market, line by line, each with its cost; a gathering's formula; an amount's cost rate), and what its cost misses (`missing`). `exact` gives the turnover, the unit (what a basket, a market, a person of a gathering or an amount brings and costs, its working time in minutes, its cost rate in percent) and each line by its `id`, what it brings and costs for its quantity, as exact numbers, `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth. Read only.",
         annotations(
             title = "A sale of the forecast",
             read_only_hint = true,
