@@ -128,11 +128,13 @@ import {
   type ShownFinancing,
   type ShownFixedCharges,
   type ShownForecast,
+  type ShownForecastCash,
   type ShownForecastCharge,
   type ShownForecastCharges,
   type ShownForecastSale,
   type ShownForecastSales,
   type ShownForecastSummary,
+  type ShownForecastThreeYears,
   type ShownForecastYear,
   type ShownFullCost,
   type ShownInvestment,
@@ -858,6 +860,18 @@ export const desktopApi = {
    */
   readForecastYear: (scenario: string | null): Promise<ShownForecastYear> =>
     answered(() => commands.readForecastYear(scenario)),
+  /**
+   * The cash plan of the first year (CPT-27.23), of the base scenario or of the scenario given: its
+   * toolbar, its lowest point said first, and the account month by month.
+   */
+  readForecastCash: (scenario: string | null): Promise<ShownForecastCash> =>
+    answered(() => commands.readForecastCash(scenario)),
+  /**
+   * The three years (CPT-27.23), of the base scenario or of the scenario given: the first month and
+   * what changes over them, and the figures year by year.
+   */
+  readForecastThreeYears: (scenario: string | null): Promise<ShownForecastThreeYears> =>
+    answered(() => commands.readForecastThreeYears(scenario)),
   /** Changes the settings given of the forecast, as typed ("Toi"); answers its settings. */
   changeForecast: (change: ForecastChangeGiven): Promise<ShownForecast> =>
     answered(() => commands.changeForecast(change)),

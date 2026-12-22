@@ -320,6 +320,35 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     ).toContainText(`0${NBSP}€`);
     await checkAndKeepScreen(page, { screen: "forecast", state: "financing" });
   });
+
+  test("CPT-27.29 AC1: on Trésorerie, the lowest point at the end of March first, then the account month by month, Démarrage 7 850 in January, Aides 1 500 in April, − 1 800 drawn from February, − 1 680 of charges in December, Fin du mois from 6 770 to 8 453", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/tresorerie`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Trésorerie 2027");
+    const callout = main.locator(".ui-callout");
+    await expect(callout.locator(".ui-callout-title")).toHaveText(
+      `Au plus bas fin mars${NNBSP}: 5${NNBSP}754${NBSP}€`,
+    );
+    await expect(callout).toContainText(
+      `Les mois d'hiver ne couvrent pas tes 1${NNBSP}800${NBSP}€ de prélèvement${NNBSP}; l'été les rattrape.`,
+    );
+    const table = main.getByRole("table", { name: "Mois par mois" });
+    const cellsOf = (label: string) =>
+      table
+        .getByRole("row")
+        .filter({ has: page.locator(".forecast-year-label b", { hasText: label }) })
+        .locator(".forecast-year-figure");
+    await expect(cellsOf("Démarrage").first()).toHaveText(`7${NNBSP}850`);
+    await expect(cellsOf("Aides").nth(3)).toHaveText(`1${NNBSP}500`);
+    await expect(cellsOf("Tes prélèvements").nth(1)).toHaveText(`\u2212${NBSP}1${NNBSP}800`);
+    await expect(cellsOf("Charges payées").nth(11)).toHaveText(`\u2212${NBSP}1${NNBSP}680`);
+    await expect(cellsOf("Fin du mois").first()).toHaveText(`6${NNBSP}770`);
+    await expect(cellsOf("Fin du mois").nth(11)).toHaveText(`8${NNBSP}453`);
+    await checkAndKeepScreen(page, { screen: "forecast", state: "cash" });
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

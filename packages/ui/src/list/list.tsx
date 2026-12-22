@@ -647,8 +647,11 @@ export function Line({
   );
 }
 
-/** What a callout says: something blocks a figure (`warn`), or a quiet explanation (`info`). */
-export const CalloutTone = { Warn: "warn", Info: "info" } as const;
+/**
+ * What a callout says: something blocks a figure (`warn`), a quiet explanation (`info`), or a
+ * figure of trouble (`bad`), the account under zero.
+ */
+export const CalloutTone = { Warn: "warn", Info: "info", Bad: "bad" } as const;
 export type CalloutTone = (typeof CalloutTone)[keyof typeof CalloutTone];
 
 export type CalloutProps = {
