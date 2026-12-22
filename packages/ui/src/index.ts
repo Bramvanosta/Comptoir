@@ -218,7 +218,13 @@ export {
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";
 export { Panel, type PanelProps } from "./panel/panel.tsx";
-export { hasPointerEvents, type WhenMoved, whenPointerMoves } from "./pointer/pointer.ts";
+export {
+  type DragHandle,
+  hasPointerEvents,
+  useDragHandle,
+  type WhenMoved,
+  whenPointerMoves,
+} from "./pointer/pointer.ts";
 export { Popover, type PopoverProps } from "./popover/popover.tsx";
 export { PriceChart, type PriceChartProps, type PricePoint } from "./price-chart/price-chart.tsx";
 export {

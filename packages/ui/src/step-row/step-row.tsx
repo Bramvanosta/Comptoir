@@ -1,13 +1,7 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-  useState,
-} from "react";
+import type { KeyboardEvent, ReactElement, ReactNode, Ref } from "react";
 import { IconButton } from "../button/button.tsx";
 import { GripVerticalIcon, type Icon, Trash2Icon } from "../icons.tsx";
+import { useDragHandle } from "../pointer/pointer.ts";
 import { Tag, TagTone } from "../tag/tag.tsx";
 
 /** Where a step is asked to move: one place up or one place down, as CPT-07.9 moves it. */
@@ -24,9 +18,6 @@ export type StepTime = {
   readonly label: string;
   readonly icon?: Icon;
 };
-
-// The button of a pointer a drag starts from: the main one, never the one that opens a menu.
-const PRIMARY_BUTTON = 0;
 
 type Editing = {
   /** The name of the grip, which moves the step: "Déplacer l'étape 2". */
@@ -69,27 +60,13 @@ export type StepRowProps = {
  * go asks to move it there, when the owner takes a drop.
  */
 function Grip({ editing }: { readonly editing: Editing }): ReactElement {
-  const [isDragged, setIsDragged] = useState(false);
-  const { onDrop } = editing;
+  const { isDragged, handleProps } = useDragHandle<HTMLButtonElement>(editing.onDrop);
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const move = MOVE_OF_A_KEY[event.key];
     if (move !== undefined) {
       event.preventDefault();
       editing.onMove(move);
-    }
-  }
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>): void {
-    if (onDrop === undefined || event.button !== PRIMARY_BUTTON) {
-      return;
-    }
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragged(true);
-  }
-  function onPointerUp(event: PointerEvent<HTMLButtonElement>): void {
-    if (isDragged) {
-      setIsDragged(false);
-      onDrop?.(event.clientY);
     }
   }
 
@@ -102,9 +79,7 @@ function Grip({ editing }: { readonly editing: Editing }): ReactElement {
       aria-describedby={editing.moveHintId}
       data-dragged={isDragged ? "" : undefined}
       onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setIsDragged(false)}
+      {...handleProps}
     >
       <GripVerticalIcon />
     </button>

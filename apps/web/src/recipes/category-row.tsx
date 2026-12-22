@@ -8,10 +8,10 @@ import {
   GripVerticalIcon,
   InlineField,
   PencilIcon,
+  useDragHandle,
 } from "@comptoir/ui";
 import {
   type KeyboardEvent,
-  type PointerEvent,
   type ReactElement,
   type Ref,
   useEffect,
@@ -27,9 +27,6 @@ import type { Category } from "./listed-recipes.ts";
 /** Which way the keyboard moves a category: one place up, or one place down. */
 export const Step = { Up: -1, Down: 1 } as const;
 export type Step = (typeof Step)[keyof typeof Step];
-
-// The button of a pointer a drag starts from: the main one, never the one that opens a menu.
-const PRIMARY_BUTTON = 0;
 
 const STEP_OF_A_KEY: Readonly<Record<string, Step>> = { ArrowUp: Step.Up, ArrowDown: Step.Down };
 
@@ -88,26 +85,15 @@ function Handle({
   readonly actions: CategoryRowActions;
 }): ReactElement {
   const { t } = useTranslation();
-  const [isDragged, setIsDragged] = useState(false);
+  const { isDragged, handleProps } = useDragHandle<HTMLButtonElement>((clientY) =>
+    actions.onDropped(category, clientY),
+  );
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const step = STEP_OF_A_KEY[event.key];
     if (step !== undefined) {
       event.preventDefault();
       actions.onStepped(category, step);
-    }
-  }
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>): void {
-    if (event.button !== PRIMARY_BUTTON) {
-      return;
-    }
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragged(true);
-  }
-  function onPointerUp(event: PointerEvent<HTMLButtonElement>): void {
-    if (isDragged) {
-      setIsDragged(false);
-      actions.onDropped(category, event.clientY);
     }
   }
 
@@ -119,9 +105,7 @@ function Handle({
       aria-describedby={hintId}
       data-dragged={isDragged ? "" : undefined}
       onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setIsDragged(false)}
+      {...handleProps}
     >
       <GripVerticalIcon aria-hidden />
     </button>

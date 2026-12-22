@@ -1,4 +1,4 @@
-import type { DOMAttributes, MouseEvent } from "react";
+import { type DOMAttributes, type MouseEvent, useEffect, useEffectEvent, useState } from "react";
 
 /**
  * Whether a page's WebKit sends pointer events. That of High Sierra, Safari 11.1, has none (they
@@ -24,4 +24,58 @@ export function whenPointerMoves<T extends Element>(
   handler: (event: MouseEvent<T>) => void,
 ): WhenMoved<T> {
   return pageHasPointerEvents() ? { onPointerMove: handler } : { onMouseMove: handler };
+}
+
+// The button of a pointer a drag starts from: the main one, never the one that opens a menu.
+const PRIMARY_BUTTON = 0;
+
+/** A handle dragged with the pointer: whether it is, and the props of the handle. */
+export type DragHandle<T extends Element> = {
+  readonly isDragged: boolean;
+  readonly handleProps: Pick<DOMAttributes<T>, "onPointerDown" | "onMouseDown">;
+};
+
+/**
+ * A handle dragged with the main button of the pointer and let go anywhere on the page, which
+ * calls `onDrop` with the height in the window it was let go at. The press is read on the handle
+ * and the release on the document, by pointer events where the WebKit sends them and by those of
+ * the mouse where it does not; a pointer the system takes back ends the drag without a drop.
+ * Without `onDrop`, a press drags nothing.
+ */
+export function useDragHandle<T extends Element>(
+  onDrop: ((clientY: number) => void) | undefined,
+): DragHandle<T> {
+  const [isDragged, setIsDragged] = useState(false);
+  const dropped = useEffectEvent((clientY: number) => onDrop?.(clientY));
+
+  useEffect(() => {
+    if (!isDragged) {
+      return undefined;
+    }
+    const pointer = pageHasPointerEvents();
+    const release = pointer ? "pointerup" : "mouseup";
+    const onRelease = (event: globalThis.MouseEvent): void => {
+      setIsDragged(false);
+      dropped(event.clientY);
+    };
+    const onCancel = (): void => setIsDragged(false);
+    document.addEventListener(release, onRelease, true);
+    if (pointer) {
+      document.addEventListener("pointercancel", onCancel, true);
+    }
+    return () => {
+      document.removeEventListener(release, onRelease, true);
+      document.removeEventListener("pointercancel", onCancel, true);
+    };
+  }, [isDragged]);
+
+  const onPress = (event: MouseEvent<T>): void => {
+    if (onDrop !== undefined && event.button === PRIMARY_BUTTON) {
+      setIsDragged(true);
+    }
+  };
+  return {
+    isDragged,
+    handleProps: pageHasPointerEvents() ? { onPointerDown: onPress } : { onMouseDown: onPress },
+  };
 }

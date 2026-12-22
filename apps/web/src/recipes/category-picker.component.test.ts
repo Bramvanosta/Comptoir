@@ -26,6 +26,7 @@ import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { withoutPointerEvents } from "../testing/without-pointer-events.ts";
 
 // Examples, on the fictional tart and categories of the mockup (m1.html, view 3, the popover of
 // the chip of the category): the core is the test's, in the stage.
@@ -666,6 +667,28 @@ test("CPT-07.13 AC3: a category dragged by its handle onto the first row goes fi
   await page.mouse.up();
 
   // Answered only for the choux, to the first place.
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(choiceButtons(page)).toHaveText(["Choux", "Tartes et flans", "Biscuits"]);
+});
+
+test("High Sierra: without pointer events, a category dragged by its handle with the mouse onto the first row goes first", async ({
+  page,
+}) => {
+  await withoutPointerEvents(page);
+  await openTheTart(page, "category-dragged");
+  const sent = answerTheMove(page, CHOUX, 1, [CHOUX, TARTS, BISCUITS]);
+
+  await openThePopover(page, "Tartes et flans");
+  const target = await handle(page, "Tartes et flans").boundingBox();
+  const from = await handle(page, "Choux").boundingBox();
+  if (target === null || from === null) {
+    throw new Error("The handles are not drawn.");
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + 2, { steps: 5 });
+  await page.mouse.up();
+
   await expect.poll(() => sent.length).toBe(1);
   await expect(choiceButtons(page)).toHaveText(["Choux", "Tartes et flans", "Biscuits"]);
 });

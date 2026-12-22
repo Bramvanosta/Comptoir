@@ -64,3 +64,20 @@ test("High Sierra: the proposal the pointer moves over is highlighted", async ({
 
   await expect(proposals.nth(2)).toHaveAttribute("data-highlighted");
 });
+
+test("High Sierra: a grip dragged with the mouse and let go asks to move the step where it was let go", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "step-row", state: "asked" });
+  const grip = shown.getByRole("button", { name: "Déplacer l'étape 2" });
+  const first = await shown.getByRole("button", { name: "Déplacer l'étape 1" }).boundingBox();
+
+  await grip.hover();
+  await page.mouse.down();
+  await expect(grip).toHaveAttribute("data-dragged");
+  await page.mouse.move((first?.x ?? 0) + 4, (first?.y ?? 0) + 4);
+  await page.mouse.up();
+
+  await expect(shown.getByRole("status")).toHaveText("2 dropped");
+  await expect(grip).not.toHaveAttribute("data-dragged");
+});
