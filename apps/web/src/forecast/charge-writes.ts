@@ -5,6 +5,9 @@ import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 
+/** The fields of the value a change of a scenario sets, as the core names them (CPT-27.24). */
+const SCENARIO_VALUES: readonly string[] = ["percentage", "number", "months", "amount"];
+
 /** Why the core refused a write of Charges: said on the field it names, or for the whole. */
 export type ChargeRefusal = { readonly field?: string; readonly said: string };
 
@@ -89,7 +92,16 @@ function saidOf(t: TFunction, failure: ErrorDto): string {
     case "invalid_month":
       return t("forecast.charges.refused.month");
     case "invalid_change":
-      return t("forecast.charges.refused.change");
+      // A change of a scenario names its value, a change of the years of Sur 3 ans its year.
+      return SCENARIO_VALUES.includes(failure.data.field)
+        ? t("forecast.charges.refused.belowZero")
+        : t("forecast.charges.refused.change");
+    case "already_changed":
+      return t("forecast.charges.refused.alreadyChanged");
+    case "nothing_to_change":
+      return t("forecast.charges.refused.nothingToChange");
+    case "unknown_scenario":
+      return t("forecast.charges.refused.scenarioGone");
     case "invalid_days":
       return t("forecast.charges.refused.firstMonthDays");
     case "unknown_investment":
@@ -127,8 +139,11 @@ export function useChargeWrite<Written>(onAnswered: (written: Written) => void):
   readonly isSending: boolean;
   readonly refusal: ChargeRefusal | undefined;
   readonly write: (asked: () => Promise<Written>) => Promise<boolean>;
-  /** Says what the screen refuses before it sends anything: a number of years or months not whole. */
-  readonly refuse: (refusal: ChargeRefusal) => void;
+  /**
+   * Says what the screen refuses before it sends anything: a number of years or months not whole;
+   * nothing, once what was refused is changed.
+   */
+  readonly refuse: (refusal: ChargeRefusal | undefined) => void;
 } {
   const { t } = useTranslation();
   const [isSending, setIsSending] = useState(false);

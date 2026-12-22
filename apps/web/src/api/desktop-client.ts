@@ -111,6 +111,7 @@ import {
   type RequestDecisionWritten,
   type RequestQuery,
   type SaleCreation,
+  type ScenarioChangeGiven,
   type ScreenAction,
   type SearchResults,
   type SellingPriceChange,
@@ -121,6 +122,7 @@ import {
   type ShownArticleDosed,
   type ShownArticleMerge,
   type ShownArticles,
+  type ShownBaseScenario,
   type ShownCalendar,
   type ShownChannel,
   type ShownChannels,
@@ -157,6 +159,8 @@ import {
   type ShownRequests,
   type ShownRequestToDecide,
   type ShownSale,
+  type ShownScenario,
+  type ShownScenarioChoices,
   type ShownScenarios,
   type ShownSpending,
   type ShownSpendingOfSupplier,
@@ -958,6 +962,28 @@ export const desktopApi = {
   deleteAid: (id: string): Promise<ShownFinancing> => answered(() => commands.deleteAid(id)),
   /** The scenarios of the forecast beside the base, in the order they were created (CPT-27.24). */
   listScenarios: (): Promise<ShownScenarios> => answered(() => commands.listScenarios()),
+  /** One scenario: what it changes, its comparison with the base and its inspector. */
+  readScenario: (id: string): Promise<ShownScenario> => answered(() => commands.readScenario(id)),
+  /** The base chosen on Scénarios: it changes nothing, and its inspector (CPT-27.14). */
+  readBaseScenario: (): Promise<ShownBaseScenario> => answered(() => commands.readBaseScenario()),
+  /** What a change of a scenario can set, each value beside its value in the base (CPT-27.14). */
+  listScenarioChoices: (): Promise<ShownScenarioChoices> =>
+    answered(() => commands.listScenarioChoices()),
+  /** Creates a scenario of the name typed, without a change; answers it. */
+  createScenario: (name: string): Promise<ShownScenario> =>
+    answered(() => commands.createScenario(name)),
+  /** Renames a scenario as typed; answers it. */
+  renameScenario: (id: string, name: string): Promise<ShownScenario> =>
+    answered(() => commands.renameScenario(id, name)),
+  /** Deletes a scenario at once, undone from its banner; answers the scenarios left. */
+  deleteScenario: (id: string): Promise<ShownScenarios> =>
+    answered(() => commands.deleteScenario(id)),
+  /** Adds a change as typed to a scenario; answers the scenario. */
+  addScenarioChange: (scenarioId: string, change: ScenarioChangeGiven): Promise<ShownScenario> =>
+    answered(() => commands.addScenarioChange(scenarioId, change)),
+  /** Removes a change of a scenario at once, undone from its banner; answers the scenario. */
+  removeScenarioChange: (scenarioId: string, changeId: string): Promise<ShownScenario> =>
+    answered(() => commands.removeScenarioChange(scenarioId, changeId)),
   /**
    * Starts the import of data from a file, as the item of the menu does, and answers once it is
    * started: the dialogs that follow are the shell's, which reloads the window once it is done.

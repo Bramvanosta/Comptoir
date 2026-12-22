@@ -2,11 +2,10 @@ import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
 import { ForecastCashScreen } from "../forecast/cash-screen.tsx";
 import { ForecastChargesScreen } from "../forecast/charges-screen.tsx";
-import { ForecastEntryScreen } from "../forecast/entry-screen.tsx";
 import { ForecastFinancingScreen } from "../forecast/financing-screen.tsx";
-import { ForecastEntry } from "../forecast/forecast-entries.tsx";
 import { ForecastInvestmentsScreen } from "../forecast/investments-screen.tsx";
 import { ForecastSalesScreen } from "../forecast/sales-screen.tsx";
+import { ForecastScenariosScreen } from "../forecast/scenarios-screen.tsx";
 import { ForecastSummaryScreen } from "../forecast/summary-screen.tsx";
 import { ForecastThreeYearsScreen } from "../forecast/three-years-screen.tsx";
 import { ForecastYearScreen } from "../forecast/year-screen.tsx";
@@ -140,12 +139,12 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
     isSplit: true,
     element: <ForecastThreeYearsScreen />,
   },
-  // Scénarios, its toolbar until its screen (CPT-27.14).
+  // Scénarios, the base and its scenarios, each compared with it (CPT-27.14).
   {
     path: Path.ForecastScenarios,
     area: Area.Forecast,
     isSplit: true,
-    element: <ForecastEntryScreen key={ForecastEntry.Scenarios} entry={ForecastEntry.Scenarios} />,
+    element: <ForecastScenariosScreen />,
   },
   // Activité, its content, and the inspector of a request once one is selected (CPT-16.21).
   { path: Path.Activity, area: Area.Activity, isSplit: true, element: <ActivityScreen /> },

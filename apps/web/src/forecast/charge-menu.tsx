@@ -29,6 +29,7 @@ const GONE: readonly string[] = [
   "unknown_staff_member",
   "unknown_investment",
   "unknown_financing",
+  "unknown_scenario",
 ];
 
 /** The entries of the menu "…" of a charge or a person. */

@@ -648,3 +648,48 @@
 .forecast-years .forecast-year-figure {
   font-size: 13px;
 }
+
+/* Scénarios (CPT-27.14, `Previsionnel-scenario`): the sentence of the base, which changes nothing,
+   and "Comparé à la base", its head named but not drawn, as the mockup leaves it, its labels in
+   the regular weight and its three columns of figures at the widths of the mockup. */
+.forecast-scenario-base {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.forecast-scenario-comparison .ui-table > table {
+  table-layout: fixed;
+}
+
+.forecast-scenario-comparison .ui-table th:first-child {
+  color: transparent;
+}
+
+.forecast-scenario-comparison .ui-table th + th {
+  box-sizing: border-box;
+  width: 126px;
+}
+
+.forecast-scenario-comparison .ui-table th:last-child {
+  width: 142px;
+}
+
+.forecast-scenario-comparison .forecast-year-label .ui-row-text > b {
+  font-weight: 400;
+}
+
+.forecast-scenario-comparison .ui-table td {
+  padding: var(--space-12) var(--space-16);
+}
+
+.forecast-scenario-comparison .forecast-year-figure {
+  font-size: 13px;
+}
+
+/* The fields of "Ajouter un changement", one under the other 16 points apart, as a field grid
+   spaces its rows: Safari 13.1 has no gap in a flex container. */
+.forecast-scenario-fields > * + * {
+  margin-top: var(--space-16);
+}
