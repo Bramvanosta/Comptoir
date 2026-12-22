@@ -149,6 +149,14 @@ The words of the forecast of M4 (epic 27; decisions.md, "The forecast, redrawn f
 | Cash plan | plan de trésorerie | The account month by month over three years, what comes in and what goes out, with its lowest point, its highest and each year end | The income statement |
 | Financing plan | plan de financement | The needs and the resources of each year, and the change of the cash they give | The cash plan |
 | Income statement | compte de résultat | The result of each year as an accountant reads it, each line with its share of the turnover | The cash plan |
+| Purchases consumed | achats consommés | In the income statement, the material, the packaging and the energy of the pieces sold | The purchases of Achats |
+| Gross margin | marge brute | In the income statement, the turnover minus the purchases consumed | The margin on variable costs |
+| External charges | charges externes | In the income statement, the charges that are not taxes, the fees of the channels and the start that is a charge | The charges of the venue |
+| Taxes | impôts et taxes | In the income statement, the charges of each year marked a tax, the CFE | The VAT |
+| Gross operating surplus | excédent brut d'exploitation | In the income statement, the gross margin minus the external charges, the taxes, the staff and the contributions | What is left |
+| Operating result | résultat d'exploitation | In the income statement, the gross operating surplus minus the depreciation | |
+| Financial charges | charges financières | In the income statement, the interest of the loans | The capital repaid |
+| Result of the year | résultat de l'exercice | In the income statement, the operating result minus the financial charges: what is left of the year | The result before contributions |
 | Workbook | classeur Excel | The export of the forecast for the accountant, written by the core, every figure of the dossier in it | The export of the data |
 | Dossier | dossier PDF ("dossier prévisionnel") | The export of the forecast for any reader, a bank first, in A4 landscape and in the third person, made by the core | The technical sheet |
 

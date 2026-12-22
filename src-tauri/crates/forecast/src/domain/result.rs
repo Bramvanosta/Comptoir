@@ -134,6 +134,99 @@ impl ResultFigures {
         self.result_before_contributions()
             .minus(&self.contributions)
     }
+
+    /// The period as an accountant reads it (`Previsionnel-xl-resultat`), each line with its share
+    /// of the turnover: the purchases consumed, the material, the packaging and the energy; the
+    /// external charges, the charges that are not taxes, the fees of the channels and the start;
+    /// the taxes, the charges of each year marked a tax; then the staff, the person's
+    /// contributions, the depreciation and the interest as financial charges. The result of the
+    /// year is what is left.
+    pub fn income_statement(&self) -> IncomeStatement {
+        let line = |amount: Amount| IncomeStatementLine {
+            share: share_of(&amount, &self.turnover),
+            amount,
+        };
+        let gross_margin = self.turnover.minus(&self.material);
+        let external_charges = (self.charges.minus(&self.taxes))
+            .plus(&self.channel_fees())
+            .plus(&self.start);
+        let gross_operating_surplus = (gross_margin.minus(&external_charges))
+            .minus(&self.taxes)
+            .minus(&self.staff)
+            .minus(&self.contributions);
+        let operating_result = gross_operating_surplus.minus(&self.depreciation);
+        let result_of_the_year = operating_result.minus(&self.interest);
+        IncomeStatement {
+            sales: (self.sales.iter())
+                .map(|(sale, turnover)| (*sale, line(turnover.clone())))
+                .collect(),
+            turnover: line(self.turnover.clone()),
+            purchases_consumed: line(self.material.clone()),
+            gross_margin: line(gross_margin),
+            external_charges: line(external_charges),
+            taxes: line(self.taxes.clone()),
+            staff: line(self.staff.clone()),
+            contributions: line(self.contributions.clone()),
+            gross_operating_surplus: line(gross_operating_surplus),
+            depreciation: line(self.depreciation.clone()),
+            operating_result: line(operating_result),
+            financial_charges: line(self.interest.clone()),
+            self_financing_capacity: line(result_of_the_year.plus(&self.depreciation)),
+            result_of_the_year: line(result_of_the_year),
+        }
+    }
+}
+
+/// A line of the income statement: its amount and its share of the turnover, in percent; none
+/// without turnover.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncomeStatementLine {
+    pub amount: Amount,
+    pub share: Option<Ratio>,
+}
+
+/// The income statement of a year as an accountant reads it (`Previsionnel-xl-resultat`), every
+/// figure exact, each line with its share of the turnover. A charge is written as the amount it
+/// takes, never below zero.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncomeStatement {
+    /// Each sale with its turnover, in the order of the sales.
+    pub sales: Vec<(SaleId, IncomeStatementLine)>,
+    pub turnover: IncomeStatementLine,
+    /// The material, the packaging and the energy of the pieces.
+    pub purchases_consumed: IncomeStatementLine,
+    /// The turnover less the purchases consumed.
+    pub gross_margin: IncomeStatementLine,
+    /// The charges that are not taxes, the fees of the channels and the start that is a charge.
+    pub external_charges: IncomeStatementLine,
+    /// The charges of each year marked a tax.
+    pub taxes: IncomeStatementLine,
+    pub staff: IncomeStatementLine,
+    /// The person's contributions.
+    pub contributions: IncomeStatementLine,
+    /// The gross margin less the external charges, the taxes, the staff and the contributions.
+    pub gross_operating_surplus: IncomeStatementLine,
+    pub depreciation: IncomeStatementLine,
+    /// The gross operating surplus less the depreciation.
+    pub operating_result: IncomeStatementLine,
+    /// The interest of the loans.
+    pub financial_charges: IncomeStatementLine,
+    /// The operating result less the financial charges: what is left.
+    pub result_of_the_year: IncomeStatementLine,
+    /// The result of the year and the depreciation.
+    pub self_financing_capacity: IncomeStatementLine,
+}
+
+/// The turnover of the first year at which what is left is nothing, or the net pay aimed for each
+/// month, and the month the turnover added since the first month reaches it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BreakEven {
+    pub turnover: Amount,
+    /// The month the turnover added since the first month reaches the break-even, with the
+    /// turnover added by its end; none when the first year does not reach it.
+    pub reached: Option<(Month, Amount)>,
+    /// What the turnover of the first year lacks to reach it; none when it reaches it.
+    pub missing: Option<Amount>,
 }
 
 /// Two lists of amounts by identifier added, those of the first in their order, then those only
@@ -287,6 +380,61 @@ impl ResultOfTheYears {
     pub fn left_an_hour(&self, year: usize) -> Option<Amount> {
         let hours = self.hours_of_a_year()?;
         self.year(year)?.left().divided_by(&hours).ok()
+    }
+
+    /// The break-even of the first year without pay: the turnover at which what is left is
+    /// nothing. None when no turnover reaches it.
+    pub fn break_even_without_pay(&self) -> Option<BreakEven> {
+        self.break_even(&Amount::zero())
+    }
+
+    /// The break-even of the first year with the net pay aimed for: the turnover at which what is
+    /// left is twelve times the pay. None without a pay aimed for, and when no turnover reaches it.
+    pub fn break_even_with_pay(&self) -> Option<BreakEven> {
+        let pay = self.net_pay_aimed_for.as_ref()?;
+        self.break_even(&pay.times(&Ratio::from(MONTHS_IN_A_YEAR)))
+    }
+
+    /// The turnover of the first year at which what is left is an amount: the charges, the staff,
+    /// the start, the depreciation and the interest of the year, what the year does not vary with,
+    /// with that amount, over the margin rate on variable costs less the contribution rate on the
+    /// turnover; on the result, that amount before its contributions over the margin rate alone
+    /// (decisions.md, "The choices of the tickets of M4", 19). None without turnover, and when the
+    /// margin rate is not above the rate the turnover pays.
+    fn break_even(&self, left: &Amount) -> Option<BreakEven> {
+        let first = self.year(0)?;
+        let margin_rate = first
+            .margin()
+            .euros()
+            .divided_by(first.turnover.euros())
+            .ok()?;
+        let fixed = first.margin().minus(&first.result_before_contributions());
+        let rate = percent(&self.contribution_rate);
+        let (needed, over) = match self.contribution_base {
+            ContributionBase::Turnover => (left.clone(), margin_rate.minus(&rate)),
+            ContributionBase::Result => {
+                let before = left.divided_by(&Ratio::one().minus(&rate)).ok()?;
+                (before, margin_rate)
+            }
+        };
+        if over.sign() != Sign::Positive {
+            return None;
+        }
+        let turnover = fixed.plus(&needed).divided_by(&over).ok()?;
+        let mut sold = Amount::zero();
+        let reached = self.first_year().iter().find_map(|(month, figures)| {
+            sold = sold.plus(&figures.turnover);
+            (sold.compare(&turnover) != Sign::Negative).then(|| (*month, sold.clone()))
+        });
+        let missing = match reached {
+            Some(_) => None,
+            None => Some(turnover.minus(&first.turnover)),
+        };
+        Some(BreakEven {
+            turnover,
+            reached,
+            missing,
+        })
     }
 }
 

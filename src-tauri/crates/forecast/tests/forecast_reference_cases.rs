@@ -210,3 +210,48 @@ fn the_three_years_are_the_reference_case() {
     }
     assert!(differing.is_empty(), "{differing:#?}");
 }
+
+/// The break-even of the first year is the one the reference cases write, without pay and with the
+/// pay aimed for, the month each is reached or none, and what the turnover lacks.
+#[test]
+fn the_break_even_is_the_reference_case() {
+    let result = the_result();
+    let case = the_case("The result of the first year");
+    let written = |label: &str| {
+        case.figure(label)
+            .unwrap_or_else(|| panic!("the case writes {label}"))
+    };
+    let month_written = |label: &str| {
+        written(label)
+            .month()
+            .and_then(|month| Month::of(month.year, month.month))
+    };
+    let without = result
+        .break_even_without_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+    let with = result
+        .break_even_with_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+
+    assert!(writes(
+        written("Break-even without pay"),
+        without.turnover.euros()
+    ));
+    assert_eq!(
+        without.reached.as_ref().map(|(month, _)| *month),
+        month_written("Reached without pay")
+    );
+    assert!(writes(
+        written("Break-even with pay"),
+        with.turnover.euros()
+    ));
+    assert_eq!(written("Reached with pay").text(), Some("none"));
+    assert_eq!(with.reached, None);
+    let missing = with
+        .missing
+        .unwrap_or_else(|| panic!("the turnover lacks some"));
+    assert!(writes(
+        written("Missing to the break-even with pay"),
+        missing.euros()
+    ));
+}

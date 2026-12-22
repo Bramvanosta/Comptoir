@@ -2518,6 +2518,8 @@ Claude's calls, 2026-12-22, for CPT-27.6; Bram can reverse each.
 - A charge of each year counts a twelfth of its amount kept each month of each year in the result, as the reference cases do; the start that is a charge counts in the first month.
 - A contribution rate not given counts as 0 %, the forecast naming it missing as it does; without the person's hours there is no figure an hour, and without a pay aimed for no figure beside it.
 - The target hourly rate is read through a port of its own, `TargetHourlyRateOfTheVenue`, on the first day of the forecast, as the fixed charges of the venue are; none when the venue has none on that day.
+- The income statement of a year writes each charge as the amount it takes, with its share of the turnover, none without turnover; the external charges are the charges that are not taxes, the fees of the channels and the start that is a charge. It also gives the operating result, the gross operating surplus less the depreciation, which the ticket does not list and `Previsionnel-xl-resultat` draws.
+- The break-even is the turnover of the first year at which what is left is nothing, or twelve times the pay aimed for, as the glossary says. On the turnover it is what the year does not vary with, with that pay, over the margin rate less the contribution rate; on the result, which the reference cases do not compute, the pay before its contributions, the pay over one less the rate, over the margin rate alone. There is none without turnover, without a pay aimed for for the one with pay, and when the margin rate is not above the rate the turnover pays.
 
 ### The assistant installed from Settings
 

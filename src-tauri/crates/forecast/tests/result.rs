@@ -313,3 +313,165 @@ fn years_2_and_3_keep_the_staff_and_the_helpers_dates() {
     assert_eq!(staff, vec![cents(304_500); 3]);
     assert_eq!(start, [cents(25_000), cents(0), cents(0)]);
 }
+
+// AC2: the income statement.
+
+/// AC2: the first year as an accountant reads it: 6 197,61 € of purchases consumed, 48 416,29 € of
+/// gross margin, 16 575,55 € of external charges, 600,00 € of taxes, 3 045,00 € of staff,
+/// 7 099,81 € of contributions, 21 095,93 € of gross operating surplus, 2 553,33 € of
+/// depreciation, 338,73 € of financial charges, a result of 18 203,87 € and 20 757,20 € of
+/// self-financing capacity.
+#[test]
+fn the_income_statement_of_the_first_year() {
+    let result = the_result();
+    let statement = year(&result, 0).income_statement();
+
+    let lines: Vec<Ratio> = [
+        &statement.turnover,
+        &statement.purchases_consumed,
+        &statement.gross_margin,
+        &statement.external_charges,
+        &statement.taxes,
+        &statement.staff,
+        &statement.contributions,
+        &statement.gross_operating_surplus,
+        &statement.depreciation,
+        &statement.financial_charges,
+        &statement.result_of_the_year,
+        &statement.self_financing_capacity,
+    ]
+    .iter()
+    .map(|line| to_the_cent(&line.amount))
+    .collect();
+
+    assert_eq!(
+        lines,
+        [
+            cents(5_461_390),
+            cents(619_761),
+            cents(4_841_629),
+            cents(1_657_555),
+            cents(60_000),
+            cents(304_500),
+            cents(709_981),
+            cents(2_109_593),
+            cents(255_333),
+            cents(33_873),
+            cents(1_820_387),
+            cents(2_075_720),
+        ]
+    );
+    assert_eq!(
+        to_the_cent(&statement.operating_result.amount),
+        cents(1_854_260)
+    );
+}
+
+/// AC2: each line carries its share of the turnover: the turnover 100 %, the gross margin 88,65 %,
+/// the external charges 30,35 %, the result 33,33 %; each sale its own, the salon 54,76 %.
+#[test]
+fn each_line_carries_its_share_of_the_turnover() {
+    let result = the_result();
+    let statement = year(&result, 0).income_statement();
+    let share = |line: &comptoir_forecast::IncomeStatementLine| {
+        line.share.as_ref().map(|share| rounded(share, 2))
+    };
+
+    assert_eq!(share(&statement.turnover), Some(Ratio::from(100)));
+    assert_eq!(share(&statement.gross_margin), Some(cents(8_865)));
+    assert_eq!(share(&statement.external_charges), Some(cents(3_035)));
+    assert_eq!(share(&statement.result_of_the_year), Some(cents(3_333)));
+    let sales: Vec<Option<Ratio>> = (statement.sales.iter())
+        .map(|(_, line)| share(line))
+        .collect();
+    assert_eq!(
+        sales,
+        [
+            Some(cents(5_476)),
+            Some(cents(2_812)),
+            Some(cents(980)),
+            Some(cents(732)),
+        ]
+    );
+}
+
+// AC5: the break-even.
+
+/// AC5: without pay, the first year breaks even at 28 458,68 €, reached at the end of July when
+/// 29 958,70 € have been sold.
+#[test]
+fn without_pay_the_break_even_is_reached_in_july() {
+    let result = the_result();
+
+    let break_even = result
+        .break_even_without_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+
+    assert_eq!(to_the_cent(&break_even.turnover), cents(2_845_868));
+    let reached = (break_even.reached.as_ref()).map(|(at, sold)| (*at, to_the_cent(sold)));
+    assert_eq!(reached, Some((month(7), cents(2_995_870))));
+    assert_eq!(break_even.missing, None);
+}
+
+/// AC5: with 1 800 € a month, the first year breaks even at 59 493,44 €, not reached, 4 879,54 €
+/// more than the turnover forecast.
+#[test]
+fn with_the_pay_aimed_for_the_break_even_is_not_reached() {
+    let result = the_result();
+
+    let break_even = result
+        .break_even_with_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+
+    assert_eq!(to_the_cent(&break_even.turnover), cents(5_949_344));
+    assert_eq!(break_even.reached, None);
+    assert_eq!(
+        break_even.missing.as_ref().map(to_the_cent),
+        Some(cents(487_954))
+    );
+}
+
+/// AC5: on the result at 22 %, what is left is the pay aimed for at the break-even with pay, and
+/// nothing at the one without: the break-even computed is the turnover that leaves it.
+#[test]
+fn on_the_result_the_break_even_leaves_the_pay_aimed_for() {
+    let mut description = the_forecast_of_the_set().description();
+    description.contribution_rate = Some(Ratio::from(22));
+    description.contribution_base = ContributionBase::Result;
+    let forecast = Forecast::define(description).unwrap_or_else(|r| panic!("{}", r.message));
+    let result = the_result_of(forecast);
+    let first = year(&result, 0);
+    let rate = first
+        .margin_rate()
+        .unwrap_or_else(|| panic!("the first year sells"))
+        .times(&Ratio::of(1, 100));
+    let fixed = first.margin().minus(&first.result_before_contributions());
+    let left_at = |turnover: &Amount| {
+        let before = turnover.times(&rate).minus(&fixed);
+        before.minus(&before.times(&Ratio::of(22, 100)))
+    };
+
+    let without = result
+        .break_even_without_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+    let with = result
+        .break_even_with_pay()
+        .unwrap_or_else(|| panic!("the first year breaks even"));
+
+    assert!(left_at(&without.turnover).is_zero());
+    assert_eq!(left_at(&with.turnover), Amount::of_cents(2_160_000));
+}
+
+/// AC5: a margin rate on variable costs no higher than the contribution rate on the turnover never
+/// breaks even.
+#[test]
+fn a_margin_rate_under_the_contribution_rate_never_breaks_even() {
+    let mut description = the_forecast_of_the_set().description();
+    description.contribution_rate = Some(Ratio::from(90));
+    let forecast = Forecast::define(description).unwrap_or_else(|r| panic!("{}", r.message));
+
+    let result = the_result_of(forecast);
+
+    assert_eq!(result.break_even_without_pay(), None);
+    assert_eq!(result.break_even_with_pay(), None);
+}
