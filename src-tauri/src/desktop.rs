@@ -32,6 +32,7 @@ use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
     SAVE_DIALOG_TITLE, export_from_the_menu,
 };
+use crate::forecast::ForecastOfTheStation;
 use crate::import::{
     CANCEL_BUTTON, IMPORT_MENU_ITEM, ImportDialogs, OPEN_DIALOG_TITLE, OneImportAtATime,
     REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
@@ -155,6 +156,13 @@ pub fn run() {
                 Arc::new(UuidV7Generator),
             ));
             app.manage(VenueSettings::of_the_person_at_the_station(
+                &database,
+                station,
+                Arc::new(SystemClock),
+                Arc::new(UuidV7Generator),
+                station_time.clone(),
+            ));
+            app.manage(ForecastOfTheStation::of_the_person_at_the_station(
                 &database,
                 station,
                 Arc::new(SystemClock),
