@@ -1957,6 +1957,25 @@ test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each valu
   await keepScreen(page);
 });
 
+test("Recette 0.3.0-rc.3 CPT-21: the note of Modifier l'offre is a text area that grows with its text, and Return writes no line break in it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-edit-note-wraps", THE_CHOCOLATE);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre" }).click();
+  const note = inThePopover(page).getByRole("textbox", { name: "Note" });
+  expect(await note.evaluate((field) => field.tagName)).toBe("TEXTAREA");
+  const oneLine = (await note.boundingBox())?.height ?? 0;
+  await note.fill("Épuisé en décembre");
+  await note.press("Enter");
+  await page.keyboard.type(", à commander le lundi pour une livraison le jeudi suivant");
+  await expect(note).toHaveValue(
+    "Épuisé en décembre, à commander le lundi pour une livraison le jeudi suivant",
+  );
+  expect((await note.boundingBox())?.height ?? 0).toBeGreaterThan(oneLine);
+});
+
 test("Recette rc.5 B: what differs is sent as typed, a detail emptied removed, and the offers are read again", async ({
   page,
 }) => {

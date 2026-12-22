@@ -1103,7 +1103,15 @@ test("Recette 0.3.0-rc.2 CPT-21: the note of the offer wraps on as many lines as
     .getByRole("button", { name: /Détails de l'offre/ })
     .click();
   const note = inspectorOf(page).getByRole("textbox", { name: "Note", exact: true });
-  const oneLine = (await note.boundingBox())?.height ?? 0;
+  // A text area under "Détails de l'offre", on the whole width of its fields (acceptance of
+  // 0.3.0-rc.3, CPT-21).
+  expect(await note.evaluate((field) => field.tagName)).toBe("TEXTAREA");
+  const details = await inspectorOf(page).locator(".invoice-details-fields").boundingBox();
+  const brand = await inspectorOf(page).getByRole("textbox", { name: "Marque" }).boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(noteBox?.width ?? 0).toBeGreaterThan(2 * (brand?.width ?? 0));
+  expect(Math.abs((noteBox?.width ?? 0) - (details?.width ?? 0))).toBeLessThan(1);
+  const oneLine = noteBox?.height ?? 0;
   // Typed again, so that what follows is typed at its end.
   await note.fill("Réf. EX-500");
   await note.press("Enter");

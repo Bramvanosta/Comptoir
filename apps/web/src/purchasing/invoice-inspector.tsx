@@ -1162,19 +1162,23 @@ function LineToLink({
                   {detailField("brand", brand, setBrand, t("purchasing.invoice.optional"))}
                   {detailField("range", range, setRange, t("purchasing.invoice.optional"))}
                   {detailField("label", label, setLabel, t("purchasing.invoice.labelPlaceholder"))}
-                  <MarkedField
-                    label={t("purchasing.invoice.note")}
-                    isMarked={isMarked("note")}
-                    value={note}
-                    maxLength={LONGEST_OFFER_NOTE}
-                    placeholder={t("purchasing.invoice.optional")}
-                    isWrapping
-                    onValueChange={(typed) => {
-                      setNote(typed);
-                      changed("note");
-                    }}
-                    {...(refusal.note === undefined ? {} : { error: refusal.note })}
-                  />
+                  {/* The note on the whole width, written on as many lines as it takes (CPT-21
+                      of the acceptance of 0.3.0-rc.3). */}
+                  <div className="invoice-details-note">
+                    <MarkedField
+                      label={t("purchasing.invoice.note")}
+                      isMarked={isMarked("note")}
+                      value={note}
+                      maxLength={LONGEST_OFFER_NOTE}
+                      placeholder={t("purchasing.invoice.optional")}
+                      isWrapping
+                      onValueChange={(typed) => {
+                        setNote(typed);
+                        changed("note");
+                      }}
+                      {...(refusal.note === undefined ? {} : { error: refusal.note })}
+                    />
+                  </div>
                 </div>
               </div>
             ) : (

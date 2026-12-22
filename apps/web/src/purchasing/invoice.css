@@ -695,3 +695,10 @@
   grid-column-gap: var(--space-12);
   grid-row-gap: var(--space-10);
 }
+
+/* The note of the offer on the whole width of the details, under Marque, Gamme and Label, where it
+   grows with its text (acceptance of 0.3.0-rc.3, CPT-21). */
+.invoice-details-note {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

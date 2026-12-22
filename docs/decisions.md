@@ -2673,6 +2673,7 @@ Decided by Bram on 2026-12-21, at the acceptance of 0.3.0-rc.2 (CPT-21), shown a
 
 - **It grows with its text.** "Note de l'offre" is one line high and grows with its text, line after line, here in "Ou le créer" of a line of an invoice and wherever the note of an offer is edited ("Modifier l'offre" of an article). `Field` takes it (`isWrapping`).
 - **Still one line of text.** The note stays one line of 200 characters at most, as the core keeps it: Return writes no line break, and one pasted becomes a space. Claude's call.
+- **On the whole width of the details.** Asked again by Bram on 2026-12-22, at the acceptance of 0.3.0-rc.3 (CPT-21): once folded under "Détails de l'offre", the note sat in half its width beside Label and read as a field of one line. It takes the whole width of the details, under Marque, Gamme and Label, and still grows with its text.
 - The gap from the mockups is G-rc3-21 (`tickets/29-invoice-reading/gaps.md`).
 
 ### Créer et relier, undone
