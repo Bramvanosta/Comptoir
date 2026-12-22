@@ -160,6 +160,17 @@
     "allow-record-invoice",
     "allow-read-spending",
     "allow-read-spending-of-supplier",
+    "allow-read-forecast",
+    "allow-start-forecast",
+    "allow-change-forecast",
+    "allow-list-forecast-sales",
+    "allow-read-forecast-sale",
+    "allow-add-forecast-sale",
+    "allow-change-forecast-sale",
+    "allow-switch-forecast-market",
+    "allow-delete-forecast-sale",
+    "allow-read-calendar",
+    "allow-change-calendar-month",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

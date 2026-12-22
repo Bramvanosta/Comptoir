@@ -293,6 +293,23 @@ const KINDS_OF_THE_CORE = {
   no_longer_waiting: "no_longer_waiting",
   changed_since: "changed_since",
   operation_refused: "operation_refused",
+  forecast_already_started: "forecast_already_started",
+  no_forecast: "no_forecast",
+  invalid_rate: "invalid_rate",
+  invalid_amount: "invalid_amount",
+  invalid_change: "invalid_change",
+  invalid_days: "invalid_days",
+  invalid_vat_rate: "invalid_vat_rate",
+  month_not_in_the_year: "month_not_in_the_year",
+  invalid_helper: "invalid_helper",
+  shares_not_whole: "shares_not_whole",
+  product_listed_twice: "product_listed_twice",
+  name_taken: "name_taken",
+  product_not_on_the_channel: "product_not_on_the_channel",
+  unknown_formula: "unknown_formula",
+  unknown_sale: "unknown_sale",
+  not_a_market: "not_a_market",
+  no_last_year_spread: "no_last_year_spread",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

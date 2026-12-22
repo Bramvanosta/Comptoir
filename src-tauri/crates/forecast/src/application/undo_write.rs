@@ -2,8 +2,9 @@
 //! of the forecast extends to its objects.
 
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeEntry, Entries, Outcome, OwnedBy, UndoOutcome, ValuesBefore,
-    WriteFailure, WriteId, WriteToUndoReading, WriteUnit, undo_refused, unless_it_wrote_nothing,
+    Actor, ChangeAction, ChangeEntry, DeletionReading, Entries, Outcome, OwnedBy, UndoOutcome,
+    ValuesBefore, WriteFailure, WriteId, WriteToUndoReading, WriteUnit, nothing_to_undo,
+    undo_refused, unless_it_wrote_nothing,
 };
 use comptoir_kernel::{Amount, Refusal};
 use serde_json::Value;
@@ -29,7 +30,7 @@ use crate::domain::forecast::{
 };
 use crate::domain::investment::InvestmentOutcome;
 use crate::domain::month::Month;
-use crate::domain::sale::{Sale, SaleField, SaleOutcome};
+use crate::domain::sale::{Sale, SaleField, SaleId, SaleOutcome};
 use crate::domain::scenario::ScenarioOutcome;
 use crate::domain::staff::StaffOutcome;
 use crate::domain::vat::VatPeriod;
@@ -162,6 +163,49 @@ where
     let UndoForecastWriteRequest { write, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let done = undo_with_their_entries(stores, entries, write).await?;
+        Ok(unless_it_wrote_nothing(entries, done, refused))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The deletion of a sale a person undoes from its banner, by the sale's identifier, and who
+/// undoes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UndoSaleDeletionRequest {
+    pub sale: SaleId,
+    pub actor: Actor,
+}
+
+/// Undoes the deletion of a sale from its banner (CPT-27.21): the write that deleted it, read
+/// inside the unit, is undone whole as `undo_forecast_write` undoes it, journaled as its undo.
+/// Refused `nothing_to_undo` when the journal holds no deletion of the sale, or when it came back
+/// since.
+pub async fn undo_sale_deletion<U>(
+    ports: UndoForecastWritePorts<'_, U>,
+    request: UndoSaleDeletionRequest,
+) -> Result<Undone, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ForecastRepository<Error = U::Error>
+        + SaleRepository<Error = U::Error>
+        + ChargeRepository<Error = U::Error>
+        + StaffRepository<Error = U::Error>
+        + InvestmentRepository<Error = U::Error>
+        + FinancingRepository<Error = U::Error>
+        + ScenarioRepository<Error = U::Error>
+        + WriteToUndoReading<Error = U::Error>
+        + DeletionReading<Error = U::Error>,
+{
+    let UndoSaleDeletionRequest { sale, actor } = request;
+    let id = sale.to_string();
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(unit) = stores
+            .unit_of_the_deletion_of(SALE_OBJECT_KIND, &id)
+            .await?
+        else {
+            return Ok(undone_with(nothing_to_undo(SALE_OBJECT_KIND, &id)));
+        };
+        let done = undo_with_their_entries(stores, entries, unit.write()).await?;
         Ok(unless_it_wrote_nothing(entries, done, refused))
     };
     ports.writes.run(&actor, work).await

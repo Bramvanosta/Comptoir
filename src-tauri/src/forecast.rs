@@ -519,3 +519,105 @@ fn reason_of(reason: MissingItemReason) -> MissingReason {
         | MissingItemReason::QuantityDoesNotConvert { .. } => MissingReason::DoesNotConvert,
     }
 }
+
+/// What the forecast needs before it starts, read from Profitability, Recipes and Purchasing
+/// (`Previsionnel-vide`): the recipes whose cost the forecast counts leaves nothing out, among
+/// every recipe, and the first of them in the order of their names that does; the channels and
+/// the prices they give; the fixed charges per month today at the venue; and whether the venue is
+/// subject to VAT.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WhatTheForecastNeeds {
+    pub recipes: u64,
+    pub recipes_at_full_cost: u64,
+    pub first_incomplete_recipe: Option<Uuid>,
+    pub channels: u64,
+    pub prices: u64,
+    pub fixed_charges_per_month: Amount,
+    pub subject_to_vat: bool,
+}
+
+/// What the commands of the forecast read of the other contexts beside its products: what it needs
+/// before it starts, and the names of the channels its sales are on.
+pub trait ForecastNeedsReading {
+    type Error;
+
+    fn what_the_forecast_needs(
+        &self,
+    ) -> impl std::future::Future<Output = Result<WhatTheForecastNeeds, Self::Error>>;
+
+    /// Each channel of the venue by its identifier, with its name.
+    fn channel_names(
+        &self,
+    ) -> impl std::future::Future<Output = Result<Vec<(Uuid, String)>, Self::Error>>;
+}
+
+/// What the forecast needs read through the ports of the full costs as the application composes
+/// them, the recipes at the cost the forecast counts (`ProductsOfProfitability`).
+pub struct NeedsOfProfitability<'a, P, R, I, A, V, E> {
+    ports: &'a FullCostsPorts<'a, P, R, I, A, V, E>,
+}
+
+impl<'a, P, R, I, A, V, E> NeedsOfProfitability<'a, P, R, I, A, V, E> {
+    pub fn of(ports: &'a FullCostsPorts<'a, P, R, I, A, V, E>) -> Self {
+        Self { ports }
+    }
+}
+
+impl<P, R, I, A, V, E> ForecastNeedsReading for NeedsOfProfitability<'_, P, R, I, A, V, E>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+{
+    type Error = E;
+
+    async fn what_the_forecast_needs(&self) -> Result<WhatTheForecastNeeds, E> {
+        let products = ProductsOfProfitability::of(self.ports);
+        let listed = list_recipes(self.ports.costs.recipes).await?;
+        let mut recipes_at_full_cost = 0_u64;
+        let mut first_incomplete_recipe = None;
+        for recipe in &listed {
+            let id = Uuid::from(recipe.id);
+            let cost = products.cost_of_a_recipe(id.into()).await?;
+            if cost.is_some_and(|cost| cost.missing.is_empty()) {
+                recipes_at_full_cost += 1;
+            } else if first_incomplete_recipe.is_none() {
+                first_incomplete_recipe = Some(id);
+            }
+        }
+        let channels = self.ports.venue.list_channels().await?;
+        let mut prices = 0_u64;
+        for channel in &channels {
+            let sales =
+                profitability::SaleReading::sales_on_channel(self.ports.venue, channel.id())
+                    .await?;
+            prices += u64::try_from(sales.len()).expect("prices are given one by one");
+        }
+        let venue = VenueOfProfitability::of(self.ports.venue, self.ports.costs.station_time);
+        let today = self.ports.costs.station_time.today();
+        let fixed_charges_per_month = (venue.fixed_charges_on(today).await?.iter())
+            .fold(Amount::zero(), |total, charge| {
+                total.plus(&charge.per_month)
+            });
+        let subject_to_vat = comptoir_forecast::VenueVat::venue_is_subject_to_vat(&venue).await?;
+        Ok(WhatTheForecastNeeds {
+            recipes: u64::try_from(listed.len()).expect("recipes are created one by one"),
+            recipes_at_full_cost,
+            first_incomplete_recipe,
+            channels: u64::try_from(channels.len()).expect("channels are created one by one"),
+            prices,
+            fixed_charges_per_month,
+            subject_to_vat,
+        })
+    }
+
+    async fn channel_names(&self) -> Result<Vec<(Uuid, String)>, E> {
+        let channels = self.ports.venue.list_channels().await?;
+        Ok(channels
+            .iter()
+            .map(|channel| (Uuid::from(channel.id()), channel.name().value().to_string()))
+            .collect())
+    }
+}

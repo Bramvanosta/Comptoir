@@ -17,6 +17,7 @@ mod deletions;
 mod doses;
 mod exports;
 mod fixed_charges;
+mod forecast;
 mod full_costs;
 mod icons;
 mod input;
@@ -108,6 +109,12 @@ pub use fixed_charges::{
     correct_fixed_charge_amount_inner, create_fixed_charge_inner, delete_fixed_charge_inner,
     list_fixed_charges_inner, list_fixed_charges_with_exact_inner,
     remove_fixed_charge_amount_inner, rename_fixed_charge_inner,
+};
+pub use forecast::{
+    ForecastOperationPorts, ForecastStores, add_forecast_sale_inner, change_calendar_month_inner,
+    change_forecast_inner, change_forecast_sale_inner, delete_forecast_sale_inner,
+    list_forecast_sales_inner, read_calendar_inner, read_forecast_inner, read_forecast_sale_inner,
+    start_forecast_inner, switch_forecast_market_inner, undo_forecast_deletion_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
@@ -432,6 +439,17 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             invoice_recorded::tauri_commands::record_invoice,
             spending::tauri_commands::read_spending,
             spending::tauri_commands::read_spending_of_supplier,
+            forecast::tauri_commands::read_forecast,
+            forecast::tauri_commands::start_forecast,
+            forecast::tauri_commands::change_forecast,
+            forecast::tauri_commands::list_forecast_sales,
+            forecast::tauri_commands::read_forecast_sale,
+            forecast::tauri_commands::add_forecast_sale,
+            forecast::tauri_commands::change_forecast_sale,
+            forecast::tauri_commands::switch_forecast_market,
+            forecast::tauri_commands::delete_forecast_sale,
+            forecast::tauri_commands::read_calendar,
+            forecast::tauri_commands::change_calendar_month,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

@@ -17,6 +17,7 @@ mod doses;
 mod error;
 mod exact;
 mod exports;
+mod forecast;
 mod full_costs;
 mod icons;
 mod invoices;
@@ -106,6 +107,17 @@ pub use exact::{
     ExactWorkshopHourlyCost, ProductsSoldOnChannelWithExact, WithExact,
 };
 pub use exports::LastExportShown;
+pub use forecast::{
+    AmountOverTheYearGiven, AmountOverTheYearShown, AssumptionSourceKey, ByMarketGiven,
+    ByMarketShown, CalendarMonth, CalendarMonthChange, ContributionBaseKey, ForecastChangeGiven,
+    ForecastInTheSidebar, ForecastLine, ForecastMissing, ForecastNeed, ForecastNeedKey,
+    ForecastNotStarted, ForecastProductLine, ForecastSaleAddition, ForecastSaleChange,
+    ForecastSaleWayShown, ForecastSaleWritten, ForecastStarted, GatheringGiven, GatheringShown,
+    HelperGiven, HelperShown, ListedForecastSale, MarketAmountGiven, MarketForecastKey,
+    ProductLineGiven, SaleTagTone, SaleWayGiven, SaleWayKey, SeasonKey, ShownCalendar,
+    ShownForecast, ShownForecastSale, ShownForecastSales, VatPeriodKey, VisitorsAndBasketGiven,
+    VisitorsAndBasketShown,
+};
 pub use full_costs::{
     CauseAction, CountedParts, DrawnShare, FullCostPartKind, MarginStateShown, ShownCause,
     ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin, ShownMissing,
