@@ -3,6 +3,11 @@ import type { Sidebar } from "../api/bindings.ts";
 import { THE_APPLIANCES } from "../testing/appliances-of-the-example.ts";
 import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
+import {
+  answerTheForecast,
+  answerTheForecastNotStarted,
+  COUNTED,
+} from "../testing/forecast-of-the-example.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
@@ -369,6 +374,39 @@ test("CPT-12.6 AC1: on a screen of another area, Rentabilité shows without its 
 
   await expect(navigationOf(page).getByRole("link")).toHaveText(ENTRIES);
   await expect(entryOf(page, "Rentabilité")).toHaveAttribute("href", "/rentabilite/canaux");
+});
+
+test("CPT-27.10 AC1: before the forecast starts, Prévisionnel shows alone in the sidebar; once started, under it, current, its nine entries with what the core counts", async ({
+  page,
+}) => {
+  answerTheForecastNotStarted(page);
+  await openScreen(page, { screen: Screen.Forecast, state: "sidebar-before" });
+
+  const navigation = navigationOf(page);
+  await expect(navigation.getByRole("link")).toHaveText(ENTRIES);
+  await expect(entryOf(page, "Prévisionnel")).toHaveAttribute("aria-current", "page");
+  await expect(entryOf(page, "Prévisionnel")).toHaveAttribute("href", "/previsionnel");
+
+  answerTheForecast(page);
+  await page.goto(page.url().replace(/\/previsionnel$/u, "/previsionnel/annee"));
+  await page.getByRole("main").waitFor();
+  const forecast = navigation
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: "Prévisionnel", exact: true }) });
+  await expect(forecast.getByRole("list").getByRole("link")).toHaveText([
+    "Synthèse",
+    `Ventes${COUNTED.salesShown}`,
+    "L'année",
+    "Charges",
+    `Investissements${COUNTED.investmentsShown}`,
+    "Financement",
+    "Trésorerie",
+    "Sur 3 ans",
+    `Scénarios${COUNTED.scenariosShown}`,
+  ]);
+  await expect(entryOf(page, "L'année")).toHaveAttribute("aria-current", "page");
+  await expect(entryOf(page, "Synthèse")).toHaveAttribute("href", "/previsionnel");
+  await checkScreen(page);
 });
 
 test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is marked current to the eye and to a screen reader, and the address opened again shows it", async ({

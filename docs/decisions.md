@@ -2806,3 +2806,14 @@ Claude's calls of 2026-12-22, made while building CPT-27.24 where the decisions 
 - **The banner brings back a scenario deleted and a change removed.** `DeletedKind` gains `forecast_scenario` and `forecast_scenario_change`, the latter by the identifier of the change: the write that removed it is undone while it is the latest of its scenario, read from the journal by a new port `LatestWriteReading`; otherwise there is nothing to undo, and Activité undoes it.
 - **Activité.** A scenario is said by its name, "a ajouté le scénario", "a modifié le scénario", "a supprimé le scénario", counted "scénarios", its changes said by nothing. **The sidebar counts the scenarios** beside "Scénarios".
 - **The journeys' shell** reads a missing argument as `null` when the command takes it as optional, as Tauri does, so a read without `scenario` is the base.
+
+### The area Prévisionnel and its summary
+
+Claude's calls of 2026-12-22, made while building CPT-27.10 where the decisions and the mockups leave a detail open; Bram can reverse each.
+
+- **What a line of the statement counts.** A line of figures gains `part`: `material`, `channel_fees`, `charges` or `contributions` for the lines of the statement, `null` for the turnover, the totals and every other line; the screen draws its swatch from it (gap G-27.10-9), so that the web never reads a label to choose a colour.
+- **The scenario chosen is the session's.** "Scénario" is kept by the frame while the window is open, every screen of Prévisionnel reading it, and the base again when the window opens; a scenario deleted since leaves the base read.
+- **The needs open what gives them.** "Voir la recette incomplète" opens the recipe, the channels' need Canaux, the fixed charges Établissement, the VAT Réglages on Établissement; "Les donner" starts the forecast on the month proposed and opens Charges on "Toi" (`/previsionnel/charges?partie=toi`). A start that fails says "Le prévisionnel n'a pas pu commencer. Réessaie dans un instant." under the button.
+- **What a cost missing opens.** "Donner un prix" opens the article on Articles, "Voir la recette" the recipe, a missing setting Réglages on Établissement, a sale Ventes; each button is named with what it gives for assistive technology ("Donner un prix : Purée de framboise").
+- **The entries before their screens.** The eight entries after Synthèse show the toolbar of the area over an empty content until their tickets (gap G-27.10-6).
+- **A content that scrolls takes the focus.** Synthèse holds nothing focusable when no cost is missing, so its content takes the focus itself, named by its title, as a focusable inspector does: `Content` gains `focusableAs`.

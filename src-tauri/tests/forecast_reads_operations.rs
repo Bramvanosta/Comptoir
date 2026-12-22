@@ -141,6 +141,54 @@ async fn ac1_the_summary_says_the_first_year_as_a_statement() {
     );
 }
 
+/// CPT-27.10: each line of the statement says what it counts, which its swatch draws: the material,
+/// the costs of the channels, the charges and the contributions; the turnover and the totals none.
+#[tokio::test]
+async fn cpt_27_10_each_line_of_the_statement_says_what_it_counts() {
+    let (on_sqlite, in_memory) = the_two_stations(WITHOUT_VAT).await;
+
+    let summary = the_same(on_both!(on_sqlite, in_memory, |ports| as_json(
+        read_forecast_summary_inner(&ports, None).await
+    )))
+    .expect("the summary read");
+
+    let parts: Vec<(Value, Value)> = (summary["statement"]["lines"].as_array())
+        .expect("its lines")
+        .iter()
+        .map(|line| (line["label"].clone(), line["part"].clone()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Chiffre d'affaires", Value::Null),
+            (
+                "Mati\u{E8}re, emballages et \u{E9}nergie",
+                json!("material")
+            ),
+            ("Frais des canaux", json!("channel_fees")),
+            ("Marge sur co\u{FB}ts variables", Value::Null),
+            ("Charges fixes et annuelles", json!("charges")),
+            ("Personnel", json!("charges")),
+            (
+                "D\u{E9}marrage, amortissements, int\u{E9}r\u{EA}ts",
+                json!("charges")
+            ),
+            ("R\u{E9}sultat avant cotisations", Value::Null),
+            ("Cotisations", json!("contributions")),
+            ("Ce qui te reste", Value::Null),
+        ]
+        .map(|(label, part)| (json!(label), part))
+    );
+    assert!(
+        (summary["restsOn"]["lines"]
+            .as_array()
+            .expect("its lines")
+            .iter())
+        .all(|line| line["part"] == Value::Null),
+        "what the forecast rests on counts no part of the statement"
+    );
+}
+
 /// AC2: the break-even with its marks and its sentence, what is left against the pay aimed for and
 /// the target hourly rate, the busiest month, and what the forecast rests on.
 #[tokio::test]

@@ -29,8 +29,21 @@ pub struct ForecastToolbar {
     pub subtitle: String,
 }
 
+/// What a line of the statement counts, which its swatch draws (`Previsionnel-synthese`): the
+/// material, the costs of the channels, the charges (fixed and of each year, the staff, the start,
+/// the depreciation and the interest), or the contributions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum StatementPart {
+    Material,
+    ChannelFees,
+    Charges,
+    Contributions,
+}
+
 /// A line of a figure: its label, its detail (`au coût des recettes`), its value written
-/// (`− 6 198 €`, `au moins − 6 198 €`), its tone, and whether it is a total.
+/// (`− 6 198 €`, `au moins − 6 198 €`), its tone, whether it is a total, and what it counts of the
+/// statement, `null` for a total, the turnover or a line of no statement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FigureLine {
@@ -39,6 +52,7 @@ pub struct FigureLine {
     pub value: String,
     pub tone: FigureTone,
     pub total: bool,
+    pub part: Option<StatementPart>,
 }
 
 /// A section of lines: its title, its subtitle (`en euros, sans TVA`, `null` for none) and its

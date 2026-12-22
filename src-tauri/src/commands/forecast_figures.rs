@@ -41,7 +41,7 @@ use crate::contract::{
     ChangeOfAYearShown, ErrorDto, FigureCell, FigureLine, FigureLines, FigureRow, FigureTable,
     FigureTone, ForecastToolbar, IncompleteCallout, MissingOpens, MissingShown, SaleOfTheYearRow,
     SalesOfTheYearShown, ShownForecastCash, ShownForecastSummary, ShownForecastThreeYears,
-    ShownForecastYear, WhatChangesShown, WhatIsLeftShown,
+    ShownForecastYear, StatementPart, WhatChangesShown, WhatIsLeftShown,
 };
 use crate::forecast::ForecastNeedsReading;
 
@@ -177,6 +177,15 @@ fn line(label: &str, detail: Option<String>, value: String) -> FigureLine {
         value,
         tone: FigureTone::Plain,
         total: false,
+        part: None,
+    }
+}
+
+/// A line of the statement that counts a part of it, drawn with its swatch.
+fn part_of(part: StatementPart, line: FigureLine) -> FigureLine {
+    FigureLine {
+        part: Some(part),
+        ..line
     }
 }
 
@@ -508,18 +517,24 @@ fn statement(read: &FiguresRead, first: &ResultFigures) -> FigureLines {
             )),
             euros(&first.turnover),
         ),
-        FigureLine {
-            tone: tone_of(&first.material, false, costs),
-            ..line(
-                "Mati\u{E8}re, emballages et \u{E9}nergie",
-                Some(material_detail),
-                bounded(taken(&first.material), costs),
-            )
-        },
-        line(
-            "Frais des canaux",
-            (!fees.is_empty()).then(|| fees.join(", ")),
-            taken(&first.channel_fees()),
+        part_of(
+            StatementPart::Material,
+            FigureLine {
+                tone: tone_of(&first.material, false, costs),
+                ..line(
+                    "Mati\u{E8}re, emballages et \u{E9}nergie",
+                    Some(material_detail),
+                    bounded(taken(&first.material), costs),
+                )
+            },
+        ),
+        part_of(
+            StatementPart::ChannelFees,
+            line(
+                "Frais des canaux",
+                (!fees.is_empty()).then(|| fees.join(", ")),
+                taken(&first.channel_fees()),
+            ),
         ),
         FigureLine {
             tone: tone_of(&first.margin(), true, left),
@@ -535,29 +550,38 @@ fn statement(read: &FiguresRead, first: &ResultFigures) -> FigureLines {
                 bounded(euros(&first.margin()), left),
             )
         },
-        line(
-            "Charges fixes et annuelles",
-            Some(
-                std::iter::once("celles de l'\u{E9}tablissement".to_string())
-                    .chain(each_year)
-                    .collect::<Vec<_>>()
-                    .join(", "),
+        part_of(
+            StatementPart::Charges,
+            line(
+                "Charges fixes et annuelles",
+                Some(
+                    std::iter::once("celles de l'\u{E9}tablissement".to_string())
+                        .chain(each_year)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                taken(&first.charges),
             ),
-            taken(&first.charges),
         ),
     ];
     if !first.staff.is_zero() {
-        lines.push(line(
-            "Personnel",
-            Some(format!("{}, cotisations comprises", staff_names.join(", "))),
-            taken(&first.staff),
+        lines.push(part_of(
+            StatementPart::Charges,
+            line(
+                "Personnel",
+                Some(format!("{}, cotisations comprises", staff_names.join(", "))),
+                taken(&first.staff),
+            ),
         ));
     }
     lines.extend([
-        line(
-            "D\u{E9}marrage, amortissements, int\u{E9}r\u{EA}ts",
-            Some(start_detail),
-            taken(&first.start.plus(&first.depreciation).plus(&first.interest)),
+        part_of(
+            StatementPart::Charges,
+            line(
+                "D\u{E9}marrage, amortissements, int\u{E9}r\u{EA}ts",
+                Some(start_detail),
+                taken(&first.start.plus(&first.depreciation).plus(&first.interest)),
+            ),
         ),
         FigureLine {
             tone: tone_of(&result, true, left),
@@ -573,6 +597,7 @@ fn statement(read: &FiguresRead, first: &ResultFigures) -> FigureLines {
                 None => FigureTone::Warn,
                 Some(_) => tone_of(&first.contributions, false, contributions),
             },
+            part: Some(StatementPart::Contributions),
             ..line(
                 "Cotisations",
                 Some(

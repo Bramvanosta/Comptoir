@@ -2180,7 +2180,8 @@ export type FigureCell = {
 
 /**
  *  A line of a figure: its label, its detail (`au coût des recettes`), its value written
- *  (`− 6 198 €`, `au moins − 6 198 €`), its tone, and whether it is a total.
+ *  (`− 6 198 €`, `au moins − 6 198 €`), its tone, whether it is a total, and what it counts of the
+ *  statement, `null` for a total, the turnover or a line of no statement.
  */
 export type FigureLine = {
 	label: string,
@@ -2188,6 +2189,7 @@ export type FigureLine = {
 	value: string,
 	tone: FigureTone,
 	total: boolean,
+	part: StatementPart | null,
 };
 
 /**
@@ -6522,6 +6524,13 @@ export type StartShown = {
 	amount: string,
 	isACharge: boolean,
 };
+
+/**
+ *  What a line of the statement counts, which its swatch draws (`Previsionnel-synthese`): the
+ *  material, the costs of the channels, the charges (fixed and of each year, the staff, the start,
+ *  the depreciation and the interest), or the contributions.
+ */
+export type StatementPart = "material" | "channel_fees" | "charges" | "contributions";
 
 /**
  *  The preferences of the station as the screens read them: the parts of a cost the figures count
