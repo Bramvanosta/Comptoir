@@ -300,3 +300,12 @@
 .forecast-way-fields .forecast-months {
   margin-top: var(--space-12);
 }
+
+/* The turnover of a sale at the end of its row, after its tag, strong. */
+.forecast-sale-turnover {
+  min-width: 76px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}

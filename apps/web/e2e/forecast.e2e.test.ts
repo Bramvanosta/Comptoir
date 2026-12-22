@@ -102,6 +102,48 @@ test.describe("with its forecast, its venue not subject to VAT", () => {
     await expect(main).not.toContainText("hors taxes");
     await checkAndKeepScreen(page, { screen: "forecast", state: "summary" });
   });
+
+  test("CPT-27.11 AC1 AC2: Ventes lists the four sales, the salon selected with its visitors and its basket; its winter visitors typed 14 are written, -1 is refused on the field", async ({
+    page,
+    exampleStation,
+  }) => {
+    await page.goto(exampleStation.address(`${FORECAST_PATH}/ventes`));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("Ventes");
+    await expect(main).toContainText(`54${NNBSP}614${NBSP}€ prévus sur 2027`);
+    const rows = main.getByRole("list", { name: "Ce que tu penses vendre" }).getByRole("listitem");
+    await expect(rows).toHaveText([
+      /^Salon de thé.*29\u202f908\u00a0€$/u,
+      /^Marché du samedi.*15\u202f356\u00a0€$/u,
+      /^Brunch du dimanche.*5\u202f350\u00a0€$/u,
+      /^Goûters d'entreprise.*4\u202f000\u00a0€$/u,
+      "Ajouter une vente",
+    ]);
+    const salon = page.getByRole("region", { name: "Salon de thé" });
+    const winter = salon.getByRole("textbox", { name: "Hiver" });
+    await expect(winter).toHaveValue("12");
+    await expect(salon.getByRole("textbox", { name: "Été" })).toHaveValue("18");
+    await expect(salon).toContainText("Thé vert sencha");
+    await expect(salon).toContainText("Tartelette citron meringuée");
+    await expect(salon).toContainText(`7,95${NBSP}€`);
+    await expect(salon.getByRole("button", { name: `Source${NNBSP}: Sondage` })).toBeVisible();
+    await expect(main).not.toContainText("hors taxes");
+    await checkAndKeepScreen(page, { screen: "forecast-sales", state: "visitors" });
+
+    await winter.fill("14");
+    await winter.blur();
+    await expect(rows.first()).toContainText(`31${NNBSP}911${NBSP}€`);
+    await expect(main).toContainText(`56${NNBSP}617${NBSP}€ prévus sur 2027`);
+
+    await winter.fill("-1");
+    await winter.blur();
+    await expect(winter).toHaveAccessibleDescription("Écris une valeur de 0 ou plus.");
+    await expect(rows.first()).toContainText(`31${NNBSP}911${NBSP}€`);
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Salon de thé" }).getByRole("textbox", { name: "Hiver" }),
+    ).toHaveValue("14");
+  });
 });
 
 test("CPT-27.20 AC3: the station as the journeys ask it by default holds the set with its forecast of four sales, its venue Assujettie à la TVA in Réglages", async ({

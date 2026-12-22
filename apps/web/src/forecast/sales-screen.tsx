@@ -99,11 +99,12 @@ function SalesList({
             badge={BADGE_OF_THE_WAY[sale.way]}
             title={sale.name}
             subtitle={sale.subtitle}
-            value={sale.turnover}
             isSelected={sale.id === selected}
             onSelect={() => onSelect(sale.id)}
           >
             <Tag tone={TAG_TONE[sale.tagTone]}>{sale.tag}</Tag>
+            {/* Its turnover after its tag, in the weight of a total, as `Previsionnel-ventes`. */}
+            <span className="forecast-sale-turnover">{sale.turnover}</span>
           </ListRow>
         ))}
         <ListAddRow onAdd={onAdd}>{t("forecast.sales.list.add")}</ListAddRow>
