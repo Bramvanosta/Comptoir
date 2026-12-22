@@ -3,7 +3,7 @@
 
 use comptoir_forecast::{
     CHARGE_OBJECT_KIND as FORECAST_CHARGE_OBJECT_KIND, FINANCING_OBJECT_KIND, FORECAST_OBJECT_KIND,
-    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND,
+    INVESTMENT_OBJECT_KIND, SALE_OBJECT_KIND as FORECAST_SALE_OBJECT_KIND, SCENARIO_OBJECT_KIND,
     STAFF_MEMBER_OBJECT_KIND,
 };
 use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference, ToldReference};
@@ -95,6 +95,11 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: FINANCING_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    // A scenario of the forecast by its name (CPT-27.24).
+    KindNaming {
+        kind: SCENARIO_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),
     },
     KindNaming {

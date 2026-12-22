@@ -94,6 +94,12 @@ pub fn deletion_of(deletion: DeletionToUndo) -> DeletionOf {
         DeletedKind::ForecastFinancing => {
             DeletionOf::Forecast(DeletedForecastObject::Financing(id.into()))
         }
+        DeletedKind::ForecastScenario => {
+            DeletionOf::Forecast(DeletedForecastObject::Scenario(id.into()))
+        }
+        DeletedKind::ForecastScenarioChange => {
+            DeletionOf::Forecast(DeletedForecastObject::ScenarioChange(id.into()))
+        }
     }
 }
 

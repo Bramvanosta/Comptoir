@@ -85,6 +85,11 @@ use crate::commands::{
     read_channel_inner, remove_packaging_inner, sell_product_inner, stop_selling_inner,
 };
 use crate::commands::{
+    add_scenario_change_inner, create_scenario_inner, delete_scenario_inner, list_scenarios_inner,
+    read_scenario_inner, read_sensitivity_inner, remove_scenario_change_inner,
+    rename_scenario_inner,
+};
+use crate::commands::{
     change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
     read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
 };
@@ -905,8 +910,8 @@ routes! { shell;
         let time = ports.station_time;
         answer(read_spending_of_supplier_inner(ports.unit, &venue, time, supplier_id, month, period).await)
     };
-    "read_forecast" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_inner(&ports).await)
+    "read_forecast" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_inner(&ports, scenario).await)
     });
     "start_forecast" (first_month) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(start_forecast_inner(&ports, first_month).await)
@@ -914,11 +919,11 @@ routes! { shell;
     "change_forecast" (change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(change_forecast_inner(&ports, change).await)
     });
-    "list_forecast_sales" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(list_forecast_sales_inner(&ports).await)
+    "list_forecast_sales" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_forecast_sales_inner(&ports, scenario).await)
     });
-    "read_forecast_sale" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_sale_inner(&ports, id).await)
+    "read_forecast_sale" (id, scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_sale_inner(&ports, id, scenario).await)
     });
     "add_forecast_sale" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(add_forecast_sale_inner(&ports, addition).await)
@@ -932,17 +937,17 @@ routes! { shell;
     "delete_forecast_sale" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_forecast_sale_inner(&ports, id).await)
     });
-    "read_calendar" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_calendar_inner(&ports).await)
+    "read_calendar" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_calendar_inner(&ports, scenario).await)
     });
     "change_calendar_month" (month, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(change_calendar_month_inner(&ports, month, change).await)
     });
-    "list_forecast_charges" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(list_forecast_charges_inner(&ports).await)
+    "list_forecast_charges" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_forecast_charges_inner(&ports, scenario).await)
     });
-    "read_forecast_charge" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_charge_inner(&ports, id).await)
+    "read_forecast_charge" (id, scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_charge_inner(&ports, id, scenario).await)
     });
     "add_forecast_charge" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(add_forecast_charge_inner(&ports, addition).await)
@@ -959,8 +964,8 @@ routes! { shell;
     "delete_forecast_charge" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_forecast_charge_inner(&ports, id).await)
     });
-    "read_staff_member" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_staff_member_inner(&ports, id).await)
+    "read_staff_member" (id, scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_staff_member_inner(&ports, id, scenario).await)
     });
     "add_staff_member" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(add_staff_member_inner(&ports, addition).await)
@@ -971,11 +976,11 @@ routes! { shell;
     "delete_staff_member" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_staff_member_inner(&ports, id).await)
     });
-    "list_investments" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(list_investments_inner(&ports).await)
+    "list_investments" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_investments_inner(&ports, scenario).await)
     });
-    "read_investment" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_investment_inner(&ports, id).await)
+    "read_investment" (id, scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_investment_inner(&ports, id, scenario).await)
     });
     "add_investment" (addition) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(add_investment_inner(&ports, addition).await)
@@ -986,11 +991,11 @@ routes! { shell;
     "delete_investment" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_investment_inner(&ports, id).await)
     });
-    "read_financing" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_financing_inner(&ports).await)
+    "read_financing" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_financing_inner(&ports, scenario).await)
     });
-    "read_loan" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_loan_inner(&ports, id).await)
+    "read_loan" (id, scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_loan_inner(&ports, id, scenario).await)
     });
     "change_own_contribution" (amount) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(change_own_contribution_inner(&ports, amount).await)
@@ -1013,17 +1018,41 @@ routes! { shell;
     "delete_aid" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
         answer(delete_aid_inner(&ports, id).await)
     });
-    "read_forecast_summary" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_summary_inner(&ports).await)
+    "read_forecast_summary" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_summary_inner(&ports, scenario).await)
     });
-    "read_forecast_year" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_year_inner(&ports).await)
+    "read_forecast_year" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_year_inner(&ports, scenario).await)
     });
-    "read_forecast_cash" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_cash_inner(&ports).await)
+    "read_forecast_cash" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_cash_inner(&ports, scenario).await)
     });
-    "read_forecast_three_years" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
-        answer(read_forecast_three_years_inner(&ports).await)
+    "read_forecast_three_years" (scenario) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_forecast_three_years_inner(&ports, scenario).await)
+    });
+    "list_scenarios" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(list_scenarios_inner(&ports).await)
+    });
+    "read_scenario" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_scenario_inner(&ports, id).await)
+    });
+    "create_scenario" (name) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(create_scenario_inner(&ports, name).await)
+    });
+    "rename_scenario" (id, name) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(rename_scenario_inner(&ports, id, name).await)
+    });
+    "delete_scenario" (id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(delete_scenario_inner(&ports, id).await)
+    });
+    "add_scenario_change" (scenario_id, change) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(add_scenario_change_inner(&ports, scenario_id, change).await)
+    });
+    "remove_scenario_change" (scenario_id, change_id) => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(remove_scenario_change_inner(&ports, scenario_id, change_id).await)
+    });
+    "read_sensitivity" () => forecast_ports!(shell.purchasing, shell.recipes, shell.venue, shell.forecast, |ports| {
+        answer(read_sensitivity_inner(&ports).await)
     });
 }
 
@@ -1049,10 +1078,12 @@ fn argument<T: DeserializeOwned>(
     argument: &str,
 ) -> Result<T, Failure> {
     let key = key_of(argument);
+    // An argument Tauri reads as optional, the scenario of a read, is `None` when its key is
+    // left out; any other is required.
     let Some(value) = arguments.get(&key) else {
-        return Err(Failure::Unreadable(format!(
-            "command {command} missing required key {key}"
-        )));
+        return T::deserialize(Value::Null).map_err(|_| {
+            Failure::Unreadable(format!("command {command} missing required key {key}"))
+        });
     };
     T::deserialize(value).map_err(|e| {
         Failure::Unreadable(format!("invalid args `{key}` for command `{command}`: {e}"))

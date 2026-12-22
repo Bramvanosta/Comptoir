@@ -125,6 +125,14 @@ describe("a change of the venue and its settings", () => {
     expect(said(aid)).toBe("a supprimé le financement Aide à la création");
   });
 
+  it("CPT-27.24 AC4: a scenario of the forecast is said by its name", () => {
+    const scenario = aShownChange()
+      .saying("forecastScenario", "created", { name: "Sans marché" })
+      .build();
+
+    expect(said(scenario)).toBe("a ajouté le scénario Sans marché");
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

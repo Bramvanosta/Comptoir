@@ -18,7 +18,8 @@ use comptoir_forecast::{ChargeId, DeletedForecastObject, FinancingId};
 use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::commands::{
-    change_investment_inner, delete_aid_inner, read_financing_inner, read_investment_inner,
+    add_scenario_change_inner, change_investment_inner, create_scenario_inner, delete_aid_inner,
+    delete_scenario_inner, read_financing_inner, read_investment_inner,
 };
 use comptoir_lib::commands::{
     delete_forecast_charge_inner, list_shown_changes_inner, read_forecast_charge_inner,
@@ -689,7 +690,7 @@ async fn cpt_27_22_ac2_the_undo_of_activite_gives_the_rents_change_back() {
             undo_write_inner(&journal_ports, ports.unit, ports.actor, write)
                 .await
                 .expect("the removal undone");
-            read_forecast_charge_inner(&ports, rent)
+            read_forecast_charge_inner(&ports, rent, None)
                 .await
                 .expect("the rent read")
         }
@@ -737,7 +738,7 @@ async fn cpt_27_22_ac4_the_banner_brings_a_charge_back_and_activite_says_it() {
             )
             .await
             .expect("its deletion undone");
-            read_forecast_charge_inner(&ports, rent)
+            read_forecast_charge_inner(&ports, rent, None)
                 .await
                 .expect("the rent read")
         }
@@ -791,7 +792,7 @@ async fn cpt_27_32_ac4_the_undo_of_activite_gives_an_investment_back_as_it_was()
         station.venue,
         station.forecast,
         |ports| {
-            let before = read_investment_inner(&ports, machine)
+            let before = read_investment_inner(&ports, machine, None)
                 .await
                 .expect("the machine read");
             let change =
@@ -815,7 +816,7 @@ async fn cpt_27_32_ac4_the_undo_of_activite_gives_an_investment_back_as_it_was()
             undo_write_inner(&journal_ports, ports.unit, ports.actor, write)
                 .await
                 .expect("the change undone");
-            read_investment_inner(&ports, machine)
+            read_investment_inner(&ports, machine, None)
                 .await
                 .expect("the machine read")
         }
@@ -844,7 +845,7 @@ async fn cpt_27_32_ac4_the_banner_brings_an_aid_back_and_activite_says_it() {
         station.venue,
         station.forecast,
         |ports| {
-            let before = read_financing_inner(&ports)
+            let before = read_financing_inner(&ports, None)
                 .await
                 .expect("the financing read");
             delete_aid_inner(&ports, aid)
@@ -857,7 +858,7 @@ async fn cpt_27_32_ac4_the_banner_brings_an_aid_back_and_activite_says_it() {
             )
             .await
             .expect("its deletion undone");
-            let after = read_financing_inner(&ports)
+            let after = read_financing_inner(&ports, None)
                 .await
                 .expect("the financing read");
             (before, after)
@@ -895,4 +896,57 @@ async fn cpt_27_32_ac4_the_banner_brings_an_aid_back_and_activite_says_it() {
         ]
     );
     assert_eq!(after, before, "the aid comes back as it was");
+}
+
+/// CPT-27.24 AC4: a new scenario "Sans marché" given the market's markets at 0, then deleted:
+/// Activité says the scenario added, changed and deleted by its name.
+#[tokio::test]
+async fn cpt_27_24_ac4_activite_says_a_scenario_by_its_name() {
+    let (station, journal) = the_forecast_and_its_journal().await;
+    comptoir_lib::forecast_ports!(
+        station.purchasing,
+        station.recipes,
+        station.venue,
+        station.forecast,
+        |ports| {
+            let created = create_scenario_inner(&ports, "Sans march\u{E9}".to_string())
+                .await
+                .expect("the scenario created");
+            let id: Uuid = created.id.parse().expect("a UUID");
+            let no_market = serde_json::from_value(json!({
+                "of": "sale",
+                "saleId": forecast_id::sale(2),
+                "value": { "of": "markets", "months": vec!["0"; 12] },
+            }))
+            .expect("a change");
+            add_scenario_change_inner(&ports, id, no_market)
+                .await
+                .expect("the change added");
+            delete_scenario_inner(&ports, id)
+                .await
+                .expect("the scenario deleted");
+        }
+    );
+
+    let said: Vec<(JournalSaid, JournalAction, String)> = changes_of(&journal)
+        .await
+        .into_iter()
+        .take(3)
+        .map(|change| (change.said, change.action, change.names_shown.name))
+        .collect();
+    let named = |action| {
+        (
+            JournalSaid::ForecastScenario,
+            action,
+            "Sans march\u{E9}".to_string(),
+        )
+    };
+    assert_eq!(
+        said,
+        [
+            named(JournalAction::Deleted),
+            named(JournalAction::Changed),
+            named(JournalAction::Created),
+        ]
+    );
 }

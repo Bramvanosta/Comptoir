@@ -47,6 +47,7 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   forecastStaffMember: "name",
   forecastInvestment: "name",
   forecastFinancing: "name",
+  forecastScenario: "name",
   other: undefined,
 };
 
